@@ -29,7 +29,11 @@ import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.LinkOff
+import androidx.compose.material.icons.outlined.FactCheck
 import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Usb
+import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Science
@@ -64,14 +68,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.model.LinkState
+import app.fieldtick.designsystem.ExperimentalBadge
 import app.fieldtick.settings.DeviceActions
 import app.fieldtick.settings.DeviceCommand
+import app.fieldtick.settings.DeviceTransport
 import app.fieldtick.settings.DeviceUiState
 import app.fieldtick.settings.FoundDetector
 import app.fieldtick.settings.R
 import app.fieldtick.settings.components.ConfirmDialog
 import app.fieldtick.settings.components.ContentRow
 import app.fieldtick.settings.components.NavRow
+import app.fieldtick.settings.components.NoticeButton
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.RowIcon
@@ -121,6 +128,15 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                     }
                 }
             }
+            // The log of past checks stays reachable while no detector is paired or connected.
+            group("check_source_unpaired") {
+                row {
+                    NavRow(
+                        it, stringResource(R.string.device_check_source), onClick = actions::onOpenCheckSource,
+                        summary = stringResource(R.string.device_check_source_summary), leading = { RowIcon(Icons.Outlined.FactCheck) },
+                    )
+                }
+            }
             if (state.companionSupported) {
                 block("cdm_explainer") {
                     NoticeCard(
@@ -134,8 +150,8 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
             group("add_detector") {
                 row {
                     NavRow(
-                        it, stringResource(R.string.device_add_detector), onClick = actions::onOpenDetectorGuide,
-                        summary = stringResource(R.string.device_add_detector_summary), leading = { RowIcon(Icons.Outlined.Add) }, showChevron = false,
+                        it, stringResource(R.string.device_request_support), onClick = actions::onOpenDetectorRequest,
+                        summary = stringResource(R.string.device_request_support_summary), leading = { RowIcon(Icons.Outlined.Add) }, showChevron = false,
                     )
                 }
             }
@@ -150,7 +166,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                     NoticeKind.INFO,
                     title = stringResource(R.string.device_powered_off_title),
                     body = stringResource(R.string.device_powered_off_body),
-                    actions = { TextButton(onClick = actions::onReconnect) { Text(stringResource(R.string.device_powered_off_action)) } },
+                    actions = { NoticeButton(onClick = actions::onReconnect) { Text(stringResource(R.string.device_powered_off_action)) } },
                 )
             }
         }
@@ -175,7 +191,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                     title = stringResource(R.string.device_handoff_title),
                     body = stringResource(R.string.device_handoff_body),
                     icon = Icons.Outlined.SettingsBackupRestore,
-                    actions = { TextButton(onClick = actions::onOpenDetectorDetails) { Text(stringResource(R.string.device_handoff_action)) } },
+                    actions = { NoticeButton(onClick = actions::onOpenDetectorDetails) { Text(stringResource(R.string.device_handoff_action)) } },
                 )
             }
         }
@@ -196,7 +212,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                     title = stringResource(R.string.device_cdm_title),
                     body = stringResource(R.string.device_cdm_body),
                     icon = Icons.Outlined.Hub,
-                    actions = { TextButton(onClick = actions::onAssociateCompanion) { Text(stringResource(R.string.device_cdm_action)) } },
+                    actions = { NoticeButton(onClick = actions::onAssociateCompanion) { Text(stringResource(R.string.device_cdm_action)) } },
                 )
             }
         }
@@ -276,20 +292,26 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                     summary = stringResource(R.string.device_details_summary), leading = { RowIcon(Icons.Outlined.Memory) },
                 )
             }
+            row {
+                NavRow(
+                    it, stringResource(R.string.device_check_source), onClick = actions::onOpenCheckSource,
+                    summary = stringResource(R.string.device_check_source_summary), leading = { RowIcon(Icons.Outlined.FactCheck) },
+                )
+            }
         }
 
         group("connection", header = { stringResource(R.string.device_connection_header) }) {
             row {
                 NavRow(
-                    it, stringResource(R.string.device_add_detector), onClick = actions::onOpenDetectorGuide,
-                    summary = stringResource(R.string.device_add_detector_summary), leading = { RowIcon(Icons.Outlined.Add) }, showChevron = false,
+                    it, stringResource(R.string.device_request_support), onClick = actions::onOpenDetectorRequest,
+                    summary = stringResource(R.string.device_request_support_summary), leading = { RowIcon(Icons.Outlined.Add) }, showChevron = false,
                 )
             }
             if (state.link == LinkState.DISCONNECTED) {
                 row {
                     NavRow(
                         it, stringResource(R.string.device_reconnect), onClick = actions::onReconnect,
-                        summary = stringResource(R.string.device_reconnect_summary), leading = { RowIcon(Icons.Outlined.Bluetooth) }, showChevron = false,
+                        summary = stringResource(R.string.device_reconnect_summary), leading = { RowIcon(transportIcon(state.transport)) }, showChevron = false,
                     )
                 }
             } else {
@@ -363,7 +385,7 @@ private fun DeviceHeroCard(state: DeviceUiState, actions: DeviceActions) {
                 } else {
                     Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
                         ShapeIcon(
-                            Icons.Outlined.Bluetooth,
+                            transportIcon(state.transport),
                             (if (connected) MaterialShapes.Cookie9Sided else MaterialShapes.Pentagon).toShape(),
                             if (connected) cs.primary else cs.outline,
                             if (connected) cs.onPrimary else cs.surface,
@@ -503,15 +525,23 @@ private fun FoundRow(shapes: androidx.compose.material3.ListItemShapes, d: Found
         leading = { RowIcon(signalIcon(d.rssiDbm)) },
         enabled = connectingAddress == null,
         trailing = {
-            Crossfade(
-                targetState = connecting,
-                animationSpec = motion.fastSpatialSpec(),
-                label = "detector-connect-state",
-            ) { connectingNow ->
-                if (connectingNow) {
-                    LoadingIndicator(Modifier.size(32.dp))
-                } else {
-                    Text(stringResource(R.string.device_connect), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (d.experimental) {
+                    ExperimentalBadge(
+                        text = stringResource(R.string.device_experimental_badge),
+                        contentDescription = stringResource(R.string.device_experimental_badge_desc),
+                    )
+                }
+                Crossfade(
+                    targetState = connecting,
+                    animationSpec = motion.fastSpatialSpec(),
+                    label = "detector-connect-state",
+                ) { connectingNow ->
+                    if (connectingNow) {
+                        LoadingIndicator(Modifier.size(32.dp))
+                    } else {
+                        Text(stringResource(R.string.device_connect), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
         },
@@ -555,3 +585,11 @@ private fun signalQualityLabel(q: SignalQuality): String = stringResource(
         SignalQuality.WEAK -> R.string.signal_weak
     },
 )
+
+private fun transportIcon(transport: DeviceTransport): androidx.compose.ui.graphics.vector.ImageVector = when (transport) {
+    DeviceTransport.BLUETOOTH -> Icons.Outlined.Bluetooth
+    DeviceTransport.USB -> Icons.Outlined.Usb
+    DeviceTransport.NETWORK -> Icons.Outlined.Wifi
+    DeviceTransport.AUDIO -> Icons.Outlined.Mic
+    DeviceTransport.SIMULATOR -> Icons.Outlined.Science
+}

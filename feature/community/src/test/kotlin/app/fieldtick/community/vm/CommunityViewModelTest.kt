@@ -23,6 +23,8 @@ import app.fieldtick.community.data.CommunityStationHistory
 import app.fieldtick.community.ui.NearMeState
 import app.fieldtick.community.ui.Panel
 import app.fieldtick.community.ui.Remote
+import app.fieldtick.community.ui.CameraRequest
+import app.fieldtick.community.ui.RouteScrubHit
 import app.fieldtick.community.ui.SearchRow
 import app.fieldtick.community.ui.Selection
 import app.fieldtick.community.ui.CommunityViewModel
@@ -39,8 +41,11 @@ import app.fieldtick.map.Attribution
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -392,6 +397,60 @@ class CommunityViewModelTest {
 
         vm.clearSelection()
         assertThat(vm.state.value.selection).isNull()
+    }
+
+    // ---- route chart scrub -------------------------------------------------------------------------
+
+    @Test
+    fun `route scrub marks the sample and reveals it on the map`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.selectRoute(ID, 555)
+        runCurrent()
+        val cameras = ArrayList<CameraRequest>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) { vm.camera.toList(cameras) }
+
+        vm.setRouteScrub(RouteScrubHit(1, RouteSample(50.001, 14.001, 0.3, null)))
+        val scrub = vm.state.value.routeScrub!!
+        assertThat(scrub.sourceId).isEqualTo(ID)
+        assertThat(scrub.routeId).isEqualTo(555L)
+        assertThat(scrub.index).isEqualTo(1)
+        assertThat(scrub.at).isEqualTo(LatLon(50.001, 14.001))
+        assertThat(cameras).containsExactly(CameraRequest.Reveal(LatLon(50.001, 14.001)))
+
+        // The same sample again changes nothing; a different sample updates and reveals again.
+        vm.setRouteScrub(RouteScrubHit(1, RouteSample(50.001, 14.001, 0.3, null)))
+        assertThat(cameras).hasSize(1)
+        vm.setRouteScrub(RouteScrubHit(0, RouteSample(50.0, 14.0, 0.2, null)))
+        assertThat(vm.state.value.routeScrub!!.at).isEqualTo(LatLon(50.0, 14.0))
+        assertThat(cameras).hasSize(2)
+
+        // Closing the sheet clears the marker.
+        vm.clearSelection()
+        assertThat(vm.state.value.routeScrub).isNull()
+        job.cancel()
+    }
+
+    @Test
+    fun `route scrub needs an open route and dies with the selection`() = runTest(dispatcher) {
+        val vm = vm()
+        // No selection at all: ignored.
+        vm.setRouteScrub(RouteScrubHit(0, RouteSample(50.0, 14.0, 0.2, null)))
+        assertThat(vm.state.value.routeScrub).isNull()
+
+        vm.selectRoute(ID, 555)
+        runCurrent()
+        vm.setRouteScrub(RouteScrubHit(0, RouteSample(50.0, 14.0, 0.2, null)))
+        assertThat(vm.state.value.routeScrub).isNotNull()
+        // Selecting something else clears a stale route scrub.
+        vm.selectPoint(ID, 101)
+        runCurrent()
+        assertThat(vm.state.value.routeScrub).isNull()
+        // A null hit clears it too.
+        vm.selectRoute(ID, 555)
+        runCurrent()
+        vm.setRouteScrub(RouteScrubHit(1, RouteSample(50.001, 14.001, 0.3, null)))
+        vm.setRouteScrub(null)
+        assertThat(vm.state.value.routeScrub).isNull()
     }
 
     // ---- search -------------------------------------------------------------------------------

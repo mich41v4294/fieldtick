@@ -8,6 +8,7 @@
 
     <string name="lg_profile_header">Profil</string>
     <string name="lg_name_label">Zobrazovaný názov</string>
+    <string name="lg_name_required">Zadajte názov, aby sa dal profil uložiť</string>
 
     <string name="lg_preset_header">Formát riadka</string>
     <string name="lg_preset_footer">Vyberte vstavaný formát alebo zadajte vlastný regulárny výraz s pomenovanými skupinami: cps, cpm, usvh, vbat.</string>
@@ -23,14 +24,14 @@
     <string name="lg_tester_ok">Rozpoznané</string>
     <string name="lg_tester_ignored">Ignorované: %1$s</string>
     <string name="lg_tester_error">Chyba: %1$s</string>
-    <string name="lg_chip_usvh_est">odhad %1$s\u00A0µSv/h</string>
+    <string name="lg_chip_usvh_est">odhad %1$s\u00A0μSv/h</string>
 
     <string name="lg_tube_header">Prevod trubice</string>
     <string name="lg_tube_footer">Použije sa na odhad dávkového príkonu, ak riadok uvádza iba CPS alebo CPM. Ekvivalent Cs-137.</string>
     <string name="lg_tube_custom">Vlastná</string>
     <string name="lg_tube_factor_title">Prevodný faktor</string>
-    <string name="lg_tube_factor_summary">CPM na µSv/h (Cs-137)</string>
-    <string name="lg_tube_selected_factor">Faktor: %1$s\u00A0cpm/µSv/h</string>
+    <string name="lg_tube_factor_summary">CPM na μSv/h (Cs-137)</string>
+    <string name="lg_tube_selected_factor">Faktor: %1$s\u00A0cpm/μSv/h</string>
 
     <string name="lg_link_header">Nastavenia spojenia</string>
     <string name="lg_link_footer">Inicializačné a dopytovacie príkazy podporujú sekvencie \\r, \\n a \\t. Pre pasívny tok nechajte prázdne.</string>
@@ -55,4 +56,20 @@
 
     <string name="lg_err_positive_number">Zadajte kladné číslo</string>
     <string name="lg_err_poll_interval">Minimálny interval dopytovania je 200\u00A0ms</string>
+    <string name="lg_delete_title">Odstrániť uložený profil?</string>
+    <string name="lg_delete_body">Profil „%1$s“ bude z tohto telefónu odstránený. Akciu nemožno vrátiť späť.</string>
+    <string name="lg_delete_confirm">Odstrániť</string>
+    <string name="lg_delete_cancel">Zrušiť</string>
+    <string name="lg_regex_invalid">Tento vzor nie je platný. Skontrolujte syntax a uveďte aspoň jednu pomenovanú skupinu: cps, cpm alebo usvh.</string>
+    <string name="lg_regex_detail">Technické podrobnosti: %1$s</string>
+    <string name="lg_issue_tube_factor">Faktor trubice musí byť kladné číslo.</string>
+    <string name="lg_issue_baud_low">Prenosová rýchlosť musí byť väčšia ako 0.</string>
+    <string name="lg_issue_baud_high">Prenosová rýchlosť nesmie presiahnuť %1$d.</string>
+    <string name="lg_issue_interval_short">Interval čítania musí byť aspoň %1$d\u00A0ms.</string>
+    <string name="lg_issue_interval_long">Interval čítania môže byť najviac %1$d\u00A0ms.</string>
+    <string name="lg_issue_init_long">Inicializačný príkaz môže mať najviac %1$d znakov.</string>
+    <string name="lg_issue_poll_long">Dopytovací príkaz môže mať najviac %1$d znakov.</string>
+    <string name="lg_issue_init_charset">Inicializačný príkaz môže obsahovať iba tlačiteľné znaky ASCII.</string>
+    <string name="lg_issue_poll_charset">Dopytovací príkaz môže obsahovať iba tlačiteľné znaky ASCII.</string>
+    <string name="lg_issue_poll_interval">Interval dopytovania musí byť aspoň %1$d\u00A0ms.</string>
 </resources>

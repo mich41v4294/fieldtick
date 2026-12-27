@@ -26,6 +26,8 @@ kotlin {
 
 dependencies {
     api(project(":core:model"))
+    // Spatial index of big custom layers (pure JVM); the map only needs its read side.
+    api(project(":core:export"))
     implementation(project(":core:designsystem"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
@@ -48,4 +50,5 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
 }

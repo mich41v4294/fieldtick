@@ -37,6 +37,18 @@ object WearPaths {
      * and whenever they change. Older watch builds ignore unknown paths.
      */
     const val WATCH_SETTINGS = "$PREFIX/watch_settings"
+    /**
+     * Phone → watch "send me your crash records" ([CrashRequest]). The watch answers on [CRASH_RESPONSE] with a
+     * [WatchCrashReport]. Watch builds that predate this ignore the unknown path (the phone times out and says the
+     * watch is not reachable). Used only when the user builds or opens a bug report; nothing is pushed automatically.
+     */
+    const val CRASH_REQUEST = "$PREFIX/diag/crash-request"
+    /** Watch → phone reply to [CRASH_REQUEST]: [WatchCrashReport] bytes. */
+    const val CRASH_RESPONSE = "$PREFIX/diag/crash-response"
+    /** Phone → watch "delete your crash records" ([CrashRequest]); the watch confirms on [CRASH_DELETED]. */
+    const val CRASH_DELETE = "$PREFIX/diag/crash-delete"
+    /** Watch → phone confirmation of [CRASH_DELETE] ([CrashRequest] bytes echoing the request id). */
+    const val CRASH_DELETED = "$PREFIX/diag/crash-deleted"
     /** Deep link that opens the watch app (RemoteActivityHelper needs ACTION_VIEW + BROWSABLE + a data URI). */
     const val OPEN_APP_URI = "fieldtick://watch/open"
     /** Capability the phone app advertises (see res/values/wear.xml). */

@@ -4,4 +4,10 @@
     <string name="ft_perm_receive_data_desc">Allows this app to receive live radiation reading, alarm and session broadcasts from FieldTick.</string>
     <string name="ft_integrations_cleared">Home Assistant entities and MQTT credentials cleared</string>
     <string name="ft_integrations_clear_failed">Could not clear remote HA entities; local credentials removed</string>
+    <string name="ft_mqtt_err_host_empty">Broker host is empty</string>
+    <string name="ft_mqtt_err_port">Port must be between 1 and 65535</string>
+    <string name="ft_mqtt_err_topic_empty">Base topic is empty</string>
+    <string name="ft_mqtt_err_topic_wildcard">Base topic cannot contain wildcards</string>
+    <string name="ft_mqtt_err_ca_empty">Custom CA PEM is empty</string>
+    <string name="ft_mqtt_err_pin_empty">Pinned SHA-256 fingerprint is empty</string>
 </resources>

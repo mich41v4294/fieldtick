@@ -17,8 +17,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The navigate-to compass card: the guidance text and its spoken description survive the change
- * from arrow to compass, with and without a heading (GPS-course fallback) and on arrival.
+ * The navigate-to card: the guidance text and its spoken description around the directional arrow,
+ * with and without a heading (GPS-course fallback) and on arrival.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -43,16 +43,16 @@ class NavigateToFindCardTest {
     }
 
     @Test
-    fun withAHeadingTheCompassCardAnnouncesTheTurn() {
+    fun withAHeadingTheArrowCardAnnouncesTheTurn() {
         // ~100 m south of the target, facing east: the target lies to the left.
         show(MapPosition(50.0 - 100 / 111_320.0, 14.0, 4f, headingDeg = 90f))
-        // The merged card describes itself; the turn text names the direction the compass shows.
-        compose.onNodeWithContentDescription("Odval u potoka 10, 100 m, Turn left 90°", substring = true).assertExists()
+        // The merged card describes itself; the turn text names the direction the arrow shows.
+        compose.onNodeWithContentDescription("Odval u potoka 10, 100 m, Turn\u00A0left\u00A090°", substring = true).assertExists()
     }
 
     @Test
-    fun withoutAHeadingTheCompassIsNorthUp() {
-        // ~50 m west of the target, no heading: the needle shows the absolute bearing.
+    fun withoutAHeadingTheArrowIsNorthUp() {
+        // ~50 m west of the target, no heading: the arrow shows the absolute bearing.
         show(MapPosition(50.0, 14.0 - 50 / 111_320.0, 5f), headingDeg = null)
         compose.onNodeWithContentDescription("towards the east", substring = true).assertExists()
     }

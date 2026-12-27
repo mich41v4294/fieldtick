@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_dl_unit_usvh" translatable="false">μSv/h</string>
+    <string name="ft_dl_unit_usv" translatable="false">μSv</string>
+    <string name="ft_dl_title">Dose log</string>
+    <string name="ft_dl_export">Export</string>
+    <string name="ft_dl_export_csv">Summary as CSV</string>
+    <string name="ft_dl_export_pdf">Summary as PDF</string>
+    <string name="ft_dl_export_done">File saved</string>
+    <string name="ft_dl_export_failed">Could not save the file</string>
+    <string name="ft_dl_disclaimer_title">Not a certified dosimeter</string>
+    <string name="ft_dl_disclaimer_body">These totals are worked out from your detector’s readings for your own records. They are not a certified dose measurement or an official dose record.</string>
+    <string name="ft_dl_total_all">Total dose</string>
+    <string name="ft_dl_total_since">Total dose since %1$s</string>
+    <string name="ft_dl_today">Today</string>
+    <string name="ft_dl_month">This month</string>
+    <string name="ft_dl_year">This year</string>
+    <string name="ft_dl_empty_title">No dose recorded yet</string>
+    <string name="ft_dl_empty_body">Record a survey with a detector connected and its dose shows up here.</string>
+    <string name="ft_dl_empty_excluded">Imported sessions are not counted. You can include them under Counting below.</string>
+    <string name="ft_dl_comparison_header">Compared with natural background</string>
+    <string name="ft_dl_cmp_less">Less than one day of natural background</string>
+    <string name="ft_dl_cmp_ref">Reference: %1$s outdoors, about %2$s per day.</string>
+    <string name="ft_dl_cmp_scope">Counts external gamma radiation only, like your detector. Radon in the air, food and medical exposure are not included.</string>
+    <string name="ft_dl_cmp_source">Source: the Czech State Office for Nuclear Safety (SÚJB, sujb.gov.cz) gives 0.05 to 0.3 μSv/h for natural gamma background in the Czech Republic. The reference is a round figure within that range, not an official average. You can change it below.</string>
+    <string name="ft_dl_chart_header">Dose per month</string>
+    <string name="ft_dl_chart_desc">Highest month: %2$s, %1$s</string>
+    <string name="ft_dl_chart_desc_none">No dose in the last 12 months</string>
+    <string name="ft_dl_top_header">Largest sessions</string>
+    <string name="ft_dl_source_device">Detector’s dose counter</string>
+    <string name="ft_dl_source_integrated">Integrated from readings</string>
+    <string name="ft_dl_source_reset">counter was reset</string>
+    <string name="ft_dl_sources">Dose source: the detector’s own counter in %1$d sessions, integrated from readings in %2$d.</string>
+    <string name="ft_dl_excluded">Imported sessions not counted: %1$d.</string>
+    <string name="ft_dl_set_header_counting">Counting</string>
+    <string name="ft_dl_set_start">Start date</string>
+    <string name="ft_dl_set_start_summary">Count from this day on. By default every recorded session counts.</string>
+    <string name="ft_dl_set_start_none">All sessions</string>
+    <string name="ft_dl_set_start_clear">All sessions</string>
+    <string name="ft_dl_set_imported">Include imported sessions</string>
+    <string name="ft_dl_set_imported_summary">Sessions from files and shared trips are somebody else’s recording, so they are left out by default.</string>
+    <string name="ft_dl_set_header_reference">Natural background reference</string>
+    <string name="ft_dl_set_background">Reference dose rate</string>
+    <string name="ft_dl_set_background_summary">Outdoor natural gamma background used for the comparison. The default is 0.1 μSv/h.</string>
+    <string name="ft_dl_background_range">Enter a value from 0.001 to 100</string>
+    <string name="ft_dl_set_header_levels">Personal reference levels</string>
+    <string name="ft_dl_set_level_day">Daily level</string>
+    <string name="ft_dl_set_level_month">Monthly level</string>
+    <string name="ft_dl_set_level_year">Yearly level</string>
+    <string name="ft_dl_set_levels_summary">Optional. FieldTick sends one notification when your total for the day, month or year reaches the level you set. It is your own reference, not a limit or a safety threshold.</string>
+    <string name="ft_dl_level_invalid">Enter 0 or a positive number</string>
+    <string name="ft_dl_off">Off</string>
+    <string name="ft_dl_ok">Set</string>
+    <string name="ft_dl_cancel">Cancel</string>
+    <string name="ft_dl_notif_channel">Dose log levels</string>
+    <string name="ft_dl_notif_channel_desc">Tells you when your dose total reaches a reference level you set.</string>
+    <string name="ft_dl_notif_title">Dose log: reference level reached</string>
+    <string name="ft_dl_notif_day">Today’s dose has reached your level of %1$s. Now %2$s.</string>
+    <string name="ft_dl_notif_month">This month’s dose has reached your level of %1$s. Now %2$s.</string>
+    <string name="ft_dl_notif_year">This year’s dose has reached your level of %1$s. Now %2$s.</string>
+    <string name="ft_dl_pdf_title">FieldTick dose log</string>
+    <string name="ft_dl_pdf_created">Created %1$s</string>
+    <string name="ft_dl_pdf_totals">Totals</string>
+    <string name="ft_dl_pdf_months">Dose per month</string>
+    <plurals name="ft_dl_cmp_days">
+        <item quantity="one">About %d day of natural background</item>
+        <item quantity="other">About %d days of natural background</item>
+    </plurals>
+</resources>

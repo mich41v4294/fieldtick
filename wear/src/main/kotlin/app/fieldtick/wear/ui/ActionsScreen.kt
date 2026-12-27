@@ -30,8 +30,6 @@ import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.ConfirmationDialogDefaults
-import androidx.wear.compose.material3.EdgeButton
-import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.wear.compose.material3.FailureConfirmationDialog
 import androidx.wear.compose.material3.Icon
@@ -128,16 +126,8 @@ fun ActionsScreen(prefs: WatchPrefs) {
 
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
-    ScreenScaffold(
-        scrollState = listState,
-        edgeButton = {
-            // Label only: an icon would squeeze it onto two lines on small watches.
-            EdgeButton(onClick = { send(WatchAction.ANNOUNCE) }, enabled = !busy, buttonSize = EdgeButtonSize.Medium) {
-                Text(stringResource(R.string.action_announce), maxLines = 1)
-            }
-        },
-    ) { contentPadding ->
-        TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
+    ScreenScaffold(scrollState = listState) { contentPadding ->
+        TransformingLazyColumn(state = listState, contentPadding = contentPadding.withPageIndicatorRoom()) {
             item {
                 ListHeader(Modifier.fillMaxWidth().transformedHeight(this, spec), transformation = SurfaceTransformation(spec)) {
                     Text(stringResource(R.string.actions_title))
@@ -245,6 +235,17 @@ fun ActionsScreen(prefs: WatchPrefs) {
                 )
             }
             item { WatchSpeakerButton(this, spec, prefs) }
+            item {
+                // Last: the page-indicator dots sit under it (an edge button would collide with them in the pager).
+                Button(
+                    onClick = { send(WatchAction.ANNOUNCE) },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+                    transformation = SurfaceTransformation(spec),
+                    colors = ButtonDefaults.buttonColors(),
+                    label = { Text(stringResource(R.string.action_announce), maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+                )
+            }
         }
     }
 

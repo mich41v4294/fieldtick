@@ -23,7 +23,7 @@ interface DetectorClock {
 class DriverEnvironment(
     val clock: DetectorClock = DetectorClock.SYSTEM,
     /**
-     * The user opted in to experimental driver features (developer settings). Drivers advertise
+     * The user has experimental detectors enabled (Settings → Diagnostics, on by default). Drivers advertise
      * capabilities backed by a single, unconfirmed protocol source only when this is true, and list
      * them in [Capabilities.experimental] so the UI can badge them.
      */

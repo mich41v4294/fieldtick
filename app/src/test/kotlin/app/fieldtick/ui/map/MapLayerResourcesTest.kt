@@ -14,15 +14,20 @@ import org.robolectric.annotation.Config
 @Config(application = Application::class, sdk = [35])
 class MapLayerResourcesTest {
     @Test
-    fun slovakLidarResourcesDescribeTheFreemapXyzSource() {
+    fun slovakLidarResourcesDescribeTheNationalSourceWithFreemapFallback() {
         val app: Application = ApplicationProvider.getApplicationContext()
         val attribution = app.getString(R.string.ft_map_lidar_attribution_sk)
         assertThat(attribution).isEqualTo(LidarProvider.SK.attribution.text)
-        assertThat(attribution).contains("Freemap Slovakia")
-        assertThat(attribution).contains("2017-2023")
+        assertThat(attribution).contains("GKÚ Bratislava")
+        assertThat(attribution).contains("CC BY 4.0")
+        val fallback = app.getString(R.string.ft_map_lidar_attribution_sk_fallback)
+        assertThat(fallback).isEqualTo(LidarProvider.SK.fallback!!.attribution.text)
+        assertThat(fallback).contains("Freemap Slovakia")
+        assertThat(fallback).contains("2017-2023")
 
         val description = app.getString(R.string.ft_map_lidar_description)
-        assertThat(description).contains("Freemap XYZ")
+        assertThat(description).contains("ZBGIS")
+        assertThat(description).contains("Freemap")
         assertThat(description).contains("WMS")
     }
 

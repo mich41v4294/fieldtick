@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feedback_header">Help and feedback</string>
+    <string name="feedback_report">Report a problem</string>
+    <string name="feedback_report_summary">Opens a bug report on GitHub, already filled in with your app and phone version</string>
+    <string name="feedback_feature">Request a feature</string>
+    <string name="feedback_feature_summary">Suggest an improvement on GitHub</string>
+    <string name="feedback_detector">Request support for a detector</string>
+    <string name="feedback_detector_summary">Ask for a detector that FieldTick does not support yet</string>
+    <string name="feedback_known">View known issues</string>
+    <string name="feedback_known_summary">See what has already been reported on GitHub</string>
+    <string name="feedback_footer">GitHub is a third-party service and needs a GitHub account. FieldTick sends nothing by itself: the page opens in your browser, filled in with non-personal facts such as the app version, phone model and detector model. Security problems should not be posted publicly; see SECURITY.md in the repository.</string>
+    <string name="feedback_tip_title">Found a problem?</string>
+    <string name="feedback_tip_body">Report it on GitHub: that is the best way to get it fixed. The form is filled in for you.</string>
+    <string name="feedback_tip_dismiss">Dismiss</string>
+    <string name="diag_github">Report on GitHub</string>
+    <string name="diag_github_hint">The best way to get a problem fixed. FieldTick saves the redacted ZIP described below to your Downloads folder, then opens a GitHub form that is already filled in. A GitHub account is needed, and nothing is sent until you submit the form.</string>
+</resources>

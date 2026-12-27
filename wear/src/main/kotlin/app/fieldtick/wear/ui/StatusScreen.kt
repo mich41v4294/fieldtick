@@ -15,6 +15,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -115,7 +117,7 @@ fun StatusScreen() {
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
     ScreenScaffold(scrollState = listState) { contentPadding ->
-        TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
+        TransformingLazyColumn(state = listState, contentPadding = contentPadding.withPageIndicatorRoom()) {
             item {
                 ListHeader(Modifier.fillMaxWidth().transformedHeight(this, spec), transformation = SurfaceTransformation(spec)) {
                     Text(stringResource(R.string.status_title))
@@ -172,7 +174,7 @@ fun StatusScreen() {
                     InfoRow(
                         this, spec, R.drawable.ic_shield,
                         stringResource(R.string.status_session_dose),
-                        "${Fmt.dose(f.sessionDoseMicroSv)} ${stringResource(R.string.unit_usv)}",
+                        app.fieldtick.wear.logic.SurfaceFormat.dose(f.sessionDoseMicroSv).toString(),
                     )
                 }
             }
@@ -283,6 +285,7 @@ private fun WarnButton(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HistoryRow(scope: TransformingLazyColumnItemScope, spec: TransformationSpec, e: AlarmEvent, time: String) {
     Box(
@@ -296,12 +299,14 @@ private fun HistoryRow(scope: TransformingLazyColumnItemScope, spec: Transformat
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(10.dp).background(levelColor(e.level), CircleShape))
             Column {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(time, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // FlowRow: on small / large-font screens the level (or count) moves to the next line whole,
+                // instead of the row squeezing "Normal" into "Nor/mal".
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(time, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
                     Text(levelName(e.level), style = MaterialTheme.typography.labelSmall, color = levelColor(e.level))
-                    if (e.count > 1) Text(stringResource(R.string.alarm_count, e.count), style = MaterialTheme.typography.labelSmall)
+                    if (e.count > 1) Text(stringResource(R.string.alarm_count, e.count), style = MaterialTheme.typography.labelSmall, softWrap = false)
                 }
-                Text(e.text, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                Text(app.fieldtick.wear.logic.SurfaceFormat.display(e.text), style = MaterialTheme.typography.bodySmall, maxLines = 2)
             }
         }
     }

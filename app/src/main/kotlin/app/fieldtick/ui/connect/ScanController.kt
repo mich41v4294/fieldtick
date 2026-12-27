@@ -100,7 +100,7 @@ class ScanController(
         _state.update { s ->
             val key = d.address.uppercase()
             confidence[key] = d.confidence.ordinal
-            val found = FoundDetector(d.address, d.name, d.rssi, d.vendorLabel, d.driverId)
+            val found = FoundDetector(d.address, d.name, d.rssi, d.vendorLabel, d.driverId, d.experimental)
             val i = s.devices.indexOfFirst { it.address.equals(d.address, ignoreCase = true) }
             val list = if (i >= 0) s.devices.toMutableList().also { it[i] = found } else s.devices + found
             s.copy(devices = list.sortedWith(compareByDescending<FoundDetector> { confidence[it.address.uppercase()] ?: 0 }.thenByDescending { it.rssiDbm ?: -127 }))

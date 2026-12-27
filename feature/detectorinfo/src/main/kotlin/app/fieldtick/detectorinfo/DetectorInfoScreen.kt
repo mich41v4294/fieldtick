@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -68,6 +67,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.StaticChip
 import app.fieldtick.detector.DetectorDiagnostics
 import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DiagnosticEntry
@@ -216,7 +216,7 @@ private fun HeroCard(d: DetectorDiagnostics) {
                 Text(id.vendor, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Text(stringResource(R.string.dinfo_read_at, formatTime(d.collectedAtWallMs)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
             }
-            if (id.simulated) AssistChip(onClick = {}, label = { Text(stringResource(R.string.dinfo_simulated)) })
+            if (id.simulated) StaticChip(stringResource(R.string.dinfo_simulated))
         }
     }
 }

@@ -24,7 +24,7 @@
     <string name="live_level_none">normálne</string>
     <string name="live_level_notice">zvýšené</string>
     <string name="live_level_warning">vysoké</string>
-    <string name="live_level_danger">nebezpečné</string>
+    <string name="live_level_danger">veľmi vysoké</string>
     <string name="live_level_lost">bez dát</string>
     <string name="live_unit_spoken_usvh">mikrosievertov za hodinu</string>
     <string name="live_unit_spoken_nsvh">nanosievertov za hodinu</string>
@@ -37,8 +37,8 @@
 
     <!-- Metric tiles -->
     <string name="live_tile_background">× pozadie</string>
-    <string name="live_tile_sigma">význ.</string>
-    <string name="live_tile_session_dose">dávka µSv</string>
+    <string name="live_tile_sigma">Istota nálezu (σ)</string>
+    <string name="live_tile_session_dose">dávka %1$s</string>
     <string name="live_tile_no_bg">bez pozadia</string>
 
     <!-- Status row -->
@@ -90,8 +90,14 @@
     <string name="live_record_options">Možnosti nahrávania</string>
     <string name="live_start_session">Spustiť záznam</string>
     <string name="live_stop_session">Zastaviť záznam</string>
-    <string name="live_stop_survey">Zastaviť meranie</string>
-    <string name="live_measure_rock">Zmerať kameň</string>
+    <string name="live_stop_survey">Odpojiť a zastaviť meranie</string>
+    <string name="live_stop_survey_confirm_title">Zastaviť meranie?</string>
+    <string name="live_stop_survey_confirm_body">Detektor sa odpojí a meranie skončí. Doteraz zaznamenané zostane uložené.</string>
+    <string name="live_stop_survey_confirm">Zastaviť meranie</string>
+    <string name="live_measure_rock">Rýchle meranie kameňa</string>
+    <string name="live_measure_rock_standard">Štandardné meranie kameňa (sprievodca)</string>
+    <string name="live_scan_label">Skenovať štítok vzorky</string>
+    <string name="live_open_car_mode">Režim auta</string>
     <string name="live_not_recording">Nenahráva sa</string>
     <string name="live_session_hint">Ukladá sa trasa, dávka a nálezy</string>
     <string name="live_recording">Nahrávanie</string>
@@ -108,7 +114,7 @@
     <string name="live_bg_avg">Zatiaľ priemer %1$s\u00A0cps</string>
     <string name="live_cancel">Zrušiť</string>
     <string name="live_bg_missing_title">Zatiaľ bez pozadia</string>
-    <string name="live_bg_missing_hint">Zmerajte 60\u00A0s na bežnom teréne a uvidíte × pozadie a σ.</string>
+    <string name="live_bg_missing_hint">Zmerajte 60\u00A0s na bežnom teréne a porovnáte hodnoty s pozadím (× pozadie) a uvidíte, ako istý je nárast (σ).</string>
     <string name="live_bg_unsteady_title">Pozadie kolísalo – zmerať znova?</string>
     <string name="live_bg_unsteady_hint">Počas merania sa hodnoty menili viac, než zodpovedá šumu (anomália alebo meniaci sa terén). Odľahlé hodnoty boli vynechané, spoľahlivejšie je však nové meranie na bežnom teréne.</string>
     <string name="live_bg_unsteady_recapture">Zmerať znova</string>

@@ -35,6 +35,7 @@ import app.fieldtick.detector.UsbId
 import app.fieldtick.detector.UsbMatcher
 import app.fieldtick.detector.framing.FramerOutput
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.delay
@@ -98,7 +99,8 @@ class RadProConnection(
 ) : BaseDetectorConnection(RadProDriver.ID, env) {
 
     private val framer = RadProProtocol.newFramer()
-    private val lines = Channel<String>(Channel.UNLIMITED)
+    // Stale lines are drained before every command, so dropping the oldest of a flood of unsolicited output is harmless.
+    private val lines = Channel<String>(256, BufferOverflow.DROP_OLDEST)
     private val cmdLock = Mutex()
     private val stamper = ReadingStamper(pollMs)
 
@@ -284,8 +286,12 @@ class RadProConnection(
                             val prev = lastPulseCount
                             val prevT = lastPulseElapsedMs
                             if (prev != null && prevT != null && now > prevT) {
-                                intervalCounts = RadProProtocol.pulseDelta(prev, currPulse)
-                                intervalMs = now - prevT
+                                val delta = RadProProtocol.pulseDelta(prev, currPulse)
+                                // A counter that restarted (device reset) would wrap to ~2^32: not a real interval.
+                                if (delta <= MAX_PLAUSIBLE_CPS * (now - prevT) / 1000.0) {
+                                    intervalCounts = delta
+                                    intervalMs = now - prevT
+                                }
                             }
                             lastPulseCount = currPulse
                             lastPulseElapsedMs = now
@@ -403,5 +409,6 @@ class RadProConnection(
 
     private companion object {
         const val BATTERY_POLL_EVERY = 10
+        const val MAX_PLAUSIBLE_CPS = 1_000_000.0
     }
 }

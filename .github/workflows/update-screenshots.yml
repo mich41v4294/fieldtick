@@ -1,0 +1,92 @@
+name: Update generated docs and README screenshots
+
+# Add the `update-screenshots` label to a pull request (from a branch of this repository) to regenerate everything
+# that is generated from code and commit it to the pull request branch: the `<!-- BEGIN GENERATED -->` regions
+# (including the manifest-based permissions table) and the README screenshots in docs/screenshots/readme. The label
+# is removed when the job ends, so it can be applied again after the next change. Run by hand with
+# workflow_dispatch to do the same for any branch of this repository. See CONTRIBUTING.md.
+#
+# Screenshots are rendered here (pinned Linux runner and JDK), never on a developer machine, so they stay
+# reproducible. Roborazzi regression goldens are NOT part of this: they live in the `roborazzi-baseline` artifact
+# that main records (ci.yml).
+
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch of this repository to update
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-screenshots-${{ github.event.pull_request.number || inputs.branch }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: Regenerate docs and screenshots
+    # Never run for forks: the job writes to the branch with the repository token and executes the branch's code.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.label.name == 'update-screenshots' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: write        # push the regenerated files to the branch
+      pull-requests: write   # remove the label
+      actions: write         # start CI for the pushed commit (pushes made with GITHUB_TOKEN do not trigger it)
+    env:
+      BRANCH: ${{ github.event.pull_request.head.ref || inputs.branch }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.ref || inputs.branch }}
+          persist-credentials: true   # needed for the push below
+
+      - uses: ./.github/actions/setup-build
+
+      - name: Export merged manifests (default and Google Play) and licensee reports
+        run: |
+          ./gradlew exportMergedManifests --stacktrace
+          ./gradlew exportMergedManifests -Pfieldtick.playBuild=true -Pdocs.manifestVariant=play --stacktrace
+          .github/scripts/export-licensee.sh
+
+      - name: Regenerate docs
+        run: ./gradlew generateDocs -Pdocs.full --stacktrace
+
+      - name: Render README screenshots
+        run: ./gradlew readmeScreenshots --no-build-cache --stacktrace
+
+      - name: Check
+        run: ./gradlew checkDocs -Pdocs.full --stacktrace
+
+      - name: Commit and push
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- README.md CONTRIBUTING.md PLAN.md docs
+          if git diff --cached --quiet; then
+            echo "Nothing to update."
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "docs: regenerate generated docs and README screenshots"
+          git push origin "HEAD:refs/heads/$BRANCH"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      # Commits pushed with GITHUB_TOKEN start no workflows, except workflow_dispatch: start CI by hand so the
+      # required checks run on the new commit.
+      - name: Start CI for the new commit
+        if: steps.commit.outputs.pushed == 'true'
+        run: gh workflow run ci.yml --ref "$BRANCH"
+
+      - name: Remove the label
+        if: always() && github.event_name == 'pull_request'
+        run: gh pr edit "${{ github.event.pull_request.number }}" --remove-label update-screenshots

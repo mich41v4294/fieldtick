@@ -17,7 +17,7 @@ object CommunityFormat {
     /** Dates are shown in Central European time (the app's field area is CZ/SK). */
     val ZONE: java.time.ZoneId = java.time.ZoneId.of("Europe/Prague")
 
-    /** µSv/h with sensible precision: 0.085, 0.42, 2.4, 37, 120. */
+    /** μSv/h with sensible precision: 0.085, 0.42, 2.4, 37, 120. */
     fun dose(v: Double, locale: Locale = Locale.getDefault()): String {
         if (!v.isFinite()) return "–"
         val a = abs(v)
@@ -42,9 +42,9 @@ object CommunityFormat {
         else -> String.format(locale, "%.1f", v)
     }
 
-    /** Value in µSv/h when convertible, else the raw value with its own unit. */
+    /** Value in μSv/h when convertible, else the raw value with its own unit. */
     fun reading(r: Reading, locale: Locale = Locale.getDefault()): Pair<String, String> =
-        r.microSvH?.let { dose(it, locale) to "µSv/h" } ?: (raw(r.value, locale) to r.unit)
+        r.microSvH?.let { dose(it, locale) to "μSv/h" } ?: (raw(r.value, locale) to r.unit)
 
     /** "× 12" with one decimal below 10. */
     fun ratio(r: Double, locale: Locale = Locale.getDefault()): String =
@@ -54,6 +54,13 @@ object CommunityFormat {
         m < 1_000 -> "${m.roundToInt()} m"
         m < 10_000 -> String.format(locale, "%.1f km", m / 1000)
         else -> "${(m / 1000).roundToInt()} km"
+    }
+
+    /** Size of an area: "850 m²", "2.4 ha", "1.8 km²" (no-break space before the unit). */
+    fun areaSize(m2: Double, locale: Locale = Locale.getDefault()): String = when {
+        m2 < 10_000 -> "${m2.roundToInt()}\u00A0m²"
+        m2 < 1_000_000 -> String.format(locale, "%.1f\u00A0ha", m2 / 10_000)
+        else -> String.format(locale, "%.1f\u00A0km²", m2 / 1_000_000)
     }
 
     fun date(ms: Long, locale: Locale = Locale.getDefault()): String =

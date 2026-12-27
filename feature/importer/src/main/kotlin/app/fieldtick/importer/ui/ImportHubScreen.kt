@@ -3,6 +3,9 @@
 package app.fieldtick.importer.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -31,6 +34,7 @@ import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
@@ -40,7 +44,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -55,10 +58,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -67,6 +70,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtOnContainerButton
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.importer.DetectorSettingsAction
 import app.fieldtick.importer.ImportErrorCode
@@ -78,6 +82,7 @@ import app.fieldtick.importer.ImportPreview
 import app.fieldtick.importer.ImportQueueItem
 import app.fieldtick.importer.OpenTarget
 import app.fieldtick.importer.R
+import app.fieldtick.importer.TripImportMode
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -91,6 +96,8 @@ fun ImportHubScreen(
     onOpenTarget: (OpenTarget) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Offers "Report this file problem" on failed files (format name, error code name); never file content. Null hides it. */
+    onReportProblem: ((format: String, error: String) -> Unit)? = null,
 ) {
     val glove = LocalGloveMode.current
     val buttonMinHeight = if (glove) 64.dp else 52.dp
@@ -204,6 +211,7 @@ fun ImportHubScreen(
                         glove = glove,
                         onUpdateOptions = { t -> onUpdateOptions(item.id, t) },
                         onOpenTarget = onOpenTarget,
+                        onReportProblem = onReportProblem,
                     )
                 }
             }
@@ -217,6 +225,7 @@ private fun ImportItemCard(
     glove: Boolean,
     onUpdateOptions: ((ImportOptions) -> ImportOptions) -> Unit,
     onOpenTarget: (OpenTarget) -> Unit,
+    onReportProblem: ((format: String, error: String) -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     val kind = item.kind.takeIf { it != ImportKind.UNKNOWN } ?: item.preview?.kind ?: ImportKind.UNKNOWN
@@ -270,6 +279,8 @@ private fun ImportItemCard(
                 Column(Modifier.weight(1f)) {
                     val headerText = if (failed?.securityViolation == true) {
                         stringResource(R.string.imp_error_security)
+                    } else if (failed?.errorCode == ImportErrorCode.READ_FAILED) {
+                        stringResource(R.string.imp_kind_unreadable)
                     } else {
                         stringResource(kind.labelRes())
                     }
@@ -277,12 +288,16 @@ private fun ImportItemCard(
                         headerText,
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    Text(
-                        item.displayName + (item.staged?.let { " · ${formatBytes(it.sizeBytes, LocalLocale.current.platformLocale)}" } ?: ""),
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    val nameLine = item.displayName +
+                        (item.staged?.let { " · ${formatBytes(it.sizeBytes, LocalLocale.current.platformLocale)}" } ?: "")
+                    if (nameLine.isNotBlank()) {
+                        Text(
+                            nameLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
 
@@ -309,9 +324,29 @@ private fun ImportItemCard(
                         ImportErrorCode.UNSAFE_ZIP_PATH -> stringResource(R.string.imp_error_zip_slip)
                         ImportErrorCode.ZIP_BOMB -> stringResource(R.string.imp_error_zip_bomb)
                         ImportErrorCode.OUT_OF_MEMORY -> stringResource(R.string.imp_error_out_of_memory)
+                        ImportErrorCode.READ_FAILED -> stringResource(R.string.imp_error_read_failed)
                         else -> status.reason
                     }
                     Text(detail, style = MaterialTheme.typography.bodyMedium)
+                    if (status.errorCode == ImportErrorCode.READ_FAILED && status.reason.isNotBlank()) {
+                        Text(
+                            stringResource(R.string.imp_error_technical_detail, status.reason),
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    // Light-touch: a problem with the file (not a refused unsafe file) can be reported with its format and error class only.
+                    if (onReportProblem != null && !status.securityViolation) {
+                        FtOnContainerButton(
+                            onClick = { onReportProblem(kind.name, status.errorCode?.name ?: "UNKNOWN") },
+                            container = container,
+                            onContainer = content,
+                            modifier = Modifier.align(Alignment.End),
+                        ) {
+                            Text(stringResource(R.string.imp_action_report_file))
+                        }
+                    }
                 }
                 is ImportItemStatus.Done -> {
                     Text(status.result.message, style = MaterialTheme.typography.bodyMedium)
@@ -322,9 +357,11 @@ private fun ImportItemCard(
                             is OpenTarget.DetectorPreview -> stringResource(R.string.imp_action_open_preview)
                             else -> stringResource(R.string.imp_action_open)
                         }
-                        FilledTonalButton(
+                        FtOnContainerButton(
                             onClick = { onOpenTarget(target) },
-                            modifier = Modifier.heightIn(min = if (glove) 56.dp else 44.dp),
+                            container = container,
+                            onContainer = content,
+                            modifier = Modifier.align(Alignment.End).heightIn(min = if (glove) 56.dp else 48.dp),
                         ) {
                             Text(actionLabel)
                         }
@@ -355,6 +392,7 @@ private fun PreviewContent(
         is ImportPreview.Image -> ImagePreview(preview, options, onUpdateOptions)
         is ImportPreview.AppSettings -> AppSettingsPreview(preview, options, onUpdateOptions)
         is ImportPreview.DetectorConfig -> DetectorConfigPreview(preview)
+        is ImportPreview.Trip -> TripPreview(preview, options, onUpdateOptions)
     }
 }
 
@@ -444,12 +482,89 @@ private fun TrackPreview(
             style = MaterialTheme.typography.bodySmall,
         )
     }
+    p.warning?.let { WarningBanner(it) }
     if (p.duplicateSessionId != null) {
         WarningBanner(stringResource(R.string.imp_track_duplicate_warning, p.duplicateSessionId))
         SwitchOptionRow(
             label = stringResource(R.string.imp_track_import_anyway),
             checked = options.allowDuplicateTrack,
             onCheckedChange = { v -> onUpdateOptions { it.copy(allowDuplicateTrack = v) } },
+        )
+    }
+}
+
+@Composable
+private fun TripPreview(
+    p: ImportPreview.Trip,
+    options: ImportOptions,
+    onUpdateOptions: ((ImportOptions) -> ImportOptions) -> Unit,
+) {
+    val locale = LocalLocale.current.platformLocale
+    val day = remember(locale) { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, locale) }
+    Text(p.tripTitle.ifBlank { p.title }, style = MaterialTheme.typography.titleSmall)
+    if (p.author.isNotBlank()) {
+        Text(
+            stringResource(R.string.imp_trip_from, p.author),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    Text(
+        stringResource(R.string.imp_trip_counts, p.sessionCount, p.findCount, p.photoCount, p.spectrumCount),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    val start = p.startMs
+    val end = p.endMs
+    if (start != null && end != null) {
+        val a = day.format(java.util.Date(start))
+        val b = day.format(java.util.Date(end))
+        Text(
+            if (a == b) a else stringResource(R.string.imp_trip_dates, a, b),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    Text(
+        stringResource(R.string.imp_trip_new, p.newSessionCount, p.newFindCount),
+        style = MaterialTheme.typography.bodySmall,
+    )
+    if (p.roundedToM > 0) {
+        Text(
+            stringResource(R.string.imp_trip_rounded, p.roundedToM),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    p.warning?.let { WarningBanner(it) }
+    RadioRow(
+        label = stringResource(R.string.imp_trip_mode_merge),
+        selected = options.tripMode == TripImportMode.MERGE,
+        onClick = { onUpdateOptions { it.copy(tripMode = TripImportMode.MERGE) } },
+    )
+    RadioRow(
+        label = stringResource(R.string.imp_trip_mode_layer),
+        selected = options.tripMode == TripImportMode.LAYER_ONLY,
+        onClick = { onUpdateOptions { it.copy(tripMode = TripImportMode.LAYER_ONLY) } },
+    )
+    if (options.tripMode == TripImportMode.MERGE && p.photoCount > 0) {
+        SwitchOptionRow(
+            label = stringResource(R.string.imp_trip_photos),
+            checked = options.tripIncludePhotos,
+            onCheckedChange = { v -> onUpdateOptions { it.copy(tripIncludePhotos = v) } },
+        )
+    }
+    if (options.tripMode == TripImportMode.MERGE && p.voiceNoteCount > 0) {
+        SwitchOptionRow(
+            label = stringResource(R.string.imp_trip_voice, p.voiceNoteCount),
+            checked = options.tripIncludeVoiceNotes,
+            onCheckedChange = { v -> onUpdateOptions { it.copy(tripIncludeVoiceNotes = v) } },
+        )
+    }
+    if (options.tripMode == TripImportMode.MERGE && p.areaCount > 0) {
+        SwitchOptionRow(
+            label = stringResource(R.string.imp_trip_areas, p.areaCount),
+            checked = options.tripIncludeAreas,
+            onCheckedChange = { v -> onUpdateOptions { it.copy(tripIncludeAreas = v) } },
         )
     }
 }
@@ -470,13 +585,15 @@ private fun GpxPreview(
     Text(
         stringResource(
             R.string.imp_gpx_counts,
-            layer.totalPointCount, layer.routes.size, layer.tracks.size, layer.areas.size,
+            // polygonCount also holds the closed outlines found in track segments; areaCount alone would read "Areas: 0"
+            // right above "areas detected: 1".
+            p.pointCount, p.routeCount, p.trackCount, maxOf(p.areaCount, p.polygonCount),
         ),
         style = MaterialTheme.typography.bodyMedium,
     )
-    if (layer.segmentCount > 0) {
+    if (p.segmentCount > 0) {
         Text(
-            stringResource(R.string.imp_gpx_segments, layer.segmentCount),
+            stringResource(R.string.imp_gpx_segments, p.segmentCount),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -489,11 +606,23 @@ private fun GpxPreview(
             overflow = TextOverflow.Ellipsis,
         )
     }
-    if (p.errors.isNotEmpty()) {
-        WarningBanner(stringResource(R.string.imp_gpx_errors, p.errors.size))
+    if (p.errorCount > 0) {
+        WarningBanner(stringResource(R.string.imp_gpx_errors, p.errorCount))
     }
     if (layer.unsupportedFeatures.isNotEmpty()) {
         WarningBanner(stringResource(R.string.imp_gpx_unsupported, layer.unsupportedFeatures.joinToString(", ")))
+    }
+    if (p.polygonCount > 0) {
+        Text(
+            stringResource(R.string.imp_gpx_areas_found, p.polygonCount, p.lineSegmentCount),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        SwitchOptionRow(
+            label = stringResource(R.string.imp_gpx_import_areas),
+            checked = options.importMapAreas,
+            onCheckedChange = { v -> onUpdateOptions { it.copy(importMapAreas = v) } },
+        )
     }
     if (p.duplicateLayerId != null) {
         WarningBanner(stringResource(R.string.imp_gpx_duplicate_warning, p.duplicateLayerId))
@@ -688,34 +817,28 @@ private fun WarningBanner(text: String) {
 
 @Composable
 private fun SwitchOptionRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    // The whole row is the switch: 48 dp target and one TalkBack node ("label, switch, on").
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
 @Composable
 private fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-        modifier = Modifier.fillMaxWidth(),
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(selected = selected, onClick = onClick)
-            Spacer(Modifier.width(4.dp))
-            Text(
-                label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        RadioButton(selected = selected, onClick = null)
+        Spacer(Modifier.width(12.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
     }
 }
 
@@ -728,6 +851,7 @@ private fun ImportKind.icon(): ImageVector = when (this) {
     ImportKind.IMAGE -> Icons.Outlined.Image
     ImportKind.APP_SETTINGS -> Icons.Outlined.Settings
     ImportKind.DETECTOR_CONFIG -> Icons.Outlined.Memory
+    ImportKind.TRIP -> Icons.Outlined.Share
     ImportKind.UNKNOWN -> Icons.Outlined.ErrorOutline
 }
 
@@ -740,6 +864,7 @@ private fun ImportKind.labelRes(): Int = when (this) {
     ImportKind.IMAGE -> R.string.imp_kind_image
     ImportKind.APP_SETTINGS -> R.string.imp_kind_app_settings
     ImportKind.DETECTOR_CONFIG -> R.string.imp_kind_detector_config
+    ImportKind.TRIP -> R.string.imp_kind_trip
     ImportKind.UNKNOWN -> R.string.imp_kind_unknown
 }
 

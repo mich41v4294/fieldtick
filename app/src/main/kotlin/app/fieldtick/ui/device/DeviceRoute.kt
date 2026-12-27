@@ -1,5 +1,6 @@
 package app.fieldtick.ui.device
 
+import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
@@ -42,7 +42,6 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import app.fieldtick.settings.ui.DeviceScreen
-import app.fieldtick.ui.connect.BatteryExemption
 import app.fieldtick.ui.connect.GateMessage
 import app.fieldtick.ui.connect.SurveyPermissions
 import app.fieldtick.ui.connect.rememberBluetoothGate
@@ -56,7 +55,8 @@ fun DeviceRoute(
     onBack: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenDetectorDetails: () -> Unit = {},
-    onOpenDetectorGuide: () -> Unit = {},
+    onOpenDetectorRequest: () -> Unit = {},
+    onOpenCheckSource: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val vm: DeviceViewModel = viewModel(factory = DeviceViewModel.factory(context.app))
@@ -66,7 +66,8 @@ fun DeviceRoute(
     val back by rememberUpdatedState(onBack)
     val diagnostics by rememberUpdatedState(onOpenDiagnostics)
     val details by rememberUpdatedState(onOpenDetectorDetails)
-    val detectorGuide by rememberUpdatedState(onOpenDetectorGuide)
+    val detectorRequest by rememberUpdatedState(onOpenDetectorRequest)
+    val checkSource by rememberUpdatedState(onOpenCheckSource)
 
     val gate = rememberBluetoothGate { msg ->
         if (msg != GateMessage.NoLocation) vm.cancelConnect()
@@ -134,27 +135,25 @@ fun DeviceRoute(
             override fun onDeviceVibrationChange(on: Boolean) = vm.setVibration(on)
             override fun onApplyAlarmsOnlyMasks() = vm.applyAlarmsOnly()
             override fun onRelease() = vm.release()
-            override fun onReconnect() = gate.run(requireAdapter = state?.simulated != true) { vm.reconnect(); BatteryExemption.requestOnce(context) }
+            override fun onReconnect() = gate.run(requireAdapter = state?.simulated != true, simulator = state?.simulated == true, startsSurvey = true) { vm.reconnect() }
             override fun onForget() = vm.forget()
             override fun onStartScan() = gate.run { vm.startScan() }
             override fun onStopScan() = vm.stopScan()
             override fun onConnect(address: String) {
                 val target = vm.prepareConnect(address)
-                gate.run {
-                    linker.associateThenConnect(target) { t ->
-                        vm.connect(t)
-                        BatteryExemption.requestOnce(context)
-                    }
+                gate.run(startsSurvey = true) {
+                    linker.associateThenConnect(target) { t -> vm.connect(t) }
                 }
             }
-            override fun onUseSimulator() = gate.run(requireAdapter = false) { vm.connect(Target.Simulator) }
+            override fun onUseSimulator() = gate.run(simulator = true, startsSurvey = true) { vm.connect(Target.Simulator) }
             override fun onAssociateCompanion() {
                 val t = vm.associationTarget() ?: return
                 gate.run { linker.associate(t.address, t.name) { ok -> vm.onAssociationResult(ok) } }
             }
             override fun onOpenDiagnostics() = diagnostics()
             override fun onOpenDetectorDetails() = details()
-            override fun onOpenDetectorGuide() = detectorGuide()
+            override fun onOpenCheckSource() = checkSource()
+            override fun onOpenDetectorRequest() = detectorRequest()
 
             override fun onDisplayPowerChange(on: Boolean) = vm.setScreenOn(on)
             override fun onBacklightChange(on: Boolean) = vm.setBacklight(on)
@@ -186,7 +185,7 @@ fun DeviceRoute(
                 LoadingIndicator(Modifier.size(40.dp))
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        FtSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
 }
 

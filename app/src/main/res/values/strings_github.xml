@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_gh_report">Report on GitHub</string>
+    <string name="ft_gh_saving">Preparing the bug report…</string>
+    <string name="ft_gh_saved">The bug report ZIP is saved in your Downloads folder as %1$s.</string>
+    <string name="ft_gh_checklist">Next, open GitHub. The form is already filled in with your app version, phone model and detector model. Describe what happened, then attach the ZIP: drag it into the comment box or tap “Paste, drop, or click to add files”.</string>
+    <string name="ft_gh_contents">The ZIP holds the connection log, counters and versions. Locations, notes, names, photos and contact data are left out, and detector serials and Bluetooth addresses are replaced by codes. You need a GitHub account, and nothing is sent until you submit the form yourself.</string>
+    <string name="ft_gh_open">Open GitHub</string>
+    <string name="ft_gh_share">Share elsewhere</string>
+    <string name="ft_gh_close">Close</string>
+    <string name="ft_gh_failed">The bug report could not be saved. You can still share it with another app.</string>
+    <string name="ft_gh_no_browser">No web browser was found to open GitHub.</string>
+    <string name="ft_gh_layer_help">Map layer not loading? Report it on GitHub</string>
+</resources>

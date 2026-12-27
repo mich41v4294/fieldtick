@@ -6,6 +6,7 @@ import androidx.annotation.StringRes
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.engine.Spectrum
+import app.fieldtick.signal.spectrum.KuthGeometry
 import app.fieldtick.signal.spectrum.Series
 import app.fieldtick.sessions.model.FindOrder
 import app.fieldtick.sessions.model.RockOrder
@@ -46,6 +47,12 @@ sealed interface RecordsEffect {
     /** `ACTION_SEND` of a file in `FileStore.exportsDir` / `photosDir` (granted through the FileProvider). */
     data class ShareFile(val file: File, val mime: String, val subject: String? = null, val text: String? = null) : RecordsEffect
 
+    /** `ACTION_SEND_MULTIPLE` of several files (all of the same [mime]), e.g. label images. */
+    data class ShareFiles(val files: List<File>, val mime: String) : RecordsEffect
+
+    /** Android print dialog for a finished label PDF; [format] sets the media size the dialog offers. */
+    data class PrintFile(val file: File, val format: app.fieldtick.qr.label.LabelFormat, val pages: Int) : RecordsEffect
+
     /** Storage Access Framework "save as": the route asks for a destination and copies [file] there. */
     data class SaveFile(val file: File, val mime: String, val suggestedName: String = file.name) : RecordsEffect
 
@@ -72,6 +79,9 @@ data class SpectrumPrefs(
     val autoRefreshS: Int = 10,
     /** Snapshot id shown as the compare overlay (shared by the list and the spectrum screen). */
     val compareId: Long? = null,
+    /** K/U/Th reference samples, one per line ([app.fieldtick.signal.spectrum.KuthReference.encode]); empty = none. */
+    val kuthReferences: String = "",
+    val kuthGeometry: KuthGeometry = KuthGeometry.GROUND_2PI,
 )
 
 /** In-memory [RecordsPrefs] (tests, previews). */
@@ -131,6 +141,8 @@ class SharedRecordsPrefs(context: Context) : MemoryRecordsPrefs() {
                 source = enumOr(sp.getString("sp.source", null), SpectrumSource.ACCUMULATED),
                 autoRefreshS = refresh,
                 compareId = sp.getLong("sp.compare", -1L).takeIf { it > 0 },
+                kuthReferences = sp.getString("sp.kuthRefs", null).orEmpty(),
+                kuthGeometry = enumOr(sp.getString("sp.kuthGeo", null), KuthGeometry.GROUND_2PI),
             ),
             enumOr(sp.getString("finds.order", null), FindOrder.NEWEST),
             enumOr(sp.getString("rocks.order", null), RockOrder.SCORE),
@@ -152,6 +164,8 @@ class SharedRecordsPrefs(context: Context) : MemoryRecordsPrefs() {
             .putString("sp.source", p.source.name)
             .putInt("sp.autoRefresh", p.autoRefreshS)
             .putLong("sp.compare", p.compareId ?: -1L)
+            .putString("sp.kuthRefs", p.kuthReferences)
+            .putString("sp.kuthGeo", p.kuthGeometry.name)
             .apply()
     }
 

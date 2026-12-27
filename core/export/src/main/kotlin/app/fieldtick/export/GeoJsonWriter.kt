@@ -25,13 +25,15 @@ object GeoJsonWriter {
         maxGapMs: Long = TrackGeometry.DEFAULT_MAX_GAP_MS,
         samplePoints: Boolean = false,
         pretty: Boolean = true,
+        /** More tracks (other members of a group outing, already filtered for the destination). */
+        extraTracks: List<ExportTrack> = emptyList(),
     ) {
         val j = JsonWriter(out, pretty)
         j.beginObject()
         j.name("type").value("FeatureCollection")
         j.name("features").beginArray()
 
-        if (track != null) {
+        for (track in listOfNotNull(track) + extraTracks) {
             val allSegments = TrackGeometry.segments(track.points, maxGapMs)
             val segs = allSegments.filter { it.size >= 2 }
             if (segs.isNotEmpty()) {
@@ -112,7 +114,8 @@ object GeoJsonWriter {
         out: OutputStream,
         maxGapMs: Long = TrackGeometry.DEFAULT_MAX_GAP_MS,
         samplePoints: Boolean = false,
-    ) = writeUtf8(out) { write(track, finds, it, maxGapMs, samplePoints) }
+        extraTracks: List<ExportTrack> = emptyList(),
+    ) = writeUtf8(out) { write(track, finds, it, maxGapMs, samplePoints, true, extraTracks) }
 
     fun toString(track: ExportTrack?, finds: List<ExportFind> = emptyList(), samplePoints: Boolean = false): String =
         java.io.StringWriter().also { write(track, finds, it, samplePoints = samplePoints) }.toString()

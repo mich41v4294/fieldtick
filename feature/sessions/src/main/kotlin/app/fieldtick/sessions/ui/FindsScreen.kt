@@ -1,10 +1,15 @@
 package app.fieldtick.sessions.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import app.fieldtick.designsystem.onSecondaryClick
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -18,6 +23,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -28,20 +34,27 @@ import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Diamond
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Done
+import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -80,13 +93,17 @@ import app.fieldtick.sessions.model.FindComparator
 import app.fieldtick.sessions.model.FindItem
 import app.fieldtick.sessions.model.FindOrder
 import app.fieldtick.sessions.model.FindsUiState
+import app.fieldtick.sessions.model.LabelRequest
 import app.fieldtick.sessions.model.Lists
 import app.fieldtick.sessions.model.RockUi
 import app.fieldtick.sessions.model.SessionsDisplay
 import app.fieldtick.sessions.photo.PhotoImage
 import app.fieldtick.sessions.ui.common.EmptyState
 import app.fieldtick.sessions.ui.common.LevelShape
-import app.fieldtick.sessions.ui.common.PrivacyIcon
+import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.sessions.ui.common.VisibilityIcon
+import app.fieldtick.sessions.ui.common.visibilityIcon
+import app.fieldtick.sessions.ui.common.visibilityLabel
 import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.levelContentColor
 import app.fieldtick.sessions.ui.common.tabular
@@ -95,13 +112,30 @@ import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 /** Callbacks of [FindsScreen]. */
 @Stable
 interface FindsActions {
+    /** Isotope analysis of a stored spectrum (by id) for the label's "radiation chain" line; null = not available. */
+    suspend fun spectrumChain(spectrumId: Long): app.fieldtick.signal.spectrum.MainChain? = null
     fun onOpen(id: Long) {}
     fun onOrderChange(order: FindOrder) {}
     /** "How to measure a rock" (standard rock protocol). */
     fun onOpenRockHelp() {}
 
+    /** "Share trip…" for the walks (sessions) the selected finds were recorded in. Opens the trip options sheet. */
+    fun onShareTrip(sessionIds: List<Long>) {}
+
+    /** Sets Private / Group / Public on the selected finds. */
+    fun onSetVisibility(ids: List<Long>, visibility: FindVisibility) {}
+
+    /** The answer to [FindsUiState.bulkShare]. */
+    fun onBulkShareChoice(choice: app.fieldtick.sessions.model.BulkShareChoice) {}
+
     /** Tapped a peer tab of the Records destination (Sessions / Rocks / Finds). */
     fun onTabSelected(tab: RecordsTab) {}
+
+    /** "Scan label": open the camera scanner for a sample label's QR code. */
+    fun onScanLabel() {}
+
+    /** Render, print or share the QR labels chosen in the label sheet. */
+    fun onMakeLabels(request: LabelRequest) {}
 }
 
 /**
@@ -119,18 +153,66 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
     // Drop selections whose finds disappeared (deleted elsewhere).
     val ids = remember(state.finds) { state.finds.mapTo(HashSet()) { it.id } }
     LaunchedEffect(ids) { if (selected.any { it !in ids }) selected = selected.filter { it in ids } }
+    // Multi-select (long press) → "Share trip…": shares the walks the selected finds were recorded in.
+    var tripSelection by rememberSaveable { mutableStateOf<Set<Long>>(emptySet()) }
+    val tripSelected = remember(tripSelection, ids) { tripSelection.filter { it in ids } }
+    val tripMode = tripSelected.isNotEmpty() && !compareMode
+    var showLabels by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = tripMode) { tripSelection = emptySet() }
+    state.bulkShare?.let { BulkShareDialog(it, actions::onBulkShareChoice) }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             Column {
-                LargeFlexibleTopAppBar(
+                if (tripMode) {
+                    val sessionIds = state.finds.filter { it.id in tripSelected }.mapNotNull { it.sessionId }.distinct()
+                    AdaptiveTopAppBar(
+                        title = { Text(pluralStringResource(R.plurals.st_trip_selected, tripSelected.size, tripSelected.size)) },
+                        navigationIcon = {
+                            IconButton(onClick = { tripSelection = emptySet() }) {
+                                Icon(Icons.Rounded.Close, stringResource(R.string.st_trip_cancel_selection))
+                            }
+                        },
+                        actions = {
+                            var visMenu by remember { mutableStateOf(false) }
+                            Box {
+                                IconButton(onClick = { visMenu = true }) {
+                                    Icon(Icons.Rounded.Visibility, stringResource(R.string.st_vis_set_action))
+                                }
+                                DropdownMenu(expanded = visMenu, onDismissRequest = { visMenu = false }) {
+                                    for (v in FindVisibility.entries) {
+                                        DropdownMenuItem(
+                                            text = { Text(visibilityLabel(v)) },
+                                            leadingIcon = { Icon(visibilityIcon(v), null) },
+                                            onClick = {
+                                                visMenu = false
+                                                actions.onSetVisibility(tripSelected.toList(), v)
+                                                tripSelection = emptySet()
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                            // Finds placed on the map outside a walk have no session to share.
+                            IconButton(onClick = { showLabels = true }) {
+                                Icon(Icons.Rounded.QrCode2, stringResource(R.string.st_labels_action))
+                            }
+                            IconButton(onClick = { actions.onShareTrip(sessionIds); tripSelection = emptySet() }, enabled = sessionIds.isNotEmpty()) {
+                                Icon(Icons.Rounded.IosShare, stringResource(R.string.st_trip_title))
+                            }
+                        },
+                        scrollBehavior = scroll,
+                    )
+                } else AdaptiveTopAppBar(
+                    large = true,
                     title = { Text(stringResource(R.string.st_finds_leaderboard)) },
                     subtitle = {
                         if (state.finds.isNotEmpty()) Text(pluralStringResource(R.plurals.st_finds_count, state.finds.size, state.finds.size))
                     },
                     actions = {
+                        IconButton(onClick = actions::onScanLabel) { Icon(Icons.Rounded.QrCodeScanner, stringResource(R.string.st_scan_label)) }
                         IconToggleButton(
                             checked = compareMode,
                             onCheckedChange = { compareMode = it; if (!it) selected = emptyList() },
@@ -192,10 +274,15 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
                     find = f,
                     rank = if (Lists.isRanked(f, state.order)) i + 1 else null,
                     display = state.display,
-                    selecting = compareMode,
-                    selected = isSel,
+                    selecting = compareMode || tripMode,
+                    selected = if (tripMode) f.id in tripSelected else isSel,
+                    onLongClick = if (compareMode) null else {
+                        { tripSelection = if (f.id in tripSelected) tripSelected.toSet() - f.id else tripSelected.toSet() + f.id }
+                    },
                     onClick = {
-                        if (compareMode) {
+                        if (tripMode) {
+                            tripSelection = if (f.id in tripSelected) tripSelected.toSet() - f.id else tripSelected.toSet() + f.id
+                        } else if (compareMode) {
                             selected = when {
                                 isSel -> selected - f.id
                                 selected.size >= 2 -> listOf(selected.last(), f.id)
@@ -211,6 +298,16 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
         }
     }
 
+    if (showLabels) {
+        LabelSheet(
+            finds = sorted.filter { it.id in tripSelected },
+            display = state.display,
+            onRequest = { showLabels = false; tripSelection = emptySet(); actions.onMakeLabels(it) },
+            onDismiss = { showLabels = false },
+            chainFor = actions::spectrumChain,
+        )
+    }
+
     val a = state.finds.firstOrNull { it.id == selected.getOrNull(0) }
     val b = state.finds.firstOrNull { it.id == selected.getOrNull(1) }
     if (showComparison && a != null && b != null) {
@@ -222,7 +319,10 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
 
 @Composable
 private fun SortChips(order: FindOrder, doseUnit: DoseRateUnit, onChange: (FindOrder) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+    // Bring the active sort into view: "Rock score" sits off-screen on a phone.
+    val listState = rememberLazyListState()
+    LaunchedEffect(order) { listState.animateScrollToItem(FindOrder.entries.indexOf(order)) }
+    LazyRow(state = listState, horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
         items(FindOrder.entries) { o ->
             FilterChip(
                 selected = order == o,
@@ -265,7 +365,7 @@ internal fun rockSummary(r: RockUi, doseUnit: DoseRateUnit): String {
     return SessionFormat.withSigma(r.netMicroSvH, r.netMicroSvHSigma, locale, doseUnit) + " " + doseUnit.label + " · " + state
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun FindCardRow(
     find: FindItem,
@@ -275,15 +375,22 @@ fun FindCardRow(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Long press starts the "Share trip…" selection (null = not offered). */
+    onLongClick: (() -> Unit)? = null,
 ) {
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
+    val selectLabel = stringResource(R.string.st_trip_select)
     Surface(
-        onClick = onClick,
         shape = MaterialTheme.shapes.extraLarge,
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.secondary) else null,
-        modifier = modifier.fillMaxWidth().semantics {
+        modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).combinedClickable(
+            role = if (selecting) Role.Checkbox else Role.Button,
+            onClick = onClick,
+            onLongClick = onLongClick,
+            onLongClickLabel = if (onLongClick != null) selectLabel else null,
+        ).onSecondaryClick(enabled = onLongClick != null) { onLongClick?.invoke() }.semantics {
             if (selecting) {
                 this.selected = selected
                 role = Role.Checkbox
@@ -333,16 +440,17 @@ fun FindCardRow(
                     }
                     Text(findTitle(find), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     Spacer(Modifier.size(6.dp))
-                    PrivacyIcon(find.isPrivate, Modifier.size(16.dp))
+                    VisibilityIcon(find.visibility, Modifier.size(16.dp))
                 }
                 Row(verticalAlignment = Alignment.Bottom) {
+                    val headline = SessionFormat.doseRateMeasure(find.headlineDoseRate, locale, display.doseUnit)
                     Text(
-                        if (find.hasReading) SessionFormat.doseRate(find.headlineDoseRate, locale, display.doseUnit) else "—",
+                        if (find.hasReading) headline.value else "—",
                         style = MaterialTheme.typography.headlineSmall.tabular().copy(fontWeight = FontWeight.Bold),
                         color = levelContentColor(find.level),
                     )
                     Spacer(Modifier.size(4.dp))
-                    Text(display.doseUnit.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
+                    Text(if (find.hasReading) headline.unit else display.doseUnit.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
                     find.headlineRatio?.let {
                         Spacer(Modifier.size(10.dp))
                         Text(SessionFormat.ratio(it, locale), style = MaterialTheme.typography.titleSmall.tabular(), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(bottom = 3.dp))
@@ -364,8 +472,38 @@ fun FindCardRow(
                             Text(who, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+                    find.originLabel?.let { app.fieldtick.sessions.ui.common.OriginBadge(it) }
                 }
             }
         }
     }
+}
+
+/**
+ * A bulk Group / Public change during a group outing that would send older finds (exact positions) to the outing: Share sends
+ * all, Only new sends only the finds of this outing (every level still changes here), Cancel changes nothing.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun BulkShareDialog(prompt: app.fieldtick.sessions.model.BulkSharePrompt, onChoice: (app.fieldtick.sessions.model.BulkShareChoice) -> Unit) {
+    val cancel = { onChoice(app.fieldtick.sessions.model.BulkShareChoice.CANCEL) }
+    AlertDialog(
+        onDismissRequest = cancel,
+        icon = { Icon(Icons.Rounded.Visibility, null) },
+        title = { Text(stringResource(R.string.st_bulk_share_title)) },
+        text = { Text(pluralStringResource(R.plurals.st_bulk_share_text, prompt.olderCount, prompt.olderCount)) },
+        confirmButton = {
+            // Pill buttons that wrap (large fonts, Czech/Slovak), never hide in an overflow menu: Cancel · Only new · Share.
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                androidx.compose.material3.TextButton(cancel, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.st_bulk_share_cancel)) }
+                androidx.compose.material3.FilledTonalButton({ onChoice(app.fieldtick.sessions.model.BulkShareChoice.ONLY_NEW) }, Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.st_bulk_share_only_new))
+                }
+                Button({ onChoice(app.fieldtick.sessions.model.BulkShareChoice.SHARE_ALL) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.st_bulk_share_all)) }
+            }
+        },
+    )
 }

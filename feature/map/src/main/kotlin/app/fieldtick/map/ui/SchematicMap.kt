@@ -2,6 +2,7 @@ package app.fieldtick.map.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +22,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.drawTopoBackdrop
@@ -53,6 +56,9 @@ val LocalSchematicTopoBackdrop = androidx.compose.runtime.staticCompositionLocal
 /**
  * Canvas rendering of the overlays without a base map: used for Compose previews (MapView cannot
  * run there) and as a graceful fallback if the map engine fails to start.
+ *
+ * @param onTrackClick a tap near the drawn track reports the sample closest to the tap, matching
+ *   the [SurveyMap] track tap target on the real map; null keeps the track a pure drawing.
  */
 @Composable
 internal fun SchematicMap(
@@ -66,29 +72,39 @@ internal fun SchematicMap(
     modifier: Modifier = Modifier,
     note: String? = null,
     plugins: List<MapOverlayPlugin.Schematic> = emptyList(),
+    onTrackClick: ((MapTrackPoint) -> Unit)? = null,
 ) {
     val bg = MaterialTheme.colorScheme.surfaceContainerHighest
     val grid = MaterialTheme.colorScheme.outlineVariant
     val outline = MaterialTheme.colorScheme.surface
     val primary = MaterialTheme.colorScheme.primary
     val topo = if (LocalSchematicTopoBackdrop.current) topoColorsFrom(MaterialTheme.colorScheme) else null
-    Box(modifier.background(bg)) {
+    val tapRadiusPx = 24f * LocalDensity.current.density
+    Box(
+        modifier.then(
+            if (onTrackClick == null || track.isEmpty()) Modifier
+            else Modifier.pointerInput(track, heatCells, finds, position, detector, plugins, onTrackClick) {
+                // Hit test on the same projection the canvas draws with, so a tap lands where the
+                // track is drawn; the nearest sample within the tap radius is reported.
+                detectTapGestures { tap ->
+                    val proj = schematicProjection(
+                        size.width.toFloat(), size.height.toFloat(),
+                        schematicPoints(track, heatCells, finds, position, detector, plugins),
+                    )
+                    val hit = proj?.let { p ->
+                        track.map { it to (p.of(it.lat, it.lon) - tap).getDistance() }
+                            .minByOrNull { it.second }
+                            ?.takeIf { it.second <= tapRadiusPx }
+                            ?.first
+                    }
+                    if (hit != null) onTrackClick(hit)
+                }
+            },
+        ).background(bg),
+    ) {
         Canvas(Modifier.matchParentSize()) {
-            val pts = buildList {
-                track.forEach { add(LatLon(it.lat, it.lon)) }
-                heatCells.forEach { add(it.bounds.center) }
-                finds.forEach { add(LatLon(it.lat, it.lon)) }
-                position?.let { add(LatLon(it.lat, it.lon)) }
-                detector?.let { add(LatLon(it.lat, it.lon)) }
-                plugins.forEach { pl -> pl.marks.forEach { add(it.at) }; pl.lines.forEach { l -> addAll(l.points) } }
-            }
-            val b = GeoBounds.of(pts)?.expandedBy(15.0) ?: return@Canvas
-            val sx = size.width / max(b.east - b.west, 1e-9)
-            val sy = size.height / max(b.north - b.south, 1e-9)
-            val s = min(sx, sy)
-            val ox = (size.width - (b.east - b.west) * s) / 2
-            val oy = (size.height - (b.north - b.south) * s) / 2
-            fun p(lat: Double, lon: Double) = Offset(((lon - b.west) * s + ox).toFloat(), ((b.north - lat) * s + oy).toFloat())
+            val proj = schematicProjection(size.width, size.height, schematicPoints(track, heatCells, finds, position, detector, plugins)) ?: return@Canvas
+            val p = proj::of
             if (topo != null) {
                 drawTopoBackdrop(topo)
             } else {
@@ -116,7 +132,7 @@ internal fun SchematicMap(
                 )
             }
             // Plugin content sits between the heat grid and the user's own track/finds (as on the real map).
-            drawPluginSchematics(plugins, ::p, outline, primary)
+            drawPluginSchematics(plugins, p, outline, primary)
             for (f in finds) {
                 val band = maxOf(f.doseRateMicroSvH?.let { scale.band(it) } ?: f.level.toBand(), f.level.toBand())
                 val color = Color(scale.colorArgb(band))
@@ -131,7 +147,7 @@ internal fun SchematicMap(
             }
             position?.let {
                 val c = p(it.lat, it.lon)
-                val accPx = (it.accuracyM / 111_320.0 * s).toFloat()
+                val accPx = (it.accuracyM / 111_320.0 * proj.scale).toFloat()
                 drawCircle(Color(0x221A73E8), accPx, c)
                 drawCircle(Color(0x661A73E8), accPx, c, style = Stroke(1.dp.toPx()))
                 drawCircle(Color.White, 11.dp.toPx(), c)
@@ -146,6 +162,47 @@ internal fun SchematicMap(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 private val heatWorker = Dispatchers.Default.limitedParallelism(1)
+
+/**
+ * Every geographic point the schematic projection fits: the track, heat cell centres, finds, the
+ * position, the detector and any plugin content. The canvas drawing and the track hit test share
+ * it, so a tap lands where the track is drawn.
+ */
+internal fun schematicPoints(
+    track: List<MapTrackPoint>,
+    heatCells: List<HeatCell>,
+    finds: List<MapFind>,
+    position: MapPosition?,
+    detector: DetectorLastKnown?,
+    plugins: List<MapOverlayPlugin.Schematic>,
+): List<LatLon> = buildList {
+    track.forEach { add(LatLon(it.lat, it.lon)) }
+    heatCells.forEach { add(it.bounds.center) }
+    finds.forEach { add(LatLon(it.lat, it.lon)) }
+    position?.let { add(LatLon(it.lat, it.lon)) }
+    detector?.let { add(LatLon(it.lat, it.lon)) }
+    plugins.forEach { pl -> pl.marks.forEach { add(it.at) }; pl.lines.forEach { l -> addAll(l.points) } }
+}
+
+/**
+ * The schematic screen mapping: fits [pts] into [width]×[height] keeping their aspect ratio,
+ * centred, with a 15 m frame around a degenerate (single-spot) input. Null when no point is valid.
+ */
+internal fun schematicProjection(width: Float, height: Float, pts: List<LatLon>): SchematicProjection? {
+    val b = GeoBounds.of(pts)?.expandedBy(15.0) ?: return null
+    val sx = width / max(b.east - b.west, 1e-9)
+    val sy = height / max(b.north - b.south, 1e-9)
+    val s = min(sx, sy)
+    val ox = (width - (b.east - b.west) * s) / 2
+    val oy = (height - (b.north - b.south) * s) / 2
+    return SchematicProjection(b, s, ox, oy)
+}
+
+/** Screen position of a geographic point under [schematicProjection]; [scale] is px per degree. */
+internal class SchematicProjection(val bounds: GeoBounds, val scale: Double, private val ox: Double, private val oy: Double) {
+    fun of(lat: Double, lon: Double): Offset =
+        Offset(((lon - bounds.west) * scale + ox).toFloat(), ((bounds.north - lat) * scale + oy).toFloat())
+}
 
 /**
  * Bins [track] into a heat grid incrementally (only new points are processed) off the main

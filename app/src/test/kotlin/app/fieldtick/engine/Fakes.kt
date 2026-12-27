@@ -217,5 +217,5 @@ class PausableTransport(private val inner: DetectorTransport) : DetectorTranspor
     override suspend fun readRssi(): Int? = inner.readRssi()
 }
 
-/** The drivers the engine tests connect through (the app's registry minus the placeholder ScintiCore). */
+/** The drivers the engine tests connect through (RadiaCode + the built-in simulator; other drivers get their own registries). */
 fun testDrivers(): DriverRegistry = DriverRegistry(listOf(RadiacodeDriver(), SimulatorDriver()))

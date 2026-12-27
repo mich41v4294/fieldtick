@@ -28,10 +28,21 @@ interface TtsGuidanceActions {
 }
 
 @Stable
+/** The Quick Settings tiles the app offers. */
+enum class QuickTile { SURVEY, MARK_FIND, CAR_MODE }
+
 interface SettingsActions : TtsGuidanceActions {
     fun onSettingsChange(settings: AppSettings) {}
+    /** A switch on the Privacy screen changed (stored in the UI preferences, see [PrivacyUiState]). */
+    fun onPrivacyChange(next: PrivacyUiState) {}
+    /** Opens a web page in the browser (the privacy policy on the Privacy screen). */
+    fun onOpenUrl(url: String) {}
     fun onNavigate(destination: SettingsDestination) {}
     fun onBack() {}
+    /** Open a GitHub page (bug form, feature form, detector form, issues list) in the browser. */
+    fun onOpenFeedback(link: app.fieldtick.model.feedback.FeedbackLink) {}
+    /** The user dismissed the one-time feedback tip (or used it). */
+    fun onDismissFeedbackTip() {}
 
     // Alarms
     /** Play the earcon + phrase (+ watch haptic) of [level] so the user knows what it sounds like. */
@@ -40,6 +51,10 @@ interface SettingsActions : TtsGuidanceActions {
     // Sound & speech
     /** Play a few seconds of [mode] at the current volume. */
     fun onAuditionSound(mode: SoundMode) {}
+    /** Pause the running sound sample (the Sound screen's play button turns into a resume). */
+    fun onPauseAudition() {}
+    /** Continue the sound sample paused by [onPauseAudition]. */
+    fun onResumeAudition() {}
     /** Speak a sample announcement with the current TTS settings. */
     fun onTestVoice() {}
     /** Open RHVoice on F-Droid (Czech/Slovak voices for GrapheneOS). */
@@ -55,6 +70,12 @@ interface SettingsActions : TtsGuidanceActions {
 
     // Map
     fun onOpenOfflineMaps() {}
+
+    // Quick access (Display)
+    /** Ask the system to add a Quick Settings tile (Android 13+; older versions get a hint). */
+    fun onAddQuickTile(tile: QuickTile) {}
+    /** Ask the launcher to pin the home-screen widget. */
+    fun onAddHomeWidget() {}
 
     // Backup (no account needed)
     /** Build a backup ZIP and open the share sheet (Google Drive, Nextcloud, e-mail …). */
@@ -119,8 +140,10 @@ interface DeviceActions {
     fun onOpenDiagnostics() {}
     /** Detector details: identity, firmware (vendor-app hand-off), diagnostics, registers. */
     fun onOpenDetectorDetails() {}
+    /** Check-source log: reference-source runs that show whether this detector still reads the same. */
+    fun onOpenCheckSource() {}
     /** Universal guided detector addition and report. */
-    fun onOpenDetectorGuide() {}
+    fun onOpenDetectorRequest() {}
 
     // Detector-side settings (shown only when [DeviceUiState.features] allows them)
     /** Switch the detector's screen on/off now. */
@@ -160,8 +183,19 @@ interface DiagnosticsActions {
     fun onDeleteCapture(name: String) {}
     fun onCaptureChange(enabled: Boolean) {}
     fun onExportDebugBundle() {}
+    /** Save the bug-report ZIP to Downloads, then open the prefilled GitHub bug form. */
+    fun onReportOnGitHub() {}
     fun onSimulatorChange(enabled: Boolean) {}
     fun onDeveloperModeChange(enabled: Boolean) {}
+    /** Developer tool: the simulator goes silent for a while to exercise the no-data watchdog. */
+    fun onSimulateLinkLoss() {}
+    fun onExperimentalDetectorsChange(enabled: Boolean) {}
+    /** Share a bug report ZIP that includes the stored crash reports. */
+    fun onShareCrashReports() {}
+    fun onDeleteCrashReports() {}
+    fun onCrashPromptChange(enabled: Boolean) {}
+    /** Developer tool: throws an uncaught exception to test crash reporting. */
+    fun onCrashNow() {}
 }
 
 /** Setup checklist / onboarding side effects. */
@@ -181,6 +215,7 @@ interface AboutActions {
     fun onBack() {}
     fun onOpenUrl(url: String) {}
     fun onOpenSafety() {}
+    fun onOpenFeedback(link: app.fieldtick.model.feedback.FeedbackLink) {}
 }
 
 /** Integrations screen side effects (local broadcasts + MQTT / Home Assistant). */

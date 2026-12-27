@@ -5,6 +5,7 @@ import app.fieldtick.engine.AlarmInfo
 import app.fieldtick.engine.AlarmItem
 import app.fieldtick.engine.BackgroundInfo
 import app.fieldtick.engine.RockInfo
+import app.fieldtick.engine.SurveyPhase
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.live.BackgroundPhase
 import app.fieldtick.live.ChartRange
@@ -17,6 +18,7 @@ import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.HeroValue
 import app.fieldtick.model.LinkState
+import app.fieldtick.model.TransportKind
 import app.fieldtick.prefs.UiPrefs
 import app.fieldtick.signal.BackgroundSource
 import app.fieldtick.signal.RockPhase as SignalRockPhase
@@ -160,6 +162,53 @@ class LiveViewModelTest {
             assertThat(s.chart.ratioThresholds.map { it.value }).containsExactly(3.0, 10.0).inOrder()
             assertThat(s.findDetector).isNull()
             assertThat(s.detector.batteryPct).isEqualTo(82)
+        }
+    }
+
+    @Test
+    fun `disconnecting the simulator survey falls back to the standard disconnected look`() = runTest(dispatcher) {
+        // A simulator survey the engine just stopped keeps its target, device and chart history in
+        // SurveyState (the Detector and Settings screens still read them to offer the released
+        // detector); only the phase and the link change. The Live screen must not leak any of it.
+        val vm = vm()
+        observe(vm) {
+            val running = current(vm)
+            assertThat(running.link.simulator).isTrue()
+            assertThat(running.chart.history).isNotEmpty()
+
+            // Disconnect: the survey ends (stop from Live, the notification or the simulator switch).
+            survey.update {
+                it.copy(
+                    phase = SurveyPhase.IDLE,
+                    link = it.link.copy(state = LinkState.DISCONNECTED, dataAgeMs = null, readingStale = false),
+                )
+            }
+            val stopped = current(vm)
+            assertThat(stopped.surveying).isFalse()
+            assertThat(LiveVisuals.heroMode(stopped)).isEqualTo(HeroMode.DISCONNECTED)
+            assertThat(stopped.link.simulator).isFalse()
+            assertThat(stopped.link.deviceName).isNull()
+            assertThat(stopped.link.deviceShortName).isNull()
+            assertThat(stopped.link.transport).isNull()
+            assertThat(stopped.reading).isNull()
+            assertThat(stopped.chart.history).isEmpty()
+            assertThat(stopped.background.phase).isEqualTo(BackgroundPhase.NOT_SET)
+
+            // Reconnect: the survey runs again and the simulator UI comes back; stopping again cleans up again.
+            repeat(2) {
+                survey.update {
+                    it.copy(phase = SurveyPhase.RUNNING, link = it.link.copy(state = LinkState.CONNECTED, dataAgeMs = 400, transport = TransportKind.SIMULATOR))
+                }
+                val again = current(vm)
+                assertThat(again.link.simulator).isTrue()
+                assertThat(again.link.transport).isEqualTo(TransportKind.SIMULATOR)
+                assertThat(again.chart.history).isNotEmpty()
+                survey.update { it.copy(phase = SurveyPhase.IDLE, link = it.link.copy(state = LinkState.DISCONNECTED, dataAgeMs = null)) }
+                val reStopped = current(vm)
+                assertThat(reStopped.link.simulator).isFalse()
+                assertThat(reStopped.link.transport).isNull()
+                assertThat(reStopped.chart.history).isEmpty()
+            }
         }
     }
 

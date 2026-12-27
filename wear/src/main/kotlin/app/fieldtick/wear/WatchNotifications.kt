@@ -14,11 +14,17 @@ import app.fieldtick.model.AlarmLevel
 object WatchNotifications {
     private const val TAG = "FieldTick"
 
-    /** Alarms: high importance for heads-up/full-screen; silent because [Haptics] owns vibration. */
+    /** Alarms: high importance for heads-up/full-screen (alarms only); silent because [Haptics] owns vibration. */
     const val CHANNEL_ALARM = "alarms_v2"
     private const val ARM_PROMPT_TIMEOUT_MS = 5 * 60_000L
     const val CHANNEL_GUARD = "guard"
     const val CHANNEL_SETUP = "setup"
+
+    /**
+     * Heads-up (high importance, own vibration) for non-alarm prompts such as "open FieldTick to arm the guard".
+     * Never uses a full-screen intent: Google Play only allows those for alarms and calls.
+     */
+    const val CHANNEL_PROMPT = "prompt"
     private const val LEGACY_CHANNEL_ALARM = "alarm"
 
     const val ID_GUARD = 10
@@ -27,27 +33,39 @@ object WatchNotifications {
     const val ID_NOTICE = 13
     const val ID_TEST = 14
     const val ID_GUARD_STOPPED = 21
+    const val ID_CRASH_HINT = 22
 
     fun ensureChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.deleteNotificationChannel(LEGACY_CHANNEL_ALARM)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_ALARM, context.getString(R.string.channel_alarms), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = context.getString(R.string.channel_alarms_desc)
                 enableVibration(false)
                 setSound(null, null)
             },
         )
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_GUARD, context.getString(R.string.channel_guard), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL_GUARD, context.getString(R.string.channel_guard), NotificationManager.IMPORTANCE_LOW)
+                .apply { description = context.getString(R.string.channel_guard_desc) },
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_PROMPT, context.getString(R.string.channel_prompts), NotificationManager.IMPORTANCE_HIGH)
+                .apply { description = context.getString(R.string.channel_prompts_desc) },
         )
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_SETUP, context.getString(R.string.channel_setup), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = context.getString(R.string.channel_setup_desc)
                 enableVibration(false)
             },
         )
     }
 
-    /** False on API 34+ when the user/system revoked "full-screen intents" for this app. */
+    /**
+     * False on API 34+ when the user/system revoked "full-screen intents" for this app. Only genuine alarms
+     * ([postAlarm]) ever use one; without the grant they degrade to a heads-up and the STATUS page offers the
+     * system toggle (ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).
+     */
     fun canUseFullScreenIntent(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < 34) return true
         return context.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true
@@ -84,6 +102,9 @@ object WatchNotifications {
     /**
      * Serious alarm (WARNING/DANGER/CONNECTION_LOST): ongoing until acknowledged or cleared, with a
      * full-screen intent. Cancelled and re-posted each time so the full-screen intent fires again.
+     * This is the only place a full-screen intent is used (Play USE_FULL_SCREEN_INTENT policy: alarms only).
+     * CONNECTION_LOST is kept here on purpose: it is the watch's own alarm for "no readings are arriving",
+     * which the wearer must notice with the screen off, like a dose alarm.
      */
     fun postAlarm(context: Context, a: ActiveAlarm) {
         ensureChannels(context)
@@ -92,7 +113,7 @@ object WatchNotifications {
         val b = NotificationCompat.Builder(context, CHANNEL_ALARM)
             .setSmallIcon(R.drawable.ic_stat_radiation)
             .setContentTitle(title)
-            .setContentText(a.text.ifEmpty { title })
+            .setContentText(app.fieldtick.wear.logic.SurfaceFormat.display(a.text.ifEmpty { title }))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -185,6 +206,27 @@ object WatchNotifications {
 
     private const val TEST_TIMEOUT_MS = 8_000L
 
+    /**
+     * "FieldTick on the watch closed unexpectedly": the records stay on the watch and the phone's Diagnostics pulls
+     * them into a bug report on request. Quiet (no vibration); replaces an earlier hint instead of stacking.
+     */
+    fun postCrashHint(context: Context) {
+        ensureChannels(context)
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        val n = NotificationCompat.Builder(context, CHANNEL_SETUP)
+            .setSmallIcon(R.drawable.ic_stat_radiation)
+            .setContentTitle(context.getString(R.string.crash_hint_title))
+            .setContentText(context.getString(R.string.crash_hint_text))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.crash_hint_text)))
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openAppIntent(context))
+            .build()
+        runCatching { nm.notify(ID_CRASH_HINT, n) }.onFailure { Log.w(TAG, "cannot post crash hint", it) }
+    }
+
     fun cancelNotice(context: Context) {
         context.getSystemService(NotificationManager::class.java)?.cancel(ID_NOTICE)
     }
@@ -196,17 +238,16 @@ object WatchNotifications {
     fun postArmGuard(context: Context, fullScreen: Boolean = false) {
         ensureChannels(context)
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        if (fullScreen && canUseFullScreenIntent(context)) {
-            // The phone asked for the watch app (session start) and couldn't open it remotely: open it via a
-            // full-screen intent (screen off) or a heads-up (screen on). The alarm channel is the high-importance
-            // one; it has no sound/vibration of its own.
-            val n = NotificationCompat.Builder(context, CHANNEL_ALARM)
+        if (fullScreen) {
+            // The phone asked for the watch app (session start) and couldn't open it remotely. This is a
+            // reminder, not an alarm, so: a plain high-priority heads-up (no full-screen intent) plus a haptic
+            // buzz from the caller. Tapping it opens the app.
+            val n = NotificationCompat.Builder(context, CHANNEL_PROMPT)
                 .setSmallIcon(R.drawable.ic_stat_radiation)
                 .setContentTitle(context.getString(R.string.guard_refused_title))
                 .setContentText(context.getString(R.string.guard_refused_text))
                 .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.guard_refused_text)))
                 .setContentIntent(openAppIntent(context))
-                .setFullScreenIntent(openAppIntent(context), true)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)

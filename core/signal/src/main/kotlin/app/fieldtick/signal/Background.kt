@@ -73,7 +73,7 @@ data class BackgroundCaptureProgress(
     val elapsedMs: Long,
     val durationMs: Long,
     val samples: Int,
-    /** Running mean so far (for live display). */
+    /** Running robust centre (median) of the readings so far, for live display; an initial burst can't skew it like a mean. */
     val meanCps: Double,
 ) {
     val progress: Float get() = if (durationMs <= 0) 1f else (elapsedMs.toFloat() / durationMs).coerceIn(0f, 1f)
@@ -203,7 +203,7 @@ class BackgroundEstimator(
         capDose += sample.doseRateMicroSvH
         capTeff += teffS
         val elapsed = sample.elapsedMs - start
-        captureProgress = BackgroundCaptureProgress(start, elapsed, config.backgroundCaptureMs, capN, capSumCps / capN)
+        captureProgress = BackgroundCaptureProgress(start, elapsed, config.backgroundCaptureMs, capN, Stats.median(capCps.toDoubleArray()))
         if (elapsed >= config.backgroundCaptureMs && capN >= 3) {
             val r = completeCapture(sample.wallMs)
             cancelCapture()

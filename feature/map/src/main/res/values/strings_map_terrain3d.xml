@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tilted 3D view: map buttons and the Base map page block. -->
+<resources>
+    <string name="mp_t3d_title">Tilted 3D view</string>
+    <string name="mp_t3d_status_off">Tilts the map and shades the relief</string>
+    <string name="mp_t3d_status_on">Drag two fingers up or down to tilt, or use the tilt button</string>
+    <string name="mp_t3d_strength">Relief strength: %1$s</string>
+    <string name="mp_t3d_less">Less relief strength</string>
+    <string name="mp_t3d_more">More relief strength</string>
+    <string name="mp_t3d_tilt">Tilt the map</string>
+    <string name="mp_t3d_tilted">Tilted %1$d°</string>
+    <string name="mp_t3d_flat">Flat</string>
+    <string name="mp_t3d_reset">Reset to 2D</string>
+    <string name="mp_t3d_blocked_low_ram">Not available on this device (low memory)</string>
+    <string name="mp_t3d_blocked_battery">Off while battery saver is on</string>
+    <string name="mp_t3d_blocked_slow">Turned off because the map was too slow. Switch it on again to retry.</string>
+    <string name="mp_t3d_blocked_engine">Not available: the map engine did not start</string>
+</resources>

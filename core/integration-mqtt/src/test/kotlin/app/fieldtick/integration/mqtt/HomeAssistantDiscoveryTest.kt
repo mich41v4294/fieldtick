@@ -20,7 +20,7 @@ class HomeAssistantDiscoveryTest {
         model = "RC-110",
         sensorKind = SensorKind.SCINTILLATOR,
         firmware = "4.15",
-        serial = "RC-110-000001",
+        serial = "RC-110-000042",
         simulated = false,
     )
 
@@ -70,7 +70,7 @@ class HomeAssistantDiscoveryTest {
         assertThat(doseNode.get("expire_after").asInt()).isEqualTo(120)
         assertThat(doseNode.get("device").get("via_device").asText()).isEqualTo("ft_demo")
         assertThat(doseNode.get("device").has("serial_number")).isFalse()
-        assertThat(doseJson).doesNotContain("RC-110-000001")
+        assertThat(doseJson).doesNotContain("RC-110-000042")
 
         val golden = File(goldenDir, "dose_rate.config.json")
         if (updateFixtures || !golden.exists()) {
@@ -94,7 +94,7 @@ class HomeAssistantDiscoveryTest {
         // Every payload must be valid JSON and omit the raw serial.
         for (msg in msgs) {
             assertThat(mapper.readTree(msg.payload)).isNotNull()
-            assertThat(msg.payload).doesNotContain("RC-110-000001")
+            assertThat(msg.payload).doesNotContain("RC-110-000042")
         }
     }
 
@@ -109,7 +109,7 @@ class HomeAssistantDiscoveryTest {
         assertThat(byTopic.keys).contains("homeassistant/sensor/radiacode_rc_110_abcd1234/last_find/config")
         assertThat(byTopic.keys).contains("homeassistant/device_tracker/radiacode_rc_110_abcd1234/location/config")
         val doseNode = mapper.readTree(byTopic.getValue("homeassistant/sensor/radiacode_rc_110_abcd1234/dose_rate/config").payload)
-        assertThat(doseNode.get("device").get("serial_number").asText()).isEqualTo("RC-110-000001")
+        assertThat(doseNode.get("device").get("serial_number").asText()).isEqualTo("RC-110-000042")
     }
 
     @Test

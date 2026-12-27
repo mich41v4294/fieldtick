@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,7 +31,7 @@ fun RockWizardRoute(
     val app = LocalContext.current.app
     val res = LocalResources.current
     val vm: RockWizardViewModel = viewModel(
-        key = if (findId == null) "rock-wizard" else "rock-wizard-$findId",
+        key = (if (findId == null) "rock-wizard" else "rock-wizard-$findId") + "-" + LocalConfiguration.current.locales.toLanguageTags(),
         factory = factory(app, findId) { rank, total -> res.getString(R.string.ft_rock_standard_rank, rank, total) },
     )
     val state by vm.state.collectAsStateWithLifecycle()

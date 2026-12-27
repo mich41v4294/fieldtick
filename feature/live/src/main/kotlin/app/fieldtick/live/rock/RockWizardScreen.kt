@@ -352,13 +352,21 @@ private fun ColumnScope.BackgroundStep(state: RockWizardUiState) {
     Surface(shape = MaterialTheme.shapes.extraLarge, color = color.copy(alpha = 0.16f), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(if (state.background == WizardBackground.OK && capture == null) Icons.Rounded.Verified else Icons.Rounded.WarningAmber, null, tint = color)
+                Icon(
+                    when {
+                        capture != null -> Icons.Rounded.PlayArrow
+                        state.background == WizardBackground.OK -> Icons.Rounded.Verified
+                        else -> Icons.Rounded.WarningAmber
+                    },
+                    null,
+                    tint = color,
+                )
                 Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
             val cps = state.backgroundCps
             if (cps != null) {
                 Text(
-                    LiveFormat.cps(cps) + " cps" + (state.backgroundMicroSvH?.let { " · " + LiveFormat.doseRate(it, state.unit) + " " + state.unit.label } ?: ""),
+                    LiveFormat.cps(cps) + " cps" + (state.backgroundMicroSvH?.let { " · " + LiveFormat.doseRateText(it, state.unit) } ?: ""),
                     style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
                     fontWeight = FontWeight.Bold,
                 )
@@ -397,7 +405,7 @@ private fun ColumnScope.SearchStep(state: RockWizardUiState, actions: RockWizard
             Text(
                 listOfNotNull(
                     state.cps?.let { LiveFormat.cps(it) + " cps" },
-                    state.doseRateMicroSvH?.let { LiveFormat.doseRate(it, state.unit) + " " + state.unit.label },
+                    state.doseRateMicroSvH?.let { LiveFormat.doseRateText(it, state.unit) },
                     state.sigma?.let { LiveFormat.sigma(it) },
                 ).joinToString("  ·  "),
                 style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
@@ -547,7 +555,7 @@ private fun ColumnScope.ResultStep(state: RockWizardUiState) {
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 Text(
-                    " ± " + LiveFormat.doseRate(r.netMicroSvHSigma, state.unit) + " " + state.unit.label,
+                    " ± " + LiveFormat.doseRateLike(r.netMicroSvHSigma, r.netMicroSvH, state.unit) + " " + LiveFormat.doseRateUnit(r.netMicroSvH, state.unit),
                     style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(bottom = 10.dp),

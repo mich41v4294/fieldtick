@@ -6,7 +6,9 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import app.fieldtick.community.R
 import app.fieldtick.community.data.Coverage
 import app.fieldtick.community.data.Licence
@@ -28,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode
 class CommunityLayerRowsAccessibilityTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun show() {
+    private fun show(layer: (SourceInfo) -> LayerState = { LayerState(info = it, enabled = false) }, actions: CommunityActions = CommunityActions(), nowMs: Long = 0L) {
         val info = SourceInfo(
             id = "test",
             displayName = "Test source",
@@ -45,11 +47,14 @@ class CommunityLayerRowsAccessibilityTest {
         )
         compose.setContent {
             MaterialTheme {
+              androidx.compose.foundation.layout.Column {
                 CommunityLayerSection(
-                    layer = LayerState(info = info, enabled = false),
-                    actions = CommunityActions(),
+                    layer = layer(info),
+                    actions = actions,
                     onLegend = {},
+                    nowMs = nowMs,
                 )
+              }
             }
         }
     }
@@ -69,5 +74,31 @@ class CommunityLayerRowsAccessibilityTest {
         compose.onNodeWithText("Test source").assert(
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Vypnuto"),
         )
+    }
+
+    @Test fun enabledLayerShowsUpdatedAgeAndRefreshButton() {
+        var refreshed = 0
+        val hour = 3_600_000L
+        show(
+            layer = { LayerState(info = it, enabled = true, status = DataStatus(fetchedAtMs = 1_000_000L)) },
+            actions = CommunityActions(onRefresh = { refreshed++ }),
+            nowMs = 1_000_000L + 3 * hour,
+        )
+        compose.onNodeWithText("Updated 3\u00A0h ago").assertExists()
+        compose.onNodeWithContentDescription("Refresh").performClick()
+        assertThat(refreshed).isEqualTo(1)
+    }
+
+    @Test fun areasTimestampIsUsedWhenItIsNewer() {
+        show(
+            layer = { LayerState(info = it, enabled = true, status = DataStatus(fetchedAtMs = 0L), areasFetchedAtMs = 600_000L) },
+            nowMs = 600_000L + 5 * 60_000L,
+        )
+        compose.onNodeWithText("Updated 5\u00A0min ago").assertExists()
+    }
+
+    @Test fun refreshedTooSoonShowsTheCalmNote() {
+        show(layer = { LayerState(info = it, enabled = true, status = DataStatus(fetchedAtMs = 0L), refreshedJustNow = true) })
+        compose.onNodeWithText("Updated just now").assertExists()
     }
 }

@@ -92,8 +92,19 @@ object ReadmeShots {
     /** The time shown in the phone status bar. */
     const val STATUS_TIME = "15:00"
 
+    /** Language of this render pass (`-Dfieldtick.shot.locale`, set from `-Pfieldtick.shotLocale`); null = English. */
+    fun shotLocale(): String? = System.getProperty("fieldtick.shot.locale")?.takeIf { it.isNotBlank() && it != "en" }
+
     /** Pins zone and default locale. Call before composing. */
     fun pinEnvironment(locale: Locale = Locale.US) {
+        val shot = shotLocale()
+        if (shot != null && locale == Locale.US) {
+            // Store listing renders (-Pfieldtick.shotLocale=cs|sk): same scenes, resources of that language.
+            RuntimeEnvironment.setQualifiers("+$shot")
+            Locale.setDefault(Locale.forLanguageTag(shot))
+            TimeZone.setDefault(TimeZone.getTimeZone("Europe/Prague"))
+            return
+        }
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Prague"))
         Locale.setDefault(locale)
     }

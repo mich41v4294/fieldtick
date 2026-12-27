@@ -27,6 +27,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import kotlinx.coroutines.flow.map
 import org.junit.Before
 import org.junit.Test
 
@@ -38,6 +39,7 @@ class MapViewModelTest {
     private val samples = MutableStateFlow<List<SamplePoint>>(emptyList())
     private val finds = MutableStateFlow<List<FindWithRock>>(emptyList())
     private val customLayers = MutableStateFlow<List<CustomMapLayer>>(emptyList())
+    private val failedLayers = MutableStateFlow<List<String>>(emptyList())
     private val created = mutableListOf<Find>()
     private val deleted = mutableListOf<Long>()
     private val ticks = MutableStateFlow(LiveFixtures.NOW)
@@ -46,7 +48,7 @@ class MapViewModelTest {
     private val sources = object : MapSources {
         override val settings: Flow<AppSettings> = MutableStateFlow(AppSettings())
         override fun finds(): Flow<List<FindWithRock>> = finds
-        override fun customLayers(): Flow<List<CustomMapLayer>> = customLayers
+        override fun customLayers(): Flow<CustomLayerSet> = customLayers.map { CustomLayerSet(it, failedLayers.value) }
         override suspend fun samplesAfter(sessionId: Long, afterRowId: Long, limit: Int) =
             samples.value.filter { it.sessionId == sessionId && it.rowId > afterRowId }.take(limit)
         override fun fixes(): Flow<GeoFix> = emptyFlow()
@@ -141,6 +143,18 @@ class MapViewModelTest {
         runCurrent()
         assertThat(vm.state.value.customLayers.single().name).isEqualTo("Survey")
         assertThat(vm.state.value.customLayers.single().waypoints.single().lon).isEqualTo(14.0)
+        job.cancel()
+    }
+
+    @Test
+    fun `a failed custom layer is reported by name next to the layers that loaded`() = runTest(dispatcher) {
+        val vm = MapViewModel(survey, sources, focus, nowWallMs = { LiveFixtures.NOW }, ticks = ticks, elapsedNow = { elapsed })
+        val job = launch { vm.state.collect {} }
+        failedLayers.value = listOf("Broken")
+        customLayers.value = listOf(CustomMapLayer(name = "Good", waypoints = listOf(CustomMapPoint(49.0, 14.0))))
+        runCurrent()
+        assertThat(vm.state.value.customLayers.map { it.name }).containsExactly("Good")
+        assertThat(vm.state.value.failedCustomLayers).containsExactly("Broken")
         job.cancel()
     }
 

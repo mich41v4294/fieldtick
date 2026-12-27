@@ -1,15 +1,21 @@
 package app.fieldtick.ui.records
 
+import app.fieldtick.data.db.FindVisibility
 import app.fieldtick.R
 import app.fieldtick.data.db.EventKinds
+import app.fieldtick.data.db.SamplePoint
 import app.fieldtick.data.db.SessionEvent
 import app.fieldtick.export.CoordinateBlur
 import app.fieldtick.export.CsvWriter
 import app.fieldtick.export.RcTrackReader
+import app.fieldtick.export.TripArchive
+import app.fieldtick.export.TripFormat
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.profile.ElevationSource
 import app.fieldtick.sessions.model.ExportTarget
 import app.fieldtick.sessions.model.SessionExportFormat
 import app.fieldtick.sessions.model.TimelineKind
+import app.fieldtick.sessions.model.TripShareOptions
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -105,6 +111,73 @@ class SessionViewModelsTest : RecordsTestBase() {
         assertThat(map.heat).isNotEmpty()
         assertThat(map.finds).hasSize(1)
         assertThat(map.colorScale.backgroundMicroSvH).isEqualTo(0.13)
+    }
+
+    @Test fun shareTripFromDetailWritesAReadableFileWithFindsAndNoSerial() = test {
+        val sid = seed()
+        val vm = track(detail(sid)).also { track(it, it.state) }
+        advanceUntilIdle()
+        vm.onShareTrip(TripShareOptions(title = "Krušné hory", author = "Honza", includePrivateFinds = true))
+        advanceUntilIdle()
+        val share = lastEffect<RecordsEffect.ShareFile>()
+        assertThat(share.mime).isEqualTo(TripFormat.MIME)
+        assertThat(share.file.name).endsWith(".fieldtick")
+        assertThat(share.file.name).doesNotContain("-shared")
+        TripArchive.open(share.file).use { a ->
+            assertThat(a.manifest.title).isEqualTo("Krušné hory")
+            assertThat(a.manifest.author).isEqualTo("Honza")
+            assertThat(a.manifest.roundedToM).isEqualTo(0)
+            val t = a.readTrack(a.sessionEntries.single())
+            val orig = store.samplesBySession[sid]!!
+            assertThat(t.sampleCount).isEqualTo(orig.size)
+            // exact by default
+            assertThat(t.lat[25]).isWithin(1e-6).of(orig[25].lat!!)
+            assertThat(t.deviceModel).isEqualTo("RadiaCode-110")
+            assertThat(a.readFinds()).hasSize(1)
+        }
+        java.util.zip.ZipFile(share.file).use { z ->
+            for (e in z.entries()) assertThat(z.getInputStream(e).readBytes().toString(Charsets.UTF_8)).doesNotContain("000123")
+        }
+    }
+
+    @Test fun shareTripLeavesPrivateFindsOutUnlessTicked() = test {
+        val sid = seed() // the seeded find is Private (only me)
+        val vm = track(detail(sid)).also { track(it, it.state) }
+        advanceUntilIdle()
+        vm.onShareTrip(TripShareOptions(title = "No private"))
+        advanceUntilIdle()
+        TripArchive.open(lastEffect<RecordsEffect.ShareFile>().file).use { a -> assertThat(a.readFinds()).isEmpty() }
+        store.setFindVisibility(store.finds.value.keys.toList(), FindVisibility.GROUP)
+        advanceUntilIdle()
+        vm.onShareTrip(TripShareOptions(title = "Group finds"))
+        advanceUntilIdle()
+        TripArchive.open(lastEffect<RecordsEffect.ShareFile>().file).use { a -> assertThat(a.readFinds()).hasSize(1) }
+    }
+
+    @Test fun shareTripRoundedAndSavedFromTheListSnapsPositionsAndDropsNotes() = test {
+        val sid = seed()
+        val vm = track(SessionsViewModel(store, files, app, dispatchers, ZoneOffset.UTC)).also { track(it, it.state) }
+        advanceUntilIdle()
+        vm.onShareTrip(listOf(sid))
+        assertThat(vm.tripFor.value).containsExactly(sid)
+        vm.shareTrip(listOf(sid), TripShareOptions(title = "", roundMeters = 100, target = ExportTarget.SAVE, includePrivateFinds = true))
+        assertThat(vm.tripFor.value).isNull()
+        advanceUntilIdle()
+        val save = lastEffect<RecordsEffect.SaveFile>()
+        assertThat(save.mime).isEqualTo("application/octet-stream")
+        assertThat(save.file.name).endsWith("-shared.fieldtick")
+        TripArchive.open(save.file).use { a ->
+            assertThat(a.manifest.roundedToM).isEqualTo(100)
+            // an empty title falls back to the session's own title
+            assertThat(a.manifest.title).isEqualTo("Svornost dump")
+            val t = a.readTrack(a.sessionEntries.single())
+            val orig = store.samplesBySession[sid]!!
+            assertThat(t.lat[25]).isNotEqualTo(orig[25].lat!!)
+            assertThat(Math.abs(t.lat[25] - orig[25].lat!!)).isLessThan(0.002)
+            assertThat(t.note).isEmpty()
+            assertThat(t.altitudeM.all { it.isNaN() }).isTrue()
+            assertThat(a.readFinds().single().note).isEmpty()
+        }
     }
 
     @Test fun everyExportFormatIsValidAndExact() = test {
@@ -266,6 +339,60 @@ class SessionViewModelsTest : RecordsTestBase() {
         vm.onExport(SessionExportFormat.KML, ExportTarget.SHARE)
         advanceUntilIdle()
         assertThat(lastEffect<RecordsEffect.ShareFile>().file.readText()).contains("Uraninite?")
+    }
+
+    /** 400 samples walking north (~5.5 m apart), climbing 60 m (noisy ±1.5 m GNSS altitude), hot spot at 300. */
+    private fun climb(altitude: Boolean = true, pressure: Boolean = false): List<SamplePoint> = List(400) { i ->
+        val alt = 300.0 + 60.0 * i / 399 + (if (i % 2 == 0) 1.5 else -1.5)
+        SamplePoint(
+            sessionId = 0, wallMs = T0 + i * 1000L, elapsedMs = 1_000_000L + i * 1000L, cps = 20.0, cpsErrPct = 10.0,
+            doseRateMicroSvH = if (i == 300) 2.5 else 0.12, lat = lat0 + i * 0.00005, lon = lon0, accuracyM = 4f,
+            altitudeM = if (altitude) alt else null,
+            pressureHpa = if (pressure) 1013.25 * Math.pow(1.0 - (alt - 25.0) / 44_330.0, 1.0 / 0.1903) else null,
+        )
+    }
+
+    @Test fun elevationProfileReachesTheStateAndItsDistanceMatchesTheTrackGate() = test {
+        val sid = store.addSession(session(), climb())
+        val vm = track(detail(sid)).also { track(it, it.state) }
+        advanceUntilIdle()
+        val ui = vm.state.value.profile!!
+        val p = ui.profile
+        assertThat(p.ascentM).isWithin(8.0).of(60.0)
+        assertThat(p.descentM).isLessThan(8.0)
+        assertThat(p.totalDistanceM).isWithin(30.0).of(399 * 5.56)
+        assertThat(p.maxDosePoint.doseRateMicroSvH).isEqualTo(2.5)
+        assertThat(ui.colorsArgb).hasSize(p.points.size)
+        // The hot point is coloured as a higher band than the calm ones.
+        assertThat(ui.colorsArgb[p.maxDoseIndex]).isNotEqualTo(ui.colorsArgb.first())
+    }
+
+    @Test fun recordedPressureIsPreferredOverGnssAltitude() = test {
+        val sid = store.addSession(session(), climb(pressure = true))
+        val vm = track(detail(sid)).also { track(it, it.state) }
+        advanceUntilIdle()
+        val p = vm.state.value.profile!!.profile
+        assertThat(p.source).isEqualTo(ElevationSource.BAROMETER)
+        assertThat(p.ascentM).isWithin(3.0).of(60.0)
+    }
+
+    @Test fun noAltitudeOrNoGpsMeansNoProfile() = test {
+        val noAlt = store.addSession(session(), climb(altitude = false))
+        val a = track(detail(noAlt)).also { track(it, it.state) }
+        val noGps = store.addSession(session(), walk(withGps = false))
+        val b = track(detail(noGps)).also { track(it, it.state) }
+        advanceUntilIdle()
+        assertThat(a.state.value.profile).isNull()
+        assertThat(b.state.value.profile).isNull()
+        assertThat(a.state.value.hasTrack).isTrue()
+    }
+
+    @Test fun poorFixesAreLeftOutOfTheProfileLikeTheHeaderDistance() = test {
+        val samples = climb().mapIndexed { i, s -> if (i in 100..140) s.copy(accuracyM = 80f) else s }
+        val p = SessionDetailViewModel.profileOf(samples)!!
+        assertThat(p.points.size).isAtMost(400 - 41)
+        // The distance still ends where the gated builder ends (jitter gate, bad fixes skipped).
+        assertThat(p.totalDistanceM).isWithin(60.0).of(399 * 5.56)
     }
 
     @Test fun walkWithoutGpsOnlyExportsCsv() = test {

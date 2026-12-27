@@ -2,6 +2,7 @@
 
 package app.fieldtick.settings.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
@@ -56,14 +58,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.LocalSunlightMode
 import app.fieldtick.designsystem.connectedToggleButtonShapes
 import app.fieldtick.settings.R
 
@@ -86,14 +91,33 @@ fun SettingsScaffold(
     bottomBar: @Composable () -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    // Landscape phones: the large collapsing bar would eat most of the height, so use a pinned small bar.
+    val compactHeight = LocalConfiguration.current.screenHeightDp < 480
+    val scroll = if (compactHeight) TopAppBarDefaults.pinnedScrollBehavior() else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         topBar = {
-            MediumFlexibleTopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                subtitle = subtitle?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+            if (compactHeight) {
+                TopAppBar(
+                    title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) },
+                    navigationIcon = {
+                        if (onBack != null) {
+                            IconButton(onClick = onBack) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                            }
+                        }
+                    },
+                    actions = { actions() },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
+                    scrollBehavior = scroll,
+                )
+            } else MediumFlexibleTopAppBar(
+                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) },
+                subtitle = subtitle?.let { { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
                 navigationIcon = {
                     if (onBack != null) {
                         IconButton(onClick = onBack) {
@@ -132,17 +156,8 @@ fun SettingsScaffold(
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-fun SectionHeader(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp)
-            .semantics { heading() },
-    )
-}
+fun SectionHeader(text: String, modifier: Modifier = Modifier) =
+    app.fieldtick.designsystem.FtSectionHeader(text, modifier)
 
 /** Collects the rows of a [SettingsGroup] so each can get its segmented (top/middle/bottom) shape. */
 class GroupScope internal constructor() {
@@ -416,9 +431,15 @@ fun SliderRow(
     error: String? = null,
     /** Limits the thumb while dragging (e.g. keep above a paired threshold), so what you see is what is committed. */
     coerce: (Float) -> Float = { it },
+    /**
+     * Called on every drag frame with the snapped value, so a parent that couples this slider to others
+     * (a linked pair, a ladder) can update them live. It must feed back into [value]; nothing is persisted here.
+     */
+    onValueChange: ((Float) -> Unit)? = null,
     below: (@Composable ColumnScope.(current: Float) -> Unit)? = null,
 ) {
     var current by remember(value) { mutableFloatStateOf(value) }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     SegmentedListItem(
         shapes = shapes,
         modifier = modifier.gloveRow(),
@@ -445,14 +466,22 @@ fun SliderRow(
                 }
                 Slider(
                     value = current,
-                    onValueChange = { current = coerce(snapTo(it, valueRange, steps)) },
+                    onValueChange = {
+                        val next = coerce(snapTo(it, valueRange, steps))
+                        // Too many stops to draw: tick by hand when the thumb moves onto a new one (the slider does it itself otherwise).
+                        if (next != current && steps > MAX_VISIBLE_STEPS) {
+                            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentFrequentTick)
+                        }
+                        current = next
+                        onValueChange?.invoke(next)
+                    },
                     onValueChangeFinished = { onValueChangeFinished(current) },
                     valueRange = valueRange,
                     steps = if (steps > MAX_VISIBLE_STEPS) 0 else steps,
                     enabled = enabled,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { stateDescription = valueLabel(current) },
+                        .semantics { contentDescription = title; stateDescription = valueLabel(current) },
                 )
                 if (error != null) {
                     Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -510,6 +539,7 @@ fun <T> ConnectedChoice(
     enabled: Boolean = true,
 ) {
     val glove = LocalGloveMode.current
+    val sunlight = LocalSunlightMode.current
     val selectedIndex = options.indexOf(selected)
     Row(
         modifier.fillMaxWidth(),
@@ -527,6 +557,8 @@ fun <T> ConnectedChoice(
                     .heightIn(min = if (glove) 56.dp else 40.dp)
                     .semantics { role = Role.RadioButton },
                 shapes = connectedToggleButtonShapes(index = i, count = options.size, selectedIndex = selectedIndex),
+                // Sunlight mode paints every container white: an outline keeps the unselected segments visible.
+                border = if (sunlight) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
             ) {
                 Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)

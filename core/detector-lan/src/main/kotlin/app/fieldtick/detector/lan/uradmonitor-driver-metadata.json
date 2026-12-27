@@ -3,6 +3,8 @@
   "transports": ["LAN / Wi-Fi (HTTP polling)"],
   "status": "experimental",
   "readOnly": true,
+  "models": ["uRADMonitor A3", "uRADMonitor KIT1", "uRADMonitor D"],
+  "modelsSource": "docs/drivers/LAN_TRANSPORTS.md: the local GET /j endpoint used by A3, KIT1 and D stations",
   "capabilities": [
     "Live count rate",
     "Temperature, diagnostics and firmware information"

@@ -10,7 +10,7 @@
     <string name="diag_captures_header">Raw captures</string>
     <string name="diag_captures_footer">Captures contain raw detector data only, no location.</string>
     <string name="diag_capture">Capture raw data</string>
-    <string name="diag_capture_summary">Saves every data buffer to a file for protocol debugging</string>
+    <string name="diag_capture_summary">Saves the first data buffers of every connection to a file in FieldTick’s own storage folder (Android/data/app.fieldtick/files/captures), for protocol debugging. Files stay on this phone and are not uploaded; clear them with FieldTick’s storage in Android settings.</string>
     <string name="diag_share_capture">Share %1$s</string>
     <string name="diag_export_capture">Export %1$s</string>
     <string name="diag_developer_header">Developer</string>
@@ -18,6 +18,8 @@
     <string name="diag_developer_summary">Show tools for testing without a detector</string>
     <string name="diag_simulator">Simulated detector</string>
     <string name="diag_simulator_summary">A fake detector with random counts and scripted hotspots. Readings are not real!</string>
+    <string name="diag_sim_link_loss">Simulate link loss</string>
+    <string name="diag_sim_link_loss_summary">The simulator stops sending readings for 20 seconds, then resumes. Tests the no-data warning, the connection-lost alarm and recovery.</string>
     <string name="diag_log_header">Connection log</string>
     <string name="diag_log_filter">Filter log</string>
     <string name="diag_log_count">Lines: %1$d/%2$d · newest first</string>

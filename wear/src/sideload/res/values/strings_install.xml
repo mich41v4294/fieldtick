@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sideload builds only: the phone-pushed watch-app install (absent from Google Play builds). -->
+    <string name="install_confirm_title">FieldTick update ready</string>
+    <string name="install_confirm_text">Tap to confirm the install.</string>
+</resources>

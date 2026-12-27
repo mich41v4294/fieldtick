@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Detector request capture: summary of what the redactor replaced in a group on the review screen. -->
+    <string name="dcap_removed">Nahradené kódmi: %1$s</string>
+    <string name="dcap_removed_item">%1$s: %2$d</string>
+    <string name="dcap_kind_address">adresy Bluetooth</string>
+    <string name="dcap_kind_serial">sériové čísla</string>
+    <string name="dcap_kind_network">sieťové adresy</string>
+    <string name="dcap_kind_email">e-mailové adresy</string>
+    <string name="dcap_kind_coordinates">súradnice</string>
+    <string name="dcap_kind_name">mená</string>
+</resources>

@@ -271,9 +271,10 @@ private fun ShareRow(series: Series, share: Double, sigma: Double, colors: Spect
             drawRoundRect(track, size = size, cornerRadius = r)
             val w = (share.coerceIn(0.0, 1.0) * size.width).toFloat()
             if (share >= 0.01) drawRoundRect(if (dimmed) c.copy(alpha = 0.45f) else c, size = Size(max(w, size.height), size.height), cornerRadius = r)
-            if (sigma > 0 && share >= 0.01) {
-                val lo = ((share - sigma).coerceIn(0.0, 1.0) * size.width).toFloat()
-                val hi = ((share + sigma).coerceIn(0.0, 1.0) * size.width).toFloat()
+            val lo = ((share - sigma).coerceIn(0.0, 1.0) * size.width).toFloat()
+            val hi = ((share + sigma).coerceIn(0.0, 1.0) * size.width).toFloat()
+            // A whisker narrower than ~10 dp only reads as a stray "H" on the bar: the "± x %" text carries it then.
+            if (sigma > 0 && share >= 0.01 && hi - lo >= 10.dp.toPx()) {
                 val y = size.height / 2
                 val sw = 1.5.dp.toPx()
                 drawLine(whisker, Offset(lo, y), Offset(hi, y), sw)

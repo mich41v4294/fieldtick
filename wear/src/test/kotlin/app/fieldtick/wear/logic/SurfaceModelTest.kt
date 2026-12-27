@@ -227,11 +227,11 @@ class SurfaceModelTest {
 
     @Test fun heroFollowsTheUnitPreference() {
         val m = model(ageMs = 0)
-        assertThat(SurfaceFormat.hero(m, Locale.US)).isEqualTo(Quantity("0.124", "µSv/h"))
+        assertThat(SurfaceFormat.hero(m, Locale.US)).isEqualTo(Quantity("0.124", "μSv/h"))
         assertThat(SurfaceFormat.secondary(m, Locale.US)).isEqualTo(Quantity("21.3", "cps"))
         val c = model(ageMs = 0, heroCps = true)
         assertThat(SurfaceFormat.hero(c, Locale.US)).isEqualTo(Quantity("21.3", "cps"))
-        assertThat(SurfaceFormat.rateLine(m, Locale.US)).isEqualTo("0.124 µSv/h · 21.3 cps")
+        assertThat(SurfaceFormat.rateLine(m, Locale.US)).isEqualTo("0.124 μSv/h · 21.3 cps")
         assertThat(SurfaceFormat.cpsWithError(m, Locale.US)).isEqualTo("21.3 cps ±8%")
     }
 
@@ -246,8 +246,8 @@ class SurfaceModelTest {
     }
 
     @Test fun doseSwitchesToMilliSievertAboveAThousand() {
-        assertThat(SurfaceFormat.dose(0.42f, Locale.US)).isEqualTo(Quantity("0.42", "µSv"))
-        assertThat(SurfaceFormat.dose(118f, Locale.US)).isEqualTo(Quantity("118", "µSv"))
+        assertThat(SurfaceFormat.dose(0.42f, Locale.US)).isEqualTo(Quantity("0.420", "μSv"))
+        assertThat(SurfaceFormat.dose(118f, Locale.US)).isEqualTo(Quantity("118", "μSv"))
         assertThat(SurfaceFormat.dose(1_234f, Locale.US)).isEqualTo(Quantity("1.23", "mSv"))
         assertThat(SurfaceFormat.dose(Float.NaN, Locale.US).value).isEqualTo("–")
     }

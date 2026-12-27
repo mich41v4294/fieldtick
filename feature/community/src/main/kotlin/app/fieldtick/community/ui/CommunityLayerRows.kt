@@ -13,7 +13,9 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -23,7 +25,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -35,7 +39,7 @@ import app.fieldtick.designsystem.LocalGloveMode
  * one-line description, and while on: legend link, licence and the source's own filters.
  */
 @Composable
-fun CommunityLayerSection(layer: LayerState, actions: CommunityActions, onLegend: () -> Unit) {
+fun CommunityLayerSection(layer: LayerState, actions: CommunityActions, onLegend: () -> Unit, nowMs: Long = System.currentTimeMillis()) {
     val info = layer.info
     val glove = LocalGloveMode.current
     val checked = layer.enabled
@@ -66,6 +70,7 @@ fun CommunityLayerSection(layer: LayerState, actions: CommunityActions, onLegend
         Switch(checked = checked, onCheckedChange = null)
     }
     if (checked) {
+        CommunityRefreshRow(layer, actions, nowMs)
         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onLegend) {
                 Icon(Icons.Rounded.Info, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
@@ -77,5 +82,35 @@ fun CommunityLayerSection(layer: LayerState, actions: CommunityActions, onLegend
             }
         }
         CommunityFilterContent(layer, actions, showTitle = false, scrollable = false)
+    }
+}
+
+/**
+ * "Updated 3 h ago" with a Refresh button. Refresh skips the 24 h cache age but stays polite (conditional request,
+ * at most once a minute); a faster second tap just says "Updated just now".
+ */
+@Composable
+internal fun CommunityRefreshRow(layer: LayerState, actions: CommunityActions, nowMs: Long) {
+    val fetched = listOfNotNull(layer.status.fetchedAtMs, layer.areasFetchedAtMs).maxOrNull()
+    val text = when {
+        layer.refreshedJustNow -> stringResource(R.string.cm_updated_just_now)
+        layer.status.loading -> stringResource(R.string.cm_loading)
+        fetched != null -> stringResource(R.string.cm_updated, ago(fetched, nowMs))
+        else -> null
+    }
+    val glove = LocalGloveMode.current
+    Row(
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text.orEmpty(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        IconButton(onClick = actions.onRefresh, enabled = !layer.status.loading, modifier = Modifier.size(if (glove) 56.dp else 48.dp)) {
+            Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.cm_refresh))
+        }
     }
 }

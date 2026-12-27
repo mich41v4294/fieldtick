@@ -11,9 +11,12 @@ import app.fieldtick.importer.ImportKind
 import app.fieldtick.importer.ImportOptions
 import app.fieldtick.importer.ImportPreview
 import app.fieldtick.importer.ImportResult
+import app.fieldtick.importer.ImportStrings
+import app.fieldtick.importer.R
 import app.fieldtick.importer.ImportSizeCaps
 import app.fieldtick.importer.OpenTarget
 import app.fieldtick.importer.StagedImportFile
+import kotlinx.coroutines.CancellationException
 
 /**
  * Handles `fieldtick.app-settings` v1 JSON exports with a field-level diff preview,
@@ -21,6 +24,7 @@ import app.fieldtick.importer.StagedImportFile
  */
 class AppSettingsImportHandler(
     private val backend: ImportBackend,
+    private val strings: ImportStrings,
 ) : ImportHandler {
     override val id: String = "fieldtick.app-settings"
     override val kind: ImportKind = ImportKind.APP_SETTINGS
@@ -35,13 +39,19 @@ class AppSettingsImportHandler(
         val text = readBounded(file)
         val snap = try {
             AppSettingsJson.decode(text, base = current)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            throw ImportException(ImportErrorCode.CORRUPT_FILE, "Invalid app settings file: ${e.message}", e)
+            throw ImportException(
+                ImportErrorCode.CORRUPT_FILE,
+                strings.get(R.string.imp_msg_app_settings_invalid, e.message.orEmpty()),
+                e,
+            )
         }
         val diffs = AppSettingsJson.diff(current, snap.settings)
         val sections = snap.includedKeys.map { it.substringBefore('.') }.toSet()
         return ImportPreview.AppSettings(
-            title = "FieldTick app settings",
+            title = strings.get(R.string.imp_msg_app_settings_title),
             fileName = file.displayName,
             sizeBytes = file.sizeBytes,
             schemaVersion = snap.version,
@@ -51,7 +61,7 @@ class AppSettingsImportHandler(
             sectionsPresent = sections,
             ignoredKeys = snap.ignoredKeys,
             warning = if (snap.ignoredKeys.isNotEmpty()) {
-                "Ignored ${snap.ignoredKeys.size} unknown or secret-like field(s)."
+                strings.get(R.string.imp_msg_app_settings_ignored, snap.ignoredKeys.size)
             } else null,
         )
     }
@@ -75,19 +85,25 @@ class AppSettingsImportHandler(
         }
         ImportResult.Success(
             kind = kind,
-            title = "App settings updated",
-            message = if (changedCount == 0) "Settings already matched this file." else "Applied $changedCount setting change(s).",
+            title = strings.get(R.string.imp_msg_app_settings_updated_title),
+            message = if (changedCount == 0) {
+                strings.get(R.string.imp_msg_app_settings_unchanged)
+            } else {
+                strings.get(R.string.imp_msg_app_settings_applied, changedCount)
+            },
             openTarget = OpenTarget.Settings,
         )
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: ImportException) {
         ImportResult.Failure(kind, e.message)
     } catch (e: Exception) {
-        ImportResult.Failure(kind, e.message ?: "Failed to import app settings")
+        ImportResult.Failure(kind, (e as? ImportException)?.message ?: strings.get(R.string.imp_msg_app_settings_failed))
     }
 
     private fun readBounded(file: StagedImportFile): String {
         if (file.sizeBytes > ImportSizeCaps.JSON_CONFIG_BYTES) {
-            throw ImportException(ImportErrorCode.TOO_LARGE, "App settings file is too large")
+            throw ImportException(ImportErrorCode.TOO_LARGE, strings.get(R.string.imp_msg_app_settings_too_large))
         }
         return file.file.readText(Charsets.UTF_8)
     }

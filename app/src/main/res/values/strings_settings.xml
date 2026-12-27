@@ -15,12 +15,6 @@
     <string name="ft_settings_msg_ping_failed">The watch did not answer</string>
     <string name="ft_settings_msg_no_app">No app on this phone can open this</string>
     <string name="ft_settings_msg_app_not_installed">That app is not installed on this phone</string>
-    <string name="ft_settings_msg_drive_not_configured">Google Drive backup is not set up in this build</string>
-    <string name="ft_settings_msg_drive_loading">Google Drive is still starting, try again in a moment</string>
-    <string name="ft_settings_msg_drive_connected">Connected to Google Drive</string>
-    <string name="ft_settings_msg_drive_cancelled">Sign-in cancelled</string>
-    <string name="ft_settings_msg_drive_connect_failed">Could not connect to Google Drive: %1$s</string>
-    <string name="ft_settings_msg_drive_disconnected">Disconnected from Google Drive. Your backups stay on Drive.</string>
     <string name="ft_settings_msg_backup_scheduled">Backup started. It continues in the background.</string>
     <string name="ft_settings_msg_backup_failed">Backup failed: %1$s</string>
     <string name="ft_settings_msg_list_failed">Could not load the backups: %1$s</string>
@@ -35,9 +29,6 @@
     <string name="ft_settings_restart_body">The backup is checked and unpacked. FieldTick has to restart to switch to it; a running survey stops. You can also discard it and keep your current data.</string>
     <string name="ft_settings_restart_now">Restart now</string>
 
-    <!-- Installing the watch app -->
-    <string name="ft_settings_watch_install_title">Install FieldTick on the watch</string>
-    <string name="ft_settings_watch_install_body">FieldTick is not on Google Play, so the watch app is installed from a computer:\n\n1. On the watch, turn on Developer options → ADB debugging and Wireless debugging.\n2. Wireless debugging → Pair new device, then on the computer: adb pair &lt;IP&gt;:&lt;pairing port&gt; &lt;code&gt;\n3. adb connect &lt;IP&gt;:&lt;port&gt; (the port shown on the Wireless debugging screen)\n4. adb install wear/build/outputs/apk/debug/wear-debug.apk\n\nThe phone and watch apps must be signed with the same key, otherwise they cannot talk to each other.</string>
     <string name="ft_settings_ok">OK</string>
     <string name="ft_settings_test_alarm_watch">Test alarm from FieldTick</string>
     <string name="ft_settings_msg_backup_cancelled">Backup cancelled</string>
@@ -52,4 +43,19 @@
     <string name="ft_restore_blocked_title">Backup restore held back</string>
     <string name="ft_restore_blocked_text">New data was recorded after the restore was prepared. Open Settings › Backup to apply or discard it.</string>
     <string name="ft_settings_msg_app_settings_exported">App settings exported</string>
+    <string name="ft_backup_downloads_folder">the Downloads folder</string>
+
+    <string name="ft_settings_backup_err_no_manifest">This is not a FieldTick backup (no manifest).</string>
+    <string name="ft_settings_backup_err_manifest_corrupt">The backup manifest is corrupt.</string>
+    <string name="ft_settings_backup_err_format_new">This backup was made by a newer version of FieldTick. Update the app first.</string>
+    <string name="ft_settings_backup_err_no_db">The backup contains no database.</string>
+    <string name="ft_settings_backup_err_unsafe">The backup contains unsafe file paths and was rejected.</string>
+    <string name="ft_settings_backup_err_too_large">The backup is too large to restore.</string>
+    <string name="ft_settings_backup_err_db_unreadable">The backup database cannot be opened.</string>
+    <string name="ft_settings_backup_err_db_version">The backup database version is not supported.</string>
+    <string name="ft_settings_backup_err_not_fieldtick">The backup database is not a FieldTick database.</string>
+    <string name="ft_settings_backup_err_db_corrupt">The backup database is corrupt.</string>
+    <string name="ft_settings_backup_err_db_incompatible">The backup database is incompatible with this app version.</string>
+    <string name="ft_settings_backup_err_restore">The backup could not be restored.</string>
+    <string name="ft_settings_backup_err_other">Invalid backup archive</string>
 </resources>

@@ -14,7 +14,9 @@ import android.hardware.usb.UsbManager
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
+import app.fieldtick.R
 import app.fieldtick.audiopulse.android.AudioInputDevices
 import app.fieldtick.audiopulse.android.AudioInputInfo
 import app.fieldtick.audiopulse.android.InputKind
@@ -23,6 +25,7 @@ import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DriverRegistry
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.UsbId
+import app.fieldtick.detector.hasUsbLink
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.lan.LocalNetworkPermission
 import app.fieldtick.lan.NsdDiscoveryHelper
@@ -30,12 +33,14 @@ import app.fieldtick.detector.lan.GenericJsonHttpConfig
 import app.fieldtick.detector.lan.GenericJsonHttpDriver
 import app.fieldtick.session.Target
 import app.fieldtick.detector.UsbInterfaceInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Top-level transport tabs in the multi-transport Connect sheet (each reachable in 1 tap). */
@@ -52,6 +57,8 @@ data class LanDriverChoice(
     val driverId: String,
     val label: String,
     val protocols: Set<LanProtocol> = emptySet(),
+    /** The driver is still experimental: its chip carries an "Experimental" badge. */
+    val experimental: Boolean = false,
 )
 
 /** One Classic Bluetooth SPP device shown under the Bluetooth tab. */
@@ -60,6 +67,8 @@ data class SppEndpointItem(
     val name: String,
     val bonded: Boolean,
     val matchedDriverName: String? = null,
+    /** The matched driver is still experimental (badge on the row). */
+    val matchedDriverExperimental: Boolean = false,
     val configId: String? = null,
     val configJson: String? = null,
     val configDisplayName: String? = null,
@@ -76,6 +85,8 @@ data class UsbEndpointItem(
     val serial: String? = null,
     val matchedDriverId: String? = null,
     val matchedDriverName: String? = null,
+    /** The matched driver is still experimental (badge on the row). */
+    val matchedDriverExperimental: Boolean = false,
     val isAmbiguous: Boolean = UsbId.isAmbiguous(vendorId, productId),
     val permissionGranted: Boolean = false,
 ) {
@@ -93,6 +104,11 @@ data class UsbDisambiguationChoice(
     val driverId: String,
     val label: String,
     val summary: String,
+    /** Localised overrides for the built-in choices; model names stay verbatim inside the strings. */
+    @StringRes val labelRes: Int? = null,
+    @StringRes val summaryRes: Int? = null,
+    /** The driver is still experimental: its choice carries an "Experimental" badge. */
+    val experimental: Boolean = false,
 )
 
 /** One network detector discovered via mDNS/NSD or entered manually. */
@@ -103,6 +119,8 @@ data class LanEndpointItem(
     val protocol: LanProtocol = LanProtocol.TCP,
     val serviceType: String? = null,
     val matchedDriverName: String? = null,
+    /** The matched driver is still experimental (badge on the row). */
+    val matchedDriverExperimental: Boolean = false,
     val matchedDriverId: String? = null,
     /** Optional explicit selection; [matchedDriverId] is retained for discovery/UI compatibility. */
     val driverId: String? = null,
@@ -208,14 +226,16 @@ class AndroidMultiTransportConnector(
 
     override fun connectUsb(item: UsbEndpointItem, chosenDriverId: String?): ConnectAttemptResult {
         val driverId = chosenDriverId ?: item.matchedDriverId ?: return ConnectAttemptResult.Unavailable
-        if (drivers().byId(driverId) == null) return ConnectAttemptResult.Unavailable
+        // The chosen driver must exist *and* actually speak USB: a BLE-only driver id (stale
+        // matched id, hand-edited target) must never start a Target.Usb session.
+        val driver = drivers().byId(driverId)?.takeIf { it.hasUsbLink } ?: return ConnectAttemptResult.Unavailable
         return start(
             Target.Usb(
                 deviceId = item.deviceId,
                 name = item.displayName,
                 vendorId = item.vendorId,
                 productId = item.productId,
-                driverId = driverId,
+                driverId = driver.id,
             ),
         )
     }
@@ -251,6 +271,8 @@ class AndroidMultiTransportConnector(
     private fun start(target: Target): ConnectAttemptResult = try {
         commands.start(target)
         ConnectAttemptResult.Started
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         ConnectAttemptResult.Failed(e.message ?: e.javaClass.simpleName)
     }
@@ -287,6 +309,7 @@ class AndroidSppDiscoverySource(
                 name = name,
                 bonded = true,
                 matchedDriverName = match?.driver?.displayName,
+                matchedDriverExperimental = match?.driver?.experimental == true,
             )
         }.sortedBy { it.name.lowercase() }
     }
@@ -324,14 +347,22 @@ class AndroidUsbDiscoverySource(
             addAction(Intent.ACTION_SCREEN_OFF)
         }
         runCatching { ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED) }
+        // Re-snapshot on explicit refresh() (Connect tab open, pull-to-refresh) so the list is never stale.
+        val refreshJob = launch { _refreshTick.collect { emitNow() } }
         emitNow()
-        awaitClose { runCatching { context.unregisterReceiver(receiver) } }
+        awaitClose {
+            refreshJob.cancel()
+            runCatching { context.unregisterReceiver(receiver) }
+        }
     }
 
     override fun refresh() {
         _locked.value = runCatching { keyguard?.isDeviceLocked == true }.getOrDefault(false)
         _refreshTick.value++
     }
+
+    /** True when this device exposes a host USB stack (always true on API 31+ phones with OTG). */
+    override val transportAvailable: Boolean get() = usbManager != null
 
     override fun requestPermission(deviceId: String) {
         val mgr = usbManager ?: return
@@ -376,6 +407,7 @@ class AndroidUsbDiscoverySource(
             serial = endpoint.serial,
             matchedDriverId = match?.driver?.id,
             matchedDriverName = match?.driver?.displayName,
+            matchedDriverExperimental = match?.driver?.experimental == true,
             isAmbiguous = UsbId.isAmbiguous(vendorId, productId),
             permissionGranted = runCatching { mgr.hasPermission(this) }.getOrDefault(false),
         )
@@ -498,6 +530,7 @@ class DefaultNetworkDiscoverySource(
             protocol = protocol,
             serviceType = serviceType,
             matchedDriverName = driver?.displayName,
+            matchedDriverExperimental = driver?.experimental == true,
             matchedDriverId = driver?.id,
             driverId = driver?.id,
             url = endpoint.txt["url"],
@@ -601,6 +634,7 @@ fun lanDriverChoices(registry: DriverRegistry): List<LanDriverChoice> = registry
             driverId = driver.id,
             label = driver.displayName,
             protocols = LanProtocol.entries.filter { supportsLanProtocol(driver, it) }.toSet(),
+            experimental = driver.experimental,
         )
     }
     .distinctBy { it.driverId }
@@ -620,7 +654,7 @@ fun usbDisambiguationChoices(registry: DriverRegistry): List<UsbDisambiguationCh
         append(links.joinToString("; ") { it.name })
         if (ids.isNotEmpty()) append(" · ").append(ids.joinToString(", "))
     }
-    UsbDisambiguationChoice(driver.id, driver.displayName, summary)
+    UsbDisambiguationChoice(driver.id, driver.displayName, summary, experimental = driver.experimental)
 }.distinctBy { it.driverId }
 
 /** Builds the complete HTTP URL used by both manual and NSD-discovered targets. */
@@ -648,9 +682,9 @@ fun lanUrlFor(item: LanEndpointItem, driver: DetectorDriver?): String? {
 
 /** Default disambiguation candidates offered when a generic USB-serial chip (e.g. CH340) is attached. */
 val DEFAULT_USB_DISAMBIGUATION_CHOICES: List<UsbDisambiguationChoice> = listOf(
-    UsbDisambiguationChoice(driverId = "radpro", label = "Rad Pro", summary = "FNIRSI GC-01/GC-03, Bosean FS, GMC-800 (115200 8N1)"),
-    UsbDisambiguationChoice(driverId = "gqgmc", label = "GQ GMC", summary = "GMC-300/320/500/600 stock firmware (57600/115200)"),
-    UsbDisambiguationChoice(driverId = "line-geiger", label = "Generic text-line Geiger", summary = "MightyOhm, CPS=/CPM= lines, custom regex"),
+    UsbDisambiguationChoice(driverId = "radpro", label = "Rad Pro", summary = "FNIRSI GC-01/GC-03, Bosean FS, GMC-800 (115200 8N1)", summaryRes = R.string.ft_connect_usb_choice_radpro_summary),
+    UsbDisambiguationChoice(driverId = "gqgmc", label = "GQ GMC", summary = "GMC-300/320/500/600 stock firmware (57600/115200)", summaryRes = R.string.ft_connect_usb_choice_gqgmc_summary),
+    UsbDisambiguationChoice(driverId = "line-geiger", label = "Generic text-line Geiger counter", summary = "MightyOhm, CPS=/CPM= text lines, custom regex", labelRes = R.string.ft_connect_usb_choice_line_geiger_label, summaryRes = R.string.ft_connect_usb_choice_line_geiger_summary),
 )
 
 /** Validates a manual host/IP + port input for the Network tab. */

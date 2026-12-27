@@ -42,6 +42,7 @@ kotlin {
 dependencies {
     api(project(":core:model"))
     api(project(":core:detector"))
+    api(project(":core:group"))
     implementation(project(":core:location"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
@@ -57,4 +58,5 @@ dependencies {
     testImplementation(libs.androidx.room.testing)
     testImplementation(libs.turbine)
     testImplementation(project(":core:detector-linegeiger"))
+    testImplementation(testFixtures(project(":core:group")))
 }

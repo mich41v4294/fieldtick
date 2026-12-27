@@ -139,7 +139,7 @@ object LiveSamples {
             "DOSE_RATE", level, res.getString(title),
             res.getString(
                 R.string.live_sample_detail_dose_rate,
-                LiveFormat.doseRate(s.reading!!.doseRateMicroSvH, unit, l), LiveFormat.doseRate(limit, unit, l), unit.label,
+                LiveFormat.doseRateText(s.reading!!.doseRateMicroSvH, unit, l), LiveFormat.doseRateText(limit, unit, l),
             ),
             since,
         )

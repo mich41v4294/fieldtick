@@ -1,6 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-/** Generates and checks the README section from metadata beside the detector drivers. */
+/** Generates and checks every generated documentation region (detectors, import caps, Room schema, versions, module graph, permissions, driver index). See CONTRIBUTING.md. */
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
@@ -17,38 +17,56 @@ java {
 
 dependencies {
     implementation(libs.kotlinx.serialization.json)
+    // docs/SETTINGS.md is rendered from the settings registry itself, so it cannot drift from the code.
+    implementation(project(":core:model"))
 
     testImplementation(libs.junit)
     testImplementation(libs.truth)
 }
 
-val readme = rootProject.layout.projectDirectory.file("README.md")
-val detectorMetadata = rootProject.fileTree("core") {
-    include("**/*driver-metadata.json")
+/** Source files the generators read; keeps the tasks' inputs honest without making them cacheable. */
+val docSources = rootProject.fileTree(rootProject.projectDir) {
+    include(
+        "core/**/*driver-metadata.json",
+        "core/data/schemas/**/*.json",
+        "feature/importer/src/main/**/SafeIngestion.kt",
+        "core/export/src/main/**/GpxReader.kt",
+        "app/src/main/**/CustomLayerLoader.kt",
+        "gradle/libs.versions.toml",
+        "gradle/wrapper/gradle-wrapper.properties",
+        "settings.gradle.kts",
+        "**/build.gradle.kts",
+        ".github/actions/setup-build/action.yml",
+        "docs/permissions.rationale.json",
+        "**/res/values/strings*.xml",
+    )
+    exclude("**/build/**", "**/.gradle/**")
 }
+val fullDocs = providers.gradleProperty("docs.full").isPresent
 
-tasks.register<JavaExec>("generateSupportedDetectors") {
+fun TaskContainer.registerDocsTask(name: String, desc: String, check: Boolean) = register<JavaExec>(name) {
     group = "documentation"
-    description = "Rebuilds the Supported detectors section in README.md from driver metadata."
+    description = desc
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("app.fieldtick.readme.detectors.MainKt")
-    args(rootProject.projectDir.absolutePath)
-    dependsOn(tasks.named("classes"))
-    inputs.files(detectorMetadata)
-    outputs.file(readme)
-    // A manually edited or stale README must be repaired even when metadata has not changed.
+    args(buildList {
+        add(rootProject.projectDir.absolutePath)
+        if (check) add("--check")
+        if (fullDocs) add("--full")
+    })
+    dependsOn(named("classes"))
+    inputs.files(docSources)
+    // A manually edited or stale document must be repaired/detected even when no source changed.
     outputs.upToDateWhen { false }
 }
 
-tasks.register<JavaExec>("checkSupportedDetectors") {
-    group = "documentation"
-    description = "Fails when the Supported detectors section in README.md is stale."
-    classpath = sourceSets["main"].runtimeClasspath
-    mainClass.set("app.fieldtick.readme.detectors.MainKt")
-    args(rootProject.projectDir.absolutePath, "--check")
-    dependsOn(tasks.named("classes"))
-    inputs.files(detectorMetadata)
-    outputs.file(readme)
-    // Check mode is a verification task, not a cacheable generation task.
-    outputs.upToDateWhen { false }
-}
+tasks.registerDocsTask(
+    "generateDocs",
+    "Rebuilds every generated region of the docs (add -Pdocs.full for the manifest-based permissions table).",
+    check = false,
+)
+tasks.registerDocsTask(
+    "checkDocs",
+    "Fails when any generated region of the docs is stale (add -Pdocs.full for the permissions table).",
+    check = true,
+)

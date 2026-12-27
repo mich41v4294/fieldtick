@@ -11,12 +11,6 @@
     <string name="ft_settings_msg_ping_failed">Hodinky neodpověděly</string>
     <string name="ft_settings_msg_no_app">V telefonu není aplikace, která by to otevřela</string>
     <string name="ft_settings_msg_app_not_installed">Tato aplikace není v telefonu nainstalovaná</string>
-    <string name="ft_settings_msg_drive_not_configured">Záloha na Disk Google není v tomto sestavení nastavená</string>
-    <string name="ft_settings_msg_drive_loading">Disk Google se ještě spouští, zkuste to za chvíli</string>
-    <string name="ft_settings_msg_drive_connected">Připojeno k Disku Google</string>
-    <string name="ft_settings_msg_drive_cancelled">Přihlášení zrušeno</string>
-    <string name="ft_settings_msg_drive_connect_failed">K Disku Google se nepodařilo připojit: %1$s</string>
-    <string name="ft_settings_msg_drive_disconnected">Odpojeno od Disku Google. Zálohy na Disku zůstávají.</string>
     <string name="ft_settings_msg_backup_scheduled">Záloha byla spuštěna a pokračuje na pozadí.</string>
     <string name="ft_settings_msg_backup_failed">Zálohování selhalo: %1$s</string>
     <string name="ft_settings_msg_list_failed">Zálohy se nepodařilo načíst: %1$s</string>
@@ -30,8 +24,6 @@
     <string name="ft_settings_restart_body">Záloha je zkontrolovaná a rozbalená. Aby se použila, musí se FieldTick restartovat; probíhající měření se ukončí. Můžete ji také zahodit a ponechat si současná data.</string>
     <string name="ft_settings_restart_now">Restartovat</string>
 
-    <string name="ft_settings_watch_install_title">Instalace FieldTicku do hodinek</string>
-    <string name="ft_settings_watch_install_body">FieldTick není na Google Play, takže se aplikace pro hodinky instaluje z počítače:\n\n1. V hodinkách zapněte Možnosti pro vývojáře → Ladění ADB a Bezdrátové ladění.\n2. Bezdrátové ladění → Spárovat nové zařízení, pak v počítači: adb pair &lt;IP&gt;:&lt;port pro párování&gt; &lt;kód&gt;\n3. adb connect &lt;IP&gt;:&lt;port&gt; (port uvedený na obrazovce Bezdrátové ladění)\n4. adb install wear/build/outputs/apk/debug/wear-debug.apk\n\nAplikace v telefonu a v hodinkách musí být podepsané stejným klíčem, jinak spolu nemohou komunikovat.</string>
     <string name="ft_settings_ok">OK</string>
     <string name="ft_settings_test_alarm_watch">Zkušební alarm z FieldTicku</string>
     <string name="ft_settings_msg_backup_cancelled">Zálohování zrušeno</string>
@@ -46,4 +38,19 @@
     <string name="ft_restore_blocked_title">Obnovení zálohy pozdrženo</string>
     <string name="ft_restore_blocked_text">Po přípravě obnovení se nahrála nová data. Otevřete Nastavení › Záloha a obnovení použijte, nebo zahoďte.</string>
     <string name="ft_settings_msg_app_settings_exported">Nastavení aplikace exportováno</string>
+    <string name="ft_backup_downloads_folder">složka Stažené</string>
+
+    <string name="ft_settings_backup_err_no_manifest">Toto není záloha FieldTick (chybí manifest).</string>
+    <string name="ft_settings_backup_err_manifest_corrupt">Manifest zálohy je poškozený.</string>
+    <string name="ft_settings_backup_err_format_new">Záloha byla vytvořena novější verzí FieldTick. Nejprve aplikaci aktualizujte.</string>
+    <string name="ft_settings_backup_err_no_db">Záloha neobsahuje databázi.</string>
+    <string name="ft_settings_backup_err_unsafe">Záloha obsahuje nebezpečné cesty k souborům a byla odmítnuta.</string>
+    <string name="ft_settings_backup_err_too_large">Záloha je příliš velká na obnovení.</string>
+    <string name="ft_settings_backup_err_db_unreadable">Databázi zálohy se nepodařilo otevřít.</string>
+    <string name="ft_settings_backup_err_db_version">Verze databáze zálohy není podporována.</string>
+    <string name="ft_settings_backup_err_not_fieldtick">Databáze zálohy není databáze FieldTick.</string>
+    <string name="ft_settings_backup_err_db_corrupt">Databáze zálohy je poškozená.</string>
+    <string name="ft_settings_backup_err_db_incompatible">Databáze zálohy není kompatibilní s touto verzí aplikace.</string>
+    <string name="ft_settings_backup_err_restore">Zálohu se nepodařilo obnovit.</string>
+    <string name="ft_settings_backup_err_other">Neplatný archiv zálohy</string>
 </resources>

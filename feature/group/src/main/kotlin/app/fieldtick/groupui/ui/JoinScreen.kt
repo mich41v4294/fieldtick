@@ -1,0 +1,183 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+
+package app.fieldtick.groupui.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.fieldtick.groupui.R
+import app.fieldtick.groupui.model.JoinFailure
+import app.fieldtick.groupui.model.JoinUiState
+import app.fieldtick.groupui.vm.JoinScreenState
+import app.fieldtick.qr.QrScannerScreen
+import app.fieldtick.qr.ScanVerdict
+
+/**
+ * Join: your name and colour first (shown to the group), then scan the invite or type the code. Both phones show the
+ * same confirmation code while the inviter approves.
+ */
+@Composable
+fun JoinScreen(
+    state: JoinScreenState,
+    onBack: () -> Unit,
+    onDisplayName: (String) -> Unit,
+    onColour: (Int) -> Unit,
+    onCode: (String) -> Unit,
+    onScanned: (String) -> Boolean,
+    onJoinWithCode: () -> Unit,
+    onRetry: () -> Unit,
+    onOpenGroup: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    startScanning: Boolean = false,
+) {
+    var scanning by rememberSaveable { mutableStateOf(startScanning) }
+    val notInvite = stringResource(R.string.ft_grp_scan_not_invite)
+    val join = state.join
+    LaunchedEffect(join) { if (join !is JoinUiState.Idle) scanning = false }
+
+    if (scanning) {
+        QrScannerScreen(
+            title = stringResource(R.string.ft_grp_scan_title),
+            hint = stringResource(R.string.ft_grp_scan_hint),
+            onClose = { scanning = false },
+            onDecoded = { text -> if (onScanned(text)) ScanVerdict.Accept else ScanVerdict.Reject(notInvite) },
+            modifier = modifier,
+        )
+        return
+    }
+    GroupScaffold(stringResource(R.string.ft_grp_join_title), onBack, modifier) { pad ->
+        Column(
+            Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            when (join) {
+                JoinUiState.Idle -> JoinForm(state, onDisplayName, onColour, onCode, onJoinWithCode, onScan = { scanning = true })
+                JoinUiState.Connecting -> Progress(R.string.ft_grp_join_connecting)
+                is JoinUiState.WaitingForApproval -> {
+                    InfoCard(container = MaterialTheme.colorScheme.primaryContainer) {
+                        val onC = MaterialTheme.colorScheme.onPrimaryContainer
+                        Text(
+                            stringResource(R.string.ft_grp_join_wait_title),
+                            style = MaterialTheme.typography.titleMedium, color = onC,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                        Text(stringResource(R.string.ft_grp_join_wait_body), style = MaterialTheme.typography.bodyMedium, color = onC)
+                        Text(
+                            join.confirmationCode,
+                            fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 48.sp, letterSpacing = 6.sp,
+                            textAlign = TextAlign.Center, color = onC,
+                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = join.confirmationCode.toCharArray().joinToString(" ") },
+                        )
+                    }
+                    OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_cancel)) }
+                }
+                is JoinUiState.Joined -> {
+                    InfoCard(container = MaterialTheme.colorScheme.primaryContainer) {
+                        Text(
+                            stringResource(R.string.ft_grp_join_done, join.groupName),
+                            style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                        Text(stringResource(R.string.ft_grp_join_done_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                    Button(onClick = { onOpenGroup(join.groupId) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_open_group)) }
+                }
+                is JoinUiState.Failed -> {
+                    InfoCard(container = MaterialTheme.colorScheme.errorContainer) {
+                        Text(
+                            stringResource(joinFailureText(join.reason)),
+                            style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                    // A removed phone cannot get in by trying again (removal is final for this install): only a way out.
+                    if (join.reason == JoinFailure.REMOVED) FilledTonalButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_done)) }
+                    else FilledTonalButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_try_again)) }
+                }
+            }
+        }
+    }
+}
+
+internal fun joinFailureText(r: JoinFailure): Int = when (r) {
+    JoinFailure.NOT_AN_INVITE -> R.string.ft_grp_join_err_not_invite
+    JoinFailure.EXPIRED -> R.string.ft_grp_join_err_expired
+    JoinFailure.NOT_FOUND -> R.string.ft_grp_join_err_not_found
+    JoinFailure.DECLINED -> R.string.ft_grp_join_err_declined
+    JoinFailure.WRONG_CODE -> R.string.ft_grp_join_err_wrong_code
+    JoinFailure.CODE_VOIDED -> R.string.ft_grp_join_err_voided
+    JoinFailure.REMOVED -> R.string.ft_grp_join_err_removed
+    JoinFailure.GROUP_FULL -> R.string.ft_grp_join_err_full
+    JoinFailure.TRANSPORT_UNAVAILABLE -> R.string.ft_grp_join_err_transport
+    JoinFailure.UNKNOWN -> R.string.ft_grp_join_err_unknown
+}
+
+@Composable
+private fun Progress(text: Int) {
+    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LoadingIndicator(Modifier.size(56.dp))
+        Text(stringResource(text), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    }
+}
+
+@Composable
+private fun JoinForm(
+    s: JoinScreenState, onName: (String) -> Unit, onColour: (Int) -> Unit, onCode: (String) -> Unit,
+    onJoinWithCode: () -> Unit, onScan: () -> Unit,
+) {
+    IdentityFields(s.displayName, s.colourArgb, onName, onColour)
+    ConsentCard()
+    Button(onClick = onScan, enabled = s.nameOk, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(stringResource(R.string.ft_grp_scan_action), modifier = Modifier.padding(start = 8.dp))
+    }
+    Text(stringResource(R.string.ft_grp_or_type_code), style = MaterialTheme.typography.titleSmall)
+    OutlinedTextField(
+        value = s.code, onValueChange = onCode, singleLine = true,
+        label = { Text(stringResource(R.string.ft_grp_code_label)) },
+        placeholder = { Text("ABCD-2345") },
+        supportingText = { Text(stringResource(R.string.ft_grp_code_hint)) },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    FilledTonalButton(onClick = onJoinWithCode, enabled = s.nameOk && s.codeOk, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.ft_grp_join_with_code))
+    }
+}

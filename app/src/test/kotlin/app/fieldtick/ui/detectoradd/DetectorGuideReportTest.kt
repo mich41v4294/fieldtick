@@ -55,7 +55,7 @@ class DetectorGuideReportTest {
         }
         val text = entries.mapValues { String(it.value, Charsets.UTF_8) }
         val allText = text.values.joinToString("\n")
-        listOf(serial, "000001", mac, "50.3729", "12.9186", "alex.tester@example.com", "Alex").forEach { secret ->
+        listOf(serial, "000042", mac, "50.3729", "12.9186", "alex.tester@example.com", "Alex").forEach { secret ->
             assertThat(allText).doesNotContain(secret)
         }
         assertThat(text.getValue("README.txt")).contains("FieldTick detector addition report")

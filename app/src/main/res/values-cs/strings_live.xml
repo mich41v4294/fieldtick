@@ -3,8 +3,8 @@
     <string name="ft_alarm_no_data">Žádná data z detektoru</string>
     <string name="ft_alarm_connection_lost">Spojení s detektorem ztraceno</string>
     <string name="ft_alarm_dose_rate_notice">Dávkový příkon nad úrovní upozornění</string>
-    <string name="ft_alarm_dose_rate_warning">Vysoký dávkový příkon: vzdalte se</string>
-    <string name="ft_alarm_dose_rate_danger">Nebezpečný dávkový příkon: ihned odejděte</string>
+    <string name="ft_alarm_dose_rate_warning">Dávkový příkon nad úrovní varování</string>
+    <string name="ft_alarm_dose_rate_danger">Dávkový příkon nad úrovní vysokého alarmu</string>
     <string name="ft_alarm_relative_interesting">Zajímavé: nad pozadím</string>
     <string name="ft_alarm_relative_hot">Horké místo: daleko nad pozadím</string>
     <string name="ft_alarm_hotspot">Významná anomálie</string>
@@ -17,10 +17,10 @@
     <string name="ft_alarm_device_temperature">Alarm teploty detektoru</string>
     <string name="ft_alarm_device_battery">Alarm baterie detektoru</string>
     <string name="ft_alarm_detail_no_data">Žádná data %1$d\u00A0s</string>
-    <string name="ft_alarm_detail_dose_rate">%1$s %3$s (limit %2$s)</string>
-    <string name="ft_alarm_detail_ratio">%1$s pozadí</string>
-    <string name="ft_alarm_detail_sigma">%1$s nad pozadím</string>
-    <string name="ft_alarm_detail_session_dose">%1$s\u00A0µSv za měření</string>
+    <string name="ft_alarm_detail_dose_rate">%1$s (limit %2$s)</string>
+    <string name="ft_alarm_detail_ratio">nyní %1$s</string>
+    <string name="ft_alarm_detail_sigma">nyní %1$s vůči pozadí</string>
+    <string name="ft_alarm_detail_session_dose">%1$s za měření</string>
     <string name="ft_alarm_detail_battery">zbývá %1$d\u00A0%%</string>
     <string name="ft_alarm_detail_temperature">%1$.0f\u00A0°C</string>
     <string name="ft_rock_rank">%1$d. z %2$d změřených kamenů</string>
@@ -32,5 +32,8 @@
     <string name="ft_live_error">Něco se pokazilo: %1$s</string>
     <string name="ft_action_open">Otevřít</string>
     <string name="ft_action_undo">Vrátit zpět</string>
+    <string name="ft_action_voice_note">Přidat hlasovou poznámku</string>
+    <string name="ft_voice_sheet_saved">Hlasové poznámky uložené u tohoto nálezu: %1$d</string>
+    <string name="ft_voice_sheet_done">Hotovo</string>
     <string name="ft_detector_last_seen">Detektor (poslední data)</string>
 </resources>

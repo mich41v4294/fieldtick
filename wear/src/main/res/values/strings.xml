@@ -3,23 +3,26 @@
     <string name="app_name" translatable="false">FieldTick</string>
 
     <!-- Units and fixed labels (identical in all languages) -->
-    <string name="unit_usvh" translatable="false">µSv/h</string>
     <string name="unit_cps" translatable="false">cps</string>
-    <string name="unit_usv" translatable="false">µSv</string>
     <string name="spark_30s" translatable="false">30\u00A0s</string>
     <string name="spark_60s" translatable="false">60\u00A0s</string>
     <string name="spark_5m" translatable="false">5\u00A0min</string>
 
     <!-- Notification channels -->
     <string name="channel_alarms">Alarms</string>
+    <string name="channel_alarms_desc">Radiation alarms mirrored from the phone</string>
     <string name="channel_guard">Monitoring</string>
+    <string name="channel_guard_desc">The watch keeps watching the detector while the phone is out of reach</string>
     <string name="channel_setup">Setup</string>
+    <string name="channel_setup_desc">Setup and connection hints</string>
+    <string name="channel_prompts">Prompts</string>
+    <string name="channel_prompts_desc">Questions that need a tap, such as arming the guard</string>
 
     <!-- Alarm levels -->
     <string name="level_none">Normal</string>
     <string name="level_notice">Notice</string>
     <string name="level_warning">Warning</string>
-    <string name="level_danger">DANGER</string>
+    <string name="level_danger">ALARM</string>
     <string name="level_connection_lost">Connection lost</string>
 
     <!-- Guard -->
@@ -27,7 +30,7 @@
     <string name="guard_refused_text">Open FieldTick on the watch to arm the guard. It alerts you when the phone goes silent.</string>
     <string name="guard_status_monitoring">Monitoring</string>
     <string name="guard_status_silent">Phone silent %1$s</string>
-    <string name="guard_status_value">%1$s\u00A0µSv/h · %2$s\u00A0cps</string>
+    <string name="guard_status_value">%1$s · %2$s\u00A0cps</string>
     <string name="guard_status_detector_offline">Detector reconnecting</string>
     <string name="alarm_phone_silent">No data from phone</string>
     <string name="alarm_phone_back">Phone back</string>
@@ -49,7 +52,6 @@
     <string name="rec">REC</string>
 
     <!-- Accessibility -->
-    <string name="cd_hero_dose">%1$s microsieverts per hour</string>
     <string name="cd_hero_cps">%1$s counts per second</string>
     <string name="cd_switch_units">switch units</string>
     <string name="cd_trend_rising">rising</string>
@@ -120,7 +122,7 @@
     <string name="alarm_count">×%1$d</string>
 
     <!-- Alarm screen -->
-    <string name="alarm_local_hint">The phone stopped sending data. Check the phone and detector.</string>
+    <string name="alarm_local_hint">Check the phone and the detector.</string>
     <string name="guard_auto_stopped">Stopped after 2\u00A0h without the phone</string>
     <string name="guard_auto_stopped_title">Watch guard stopped</string>
     <string name="guard_auto_stopped_text">No data from the phone for 2\u00A0h. Phone-silent alarms are off until the phone sends data again.</string>
@@ -133,4 +135,6 @@
     <string name="speaker_readings">Alarms + speech</string>
     <string name="speaker_everything">Everything (ticks)</string>
     <string name="speaker_no_voice">%1$s · no voice, tones only</string>
+    <string name="crash_hint_title">FieldTick closed</string>
+    <string name="crash_hint_text">FieldTick on the watch closed unexpectedly. Report it on GitHub from your phone (Settings › Diagnostics › Report on GitHub).</string>
 </resources>

@@ -1,20 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="channel_alarms">Alarmy</string>
+    <string name="channel_alarms_desc">Radiačné alarmy zrkadlené z telefónu</string>
     <string name="channel_guard">Monitorovanie</string>
+    <string name="channel_guard_desc">Hodinky strážia detektor, keď je telefón mimo dosahu</string>
     <string name="channel_setup">Nastavenie</string>
+    <string name="channel_setup_desc">Nápovedy k nastaveniu a pripojeniu</string>
+    <string name="channel_prompts">Výzvy</string>
+    <string name="channel_prompts_desc">Otázky, ktoré vyžadujú ťuknutie, napríklad zapnutie stráženia</string>
 
     <string name="level_none">Normálne</string>
     <string name="level_notice">Upozornenie</string>
     <string name="level_warning">Varovanie</string>
-    <string name="level_danger">NEBEZPEČENSTVO</string>
+    <string name="level_danger">ALARM</string>
     <string name="level_connection_lost">Spojenie stratené</string>
 
     <string name="guard_refused_title">Stráženie na hodinkách nie je aktívne</string>
     <string name="guard_refused_text">Otvorte FieldTick na hodinkách a stráženie sa zapne. Upozorní vás, keď telefón prestane posielať dáta.</string>
     <string name="guard_status_monitoring">Monitorujem</string>
     <string name="guard_status_silent">Telefón mlčí %1$s</string>
-    <string name="guard_status_value">%1$s\u00A0µSv/h · %2$s\u00A0cps</string>
+    <string name="guard_status_value">%1$s · %2$s\u00A0cps</string>
     <string name="guard_status_detector_offline">Detektor sa pripája</string>
     <string name="alarm_phone_silent">Z telefónu neprichádzajú dáta</string>
     <string name="alarm_phone_back">Telefón opäť pripojený</string>
@@ -34,7 +39,6 @@
     <string name="rock_progress">Kameň %1$d\u00A0%%</string>
     <string name="rec">REC</string>
 
-    <string name="cd_hero_dose">Dávkový príkon %1$s\u00A0µSv/h</string>
     <string name="cd_hero_cps">Početnosť impulzov: %1$s za sekundu</string>
     <string name="cd_switch_units">prepnúť jednotky</string>
     <string name="cd_trend_rising">stúpa</string>
@@ -102,7 +106,7 @@
     <string name="status_clear_history">Vymazať históriu</string>
     <string name="alarm_count">×%1$d</string>
 
-    <string name="alarm_local_hint">Telefón prestal posielať dáta. Skontrolujte telefón a detektor.</string>
+    <string name="alarm_local_hint">Skontrolujte telefón a detektor.</string>
     <string name="guard_auto_stopped">Vypnuté po 2\u00A0h bez telefónu</string>
     <string name="guard_auto_stopped_title">Stráženie na hodinkách vypnuté</string>
     <string name="guard_auto_stopped_text">Telefón 2\u00A0h neposlal dáta. Upozornenia na tichý telefón sú vypnuté, kým telefón znova nepošle dáta.</string>
@@ -115,4 +119,6 @@
     <string name="speaker_readings">Alarmy + hlas</string>
     <string name="speaker_everything">Všetko (cvakanie)</string>
     <string name="speaker_no_voice">%1$s · bez hlasu, len tóny</string>
+    <string name="crash_hint_title">FieldTick sa zatvoril</string>
+    <string name="crash_hint_text">FieldTick v hodinkách sa neočakávane zatvoril. Nahláste to na GitHube z telefónu (Nastavenia › Diagnostika › Nahlásiť na GitHube).</string>
 </resources>

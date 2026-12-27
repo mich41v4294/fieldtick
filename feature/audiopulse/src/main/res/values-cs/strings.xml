@@ -83,10 +83,10 @@
     <string name="ap_conversion_header">Převod na dávkový příkon</string>
     <string name="ap_conversion_footer">Geiger-Müllerovy trubice reagují na různé energie různě. Tyto faktory platí pro Cs-137, takže dávkový příkon je odhad a je tak označen.</string>
     <string name="ap_tube_custom">Vlastní faktor</string>
-    <string name="ap_tube_factor">%1$s\u00A0CPM na µSv/h</string>
+    <string name="ap_tube_factor">%1$s\u00A0CPM na μSv/h</string>
 
     <string name="ap_sensitivity">Citlivost (Cs-137)</string>
-    <string name="ap_sensitivity_value">%1$s\u00A0cps na µSv/h</string>
+    <string name="ap_sensitivity_value">%1$s\u00A0cps na μSv/h</string>
     <string name="ap_sensitivity_unset">nenastaveno</string>
     <string name="ap_sensitivity_summary">Z katalogového listu detektoru nebo porovnáním s kalibrovaným přístrojem. Převádí počty na odhad dávkového příkonu; bezpečná výchozí hodnota neexistuje.</string>
     <string name="ap_sensitivity_required">Povinné: bez ní nelze měření spektra spustit.</string>

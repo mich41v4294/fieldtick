@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.database.sqlite.SQLiteDatabase
 import android.util.Log
+import app.fieldtick.data.JsonGuard
 import app.fieldtick.data.db.FieldTickDatabase
 import app.fieldtick.data.settings.SettingsRepository
 import app.fieldtick.data.storage.FileStore
@@ -38,13 +39,53 @@ data class BackupManifest(
     val photos: Int,
     /** Device-settings snapshot files in the archive (0 for archives written before they were backed up). */
     val deviceSnapshots: Int = 0,
+    /** Custom map-layer (GPX) files in the archive (0 for archives written before they were backed up). */
+    val mapLayers: Int = 0,
+    /** Voice-note audio files in the archive (0 for archives written before voice notes existed). */
+    val voiceNotes: Int = 0,
+    /**
+     * Detectors with in-app energy calibrations in the archive (0 for archives written before they were backed up).
+     * [calibrationFormat] is the version of that file (`fieldtick.energy-calibration`), 0 when absent.
+     */
+    val calibrationDevices: Int = 0,
+    val calibrationFormat: Int = 0,
 )
 
 /** A created backup file plus its manifest. */
 data class BackupArchive(val file: File, val manifest: BackupManifest)
 
-/** Thrown when an archive cannot be restored (corrupt, foreign, too new, unsafe paths). */
-class BackupException(message: String, cause: Throwable? = null) : IOException(message, cause)
+/** Why an archive could not be restored; UIs map this to localised text instead of showing [BackupException.message]. */
+enum class BackupError {
+    NO_MANIFEST,
+    CORRUPT_MANIFEST,
+    FORMAT_TOO_NEW,
+    APP_TOO_OLD,
+    NO_DATABASE,
+    UNSAFE_PATH,
+    TOO_LARGE,
+    DB_UNREADABLE,
+    DB_VERSION_UNSUPPORTED,
+    NOT_FIELDTICK_DB,
+    DB_CORRUPT,
+    DB_INCOMPATIBLE,
+    RESTORE_FAILED,
+    OTHER,
+
+    ;
+
+    /** Paths / sizes that indicate a hostile archive rather than an honest mistake. */
+    val isSecurityViolation: Boolean get() = this == UNSAFE_PATH || this == TOO_LARGE
+}
+
+/**
+ * Thrown when an archive cannot be restored (corrupt, foreign, too new, unsafe paths).
+ * [message] is English and meant for logs; user-facing text must be chosen from [code].
+ */
+class BackupException(
+    message: String,
+    cause: Throwable? = null,
+    val code: BackupError = BackupError.OTHER,
+) : IOException(message, cause)
 
 /**
  * Produces and restores FieldTick backup zips (database + photos + settings). Transport-agnostic:
@@ -57,6 +98,10 @@ class BackupException(message: String, cause: Throwable? = null) : IOException(m
  * settings.json            SettingsRepository.exportSnapshot()
  * photos/<name>            find photos
  * device-snapshots/<name>  device-settings snapshot files (flat; added with DB v4, absent in older archives)
+ * map-layers/<name>        custom map-layer GPX files (flat; added with DB v6, absent in older archives)
+ * voice-notes/<name>       voice-note .m4a files (flat; added with DB v9, absent in older archives)
+ * energy-calibration.json  the in-app energy calibrations per detector (absent when none or in older archives;
+ *                          merged into the running device's file on restore, see [EnergyCalibrationBackup])
  * ```
  *
  * Restore is **staged**: [stageRestore] validates and unpacks into a pending directory; the swap is
@@ -82,14 +127,25 @@ class BackupSource internal constructor(
         try {
             val dbCopy = File(work, DB_ENTRY_NAME)
             snapshotDatabase(dbCopy)
+            // Group mode data (events, friends' tracks, finds and covered cells, keys) and its link to sessions never leave the device;
+            // the outing archives (leaderboards) go with friends' finds reduced to counts (no name, position or dose rate).
+            app.fieldtick.data.group.GroupDataGuard.purgeDatabaseFile(dbCopy)
             val counts = countRows(dbCopy)
             val settingsJson = settings.exportSnapshot()
             val photos = flatFiles(files.photosDir)
             val snapshots = flatFiles(files.deviceSnapshotsDir)
+            val layers = flatFiles(files.mapLayersDir)
+            // A recording in progress is a ".part" file: never part of a backup.
+            val voice = flatFiles(files.voiceNotesDir).filterNot { it.name.endsWith(".part") }
+            // Only a readable calibration file goes in (an unreadable one is kept aside by the app, never backed up as is).
+            val calibration = EnergyCalibrationBackup.read(File(context.filesDir, EnergyCalibrationBackup.FILE_NAME))
+                ?.takeIf { EnergyCalibrationBackup.deviceCount(it) != null }
             val manifest = BackupManifest(
                 format = FORMAT, createdAt = now, dbVersion = FieldTickDatabase.VERSION,
                 sessions = counts[0], finds = counts[1], rockMeasurements = counts[2], spectra = counts[3],
-                photos = photos.size, deviceSnapshots = snapshots.size,
+                photos = photos.size, deviceSnapshots = snapshots.size, mapLayers = layers.size, voiceNotes = voice.size,
+                calibrationDevices = calibration?.let { EnergyCalibrationBackup.deviceCount(it) } ?: 0,
+                calibrationFormat = if (calibration != null) CALIBRATION_FORMAT else 0,
             )
             val tmp = File(out.path + ".part")
             ZipOutputStream(BufferedOutputStream(FileOutputStream(tmp))).use { zip ->
@@ -102,7 +158,12 @@ class BackupSource internal constructor(
                 zip.putNextEntry(ZipEntry(SETTINGS))
                 zip.write(settingsJson.toByteArray())
                 zip.closeEntry()
-                for ((prefix, list) in listOf(PHOTOS_PREFIX to photos, DEVICE_SNAPSHOTS_PREFIX to snapshots)) {
+                if (calibration != null) {
+                    zip.putNextEntry(ZipEntry(CALIBRATION))
+                    zip.write(calibration.toByteArray(Charsets.UTF_8))
+                    zip.closeEntry()
+                }
+                for ((prefix, list) in listOf(PHOTOS_PREFIX to photos, DEVICE_SNAPSHOTS_PREFIX to snapshots, MAP_LAYERS_PREFIX to layers, VOICE_NOTES_PREFIX to voice)) {
                     for (p in list) {
                         // A file deleted while backing up is simply skipped (opened before its entry is written).
                         val input = try { p.inputStream() } catch (_: java.io.FileNotFoundException) { continue }
@@ -140,9 +201,10 @@ class BackupSource internal constructor(
     fun lastLocalChangeWallMs(): Long {
         val name = db.openHelper.databaseName
         val dbFiles = if (name == null) emptyList() else listOf("", "-wal").map { File(context.getDatabasePath(name).path + it) }
-        val dirs = listOf(files.photosDir, files.deviceSnapshotsDir)
+        val dirs = listOf(files.photosDir, files.deviceSnapshotsDir, files.mapLayersDir, files.voiceNotesDir)
         val dirFiles = dirs.flatMap { it.listFiles()?.toList().orEmpty() }
-        return (dbFiles + dirs + dirFiles).filter { it.exists() }.maxOfOrNull { it.lastModified() } ?: 0L
+        val calibration = File(context.filesDir, EnergyCalibrationBackup.FILE_NAME)
+        return (dbFiles + dirs + dirFiles + calibration).filter { it.exists() }.maxOfOrNull { it.lastModified() } ?: 0L
     }
 
     /** Plain files directly in [dir] with safe names (none if it does not exist). */
@@ -174,18 +236,20 @@ class BackupSource internal constructor(
         try {
             unzipSafely(input, staging)
             val manifestFile = File(staging, MANIFEST)
-            if (!manifestFile.isFile) throw BackupException("Not a FieldTick backup (no manifest)")
+            if (!manifestFile.isFile) throw BackupException("Not a FieldTick backup (no manifest)", code = BackupError.NO_MANIFEST)
             val manifest = try {
+                // The manifest is a few hundred bytes; a huge or deeply nested one is hostile (OOM / StackOverflowError in org.json).
+                if (manifestFile.length() > MAX_MANIFEST_BYTES) throw IOException("Backup manifest is too large")
                 parseManifest(manifestFile.readText())
             } catch (e: Exception) {
-                throw BackupException("Corrupt backup manifest", e)
+                throw BackupException("Corrupt backup manifest", e, BackupError.CORRUPT_MANIFEST)
             }
-            if (manifest.format > FORMAT) throw BackupException("Backup format ${manifest.format} is newer than this app supports")
+            if (manifest.format > FORMAT) throw BackupException("Backup format ${manifest.format} is newer than this app supports", code = BackupError.FORMAT_TOO_NEW)
             if (manifest.dbVersion > FieldTickDatabase.VERSION) {
-                throw BackupException("Backup is from a newer app version (database v${manifest.dbVersion}); update the app first")
+                throw BackupException("Backup is from a newer app version (database v${manifest.dbVersion}); update the app first", code = BackupError.APP_TOO_OLD)
             }
             val dbFile = File(staging, DB_ENTRY)
-            if (!dbFile.isFile) throw BackupException("Backup has no database")
+            if (!dbFile.isFile) throw BackupException("Backup has no database", code = BackupError.NO_DATABASE)
             validateDatabase(dbFile)
             File(staging, PendingRestore.STAGED_AT).writeText(nowWallMs().toString())
             File(staging, READY).writeText(manifest.toJson())
@@ -197,7 +261,7 @@ class BackupSource internal constructor(
             return manifest
         } catch (e: Exception) {
             staging.deleteRecursively()
-            throw if (e is IOException) e else BackupException("Restore failed: ${e.message}", e)
+            throw if (e is IOException) e else BackupException("Restore failed: ${e.message}", e, BackupError.RESTORE_FAILED)
         }
     }
 
@@ -209,17 +273,19 @@ class BackupSource internal constructor(
             val entry = zis.nextEntry ?: break
             val name = entry.name
             if (name.startsWith("/") || name.startsWith("\\") || name.split('/', '\\').any { it == ".." }) {
-                throw BackupException("Unsafe path in backup: $name")
+                throw BackupException("Unsafe path in backup: $name", code = BackupError.UNSAFE_PATH)
             }
-            val allowed = name == MANIFEST || name == DB_ENTRY || name == SETTINGS ||
+            val allowed = name == MANIFEST || name == DB_ENTRY || name == SETTINGS || name == CALIBRATION ||
                 (name.startsWith(PHOTOS_PREFIX) && FileStore.isSafeName(name.removePrefix(PHOTOS_PREFIX))) ||
-                (name.startsWith(DEVICE_SNAPSHOTS_PREFIX) && FileStore.isSafeName(name.removePrefix(DEVICE_SNAPSHOTS_PREFIX)))
+                (name.startsWith(DEVICE_SNAPSHOTS_PREFIX) && FileStore.isSafeName(name.removePrefix(DEVICE_SNAPSHOTS_PREFIX))) ||
+                (name.startsWith(MAP_LAYERS_PREFIX) && FileStore.isSafeName(name.removePrefix(MAP_LAYERS_PREFIX))) ||
+                (name.startsWith(VOICE_NOTES_PREFIX) && FileStore.isSafeName(name.removePrefix(VOICE_NOTES_PREFIX)))
             if (entry.isDirectory || !allowed) {
                 zis.closeEntry()
                 continue // ignore unknown entries (forward compatible)
             }
             val target = File(root, name).canonicalFile
-            if (!target.path.startsWith(root.path + File.separator)) throw BackupException("Unsafe path in backup: $name")
+            if (!target.path.startsWith(root.path + File.separator)) throw BackupException("Unsafe path in backup: $name", code = BackupError.UNSAFE_PATH)
             target.parentFile?.let(FileStore::ensureDir)
             FileOutputStream(target).use { out ->
                 val buf = ByteArray(64 * 1024)
@@ -227,7 +293,7 @@ class BackupSource internal constructor(
                     val n = zis.read(buf)
                     if (n < 0) break
                     total += n
-                    if (total > MAX_UNCOMPRESSED) throw BackupException("Backup too large")
+                    if (total > MAX_UNCOMPRESSED) throw BackupException("Backup too large", code = BackupError.TOO_LARGE)
                     out.write(buf, 0, n)
                 }
             }
@@ -266,16 +332,16 @@ class BackupSource internal constructor(
         val d = try {
             SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY)
         } catch (e: Exception) {
-            throw BackupException("Backup database cannot be opened", e)
+            throw BackupException("Backup database cannot be opened", e, BackupError.DB_UNREADABLE)
         }
         try {
             val version = d.rawQuery("PRAGMA user_version", null).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
-            if (version < 1 || version > FieldTickDatabase.VERSION) throw BackupException("Unsupported database version $version")
+            if (version < 1 || version > FieldTickDatabase.VERSION) throw BackupException("Unsupported database version $version", code = BackupError.DB_VERSION_UNSUPPORTED)
             val hasRoom = d.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='room_master_table'", null)
                 .use { it.moveToFirst() }
-            if (!hasRoom) throw BackupException("Not a FieldTick database")
+            if (!hasRoom) throw BackupException("Not a FieldTick database", code = BackupError.NOT_FIELDTICK_DB)
             val integrity = d.rawQuery("PRAGMA integrity_check", null).use { c -> if (c.moveToFirst()) c.getString(0) else null }
-            if (integrity != "ok") throw BackupException("Backup database is corrupt: $integrity")
+            if (integrity != "ok") throw BackupException("Backup database is corrupt: $integrity", code = BackupError.DB_CORRUPT)
         } finally {
             d.close()
         }
@@ -290,22 +356,25 @@ class BackupSource internal constructor(
      */
     private fun validateWithRoom(dbFile: File) {
         val validation = File(context.cacheDir, "restore-validation-${System.nanoTime()}.db")
+        // Migrating a v5 backup moves its layer BLOBs into files; keep those out of the live layers dir.
+        val scratchLayers = File(context.cacheDir, "restore-validation-layers-${System.nanoTime()}")
         try {
             dbFile.copyTo(validation, overwrite = true)
             val roomContext = object : ContextWrapper(context) {
                 override fun getApplicationContext(): Context = this
                 override fun getDatabasePath(name: String): File = validation
             }
-            val room = FieldTickDatabase.build(roomContext)
+            val room = FieldTickDatabase.build(roomContext, layersDir = scratchLayers)
             try {
                 room.openHelper.writableDatabase
             } finally {
                 room.close()
             }
         } catch (e: Exception) {
-            throw BackupException("Backup database is incompatible with this app: ${e.message}", e)
+            throw BackupException("Backup database is incompatible with this app: ${e.message}", e, BackupError.DB_INCOMPATIBLE)
         } finally {
             validation.delete()
+            scratchLayers.deleteRecursively()
             for (suffix in listOf("-wal", "-shm", "-journal")) File(validation.path + suffix).delete()
         }
     }
@@ -317,8 +386,13 @@ class BackupSource internal constructor(
         const val DB_ENTRY_NAME = "fieldtick.db"
         const val DB_ENTRY = "database/$DB_ENTRY_NAME"
         const val SETTINGS = "settings.json"
+        const val CALIBRATION = EnergyCalibrationBackup.FILE_NAME
+        /** Version of the calibration file in the archive ([app.fieldtick.detector.calibration.CalibrationJson.VERSION]). */
+        const val CALIBRATION_FORMAT = app.fieldtick.detector.calibration.CalibrationJson.VERSION
         const val PHOTOS_PREFIX = "photos/"
         const val DEVICE_SNAPSHOTS_PREFIX = "${FileStore.DEVICE_SNAPSHOTS}/"
+        const val MAP_LAYERS_PREFIX = "${FileStore.MAP_LAYERS}/"
+        const val VOICE_NOTES_PREFIX = "${FileStore.VOICE_NOTES}/"
         const val READY = "READY"
         const val MAX_UNCOMPRESSED = 8L * 1024 * 1024 * 1024
 
@@ -328,16 +402,22 @@ class BackupSource internal constructor(
         fun BackupManifest.toJson(): String = JSONObject()
             .put("format", format).put("createdAt", createdAt).put("dbVersion", dbVersion)
             .put("sessions", sessions).put("finds", finds).put("rockMeasurements", rockMeasurements)
-            .put("spectra", spectra).put("photos", photos).put("deviceSnapshots", deviceSnapshots).put("app", "FieldTick")
-            .put("entries", JSONArray(listOf(MANIFEST, DB_ENTRY, SETTINGS)))
+            .put("spectra", spectra).put("photos", photos).put("deviceSnapshots", deviceSnapshots).put("mapLayers", mapLayers).put("voiceNotes", voiceNotes).put("calibrationDevices", calibrationDevices).put("calibrationFormat", calibrationFormat).put("app", "FieldTick")
+            .put("entries", JSONArray(listOf(MANIFEST, DB_ENTRY, SETTINGS) + if (calibrationFormat > 0) listOf(CALIBRATION) else emptyList()))
             .toString()
 
+        /** A real manifest is under 1 KiB; 64 KiB leaves room for future fields. */
+        private const val MAX_MANIFEST_BYTES = 64 * 1024
+        private const val MAX_MANIFEST_DEPTH = 8
+
         fun parseManifest(json: String): BackupManifest {
-            val o = JSONObject(json)
+            if (json.length > MAX_MANIFEST_BYTES) throw IllegalArgumentException("Backup manifest is too large")
+            val o = JsonGuard.parseObject(json, MAX_MANIFEST_DEPTH)
             return BackupManifest(
                 format = o.getInt("format"), createdAt = o.optLong("createdAt"), dbVersion = o.getInt("dbVersion"),
                 sessions = o.optInt("sessions"), finds = o.optInt("finds"), rockMeasurements = o.optInt("rockMeasurements"),
-                spectra = o.optInt("spectra"), photos = o.optInt("photos"), deviceSnapshots = o.optInt("deviceSnapshots"),
+                spectra = o.optInt("spectra"), photos = o.optInt("photos"), deviceSnapshots = o.optInt("deviceSnapshots"), mapLayers = o.optInt("mapLayers"), voiceNotes = o.optInt("voiceNotes"),
+                calibrationDevices = o.optInt("calibrationDevices"), calibrationFormat = o.optInt("calibrationFormat"),
             )
         }
     }

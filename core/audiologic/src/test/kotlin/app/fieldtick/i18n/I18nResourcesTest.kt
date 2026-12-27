@@ -190,18 +190,24 @@ class I18nResourcesTest {
          * ("RC-110 s vymyšlenými hodnotami").
          */
         val UNIT_AFTER_PLAIN_SPACE = Regex(
-            "(\\d|%(\\d+\\$)?[-#+0,(]*\\d*(\\.\\d+)?[dfs]) (µSv/h|µSv|nSv/h|µR/h|cps|cpm|keV|°C|dBm|ms|min|km|MB|kB|GB|Hz|%%|%)(?![\\p{L}\\d/])" +
+            "(\\d|%(\\d+\\$)?[-#+0,(]*\\d*(\\.\\d+)?[dfs]) (µSv/h|µSv|μSv/h|μSv|mSv/h|mSv|nSv/h|µR/h|μR/h|cps|cpm|keV|°C|dBm|ms|min|km|MB|kB|GB|Hz|%%|%)(?![\\p{L}\\d/])" +
                 "|%(\\d+\\$)?[df] (s|m|h)(?![\\p{L}/])",
         )
 
         /** Keys whose Czech and Slovak text is rightly the same as the English one (units, codes, brand names). */
         val SAME_AS_ENGLISH = setOf(
             // Units and pure formats
-            "ft_alarm_detail_dose_rate", "ft_setup_connect_rssi", "device_rssi_value", "unit_minutes_short",
-            "watch_ping_rtt", "guard_status_value", "sp_axis_cps",
+            "car_export_gpx", "car_export_kml", "car_export_csv", "car_export_safecast", "ft_grp_lb_dose",
+            "sp_an_chain_k40", "sp_an_chain_cs137", "sp_an_chain_co60", "sp_an_chain_am241", "sp_an_chain_i131", "sp_an_chain_conf",
+            "sp_an_kuth_k", "sp_an_kuth_u", "sp_an_kuth_th", "sp_an_kuth_ratio", "sp_an_line_label", "sp_an_line_net", "sp_an_line_below",
+            "sp_an_value_percent", "sp_an_value_ppm", "sp_an_value_percent_below", "sp_an_value_ppm_below", "sp_an_value_ratio",
+            "sp_an_field_k", "sp_an_field_u", "sp_an_field_th",
+            "ft_alarm_detail_dose_rate", "ft_setup_connect_rssi", "device_rssi_value", "unit_minutes_short", "ft_cov_minutes", "ft_cov_hours_minutes",
+            "watch_ping_rtt", "dbg_rssi", "ft_connect_usb_choice_radpro_summary", "guard_status_value", "sp_axis_cps",
             "ap_live_cps", "ap_live_rate_none", "ap_threshold_fixed_value",
+            "geo_service_google", "geo_service_mapy", "geo_service_osm",
             // Brand and product names, file formats, protocol names
-            "welcome_title", "zm_title", "rw_protocol", "st_fmt_gpx", "st_fmt_kml", "st_fmt_geojson",
+            "st_br_target_brother", "jit_bluetooth_title", "welcome_title", "zm_title", "rw_protocol", "st_fmt_gpx", "st_fmt_kml", "st_fmt_geojson",
             // Technical terms that cs/sk use as is
             "dinfo_k_hw_usb", "dinfo_k_link_mtu", "dinfo_k_model", "device_model", "dinfo_section_firmware",
             "dinfo_fw_version", "dinfo_return_fw_changed", "dinfo_section_hardware", "device_firmware", "st_firmware",
@@ -212,6 +218,10 @@ class I18nResourcesTest {
             "integrations_summary_broadcast", "integrations_summary_mqtt", "integrations_status_mqtt",
             "integrations_mqtt_port", "integrations_mqtt_client_id", "integrations_ha_header", "diag_integrations_mqtt",
             "ft_connect_tab_bluetooth", "ft_connect_tab_usb", "ft_connect_bt_ble_header", "ft_connect_net_port", "guide_cps",
+            // "alarm" is the same word in cs/sk (see docs/i18n/GLOSSARY.md); the watch label is the bare word to fit the round screen
+            "level_danger",
+            // Detector request flow: transport names, the dBm format and the word "firmware" read the same in cs/sk
+            "dreq_transport_ble", "dreq_transport_spp", "dreq_transport_usb", "dreq_transport_lan", "dreq_signal", "dreq_label_firmware",
         )
 
         /** Phrase-table fields that are the same in every language ("sigma", "plus minus"). */

@@ -42,7 +42,8 @@ class SettingsCodecTest {
         display = DisplayConfig(HeroValue.CPS, DoseRateUnit.NANO_SV_H, sunlightMode = true, gloveMode = true, keepScreenOn = true, dynamicColor = false, appearance = AppearanceMode.DARK),
         watch = WatchConfig(hapticGeiger = true, relayHz = 2, speaker = WatchSpeakerMode.ALARMS_AND_READINGS, speakerChangedAtMs = 1_766_000_000_000),
         map = MapConfig(MapStyle.SATELLITE, heatCellMeters = 8, recordTrack = false),
-        sharing = SharingConfig(privateByDefault = false, sharePrivateFindsViaMqtt = true, blurMeters = 100, observerName = "Alex Č."),
+        sharing = SharingConfig(privateByDefault = false, sharePrivateFindsViaMqtt = true, blurMeters = 100, observerName = "Alex N."),
+        doseLog = app.fieldtick.model.DoseLogConfig(startDate = "2026-01-15", includeImported = true, backgroundMicroSvH = 0.12, dayLevelMicroSv = 5.0, monthLevelMicroSv = 100.0, yearLevelMicroSv = 1_000.0),
     )
 
     @Test fun emptyPreferencesGiveDefaults() {

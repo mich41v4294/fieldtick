@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Long-press the app icon: scan a QR sample label. -->
+    <shortcut
+        android:shortcutId="scan_label"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_scan"
+        android:shortcutShortLabel="@string/shortcut_scan_label_short"
+        android:shortcutLongLabel="@string/shortcut_scan_label_long">
+        <intent
+            android:action="app.fieldtick.action.SCAN_LABEL"
+            android:targetClass="app.fieldtick.MainActivity"
+            android:targetPackage="app.fieldtick" />
+    </shortcut>
+</shortcuts>

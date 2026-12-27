@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drive_worker_not_connected">Not connected to Google Drive</string>
+    <string name="drive_worker_failed">Backup failed</string>
+    <string name="drive_worker_channel">Google Drive backup</string>
+    <string name="drive_worker_channel_desc">Progress and problems of the Google Drive backup</string>
+    <string name="drive_worker_progress_title">Backing up to Google Drive</string>
+    <string name="drive_worker_failed_title">Google Drive backup failed</string>
+</resources>

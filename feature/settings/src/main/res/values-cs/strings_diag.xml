@@ -10,7 +10,7 @@
     <string name="diag_captures_header">Zachycená surová data</string>
     <string name="diag_captures_footer">Zachycená data obsahují jen surové údaje z detektoru, žádnou polohu.</string>
     <string name="diag_capture">Zachytávat surová data</string>
-    <string name="diag_capture_summary">Ukládá každý datový buffer do souboru pro ladění protokolu</string>
+    <string name="diag_capture_summary">Ukládá první datové buffery každého připojení do souboru ve vlastní složce aplikace (Android/data/app.fieldtick/files/captures) pro ladění protokolu. Soubory zůstávají v telefonu a nikam se neodesílají; smažete je v úložišti aplikace v nastavení Androidu.</string>
     <string name="diag_share_capture">Sdílet %1$s</string>
     <string name="diag_export_capture">Exportovat %1$s</string>
     <string name="diag_developer_header">Pro vývojáře</string>
@@ -18,6 +18,8 @@
     <string name="diag_developer_summary">Zobrazí nástroje pro testování bez detektoru</string>
     <string name="diag_simulator">Simulovaný detektor</string>
     <string name="diag_simulator_summary">Falešný detektor s náhodnými impulzy a skriptovanými anomáliemi. Hodnoty nejsou skutečné!</string>
+    <string name="diag_sim_link_loss">Simulovat ztrátu spojení</string>
+    <string name="diag_sim_link_loss_summary">Simulátor na 20 sekund přestane posílat hodnoty a pak se obnoví. Vyzkouší upozornění na chybějící data, alarm ztráty spojení i obnovení.</string>
     <string name="diag_log_header">Log spojení</string>
     <string name="diag_log_filter">Filtrovat log</string>
     <string name="diag_log_count">Řádky: %1$d/%2$d · nejnovější nahoře</string>

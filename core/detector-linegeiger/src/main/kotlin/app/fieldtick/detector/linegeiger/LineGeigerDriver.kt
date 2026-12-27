@@ -8,6 +8,7 @@ import app.fieldtick.detector.Channel as LinkChannel
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorConnection
 import app.fieldtick.detector.DetectorDiagnostics
+import app.fieldtick.detector.DetectorException
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorIdentity
@@ -33,6 +34,8 @@ import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.UsbMatcher
 import app.fieldtick.detector.framing.DelimiterFramer
 import app.fieldtick.detector.framing.FramerOutput
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.coroutineScope
@@ -113,7 +116,7 @@ class LineGeigerConnection(
 
     private val parser = LineGeigerParser(config)
     private val framer = DelimiterFramer(delimiter = '\n'.code.toByte(), maxLength = LineGeigerDriver.MAX_LINE_BYTES, stripCr = true)
-    private val items = Channel<Item>(Channel.UNLIMITED)
+    private val items = Channel<Item>(512, BufferOverflow.DROP_OLDEST)
     private val stamper = ReadingStamper(config.nominalIntervalMs.coerceAtLeast(100L))
 
     @Volatile private var acceptedLines = 0
@@ -245,6 +248,11 @@ class LineGeigerConnection(
                         } catch (e: DetectorLinkLostException) {
                             abort(e.message ?: "poll write failed")
                             return@launch
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: DetectorException) {
+                            // A write that failed while the link stayed up: the next poll tries again.
+                            env.log("line-geiger: poll write failed: ${e.message}")
                         }
                         delay(pollPeriodMs)
                     }

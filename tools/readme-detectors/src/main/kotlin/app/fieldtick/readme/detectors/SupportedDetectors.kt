@@ -4,8 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 
-internal const val BEGIN_MARKER = "<!-- supported-detectors:begin -->"
-internal const val END_MARKER = "<!-- supported-detectors:end -->"
+internal const val DETECTORS_ID = "supported-detectors"
 
 /**
  * The small, deliberately data-only contract used by every production driver.
@@ -24,6 +23,12 @@ internal data class DetectorMetadata(
     /** Visible explanation when no dedicated driver guide is linked. */
     val documentationNote: String? = null,
     val simulator: Boolean = false,
+    /**
+     * Distinct detector models this driver supports, only those named by the driver's own tables or docs ([modelsSource]
+     * says where). Generic drivers (user-configured protocols) list none. A model listed by two drivers counts once.
+     */
+    val models: List<String> = emptyList(),
+    val modelsSource: String? = null,
 )
 
 internal data class DiscoveredDetector(
@@ -73,6 +78,12 @@ private fun readMetadata(file: File, root: File): DetectorMetadata {
     require(metadata.capabilities.isNotEmpty() && metadata.capabilities.all { it.isNotBlank() }) {
         "$relative: capabilities must contain at least one non-blank value"
     }
+    require(metadata.models.all { it.isNotBlank() } && metadata.models.distinct().size == metadata.models.size) {
+        "$relative: models must be non-blank and unique"
+    }
+    require(metadata.models.isEmpty() || !metadata.modelsSource.isNullOrBlank()) {
+        "$relative: models need a modelsSource (where the list comes from: driver table or doc)"
+    }
     require(metadata.limitations.isNotBlank()) { "$relative: limitations must not be blank" }
     require(metadata.attribution.isNotBlank()) { "$relative: attribution must not be blank" }
     metadata.documentationNote?.let { note ->
@@ -91,20 +102,17 @@ private fun readMetadata(file: File, root: File): DetectorMetadata {
 }
 
 /** Replace only the marked region, leaving the rest of the README byte-for-byte intact. */
-internal fun renderReadme(original: String, detectors: List<DiscoveredDetector>): String {
-    val begin = original.indexOf(BEGIN_MARKER)
-    val end = original.indexOf(END_MARKER)
-    require(begin >= 0 && end > begin) { "README.md must contain one ordered $BEGIN_MARKER / $END_MARKER pair" }
-    require(original.indexOf(BEGIN_MARKER, begin + BEGIN_MARKER.length) < 0) { "README.md has duplicate begin markers" }
-    require(original.indexOf(END_MARKER, end + END_MARKER.length) < 0) { "README.md has duplicate end markers" }
+internal fun renderReadme(original: String, detectors: List<DiscoveredDetector>): String =
+    Markers.replace(original, DETECTORS_ID, renderDetectorsBody(detectors), file = "README.md")
 
-    val section = buildString {
-        append(BEGIN_MARKER).append('\n')
+/** The generated Supported detectors section (without markers). */
+internal fun renderDetectorsBody(detectors: List<DiscoveredDetector>): String {
+    return buildString {
         append("## Supported detectors\n\n")
         append("Generated from metadata beside the production drivers; do not edit this section manually. ")
-        append("Run `./gradlew generateSupportedDetectors` after changing a driver or its metadata. ")
+        append("Run `./gradlew generateDocs` after changing a driver or its metadata. ")
         append("Simulator entries are identified separately and are not hardware validation. ")
-        append("Status describes driver maturity; developer-mode visibility is controlled separately by the app. ")
+        append("Status describes driver maturity; detectors still marked experimental are labelled as such in the app and can be switched off in Settings › Diagnostics › Detectors › Experimental detectors. ")
         append("Every entry has a documentation link or an explicit note explaining the missing link. ")
         append("Drivers sharing a transport and guide are grouped so the transport is shown once.\n\n")
 
@@ -114,6 +122,7 @@ internal fun renderReadme(original: String, detectors: List<DiscoveredDetector>)
                 append("- **Transport:** ").append(metadata.transports.joinToString(", ") { it.singleLine() }).append('\n')
             }
             append("- **Status:** ").append(statusLabel(metadata)).append('\n')
+            if (metadata.models.isNotEmpty()) append("- **Models:** ").append(metadata.models.joinToString(", ") { it.singleLine() }).append('\n')
             append("- **Implemented:** ").append(metadata.capabilities.joinToString("; ") { it.singleLine() }).append('\n')
             append("- **Limitations:** ").append(metadata.limitations.singleLine()).append('\n')
             append("- **Attribution:** ").append(metadata.attribution.singleLine()).append(". See [NOTICE](NOTICE).\n\n")
@@ -148,9 +157,7 @@ internal fun renderReadme(original: String, detectors: List<DiscoveredDetector>)
                 appendDetails(detector, includeTransport = false)
             }
         }
-        append(END_MARKER)
     }
-    return original.substring(0, begin) + section + original.substring(end + END_MARKER.length)
 }
 
 private fun statusLabel(metadata: DetectorMetadata): String = buildString {
@@ -170,8 +177,14 @@ internal fun generate(root: File, check: Boolean): GenerationResult {
     val updated = renderReadme(original, detectors)
     val changed = updated != original
     if (check && changed) {
-        throw StaleReadmeException("README.md is stale; run ./gradlew generateSupportedDetectors and commit the result.")
+        throw StaleReadmeException("README.md is stale; run ./gradlew generateDocs and commit the result.")
     }
     if (!check && changed) readme.writeText(updated)
     return GenerationResult(changed, detectors.size)
+}
+
+internal object DetectorsSection : Section {
+    override val id = DETECTORS_ID
+    override val files = listOf("README.md")
+    override fun render(ctx: DocsContext) = renderDetectorsBody(discoverDetectors(ctx.root))
 }

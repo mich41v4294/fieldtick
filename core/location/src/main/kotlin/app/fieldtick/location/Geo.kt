@@ -43,7 +43,8 @@ fun Location.toGeoFix(): GeoFix = GeoFix(
     lat = latitude,
     lon = longitude,
     accuracyM = if (hasAccuracy()) accuracy else UNKNOWN_ACCURACY_M,
-    altitudeM = if (hasAltitude()) altitude else null,
+    // Some providers (and emulators) flag an altitude of exactly 0.0 as present: that is "unknown", not sea level.
+    altitudeM = if (hasAltitude() && altitude != 0.0) altitude else null,
     speedMps = if (hasSpeed()) speed else null,
     bearingDeg = if (hasBearing()) bearing else null,
 )

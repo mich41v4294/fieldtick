@@ -1,5 +1,6 @@
 package app.fieldtick.map.ui
 
+import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -25,10 +25,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.fieldtick.designsystem.StaticChip
 import app.fieldtick.designsystem.FieldTickTheme
 import app.fieldtick.map.BaseMap
 import app.fieldtick.map.GeoBounds
@@ -89,6 +90,7 @@ fun OfflineRegionsRoute(
     onShowOnMap: (GeoBounds) -> Unit = {},
     lidarEnabled: Boolean = false,
     layerSelection: MapLayerSelection = MapLayerSelection(),
+    topContent: (@Composable () -> Unit)? = null,
 ) {
     val state by manager.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -111,6 +113,7 @@ fun OfflineRegionsRoute(
         onMessageShown = manager::consumeMessage,
         lidarEnabled = lidarEnabled,
         layerSelection = selection,
+        topContent = topContent,
     )
 }
 
@@ -131,6 +134,8 @@ fun OfflineRegionsScreen(
     onBack: (() -> Unit)? = null,
     lidarEnabled: Boolean = false,
     layerSelection: MapLayerSelection = MapLayerSelection(),
+    /** Optional entry point shown above the download card (the app adds "Offline packs" here). */
+    topContent: (@Composable () -> Unit)? = null,
 ) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) {
@@ -152,13 +157,14 @@ fun OfflineRegionsScreen(
                 },
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { FtSnackbarHost(snackbar) },
     ) { padding ->
         LazyColumn(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
+            if (topContent != null) item(key = "top") { topContent() }
             item(key = "download") { DownloadCard(state, baseMap, onDownload, lidarEnabled, layerSelection) }
             item(key = "storage") { StorageRow(state, onClearCache) }
             if (state.regions.isEmpty() && !state.busy) {
@@ -243,7 +249,7 @@ private fun DownloadCard(
                     .semantics { contentDescription = zoomRangeCd },
             )
             Text(
-                stringResource(R.string.offline_estimate, NumberFormat.getIntegerInstance(locale()).format(est.tiles), bytes(est.bytes)),
+                stringResource(R.string.offline_estimate, NumberFormat.getIntegerInstance(locale()).format(est.tiles), OfflinePlanner.formatBytesRange(est.bytesRange, locale())),
                 style = MaterialTheme.typography.titleMedium,
             )
             est.blocked?.let { Text(OfflineTexts.blocked(LocalContext.current.resources, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
@@ -271,8 +277,8 @@ private fun DownloadCard(
 
 @Composable
 private fun StorageRow(state: OfflineRegionsUiState, onClearCache: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.weight(1f)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Column {
             Text(stringResource(R.string.offline_storage), style = MaterialTheme.typography.titleMedium)
             Text(
                 stringResource(R.string.offline_storage_regions, bytes(state.regionBytes)).let { regions ->
@@ -282,7 +288,8 @@ private fun StorageRow(state: OfflineRegionsUiState, onClearCache: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        TextButton(onClick = onClearCache, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.offline_clear_cache)) }
+        // A pill button, not link-style text: it deletes data, so it must look like an action.
+        OutlinedButton(onClick = onClearCache, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.offline_clear_cache)) }
     }
 }
 
@@ -310,7 +317,7 @@ private fun RegionCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                AssistChip(onClick = {}, label = { Text(stateLabel(r)) })
+                StaticChip(stateLabel(r))
             }
             when (r.state) {
                 RegionState.DOWNLOADING -> {

@@ -137,6 +137,18 @@ class ScintiCoreProtocolTest {
         assertThat(ScintiCoreProtocol.parseResponse(frame("RHB"))).isNull() // 16-byte "RHB" is a request, not a bulk response
     }
 
+    @Test
+    fun temperatureCeilingIsTheTmp102Range() {
+        // The TMP102 measures up to 125 °C: values inside the sensor range parse, beyond it is
+        // corruption (the old 120 °C window wrongly rejected legitimate 120..125 °C readings).
+        assertThat((ScintiCoreProtocol.parseResponse(frame("RDT", u32(ScintiCoreProtocol.TEMP_RAW_OFFSET + 124_900))) as ScintiCoreProtocol.Temperature).celsius)
+            .isWithin(1e-6).of(124.9)
+        assertThat((ScintiCoreProtocol.parseResponse(frame("RDT", u32(ScintiCoreProtocol.TEMP_RAW_OFFSET + 125_000))) as ScintiCoreProtocol.Temperature).celsius)
+            .isWithin(1e-6).of(125.0)
+        assertThat(ScintiCoreProtocol.parseResponse(frame("RDT", u32(ScintiCoreProtocol.TEMP_RAW_OFFSET + 125_100)))).isNull()
+        assertThat(ScintiCoreProtocol.parseResponse(frame("RDT", u32(ScintiCoreProtocol.TEMP_RAW_OFFSET - 60_100)))).isNull()
+    }
+
     // ---- framer ----------------------------------------------------------------------------------------------------------
 
     private fun framesOf(framer: app.fieldtick.detector.framing.StreamFramer, chunks: List<ByteArray>): List<ByteArray> =
@@ -192,5 +204,54 @@ class ScintiCoreProtocolTest {
         val out = framer.feed(bad)
         assertWithMessage("bad header frames are discarded").that(out.filterIsInstance<FramerOutput.Frame>()).isEmpty()
         assertThat(out.filterIsInstance<FramerOutput.Discarded>().sumOf { it.bytes.size }).isGreaterThan(0)
+    }
+
+    @Test
+    fun responseLayoutsFollowSerialCommCByteForByte() {
+        // serial_comm.c:76-77  RCS: tx[4]=cps, tx[5]=cps>>8 (counts_per_second is a uint16_t: it wraps at 65536)
+        assertThat(ScintiCoreProtocol.parseResponse(frame("RCS", byteArrayOf(0x34, 0x12)))).isEqualTo(ScintiCoreProtocol.CountsPerSecond(0x1234))
+        // :89  RDT: 0x7fffffff + (int)(T * 1000) — truncation toward zero, so -0.0005 °C encodes as offset + 0
+        val cold = ScintiCoreProtocol.parseResponse(frame("RDT", u32(ScintiCoreProtocol.TEMP_RAW_OFFSET - 5_250))) as ScintiCoreProtocol.Temperature
+        assertThat(cold.celsius).isWithin(1e-9).of(-5.25)
+        // :357-360 RDG/RDS: float written byte by byte, little-endian (0x3F800000 = 1.0f)
+        assertThat(ScintiCoreProtocol.parseResponse(frame("RDS", byteArrayOf(0, 0, 0x80.toByte(), 0x3F))))
+            .isEqualTo(ScintiCoreProtocol.EquivalentDoseRate(1.0))
+        // :110-113 RBV, :323-326 REM, :340-343 RDE: u32 little-endian
+        assertThat(ScintiCoreProtocol.parseResponse(frame("RBV", byteArrayOf(0x40, 0x42, 0x0F, 0x00))))
+            .isEqualTo(ScintiCoreProtocol.BiasMicrovolts(1_000_000)) // 0x000F4240 µV = 1 V
+        assertThat(ScintiCoreProtocol.parseResponse(frame("REM", byteArrayOf(0xE8.toByte(), 0x03, 0, 0))))
+            .isEqualTo(ScintiCoreProtocol.EnergyMultiplier(1000)) // 1.000 keV/channel
+        // :198-199 RPS: tx[4]=vibrator, tx[5]=buzzer; :150-157 SPS apply flags live in rx[9] (vibrator) and rx[10] (buzzer)
+        assertThat(ScintiCoreProtocol.parseResponse(frame("RPS", byteArrayOf(1, 0))))
+            .isEqualTo(ScintiCoreProtocol.PeripheralState(vibratorEnabled = true, buzzerEnabled = false))
+        // :504-507 ERR: tx[4] = 0xff
+        assertThat(ScintiCoreProtocol.parseResponse(frame("ERR", byteArrayOf(0xFF.toByte())))).isEqualTo(ScintiCoreProtocol.Err)
+    }
+
+    @Test
+    fun sbrAckWithStaleTailBytesIsStillFramedOnlyWhenTheTerminatorHappensToLineUp() {
+        // serial_comm.c:484-487: the ACK sets tx[4], tx[5], 'X' in 6..13 and sends 16 bytes without touching
+        // tx[14] (checksum) and tx[15] ('\n'): both are whatever the previous reply left. After a normal
+        // 16-byte reply that is its checksum + '\n', so the frame parses; after an RHB reply it is histogram data.
+        val afterNormal = frame("SBR", byteArrayOf(1, 2))
+        assertThat(ScintiCoreProtocol.parseResponse(afterNormal)).isEqualTo(ScintiCoreProtocol.BaudAck(true, 2))
+        val afterRhb = afterNormal.copyOf().also { it[15] = 0x00 }
+        assertThat(ScintiCoreProtocol.headerOf(afterRhb)).isNull()
+    }
+
+    @Test
+    fun dpuFloatTruncationOfTheMultiplierIsModelledAndCompensated() {
+        // $SEM stores sent/1000.f; $REM answers (uint32_t)(mult*1000.f): 251 reads back 250 (serial_comm.c:308,320)
+        assertThat(ScintiCoreProtocol.multiplierReadback(1000)).isEqualTo(1000)
+        assertThat(ScintiCoreProtocol.multiplierReadback(251)).isEqualTo(250)
+        // 184 of the first 20 000 values read back one LSB low
+        assertThat((1L..20_000L).count { ScintiCoreProtocol.multiplierReadback(it) != it }).isEqualTo(184)
+        // a value that skips (251) cannot be reached by any $SEM; one that merely needs +1 (4002) can
+        assertThat(ScintiCoreProtocol.multiplierMilliToSend(251)).isEqualTo(251)
+        val send = ScintiCoreProtocol.multiplierMilliToSend(4002)
+        assertThat(send).isGreaterThan(4002)
+        assertThat(ScintiCoreProtocol.multiplierReadback(send)).isEqualTo(4002)
+        // plain rounding stays rounding: 1.001 keV/ch -> 1001, never truncated to 1000
+        assertThat(ScintiCoreProtocol.multiplierMilliForKeVPerChannel(1.001)).isEqualTo(1001)
     }
 }

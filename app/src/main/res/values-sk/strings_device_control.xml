@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ft_dev_screen_loading">Načítavanie detektora</string>
-    <string name="ft_dev_powered_off">Detektor je vypnutý — zapni ho a ťukni na Pripojiť</string>
+    <string name="ft_dev_powered_off">Detektor je vypnutý — zapnite ho a ťuknite na Pripojiť</string>
     <string name="ft_dev_mtu_too_small">Bluetooth tohto telefónu nevie väčšie pakety, ktoré %1$s potrebuje (MTU %2$d)</string>
     <string name="ft_dev_lan_permission_denied">Na pripojenie cez LAN/Wi-Fi je potrebné povolenie k miestnej sieti</string>
     <string name="ft_dev_permission_denied">Na pripojenie k tomuto detektoru je potrebné povolenie</string>
@@ -12,20 +12,21 @@
     <string name="ft_dev_orientation_set">Orientácia displeja detektora zmenená</string>
     <string name="ft_dev_signals_set">Pípanie a vibrácie detektora upravené</string>
     <string name="ft_dev_alarm_level_set">Úroveň alarmu detektora uložená</string>
-    <string name="ft_dev_alarm_managed">Úrovne dávkového príkonu nastavuje FieldTick podľa svojich prahov. Zmeň ich v nastaveniach alarmov.</string>
-    <string name="ft_dev_alarm_unknown">Najprv načítaj nastavenia detektora</string>
+    <string name="ft_dev_alarm_managed">Úrovne dávkového príkonu nastavuje FieldTick podľa svojich prahov. Zmeňte ich v nastaveniach alarmov.</string>
+    <string name="ft_dev_alarm_unknown">Najprv načítajte nastavenia detektora</string>
     <string name="ft_dev_units_set">Jednotky detektora zmenené</string>
     <string name="ft_dev_language_set">Jazyk detektora zmenený</string>
     <string name="ft_dev_settings_read">Nastavenia detektora načítané</string>
     <string name="ft_dev_export_saved">Nastavenia detektora uložené</string>
     <string name="ft_dev_import_invalid">Toto nie je súbor s nastaveniami detektora z FieldTicku</string>
     <string name="ft_dev_restore_done">Obnovené a overené nastavenia: %1$d</string>
-    <string name="ft_dev_restore_problems">Obnovené %1$d, neudržalo sa %2$d: pozri zoznam</string>
+    <string name="ft_dev_restore_problems">Obnovené: %1$d, neuchované: %2$d. Pozrite si zoznam</string>
     <string name="ft_dev_restore_managed_note">Nastavuje FieldTick podľa svojich prahov, neobnovuje sa</string>
     <string name="ft_dev_register_written">Register zapísaný a overený</string>
     <string name="ft_dev_register_not_kept">Register zapísaný, ale detektor hodnotu neudržal</string>
     <string name="ft_dev_usb_unlock_required">Odomknite telefón na opätovné pripojenie USB</string>
     <string name="ft_dev_usb_detached">USB detektor je odpojený — znova pripojte kábel</string>
     <string name="ft_dev_usb_permission_denied">Povolenie pre USB bolo zamietnuté</string>
+    <string name="ft_dev_vendor_simulated">FieldTick (simulovaný RadiaCode)</string>
     <string name="ft_dev_usb_battery_drain_note">USB detektory odoberajú energiu z telefónu a môžu z neho nabíjať svoju batériu, takže sa telefón vybíja rýchlejšie.</string>
 </resources>

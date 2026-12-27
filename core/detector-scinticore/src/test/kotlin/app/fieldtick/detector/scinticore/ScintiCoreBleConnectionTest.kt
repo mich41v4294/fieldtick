@@ -56,9 +56,15 @@ class ScintiCoreBleConnectionTest {
         }
     }
 
+    private suspend fun enableClickStream(r: Rig) = r.transport.write(
+        ScintiCoreWim.encodeUiConfig(r.fake.uiConfig.copy(bleClicksEnabled = true)),
+        app.fieldtick.detector.Channel.Gatt(ScintiCoreWim.UI_CONFIG),
+    )
+
     @Test
     fun handshakeYieldsIdentityCapabilitiesAndProfile() = runTest {
         val r = Rig(this)
+        enableClickStream(r)
         val h = r.connection.handshake()
         assertThat(h.identity.model).isEqualTo("ScintiCore V1")
         assertThat(h.identity.vendor).isEqualTo("ScintiCore")
@@ -107,6 +113,7 @@ class ScintiCoreBleConnectionTest {
     @Test
     fun clickNotificationsBecomePulseEvents() = runTest {
         val r = Rig(this, cps = 60.0)
+        enableClickStream(r) // boots off on the real WIM; the vendor app / user switches it on
         r.connection.handshake()
         r.collect()
         r.advance(5_000)
@@ -117,13 +124,112 @@ class ScintiCoreBleConnectionTest {
     }
 
     @Test
+    fun clickEventsAreOnlyClaimedWhenTheWimHasTheClickStreamOn() = runTest {
+        // wim/nvs_config.c neither loads nor saves ble_clicks_enabled and UI.c:16 initialises it to 0, so a fresh
+        // WIM does not stream clicks. The driver does not switch it on (every UI write also rewrites WIM flash).
+        val off = Rig(this)
+        assertThat(off.fake.uiConfig.bleClicksEnabled).isFalse()
+        val offCaps = off.connection.handshake().capabilities
+        assertThat(Capability.PULSE_EVENTS in offCaps.supported).isFalse()
+        assertThat(off.fake.uiWrites).isEqualTo(0) // the handshake never writes the UI config
+
+        val on = Rig(this)
+        enableClickStream(on)
+        assertThat(Capability.PULSE_EVENTS in on.connection.handshake().capabilities.supported).isTrue()
+    }
+
+    @Test
+    fun failureSentinelsInTheWimCacheDoNotBreakTheHandshakeOrGetWrittenBack() = runTest {
+        // detector.c:565/613/766: when the DPU does not answer, the WIM stores en_mult=-1.0, offset=0xFFFF, divider=0xFFFF.
+        val r = Rig(this)
+        r.fake.dpuUnreachable = true
+        val h = r.connection.handshake()
+        assertThat(Capability.ENERGY_CALIBRATION_WRITE in h.capabilities.supported).isFalse()
+        val settings = r.connection.execute(DetectorCommand.ReadDeviceSettings)
+        assertThat(settings.energyCalibration).isNull()
+        assertThat(settings.vendorValues).doesNotContainKey("indicator_divider")
+        val spectrum = r.connection.execute(DetectorCommand.ReadSpectrum(accumulated = true))
+        assertThat(spectrum.calibration).isEqualTo(listOf(0.0, 1.0))
+        val diag = r.connection.execute(DetectorCommand.ReadDiagnostics())
+        assertThat(diag.sections.flatMap { it.entries }.map { it.value }.none { it == "65535" || it == "-1.0" || it == "-1" }).isTrue()
+        // no calibration write is ever attempted while the sentinels are in place
+        val snap = DeviceSettingsSnapshot(r.connection.identity!!, 0, mapOf("calibration.a0" to "30", "calibration.a1" to "0.5"))
+        // the capability is withheld, so the restore is refused before anything is written
+        assertThat(runCatching { r.connection.execute(DetectorCommand.RestoreSettings(snap, includeCalibration = true, confirmCalibration = true)) }.exceptionOrNull())
+            .isInstanceOf(app.fieldtick.detector.UnsupportedCapabilityException::class.java)
+        assertThat(r.fake.detConfigWrites).isEqualTo(0)
+    }
+
+    @Test
+    fun sentinelsAppearingAfterTheHandshakeSkipTheCalibrationWriteInsteadOfForwardingThem() = runTest {
+        val r = Rig(this)
+        r.connection.handshake()
+        r.fake.dpuUnreachable = true // the WIM cache now holds the failure markers
+        val snap = DeviceSettingsSnapshot(r.connection.identity!!, 0, mapOf("calibration.a0" to "30"))
+        val report = r.connection.execute(DetectorCommand.RestoreSettings(snap, includeCalibration = true, confirmCalibration = true))
+        val a0 = report.results.first { it.key == app.fieldtick.detector.SettingKeys.calibration(0) }
+        assertThat(a0.status).isEqualTo(RestoreStatus.SKIPPED)
+        assertThat(r.fake.detConfigWrites).isEqualTo(0)
+    }
+
+    @Test
+    fun slopeTheDpuCannotHoldIsWrittenWithinItsResolutionAndNoted() = runTest {
+        // 0.251 keV/ch: the DPU's float truncation turns 251 into 250 and no $SEM value reads back 251.
+        val r = Rig(this)
+        r.connection.handshake()
+        val snap = DeviceSettingsSnapshot(r.connection.identity!!, 0, mapOf("calibration.a1" to "0.251"))
+        val report = r.connection.execute(DetectorCommand.RestoreSettings(snap, includeCalibration = true, confirmCalibration = true))
+        val a1 = report.results.single()
+        assertThat(a1.status).isEqualTo(RestoreStatus.WRITTEN)
+        assertThat(a1.message).contains("0.001")
+        assertThat(r.fake.detConfig.energyMultKeVPerChannel).isWithin(1e-9).of(0.250)
+    }
+
+    @Test
+    fun slopeIsPreCompensatedForTheDpuTruncationWhereThatHelps() = runTest {
+        // 4.002 reads back exactly only when 4.003 or 4.004 is sent (ScintiCoreProtocol.multiplierReadback).
+        val r = Rig(this)
+        r.connection.handshake()
+        val snap = DeviceSettingsSnapshot(r.connection.identity!!, 0, mapOf("calibration.a1" to "4.002"))
+        val report = r.connection.execute(DetectorCommand.RestoreSettings(snap, includeCalibration = true, confirmCalibration = true))
+        assertThat(report.results.single().status).isEqualTo(RestoreStatus.WRITTEN)
+        assertThat(report.results.single().message).isNull()
+        assertThat(r.fake.detConfig.energyMultKeVPerChannel).isWithin(1e-9).of(4.002)
+    }
+
+    @Test
+    fun calibrationReadBackWaitsForTheWimToRefreshFromTheDpu() = runTest {
+        val r = Rig(this)
+        r.connection.handshake()
+        val before = testScheduler.currentTime
+        val snap = DeviceSettingsSnapshot(r.connection.identity!!, 0, mapOf("calibration.a0" to "30"))
+        r.connection.execute(DetectorCommand.RestoreSettings(snap, includeCalibration = true, confirmCalibration = true))
+        assertThat(testScheduler.currentTime - before).isAtLeast(ScintiCoreCommon.CALIBRATION_VERIFY_DELAY_MS)
+    }
+
+    @Test
+    fun anOffsetOnlyWriteDoesNotChangeTheStoredSlope() = runTest {
+        val r = Rig(this)
+        r.transport.write(
+            ScintiCoreWim.encodeDetectorConfig(r.fake.detConfig.copy(energyMultKeVPerChannel = 0.7, energyOffsetKeV = 5)),
+            app.fieldtick.detector.Channel.Gatt(ScintiCoreWim.DET_CONFIG),
+        )
+        val mult = r.fake.detConfig.energyMultKeVPerChannel
+        r.connection.handshake()
+        val snap = DeviceSettingsSnapshot(r.connection.identity!!, 0, mapOf("calibration.a0" to "40"))
+        r.connection.execute(DetectorCommand.RestoreSettings(snap, includeCalibration = true, confirmCalibration = true))
+        assertThat(r.fake.detConfig.energyOffsetKeV).isEqualTo(40)
+        assertThat(r.fake.detConfig.energyMultKeVPerChannel).isWithin(1e-9).of(mult)
+    }
+
+    @Test
     fun spectrumTransferAssemblesAllChannelsAtRecommendedMtu() = runTest {
         val r = Rig(this)
         r.connection.handshake()
         val s = r.connection.execute(DetectorCommand.ReadSpectrum(accumulated = false))
         assertThat(s.channels).isEqualTo(4096)
         assertThat(s.totalCounts).isGreaterThan(0L)
-        assertThat(s.counts[662]).isGreaterThan(0L) // Cs-137 peak
+        assertThat(s.counts[661]).isGreaterThan(0L) // Cs-137 peak
         assertThat(s.calibration).isEqualTo(listOf(0.0, 1.0))
         assertThat(s.accumulated).isFalse()
         assertThat(s.durationS).isAtLeast(0L)
@@ -143,14 +249,77 @@ class ScintiCoreBleConnectionTest {
     }
 
     @Test
-    fun clearSpectrumZerosTheHistogram() = runTest {
-        val r = Rig(this)
+    fun clearSpectrumZerosTheDpuHistogramAndTheCacheDrains() = runTest {
+        val r = Rig(this, cps = 0.0) // no new counts after the clear, so the drained cache is exactly zero
         r.connection.handshake()
         assertThat(r.connection.execute(DetectorCommand.ReadSpectrum(false)).totalCounts).isGreaterThan(0L)
         r.connection.execute(DetectorCommand.ResetSpectrum)
         assertThat(r.fake.clearCount).isEqualTo(1)
-        val after = r.connection.execute(DetectorCommand.ReadSpectrum(false))
-        assertThat(after.totalCounts).isEqualTo(0L)
+        // The DPU's histogram is zeroed at once...
+        assertThat(r.fake.histogram.all { it == 0L }).isTrue()
+        // ...but the WIM serves spectrum reads from its own cache, refreshed one 128-channel block
+        // per second, and $SCH does not zero that cache — so an immediate read still returns the
+        // pre-clear counts, exactly like the real firmware (ble_task.c / detector.c).
+        assertThat(r.connection.execute(DetectorCommand.ReadSpectrum(false)).totalCounts).isGreaterThan(0L)
+        // After a full 32-block sweep the cache reflects the zeroed DPU.
+        r.advance(33_000)
+        assertThat(r.connection.execute(DetectorCommand.ReadSpectrum(false)).totalCounts).isEqualTo(0L)
+    }
+
+    @Test
+    fun temperatureIsPolledFromHardwareStatsOnTheBatteryCadence() = runTest {
+        val r = Rig(this)
+        r.fake.temperatureC = 25.0
+        r.connection.handshake()
+        r.collect()
+        r.advance(12_500)
+        val statuses = r.events.filterIsInstance<DetectorEvent.Status>()
+        assertThat(statuses).isNotEmpty()
+        // Battery behaviour retained: still reported on the same ~10 s cadence...
+        assertThat(statuses.first().batteryPct).isEqualTo(83)
+        // ...and HW_STATS (READ-only, no push) is polled so the TEMPERATURE claim is honoured.
+        val temps = statuses.mapNotNull { it.temperatureC }
+        assertThat(temps).isNotEmpty()
+        assertThat(temps.first()).isWithin(1e-6).of(25.0)
+        assertThat(r.failure).isNull()
+    }
+
+    @Test
+    fun temperatureCapabilityIsDroppedWhenHardwareStatsAreUnreadable() = runTest {
+        val r = Rig(this)
+        r.fake.hwStatsReadable = false
+        val h = r.connection.handshake()
+        // Honest claim: no readable HW_STATS -> no TEMPERATURE capability, but the session lives on.
+        assertThat(Capability.TEMPERATURE in h.capabilities.supported).isFalse()
+        r.collect()
+        r.advance(5_000)
+        assertThat(r.events.filterIsInstance<DetectorEvent.Reading>().size).isAtLeast(3)
+        assertThat(r.events.filterIsInstance<DetectorEvent.Status>().all { it.temperatureC == null }).isTrue()
+        assertThat(r.failure).isNull()
+    }
+
+    @Test
+    fun negativeEnergyOffsetRestoreIsSkippedNotClamped() = runTest {
+        val r = Rig(this)
+        // Give the unit a non-zero offset first, so "not clamped to 0" is observable.
+        r.transport.write(
+            ScintiCoreWim.encodeDetectorConfig(r.fake.detConfig.copy(energyOffsetKeV = 30)),
+            app.fieldtick.detector.Channel.Gatt(ScintiCoreWim.DET_CONFIG),
+        )
+        r.connection.handshake() // caches offset 30
+        val cal = DeviceSettingsSnapshot(
+            r.connection.identity!!, 0,
+            mapOf("calibration.a0" to "-30", "calibration.a1" to "0.5"),
+        )
+        val report = r.connection.execute(DetectorCommand.RestoreSettings(cal, includeCalibration = true, confirmCalibration = true))
+        val a0 = report.results.first { it.key == app.fieldtick.detector.SettingKeys.calibration(0) }
+        assertThat(a0.status).isEqualTo(RestoreStatus.SKIPPED)
+        assertThat(a0.message).contains("65535")
+        val a1 = report.results.first { it.key == app.fieldtick.detector.SettingKeys.calibration(1) }
+        assertThat(a1.status).isEqualTo(RestoreStatus.WRITTEN)
+        // The stored offset is untouched (not silently clamped to 0); the multiplier was written.
+        assertThat(r.fake.detConfig.energyOffsetKeV).isEqualTo(30)
+        assertThat(r.fake.detConfig.energyMultKeVPerChannel).isWithin(1e-6).of(0.5)
     }
 
     @Test
@@ -163,7 +332,7 @@ class ScintiCoreBleConnectionTest {
         assertThat(r.fake.uiWrites).isEqualTo(1)
         // other UI flags survive the 5-byte write
         assertThat(r.fake.uiConfig.beepEnabled).isTrue()
-        assertThat(r.fake.uiConfig.bleClicksEnabled).isTrue()
+        assertThat(r.fake.uiConfig.bleClicksEnabled).isFalse() // untouched by the sound write
         val settings = r.connection.execute(DetectorCommand.ReadDeviceSettings)
         assertThat(settings.soundOn).isFalse()
     }
@@ -176,7 +345,7 @@ class ScintiCoreBleConnectionTest {
         assertThat(settings.soundOn).isTrue()
         assertThat(settings.energyCalibration).isEqualTo(listOf(0.0, 1.0))
         assertThat(settings.vendorValues["indicator_divider"]).isEqualTo("10")
-        assertThat(settings.vendorValues["ble_clicks"]).isEqualTo("true")
+        assertThat(settings.vendorValues["ble_clicks"]).isEqualTo("false")
 
         // snapshot round trip
         val snap = DeviceSettingsSnapshot(r.connection.identity!!, 0, settings.toValues())
@@ -206,6 +375,23 @@ class ScintiCoreBleConnectionTest {
         val refused = r.connection.execute(DetectorCommand.RestoreSettings(other, includeCalibration = true, confirmCalibration = true))
         assertThat(refused.results.all { it.status == RestoreStatus.SKIPPED }).isTrue()
         assertThat(r.connection.execute(DetectorCommand.ReadDeviceSettings).energyCalibration!![0]).isEqualTo(30.0)
+    }
+
+    @Test
+    fun clickFloodCannotEvictTelemetryOrThePowerOffSignal() = runTest {
+        val r = Rig(this, cps = 2_000.0)
+        enableClickStream(r)
+        r.connection.handshake()
+        // Nobody collects for a minute: >1000 click notifications pile up next to ~60 telemetry pushes.
+        r.advance(60_000)
+        assertThat(r.fake.clicksSent).isGreaterThan(1_100)
+        assertThat(r.connection.execute(DetectorCommand.PowerOff(confirm = true)).acknowledged).isTrue()
+        r.advance(5_000)
+        r.collect()
+        r.advance(1_000)
+        assertThat(r.failure).isNull()
+        assertThat(r.events.filterIsInstance<DetectorEvent.Reading>().size).isAtLeast(55) // telemetry survived the flood
+        assertThat(r.events.last()).isInstanceOf(DetectorEvent.PoweredOffByUser::class.java) // so did the power-off
     }
 
     @Test
@@ -269,9 +455,10 @@ class ScintiCoreBleConnectionTest {
         assertThat(d.section(DiagnosticSectionId.LIVE)!!.entries.map { it.key }).contains("live.cps")
         assertThat(d.section(DiagnosticSectionId.LINK)!!.entries.map { it.key }).contains("link.mtu")
         assertThat(d.firmware!!.components).isNotEmpty()
-        // the WIM's bias-read firmware bug is disclosed, not hidden
-        val bias = d.section(DiagnosticSectionId.LIVE)!!.entries.firstOrNull { it.key == app.fieldtick.detector.DiagnosticKeys.LIVE_SIPM_BIAS }
-        assertThat(bias?.note).isNotNull()
+        // the WIM never reports a bias: say so instead of presenting 0.0 V as a reading
+        val bias = d.section(DiagnosticSectionId.LIVE)!!.entries.first { it.key == app.fieldtick.detector.DiagnosticKeys.LIVE_SIPM_BIAS }
+        assertThat(bias.value).contains("not reported")
+        assertThat(bias.unit).isNull()
         assertThat(d.errors).isEmpty()
     }
 

@@ -16,7 +16,6 @@
     <string name="backup_via_file_named">saved to %1$s</string>
     <string name="backup_via_folder">automatic</string>
     <string name="backup_via_folder_named">automatic, to %1$s</string>
-    <string name="backup_via_drive">Google Drive sync</string>
     <string name="backup_share">Share backup…</string>
     <string name="backup_save">Save to…</string>
     <string name="backup_share_hint">Share sends one ZIP with everything to any app: pick Google Drive, Nextcloud or e-mail. Save to… puts it in a folder you choose. No account setup needed.</string>
@@ -78,32 +77,8 @@
     <string name="backup_app_settings_import">Import file / settings…</string>
     <string name="backup_app_settings_import_summary">Opens FieldTick’s Import Hub to preview settings, tracks, spectra, backups or photos</string>
 
-    <!-- Advanced: direct Google Drive sync (OAuth; only when the build has a client ID) -->
-    <string name="backup_advanced_title">Advanced: direct Google Drive sync</string>
-    <string name="backup_advanced_summary">Background uploads through this build\'s Google Cloud OAuth client</string>
-    <string name="backup_drive_header">Google Drive</string>
-    <string name="backup_drive_footer">Settings, sessions, finds and photos go to a private FieldTick folder. The app can only see files it created, nothing else in your Drive.</string>
-    <string name="backup_not_connected">Not connected</string>
-    <string name="backup_connect_summary">Sign in once; backups then run in the background.</string>
-    <string name="backup_connect">Connect Google account</string>
-    <string name="backup_connected_as">Backing up to this account</string>
-    <string name="backup_disconnect">Disconnect</string>
-    <string name="backup_disconnect_title">Disconnect Google Drive?</string>
-    <string name="backup_disconnect_text">Backups already on Drive stay there. Automatic backups stop until you connect again.</string>
-    <string name="backup_status">Status</string>
     <string name="backup_running">Backing up…</string>
-    <string name="backup_failed">Last backup failed: %1$s</string>
     <string name="backup_now">Back up now</string>
-    <string name="backup_auto">Automatic backup</string>
-    <string name="backup_auto_summary">Once a day when on Wi-Fi and charging</string>
-    <string name="backup_list_header">Backups on Drive</string>
-    <string name="backup_list_title">Available backups</string>
-    <string name="backup_list_loading">Loading…</string>
-    <string name="backup_list_empty">None yet</string>
-    <string name="backup_list_summary">Restoring replaces the data on this phone</string>
-    <string name="backup_refresh">Refresh list</string>
-    <string name="backup_restore_title">Restore this backup?</string>
-    <string name="backup_restore_text">Settings, sessions and finds on this phone will be replaced by the backup from %1$s. This can\'t be undone.</string>
     <string name="backup_pending_title">Restore waiting for a restart</string>
     <string name="backup_pending_body">A checked backup is ready to replace your current data. It is applied only when you restart FieldTick from here; if newer data is recorded first, it is held back instead of overwriting it.</string>
     <string name="backup_blocked_title">Restore held back</string>

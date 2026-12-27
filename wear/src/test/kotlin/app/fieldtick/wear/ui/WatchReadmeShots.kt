@@ -85,7 +85,10 @@ class WatchReadmeShots {
 
     @Before fun setUp() {
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Prague"))
-        Locale.setDefault(Locale.US)
+        // Store listing renders (-Pfieldtick.shotLocale=cs|sk) switch the resources to that language.
+        val lang = System.getProperty("fieldtick.shot.locale")?.takeIf { it.isNotBlank() && it != "en" }
+        if (lang != null) org.robolectric.RuntimeEnvironment.setQualifiers("+$lang")
+        Locale.setDefault(if (lang != null) Locale.forLanguageTag(lang) else Locale.US)
         LiveStore.resetForTest()
         Surfaces.resetForTest()
         prefs.setHeroCps(false)
@@ -140,7 +143,7 @@ class WatchReadmeShots {
 
     @Test fun alarm() {
         feed(frame.copy(doseRateMicroSvH = 14.2f, cps = 2_400f, backgroundRatio = 95f, sigma = 38f, alarm = AlarmLevel.WARNING))
-        shot("watch_alarm") { AlarmScreen(ActiveAlarm(AlarmLevel.WARNING, "Above 10 µSv/h", 0L, local = false)) {} }
+        shot("watch_alarm") { AlarmScreen(ActiveAlarm(AlarmLevel.WARNING, "Above 10 μSv/h", 0L, local = false)) {} }
     }
 
     /**
@@ -158,7 +161,7 @@ class WatchReadmeShots {
             .setDevicePlatform(DeviceParametersBuilders.DEVICE_PLATFORM_WEAR_OS)
             .build()
         val scope = ProtoLayoutScope()
-        val element = materialScopeWithResources(context, scope, device, allowDynamicTheme = false) { tileLayout(this, model, wall) }
+        val element = materialScopeWithResources(context, scope, device, allowDynamicTheme = false, defaultColorScheme = DoseTile.colorScheme()) { tileLayout(this, model, wall) }
         val layout = LayoutElementBuilders.Layout.fromLayoutElement(element)
         val px = 450
         System.setProperty("robolectric.pixelCopyRenderMode", "hardware")

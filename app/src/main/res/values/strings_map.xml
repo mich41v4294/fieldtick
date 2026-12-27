@@ -9,10 +9,16 @@
     <string name="ft_map_find_saved">Find added on the map</string>
     <string name="ft_map_find_undone">Find undone</string>
     <string name="ft_map_find_not_saved">The find could not be saved</string>
+    <string name="ft_map_custom_layers_failed">Could not show map layers (missing or damaged file): %1$s</string>
     <string name="ft_map_offline_unavailable">Offline maps are not available on this device</string>
     <string name="ft_action_back">Back</string>
     <string name="ft_map_find_placed">Placed on map</string>
     <string name="ft_map_more">More map options</string>
     <string name="ft_map_data">Map data &amp; licences</string>
     <string name="ft_map_search_hint">Search places &amp; routes…</string>
+    <string name="ft_map_locate_no_permission">Location is off for FieldTick, so the map cannot show where you are.</string>
+    <string name="ft_map_locate_allow">Allow</string>
+    <string name="ft_map_locate_waiting">Waiting for a GPS fix. Go outside or give it a minute.</string>
+    <string name="ft_map_custom_indexing">Preparing “%1$s” for the map (%2$d%%)</string>
+    <string name="ft_map_custom_point_unnamed">Unnamed point</string>
 </resources>

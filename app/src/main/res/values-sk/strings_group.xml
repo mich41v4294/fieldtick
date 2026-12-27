@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_channel_group">Aktivita skupiny</string>
+    <string name="ft_channel_group_desc">Priateľ začal vychádzku alebo opustil skupinu. Potichu, bez zvuku.</string>
+    <string name="ft_group_notif_line">Skupina %1$s: v dosahu %2$d z %3$d</string>
+    <string name="ft_group_notif_outing_title">Vychádzka od: %1$s</string>
+    <string name="ft_group_notif_outing_text">%1$s v skupine %2$s. Otvorte FieldTick a pripojte sa.</string>
+    <string name="ft_group_notif_join">Otvoriť skupinu</string>
+    <string name="ft_group_notif_left">%1$s už nie je v skupine</string>
+    <string name="ft_group_notif_alarm">Ohlásený vysoký alarm</string>
+    <string name="ft_group_notif_alarm_near">Vysoký alarm blízko vás (%1$s)</string>
+    <plurals name="ft_group_notif_alarm_more">
+        <item quantity="one">%1$s. Krátko nato ešte %2$d vysoký alarm</item>
+        <item quantity="few">%1$s. Krátko nato ešte %2$d vysoké alarmy</item>
+        <item quantity="many">%1$s. Krátko nato ešte %2$d vysokého alarmu</item>
+        <item quantity="other">%1$s. Krátko nato ešte %2$d vysokých alarmov</item>
+    </plurals>
+    <string name="ft_group_notif_dist_m">%1$d m</string>
+    <string name="ft_group_notif_dist_km">%1$.1f km</string>
+    <string name="ft_grp_pos_notif_title">Zdieľate svoju polohu so skupinou</string>
+    <string name="ft_grp_pos_notif_text">Skupina vidí, kde ste. GPS zostane zapnuté, kým zdieľanie nezastavíte.</string>
+    <string name="ft_grp_pos_notif_stop">Zastaviť zdieľanie</string>
+</resources>

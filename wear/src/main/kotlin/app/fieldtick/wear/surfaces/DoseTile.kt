@@ -33,13 +33,15 @@ import androidx.wear.protolayout.expression.DynamicBuilders.DynamicString
 import androidx.wear.protolayout.layout.androidImageResource
 import androidx.wear.protolayout.layout.imageResource
 import androidx.wear.protolayout.material3.ButtonColors
+import androidx.wear.protolayout.material3.ColorScheme
 import androidx.wear.protolayout.material3.MaterialScope
 import androidx.wear.protolayout.material3.Typography
 import androidx.wear.protolayout.material3.icon
 import androidx.wear.protolayout.material3.iconButton
 import androidx.wear.protolayout.material3.iconEdgeButton
 import androidx.wear.protolayout.material3.materialScopeWithResources
-import androidx.wear.protolayout.material3.text
+import androidx.wear.protolayout.material3.text as m3Text
+import androidx.wear.protolayout.types.LayoutColor
 import androidx.wear.protolayout.modifiers.LayoutModifier
 import androidx.wear.protolayout.modifiers.clickable
 import androidx.wear.protolayout.modifiers.contentDescription
@@ -64,6 +66,7 @@ import app.fieldtick.wear.logic.SurfaceModel
 import app.fieldtick.wear.logic.SurfaceRules
 import app.fieldtick.wear.logic.SurfaceStatus
 import app.fieldtick.wear.logic.TileClicks
+import app.fieldtick.wear.ui.WatchPalette
 import app.fieldtick.wearbridge.WatchAction
 import java.time.ZoneId
 import java.util.Date
@@ -97,7 +100,7 @@ object DoseTile {
 
     /**
      * @param protoLayoutScope collects the icons used (the tile request's scope in the service).
-     * @param dynamicTheme follow the system colour theme for chrome (level colours are always fixed).
+     * @param dynamicTheme ignored: the tile always uses the FieldTick brand palette ([colorScheme]).
      */
     fun tile(
         context: Context,
@@ -110,7 +113,8 @@ object DoseTile {
         dynamicTheme: Boolean = true,
     ): Tile {
         fun layoutFor(model: SurfaceModel, fb: TileFeedback?) =
-            materialScopeWithResources(context, protoLayoutScope, device, allowDynamicTheme = dynamicTheme) {
+            // Always the brand palette (the system's dynamic tint made the tile look like another app).
+            materialScopeWithResources(context, protoLayoutScope, device, allowDynamicTheme = false, defaultColorScheme = colorScheme()) {
                 layout(model, fb, nonce, nowWallMs)
             }
         val staleAt = m.staleAtWallMs
@@ -127,6 +131,23 @@ object DoseTile {
             tile(timeline(live, stale), freshness = LIVE_FRESHNESS)
         }
     }
+
+    /** The FieldTick brand scheme (shared with the Compose screens through [WatchPalette]). */
+    fun colorScheme(): ColorScheme = ColorScheme(
+        primary = WatchPalette.PRIMARY.argb, primaryDim = WatchPalette.PRIMARY_DIM.argb, onPrimary = WatchPalette.ON_PRIMARY.argb,
+        primaryContainer = WatchPalette.PRIMARY_CONTAINER.argb, onPrimaryContainer = WatchPalette.ON_PRIMARY_CONTAINER.argb,
+        secondary = WatchPalette.SECONDARY.argb, secondaryDim = WatchPalette.SECONDARY_DIM.argb, onSecondary = WatchPalette.ON_SECONDARY.argb,
+        secondaryContainer = WatchPalette.SECONDARY_CONTAINER.argb, onSecondaryContainer = WatchPalette.ON_SECONDARY_CONTAINER.argb,
+        tertiary = WatchPalette.TERTIARY.argb, tertiaryDim = WatchPalette.TERTIARY_DIM.argb, onTertiary = WatchPalette.ON_TERTIARY.argb,
+        tertiaryContainer = WatchPalette.TERTIARY_CONTAINER.argb, onTertiaryContainer = WatchPalette.ON_TERTIARY_CONTAINER.argb,
+        surfaceContainerLow = WatchPalette.SURFACE_LOW.argb, surfaceContainer = WatchPalette.SURFACE.argb,
+        surfaceContainerHigh = WatchPalette.SURFACE_HIGH.argb,
+        onSurface = WatchPalette.ON_SURFACE.argb, onSurfaceVariant = WatchPalette.ON_SURFACE_VARIANT.argb,
+        outline = WatchPalette.OUTLINE.argb, outlineVariant = WatchPalette.OUTLINE_VARIANT.argb,
+        background = BLACK.argb, onBackground = WatchPalette.ON_SURFACE.argb,
+        error = WatchPalette.ERROR.argb, errorDim = WatchPalette.ERROR_DIM.argb, onError = WatchPalette.ON_ERROR.argb,
+        errorContainer = WatchPalette.ERROR_CONTAINER.argb, onErrorContainer = WatchPalette.ON_ERROR_CONTAINER.argb,
+    )
 
     /** Per-screen sizes (the app's LIVE page uses the same two steps: compact below 210 dp). */
     private class Dims(val widthDp: Int) {
@@ -265,12 +286,7 @@ object DoseTile {
                         // Announce and Open app either side of the chips (the widest free band inside the gauge).
                         col.addContent(actionRow(chips(m, d), d, nonce, sessionOn))
                         col.addContent(spacer(h = d.gap / 2))
-                        col.addContent(
-                            text(
-                                (if (m.heroCps) SurfaceFormat.secondary(m).toString() else SurfaceFormat.cpsWithError(m)).layoutString,
-                                typography = Typography.BODY_SMALL, color = colorScheme.onSurfaceVariant, maxLines = 1,
-                            ),
-                        )
+                        col.addContent(secondaryLine(m))
                     }
                     else -> {
                         // No current value: why (offline / since when), between the buttons while the session runs.
@@ -295,7 +311,8 @@ object DoseTile {
                         col.addContent(spacer(h = 2f))
                     }
                 }
-                doses(m, d).forEach { col.addContent(it) }
+                // Not-live states keep the last session dose as their one secondary line.
+                if (m.status != SurfaceStatus.LIVE && m.status != SurfaceStatus.LAGGING && m.hasSessionDose) col.addContent(secondaryLine(m))
             }
         }
         return col.build()
@@ -398,7 +415,7 @@ object DoseTile {
             },
         )
         val cd = if (m.showsRate) {
-            context.getString(if (m.heroCps) R.string.cd_hero_cps else R.string.cd_hero_dose, hero.value) + ", " + trend + ". " +
+            context.getString(if (m.heroCps) R.string.cd_hero_cps else R.string.cd_surf_rate, if (m.heroCps) hero.value else hero.toString()) + ", " + trend + ". " +
                 context.getString(R.string.cd_level, levelName(m.level))
         } else {
             context.getString(R.string.cd_surf_no_data)
@@ -412,8 +429,9 @@ object DoseTile {
                     .setLineHeight(sp(sp * 0.92f))
                     .setFontStyle(
                         FontStyle.Builder().setSize(sp(sp)).setColor(argb(color))
-                            .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
-                            .setSettings(FontSetting.weight(900), FontSetting.tabularNum())
+                            // Matches the app's LIVE hero, which renders much lighter than a variable-font 700/900 (that looked far too heavy).
+                            .setWeight(LayoutElementBuilders.FONT_WEIGHT_MEDIUM)
+                            .setSettings(FontSetting.weight(620), FontSetting.tabularNum())
                             .build(),
                     )
                     .build(),
@@ -439,21 +457,20 @@ object DoseTile {
 
     /** ×background and σ chips: outlined pills, filled in a level colour when notable (the app's rules). */
     private fun MaterialScope.chips(m: SurfaceModel, d: Dims): LayoutElement {
-        val ratioHighlight = when {
-            !m.ratio.isFinite() -> null
-            m.ratio >= 10f -> WatchNotifications.levelArgb(AlarmLevel.WARNING)
-            m.ratio >= 3f -> WatchNotifications.levelArgb(AlarmLevel.NOTICE)
-            else -> null
-        }
-        val sigmaHighlight = if (m.sigma.isFinite() && m.sigma >= 4f) WatchNotifications.levelArgb(AlarmLevel.NOTICE) else null
+        // Evidence chips, as in the app: filled only while their own measure is elevated (ratio >= 3x, excess >= 4 sigma),
+        // always in the hero's level colour (yellow heads-up while no alarm is up), so they never disagree with it.
+        val evidenceLevel = if (m.level == AlarmLevel.WARNING || m.level == AlarmLevel.DANGER) m.level else AlarmLevel.NOTICE
+        val evidence = WatchNotifications.levelArgb(evidenceLevel)
+        val ratioHighlight = if (m.ratio.isFinite() && m.ratio >= 3f) evidence else null
+        val sigmaHighlight = if (m.sigma.isFinite() && m.sigma >= 4f) evidence else null
         return Row.Builder().setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
-            .addContent(chip(Fmt.ratio(m.ratio), ratioHighlight, context.getString(R.string.cd_ratio, Fmt.ratio(m.ratio).removePrefix("×")), d))
+            .addContent(chip(Fmt.ratio(m.ratio), ratioHighlight, context.getString(R.string.cd_ratio, Fmt.ratio(m.ratio).removePrefix("×")), d, evidenceLevel))
             .addContent(spacer(w = if (d.compact) 4f else 6f))
-            .addContent(chip(Fmt.sigma(m.sigma), sigmaHighlight, context.getString(R.string.cd_sigma, Fmt.sigma(m.sigma).removeSuffix("σ")), d))
+            .addContent(chip(Fmt.sigma(m.sigma), sigmaHighlight, context.getString(R.string.cd_sigma, Fmt.sigma(m.sigma).removeSuffix("σ")), d, evidenceLevel))
             .build()
     }
 
-    private fun MaterialScope.chip(label: String, highlight: Int?, cd: String, d: Dims): LayoutElement {
+    private fun MaterialScope.chip(label: String, highlight: Int?, cd: String, d: Dims, level: AlarmLevel): LayoutElement {
         val h = 20f
         val pad = if (d.compact) 6f else 8f
         val mods = ModifiersBuilders.Modifiers.Builder()
@@ -467,7 +484,7 @@ object DoseTile {
         }
         return Box.Builder().setHeight(dp(h)).setWidth(wrap()).setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
             .setModifiers(mods.build())
-            .addContent(text(label.layoutString, typography = Typography.LABEL_MEDIUM, color = (highlight?.let { BLACK } ?: colorScheme.onSurface.staticArgb).argb, maxLines = 1))
+            .addContent(text(label.layoutString, typography = Typography.LABEL_MEDIUM, color = (highlight?.let { onLevel(level) } ?: colorScheme.onSurface.staticArgb).argb, maxLines = 1))
             .build()
     }
 
@@ -495,19 +512,18 @@ object DoseTile {
     }
 
     /**
-     * Session and detector dose, small and grey at the bottom (history too: kept when stale). Small screens have
-     * room for one line only: the session dose (else the detector's).
+     * ONE secondary line under the chips (the tile is a fixed stack inside a round gauge, more lines run into the
+     * edge button): the other unit and the session dose, "33.0 cps · 0.84 µSv", each at most three significant digits.
+     * Without a session dose only the other unit (live) or nothing (not live).
      */
-    private fun MaterialScope.doses(m: SurfaceModel, d: Dims): List<LayoutElement> {
-        val lines = buildList {
-            if (m.hasSessionDose) add(doseText(context.getString(R.string.tile_session) + " " + SurfaceFormat.dose(m.sessionDose)))
-            if (m.deviceDose.isFinite() && m.deviceDose >= 0f) add(doseText(context.getString(R.string.tile_detector) + " " + SurfaceFormat.dose(m.deviceDose)))
+    private fun MaterialScope.secondaryLine(m: SurfaceModel): LayoutElement {
+        val live = m.status == SurfaceStatus.LIVE || m.status == SurfaceStatus.LAGGING
+        val parts = buildList {
+            if (live) add(SurfaceFormat.secondary(m).toString())
+            if (m.hasSessionDose) add(SurfaceFormat.dose(m.sessionDose).toString())
         }
-        return if (d.compact) lines.take(1) else lines
+        return text(parts.joinToString(" · ").layoutString, typography = Typography.BODY_SMALL, color = colorScheme.onSurfaceVariant, maxLines = 1)
     }
-
-    private fun MaterialScope.doseText(s: String): LayoutElement =
-        text(s.layoutString, typography = Typography.BODY_EXTRA_SMALL, color = colorScheme.onSurfaceVariant, maxLines = 1)
 
     private fun MaterialScope.circleButton(onClick: Clickable, @DrawableRes iconRes: Int, cd: String, d: Dims, colors: ButtonColors): LayoutElement =
         iconButton(
@@ -537,6 +553,14 @@ object DoseTile {
         }
 
     // ---- Helpers -------------------------------------------------------------------------------------------
+
+    /**
+     * Text that follows the user's font size only up to ~1.15x: this layout is a fixed-height stack inside a round
+     * gauge, so at larger sizes the chips and lines would run into each other and under the edge button (the hero
+     * is already locked, see [hero]). Beyond that the text keeps its default size.
+     */
+    private fun MaterialScope.text(text: LayoutString, typography: Int, color: LayoutColor, maxLines: Int): LayoutElement =
+        m3Text(text, typography = typography, color = color, scalable = deviceConfiguration.fontScale <= 1.15f, maxLines = maxLines)
 
     private fun MaterialScope.glyph(@DrawableRes res: Int, size: Float, color: Int, cd: String?): LayoutElement =
         icon(imageResource(androidImageResource(res)), width = dp(size), height = dp(size), tintColor = color.argb)

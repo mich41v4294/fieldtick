@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_status_open_gps">Otvoriť nastavenia polohy</string>
+    <string name="live_status_open_watch">Otvoriť nastavenia hodiniek</string>
+    <string name="live_status_open_sound">Otvoriť nastavenia zvuku</string>
+    <string name="live_notices_show">Zobraziť</string>
+    <string name="live_notices_hide">Skryť</string>
+    <string name="live_tile_explain">Vysvetliť túto hodnotu</string>
+    <string name="live_info_close">Rozumiem</string>
+    <string name="live_tile_sigma_info">σ hovorí, o koľko smerodajných odchýlok je údaj nad pozadím. Zhruba od 3 vyššie je náhoda nepravdepodobná.</string>
+    <string name="live_tile_background_info">Údaj delený pozadím, ktoré ste nastavili: ×1,0 je úroveň pozadia, ×2 je dvakrát viac.</string>
+    <plurals name="live_notices">
+        <item quantity="one">%d upozornenie</item>
+        <item quantity="few">%d upozornenia</item>
+        <item quantity="many">%d upozornenia</item>
+        <item quantity="other">%d upozornení</item>
+    </plurals>
+</resources>

@@ -48,8 +48,10 @@ data class SurveyState(
     /** Diagnostics log (most recent last). */
     val log: List<String> = emptyList(),
     /**
-     * The user turned the detector off from the app and the survey ended on purpose (no link alarm, no
-     * reconnect). Stays set until the next survey starts, so the UI can say how to get it back.
+     * The detector is judged off and the survey ended on purpose (no link alarm, no reconnect): the user
+     * turned it off from the app, or a simulated detector's session was stopped (stopping the session drops
+     * the simulator — nothing is left on). Stays set until the next survey starts, so the UI can show the
+     * "Detector turned off" notice with its Connect action.
      */
     val detectorPoweredOff: Boolean = false,
 ) {

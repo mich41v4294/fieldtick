@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import app.fieldtick.data.db.FieldTickDatabase
 import app.fieldtick.data.db.Find
 import app.fieldtick.data.db.FindWithRock
+import app.fieldtick.data.db.withVisibility
 import app.fieldtick.data.storage.FileStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -29,9 +30,19 @@ class FindRepository internal constructor(
         FindSort.SCORE -> dao.observeByScore()
     }
 
+    fun observeOriginTrips(): Flow<List<app.fieldtick.data.db.OriginTrip>> = dao.observeOriginTrips()
     fun observeFind(id: Long): Flow<FindWithRock?> = dao.observeWithRock(id)
     fun observeSessionFinds(sessionId: Long): Flow<List<FindWithRock>> = dao.observeForSession(sessionId)
     suspend fun get(id: Long): Find? = withContext(io) { dao.get(id) }
+
+    /** My own Private finds of a group outing (for my own leaderboard view only; they are never shared). */
+    suspend fun privateFindsOfOuting(outingHex: String): List<Find> = withContext(io) { dao.privateOfOuting(outingHex) }
+
+    /** Database id of the find with this stable [uuid] (QR label scan, `fieldtick://find/<uuid>` link); null when it is not on this phone. */
+    suspend fun idForUuid(uuid: String): Long? = withContext(io) {
+        // Stored UUIDs are lower case (random / normalised on trip import); the other spellings only guard foreign data.
+        dao.idsForUuids(listOf(uuid, uuid.lowercase(), uuid.uppercase()).distinct()).firstOrNull()?.id
+    }
 
     /** Inserts a find and returns its id. Photo names in [Find.photoPaths] must already exist in the photo dir. */
     suspend fun create(find: Find): Long = withContext(io) { dao.insert(find.copy(id = 0)) }
@@ -39,7 +50,15 @@ class FindRepository internal constructor(
     suspend fun update(find: Find) = withContext(io) { dao.update(find) }
 
     suspend fun rename(id: Long, name: String, note: String) = modify(id) { it.copy(name = name, note = note) }
-    suspend fun setPrivate(id: Long, isPrivate: Boolean) = modify(id) { it.copy(isPrivate = isPrivate) }
+    suspend fun setPrivate(id: Long, isPrivate: Boolean) = modify(id) {
+        // Keeps the group level when the find stays not-public; a find made Public is shared with the group anyway.
+        it.copy(isPrivate = isPrivate, shareWithGroup = isPrivate && it.shareWithGroup)
+    }
+    suspend fun setVisibility(id: Long, visibility: app.fieldtick.data.db.FindVisibility) =
+        modify(id) { it.withVisibility(visibility) }
+    suspend fun setVisibility(ids: Collection<Long>, visibility: app.fieldtick.data.db.FindVisibility) {
+        ids.forEach { setVisibility(it, visibility) }
+    }
     suspend fun markShared(id: Long, at: Long = nowWallMs()) = modify(id) { it.copy(sharedAt = at) }
 
     /** Appends a photo (a file created via [FileStore.newPhotoFile]) to the find. */
@@ -64,17 +83,17 @@ class FindRepository internal constructor(
      * (those are part of the find). Returns false if it did not exist.
      */
     suspend fun delete(id: Long): Boolean {
-        val photos = withContext(io) {
+        val gone = withContext(io) {
             db.withTransaction { dao.get(id)?.let { deleteFindRows(db, it) } }
         } ?: return false
-        withContext(io) { files.deletePhotos(photos) }
+        withContext(io) { gone.deleteFrom(files) }
         return true
     }
 
     /** Deletes photo files no find references (e.g. a cancelled camera capture). */
     suspend fun cleanupOrphanPhotos(): Int = withContext(io) {
         val referenced = dao.allPhotoPaths().flatMapTo(HashSet()) { it.split('\n') }
-        files.deleteOrphanPhotos(referenced)
+        files.deleteOrphanPhotos(referenced) + files.deleteOrphanVoiceNotes(db.voiceNoteDao().allFileNames().toHashSet())
     }
 
     private suspend fun modify(id: Long, change: (Find) -> Find): Boolean = withContext(io) {
@@ -87,9 +106,14 @@ class FindRepository internal constructor(
     }
 
     internal companion object {
-        /** Deletes the find row and its linked rows; must run inside a transaction. Returns photo names to delete. */
-        suspend fun deleteFindRows(db: FieldTickDatabase, find: Find): List<String> {
+        /**
+         * Deletes the find row and its linked rows (rock measurements, spectra, voice notes); must run inside a
+         * transaction. Returns the files to delete once it committed.
+         */
+        suspend fun deleteFindRows(db: FieldTickDatabase, find: Find): DeletedFindFiles {
             val rocks = db.rockDao()
+            val voiceNames = db.voiceNoteDao().forFind(find.id).map { it.fileName }
+            db.voiceNoteDao().deleteForFind(find.id)
             val spectra = db.spectrumDao()
             rocks.deleteForFind(find.id)
             // Linked rows owned by another find (re-attached) survive; unowned ones belong to this find.
@@ -103,7 +127,15 @@ class FindRepository internal constructor(
                 if (sp == null || sp == find.id) spectra.delete(id)
             }
             db.findDao().delete(find.id)
-            return find.photoPaths
+            return DeletedFindFiles(find.photoPaths, voiceNames)
         }
+    }
+}
+
+/** Files that belonged to deleted finds; remove them only after the database transaction committed. */
+internal class DeletedFindFiles(val photos: List<String>, val voiceNotes: List<String>) {
+    fun deleteFrom(files: FileStore) {
+        files.deletePhotos(photos)
+        files.deleteVoiceNotes(voiceNotes)
     }
 }

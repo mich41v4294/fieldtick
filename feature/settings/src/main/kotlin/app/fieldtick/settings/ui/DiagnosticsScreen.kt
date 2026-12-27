@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Delete
@@ -21,10 +23,14 @@ import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.FiberManualRecord
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -46,15 +52,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.fieldtick.settings.DiagnosticsActions
 import app.fieldtick.settings.DiagnosticsUiState
 import app.fieldtick.settings.LogLevel
+import app.fieldtick.settings.MqttStatusUi
 import app.fieldtick.settings.LogLine
 import app.fieldtick.settings.R
 import app.fieldtick.settings.components.ConfirmDialog
 import app.fieldtick.settings.components.ContentRow
+import app.fieldtick.settings.components.NavRow
 import app.fieldtick.settings.components.RowIcon
 import app.fieldtick.settings.components.SectionHeader
 import app.fieldtick.settings.components.SettingsScaffold
@@ -66,21 +75,37 @@ import app.fieldtick.settings.logic.LogFilter
 
 /** Connection log, record counters, raw captures and developer switches. */
 @Composable
-fun DiagnosticsScreen(state: DiagnosticsUiState, actions: DiagnosticsActions, modifier: Modifier = Modifier) {
+fun DiagnosticsScreen(
+    state: DiagnosticsUiState,
+    actions: DiagnosticsActions,
+    modifier: Modifier = Modifier,
+    /** Extra space at the end of the list so host-drawn floating buttons never cover the last rows. */
+    bottomContentPadding: androidx.compose.ui.unit.Dp = 0.dp,
+) {
     val locale = currentLocale()
     var query by rememberSaveable { mutableStateOf("") }
     var minLevel by rememberSaveable { mutableStateOf(LogLevel.DEBUG) }
     val filtered = remember(state.log, query, minLevel) { LogFilter.apply(state.log, query, minLevel) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmDeleteCrashes by rememberSaveable { mutableStateOf(false) }
+    var confirmCrashNow by rememberSaveable { mutableStateOf(false) }
 
     SettingsScaffold(title = stringResource(R.string.diag_title), onBack = actions::onBack, modifier = modifier) {
         block("bundle", topPadding = false) {
             Column {
                 Text(stringResource(R.string.diag_bundle_summary), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.size(8.dp))
+                Text(stringResource(R.string.diag_github_hint), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.size(8.dp))
+                FilledTonalButton(onClick = actions::onReportOnGitHub, enabled = !state.exportingBundle) {
+                    Icon(Icons.Outlined.BugReport, null, Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.diag_github))
+                }
+                Spacer(Modifier.size(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = actions::onExportDebugBundle, enabled = !state.exportingBundle) {
+                    OutlinedButton(onClick = actions::onExportDebugBundle, enabled = !state.exportingBundle) {
                         Icon(Icons.Outlined.Inventory2, null, Modifier.size(18.dp))
                         Spacer(Modifier.size(8.dp))
                         Text(stringResource(R.string.diag_bundle))
@@ -151,6 +176,61 @@ fun DiagnosticsScreen(state: DiagnosticsUiState, actions: DiagnosticsActions, mo
             }
         }
 
+        group("crash", header = { stringResource(R.string.diag_crash_header) }, footer = { stringResource(R.string.diag_crash_footer) }) {
+            row {
+                SwitchRow(
+                    it, stringResource(R.string.diag_crash_prompt), state.crashPromptEnabled, actions::onCrashPromptChange,
+                    summary = stringResource(R.string.diag_crash_prompt_summary), leading = { RowIcon(Icons.Outlined.ReportProblem) },
+                )
+            }
+            if (state.crashReports.isEmpty()) {
+                row { ContentRow(it) { Text(stringResource(R.string.diag_crash_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+            } else {
+                state.crashReports.forEach { c ->
+                    row {
+                        ContentRow(
+                            it,
+                            supporting = {
+                                Column {
+                                    Text(dateTime(c.timeMs))
+                                    if (c.summary.isNotBlank()) {
+                                        Text(
+                                            c.summary, fontFamily = FontFamily.Monospace, fontSize = 12.sp, maxLines = 2,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            },
+                        ) {
+                            val kind = stringResource(crashKindLabel(c.kind))
+                            Text(if (c.fromWatch) stringResource(R.string.diag_crash_from_watch, kind) else kind)
+                        }
+                    }
+                }
+                row {
+                    ContentRow(it) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(onClick = actions::onReportOnGitHub, enabled = !state.sharingCrashReports) {
+                                Icon(Icons.Outlined.BugReport, null, Modifier.size(18.dp))
+                                Spacer(Modifier.size(8.dp))
+                                Text(stringResource(R.string.diag_github))
+                            }
+                            OutlinedButton(onClick = actions::onShareCrashReports, enabled = !state.sharingCrashReports) {
+                                Icon(Icons.Outlined.Share, null, Modifier.size(18.dp))
+                                Spacer(Modifier.size(8.dp))
+                                Text(stringResource(R.string.diag_crash_share))
+                            }
+                            TextButton(onClick = { confirmDeleteCrashes = true }) {
+                                Icon(Icons.Outlined.DeleteSweep, null, Modifier.size(18.dp))
+                                Spacer(Modifier.size(6.dp))
+                                Text(stringResource(R.string.diag_crash_delete_all))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         state.integrationStatus?.let { integ ->
             group("integrations", header = { stringResource(R.string.diag_integrations_header) }) {
                 row {
@@ -178,16 +258,18 @@ fun DiagnosticsScreen(state: DiagnosticsUiState, actions: DiagnosticsActions, mo
                                     if (integ.mqttBrokerUri.isNotBlank()) append(" · ").append(integ.mqttBrokerUri)
                                 },
                             )
-                            Text(
-                                stringResource(
-                                    R.string.integrations_status_mqtt_detail,
-                                    integ.mqttPublishedCount,
-                                    integ.mqttQueuedCount,
-                                    integ.mqttDroppedCount,
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            if (integ.mqttState != MqttStatusUi.DISABLED) {
+                                Text(
+                                    stringResource(
+                                        R.string.integrations_status_mqtt_detail,
+                                        integ.mqttPublishedCount,
+                                        integ.mqttQueuedCount,
+                                        integ.mqttDroppedCount,
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             if (integ.mqttDiscoveryPublished) {
                                 Text(
                                     stringResource(R.string.integrations_status_ha_active),
@@ -204,6 +286,18 @@ fun DiagnosticsScreen(state: DiagnosticsUiState, actions: DiagnosticsActions, mo
             }
         }
 
+        group(
+            "detectors", header = { stringResource(R.string.diag_detectors_header) },
+            footer = { stringResource(R.string.diag_detectors_footer) },
+        ) {
+            row {
+                SwitchRow(
+                    it, stringResource(R.string.diag_experimental_detectors), state.experimentalDetectors, actions::onExperimentalDetectorsChange,
+                    summary = stringResource(R.string.diag_experimental_detectors_summary), leading = { RowIcon(Icons.Outlined.Sensors) },
+                )
+            }
+        }
+
         group("developer", header = { stringResource(R.string.diag_developer_header) }) {
             row {
                 SwitchRow(
@@ -217,6 +311,22 @@ fun DiagnosticsScreen(state: DiagnosticsUiState, actions: DiagnosticsActions, mo
                     SwitchRow(
                         it, stringResource(R.string.diag_simulator), state.simulatorEnabled, actions::onSimulatorChange,
                         summary = stringResource(R.string.diag_simulator_summary), leading = { RowIcon(Icons.Outlined.Science) },
+                    )
+                }
+            }
+            if (state.developerMode) {
+                row {
+                    NavRow(
+                        it, stringResource(R.string.diag_crash_test), { confirmCrashNow = true },
+                        summary = stringResource(R.string.diag_crash_test_summary), leading = { RowIcon(Icons.Outlined.ReportProblem) },
+                        showChevron = false,
+                    )
+                }
+                row {
+                    NavRow(
+                        it, stringResource(R.string.diag_sim_link_loss), actions::onSimulateLinkLoss,
+                        summary = stringResource(R.string.diag_sim_link_loss_summary), leading = { RowIcon(Icons.Outlined.LinkOff) },
+                        showChevron = false,
                     )
                 }
             }
@@ -276,9 +386,19 @@ fun DiagnosticsScreen(state: DiagnosticsUiState, actions: DiagnosticsActions, mo
                 )
             }
         } else {
-            items(filtered.size, key = { i -> "log_$i" }) { i ->
-                LogRow(filtered[i], first = i == 0, last = i == filtered.lastIndex)
+            item(key = "log_box") {
+                // Bounded height with its own scrolling: Compose hands the drag over to the page at either end.
+                androidx.compose.foundation.lazy.LazyColumn(
+                    Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(16.dp)),
+                ) {
+                    items(filtered.size, key = { i -> "log_$i" }) { i ->
+                        LogRow(filtered[i], first = i == 0, last = i == filtered.lastIndex)
+                    }
+                }
             }
+        }
+        if (bottomContentPadding > 0.dp) {
+            item(key = "__fab_spacer") { Spacer(Modifier.size(bottomContentPadding)) }
         }
     }
 
@@ -289,6 +409,24 @@ fun DiagnosticsScreen(state: DiagnosticsUiState, actions: DiagnosticsActions, mo
             confirmLabel = stringResource(R.string.diag_log_clear),
             onConfirm = actions::onClearLog,
             onDismiss = { confirmClear = false },
+        )
+    }
+    if (confirmDeleteCrashes) {
+        ConfirmDialog(
+            title = stringResource(R.string.diag_crash_delete_q),
+            text = stringResource(R.string.diag_crash_delete_text),
+            confirmLabel = stringResource(R.string.action_delete),
+            onConfirm = actions::onDeleteCrashReports,
+            onDismiss = { confirmDeleteCrashes = false },
+        )
+    }
+    if (confirmCrashNow) {
+        ConfirmDialog(
+            title = stringResource(R.string.diag_crash_test_q),
+            text = stringResource(R.string.diag_crash_test_text),
+            confirmLabel = stringResource(R.string.diag_crash_test),
+            onConfirm = actions::onCrashNow,
+            onDismiss = { confirmCrashNow = false },
         )
     }
     confirmDelete?.let { name ->
@@ -339,6 +477,12 @@ private fun LogRow(line: LogLine, first: Boolean, last: Boolean) {
             color = if (color == Color.Unspecified) cs.onSurface else color,
         )
     }
+}
+
+private fun crashKindLabel(kind: app.fieldtick.model.crash.CrashKind): Int = when (kind) {
+    app.fieldtick.model.crash.CrashKind.CRASH -> R.string.diag_crash_kind_crash
+    app.fieldtick.model.crash.CrashKind.ANR -> R.string.diag_crash_kind_anr
+    app.fieldtick.model.crash.CrashKind.NATIVE -> R.string.diag_crash_kind_native
 }
 
 @Composable

@@ -22,8 +22,8 @@
     <string name="surf_dose_long_detector">Detektor %1$s</string>
     <string name="surf_dose_alarm_at">Alarm při %1$s</string>
     <string name="surf_ratio_background">%1$s pozadí</string>
-    <string name="cd_surf_rate">Dávkový příkon %1$s</string>
-    <string name="cd_surf_dose">Dávka za měření %1$s</string>
+    <string name="cd_surf_rate">Aktuální dávkový příkon %1$s</string>
+    <string name="cd_surf_dose">Nasbíraná dávka %1$s</string>
     <string name="cd_surf_no_data">FieldTick: žádné aktuální měření</string>
 
     <string name="tile_live">Živě</string>
@@ -33,7 +33,6 @@
     <string name="tile_no_session">Neměří se</string>
     <string name="tile_start_hint">Spusťte měření ve FieldTicku na telefonu</string>
     <string name="tile_session">Dávka</string>
-    <string name="tile_detector">Detektor</string>
     <string name="tile_open_app">Otevřít FieldTick</string>
     <string name="tile_find_marked">Nález označen</string>
     <string name="tile_announced">Ohlašuji</string>

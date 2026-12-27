@@ -41,6 +41,13 @@ object ScintiCoreCommon {
     const val REPLY_TIMEOUT_MS = 2_000L
     const val READ_TIMEOUT_MS = 3_000L
 
+    /**
+     * After a BLE calibration write: the WIM re-reads `$REM`/`$REO` from the DPU about once a second (on
+     * every other 500 ms tick) and forwards `$SEO`/`$SEM` asynchronously, so a read of characteristic
+     * 0004 reflects the DPU only after a couple of refresh cycles.
+     */
+    const val CALIBRATION_VERIFY_DELAY_MS = 3_000L
+
     /** A full 4096-channel transfer: ≈0.5 s at MTU 512, ≈15 s at the 23-byte MTU floor. */
     const val SPECTRUM_TIMEOUT_MS = 30_000L
 
@@ -66,8 +73,9 @@ object ScintiCoreCommon {
  * USB serial profile lists generic adapter chips — all of them ambiguous shared IDs, hence
  * [usbMatcher] is [UsbMatcher.NONE] and the user picks the device explicitly (never auto-claimed).
  *
- * Experimental until validated on physical hardware: the protocol is implemented from the upstream
- * spec and firmware and is covered by simulator tests, but no ScintiCore unit has been tested yet.
+ * Supported (read-mostly; sound and confirmed calibration writes only), hardware validation pending: the
+ * protocol was checked command by command against both the upstream documents and the WIM/DPU firmware
+ * source and is covered by simulator tests, but no physical ScintiCore unit has been tested yet.
  */
 class ScintiCoreDriver : DetectorDriver {
     override val id = ID
@@ -85,7 +93,7 @@ class ScintiCoreDriver : DetectorDriver {
     /** Generic USB-serial adapters are shared chips — never auto-claim; explicit user choice only. */
     override val usbMatcher: UsbMatcher = UsbMatcher.NONE
 
-    override val experimental: Boolean = true
+    override val experimental: Boolean = false
 
     override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection = when (transport.link) {
         is LinkProfile.BleGatt -> ScintiCoreBleConnection(transport, env, ::storageKey)
@@ -145,10 +153,31 @@ class ScintiCoreSimulatorDriver : SimulatedDetectorDriver {
             peerAddress = "SC-000042",
         )
 
-    override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection =
-        ScintiCoreBleConnection(transport, env, ::storageKey, driverId = ID, simulated = true)
+    override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection {
+        val conn = ScintiCoreBleConnection(transport, env, ::storageKey, driverId = ID, simulated = true)
+        // Tie the simulator's lifetime to the connection: when the session tears the connection
+        // down (normal stop, reconnect or failure), the loopback link drops and the peripheral
+        // detaches, stopping the 1 Hz push loop — otherwise it would run for the process lifetime.
+        return if (transport is LoopbackGattTransport) TransportOwningConnection(conn, transport) else conn
+    }
 
     companion object {
         const val ID = "scinticore-sim"
+    }
+}
+
+/**
+ * A [DetectorConnection] that also owns its [LoopbackGattTransport]'s lifetime: [close] closes the
+ * transport (dropping the link and [detaching][app.fieldtick.detector.SimulatedPeripheral.detach]
+ * the peripheral), which stops push-style simulators. Only the ScintiCore simulator needs this —
+ * it is the app's only push-style [app.fieldtick.detector.SimulatedDetectorDriver].
+ */
+private class TransportOwningConnection(
+    private val delegate: DetectorConnection,
+    private val transport: LoopbackGattTransport,
+) : DetectorConnection by delegate {
+    override suspend fun close() {
+        delegate.close()
+        transport.close()
     }
 }

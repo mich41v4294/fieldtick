@@ -1,0 +1,57 @@
+package app.fieldtick.ui.group
+
+import android.content.Context
+import app.fieldtick.groupui.model.PastReason
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import org.json.JSONObject
+
+/** The answer to "Delete friends' data from this group?". [DELETED] = done (only the leaderboards are left). */
+enum class PastDecision { KEEP, DELETE, DELETED }
+
+/** One past group's answer, by its pseudonymous [groupKey]; [groupHex] is null once the group's data is gone. */
+data class PastGroupRecord(val groupKey: String, val groupHex: String?, val name: String, val reason: PastReason, val decision: PastDecision)
+
+/** Where the answers live. */
+interface PastGroupRecords {
+    val records: StateFlow<Map<String, PastGroupRecord>>
+    fun put(r: PastGroupRecord)
+}
+
+class InMemoryPastGroupRecords : PastGroupRecords {
+    override val records = MutableStateFlow<Map<String, PastGroupRecord>>(emptyMap())
+    override fun put(r: PastGroupRecord) = records.update { it + (r.groupKey to r) }
+}
+
+/**
+ * In app preferences (never in backups, excluded from device transfer). Group data itself: a purge of group data (restore,
+ * lost identity) clears it with [clear].
+ */
+class PrefsPastGroupRecords(context: Context) : PastGroupRecords {
+    private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    override val records = MutableStateFlow(load())
+
+    private fun load(): Map<String, PastGroupRecord> = prefs.all.mapNotNull { (k, v) ->
+        runCatching {
+            val o = JSONObject(v as String)
+            k to PastGroupRecord(
+                k, o.optString("g").takeIf { it.isNotEmpty() }, o.optString("n"),
+                PastReason.valueOf(o.optString("r", PastReason.UNKNOWN.name)), PastDecision.valueOf(o.getString("d")),
+            )
+        }.getOrNull()
+    }.toMap()
+
+    override fun put(r: PastGroupRecord) {
+        // Once deleted, the raw group id is not kept (the pseudonymous key is enough for the leaderboards).
+        val stored = if (r.decision == PastDecision.DELETED) r.copy(groupHex = null) else r
+        prefs.edit().putString(r.groupKey, JSONObject().put("g", stored.groupHex.orEmpty()).put("n", r.name).put("r", r.reason.name).put("d", r.decision.name).toString()).apply()
+        records.update { it + (r.groupKey to stored) }
+    }
+
+    companion object {
+        const val PREFS = "group_past"
+
+        fun clear(context: Context) { context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit() }
+    }
+}

@@ -22,11 +22,12 @@ import kotlin.math.sin
  * phones get a device frame and a soft shadow, watch screens a round case with a bezel, the share
  * card rounded corners, and two hero banners (light and dark) combine four phones and the watch.
  *
- * Usage: `Composer <rawDir> <outDir>` (raw files are found by name anywhere under rawDir).
+ * Usage: `Composer <rawDir> <outDir> <emulatorCaptureDir>` (raw files are found by name anywhere under rawDir;
+ * the watch-face captures come from the emulator directory).
  * Deterministic: no text, no fonts, own resampling, blur and palette quantisation.
  */
 fun main(args: Array<String>) {
-    require(args.size == 2) { "usage: Composer <rawDir> <outDir>" }
+    require(args.size == 3) { "usage: Composer <rawDir> <outDir> <emulatorCaptureDir>" }
     val raw = File(args[0])
     val out = File(args[1]).apply { mkdirs() }
     val all = raw.walkTopDown().filter { it.isFile && it.extension == "png" }.toList()
@@ -58,12 +59,24 @@ fun main(args: Array<String>) {
         "watch_actions" to "watch-actions",
         "watch_alarm" to "watch-alarm",
         "watch_tile" to "watch-tile",
+    )
+    // The Watch Face Format faces cannot be rendered in Robolectric: their raw images are emulator captures
+    // (tools/wff-shots.sh) kept in docs/screenshots/emulator and framed exactly like the others.
+    val emulatorShots = linkedMapOf(
         "watch_face" to "watch-face",
         "watch_face_alarm" to "watch-face-alarm",
+        "watch_face_digital" to "watch-face-digital",
+        "watch_face_digital_alarm" to "watch-face-digital-alarm",
     )
     val written = mutableListOf<File>()
     for ((src, dst) in phones) written += Png.write(Frames.phone(load(src), GRID_PHONE_WIDTH), File(out, "$dst.png"))
     for ((src, dst) in watches) written += Png.write(Frames.watch(load(src), GRID_WATCH_DIAMETER), File(out, "$dst.png"))
+    val emulatorDir = args.getOrNull(2)?.let { File(it) }
+    for ((src, dst) in emulatorShots) {
+        val f = File(emulatorDir ?: error("missing emulator capture directory argument"), "$src.png")
+        require(f.isFile) { "missing emulator capture $f: run tools/wff-shots.sh <serial>" }
+        written += Png.write(Frames.watch(toArgb(ImageIO.read(f)), GRID_WATCH_DIAMETER), File(out, "$dst.png"))
+    }
     written += Png.write(Frames.card(load("card_find_share"), GRID_CARD_WIDTH), File(out, "card-find.png"))
 
     for (dark in listOf(false, true)) {

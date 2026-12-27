@@ -50,7 +50,7 @@ data class ExchangeInfo(val targetId: Long, val txSize: Int, val rxSize: Int) {
     }
 }
 
-/** Serial looks like `RC-110-000001`. */
+/** Serial looks like `RC-110-000042`. */
 data class DeviceIdentity(val serial: String, val firmware: FirmwareVersion) {
     val model: String get() = Regex("^(RC-\\d{3}G?)").find(serial)?.value ?: "RadiaCode"
 

@@ -77,3 +77,15 @@ data class SpectrumSummary(
     /** Per-device lookup key (schema v4); match backgrounds on this, not on [deviceSerial]. */
     val deviceKey: String = "",
 )
+
+/** A shared trip some finds were merged from (for the map's per-trip switches). */
+data class OriginTrip(val uuid: String, val label: String)
+
+/** A session merged from a shared trip (for drawing its track on the map). */
+data class OriginSession(val id: Long, val tripUuid: String, val label: String)
+
+/** A row id with its stable UUID (dedupe lookups for trip imports). */
+data class UuidId(val id: Long, val uuid: String)
+
+/** One event's time and payload (see [EventDao.payloadsOfKind]). */
+data class EventPayloadRow(val sessionId: Long, val wallMs: Long, val payload: String)

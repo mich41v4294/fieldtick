@@ -1,0 +1,202 @@
+package app.fieldtick.groupui.model
+
+import androidx.compose.runtime.Immutable
+
+/** How fresh a member's last news is; shown as the status dot and ring pattern (never colour alone). */
+enum class Freshness { LIVE, STALE, OFFLINE }
+
+enum class MemberStanding { ACTIVE, LEFT, REMOVED }
+
+/** Whether this phone holds everything the member has written. */
+enum class MemberSync { COMPLETE, INCOMPLETE, UNKNOWN }
+
+@Immutable
+data class MemberUi(
+    /** Opaque id (the core member id in hex); never shown. */
+    val id: String,
+    val name: String,
+    val colourArgb: Int,
+    val isMe: Boolean = false,
+    val isOrganizer: Boolean = false,
+    val standing: MemberStanding = MemberStanding.ACTIVE,
+    /** Local wall-clock time of the last news from this member (direct or relayed); null = never heard. */
+    val lastHeardMs: Long? = null,
+    val batteryPct: Int? = null,
+    /** Detector model name, null = "no detector" (allowed, design D8). */
+    val detectorModel: String? = null,
+    /** True when a detector is connected even if its model is not known (null model, no detector = "No detector"). */
+    val hasDetector: Boolean = detectorModel != null,
+    val doseMicroSvH: Double? = null,
+    val distanceM: Double? = null,
+    val bearingDeg: Double? = null,
+    val sync: MemberSync = MemberSync.UNKNOWN,
+    /** True when the member's presence is hidden on purpose (Ghost). */
+    val ghost: Boolean = false,
+    /** This member allows their finds and tracks in public destinations (Žhavá místa, public cards, blurred public exports). */
+    val allowsPublicSharing: Boolean = false,
+) {
+    val initial: String get() = GroupFormat.initial(name)
+    val active: Boolean get() = standing == MemberStanding.ACTIVE
+}
+
+enum class TransportKind { NEARBY, LAN }
+
+/** Why a transport cannot be used right now. */
+enum class TransportProblem { NONE, NOT_AVAILABLE, NEEDS_PERMISSION, OFF_IN_SETTINGS }
+
+@Immutable
+data class TransportStatusUi(val kind: TransportKind, val problem: TransportProblem = TransportProblem.NONE, val links: Int = 0)
+
+@Immutable
+data class SyncUi(
+    /** Other active members reachable now (directly or through a relay). */
+    val reachableMembers: Int = 0,
+    /** Other active members of the group (not counting me). */
+    val otherMembers: Int = 0,
+    /** Events still to be received or sent; 0 = nothing pending. */
+    val pendingEvents: Int = 0,
+    val lastSyncMs: Long? = null,
+    val transports: List<TransportStatusUi> = emptyList(),
+)
+
+enum class OutingPhase { ACTIVE, ENDED }
+
+@Immutable
+data class OutingUi(
+    val id: String,
+    val name: String,
+    val phase: OutingPhase,
+    val startedMs: Long,
+    val startedByName: String,
+    /** This phone has joined (is sharing in) the outing. */
+    val joined: Boolean,
+    /** Id of my linked local session (Records), null when none. */
+    val localSessionId: Long? = null,
+)
+
+@Immutable
+data class GroupSummaryUi(
+    val id: String,
+    val name: String,
+    val memberCount: Int,
+    val activeOutingName: String? = null,
+    val reachableMembers: Int = 0,
+)
+
+@Immutable
+data class GroupDetailUi(
+    val id: String,
+    val name: String,
+    val members: List<MemberUi>,
+    val iAmOrganizer: Boolean,
+    val outing: OutingUi? = null,
+    /** False = Ghost: I receive and relay but my position and finds are not published. */
+    val sharing: Boolean = true,
+    val sync: SyncUi = SyncUi(),
+    /** Organizer only: someone left or was removed and the keys still have to be renewed. */
+    val rekeyNeeded: Boolean = false,
+    /** Members who left or were removed, shown collapsed. */
+    val formerMembers: List<MemberUi> = emptyList(),
+    val maxMembers: Int = 8,
+    /** Organizer only: members admitted through an endorser who was removed; they have no keys until the organizer confirms them. */
+    val suspects: List<MemberUi> = emptyList(),
+    /** Sweep proposals of the running outing I answered "Not now" and can still accept (on the map); 0 hides the row. */
+    val declinedProposals: Int = 0,
+) {
+    val me: MemberUi? get() = members.firstOrNull { it.isMe }
+    val full: Boolean get() = members.count { it.active } >= maxMembers
+}
+
+/** The Live-screen strip: members of the active outing, nearest first. */
+@Immutable
+data class GroupStripUi(val groupId: String, val groupName: String, val outingName: String, val members: List<MemberUi>, val sync: SyncUi)
+
+enum class GroupAvailability { READY, NOT_IN_BUILD }
+
+// ---- Invite / join ------------------------------------------------------------------------------
+
+sealed interface InviteUiState {
+    /** The QR and typed code are showing; [joinersWaiting] is 0 until someone connects. */
+    data class Waiting(
+        val qrPayload: String, val typedCode: String, val expiresAtMs: Long, val nearbyAvailable: Boolean, val lanAvailable: Boolean,
+        /** Three wrong typed-code attempts voided the typed code; the QR code of the same invite still works. */
+        val typedCodeVoided: Boolean = false,
+    ) : InviteUiState
+
+    /** A person asks to join: the same [confirmationCode] must show on their phone. */
+    data class Request(val joinerName: String, val joinerColourArgb: Int, val confirmationCode: String, val expiresAtMs: Long) : InviteUiState
+    data class Approved(val joinerName: String) : InviteUiState
+    data object Declined : InviteUiState
+    data object Expired : InviteUiState
+    data class Failed(val reason: InviteFailure) : InviteUiState
+}
+
+enum class InviteFailure { GROUP_FULL, TRANSPORT_UNAVAILABLE, UNKNOWN }
+
+sealed interface JoinUiState {
+    data object Idle : JoinUiState
+    data object Connecting : JoinUiState
+
+    /** The inviter has to approve; both phones show [confirmationCode]. */
+    data class WaitingForApproval(val confirmationCode: String, val inviterName: String?) : JoinUiState
+    data class Joined(val groupId: String, val groupName: String) : JoinUiState
+    data class Failed(val reason: JoinFailure) : JoinUiState
+}
+
+/** [REMOVED]: the group's organizer removed this phone (its install identity), so the group refuses it for good. */
+enum class JoinFailure { NOT_AN_INVITE, EXPIRED, NOT_FOUND, DECLINED, WRONG_CODE, CODE_VOIDED, GROUP_FULL, TRANSPORT_UNAVAILABLE, REMOVED, UNKNOWN }
+
+// ---- Settings -----------------------------------------------------------------------------------
+
+@Immutable
+data class GroupSettingsUi(
+    val displayName: String = "",
+    val colourArgb: Int = GroupPalette.default,
+    val autoShareFinds: Boolean = true,
+    val shareAlarms: Boolean = true,
+    val notifyMemberAlarms: Boolean = false,
+    val mirrorToWatch: Boolean = false,
+    val transportNearby: Boolean = true,
+    val transportLan: Boolean = true,
+    /** Other members may share my finds and tracks in public destinations. Off by default; carried in my signed profile. */
+    val allowPublicSharing: Boolean = false,
+    val fetchThumbnails: Boolean = true,
+    val developerMode: Boolean = false,
+)
+
+/** The 12-colour palette of the design (colour-blind safe); each colour also has an initial in the marker. */
+object GroupPalette {
+    val colours: List<Int> = listOf(
+        0xFFE69F00.toInt(), 0xFF56B4E9.toInt(), 0xFF009E73.toInt(), 0xFFF0E442.toInt(),
+        0xFF0072B2.toInt(), 0xFFD55E00.toInt(), 0xFFCC79A7.toInt(), 0xFF999999.toInt(),
+        0xFF882255.toInt(), 0xFF44AA99.toInt(), 0xFF117733.toInt(), 0xFFAA4499.toInt(),
+    )
+    val default: Int get() = colours[1]
+
+    /** The first palette colour not in [taken]; the first colour when all are taken. */
+    fun nextFree(taken: Set<Int>): Int = colours.firstOrNull { it !in taken } ?: colours.first()
+}
+
+// ---- Past groups ----------------------------------------------------------------------------------
+
+/** Why a group is no longer a working group on this phone. */
+enum class PastReason { LEFT, DISSOLVED, REMOVED, UNKNOWN }
+
+/**
+ * A group this phone left, that was dissolved, or that removed me: read-only in "Past groups" (its leaderboards and my own sessions
+ * stay). [friendsData] = friends' tracks, finds and photos of the group are still on this phone; [decisionPending] = I have not
+ * answered "Delete friends' data from this group?" yet (a group that ended without my doing: dissolved remotely, or I was removed).
+ */
+@Immutable
+data class PastGroupUi(
+    /** The group id (hex) while its data is on this phone; null once only the leaderboard summary is left. */
+    val id: String?,
+    /** Pseudonymous key of the group's leaderboards (`ArchiveKeys.group`). */
+    val groupKey: String,
+    val name: String,
+    val reason: PastReason,
+    val friendsData: Boolean,
+    val decisionPending: Boolean = false,
+    /** "Delete" was chosen and waits until the leave has reached a friend (keys and links stay until then). */
+    val deletePending: Boolean = false,
+)

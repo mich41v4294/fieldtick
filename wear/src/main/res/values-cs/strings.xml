@@ -1,20 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="channel_alarms">Alarmy</string>
+    <string name="channel_alarms_desc">Radiační alarmy zrcadlené z telefonu</string>
     <string name="channel_guard">Monitorování</string>
+    <string name="channel_guard_desc">Hodinky hlídají detektor, když je telefon mimo dosah</string>
     <string name="channel_setup">Nastavení</string>
+    <string name="channel_setup_desc">Nápovědy k nastavení a připojení</string>
+    <string name="channel_prompts">Výzvy</string>
+    <string name="channel_prompts_desc">Dotazy, které vyžadují klepnutí, například zapnutí hlídání</string>
 
     <string name="level_none">Normální</string>
     <string name="level_notice">Upozornění</string>
     <string name="level_warning">Varování</string>
-    <string name="level_danger">NEBEZPEČÍ</string>
+    <string name="level_danger">ALARM</string>
     <string name="level_connection_lost">Spojení ztraceno</string>
 
     <string name="guard_refused_title">Hlídání na hodinkách není aktivní</string>
     <string name="guard_refused_text">Otevřete FieldTick na hodinkách a hlídání se zapne. Upozorní vás, když telefon přestane posílat data.</string>
     <string name="guard_status_monitoring">Monitoruji</string>
     <string name="guard_status_silent">Telefon mlčí %1$s</string>
-    <string name="guard_status_value">%1$s\u00A0µSv/h · %2$s\u00A0cps</string>
+    <string name="guard_status_value">%1$s · %2$s\u00A0cps</string>
     <string name="guard_status_detector_offline">Detektor se připojuje</string>
     <string name="alarm_phone_silent">Z telefonu nepřichází data</string>
     <string name="alarm_phone_back">Telefon opět připojen</string>
@@ -34,7 +39,6 @@
     <string name="rock_progress">Kámen %1$d\u00A0%%</string>
     <string name="rec">REC</string>
 
-    <string name="cd_hero_dose">Dávkový příkon %1$s\u00A0µSv/h</string>
     <string name="cd_hero_cps">Četnost impulzů: %1$s za sekundu</string>
     <string name="cd_switch_units">přepnout jednotky</string>
     <string name="cd_trend_rising">roste</string>
@@ -102,7 +106,7 @@
     <string name="status_clear_history">Vymazat historii</string>
     <string name="alarm_count">×%1$d</string>
 
-    <string name="alarm_local_hint">Telefon přestal posílat data. Zkontrolujte telefon a detektor.</string>
+    <string name="alarm_local_hint">Zkontrolujte telefon a detektor.</string>
     <string name="guard_auto_stopped">Vypnuto po 2\u00A0h bez telefonu</string>
     <string name="guard_auto_stopped_title">Hlídání na hodinkách vypnuto</string>
     <string name="guard_auto_stopped_text">Telefon 2\u00A0h neposlal data. Upozornění na tichý telefon jsou vypnutá, dokud telefon znovu nepošle data.</string>
@@ -115,4 +119,6 @@
     <string name="speaker_readings">Alarmy + hlas</string>
     <string name="speaker_everything">Vše (cvakání)</string>
     <string name="speaker_no_voice">%1$s · bez hlasu, jen tóny</string>
+    <string name="crash_hint_title">FieldTick se zavřel</string>
+    <string name="crash_hint_text">FieldTick v hodinkách se neočekávaně zavřel. Nahlaste to na GitHubu z telefonu (Nastavení › Diagnostika › Nahlásit na GitHubu).</string>
 </resources>

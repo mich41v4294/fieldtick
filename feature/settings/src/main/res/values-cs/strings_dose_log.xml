@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_dose_log_title">Deník dávek</string>
+    <string name="settings_dose_log_summary">Nasbíraná dávka po dnech, měsících a letech</string>
+</resources>

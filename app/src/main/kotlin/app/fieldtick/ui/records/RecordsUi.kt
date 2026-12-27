@@ -1,5 +1,6 @@
 package app.fieldtick.ui.records
 
+import app.fieldtick.designsystem.FtSnackbarHost
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -62,6 +62,14 @@ class RecordsDeps(
     val appScope: CoroutineScope,
     val contentResolver: ContentResolver?,
     val dispatchers: RecordsDispatchers = RecordsDispatchers(),
+    /** Voice notes on finds; null in previews and tests that do not offer them. */
+    val voice: app.fieldtick.voice.VoiceControls? = null,
+    /** Other members' data of a group outing for exports and consent lines; [NoGroupShare] in previews and tests. */
+    val groupShare: GroupShareSource = NoGroupShare,
+    /** People, tracks and finds of group outings for Records (chips, the Group section, Keep, trip files). */
+    val groupRecords: GroupRecordsSource = NoGroupRecords,
+    /** Brother label printing and the label sheet's remembered choices; null in previews and tests (PDF / print dialog only). */
+    val labelPrint: app.fieldtick.sessions.model.LabelPrintPort? = null,
 )
 
 /** Overrides the production [RecordsDeps] (tests, previews). */
@@ -76,7 +84,7 @@ object RecordsServices {
             val app = context.applicationContext as FieldTickApp
             val g = app.graph
             RecordsDeps(
-                store = FieldTickRecordsStore(g.data),
+                store = FieldTickRecordsStore(g.data, g.groupFindSync),
                 files = g.data.files,
                 device = object : SpectrumDevice {
                     // Lazy: the engine is only built when the spectrum screen actually needs it.
@@ -90,6 +98,10 @@ object RecordsServices {
                 photoLoader = DecodingPhotoLoader(app.contentResolver),
                 appScope = g.appScope,
                 contentResolver = app.contentResolver,
+                voice = g.voiceNotes,
+                groupShare = g.groupShare,
+                groupRecords = CoreGroupRecords(core = { g.groupCore }),
+                labelPrint = g.labelPrint,
             ).also { instance = it }
         }
     }
@@ -112,10 +124,13 @@ internal fun RecordsHost(
     snackbar: SnackbarHostState,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    CompositionLocalProvider(LocalPhotoLoader provides deps.photoLoader) {
+    CompositionLocalProvider(
+        LocalPhotoLoader provides deps.photoLoader,
+        app.fieldtick.sessions.ui.LocalLabelPrint provides deps.labelPrint,
+    ) {
         Box(Modifier.fillMaxSize()) {
             content()
-            SnackbarHost(
+            FtSnackbarHost(
                 snackbar,
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 8.dp, vertical = 16.dp),
             )
@@ -166,7 +181,8 @@ internal fun RecordsEffects(
                     // "wt" truncates; some providers only accept "w" (fine for a freshly created document).
                     val out = runCatching { context.contentResolver.openOutputStream(uri, "wt") }.getOrNull()
                         ?: context.contentResolver.openOutputStream(uri, "w")
-                    out!!.use { o -> File(path).inputStream().use { it.copyTo(o) } }
+                        ?: throw java.io.IOException("No output stream for $uri")
+                    out.use { o -> File(path).inputStream().use { it.copyTo(o) } }
                 }.onFailure { Log.w("Records", "save failed", it) }.isSuccess
             }
             if (ok) toast(R.string.rec_saved) else toast(R.string.rec_error_save)
@@ -194,8 +210,28 @@ internal fun RecordsEffects(
                         send.clipData = ClipData.newRawUri(e.file.name, uri)
                         e.subject?.let { send.putExtra(Intent.EXTRA_SUBJECT, it) }
                         e.text?.let { send.putExtra(Intent.EXTRA_TEXT, it) }
-                        context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                        context.startActivity(app.fieldtick.ui.share.ShareChooser.create(context, send))
                     }.onFailure { if (it is CancellationException) throw it; Log.w("Records", "share failed", it) }.isSuccess
+                    if (!ok) toast(R.string.rec_error_no_app)
+                }
+                is RecordsEffect.ShareFiles -> {
+                    val ok = runCatching {
+                        val uris = withContext(Dispatchers.IO) { ArrayList(e.files.map { files.uriFor(it) }) }
+                        val send = Intent(Intent.ACTION_SEND_MULTIPLE)
+                            .setType(e.mime)
+                            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        send.clipData = ClipData.newRawUri(e.files.first().name, uris.first()).also { clip -> uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) } }
+                        context.startActivity(app.fieldtick.ui.share.ShareChooser.create(context, send))
+                    }.onFailure { if (it is CancellationException) throw it; Log.w("Records", "share failed", it) }.isSuccess
+                    if (!ok) toast(R.string.rec_error_no_app)
+                }
+                is RecordsEffect.PrintFile -> {
+                    val ok = runCatching {
+                        val pm = context.getSystemService(android.print.PrintManager::class.java) ?: error("no print service")
+                        val job = resources.getString(R.string.lbl_print_job)
+                        pm.print(job, app.fieldtick.qr.label.LabelOutput.printAdapter(e.file, job, e.pages), app.fieldtick.qr.label.LabelOutput.printAttributes(e.format))
+                    }.onFailure { if (it is CancellationException) throw it; Log.w("Records", "print failed", it) }.isSuccess
                     if (!ok) toast(R.string.rec_error_no_app)
                 }
                 is RecordsEffect.SaveFile -> {

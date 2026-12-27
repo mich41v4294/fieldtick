@@ -6,10 +6,21 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
+ * Lowest zoom at which national LiDAR tiles are requested. Below it every tile straddles borders and
+ * the product is not meaningful; the seamless ~30 m terrain hillshade ([StyleComposer]) covers those
+ * zoom levels instead.
+ */
+const val LIDAR_MIN_ZOOM = 8
+
+
+/**
  * National terrain and airborne-laser-scanning products exposed as WMS or direct XYZ hillshade tiles.
  *
- * The bounding boxes are deliberately used only to prune requests. They are not country polygons:
- * a tile on a border can still be empty, and the proxy reports that as an unavailable tile.
+ * The bounding boxes only prune requests. They are not country polygons: they spill over
+ * neighbouring countries, where some providers answer with opaque no-data pixels (basemap.at grey
+ * JPEGs, dark WMS gaps). [MapProxy] therefore masks every proxied tile against the provider's
+ * border polygon ([CountryBorders]) pixel by pixel ([TileMasker]), and keys [noData] colours to
+ * transparent. Tiles wholly outside the polygon are never fetched.
  */
 enum class LidarProvider(
     val id: String,
@@ -26,12 +37,16 @@ enum class LidarProvider(
     val attribution: Attribution,
     /** False when the provider's terms disallow automatic offline harvesting. */
     val offlineAllowed: Boolean = true,
+    /** Opaque no-data colours this provider paints outside its data (made transparent); null when none are known. */
+    val noData: NoData? = null,
+    /** Second source used only while the primary is down (see [LidarFailover]); null when there is none. */
+    val fallback: LidarFallback? = null,
 ) {
     CZ(
         id = "cz",
         // ČÚZK DMR 5G WMS GetCapabilities EX_GeographicBoundingBox, checked 2026-12-24.
         coverage = GeoBounds(48.231993, 11.935918, 51.355160, 18.957139),
-        minZoom = 5,
+        minZoom = LIDAR_MIN_ZOOM,
         maxZoom = 18,
         tileProvider = TileProvider.CUZK,
         wmsEndpoint = "https://ags.cuzk.gov.cz/arcgis2/services/dmr5g/ImageServer/WMSServer",
@@ -47,18 +62,27 @@ enum class LidarProvider(
         // Archived WMS GetCapabilities (2026-02-10) EX_GeographicBoundingBox. The catalogue states
         // whole-country coverage; the live WMS was unavailable during the December 2026 outage.
         coverage = GeoBounds(47.619588, 16.618586, 49.718375, 22.630248),
-        minZoom = 5,
+        minZoom = LIDAR_MIN_ZOOM,
         maxZoom = 18,
-        tileProvider = TileProvider.FREEMAP_SK,
+        tileProvider = TileProvider.GKU_DMR_SK,
+        // Primary: the national ZBGIS DMR 5.0 WMS (CC BY 4.0, author GKÚ Bratislava). Capabilities were not
+        // readable during the December 2026 outage (HTTP 503); layer "0" is the shaded relief per the archived
+        // capabilities. CRS EPSG:3857 is assumed (the advertised list was not re-read), see docs/LIDAR_SOURCES.md.
         wmsEndpoint = "https://zbgisws.skgeodesy.sk/zbgis_dmr_wms/service.svc/get",
-        // GKÚ's DMR WMS layer 0 is the shaded relief; layer 1 is the elevation raster itself.
         wmsLayers = "0",
-        // Freemap serves the same ÚGKK SR DMR 5.0 product as XYZ JPEG tiles. The XYZ y coordinate
-        // is used directly (a TMS-flipped y returns 404 for the verified Slovak tile).
-        upstreamTileTemplate = "https://dmr5-shading.tiles.freemap.sk/{z}/{x}/{y}.jpg",
         attribution = Attribution(
-            "LIDAR terrain © ÚGKK SR, 2017-2023 / Freemap Slovakia (CC BY 4.0)",
-            "https://wiki.openstreetmap.org/wiki/WikiProject_Slovakia/Sources#ÚGKK_SR_DMR_5.0",
+            "LIDAR terrain © GKÚ Bratislava, ÚGKK SR (CC BY 4.0)",
+            "https://www.gku.sk/gku/produkty-sluzby/zbgis/wms.html",
+        ),
+        // Fallback: Freemap's grey DMR 5.0 XYZ hillshade, used only while the national portal fails.
+        // The XYZ y coordinate is used directly (a TMS-flipped y returns 404 for the verified Slovak tile).
+        fallback = LidarFallback(
+            tileTemplate = "https://dmr5-shading.tiles.freemap.sk/{z}/{x}/{y}.jpg",
+            tileProvider = TileProvider.FREEMAP_SK,
+            attribution = Attribution(
+                "LIDAR terrain © ÚGKK SR, 2017-2023 / Freemap Slovakia (CC BY 4.0), national portal unavailable",
+                "https://wiki.openstreetmap.org/wiki/WikiProject_Slovakia/Sources#ÚGKK_SR_DMR_5.0",
+            ),
         ),
     ),
     PL(
@@ -66,7 +90,7 @@ enum class LidarProvider(
         // Geoportal's Raster layer EX_GeographicBoundingBox, checked 2026-12-25. This is a
         // bounding box, not a claim that every border pixel contains a terrain tile.
         coverage = GeoBounds(48.880529, 13.753705, 54.950005, 24.774761),
-        minZoom = 5,
+        minZoom = LIDAR_MIN_ZOOM,
         maxZoom = 18,
         tileProvider = TileProvider.GUGIK_PL,
         wmsEndpoint = "https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WMS/ShadedRelief",
@@ -85,7 +109,7 @@ enum class LidarProvider(
         // BKG basemap.de capabilities EX_GeographicBoundingBox, checked 2026-12-25.
         // The rectangle includes border spillover; it is not a populated-coverage claim.
         coverage = GeoBounds(45.2375427360256, 0.10594674240568917, 56.84787345153813, 20.448891294525627),
-        minZoom = 5,
+        minZoom = LIDAR_MIN_ZOOM,
         maxZoom = 18,
         tileProvider = TileProvider.BKG_DE,
         wmsEndpoint = "https://sgx.geodatenzentrum.de/wms_basemapde_schummerung",
@@ -99,7 +123,7 @@ enum class LidarProvider(
         id = "at",
         // basemap.at WMTS bmapgelaende WGS84BoundingBox, checked 2026-12-25.
         coverage = GeoBounds(46.358770, 8.782379, 49.037872, 17.5),
-        minZoom = 5,
+        minZoom = LIDAR_MIN_ZOOM,
         maxZoom = 17,
         tileProvider = TileProvider.BASEMAP_AT,
         // WMTS ResourceURL is {z}/{TileRow}/{TileCol}; MapLibre supplies x=TileCol, y=TileRow.
@@ -113,7 +137,7 @@ enum class LidarProvider(
         id = "hu",
         // Lechner DDM25 INSPIRE capabilities EX_GeographicBoundingBox, checked 2026-12-25.
         coverage = GeoBounds(45.67055052968132, 16.012113988914162, 48.60925345186255, 22.94866944371534),
-        minZoom = 5,
+        minZoom = LIDAR_MIN_ZOOM,
         // The source is a 25 m grid; avoid pretending that higher zooms add detail.
         maxZoom = 14,
         tileProvider = TileProvider.LECHNER_HU,
@@ -130,7 +154,7 @@ enum class LidarProvider(
         // own bbox in the capabilities is a broken single-tile box (~250 × 290 m), so the service
         // extent is used; live probes show partial coverage with stable gaps (docs/LIDAR_SOURCES.md).
         coverage = GeoBounds(45.38489900207312, 13.156452347013044, 47.0122049982773, 16.70686132830782),
-        minZoom = 5,
+        minZoom = LIDAR_MIN_ZOOM,
         // The service publishes no scale denominators; z18 over Ljubljana returns real PNGs (2026-12-25).
         maxZoom = 18,
         tileProvider = TileProvider.GURS_SI,
@@ -139,11 +163,143 @@ enum class LidarProvider(
         wmsLayers = "SI.GURS.ZPDZ:LIDAR",
         // The LIDAR layer advertises EPSG:3794 and CRS:84; CRS:84 is longitude/latitude order in WMS 1.3.0.
         wmsCrs = "CRS:84",
+        // The WMS paints gaps and the area outside Slovenia opaque dark.
+        noData = NoData(intArrayOf(0x000000)),
         // The GURS credit must name the source, the data type and a time reference; the date is the
         // dataset status date (verified 2026-12-25), as GURS publishes no per-sheet acquisition date.
         attribution = Attribution(
             "LIDAR terrain © Geodetska uprava Republike Slovenije, 2026-12-25 (CC BY 4.0)",
             "https://www.e-prostor.gov.si/dostopi/javni-dostop/",
+        ),
+    ),
+    CH(
+        id = "ch",
+        // Switzerland and Liechtenstein extent; the WMTS answers blank (transparent) tiles outside it.
+        // The layer's own WGS84BoundingBox was not read, so this is a conservative country box.
+        coverage = GeoBounds(45.80, 5.90, 47.90, 10.60),
+        minZoom = LIDAR_MIN_ZOOM,
+        maxZoom = 18,
+        tileProvider = TileProvider.SWISSTOPO_CH,
+        // swisstopo WMTS REST template: /{layer}/default/{time}/3857/{z}/{x}/{y}.png (x=TileCol, y=TileRow).
+        upstreamTileTemplate = "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissalti3d-reliefschattierung/" +
+            "default/current/3857/{z}/{x}/{y}.png",
+        attribution = Attribution(
+            "Terrain © swisstopo, swissALTI3D (OGD)",
+            "https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices",
+        ),
+    ),
+    FR(
+        id = "fr",
+        // Metropolitan France incl. Corsica. LiDAR HD coverage is still being completed, so parts of
+        // the box return blank tiles; the layer's own bounding box was not read.
+        coverage = GeoBounds(41.30, -5.20, 51.15, 9.65),
+        minZoom = LIDAR_MIN_ZOOM,
+        // z18 returns real tiles, z19 returns 404 (2026-12-26).
+        maxZoom = 18,
+        tileProvider = TileProvider.IGN_FR,
+        upstreamTileTemplate = "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0" +
+            "&LAYER=IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW&STYLE=normal" +
+            "&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",
+        attribution = Attribution(
+            "LIDAR terrain © IGN, LiDAR HD (Licence Ouverte 2.0)",
+            "https://geoservices.ign.fr/lidarhd",
+        ),
+    ),
+    ES(
+        id = "es",
+        // IDEE MDT WMTS WGS84BoundingBox (Spain incl. the Canary Islands); outside Spain the service
+        // returns blank tiles (verified over Toulouse and Lisbon, 2026-12-26).
+        coverage = GeoBounds(27.634, -18.211, 43.944, 4.779),
+        minZoom = LIDAR_MIN_ZOOM,
+        // The service pre-generates tiles to level 17.
+        maxZoom = 17,
+        tileProvider = TileProvider.IGN_ES,
+        upstreamTileTemplate = "https://wmts-mapa-lidar.idee.es/lidar?service=WMTS&request=GetTile&version=1.0.0" +
+            "&layer=EL.GridCoverageDSM&style=default&format=image/png&TileMatrixSet=GoogleMapsCompatible" +
+            "&TileMatrix={z}&TileRow={y}&TileCol={x}",
+        attribution = Attribution(
+            "LIDAR surface © IGN-CNIG, PNOA-LiDAR (CC BY 4.0 scne.es)",
+            "https://datos.gob.es/es/catalogo/e00125901-spaign-mapa-lidar",
+        ),
+    ),
+    BE_FL(
+        id = "be-fl",
+        // DHMV WMS service EX_GeographicBoundingBox (Flanders), checked 2026-12-26.
+        coverage = GeoBounds(50.64, 2.52, 51.51, 5.94),
+        minZoom = LIDAR_MIN_ZOOM,
+        maxZoom = 18,
+        tileProvider = TileProvider.DIGITAAL_VLAANDEREN_BE,
+        wmsEndpoint = "https://geo.api.vlaanderen.be/DHMV/wms",
+        // DHMV II multidirectional hillshade, 25 cm; the service returns blank tiles outside Flanders.
+        wmsLayers = "DHMV_II_HILL_25cm",
+        attribution = Attribution(
+            "LIDAR terrain © Digitaal Vlaanderen, DHMV II",
+            "https://www.vlaanderen.be/digitaal-vlaanderen/onze-oplossingen/geografische-webdiensten/gebruiksrecht-en-privacyverklaring-geografische-webdiensten",
+        ),
+    ),
+    BE_WA(
+        id = "be-wa",
+        // SPW hillshade WMS EX_GeographicBoundingBox (Wallonia), checked 2026-12-26.
+        coverage = GeoBounds(49.483643, 2.838303, 50.822438, 6.433182),
+        minZoom = LIDAR_MIN_ZOOM,
+        maxZoom = 18,
+        tileProvider = TileProvider.SPW_WALLONIE_BE,
+        wmsEndpoint = "https://geoservices.wallonie.be/arcgis/services/RELIEF/WALLONIE_MNT_2021_2022_HILLSHADE/MapServer/WMSServer",
+        // Hillshade of the 0.5 m LiDAR 2021-2022 MNT; layer name is "0".
+        wmsLayers = "0",
+        attribution = Attribution(
+            "LIDAR terrain © SPW (Service public de Wallonie), 2021-2022",
+            "https://geoportail.wallonie.be/files/documents/ConditionsSPW/LicServicesSPW.pdf",
+        ),
+    ),
+    GB(
+        id = "gb",
+        // Lidar_Composite_Hillshade_DTM_1m EX_GeographicBoundingBox (England), checked 2026-12-26.
+        coverage = GeoBounds(49.8506, -7.1048, 55.8771, 2.0843),
+        minZoom = LIDAR_MIN_ZOOM,
+        maxZoom = 18,
+        tileProvider = TileProvider.ENVIRONMENT_AGENCY_GB,
+        wmsEndpoint = "https://environment.data.gov.uk/spatialdata/lidar-composite-digital-terrain-model-dtm-1m-2022/wms",
+        wmsLayers = "Lidar_Composite_Hillshade_DTM_1m",
+        // The layer advertises EPSG:27700 and CRS:84 only; CRS:84 is longitude/latitude order.
+        wmsCrs = "CRS:84",
+        attribution = Attribution(
+            "Contains Environment Agency information © Environment Agency (OGL v3.0)",
+            "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+        ),
+    ),
+    NL(
+        id = "nl",
+        // AHN4 DTM 50 cm ImageServer extent (RD New 10000-280000 / 306250-618750), converted to WGS 84;
+        // the server answers a small blank tile outside the Netherlands (verified over Antwerp).
+        coverage = GeoBounds(50.70, 3.30, 53.60, 7.25),
+        minZoom = LIDAR_MIN_ZOOM,
+        maxZoom = 18,
+        tileProvider = TileProvider.AHN_NL,
+        // ArcGIS ImageServer exportImage in Web Mercator; "{bbox}" is the tile's EPSG:3857 extent.
+        // The raster function is the static (fixed sun, no per-view stretch) grey hillshade.
+        upstreamTileTemplate = "https://ahn.arcgisonline.nl/arcgis/rest/services/Hoogtebestand/" +
+            "AHN4_DTM_50cm/ImageServer/exportImage?bbox={bbox}&bboxSR=3857&imageSR=3857&size=256,256" +
+            "&format=png&f=image&renderingRule=%7B%22rasterFunction%22%3A%22AHN%20-%20Hillshade%20(statisch)%22%7D",
+        attribution = Attribution(
+            "LIDAR terrain © AHN (CC0) / Esri Nederland",
+            "https://www.ahn.nl/",
+        ),
+    ),
+    IT_BZ(
+        id = "it-bz",
+        // South Tyrol hillshade WMS EX_GeographicBoundingBox, checked 2026-12-26; blank (transparent)
+        // outside the province.
+        coverage = GeoBounds(46.179204, 10.348579, 47.170276, 12.586108),
+        minZoom = LIDAR_MIN_ZOOM,
+        maxZoom = 18,
+        tileProvider = TileProvider.SOUTH_TYROL_IT,
+        wmsEndpoint = "https://geoservices.buergernetz.bz.it/mapproxy/wms",
+        // Hillshade of the 0.5 m LiDAR digital terrain model (DGM / DTM).
+        wmsLayers = "p_bz-Elevation:DigitalTerrainModel-0.5m-Hillshade",
+        attribution = Attribution(
+            "LIDAR terrain © Autonome Provinz Bozen – Südtirol",
+            "https://geokatalog.buergernetz.bz.it/",
         ),
     ),
     ;
@@ -152,7 +308,7 @@ enum class LidarProvider(
     val layerId: String get() = "$sourceId-layer"
     val attributionHtml: String get() = "<a href=\"${attribution.url}\">${attribution.text}</a>"
 
-    fun tileTemplate(base: String): String = "$base/lidar/$id/{z}/{x}/{y}.png"
+    fun tileTemplate(base: String): String = "$base/lidar2/$id/{z}/{x}/{y}.png"
 
     fun tileSourceSpec(): TileSourceSpec = TileSourceSpec(
         id = sourceId,
@@ -167,12 +323,36 @@ enum class LidarProvider(
 
     fun covers(bounds: GeoBounds): Boolean = coverage.intersects(bounds)
 
+    /**
+     * True when [bounds] survives this provider's border mask: a tile is fetched only when it
+     * intersects the polygon every provider has in [CountryBorders].
+     */
+    fun insideBorders(bounds: GeoBounds): Boolean {
+        val rings = CountryBorders.rings(id) ?: return true
+        return CountryBorders.intersects(rings, bounds)
+    }
+
     /** Upstream URL for one XYZ tile, using a direct raster source when one is available. */
     fun tileUrl(z: Int, x: Int, y: Int): String = upstreamTileTemplate
         ?.replace("{z}", z.toString())
         ?.replace("{x}", x.toString())
         ?.replace("{y}", y.toString())
+        ?.replace("{bbox}", webMercatorBbox(z, x, y))
         ?: wmsUrl(z, x, y)
+
+    /** Upstream URL of the fallback source for one tile; null when the provider has none. */
+    fun fallbackTileUrl(z: Int, x: Int, y: Int): String? = fallback?.tileTemplate
+        ?.replace("{z}", z.toString())
+        ?.replace("{x}", x.toString())
+        ?.replace("{y}", y.toString())
+
+    /** Tile extent as "minX,minY,maxX,maxY" in EPSG:3857 metres, for ArcGIS-style export endpoints. */
+    private fun webMercatorBbox(z: Int, x: Int, y: Int): String {
+        val b = GeoMath.tileBounds(z, x, y)
+        val (minX, minY) = GeoMath.toWebMercator(b.south, b.west)
+        val (maxX, maxY) = GeoMath.toWebMercator(b.north, b.east)
+        return listOf(minX, minY, maxX, maxY).joinToString(",") { String.format(Locale.ROOT, "%.3f", it) }
+    }
 
     /** WMS 1.3.0 GetMap for one XYZ tile, using the CRS and axis order advertised by the provider. */
     fun wmsUrl(z: Int, x: Int, y: Int): String {
@@ -197,13 +377,16 @@ enum class LidarProvider(
 /**
  * Source registry, bottom to top. Slovakia is added first so Czechia wins on the shared border,
  * as in Satellite; later regional providers win only where their advertised boxes overlap.
- * Slovenia is last: its box reaches into the Austrian and Hungarian boxes, but its tiles outside
- * Slovenia are transparent, so the neighbour below shows through, while real Slovenian tiles
- * (e.g. Prekmurje, where the Hungarian service returns an empty tile) win over the neighbour.
+ * Slovenia is last: its box reaches into the Austrian and Hungarian boxes, but [CountryBorders]
+ * masking keeps each source's tiles inside its own country, so only genuine border tiles stack —
+ * and there real Slovenian tiles (e.g. Prekmurje, where the Hungarian service returns an empty
+ * tile) still win over the neighbour.
  */
 object LidarSources {
     val ALL: List<LidarProvider> = listOf(
         LidarProvider.SK, LidarProvider.CZ, LidarProvider.PL, LidarProvider.DE, LidarProvider.AT, LidarProvider.HU,
+        LidarProvider.GB, LidarProvider.NL, LidarProvider.BE_FL, LidarProvider.BE_WA, LidarProvider.FR, LidarProvider.CH,
+        LidarProvider.ES, LidarProvider.IT_BZ,
         LidarProvider.SI,
     )
     val attributions: List<Attribution> get() = ALL.map { it.attribution }

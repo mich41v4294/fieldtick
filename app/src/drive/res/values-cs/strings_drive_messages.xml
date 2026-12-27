@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_settings_msg_drive_not_configured">Záloha na Disk Google není v tomto sestavení nastavená</string>
+    <string name="ft_settings_msg_drive_loading">Disk Google se ještě spouští, zkuste to za chvíli</string>
+    <string name="ft_settings_msg_drive_connected">Připojeno k Disku Google</string>
+    <string name="ft_settings_msg_drive_cancelled">Přihlášení zrušeno</string>
+    <string name="ft_settings_msg_drive_connect_failed">K Disku Google se nepodařilo připojit: %1$s</string>
+    <string name="ft_settings_msg_drive_disconnected">Odpojeno od Disku Google. Zálohy na Disku zůstávají.</string>
+</resources>

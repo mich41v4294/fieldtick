@@ -2,6 +2,8 @@
   "displayName": "RadiaCode (RC-101/102/103/103G/110)",
   "transports": ["Bluetooth LE (BLE GATT)", "USB bulk (vendor interface)"],
   "status": "supported",
+  "models": ["RadiaCode RC-101", "RadiaCode RC-102", "RadiaCode RC-103", "RadiaCode RC-103G", "RadiaCode RC-110"],
+  "modelsSource": "RadiacodeDriver.kt model table (RC-101, RC-102, RC-103, RC-103G, RC-110)",
   "capabilities": [
     "Live count rate, dose rate and accumulated dose",
     "Spectra, resets, alarms, sound, vibration, display and locator controls",

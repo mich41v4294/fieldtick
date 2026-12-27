@@ -37,6 +37,7 @@ import app.fieldtick.detector.SpectrumInfo
 import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.WriteType
 import app.fieldtick.detector.framing.FramerOutput
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.Flow
@@ -116,8 +117,9 @@ class Kc761Connection(
     }
 
     private val framer = Kc761Protocol.newFramer()
-    private val replies = Channel<Kc761Protocol.Frame>(Channel.UNLIMITED)
-    private val data = Channel<Item>(Channel.UNLIMITED)
+    // Bounded: a connection nobody reads from (or a device that floods) must not grow memory without limit.
+    private val replies = Channel<Kc761Protocol.Frame>(256, BufferOverflow.DROP_OLDEST)
+    private val data = Channel<Item>(256, BufferOverflow.DROP_OLDEST)
     private val linkLock = Mutex()
     private val stamper = ReadingStamper(NOMINAL_INTERVAL_MS)
     private var nextSync = 1

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Badge on detector drivers that are still experimental, in every detector picker. -->
+    <string name="experimental_badge">Experimentálny</string>
+    <string name="experimental_badge_desc">Experimentálna podpora, zatiaľ neoverená na skutočnom zariadení</string>
+</resources>

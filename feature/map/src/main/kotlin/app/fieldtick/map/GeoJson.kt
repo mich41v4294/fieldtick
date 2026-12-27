@@ -59,6 +59,22 @@ class GeoJsonBuilder(capacity: Int = 4096) {
         return this
     }
 
+    /** Polygon with holes: [rings] are closed rings, the outer one first. */
+    fun polygonRings(rings: List<List<LatLon>>, props: Map<String, Any?> = emptyMap()): GeoJsonBuilder {
+        if (rings.isEmpty() || rings.any { it.size < 4 }) return this
+        begin("Polygon")
+        sb.append('[')
+        rings.forEachIndexed { r, ring ->
+            if (r > 0) sb.append(',')
+            sb.append('[')
+            ring.forEachIndexed { i, p -> if (i > 0) sb.append(','); coord(p.lat, p.lon) }
+            sb.append(']')
+        }
+        sb.append(']')
+        end(props)
+        return this
+    }
+
     fun rectangle(b: GeoBounds, props: Map<String, Any?> = emptyMap()): GeoJsonBuilder {
         begin("Polygon")
         sb.append("[[")

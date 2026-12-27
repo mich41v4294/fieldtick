@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Elevation sources shown in the sweep plan preview (national models are proper names and are not translated). -->
+    <string name="ft_terrain_coarse">Hrubý celosvětový terén</string>
+    <string name="ft_terrain_walks">Vaše zaznamenané trasy</string>
+</resources>

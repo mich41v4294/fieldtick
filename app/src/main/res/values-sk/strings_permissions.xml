@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jit_sheet_title">Prečo sa FieldTick pýta</string>
+    <string name="jit_sheet_intro">Android sa vás opýta hneď potom. Svoju voľbu môžete kedykoľvek zmeniť v\u00A0nastaveniach systému.</string>
+    <string name="jit_continue">Pokračovať</string>
+    <string name="jit_not_now">Teraz nie</string>
+    <string name="jit_open_settings">Otvoriť nastavenia</string>
+    <string name="jit_blocked_title">Vypnuté v\u00A0nastaveniach</string>
+    <string name="jit_blocked_intro">Android sa už znova nespýta. Na použitie to zapnite v\u00A0nastaveniach aplikácie.</string>
+    <string name="jit_bluetooth_title">Bluetooth</string>
+    <string name="jit_bluetooth_why">Aby FieldTick našiel váš detektor a\u00A0pripojil sa k\u00A0nemu. Bez toho sa k\u00A0Bluetooth detektoru nepripojí; simulátor a\u00A0ostatné typy detektorov fungujú ďalej.</string>
+    <string name="jit_bluetooth_blocked">Oprávnenie Zariadenia v\u00A0okolí je pre FieldTick vypnuté, takže nenájde Bluetooth detektor ani sa k\u00A0nemu nepripojí. Zapnite ho v\u00A0nastaveniach aplikácie.</string>
+    <string name="jit_location_title">Poloha</string>
+    <string name="jit_location_why">Aby sa stopa merania a\u00A0nálezy zobrazili na mape. Bez nej meranie pobeží, ale bez stopy a\u00A0bez polohy nálezov.</string>
+    <string name="jit_location_blocked">Poloha je pre FieldTick vypnutá, takže meranie nemá stopu ani polohy nálezov. Zapnite ju v\u00A0nastaveniach aplikácie.</string>
+    <string name="jit_notifications_title">Upozornenia</string>
+    <string name="jit_notifications_why">Aby sa na pozadí zobrazovali alarmy a prebiehajúce meranie.</string>
+    <string name="jit_notifications_blocked">Upozornenia sú pre FieldTick vypnuté, takže alarmy a\u00A0stav merania na pozadí neuvidíte. Zapnite ich v\u00A0nastaveniach aplikácie.</string>
+    <string name="jit_nearby_title">Zariadenia v\u00A0okolí</string>
+    <string name="jit_nearby_why">Aby FieldTick našiel telefóny priateľov pri skupinovej vychádzke. Bez toho sa členovia skupiny v\u00A0okolí nenájdu.</string>
+    <string name="jit_nearby_blocked">Oprávnenie Zariadenia v\u00A0okolí je pre FieldTick vypnuté, takže skupina nenájde telefóny priateľov. Zapnite ho v\u00A0nastaveniach aplikácie.</string>
+    <string name="jit_microphone_title">Mikrofón</string>
+    <string name="jit_microphone_why">Len pre detektory, ktoré cvakajú cez zvukový vstup, a\u00A0pre hlasové poznámky.</string>
+    <string name="jit_microphone_blocked">Mikrofón je pre FieldTick vypnutý, takže nefungujú zvukové detektory ani hlasové poznámky. Zapnite ho v\u00A0nastaveniach aplikácie.</string>
+    <string name="jit_camera_title">Fotoaparát</string>
+    <string name="jit_camera_why">Aby sa dali skenovať štítky vzoriek a\u00A0fotiť nálezy.</string>
+    <string name="jit_camera_blocked">Fotoaparát je pre FieldTick vypnutý, takže sa nedajú skenovať štítky ani fotiť nálezy. Zapnite ho v\u00A0nastaveniach aplikácie.</string>
+    <string name="jit_optional">Voliteľné</string>
+    <string name="jit_explainer_title">O\u00A0čo môže FieldTick požiadať a\u00A0prečo</string>
+    <string name="jit_explainer_intro">FieldTick teraz o\u00A0nič nežiada. Každé oprávnenie si vypýta až vo chvíli, keď prvýkrát použijete funkciu, ktorá ho potrebuje, a\u00A0vopred stručne vysvetlí prečo. Ak odmietnete, zvyšok aplikácie funguje ďalej.</string>
+    <string name="jit_explainer_battery_title">Batéria</string>
+    <string name="jit_explainer_battery_why">Pri dlhom meraní vám FieldTick môže navrhnúť povoliť neobmedzené používanie batérie. Sám to nikdy nemení.</string>
+    <string name="jit_explainer_continue">Pokračovať</string>
+    <string name="jit_battery_title">Beží dlhé meranie</string>
+    <string name="jit_battery_body">Android môže FieldTick pri vypnutom displeji pozastaviť. Povoľte neobmedzené používanie batérie, aby meranie neprestalo zaznamenávať.</string>
+    <string name="jit_battery_action">Nastavenia batérie</string>
+    <string name="jit_explainer_bar">Oprávnenia</string>
+</resources>

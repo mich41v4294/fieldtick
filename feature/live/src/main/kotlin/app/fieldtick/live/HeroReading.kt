@@ -294,7 +294,7 @@ internal fun HeroReading(
     }
 }
 
-private fun levelText(level: AlarmLevel): Int = when (level) {
+fun levelText(level: AlarmLevel): Int = when (level) {
     AlarmLevel.NONE -> R.string.live_level_none
     AlarmLevel.NOTICE -> R.string.live_level_notice
     AlarmLevel.WARNING -> R.string.live_level_warning
@@ -360,7 +360,7 @@ private fun HeroValueContent(state: LiveUiState, r: ReadingUiState, content: Col
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    if (cpsHero) stringResource(R.string.live_cps) else unit.label,
+                    if (cpsHero) stringResource(R.string.live_cps) else LiveFormat.doseRateUnit(r.doseRateMicroSvH, unit),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = content,
@@ -513,7 +513,7 @@ private fun NoDataContent(state: LiveUiState, content: Color, size: Dp) {
             stringResource(
                 R.string.live_last_value,
                 if (cpsHero) LiveFormat.cps(r.cps) else LiveFormat.doseRate(r.doseRateMicroSvH, state.display.doseRateUnit),
-                if (cpsHero) stringResource(R.string.live_cps) else state.display.doseRateUnit.label,
+                if (cpsHero) stringResource(R.string.live_cps) else LiveFormat.doseRateUnit(r.doseRateMicroSvH, state.display.doseRateUnit),
                 LiveFormat.age(state.nowWallMs - last),
             ),
             style = MaterialTheme.typography.labelLarge,

@@ -32,7 +32,7 @@ class AlarmMachineTest {
     private fun shows() = fx.filterIsInstance<AlarmEffect.ShowSerious>()
 
     @Test fun seriousMessageRaisesAndAckSilences() {
-        msg(DANGER, "100 µSv/h")
+        msg(DANGER, "100 μSv/h")
         assertThat(s.needsAttention).isTrue()
         assertThat(s.current!!.level).isEqualTo(DANGER)
         assertThat(buzzes()).containsExactly(DANGER)
@@ -282,9 +282,9 @@ class AlarmMachineTest {
         assertThat(s.needsAttention).isTrue()
         assertThat(buzzes()).containsExactly(DANGER)
         // The late REALERT message only updates the text.
-        advance(2_000); msg(DANGER, "Dose rate 120 µSv/h")
+        advance(2_000); msg(DANGER, "Dose rate 120 μSv/h")
         assertThat(buzzes()).isEmpty()
-        assertThat(s.current!!.text).isEqualTo("Dose rate 120 µSv/h")
+        assertThat(s.current!!.text).isEqualTo("Dose rate 120 μSv/h")
     }
 
     @Test fun realertMessageFirstThenFramesBuzzesOnce() {

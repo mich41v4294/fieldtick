@@ -22,6 +22,10 @@ import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.ScreenLockPortrait
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.ftCpsCompareNote
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppearanceMode
 import app.fieldtick.model.DisplayConfig
@@ -57,6 +62,7 @@ import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.RowIcon
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.SliderRow
+import app.fieldtick.settings.QuickTile
 import app.fieldtick.settings.components.SwitchRow
 import app.fieldtick.settings.components.TextInputDialog
 import app.fieldtick.settings.components.ValueRow
@@ -91,7 +97,7 @@ fun DisplaySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.display_hero),
                     options = HeroValue.entries, selected = d.hero, onSelect = { v -> set(d.copy(hero = v)) },
                     label = { v -> stringResource(if (v == HeroValue.DOSE_RATE) R.string.display_hero_dose else R.string.display_hero_cps) },
-                    summary = stringResource(R.string.display_hero_summary),
+                    summary = if (d.hero == HeroValue.CPS) ftCpsCompareNote() else stringResource(R.string.display_hero_summary),
                 )
             }
             row {
@@ -156,6 +162,40 @@ fun DisplaySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                         LevelLegend()
                     }
                 }) { Text(stringResource(R.string.display_levels)) }
+            }
+        }
+        group("quick", header = { stringResource(R.string.quick_header) }) {
+            row {
+                NavRow(
+                    it, stringResource(R.string.quick_widget),
+                    onClick = actions::onAddHomeWidget,
+                    summary = stringResource(R.string.quick_widget_summary),
+                    leading = { RowIcon(Icons.Outlined.Widgets) },
+                )
+            }
+            row {
+                NavRow(
+                    it, stringResource(R.string.quick_tile_survey),
+                    onClick = { actions.onAddQuickTile(QuickTile.SURVEY) },
+                    summary = stringResource(R.string.quick_tile_survey_summary),
+                    leading = { RowIcon(Icons.Outlined.PlayCircle) },
+                )
+            }
+            row {
+                NavRow(
+                    it, stringResource(R.string.quick_tile_find),
+                    onClick = { actions.onAddQuickTile(QuickTile.MARK_FIND) },
+                    summary = stringResource(R.string.quick_tile_find_summary),
+                    leading = { RowIcon(Icons.Outlined.Flag) },
+                )
+            }
+            row {
+                NavRow(
+                    it, stringResource(R.string.quick_tile_car),
+                    onClick = { actions.onAddQuickTile(QuickTile.CAR_MODE) },
+                    summary = stringResource(R.string.quick_tile_car_summary),
+                    leading = { RowIcon(Icons.Outlined.DirectionsCar) },
+                )
             }
         }
     }
@@ -256,7 +296,7 @@ fun MapSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier
 }
 
 // ---------------------------------------------------------------------------------------------
-// Sharing & privacy
+// Sharing
 // ---------------------------------------------------------------------------------------------
 
 internal val BlurChoices = SharingConfig.BLUR_CHOICES

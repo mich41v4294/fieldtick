@@ -1,13 +1,15 @@
 {
   "displayName": "Rad Pro",
   "transports": ["USB serial (USB OTG)"],
-  "status": "experimental",
+  "status": "supported",
   "readOnly": true,
+  "models": ["FNIRSI GC-01", "FNIRSI GC-03", "Bosean FS-600", "Bosean FS-1000", "Bosean FS-5000", "Bosean FS2011", "GQ GMC-800", "UNI-T UT334A"],
+  "modelsSource": "RadProDriver.kt KDoc: hardware running Rad Pro (FNIRSI GC-01/GC-03, Bosean FS-600/1000/5000, FS2011, GQ GMC-800, UNI-T UT334A)",
   "capabilities": [
     "Live count rate and interval counts",
     "Diagnostics and firmware information"
   ],
-  "limitations": "Experimental and read-only: generic USB bridges are never auto-claimed; dose rate is derived from the reported tube sensitivity and physical hardware validation is pending.",
+  "limitations": "Read-only: generic USB bridges are never auto-claimed; dose rate is derived from the reported tube sensitivity and physical hardware validation is pending.",
   "attribution": "FieldTick Kotlin code (Apache-2.0), mik3y/usb-serial-for-android (MIT), and Gissio/radpro protocol facts (MIT)",
   "documentation": "docs/drivers/USB_TRANSPORTS.md"
 }

@@ -22,6 +22,7 @@ import app.fieldtick.wear.GuardState
 import app.fieldtick.wear.LiveStore
 import app.fieldtick.wear.WatchPrefs
 import app.fieldtick.wearbridge.LiveFrame
+import com.github.takahirom.roborazzi.captureRoboImage
 import com.google.common.truth.Truth.assertThat
 import java.io.File
 import kotlin.math.sin
@@ -87,6 +88,8 @@ abstract class WatchScreenshotTest(private val sizeName: String) {
             }
             compose.waitForIdle()
         }
+        // Regression golden: recorded/verified only in CI (see CONTRIBUTING.md, "Screenshot baseline").
+        compose.onRoot().captureRoboImage("watch_${sizeName}_$name.png")
         val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
         val dir = File(System.getProperty("user.dir"), "build/watch-screenshots/$sizeName").apply { mkdirs() }
         val file = File(dir, "$name.png")
@@ -157,7 +160,7 @@ class WatchScreenshotSmallTest : WatchScreenshotTest("192dp")
 @Config(sdk = [35], qualifiers = "w225dp-h225dp-round-xhdpi")
 class WatchScreenshotLargeTest : WatchScreenshotTest("225dp")
 
-/** Slovak (longest words, e.g. "NEBEZPEČENSTVO") on the small round watch: check nothing is cut off. */
+/** Slovak (long words) on the small round watch: check nothing is cut off. */
 @Config(sdk = [35], qualifiers = "sk-w192dp-h192dp-round-xhdpi")
 class WatchScreenshotSmallSkTest : WatchScreenshotTest("192dp-sk")
 

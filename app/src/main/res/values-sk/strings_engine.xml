@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="eng_alarm_dose_rate_limit">Dávkový príkon %1$s\u00A0µSv/h (limit\u00A0%2$s)</string>
-    <string name="eng_alarm_dose_rate">Dávkový príkon %1$s\u00A0µSv/h</string>
+    <string name="eng_alarm_dose_rate_limit">Dávkový príkon %1$s (limit\u00A0%2$s)</string>
+    <string name="eng_alarm_dose_rate">Dávkový príkon %1$s</string>
     <string name="eng_alarm_relative_interesting">Zaujímavé: ×%1$s pozadia</string>
     <string name="eng_alarm_relative_hot">Horúce: ×%1$s pozadia</string>
     <string name="eng_alarm_hotspot">Anomália %1$s\u00A0σ</string>
-    <string name="eng_alarm_session_dose">Dávka za meranie %1$s\u00A0µSv</string>
+    <string name="eng_alarm_session_dose">Dávka za meranie %1$s</string>
     <string name="eng_alarm_detector_battery">Batéria detektora %1$d\u00A0%%</string>
     <string name="eng_alarm_phone_battery">Batéria telefónu %1$d\u00A0%%</string>
     <string name="eng_alarm_device_level">%1$s, úroveň %2$d</string>

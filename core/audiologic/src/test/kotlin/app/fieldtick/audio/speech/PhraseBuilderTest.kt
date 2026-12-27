@@ -138,7 +138,7 @@ class PhraseBuilderTest {
         assertThat(en.alert(AudioAlert(AlertKind.DOSE_RATE, AlarmLevel.WARNING, doseRateMicroSvH = 12.3)))
             .isEqualTo("Warning, twelve micro sieverts per hour")
         assertThat(en.alert(AudioAlert(AlertKind.DOSE_RATE, AlarmLevel.DANGER, doseRateMicroSvH = 120.0)))
-            .isEqualTo("Danger, one hundred twenty micro sieverts per hour, leave the area")
+            .isEqualTo("High alarm, one hundred twenty micro sieverts per hour, above your alarm level")
         assertThat(en.alert(AudioAlert(AlertKind.RELATIVE, AlarmLevel.NOTICE, backgroundRatio = 3.2)))
             .isEqualTo("Interesting, three point two times background")
         assertThat(cs.alert(AudioAlert(AlertKind.RELATIVE, AlarmLevel.WARNING, backgroundRatio = 11.0)))

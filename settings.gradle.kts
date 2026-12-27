@@ -11,7 +11,9 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven("https://jitpack.io") {
-            content { includeGroup("com.github.mik3y") }
+            content {
+                includeGroup("com.github.mik3y")
+            }
         }
     }
 }
@@ -19,9 +21,12 @@ dependencyResolutionManagement {
 rootProject.name = "FieldTick"
 
 include(":core:model")
+include(":core:terrain")
+include(":core:geosearch")
 include(":core:protocol")
 include(":core:detector")
 include(":core:detector-testkit")
+include(":core:capture")
 include(":core:detector-radiacode")
 include(":core:detector-scinticore")
 include(":core:detector-raysid")
@@ -58,12 +63,26 @@ include(":feature:detectorinfo")
 include(":feature:audiopulse")
 include(":feature:importer")
 include(":feature:linegeiger")
+include(":feature:group")
 include(":core:drive")
+include(":core:drive-api")
 include(":core:integration-schema")
 include(":core:integration-mqtt")
 include(":core:wearbridge")
+include(":core:brother")
+include(":core:car")
+include(":core:qr")
+include(":core:spake2")
+include(":core:group")
+include(":core:group-transport-nearby")
+include(":core:group-transport-lan")
+include(":core:adb")
+include(":core:fuzz")
 include(":tools:screenshot-kit")
 include(":tools:readme-composer")
 include(":tools:readme-detectors")
+include(":tools:capture-to-driver")
 include(":app")
 include(":wear")
+// Watch Face Format watch faces (resource-only APKs, flavours analog + digital).
+include(":wear-watchface")

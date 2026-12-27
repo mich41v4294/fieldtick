@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- QR sample labels: scanner, deep link, printing -->
+    <string name="lbl_scan_title">Scan a sample label</string>
+    <string name="lbl_scan_hint">Point the camera at the QR code on the label.</string>
+    <string name="lbl_not_a_label">That is not a FieldTick label.</string>
+    <string name="lbl_not_here_title">This find isn’t on this phone</string>
+    <string name="lbl_not_here_body">Label %1$s is not in your records. It may be a friend’s sample, or it was deleted here. If they shared a trip with you, import it first and then scan again.</string>
+    <string name="lbl_scan_again">Scan again</string>
+    <string name="lbl_close">Close</string>
+    <string name="lbl_ok">OK</string>
+    <string name="lbl_cancel">Cancel</string>
+    <string name="lbl_type_id">Type ID</string>
+    <string name="lbl_type_title">Type the label ID</string>
+    <string name="lbl_type_label">Label ID</string>
+    <string name="lbl_type_hint">It is printed next to the QR code, like FT-7K3P-Q9XM.</string>
+    <string name="lbl_type_invalid">That is not a label ID.</string>
+    <string name="lbl_type_open">Open find</string>
+    <string name="lbl_ambiguous">More than one find has this label ID. Check the finds list.</string>
+    <string name="lbl_print_job">FieldTick sample labels</string>
+    <string name="lbl_camera_off_photo">Camera access is off, so the camera app cannot be started from here. Allow it in the app settings, or choose a photo from your gallery.</string>
+    <string name="shortcut_scan_label_short">Scan label</string>
+    <string name="shortcut_scan_label_long">Scan sample label</string>
+</resources>

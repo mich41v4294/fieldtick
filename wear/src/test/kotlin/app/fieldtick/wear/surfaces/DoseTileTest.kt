@@ -102,7 +102,7 @@ class DoseTileTest {
         sizeDp: Int = 225,
     ): Pair<LayoutElementBuilders.Layout, androidx.wear.protolayout.ResourceBuilders.Resources> {
         val scope = ProtoLayoutScope()
-        val element = materialScopeWithResources(context, scope, device(sizeDp), allowDynamicTheme = false) {
+        val element = materialScopeWithResources(context, scope, device(sizeDp), allowDynamicTheme = false, defaultColorScheme = DoseTile.colorScheme()) {
             with(DoseTile) { layout(m, feedback, nonce = 42, nowWallMs = wall0) }
         }
         return LayoutElementBuilders.Layout.fromLayoutElement(element) to scope.collectResources()

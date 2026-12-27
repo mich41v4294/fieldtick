@@ -142,6 +142,31 @@ class OfflineMapManager private constructor(private val context: Context) {
         publish()
     }
 
+    /**
+     * Marks every stored resource of the region stale and downloads again (conditional requests, so unchanged tiles
+     * are re-validated, not re-fetched). The old data stays usable until it is replaced.
+     */
+    @MainThread
+    fun refresh(id: Long) {
+        val e = regions[id] ?: return
+        // Show "downloading" at once so callers waiting for COMPLETE do not see the old state.
+        e.ui = e.ui.copy(state = RegionState.DOWNLOADING, lastError = null)
+        publish()
+        e.region.invalidate(object : OfflineRegion.OfflineRegionInvalidateCallback {
+            override fun onInvalidate() {
+                if (regions[id] !== e) return
+                updateMeta(e) { it.copy(wantActive = true, limitReached = false) }
+                e.region.setDownloadState(OfflineRegion.STATE_ACTIVE)
+            }
+
+            override fun onError(error: String) {
+                // Nothing was invalidated: the stored copy is still complete.
+                e.ui = e.ui.copy(state = RegionState.COMPLETE)
+                publish(message = context.getString(R.string.offline_msg_start_failed, error))
+            }
+        })
+    }
+
     @MainThread
     fun delete(id: Long) {
         val e = regions[id] ?: return

@@ -22,7 +22,8 @@ import kotlin.random.Random
  *
  * Deviations (deliberate, documented): responses carry *correct* additive checksums unless a fault
  * knob says otherwise — real firmware v0.1 checksums are garbage, and [buggyChecksums] /
- * [corruptNextChecksum] / [corruptNextRhbChecksum] reproduce that for driver-tolerance tests.
+ * [buggyRhbChecksums] / [corruptNextChecksum] / [corruptNextRhbChecksum] reproduce that for
+ * driver-tolerance tests.
  * `$SBR` is answered with a complete frame (the real firmware omits its checksum/terminator bytes).
  */
 class FakeScintiCoreDpu(
@@ -35,7 +36,13 @@ class FakeScintiCoreDpu(
     /** 0 Undefined, 1 Custom, 2 AFBR+LYSO, 3 AFBR+CsI, 4 MicroFC+CsI. */
     var detectorType = 2
     var energyOffset = 0
-    var energyMultMilli = 1000L // keV/channel × 1000
+    /** `energy_mult` as the DPU holds it: a float32 (`$SEM` stores `u32 / 1000.f`). */
+    var energyMult = 1.0f
+
+    /** `$REM` view of [energyMult]: `(uint32_t)(mult * 1000.f)` — truncating, like `serial_comm.c`. */
+    var energyMultMilli: Long
+        get() = (energyMult * 1000f).toLong()
+        set(v) { energyMult = v.toFloat() / 1000f }
     var divider = 10
     var buzzerEnabled = false
     var vibratorEnabled = false
@@ -45,10 +52,10 @@ class FakeScintiCoreDpu(
     var interruptLevel = 1234
     var lastBaudIndex = 2
 
-    /** 4096-channel histogram with a Cs-137-shaped peak at channel 662. */
+    /** 4096-channel histogram with a Cs-137-shaped peak at channel 661 (661.7 keV, lower-edge convention). */
     val histogram = LongArray(ScintiCoreProtocol.CHANNELS).also { h ->
-        for (i in 100 until 1500) if (i != 662) h[i] = random.nextInt(0, 40).toLong()
-        h[662] = 50_000
+        for (i in 100 until 1500) if (i != 661) h[i] = random.nextInt(0, 40).toLong()
+        h[661] = 50_000
     }
 
     // ---- observability & fault injection --------------------------------------------------------------------------------
@@ -65,14 +72,26 @@ class FakeScintiCoreDpu(
     /** The next `$RHB` response carries a wrong checksum (one-shot). */
     var corruptNextRhbChecksum = false
 
+    /** Firmware-v0.1-style broken TX checksums on every `$RHB` response. */
+    var buggyRhbChecksums = false
+
     /** The next response is delivered truncated to half its bytes (one-shot). */
     var truncateNextResponse = false
 
     /** The next command is answered with `$ERR` (one-shot). */
     var errNext = false
 
+    /** Every listed command header is answered with `$ERR` (handshake-degradation tests). */
+    val errCommands = mutableSetOf<String>()
+
     /** Answer nothing at all (handshake-timeout tests). */
     var silent = false
+
+    /**
+     * `$RDS` answers NaN. The firmware only does that when the dose coefficient in the SiPM carrier EEPROM
+     * is blank/corrupt (dose = keV/s x coefficient, `detector.c:184`); the driver must skip the dose, not stall.
+     */
+    var nanDose = false
 
     /** The cps of the most recent `$RCS` answer; `$RDS` reports the dose of the same 1-second window. */
     var lastCpsReported: Int? = null
@@ -115,6 +134,10 @@ class FakeScintiCoreDpu(
             send(err16())
             return
         }
+        if (cmd in errCommands) {
+            send(err16())
+            return
+        }
         val p = frame.copyOfRange(4, 14)
         when (cmd) {
             ScintiCoreProtocol.CMD_RUS -> send(resp16(cmd))
@@ -132,7 +155,7 @@ class FakeScintiCoreDpu(
             ScintiCoreProtocol.CMD_RIL -> send(resp16(cmd, u16(interruptLevel.toLong())))
             ScintiCoreProtocol.CMD_RDE -> send(resp16(cmd, u32((cps * 530).toLong())))
             ScintiCoreProtocol.CMD_RDG -> send(resp16(cmd, f32((lastCpsReported ?: poisson(cps)) / ScintiCoreCommon.CPS_PER_MICRO_SV_H * 0.001)))
-            ScintiCoreProtocol.CMD_RDS -> send(resp16(cmd, f32((lastCpsReported ?: poisson(cps)) / ScintiCoreCommon.CPS_PER_MICRO_SV_H)))
+            ScintiCoreProtocol.CMD_RDS -> send(resp16(cmd, f32(if (nanDose) Double.NaN else (lastCpsReported ?: poisson(cps)) / ScintiCoreCommon.CPS_PER_MICRO_SV_H)))
             ScintiCoreProtocol.CMD_RST -> send(resp16(cmd, byteArrayOf(detectorType.toByte())))
             ScintiCoreProtocol.CMD_RHG -> {
                 val ch = ((p[0].toInt() and 0xFF) or ((p[1].toInt() and 0xFF) shl 8)).coerceIn(0, 4095)
@@ -154,7 +177,7 @@ class FakeScintiCoreDpu(
             }
             ScintiCoreProtocol.CMD_REM -> send(resp16(cmd, u32(energyMultMilli)))
             ScintiCoreProtocol.CMD_SEM -> {
-                energyMultMilli = u32(p, 0)
+                energyMultMilli = u32(p, 0) // float32 arithmetic: some values read back one LSB low (e.g. 251 -> 250)
                 send(resp16(cmd, byteArrayOf(1)))
             }
             ScintiCoreProtocol.CMD_RID -> send(resp16(cmd, u16(divider.toLong())))
@@ -228,6 +251,7 @@ class FakeScintiCoreDpu(
             f[7 + i * 4] = (v ushr 24).toByte()
         }
         var chk = Checksums.sum8(f, 0, 516)
+        if (buggyRhbChecksums) chk += 0x5D // stale-bytes stand-in for the uninitialized accumulator
         if (corruptNextRhbChecksum) {
             corruptNextRhbChecksum = false
             chk += 0x1B

@@ -13,6 +13,7 @@ import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.live.ChartRange
 import app.fieldtick.live.LiveActions
+import app.fieldtick.live.StatusChipKind
 import app.fieldtick.live.LiveUiState
 import app.fieldtick.live.systemReducedMotion
 import app.fieldtick.model.AppSettings
@@ -168,8 +169,14 @@ class LiveViewModel(
         onNavigateToDetector: (GeoFix?) -> Unit,
         onFixAlarmNotifications: () -> Unit = {},
         onOpenRockWizard: () -> Unit = {},
+        onScanLabel: () -> Unit = {},
+        onOpenCarMode: () -> Unit = {},
+        onOpenStatusChip: (StatusChipKind) -> Unit = {},
     ): LiveActions = LiveActions(
+        onOpenStatusChip = onOpenStatusChip,
         onStartStandardRockMeasurement = onOpenRockWizard,
+        onScanLabel = onScanLabel,
+        onOpenCarMode = onOpenCarMode,
         onToggleHero = {
             viewModelScope.launch {
                 runCatching { updateSettings { s ->
@@ -288,7 +295,8 @@ internal class GraphLiveRecords(private val app: FieldTickApp) : LiveRecords {
             // Its note is in the locale of the moment it was saved, so accept the English and the current one.
             val engineNotes = setOf(EnglishEngineTexts.ROCK_FIND_NOTE, app.graph.engineTexts.rockFindNote())
             if (f != null && f.wallMs >= startedAtWallMs && f.photoPaths.isEmpty() && f.name.isBlank() && f.note in engineNotes) {
-                data.finds.delete(findId)
+                // The find may already have been sent to a group outing: withdraw it there too.
+                if (data.finds.delete(findId)) app.graph.groupFindSync.deleted(f.uuid)
             }
         }
     }

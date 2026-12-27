@@ -1,0 +1,321 @@
+package app.fieldtick.widget
+
+import android.content.Context
+import android.text.format.DateFormat
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.GlanceTheme
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.action.Action
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.components.CircleIconButton
+import androidx.glance.appwidget.components.FilledButton
+import androidx.glance.ButtonDefaults
+import androidx.glance.appwidget.components.Scaffold
+import androidx.glance.appwidget.provideContent
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Column
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import androidx.glance.color.ColorProvider
+import app.fieldtick.R
+import app.fieldtick.app
+import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.Trend
+import java.util.Date
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+
+/**
+ * The FieldTick home-screen widget (Jetpack Glance, Material 3 with the wallpaper's dynamic colours).
+ *
+ * Sizes: 2x1 shows the hero value and the level shape; 2x2 and 3x2 add the status line (connection, elapsed time),
+ * the trend arrow and the buttons (start/stop survey, mark find). The level is never colour alone: each level has
+ * its own shape and a text label, like everywhere else in the app.
+ *
+ * It only draws the picture the survey service wrote ([WidgetStore]); see [WidgetPushPolicy] for when that happens.
+ */
+class FieldTickWidget : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Responsive(setOf(SMALL, MEDIUM, WIDE, EXTRA_WIDE))
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val store = WidgetStore(context)
+        val startNeedsApp = !SurveyShortcuts.canStartWithoutApp(context)
+        provideContent {
+            // Follow the store while this Glance session lives: a snapshot read once would keep showing "Survey 27 min"
+            // and a live "Stop survey" button after the survey stopped (seen on the emulator launcher).
+            val snapshot by remember(store) {
+                callbackFlow {
+                    trySend(store.read())
+                    val handle = store.observe { trySend(store.read()) }
+                    awaitClose { handle.close() }
+                }
+            }.collectAsState(store.read())
+            GlanceTheme { WidgetContent(snapshot, System.currentTimeMillis(), startNeedsApp) }
+        }
+    }
+
+    /** The picker preview on Android 15+: a believable running survey, drawn by the real layout. */
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        val now = System.currentTimeMillis()
+        val sample = WidgetSnapshot(
+            updatedAtWallMs = now,
+            connection = WidgetConnection.LIVE,
+            surveyRunning = true,
+            surveyStartedWallMs = now - 12 * 60_000L,
+            value = "0.12",
+            unit = "μSv/h",
+            level = AlarmLevel.NONE,
+            trend = Trend.STEADY,
+        )
+        provideContent { GlanceTheme { WidgetContent(sample, now, startNeedsApp = false) } }
+    }
+
+    companion object {
+        /** 2x1 */
+        val SMALL = DpSize(110.dp, 40.dp)
+        /** 2x2 */
+        val MEDIUM = DpSize(110.dp, 110.dp)
+        /** 3x2 */
+        val WIDE = DpSize(180.dp, 110.dp)
+        /** 4x2 and wider: the only size with room for labelled buttons ("Stop survey" needs about 140 dp each). */
+        val EXTRA_WIDE = DpSize(360.dp, 110.dp)
+    }
+}
+
+class FieldTickWidgetReceiver : androidx.glance.appwidget.GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = FieldTickWidget()
+}
+
+private val ButtonSize = 48.dp
+private val CircleButtonSize = 44.dp
+
+@Composable
+internal fun WidgetContent(snapshot: WidgetSnapshot, nowWallMs: Long, startNeedsApp: Boolean) {
+    val context = LocalContext.current
+    val size = LocalSize.current
+    val p = WidgetPresentation.of(snapshot, nowWallMs)
+    val t = WidgetTexts.of(context, p)
+    val openApp = actionStartActivity(SurveyShortcuts.openAppIntent(context))
+    val compact = size.height < 90.dp
+
+    Scaffold(
+        backgroundColor = GlanceTheme.colors.widgetBackground,
+        horizontalPadding = 8.dp,
+        modifier = GlanceModifier.fillMaxSize().semantics { contentDescription = t.summary }.clickable(openApp),
+    ) {
+        if (compact) CompactBody(p, t) else FullBody(p, t, wide = size.width >= FieldTickWidget.EXTRA_WIDE.width, short = size.height < 130.dp, startNeedsApp = startNeedsApp)
+    }
+}
+
+@Composable
+private fun CompactBody(p: WidgetPresentation, t: WidgetTexts) {
+    val narrow = LocalSize.current.width < 150.dp
+    Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        if (p.freshness != WidgetFreshness.IDLE) {
+            LevelShape(p, 20.dp)
+            Spacer(GlanceModifier.width(6.dp))
+        }
+        if (p.value != null) {
+            // Two cells (about 94 dp inside) have no room for the unit beside the value: it is in the spoken summary.
+            ValueText(p, if (narrow) 22.sp else 26.sp)
+            if (!narrow) {
+                Spacer(GlanceModifier.width(4.dp))
+                Text(p.unit.orEmpty(), style = secondary(12.sp), maxLines = 1)
+            }
+        } else {
+            Text(t.status, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = if (narrow) 13.sp else 16.sp, fontWeight = FontWeight.Medium), maxLines = 2)
+        }
+    }
+}
+
+@Composable
+private fun FullBody(p: WidgetPresentation, t: WidgetTexts, wide: Boolean, short: Boolean, startNeedsApp: Boolean) {
+    // At 110 dp high (2x2, 3x2) the 48 dp buttons leave about 50 dp for the rest: the level and the status share one
+    // line and the value gets what remains, so the hero number is never squeezed out.
+    Column(GlanceModifier.fillMaxSize().padding(vertical = if (short) 2.dp else 8.dp)) {
+        // No survey, no level: a green "Normal" beside "Not connected" would say the opposite of the status.
+        if (p.freshness != WidgetFreshness.IDLE) Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            LevelShape(p, 16.dp)
+            Spacer(GlanceModifier.width(6.dp))
+            Text(t.level, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+            if (short && p.value != null && wide) {
+                Spacer(GlanceModifier.width(8.dp))
+                Text(t.status, style = secondary(12.sp), maxLines = 1)
+            }
+        }
+        Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+            if (p.value != null) {
+                ValueText(p, if (short) 28.sp else 34.sp)
+                Spacer(GlanceModifier.width(4.dp))
+                Text(p.unit.orEmpty(), style = secondary(if (short) 12.sp else 13.sp), maxLines = 1)
+                p.trend?.takeIf { it != Trend.STEADY }?.let { trend ->
+                    Spacer(GlanceModifier.width(4.dp))
+                    Image(
+                        provider = ImageProvider(if (trend == Trend.RISING) R.drawable.ic_widget_trend_up else R.drawable.ic_widget_trend_down),
+                        contentDescription = LocalContext.current.getString(if (trend == Trend.RISING) R.string.widget_trend_rising else R.string.widget_trend_falling),
+                        colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurface),
+                        modifier = GlanceModifier.size(20.dp),
+                    )
+                }
+            } else {
+                Text(t.status, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = if (short) 16.sp else 18.sp, fontWeight = FontWeight.Medium), maxLines = 2)
+            }
+        }
+        if (p.value != null && !short) Text(t.status, style = secondary(12.sp), maxLines = 1)
+        Spacer(GlanceModifier.height(if (short) 2.dp else 6.dp))
+        Buttons(p, wide, startNeedsApp)
+    }
+}
+
+@Composable
+private fun Buttons(p: WidgetPresentation, wide: Boolean, startNeedsApp: Boolean) {
+    val context = LocalContext.current
+    val running = p.freshness != WidgetFreshness.IDLE
+    val toggleText = context.getString(if (running) R.string.widget_stop_survey else R.string.widget_start_survey)
+    val toggleAction: Action = when {
+        running -> actionRunCallback<StopSurveyAction>()
+        startNeedsApp -> actionStartActivity(SurveyShortcuts.openAppIntent(context))
+        else -> actionRunCallback<StartSurveyAction>()
+    }
+    val toggleIcon = ImageProvider(if (running) R.drawable.ic_widget_stop else R.drawable.ic_widget_play)
+    val findText = context.getString(R.string.widget_mark_find)
+    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (wide) {
+            FilledButton(
+                text = toggleText, onClick = toggleAction, icon = toggleIcon,
+                modifier = GlanceModifier.defaultWeight().height(ButtonSize), maxLines = 1,
+            )
+            Spacer(GlanceModifier.width(8.dp))
+            FilledButton(
+                text = findText, onClick = actionRunCallback<MarkFindAction>(), icon = ImageProvider(R.drawable.ic_widget_flag),
+                enabled = p.canMarkFind, modifier = GlanceModifier.defaultWeight().height(ButtonSize), maxLines = 1,
+                colors = ButtonDefaults.buttonColors(
+                    backgroundColor = GlanceTheme.colors.secondaryContainer, contentColor = GlanceTheme.colors.onSecondaryContainer,
+                ),
+            )
+        } else {
+            // 2 x 44 dp + 6 dp fit the 94 dp inside a 2-cell widget (two 48 dp circles pushed the flag out of the frame).
+            CircleIconButton(
+                imageProvider = toggleIcon, contentDescription = toggleText, onClick = toggleAction,
+                modifier = GlanceModifier.size(CircleButtonSize),
+            )
+            Spacer(GlanceModifier.width(6.dp))
+            CircleIconButton(
+                imageProvider = ImageProvider(R.drawable.ic_widget_flag), contentDescription = findText,
+                onClick = actionRunCallback<MarkFindAction>(), enabled = p.canMarkFind,
+                modifier = GlanceModifier.size(CircleButtonSize),
+                backgroundColor = GlanceTheme.colors.secondaryContainer, contentColor = GlanceTheme.colors.onSecondaryContainer,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ValueText(p: WidgetPresentation, size: androidx.compose.ui.unit.TextUnit) {
+    // A value that is not live keeps its digits but loses emphasis: it is the last reading, not the current one.
+    val color = if (p.freshness == WidgetFreshness.CURRENT && p.connection == WidgetConnection.LIVE) GlanceTheme.colors.onSurface
+    else GlanceTheme.colors.onSurfaceVariant
+    Text(p.value.orEmpty(), style = TextStyle(color = color, fontSize = size, fontWeight = FontWeight.Bold), maxLines = 1)
+}
+
+@Composable
+private fun LevelShape(p: WidgetPresentation, size: androidx.compose.ui.unit.Dp) {
+    val level = p.level
+    Image(
+        provider = ImageProvider(levelDrawable(level)),
+        contentDescription = null,
+        colorFilter = ColorFilter.tint(levelColor(level)),
+        modifier = GlanceModifier.size(size),
+    )
+}
+
+@Composable
+private fun secondary(size: androidx.compose.ui.unit.TextUnit) =
+    TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = size)
+
+/** Level colours for the light and dark widget surface (the dark ones are lighter so that they keep their contrast). */
+internal fun levelColor(level: AlarmLevel): ColorProvider = ColorProvider(
+    day = LevelColors.of(level),
+    night = when (level) {
+        AlarmLevel.NONE -> Color(0xFF66BB9A)
+        AlarmLevel.NOTICE -> Color(0xFFFFB74D)
+        AlarmLevel.WARNING -> Color(0xFFFF8A65)
+        AlarmLevel.DANGER -> Color(0xFFEF5350)
+        AlarmLevel.CONNECTION_LOST -> Color(0xFFCE93D8)
+    },
+)
+
+internal fun levelDrawable(level: AlarmLevel): Int = when (level) {
+    AlarmLevel.NONE -> R.drawable.ic_widget_level_none
+    AlarmLevel.NOTICE -> R.drawable.ic_widget_level_notice
+    AlarmLevel.WARNING -> R.drawable.ic_widget_level_warning
+    AlarmLevel.DANGER -> R.drawable.ic_widget_level_danger
+    AlarmLevel.CONNECTION_LOST -> R.drawable.ic_widget_level_lost
+}
+
+/** The words of the widget for one [WidgetPresentation]; [summary] is the single description a screen reader speaks. */
+internal data class WidgetTexts(val level: String, val status: String, val summary: String) {
+    companion object {
+        fun of(context: Context, p: WidgetPresentation): WidgetTexts {
+            val level = context.getString(
+                when (p.level) {
+                    AlarmLevel.NONE -> R.string.widget_level_none
+                    AlarmLevel.NOTICE -> R.string.widget_level_notice
+                    AlarmLevel.WARNING -> R.string.widget_level_warning
+                    AlarmLevel.DANGER -> R.string.widget_level_danger
+                    AlarmLevel.CONNECTION_LOST -> R.string.widget_level_lost
+                },
+            )
+            val lastAt = p.lastAtWallMs?.let { DateFormat.getTimeFormat(context).format(Date(it)) }
+            val status = when {
+                p.freshness == WidgetFreshness.IDLE -> context.getString(R.string.widget_not_connected)
+                p.connection == WidgetConnection.CONNECTING -> context.getString(R.string.widget_connecting)
+                p.connection == WidgetConnection.LOST -> lastAt?.let { context.getString(R.string.widget_last_reading, it) }
+                    ?: context.getString(R.string.widget_connection_lost)
+                p.connection == WidgetConnection.NO_DATA -> lastAt?.let { context.getString(R.string.widget_last_reading, it) }
+                    ?: context.getString(R.string.widget_no_data)
+                else -> elapsed(context, p.elapsedMinutes)
+            }
+            val value = if (p.value != null) "${p.value} ${p.unit.orEmpty()}".trim() else status
+            // Nothing is running: "Not connected, Normal, Not connected" would read a level and the status twice.
+            val summary = if (p.freshness == WidgetFreshness.IDLE) status else context.getString(R.string.widget_summary, value, level, status)
+            return WidgetTexts(level, status, summary)
+        }
+
+        private fun elapsed(context: Context, minutes: Long?): String = when {
+            minutes == null -> context.getString(R.string.widget_survey_running)
+            minutes < 60 -> context.getString(R.string.widget_survey_elapsed_min, minutes.toInt())
+            else -> context.getString(R.string.widget_survey_elapsed_hours, (minutes / 60).toInt(), (minutes % 60).toInt())
+        }
+    }
+}

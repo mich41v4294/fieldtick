@@ -83,15 +83,6 @@ internal object Fmt {
     fun date(wallMs: Long, pattern: String, locale: Locale, zone: TimeZone = TimeZone.getDefault()): String =
         SimpleDateFormat(pattern, locale).apply { timeZone = zone }.format(Date(wallMs))
 
-    fun hintTitle(h: SourceHint): String = when (h) {
-        SourceHint.NONE -> "No clear source"
-        SourceHint.POTASSIUM -> "Potassium-rich"
-        SourceHint.URANIUM -> "Uranium series"
-        SourceHint.THORIUM -> "Thorium series"
-        SourceHint.URANIUM_THORIUM -> "Uranium + thorium"
-        SourceHint.CESIUM_137 -> "Caesium-137"
-    }
-
     fun hintShort(h: SourceHint): String = when (h) {
         SourceHint.NONE -> "—"
         SourceHint.POTASSIUM -> "K"
@@ -99,13 +90,6 @@ internal object Fmt {
         SourceHint.THORIUM -> "Th"
         SourceHint.URANIUM_THORIUM -> "U+Th"
         SourceHint.CESIUM_137 -> "Cs"
-    }
-
-    fun confidence(c: HintConfidence): String = when (c) {
-        HintConfidence.INSUFFICIENT -> "Not enough data"
-        HintConfidence.LOW -> "Low confidence"
-        HintConfidence.MEDIUM -> "Medium confidence"
-        HintConfidence.HIGH -> "High confidence"
     }
 }
 

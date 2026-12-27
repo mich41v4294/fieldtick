@@ -58,6 +58,9 @@ class PlotModel(
     val calibration: EnergyCalibration,
     val liveTimeS: Double,
 ) {
+    /** The x axis is channel numbers, not keV (the "energy = channel" marker calibration): no keV labels, markers or peaks. */
+    val uncalibrated: Boolean get() = calibration.isChannelScale
+
     companion object {
         /** Lowest energy shown: the RC-110's threshold region below ~20 keV is noise. */
         const val MIN_ENERGY_KEV = 20.0
@@ -95,7 +98,8 @@ class PlotModel(
                 toLine(background, current, unit, live, true, resolution, logFloor)
             } else null
             val cmpLine = if (cmp != null && cmp.liveTimeS > 0) toLine(cmp, current, unit, live, smooth, resolution, logFloor) else null
-            val lo = max(MIN_ENERGY_KEV, current.minEnergyKeV)
+            // A channel axis starts at channel 0; the 20 keV noise floor only makes sense for real energies.
+            val lo = if (current.isUncalibrated) current.minEnergyKeV else max(MIN_ENERGY_KEV, current.minEnergyKeV)
             val hi = current.maxEnergyKeV
             return PlotModel(
                 main = mainLine,

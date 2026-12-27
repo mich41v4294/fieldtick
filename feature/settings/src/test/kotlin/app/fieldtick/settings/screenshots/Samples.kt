@@ -160,7 +160,7 @@ object Samples {
         tts = tts,
         watch = watch,
         backup = backup,
-        detectorSummary = DetectorSummary("RC-110", "RC-110-000001", LinkState.CONNECTED, 82),
+        detectorSummary = DetectorSummary("RC-110", "RC-110-000042", LinkState.CONNECTED, 82),
         setupIssues = 2,
         offlineMaps = OfflineMapsSummary(regions = 3, totalBytes = 412_000_000),
         appVersion = "0.3.0",
@@ -170,12 +170,12 @@ object Samples {
         link = LinkState.CONNECTED,
         identity = DetectorIdentityUi(
             model = "RC-110",
-            serial = "RC-110-000001",
+            serial = "RC-110-000042",
             firmware = "4.15",
             firmwareBuild = "Nov 18 2025",
             bootloader = "4.1",
             configSource = "device",
-            address = "00:11:22:33:44:55",
+            address = "02:00:5E:10:00:01",
         ),
         batteryPct = 82,
         charging = false,
@@ -222,7 +222,7 @@ object Samples {
     )
 
     val restorePreview = DeviceRestorePreviewUi(
-        source = "RC-110-000001",
+        source = "RC-110-000042",
         takenAtWallMs = 1_797_000_000_000L,
         rows = listOf(
             RestoreRowUi("alarm.dose_rate.1", "1", "0.4", RestoreRowAction.WRITE),
@@ -258,7 +258,7 @@ object Samples {
         scan = ScanUiState(
             scanning = true,
             devices = listOf(
-                FoundDetector("00:11:22:33:44:55", "RC-110-000001", -58),
+                FoundDetector("02:00:5E:10:00:01", "RC-110-000042", -58),
                 FoundDetector("52:43:01:B2:11:3C", "RC-103-012345", -81),
             ),
             connectingAddress = null,
@@ -267,7 +267,7 @@ object Samples {
 
     val diagnostics = DiagnosticsUiState(
         log = listOf(
-            LogLine(NOW - 65_000, LogLevel.INFO, "scan", "found RC-110-000001 rssi=-61"),
+            LogLine(NOW - 65_000, LogLevel.INFO, "scan", "found RC-110-000042 rssi=-61"),
             LogLine(NOW - 63_000, LogLevel.DEBUG, "gatt", "connect TRANSPORT_LE autoConnect=false"),
             LogLine(NOW - 62_400, LogLevel.DEBUG, "gatt", "services discovered, mtu=247"),
             LogLine(NOW - 62_000, LogLevel.INFO, "session", "handshake ok fw 4.15 config=device"),

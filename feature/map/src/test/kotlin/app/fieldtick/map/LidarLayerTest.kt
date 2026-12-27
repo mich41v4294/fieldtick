@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.map.pack.offlineCachingAllowed
 import com.google.common.truth.Truth.assertThat
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -15,7 +16,7 @@ class LidarLayerTest {
         val czech = GeoBounds(50.0, 12.5, 50.01, 12.52)
         val slovak = GeoBounds(48.70, 21.20, 48.75, 21.30)
         val austrian = GeoBounds(47.8, 14.0, 47.81, 14.02)
-        val outside = GeoBounds(40.0, 0.0, 40.1, 0.1)
+        val outside = GeoBounds(0.0, 100.0, 0.1, 100.1)
 
         // National DE/PL boxes intentionally overlap neighbouring countries; selection is by
         // advertised bounds, not by a claim that only one source can serve a border tile.
@@ -48,12 +49,13 @@ class LidarLayerTest {
     }
 
     @Test
-    fun `Slovak LIDAR uses the verified direct XYZ hillshade source`() {
+    fun `Slovak LIDAR primary is the national WMS and Freemap the verified XYZ fallback`() {
         // This tile contains eastern Slovakia at z10. The equivalent TMS-flipped y is 671 and is 404;
         // the provider's XYZ y=352 returns a real JPEG, so do not flip the MapLibre y coordinate.
-        val url = LidarProvider.SK.tileUrl(10, 572, 352)
-        assertThat(url).isEqualTo("https://dmr5-shading.tiles.freemap.sk/10/572/352.jpg")
-        assertThat(LidarProvider.SK.tileProvider).isEqualTo(TileProvider.FREEMAP_SK)
+        assertThat(LidarProvider.SK.tileUrl(10, 572, 352)).startsWith("https://zbgisws.skgeodesy.sk/zbgis_dmr_wms/service.svc/get?")
+        assertThat(LidarProvider.SK.fallbackTileUrl(10, 572, 352)).isEqualTo("https://dmr5-shading.tiles.freemap.sk/10/572/352.jpg")
+        assertThat(LidarProvider.SK.tileProvider).isEqualTo(TileProvider.GKU_DMR_SK)
+        assertThat(LidarProvider.SK.fallback!!.tileProvider).isEqualTo(TileProvider.FREEMAP_SK)
     }
 
     @Test
@@ -130,6 +132,102 @@ class LidarLayerTest {
     }
 
     @Test
+    fun `border mask prunes tiles outside the country but inside the box`() {
+        // München z10: inside Austria's rectangular box, ~60 km north of the real border.
+        val mx = GeoMath.lonToTileX(11.575, 10).toInt()
+        val my = GeoMath.latToTileY(48.137, 10).toInt()
+        assertThat(mx to my).isEqualTo(544 to 355)
+        assertThat(GeoMath.tileBounds(10, mx, my).intersects(LidarProvider.AT.coverage)).isTrue()
+        assertThat(MapProxy.route("/lidar/at/$mx/$my.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
+        // North of Slovenia inside its box (the 46.80–47.04°N band) and south-west of Hungary.
+        assertThat(MapProxy.route("/lidar/si/10/553/360.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
+        assertThat(MapProxy.route("/lidar/si/10/550/360.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
+        assertThat(MapProxy.route("/lidar/hu/8/139/91.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
+
+        // Tiles that genuinely contain the country are still served: Ljubljana, Innsbruck, and
+        // the Villach-area z8 tile whose southern half is Slovenian territory.
+        assertThat(MapProxy.route("/lidar/si/10/553/364.png"))
+            .isEqualTo(MapProxy.Route.LidarTile(LidarProvider.SI, 10, 553, 364))
+        assertThat(MapProxy.route("/lidar/at/10/544/359.png"))
+            .isEqualTo(MapProxy.Route.LidarTile(LidarProvider.AT, 10, 544, 359))
+        assertThat(MapProxy.route("/lidar/si/8/138/90.png"))
+            .isEqualTo(MapProxy.Route.LidarTile(LidarProvider.SI, 8, 138, 90))
+    }
+
+    @Test
+    fun `western European sources use their verified endpoints and CRS`() {
+        // swisstopo WMTS REST: {z}/{x}/{y} order, time dimension "current", Web Mercator.
+        assertThat(LidarProvider.CH.tileUrl(14, 8530, 5766)).isEqualTo(
+            "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissalti3d-reliefschattierung/default/current/3857/14/8530/5766.png",
+        )
+        // IGN Géoplateforme WMTS KVP: TILEROW is MapLibre's y, TILECOL its x (z19 is 404, so cap is 18).
+        assertThat(LidarProvider.FR.tileUrl(14, 8510, 5661)).isEqualTo(
+            "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0" +
+                "&LAYER=IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW&STYLE=normal" +
+                "&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX=14&TILEROW=5661&TILECOL=8510",
+        )
+        assertThat(LidarProvider.FR.maxZoom).isEqualTo(18)
+        assertThat(LidarProvider.ES.tileUrl(15, 15787, 12674)).contains("layer=EL.GridCoverageDSM")
+        assertThat(LidarProvider.ES.tileUrl(15, 15787, 12674)).contains("TileMatrix=15&TileRow=12674&TileCol=15787")
+        assertThat(LidarProvider.ES.maxZoom).isEqualTo(17)
+        assertThat(LidarProvider.BE_FL.wmsUrl(14, 8392, 5484)).contains("LAYERS=DHMV_II_HILL_25cm")
+        assertThat(LidarProvider.BE_FL.wmsUrl(14, 8392, 5484)).contains("CRS=EPSG:3857")
+        assertThat(LidarProvider.BE_WA.wmsUrl(14, 8413, 5523)).contains("LAYERS=0&")
+        // The AHN ImageServer takes the tile's Web Mercator extent in "{bbox}" and the static hillshade rule.
+        val nl = LidarProvider.NL.tileUrl(14, 8415, 5384)
+        assertThat(nl).contains("AHN4_DTM_50cm/ImageServer/exportImage?bbox=545454.634,6865879.629,547900.619,6868325.614")
+        assertThat(nl).contains("renderingRule=%7B%22rasterFunction%22%3A%22AHN%20-%20Hillshade%20(statisch)%22%7D")
+        assertThat(nl).doesNotContain("{")
+        // The EA layer advertises only EPSG:27700 and CRS:84, so it must use lon/lat bbox order.
+        val bz = LidarProvider.IT_BZ.wmsUrl(14, 8700, 5800)
+        assertThat(bz).startsWith("https://geoservices.buergernetz.bz.it/mapproxy/wms")
+        assertThat(bz).contains("LAYERS=p_bz-Elevation")
+        assertThat(bz).contains("CRS=EPSG:3857")
+        val gb = LidarProvider.GB.wmsUrl(14, 8110, 5310)
+        assertThat(gb).contains("LAYERS=Lidar_Composite_Hillshade_DTM_1m")
+        assertThat(gb).contains("CRS=CRS:84")
+        assertThat(gb).contains("BBOX=-1.801758,53.343993,-1.779785,53.357109")
+        for (provider in listOf(
+            LidarProvider.CH, LidarProvider.FR, LidarProvider.ES,
+            LidarProvider.BE_FL, LidarProvider.BE_WA, LidarProvider.GB, LidarProvider.NL,
+            LidarProvider.IT_BZ,
+        )) {
+            assertThat(provider.tileSourceSpec().offlineAllowed).isTrue()
+            assertThat(provider.attribution.text).isNotEmpty()
+            assertThat(provider.attribution.url).startsWith("https://")
+        }
+    }
+
+    @Test
+    fun `western European providers are selected by their boxes and routed`() {
+        val bern = GeoBounds(46.94, 7.43, 46.96, 7.46)
+        // The DE and FR boxes also span Bern; selection is by advertised box only.
+        assertThat(LidarSources.forBounds(bern)).containsExactly(LidarProvider.DE, LidarProvider.FR, LidarProvider.CH)
+        val strasbourg = GeoBounds(48.57, 7.74, 48.60, 7.77)
+        assertThat(LidarSources.forBounds(strasbourg)).containsExactly(LidarProvider.DE, LidarProvider.FR)
+        val sheffield = GeoBounds(53.34, -1.80, 53.36, -1.78)
+        assertThat(LidarSources.forBounds(sheffield)).containsExactly(LidarProvider.GB)
+        val ghent = GeoBounds(51.04, 3.71, 51.06, 3.73)
+        assertThat(LidarSources.forBounds(ghent)).containsExactly(LidarProvider.DE, LidarProvider.NL, LidarProvider.BE_FL, LidarProvider.FR)
+        val bolzano = GeoBounds(46.49, 11.34, 46.51, 11.36)
+        assertThat(LidarSources.forBounds(bolzano)).containsExactly(LidarProvider.DE, LidarProvider.AT, LidarProvider.IT_BZ)
+        val madrid = GeoBounds(40.41, -3.71, 40.43, -3.69)
+        assertThat(LidarSources.forBounds(madrid)).containsExactly(LidarProvider.ES)
+        // Providers without a polygon mask must never be silently dropped by it.
+        assertThat(LidarProvider.CH.insideBorders(bern)).isTrue()
+        val z = 12
+        val x = GeoMath.lonToTileX(7.44, z).toInt()
+        val y = GeoMath.latToTileY(46.95, z).toInt()
+        assertThat(MapProxy.route("/lidar/ch/$z/$x/$y.png"))
+            .isEqualTo(MapProxy.Route.LidarTile(LidarProvider.CH, z, x, y))
+        assertThat(MapProxy.route("/lidar/be-fl/$z/$x/$y.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
+        val bx = GeoMath.lonToTileX(4.4, z).toInt()
+        val by = GeoMath.latToTileY(51.0, z).toInt()
+        assertThat(MapProxy.route("/lidar/be-fl/$z/$bx/$by.png"))
+            .isEqualTo(MapProxy.Route.LidarTile(LidarProvider.BE_FL, z, bx, by))
+    }
+
+    @Test
     fun `layer state exposes loading ready errors and unavailable coverage`() {
         val controller = LidarLayerController()
         assertThat(controller.state.value.status).isEqualTo(LidarLayerStatus.OFF)
@@ -146,7 +244,7 @@ class LidarLayerTest {
         controller.onTileResponse(LidarProvider.CZ, 200, "image/png")
         assertThat(controller.state.value.status).isEqualTo(LidarLayerStatus.READY)
 
-        controller.onViewport(viewport(GeoBounds(40.0, 0.0, 40.1, 0.1)))
+        controller.onViewport(viewport(GeoBounds(0.0, 100.0, 0.1, 100.1)))
         assertThat(controller.state.value.status).isEqualTo(LidarLayerStatus.UNAVAILABLE)
         assertThat(controller.state.value.reason).isEqualTo(LidarLayerReason.OUTSIDE_COVERAGE)
         controller.setEnabled(false)
@@ -172,8 +270,8 @@ class LidarLayerTest {
                 it.jsonObject.getValue("id").jsonPrimitive.content
             }
             for (provider in LidarSources.ALL) {
-                assertThat(sources.containsKey(provider.sourceId)).isEqualTo(provider.offlineAllowed)
-                assertThat(layerIds.contains(provider.layerId)).isEqualTo(provider.offlineAllowed)
+                assertThat(sources.containsKey(provider.sourceId)).isEqualTo(provider.offlineCachingAllowed)
+                assertThat(layerIds.contains(provider.layerId)).isEqualTo(provider.offlineCachingAllowed)
             }
         }
     }

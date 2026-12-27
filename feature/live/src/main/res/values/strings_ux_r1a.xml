@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_status_open_gps">Open location settings</string>
+    <string name="live_status_open_watch">Open watch settings</string>
+    <string name="live_status_open_sound">Open sound settings</string>
+    <string name="live_notices_show">Show</string>
+    <string name="live_notices_hide">Hide</string>
+    <string name="live_tile_explain">Explain this value</string>
+    <string name="live_info_close">Got it</string>
+    <string name="live_tile_sigma_info">σ says how many standard deviations the reading is above the background. From about 3 upwards it is unlikely to be chance.</string>
+    <string name="live_tile_background_info">The reading divided by the background you set: ×1.0 is the background level, ×2 is twice as high.</string>
+    <plurals name="live_notices">
+        <item quantity="one">%d notice</item>
+        <item quantity="other">%d notices</item>
+    </plurals>
+</resources>

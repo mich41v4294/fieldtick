@@ -13,8 +13,8 @@ import app.fieldtick.data.backup.RemoteBackup
 import app.fieldtick.drive.api.DriveApi
 import app.fieldtick.drive.api.DriveApiException
 import app.fieldtick.drive.api.DriveFile
-import app.fieldtick.drive.auth.AesGcmCipher
-import app.fieldtick.drive.auth.AndroidKeystoreKeyProvider
+import app.fieldtick.data.secret.AesGcmCipher
+import app.fieldtick.data.secret.AndroidKeystoreKeyProvider
 import app.fieldtick.drive.auth.AuthStateStore
 import app.fieldtick.drive.auth.DriveAuth
 import app.fieldtick.drive.auth.DriveAuthException
@@ -578,7 +578,7 @@ class DriveBackupManager internal constructor(
             is DriveBackupState.NotConfigured -> BackupState.NotConfigured
             is DriveBackupState.SignedOut -> BackupState.Failed(s.reason ?: NOT_CONNECTED)
             DriveBackupState.Connecting -> BackupState.Running(null)
-            is DriveBackupState.Idle -> if (s.lastBackupAt != null) BackupState.LastSuccess(s.lastBackupAt, s.lastBackupSize ?: 0) else BackupState.Idle
+            is DriveBackupState.Idle -> s.lastBackupAt?.let { BackupState.LastSuccess(it, s.lastBackupSize ?: 0) } ?: BackupState.Idle
             is DriveBackupState.Running -> BackupState.Running(s.progress)
             is DriveBackupState.Error -> BackupState.Failed(s.message)
         }

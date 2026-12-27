@@ -419,6 +419,27 @@ class DeviceViewModelTest {
         assertThat(e.vm.ui().identity).isNotNull()
     }
 
+    @Test fun `a stopped simulator session is judged off and the screen offers Connect`() {
+        // After a manual stop of the simulator the engine judges the detector off (the session owns the
+        // simulator instance; stopping the session drops it): the notice card with its Connect action
+        // appears — DeviceScreen shows it for poweredOff with a disconnected link.
+        val stopped = SurveyState(
+            phase = SurveyPhase.IDLE, target = Target.Simulator, device = device, detectorPoweredOff = true,
+        )
+        val ui = map(stopped, saved = Target.Simulator)
+        assertThat(ui.poweredOff).isTrue()
+        assertThat(ui.link).isEqualTo(LinkState.DISCONNECTED)
+        assertThat(ui.simulated).isTrue()
+        assertThat(ui.identity).isNotNull()
+    }
+
+    @Test fun `a stopped real detector is not claimed to be turned off`() {
+        // A real detector keeps running after the app disconnects: without the power-off flow the screen
+        // must not say "Detector turned off".
+        val stopped = connected.copy(phase = SurveyPhase.IDLE)
+        assertThat(map(stopped, saved = ble).poweredOff).isFalse()
+    }
+
     @Test fun `kc761 mtu problem is explained in words`() {
         val s = connected.copy(link = LinkInfo(state = LinkState.RECONNECTING, problem = app.fieldtick.session.LinkProblem.MtuTooSmall("KC761", 185, 23)))
         assertThat(map(s).linkProblem).isEqualTo(fakeText(R.string.ft_dev_mtu_too_small, "KC761", 185))

@@ -29,6 +29,9 @@ import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.HeroValue
 import app.fieldtick.model.SoundMode
 import app.fieldtick.settings.components.SettingsPreviewTheme
+import app.fieldtick.settings.AuditionKind
+import app.fieldtick.settings.AuditionPhase
+import app.fieldtick.settings.AuditionUiState
 import app.fieldtick.settings.ui.AlarmsSettingsScreen
 import app.fieldtick.settings.ui.DeviceScreen
 import app.fieldtick.settings.ui.DisplaySettingsScreen
@@ -54,6 +57,8 @@ class SettingsBehaviourTest {
         override fun onSettingsChange(settings: AppSettings) { changes += settings }
         override fun onNavigate(destination: SettingsDestination) { events += "nav:$destination" }
         override fun onAuditionSound(mode: SoundMode) { events += "audition:$mode" }
+        override fun onPauseAudition() { events += "pauseAudition" }
+        override fun onResumeAudition() { events += "resumeAudition" }
         override fun onTestAlarm(level: AlarmLevel) { events += "test:$level" }
         override fun onTestVoice() { events += "voice" }
         override fun onStopSurvey() { events += "stopSurvey" }
@@ -116,6 +121,19 @@ class SettingsBehaviourTest {
         assertThat(r.changes.last().display.gloveMode).isTrue()
     }
 
+    @Test fun displayCpsSelectedShowsCompareNote() {
+        val note = "you can't compare cps between different detectors"
+        val cps = Samples.settings.copy(settings = Samples.settings.settings.copy(display = Samples.settings.settings.display.copy(hero = HeroValue.CPS)))
+        rule.setContent { SettingsPreviewTheme { DisplaySettingsScreen(cps, Recorder()) } }
+        rule.onNode(hasText(note, substring = true)).assertExists()
+    }
+
+    @Test fun displayDoseRateHidesCompareNote() {
+        val dose = Samples.settings.copy(settings = Samples.settings.settings.copy(display = Samples.settings.settings.display.copy(hero = HeroValue.DOSE_RATE)))
+        rule.setContent { SettingsPreviewTheme { DisplaySettingsScreen(dose, Recorder()) } }
+        rule.onNode(hasText("compare cps", substring = true)).assertDoesNotExist()
+    }
+
     @Test fun displayAppearanceChoice() {
         val r = Recorder()
         rule.setContent { SettingsPreviewTheme { DisplaySettingsScreen(Samples.settings, r) } }
@@ -131,6 +149,29 @@ class SettingsBehaviourTest {
         rule.onNode(hasContentDescription("Play a sample of Geiger ticks")).performClick()
         assertThat(r.changes.single().audio.soundMode).isEqualTo(SoundMode.VARIO)
         assertThat(r.events).containsExactly("audition:GEIGER")
+    }
+
+    @Test fun playingAuditionOffersPauseInsteadOfPlay() {
+        val r = Recorder()
+        val playing = Samples.settings.copy(
+            audition = AuditionUiState(AuditionKind.SOUND_MODE, SoundMode.GEIGER, AuditionPhase.PLAYING),
+        )
+        rule.setContent { SettingsPreviewTheme { SoundSettingsScreen(playing, r) } }
+        // The playing row's button pauses; the idle play label is gone for that mode only.
+        rule.onNode(hasContentDescription("Pause the Geiger ticks sample")).performClick()
+        rule.onNode(hasContentDescription("Play a sample of Mixed")).assertExists()
+        assertThat(r.events).containsExactly("pauseAudition")
+    }
+
+    @Test fun pausedAuditionOffersResume() {
+        val r = Recorder()
+        val paused = Samples.settings.copy(
+            audition = AuditionUiState(AuditionKind.SOUND_MODE, SoundMode.GEIGER, AuditionPhase.PAUSED),
+        )
+        rule.setContent { SettingsPreviewTheme { SoundSettingsScreen(paused, r) } }
+        rule.onNode(hasContentDescription("Resume the Geiger ticks sample")).performClick()
+        rule.onNode(hasContentDescription("Pause the Geiger ticks sample")).assertDoesNotExist()
+        assertThat(r.events).containsExactly("resumeAudition")
     }
 
     @Test fun runningSurveyOffersStopSurveyAction() {

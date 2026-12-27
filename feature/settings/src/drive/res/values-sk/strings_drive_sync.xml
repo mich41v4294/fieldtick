@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only in builds made with -Pfieldtick.driveSync=true (feature/settings src/drive). -->
+<resources>
+    <string name="backup_via_drive">synchronizácia s Diskom Google</string>
+    <string name="backup_advanced_title">Pokročilé: priama synchronizácia s Diskom Google</string>
+    <string name="backup_advanced_summary">Nahrávanie na pozadí cez OAuth klienta Google Cloud tejto zostavy</string>
+    <string name="backup_drive_header">Disk Google</string>
+    <string name="backup_drive_footer">Nastavenia, záznamy, nálezy a fotky sa ukladajú do súkromného priečinka FieldTick. Aplikácia vidí len súbory, ktoré sama vytvorila, nič iné na vašom Disku.</string>
+    <string name="backup_not_connected">Nepripojené</string>
+    <string name="backup_connect_summary">Prihláste sa raz; zálohy potom pobežia na pozadí.</string>
+    <string name="backup_connect">Pripojiť účet Google</string>
+    <string name="backup_connected_as">Zálohuje sa do tohto účtu</string>
+    <string name="backup_disconnect">Odpojiť</string>
+    <string name="backup_disconnect_title">Odpojiť Disk Google?</string>
+    <string name="backup_disconnect_text">Zálohy, ktoré už sú na Disku, tam zostanú. Automatické zálohovanie sa zastaví, kým sa znova nepripojíte.</string>
+    <string name="backup_status">Stav</string>
+    <string name="backup_failed">Posledná záloha zlyhala: %1$s</string>
+    <string name="backup_auto">Automatické zálohovanie</string>
+    <string name="backup_auto_summary">Raz denne na Wi-Fi počas nabíjania</string>
+    <string name="backup_list_header">Zálohy na Disku</string>
+    <string name="backup_list_title">Dostupné zálohy</string>
+    <string name="backup_list_loading">Načítava sa…</string>
+    <string name="backup_list_empty">Zatiaľ žiadne</string>
+    <string name="backup_list_summary">Obnovenie nahradí dáta v tomto telefóne</string>
+    <string name="backup_refresh">Obnoviť zoznam</string>
+    <string name="backup_restore_title">Obnoviť túto zálohu?</string>
+    <string name="backup_restore_text">Nastavenia, záznamy a nálezy v tomto telefóne nahradí záloha z %1$s. Túto akciu nie je možné vrátiť.</string>
+</resources>

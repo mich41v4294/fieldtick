@@ -22,18 +22,36 @@ interface SessionDao {
     suspend fun update(session: Session) = updateRow(session.withDeviceKey())
 
     @Query("SELECT * FROM sessions WHERE id = :id") suspend fun get(id: Long): Session?
+
+    /** Every session, oldest first. */
+    @Query("SELECT * FROM sessions ORDER BY startWallMs, id") suspend fun allOldestFirst(): List<Session>
     @Query("SELECT * FROM sessions WHERE id = :id") fun observe(id: Long): Flow<Session?>
 
     @Query(
         """SELECT s.*,
              (SELECT COUNT(*) FROM finds f WHERE f.sessionId = s.id) AS findCount,
-             (SELECT COUNT(*) FROM events e WHERE e.sessionId = s.id) AS eventCount
+             (SELECT COUNT(*) FROM events e WHERE e.sessionId = s.id AND e.kind != 'device_dose') AS eventCount
            FROM sessions s ORDER BY s.startWallMs DESC""",
     )
     fun observeSummaries(): Flow<List<SessionSummary>>
 
     @Query("SELECT * FROM sessions WHERE endWallMs IS NULL ORDER BY startWallMs")
     suspend fun unfinished(): List<Session>
+
+    /** Links (or, with null, unlinks) the session with this uuid to a group outing (schema v13). */
+    @Query("UPDATE sessions SET groupOutingId = :outingId WHERE uuid = :uuid")
+    suspend fun setGroupOuting(uuid: String, outingId: String?)
+
+    /** Sessions of the user that took part in a group outing, newest first (Records shows them with a Group chip). */
+    @Query("SELECT * FROM sessions WHERE groupOutingId IS NOT NULL ORDER BY startWallMs DESC")
+    fun observeGroupSessions(): Flow<List<Session>>
+
+    @Query("SELECT * FROM sessions WHERE groupOutingId = :outingId ORDER BY startWallMs")
+    suspend fun forGroupOuting(outingId: String): List<Session>
+
+    /** Sessions merged from shared trips (the map draws their tracks under "Shared trips"). */
+    @Query("SELECT id, originTripUuid AS tripUuid, COALESCE(originLabel, '') AS label FROM sessions WHERE originTripUuid IS NOT NULL ORDER BY startWallMs")
+    fun observeOriginSessions(): Flow<List<OriginSession>>
 
     @Query(
         """UPDATE sessions SET maxDoseRate = :maxDose, maxCps = :maxCps, sessionDoseMicroSv = :dose,
@@ -66,6 +84,10 @@ interface SessionDao {
 
     @Query("DELETE FROM sessions WHERE id = :id") suspend fun delete(id: Long): Int
     @Query("SELECT COUNT(*) FROM sessions") suspend fun count(): Int
+
+    /** Ids of the sessions whose `uuid` is in [uuids] (keep the list below SQLite's variable limit). */
+    @Query("SELECT id, uuid FROM sessions WHERE uuid IN (:uuids)")
+    suspend fun idsForUuids(uuids: List<String>): List<UuidId>
 }
 
 @Dao
@@ -145,6 +167,13 @@ interface EventDao {
     /** Finds an existing session whose event payload matches [pattern] (e.g. imported content-hash dedupe). */
     @Query("SELECT sessionId FROM events WHERE kind = :kind AND payload LIKE :pattern LIMIT 1")
     suspend fun findSessionByPayload(kind: String, pattern: String): Long?
+
+    /** Time and payload of every event of [kind] in all sessions, per session in time order (the personal dose log). */
+    @Query("SELECT sessionId, wallMs, payload FROM events WHERE kind = :kind ORDER BY sessionId, wallMs, id")
+    suspend fun payloadsOfKind(kind: String): List<EventPayloadRow>
+
+    @Query("SELECT DISTINCT sessionId FROM events WHERE kind = :kind")
+    suspend fun sessionIdsWithKind(kind: String): List<Long>
 }
 
 @Dao
@@ -161,6 +190,13 @@ interface FindDao {
     fun observeForSession(sessionId: Long): Flow<List<FindWithRock>>
 
     @Query("SELECT * FROM finds WHERE sessionId = :sessionId") suspend fun forSession(sessionId: Long): List<Find>
+
+    /** The user's own Private finds (not shared with the group, not public) made during the outing's linked survey sessions. */
+    @Query(
+        "SELECT * FROM finds WHERE isPrivate = 1 AND shareWithGroup = 0 AND originTripUuid IS NULL " +
+            "AND sessionId IN (SELECT id FROM sessions WHERE groupOutingId = :outingHex) ORDER BY wallMs",
+    )
+    suspend fun privateOfOuting(outingHex: String): List<Find>
 
     @Transaction @Query("SELECT * FROM finds ORDER BY wallMs DESC")
     fun observeNewest(): Flow<List<FindWithRock>>
@@ -213,6 +249,31 @@ interface FindDao {
     }
 
     @Query("SELECT COUNT(*) FROM finds") suspend fun count(): Int
+
+    /** The shared trips that merged finds came from. */
+    @Query("SELECT DISTINCT originTripUuid AS uuid, COALESCE(originLabel, '') AS label FROM finds WHERE originTripUuid IS NOT NULL ORDER BY label")
+    fun observeOriginTrips(): Flow<List<OriginTrip>>
+
+    /** Ids of the finds whose `uuid` is in [uuids] (keep the list below SQLite's variable limit). */
+    @Query("SELECT id, uuid FROM finds WHERE uuid IN (:uuids)")
+    suspend fun idsForUuids(uuids: List<String>): List<UuidId>
+}
+
+@Dao
+interface VoiceNoteDao {
+    @Insert suspend fun insert(note: VoiceNote): Long
+    @Query("SELECT * FROM voice_notes WHERE id = :id") suspend fun get(id: Long): VoiceNote?
+    @Query("SELECT * FROM voice_notes WHERE findId = :findId ORDER BY createdAtWallMs, id")
+    fun observeForFind(findId: Long): Flow<List<VoiceNote>>
+    @Query("SELECT * FROM voice_notes WHERE findId = :findId ORDER BY createdAtWallMs, id")
+    suspend fun forFind(findId: Long): List<VoiceNote>
+    @Query("SELECT COUNT(*) FROM voice_notes WHERE findId = :findId") suspend fun countForFind(findId: Long): Int
+    @Query("UPDATE voice_notes SET label = :label WHERE id = :id") suspend fun setLabel(id: Long, label: String): Int
+    @Query("DELETE FROM voice_notes WHERE id = :id") suspend fun delete(id: Long): Int
+    @Query("DELETE FROM voice_notes WHERE findId = :findId") suspend fun deleteForFind(findId: Long): Int
+    @Query("SELECT fileName FROM voice_notes") suspend fun allFileNames(): List<String>
+    @Query("SELECT uuid FROM voice_notes WHERE uuid IN (:uuids)") suspend fun existingUuids(uuids: List<String>): List<String>
+    @Query("SELECT COUNT(*) FROM voice_notes") suspend fun count(): Int
 }
 
 @Dao
@@ -321,4 +382,8 @@ interface SpectrumDao {
     suspend fun rename(id: Long, name: String, note: String)
 
     @Query("SELECT COUNT(*) FROM spectra") suspend fun count(): Int
+
+    /** Ids of the spectra whose `uuid` is in [uuids] (keep the list below SQLite's variable limit). */
+    @Query("SELECT id, uuid FROM spectra WHERE uuid IN (:uuids)")
+    suspend fun idsForUuids(uuids: List<String>): List<UuidId>
 }

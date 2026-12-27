@@ -3,6 +3,9 @@ package app.fieldtick.spectrum
 import androidx.compose.runtime.Immutable
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.IsotopeHint
+import app.fieldtick.signal.spectrum.IsotopeIdentification
+import app.fieldtick.signal.spectrum.KuthGeometry
+import app.fieldtick.signal.spectrum.KuthResult
 import app.fieldtick.signal.spectrum.Peak
 import app.fieldtick.signal.spectrum.Series
 import app.fieldtick.signal.spectrum.SourceHint
@@ -83,6 +86,22 @@ data class SpectrumAnalysisResult(
     /** True when the peaks were searched on the background-subtracted spectrum. */
     val peaksBackgroundSubtracted: Boolean,
     val basedOnVersion: Long,
+    /** Chain identification (null when not computed). INDICATIVE. */
+    val identification: IsotopeIdentification? = null,
+    /** K/U/Th concentration estimate; null without a background or a usable calibration. INDICATIVE. */
+    val kuth: KuthResult? = null,
+    /** Rough default or user calibration is in use (see [KuthResult.calibration]); false = no sensitivity available. */
+    val kuthAvailable: Boolean = false,
+)
+
+/** An in-app energy calibration on the spectrum: its version and date, and whether it is stale. */
+@Immutable
+data class CalibrationBadge(
+    val version: Int?,
+    /** When the in-app calibration was made, epoch ms; null = unknown. */
+    val madeWallMs: Long?,
+    /** The detector's own coefficients have changed since it was made, so it may no longer fit. */
+    val stale: Boolean,
 )
 
 @Immutable
@@ -116,8 +135,23 @@ data class SpectrumUiState(
     val snapshotName: String? = null,
     /** The connected detector has no spectrometer (live view unavailable; stored snapshots still open). */
     val noSpectrometer: Boolean = false,
+    /** Number of K/U/Th reference samples the user has stored (0 = rough defaults). */
+    val kuthReferences: Int = 0,
+    val kuthGeometry: KuthGeometry = KuthGeometry.GROUND_2PI,
+    /**
+     * An in-app energy calibration is in use for this spectrum (live) or was when it was saved (snapshot); null = the
+     * detector's own calibration (or not recorded). Shown as a chip above the plot only when set.
+     */
+    val calibration: CalibrationBadge? = null,
 ) {
     val isSnapshot: Boolean get() = mode == SpectrumMode.SNAPSHOT
+
+    /**
+     * The spectrum carries the "energy = channel number" marker (audio-input detector before its two-peak calibration):
+     * the plot shows a channel axis instead of keV, there are no isotope hints, lines or peaks, and the energy
+     * calibration is offered instead.
+     */
+    val uncalibrated: Boolean get() = spectrum?.data?.isUncalibrated == true
 
     /** Effective subtraction: requested and possible. */
     val subtractionAvailable: Boolean
@@ -140,7 +174,14 @@ interface SpectrumActions {
     fun onExport(format: SpectrumExportFormat) {}
     fun onShare() {}
     fun onOpenSnapshots() {}
+    /** Opens the energy calibration wizard (live spectrum only). */
+    fun onOpenCalibration() {}
     fun onClearCompare() {}
+
+    /** Stores the current spectrum (minus background) as a K/U/Th reference sample of known concentration. */
+    fun onAddKuthReference(kPercent: Double, uPpm: Double, thPpm: Double) {}
+    fun onClearKuthReferences() {}
+    fun onKuthGeometryChange(geometry: KuthGeometry) {}
 
     object None : SpectrumActions
 }

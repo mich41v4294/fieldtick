@@ -3,6 +3,8 @@ package app.fieldtick.community.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -12,8 +14,13 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,13 +31,20 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.fieldtick.community.R
 import app.fieldtick.community.data.RouteSample
 import app.fieldtick.community.data.StationSample
 import app.fieldtick.community.data.CommunityColors
@@ -39,6 +53,7 @@ import app.fieldtick.community.data.CommunitySpectrum
 import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /** Photo loader used by [CommunityImage]. The route installs the caching loader; tests install a fake. */
 val LocalCommunityImageLoader = staticCompositionLocalOf<CommunityImageLoader> { CommunityImageLoader { _, _ -> null } }
@@ -100,22 +115,66 @@ fun StationHistoryChart(samples: List<StationSample>, colors: CommunityColors, m
     }
 }
 
-/** Dose profile along a route (sample index on x, log dose on y), coloured per segment. */
+/**
+ * Dose profile along a route (sample index on x, log dose on y), coloured per segment. Tap places
+ * the scrubber (tap again clears it) and a horizontal drag moves it, like the session dose-rate
+ * chart; the scrubbed sample is published through [onScrubChange] so the map can show that exact
+ * point on the route.
+ */
 @Composable
-fun RouteProfileChart(samples: List<RouteSample>, colors: CommunityColors, modifier: Modifier = Modifier) {
+fun RouteProfileChart(
+    samples: List<RouteSample>,
+    colors: CommunityColors,
+    modifier: Modifier = Modifier,
+    onScrubChange: (RouteScrubHit?) -> Unit = {},
+) {
     val samples = samples.filter { it.microSvH.isFinite() && it.microSvH >= 0 }
-    if (samples.size < 2) return
+    val scrubCallback by rememberUpdatedState(onScrubChange)
+    if (samples.size < 2) {
+        LaunchedEffect(Unit) { scrubCallback(null) }
+        return
+    }
     val tm = rememberTextMeasurer()
     val label = MaterialTheme.colorScheme.onSurfaceVariant
     val grid = MaterialTheme.colorScheme.outlineVariant
-    Canvas(modifier) {
+    var scrubX by remember { mutableStateOf<Float?>(null) }
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    val n = samples.size
+    // Use the same point for the drawn scrubber, the accessibility text and the map marker.
+    val scrubHit = remember(scrubX, samples, canvasSize) {
+        scrubX?.let { x ->
+            val width = canvasSize.width.toFloat().coerceAtLeast(1f)
+            val index = ((x / width) * (n - 1)).roundToInt().coerceIn(0, n - 1)
+            RouteScrubHit(index, samples[index])
+        }
+    }
+    LaunchedEffect(scrubHit) { scrubCallback(scrubHit) }
+    val chartDescription = stringResource(R.string.cm_route_profile_cd)
+    val scrubLabel = scrubHit?.let { (i, s) ->
+        stringResource(R.string.cm_route_scrub, CommunityFormat.dose(s.microSvH), i + 1, n)
+    }
+    Canvas(
+        modifier
+            .onSizeChanged { canvasSize = it }
+            .semantics { contentDescription = listOfNotNull(chartDescription, scrubLabel).joinToString(". ") }
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { scrubX = if (scrubX == null) it.x else null })
+            }
+            .pointerInput(Unit) {
+                // Horizontal only, so vertical swipes still scroll the detail sheet.
+                detectHorizontalDragGestures(
+                    onDragStart = { scrubX = it.x },
+                    onDragEnd = { },
+                    onDragCancel = { scrubX = null },
+                ) { change, _ -> scrubX = change.position.x }
+            },
+    ) {
         val lo = max(samples.minOf { it.microSvH }, 0.01)
         val hi = max(samples.maxOf { it.microSvH }, lo * 1.5)
         val a = log10(lo) - 0.05
         val b = log10(hi) + 0.05
         val band = 16.sp.toPx()
         fun y(v: Double) = (size.height - band - (log10(max(v, 0.005)) - a) / (b - a) * (size.height - 2 * band)).toFloat()
-        val n = samples.size
         for (i in 1..3) drawLine(grid, Offset(0f, size.height * i / 4), Offset(size.width, size.height * i / 4), strokeWidth = 1f)
         // Downsample to ~2 px per step.
         val step = max(1, n / (size.width / 2f).toInt().coerceAtLeast(1))
@@ -132,6 +191,19 @@ fun RouteProfileChart(samples: List<RouteSample>, colors: CommunityColors, modif
         }
         drawLabel(tm, CommunityFormat.dose(hi), Offset(4f, 2f), label)
         drawLabel(tm, CommunityFormat.dose(lo), Offset(4f, size.height - 16.sp.toPx()), label)
+        // Scrubber: the callback above publishes this exact sample to the map.
+        scrubHit?.let { (si, s) ->
+            val xx = si.toFloat() / (n - 1) * size.width
+            val yy = y(s.microSvH)
+            drawLine(label.copy(alpha = 0.7f), Offset(xx, 0f), Offset(xx, size.height), strokeWidth = 1.5.dp.toPx())
+            val c = Color(colors.argb(s.microSvH))
+            drawCircle(Color.White, 5.dp.toPx(), Offset(xx, yy))
+            drawCircle(c, 3.5.dp.toPx(), Offset(xx, yy))
+            val dose = CommunityFormat.dose(s.microSvH)
+            val m = tm.measure(dose, TextStyle(color = label, fontSize = 11.sp))
+            val lx = (xx + 8.dp.toPx()).coerceAtMost(max(0f, size.width - m.size.width - 2f))
+            drawLabel(tm, dose, Offset(lx, 2f), label)
+        }
     }
 }
 

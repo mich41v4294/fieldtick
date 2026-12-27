@@ -15,6 +15,7 @@ import app.fieldtick.model.AnnounceItem
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.AudioConfig
 import app.fieldtick.model.DisplayConfig
+import app.fieldtick.model.DoseLogConfig
 import app.fieldtick.model.MapConfig
 import app.fieldtick.model.SharingConfig
 import app.fieldtick.model.WatchConfig
@@ -118,6 +119,12 @@ object SettingsCodec {
     private val sSharePrivateFindsMqtt = booleanPreferencesKey("sharing.sharePrivateFindsViaMqtt")
     private val sBlur = intPreferencesKey("sharing.blurMeters")
     private val sObserver = stringPreferencesKey("sharing.observerName")
+    private val dlStart = stringPreferencesKey("doseLog.startDate")
+    private val dlImported = booleanPreferencesKey("doseLog.includeImported")
+    private val dlBackground = doublePreferencesKey("doseLog.backgroundMicroSvH")
+    private val dlDay = doublePreferencesKey("doseLog.dayLevelMicroSv")
+    private val dlMonth = doublePreferencesKey("doseLog.monthLevelMicroSv")
+    private val dlYear = doublePreferencesKey("doseLog.yearLevelMicroSv")
 
     // ---- Device memory
     private val devAddress = stringPreferencesKey("device.lastAddress")
@@ -133,6 +140,7 @@ object SettingsCodec {
         val dW = WatchConfig()
         val dM = MapConfig()
         val dS = SharingConfig()
+        val dL = DoseLogConfig()
         return AppSettings(
             alarm = AlarmConfig(
                 doseRateNotice = p.pos(aNotice, dA.doseRateNotice),
@@ -193,6 +201,14 @@ object SettingsCodec {
                 blurMeters = p.get(sBlur, dS.blurMeters).coerceIn(0, 100_000),
                 observerName = p.get(sObserver, dS.observerName),
             ),
+            doseLog = DoseLogConfig(
+                startDate = p.get(dlStart, dL.startDate),
+                includeImported = p.get(dlImported, dL.includeImported),
+                backgroundMicroSvH = p.get(dlBackground, dL.backgroundMicroSvH).takeIf { it.isFinite() && it > 0.0 } ?: dL.backgroundMicroSvH,
+                dayLevelMicroSv = p.get(dlDay, dL.dayLevelMicroSv).let { if (it.isFinite() && it > 0.0) it else 0.0 },
+                monthLevelMicroSv = p.get(dlMonth, dL.monthLevelMicroSv).let { if (it.isFinite() && it > 0.0) it else 0.0 },
+                yearLevelMicroSv = p.get(dlYear, dL.yearLevelMicroSv).let { if (it.isFinite() && it > 0.0) it else 0.0 },
+            ),
         )
     }
 
@@ -227,6 +243,11 @@ object SettingsCodec {
         p[sPrivate] = s.sharing.privateByDefault
         p[sSharePrivateFindsMqtt] = s.sharing.sharePrivateFindsViaMqtt
         p[sBlur] = s.sharing.blurMeters; p[sObserver] = s.sharing.observerName
+        with(s.doseLog) {
+            p[dlStart] = startDate; p[dlImported] = includeImported
+            p[dlBackground] = backgroundMicroSvH
+            p[dlDay] = dayLevelMicroSv; p[dlMonth] = monthLevelMicroSv; p[dlYear] = yearLevelMicroSv
+        }
     }
 
     fun readDevice(p: Preferences): DeviceMemory {
@@ -253,7 +274,10 @@ object SettingsCodec {
         // A driver id without an address is meaningless: forgetting the device (blank address) also forgets it.
         if (d.lastDeviceAddress.isNullOrBlank() || d.lastDeviceDriverId.isNullOrBlank()) p.remove(devDriver) else p[devDriver] = d.lastDeviceDriverId
         p[devAutoResume] = d.autoResume
-        p.asMap().keys.filter { it.name.startsWith(BG_PREFIX) }.forEach { p.remove(it) }
+        // Drop the entries this version reads (so a forgotten device disappears), but keep ones whose format it can't
+        // decode: they were written by a newer version and must survive a downgrade/upgrade round trip.
+        p.asMap().filter { (k, v) -> k.name.startsWith(BG_PREFIX) && (v !is String || decodeBackground(v) != null) }
+            .keys.forEach { p.remove(it) }
         for ((serial, b) in d.backgrounds) {
             if (serial.isNotBlank()) p[stringPreferencesKey(BG_PREFIX + serial)] = encodeBackground(b)
         }

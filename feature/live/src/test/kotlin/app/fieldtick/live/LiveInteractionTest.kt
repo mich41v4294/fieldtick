@@ -22,6 +22,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.runtime.getValue
@@ -139,16 +140,66 @@ class LiveInteractionTest {
         compose.onNode(hasContentDescription("19 counts per second", substring = true)).assertExists()
     }
 
-    /** The session card carries a visible Stop survey action while a survey runs, separate from Stop session. */
-    @Test fun stopSurveyIsSeparateFromStoppingRecording() {
+    /** The icon-only Stop survey FAB asks for confirmation before it disconnects, separate from Stop session. */
+    @Test fun stopSurveyIsSeparateFromStoppingRecordingAndConfirms() {
         show(LiveSamples.calm().copy(surveying = true))
+        compose.onNodeWithContentDescription("Disconnect and stop survey").performClick()
+        assertThat(calls).isEmpty()
+        compose.onNodeWithText("Stop survey?").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        assertThat(calls).isEmpty()
+        compose.onNodeWithContentDescription("Disconnect and stop survey").performClick()
         compose.onNodeWithText("Stop survey").performClick()
         assertThat(calls).containsExactly("stopSurvey")
     }
 
     @Test fun stopSurveyButtonOnlyDuringASurvey() {
         show(LiveSamples.calm())
-        compose.onNodeWithText("Stop survey").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Disconnect and stop survey").assertDoesNotExist()
+    }
+
+    /**
+     * While a survey runs the Stop survey FAB sits on the same line as the toolbar, to the right
+     * of "Mark find", with the same size, fully on screen.
+     */
+    @Test fun stopSurveySitsRightOfMarkFindWithTheSameSize() {
+        show(LiveSamples.calm().copy(surveying = true))
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val stop = compose.onNodeWithContentDescription("Disconnect and stop survey").fetchSemanticsNode().boundsInRoot
+        val fab = compose.onNodeWithContentDescription("Mark find").fetchSemanticsNode().boundsInRoot
+        val tol = with(compose.density) { 2.dp.toPx() }
+        assertThat(stop.left).isAtLeast(fab.right)
+        assertThat(stop.right).isAtMost(root.right)
+        assertThat(stop.width).isWithin(tol).of(fab.width)
+        assertThat(stop.height).isWithin(tol).of(fab.height)
+        assertThat(stop.center.y).isWithin(tol).of(fab.center.y)
+        // Recording controls stay in the session card.
+        compose.onNodeWithContentDescription("Recording options").assertExists()
+    }
+
+    /** Short landscape: Stop survey sits directly below the "Mark find" FAB of the vertical toolbar. */
+    @Test @Config(qualifiers = "w800dp-h400dp-land-xxhdpi")
+    fun stopSurveyIsBelowMarkFindInShortLandscape() {
+        show(LiveSamples.calm().copy(surveying = true))
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val stopNode = compose.onNodeWithContentDescription("Disconnect and stop survey")
+        val stop = stopNode.fetchSemanticsNode().boundsInRoot
+        val fab = compose.onNodeWithContentDescription("Mark find").fetchSemanticsNode().boundsInRoot
+        val tol = with(compose.density) { 2.dp.toPx() }
+        assertThat(stop.bottom).isAtMost(root.bottom)
+        assertThat(stop.top).isAtLeast(fab.bottom)
+        assertThat(stop.top - fab.bottom).isAtMost(with(compose.density) { 32.dp.toPx() })
+        assertThat(stop.width).isWithin(tol).of(fab.width)
+        assertThat(stop.center.x).isWithin(tol).of(fab.center.x)
+    }
+
+    @Test fun announceAndBackgroundNeedAConnectedDetector() {
+        show(LiveSamples.calm().copy(
+            surveying = true,
+            link = LinkUiState(state = app.fieldtick.model.LinkState.RECONNECTING),
+        ))
+        compose.onNodeWithContentDescription("Announce reading").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Set background").assertIsNotEnabled()
     }
 
     @Test fun stopSurveyRemainsAvailableWhileDetectorIsReconnecting() {
@@ -189,7 +240,7 @@ class LiveInteractionTest {
 
     @Test fun alarmAcknowledge() {
         show(LiveSamples.danger(res()))
-        compose.onNodeWithText("Dose rate high: move away", substring = true).assert(
+        compose.onNodeWithText("Dose rate above warning level", substring = true).assert(
             SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive),
         )
         compose.onNodeWithText("Acknowledge").performClick()
@@ -241,7 +292,7 @@ class LiveInteractionTest {
 
     @Test fun recordingStop() {
         show(LiveSamples.calm())
-        compose.onNodeWithText("Stop").performScrollTo().performClick()
+        compose.onNodeWithText("Stop session").performScrollTo().performClick()
         assertThat(calls).containsExactly("stopRec")
     }
 
@@ -269,6 +320,16 @@ class LiveInteractionTest {
         val s = LiveSamples.calm()
         show(s.copy(reading = s.reading!!.copy(cpsErrPct = Double.NaN, doseRateErrPct = Double.POSITIVE_INFINITY, ratio = Double.NaN, sigma = Double.NEGATIVE_INFINITY)))
         compose.onNodeWithText("±?", useUnmergedTree = true).assertExists()
+    }
+
+    /**
+     * "Remove animations": the danger hero must not keep an infinite halo pulse (WCAG 2.2.2/2.3.1) — with the clock
+     * auto-advancing the composition goes idle, which an infinite transition would prevent.
+     */
+    @Test fun reducedMotionLeavesNoInfiniteAnimationRunning() {
+        show(LiveSamples.danger(res()).copy(reduceMotion = true))
+        compose.waitForIdle()
+        compose.onNodeWithText("15.2", useUnmergedTree = true).assertExists()
     }
 
     /** With full motion (breathing, halo pulse, wavy indicators) the screen still composes and settles a frame. */

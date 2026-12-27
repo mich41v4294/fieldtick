@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ms_open">Search the map</string>
+    <string name="ms_hint">Search places and finds</string>
+    <string name="ms_close">Close search</string>
+    <string name="ms_clear">Clear</string>
+    <string name="ms_section_coordinates">Coordinates</string>
+    <string name="ms_section_local">My data</string>
+    <string name="ms_section_places">Places</string>
+    <string name="ms_section_online">Online results</string>
+    <string name="ms_go_to_title">Go to %1$s</string>
+    <string name="ms_go_to">Go to coordinates</string>
+    <string name="ms_share">Share location</string>
+    <string name="ms_recent">Recent searches</string>
+    <string name="ms_recent_clear">Clear</string>
+    <string name="ms_empty_title">Find anything on the map</string>
+    <string name="ms_example_place">A town, mountain or mine, like “Jáchymov”</string>
+    <string name="ms_example_label">A find or label ID, like FT-7K3P-Q9XM</string>
+    <string name="ms_example_coords">Coordinates, like 50.3729, 12.9186</string>
+    <string name="ms_example_plus">A Plus code, like 9F2P8WQM+2R</string>
+    <string name="ms_offline_badge">Offline: showing saved places and your data only</string>
+    <string name="ms_online_loading">Searching online…</string>
+    <string name="ms_online_failed">Online search did not work. Showing saved places only.</string>
+    <string name="ms_no_results">Nothing found</string>
+    <string name="ms_no_results_online_off">Nothing found. Online place search is off.</string>
+    <string name="ms_try_again_nominatim">Search online again</string>
+    <string name="ms_online_switch">Online place search</string>
+    <string name="ms_online_notice">Sends what you type to Photon (OpenStreetMap), only while this switch is on. Nothing else is sent.</string>
+    <string name="ms_attribution">Places © OpenStreetMap contributors · GeoNames (CC BY 4.0)</string>
+    <string name="ms_kind_coordinates">Coordinates</string>
+    <string name="ms_kind_find">Find</string>
+    <string name="ms_kind_session">Survey</string>
+    <string name="ms_kind_area">Sweep area</string>
+    <string name="ms_kind_waypoint">Imported waypoint</string>
+    <string name="ms_kind_member">Group member</string>
+    <string name="ms_kind_community">Community map</string>
+    <string name="ms_kind_city">City</string>
+    <string name="ms_kind_town">Town</string>
+    <string name="ms_kind_village">Village</string>
+    <string name="ms_kind_mountain">Mountain</string>
+    <string name="ms_kind_mine">Mine</string>
+    <string name="ms_kind_place">Place</string>
+</resources>

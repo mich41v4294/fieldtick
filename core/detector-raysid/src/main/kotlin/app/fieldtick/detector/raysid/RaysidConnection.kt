@@ -63,7 +63,8 @@ class RaysidConnection(
 
     private val experimental = env.experimentalFeatures
     private val framer = RaysidFramer()
-    private val data = Channel<Any>(Channel.UNLIMITED)
+    /** Live frames; bounded so a connection nobody collects (handshake only, a stalled UI) can't grow without limit. */
+    private val data = Channel<Any>(1024, BufferOverflow.DROP_OLDEST)
     private val spectrumFrames = Channel<ByteArray>(256, BufferOverflow.DROP_OLDEST)
     private val settingsReplies = Channel<RaysidProtocol.Settings>(Channel.CONFLATED)
     private val versionReplies = Channel<RaysidProtocol.VersionPacket>(Channel.CONFLATED)

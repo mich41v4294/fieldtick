@@ -1,0 +1,79 @@
+name: Release Please
+
+# Keeps one open "chore: release x.y.z" pull request on main, built from the Conventional Commits since the last
+# release (version.txt + CHANGELOG.md). Merging it creates the tag and the GitHub release; the job below then calls
+# release.yml to build and attach the APKs. Config: release-please-config.json, .release-please-manifest.json.
+# See docs/RELEASING.md and CONTRIBUTING.md (commit conventions).
+#
+# Events caused by GITHUB_TOKEN do not start other workflows (except workflow_dispatch / workflow_call), so this
+# workflow starts the follow-up runs explicitly: CI for the release pull request and release.yml for the release.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Release pull request and tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    outputs:
+      release_created: ${{ steps.rp.outputs.release_created }}
+      tag_name: ${{ steps.rp.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        id: rp
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      # The release pull request is opened/updated with the workflow token, so no CI starts on it by itself;
+      # start CI by hand so the required checks run on the new commit (same trade-off as update-screenshots.yml).
+      - name: Start CI for the release pull request
+        if: steps.rp.outputs.prs_created == 'true' || steps.rp.outputs.pr != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.rp.outputs.pr }}
+        run: |
+          branch="$(printf '%s' "$PR" | jq -r '.headBranchName // empty')"
+          if [ -n "$branch" ]; then
+            gh workflow run ci.yml --ref "$branch" --repo "$GITHUB_REPOSITORY"
+          else
+            echo "::warning::No release pull request branch in the release-please output; run CI by hand."
+          fi
+
+  release:
+    name: Build and attach the release files
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+    secrets: inherit
+
+  # The Google Play listing texts and images for this exact release (texts filled with its version), attached to the release.
+  store-assets:
+    name: Play listing assets for the release
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/store-assets.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}

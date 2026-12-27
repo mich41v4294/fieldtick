@@ -90,9 +90,11 @@ class FakeRaysid(
     private fun fillSpectrum(s: LongArray, range: EnergyRange) {
         val peak = RaysidCalibration.channelOf(661.7, range)
         for (ch in s.indices) {
-            val e = RaysidCalibration.energyKeV(ch.toDouble(), range)
+            // Lower-edge convention: channel `ch` spans [ch, ch + 1), its counts belong at the centre ch + 0.5.
+            val x = ch + 0.5
+            val e = RaysidCalibration.energyKeV(x, range)
             val continuum = 4000.0 * exp(-e / 120.0) + 40.0
-            val p = 900.0 * exp(-((ch - peak) * (ch - peak)) / (2 * 30.0 * 30.0))
+            val p = 900.0 * exp(-((x - peak) * (x - peak)) / (2 * 30.0 * 30.0))
             s[ch] = Math.round(continuum + p)
         }
     }

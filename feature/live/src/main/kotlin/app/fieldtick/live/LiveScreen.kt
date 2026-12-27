@@ -6,12 +6,15 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,21 +23,25 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.SubcomposeLayout
@@ -53,28 +60,79 @@ import app.fieldtick.model.LinkState
  * - two-pane (landscape, unfolded foldables, tablets): hero and readouts left, chart right;
  *   on short landscape screens the toolbar becomes vertical on the end edge.
  *
+ * While a survey runs, the Stop survey FAB sits on the toolbar's line, to the right of the
+ * "Mark find" FAB (portrait, two-pane) or directly below it (vertical landscape toolbar).
+ *
  * The screen applies `WindowInsets.safeDrawing` itself; a hosting Scaffold should consume its
  * own insets (`Modifier.consumeWindowInsets`) before placing it.
  */
+/**
+ * Slot for the group-mode members strip (shown under the status row while a group outing runs). The host app
+ * provides it; the Live module knows nothing about groups.
+ */
+val LocalLiveGroupStrip = androidx.compose.runtime.staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
+
+/**
+ * Slot for a recommendation card the host app offers while a long survey runs (e.g. the battery optimisation
+ * hint); shown with the situational cards under the hero. Null shows nothing.
+ */
+val LocalLiveRecommendation = androidx.compose.runtime.staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
+
+/**
+ * A foldable half-open on a horizontal hinge (tabletop posture): the window-pixel Y of the hinge's top and bottom
+ * edges. The host app provides it from the window's fold; Live then keeps the readout above the hinge and the chart,
+ * tiles and controls below it. Null (the default) is every other posture.
+ */
+data class LiveTabletop(val hingeTopPx: Float, val hingeBottomPx: Float)
+
+val LocalLiveTabletop = androidx.compose.runtime.staticCompositionLocalOf<LiveTabletop?> { null }
+
 @Composable
 fun LiveScreen(state: LiveUiState, actions: LiveActions, modifier: Modifier = Modifier) {
     LiveTheme(state.display, state.reduceMotion) {
         KeepScreenOn(state.display.keepScreenOn)
         Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                val twoPane = maxWidth >= 600.dp && maxWidth >= maxHeight * 0.9f
+                val tabletop = LocalLiveTabletop.current
+                val twoPane = tabletop == null && maxWidth >= 600.dp && maxWidth >= maxHeight * 0.9f
                 val shortLandscape = twoPane && maxHeight < 520.dp
-                if (shortLandscape) {
-                    LandscapePane(state, actions, maxWidth, maxHeight)
-                } else if (twoPane) {
-                    TwoPane(state, actions, maxWidth, maxHeight)
-                } else {
-                    SinglePane(state, actions, maxWidth, maxHeight)
+                // The real height of the floating controls (toolbar + Stop survey), so the scrolling content can
+                // always be scrolled fully clear of them.
+                var floatingPx by remember { mutableIntStateOf(0) }
+                val density = LocalDensity.current
+                val clearance = with(density) { floatingPx.toDp() } + FloatingBottomInset + 8.dp
+                // Without a connection and survey there is nothing a field toolbar can act on.
+                val showToolbar = state.surveying || state.link.state != LinkState.DISCONNECTED
+                CompositionLocalProvider(LocalToolbarClearance provides if (showToolbar) clearance else 0.dp) {
+                    if (tabletop != null) {
+                        TabletopPane(state, actions, maxWidth, tabletop)
+                    } else if (shortLandscape) {
+                        LandscapePane(state, actions, maxWidth, maxHeight)
+                    } else if (twoPane) {
+                        TwoPane(state, actions, maxWidth, maxHeight)
+                    } else {
+                        SinglePane(state, actions, maxWidth, maxHeight)
+                    }
                 }
-                if (shortLandscape) {
-                    LiveToolbar(state, actions, vertical = true, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
+                if (!showToolbar) {
+                    // Nothing floats; the clearance above is 0 already.
+                } else if (shortLandscape) {
+                    // Stop survey sits below the "Mark find" FAB inside the vertical toolbar group.
+                    LiveToolbar(
+                        state, actions, vertical = true,
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
+                        compact = true,
+                    )
                 } else {
-                    LiveToolbar(state, actions, vertical = false, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+                    // [toolbar][Mark find][Stop survey] on one line; its measured height drives the content clearance.
+                    LiveToolbar(
+                        state, actions, vertical = false,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = FloatingBottomInset)
+                            .onSizeChanged { floatingPx = it.height },
+                        compact = maxWidth < 412.dp,
+                    )
                 }
             }
         }
@@ -82,7 +140,14 @@ fun LiveScreen(state: LiveUiState, actions: LiveActions, modifier: Modifier = Mo
     }
 }
 
-private val ToolbarClearance = 104.dp
+private val FloatingBottomInset = 16.dp
+
+/** Bottom padding the scrolling columns need to clear the floating controls (measured in [LiveScreen]). */
+private val LocalToolbarClearance = compositionLocalOf { 104.dp }
+
+/** Bottom clearance for the scrolling columns: the measured toolbar (and Stop survey button) stack. */
+@Composable
+private fun toolbarClearance(@Suppress("UNUSED_PARAMETER") state: LiveUiState): Dp = LocalToolbarClearance.current
 
 @Composable
 private fun SinglePane(state: LiveUiState, actions: LiveActions, maxWidth: Dp, maxHeight: Dp) {
@@ -93,11 +158,12 @@ private fun SinglePane(state: LiveUiState, actions: LiveActions, maxWidth: Dp, m
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = tokens.pad)
-            .padding(top = 8.dp, bottom = ToolbarClearance),
+            .padding(top = 8.dp, bottom = toolbarClearance(state)),
         verticalArrangement = Arrangement.spacedBy(tokens.gap),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        StatusRow(state, onOpenStatus = actions.onOpenStatus)
+        StatusRow(state, onOpenStatus = actions.onOpenStatus, onChip = actions.onOpenStatusChip)
+        LocalLiveGroupStrip.current?.invoke()
         BannerOverHero(state, actions, heroSize)
         ConnectButton(state, actions)
         ContextCards(state, actions)
@@ -106,6 +172,51 @@ private fun SinglePane(state: LiveUiState, actions: LiveActions, maxWidth: Dp, m
             ChartCard(state, actions.onChartRangeChange, actions.onChartLogScaleChange, Modifier.fillMaxWidth(), chartHeight = 190.dp)
         }
         SessionCardIfUseful(state, actions)
+    }
+}
+
+/**
+ * Tabletop posture (foldable half-open, screen on a table or a stand): the status and the hero reading fill the half
+ * above the hinge and are never scrolled; the tiles, chart, cards and the floating toolbar sit in the half below it,
+ * where the hand is. Nothing is drawn across the hinge.
+ */
+@Composable
+private fun TabletopPane(state: LiveUiState, actions: LiveActions, maxWidth: Dp, split: LiveTabletop) {
+    val tokens = LocalLiveTokens.current
+    val density = LocalDensity.current
+    // The pane's own top in window pixels: the hinge position is a window coordinate.
+    var originPx by remember { mutableFloatStateOf(0f) }
+    val topHeight = with(density) { (split.hingeTopPx - originPx).coerceAtLeast(0f).toDp() }
+    val hingeHeight = with(density) { (split.hingeBottomPx - split.hingeTopPx).coerceAtLeast(0f).toDp() }
+    Column(Modifier.fillMaxSize().onGloballyPositioned { originPx = it.positionInWindow().y }) {
+        Column(
+            Modifier.fillMaxWidth().height(topHeight).clipToBounds().padding(horizontal = tokens.pad).padding(top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(tokens.gap),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            StatusRow(state, onOpenStatus = actions.onOpenStatus, onChip = actions.onOpenStatusChip)
+            LocalLiveGroupStrip.current?.invoke()
+            BannerOverHero(state, actions, min(min(maxWidth - tokens.pad * 2, 340.dp), topHeight - 72.dp).coerceAtLeast(160.dp))
+        }
+        Spacer(Modifier.height(hingeHeight))
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = tokens.pad)
+                .padding(top = 8.dp, bottom = toolbarClearance(state)),
+            verticalArrangement = Arrangement.spacedBy(tokens.gap),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            ConnectButton(state, actions)
+            ContextCards(state, actions)
+            if (hasData(state)) {
+                MetricTiles(state)
+                ChartCard(state, actions.onChartRangeChange, actions.onChartLogScaleChange, Modifier.fillMaxWidth(), chartHeight = 190.dp)
+            }
+            SessionCardIfUseful(state, actions)
+        }
     }
 }
 
@@ -123,18 +234,19 @@ private fun TwoPane(state: LiveUiState, actions: LiveActions, maxWidth: Dp, maxH
                 .weight(0.44f)
                 .fillMaxHeight()
                 .verticalScroll(rememberScrollState())
-                .padding(top = 8.dp, bottom = ToolbarClearance),
+                .padding(top = 8.dp, bottom = toolbarClearance(state)),
             verticalArrangement = Arrangement.spacedBy(tokens.gap),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            StatusRow(state, onOpenStatus = actions.onOpenStatus)
+            StatusRow(state, onOpenStatus = actions.onOpenStatus, onChip = actions.onOpenStatusChip)
+            LocalLiveGroupStrip.current?.invoke()
             BannerOverHero(state, actions, min(min(leftWidth, 400.dp), maxHeight * 0.5f).coerceAtLeast(200.dp))
             ConnectButton(state, actions)
             if (hasData(state)) MetricTiles(state)
             ContextCards(state, actions)
         }
         Column(
-            Modifier.weight(0.56f).fillMaxHeight().padding(top = 8.dp, bottom = ToolbarClearance),
+            Modifier.weight(0.56f).fillMaxHeight().padding(top = 8.dp, bottom = toolbarClearance(state)),
             verticalArrangement = Arrangement.spacedBy(tokens.gap),
         ) {
             ChartCard(
@@ -172,7 +284,7 @@ private fun LandscapePane(state: LiveUiState, actions: LiveActions, maxWidth: Dp
             Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(tokens.gap),
         ) {
-            StatusRow(state, onOpenStatus = actions.onOpenStatus)
+            StatusRow(state, onOpenStatus = actions.onOpenStatus, onChip = actions.onOpenStatusChip)
             Banner(state, actions)
             ContextCards(state, actions)
             if (hasData(state)) {
@@ -246,21 +358,28 @@ private fun ContextCards(state: LiveUiState, actions: LiveActions) {
     state.findDetector?.takeIf { state.link.state != LinkState.CONNECTED }?.let {
         FindDetectorCard(it, state.nowWallMs, actions.onLocatorBeep, actions.onNavigateToDetector)
     }
-    when (state.background.phase) {
-        BackgroundPhase.CAPTURING -> BackgroundCaptureCard(state.background, actions.onCancelBackground)
-        BackgroundPhase.NOT_SET -> if (state.link.state == LinkState.CONNECTED && state.reading != null) {
-            NoBackgroundCard(actions.onSetBackground)
-        }
-        BackgroundPhase.SET -> if (state.background.unsteady) {
-            BackgroundUnsteadyCard(actions.onSetBackground, actions.onDismissBackgroundWarning)
+    if (state.background.phase == BackgroundPhase.CAPTURING) BackgroundCaptureCard(state.background, actions.onCancelBackground)
+    // Hints and advice: one card shows as it is, several fold into one "N notices" row (they used to push the tiles away).
+    NoticeStack {
+        CpsCompareBanner(state.display.hero)
+        LocalLiveRecommendation.current?.invoke()
+        when (state.background.phase) {
+            BackgroundPhase.NOT_SET -> if (state.link.state == LinkState.CONNECTED && state.reading != null) {
+                NoBackgroundCard(actions.onSetBackground)
+            }
+            BackgroundPhase.SET -> if (state.background.unsteady) {
+                BackgroundUnsteadyCard(actions.onSetBackground, actions.onDismissBackgroundWarning)
+            }
+            BackgroundPhase.CAPTURING -> Unit
         }
     }
 }
 
 @Composable
 private fun SessionCardIfUseful(state: LiveUiState, actions: LiveActions) {
-    // Keep the session card available during a survey so Stop survey remains reachable even while
-    // the detector is reconnecting. Without a survey or recording there is nothing to show.
+    // Keep the session card available during a survey so the recording controls stay reachable
+    // even while the detector is reconnecting. Without a survey or recording there is nothing
+    // to show. (Stop survey itself floats with the toolbar — see LiveScreen.)
     if (!state.surveying && state.link.state == LinkState.DISCONNECTED && !state.recording.active) return
     SessionCard(state, actions)
 }
@@ -274,8 +393,6 @@ private fun ConnectButton(state: LiveUiState, actions: LiveActions) {
         modifier = Modifier.heightIn(min = if (tokens.glove) 72.dp else 56.dp).widthIn(min = 220.dp),
         contentPadding = ButtonDefaults.contentPaddingFor(56.dp),
     ) {
-        Icon(Icons.AutoMirrored.Rounded.BluetoothSearching, null, Modifier.size(24.dp))
-        Spacer(Modifier.size(10.dp))
         Text(stringResource(R.string.live_connect), style = MaterialTheme.typography.titleMedium)
     }
 }

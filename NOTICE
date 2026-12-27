@@ -3,8 +3,10 @@ FieldTick
 Copyright 2026 FieldTick contributors.
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 
-The release licence/notice archive also contains the full MIT and Apache-2.0 texts and the BSD
-text in third_party_licenses; see third_party_licenses/README.md for the project mapping.
+The release licence/notice archive also contains the full MIT, Apache-2.0 and BSD texts in
+third_party_licenses; see third_party_licenses/README.md for the project mapping. The same files
+(LICENSE, NOTICE and the texts) are packaged inside the APK (assets/licenses) and shown in the app
+under Settings > About > Full licence texts.
 
 Protocol knowledge and test fixtures in core/protocol are derived from the following
 MIT-licensed projects:
@@ -28,6 +30,24 @@ core/detector-radiacode (RadiacodeModels.latestKnown). The official app's connec
 sequence (which reads are safe to send) was taken as fact from the HCI trace published in
 r00tat/ffn-hydrantenmap docs/plans/2026-04-21-radiacode-protocol-findings.md.
 
+ADB-over-Wi-Fi install of the watch app (core/adb, sideload builds only) speaks Android's wireless-debugging
+pairing protocol. Its SPAKE2 step (core/spake2 Spake2.kt) is FieldTick's own Kotlin implementation, written from
+BoringSSL's crypto/curve25519/spake25519.cc (the algorithm adbd and `adb pair` use; the fixed points M and N are
+BoringSSL's published constants) and the AOSP adb pairing sources (packages/modules/adb, Apache-2.0); no code
+from either project is copied.
+
+ScintiCore driver (core/detector-scinticore) is FieldTick's own Kotlin code, implemented from the
+open-source ScintiCore V1 project (facts only, reimplemented; no code copied):
+
+- OK1GAL/ScintiCore_V1 — https://github.com/OK1GAL/ScintiCore_V1
+  Copyright (c) 2024–2026 ok1gal (ScintiCore Project). Firmware, software and documentation are
+  MIT-licensed; the hardware designs are CERN-OHL-S-2.0 (FieldTick uses and redistributes none of
+  the hardware). Facts taken: the WIM BLE GATT layout (service/characteristic UUIDs, payload
+  encodings, advertise/match rules) from docs/protocols/wim_ble_gatt_protocol.md and the WIM
+  firmware, and the DPU binary serial protocol (16-byte frames, 518-byte $RHB bulk histogram,
+  additive-checksum behaviour, command set) from docs/protocols/dpu_serial_protocol.md and the DPU
+  firmware. No upstream code, firmware or documentation text is copied into FieldTick.
+
 Community map data (read at run time, never bundled):
 - Žhavá místa (zhavamista.cz): content © its authors, CC BY-NC; shown read-only with links.
 - Safecast (api.safecast.org): measurements published as CC0 (https://safecast.org/data/), credited
@@ -35,17 +55,31 @@ Community map data (read at run time, never bundled):
   taken from Safecast/safecastapi (cron/dump_measurements_ios.sql, MIT-licensed repository);
   reimplemented, no code copied. "Safecast" is a trademark of the Momoko Ito Foundation.
 
-National map imagery and terrain (read at run time, never bundled):
+Bundled map data: simplified national border polygons (CZ, SK, PL, DE, AT, HU, SI) in
+feature/map CountryBorders.kt, derived from Natural Earth ne_50m_admin_0_countries
+(https://www.naturalearthdata.com, public domain; credit "Made with Natural Earth" given as a
+courtesy). They only decide which terrain/LIDAR tiles are requested.
+
+Map imagery, satellite and terrain layers (read at run time, never bundled):
+- EOX IT Services GmbH, Sentinel-2 cloudless 2016 mosaic (global satellite imagery): required
+  credit "Sentinel-2 cloudless – https://s2maps.eu by EOX IT Services GmbH (Contains modified
+  Copernicus Sentinel data 2016 & 2017)", CC BY 4.0; terms: https://s2maps.eu/#license.
+- OpenTopoMap (worldwide tourist layer): map style © OpenTopoMap, CC BY-SA 3.0; map data
+  © OpenStreetMap contributors (ODbL) with SRTM credit. Interactive use and ambient caching
+  only; its tile terms do not allow offline-region prefetching, so FieldTick excludes this
+  source from offline downloads.
 - ČÚZK orthophoto (CZ aerial base map): "Ortofoto © ČÚZK – on-line", CC BY 4.0 under the
   ČÚZK spatial-data and network-services terms.
 - GKÚ Bratislava / ÚGKK SR orthophotomosaic: © GKÚ Bratislava, ÚGKK SR, CC BY 4.0.
-  Used for the Slovak aerial base map; the lidar overlay uses the separate Freemap service below.
+  Used for the Slovak aerial base map.
+- GKÚ Bratislava / ZBGIS DMR 5.0 (SK lidar terrain, primary): LIDAR terrain © GKÚ Bratislava,
+  ÚGKK SR, CC BY 4.0. WMS: https://zbgisws.skgeodesy.sk/zbgis_dmr_wms/service.svc/get
 - Terrain Tiles (AWS Open Data; global hillshade, not national): Mapzen; EU-DEM © Copernicus,
   SRTM © USGS. Attribution per
   https://github.com/tilezen/joerd/blob/master/docs/attribution.md.
 - ČÚZK DMR 5G (CZ lidar terrain): LIDAR terrain © ČÚZK, CC BY 4.0; WMS grayscale hillshade.
-- Freemap Slovakia / ÚGKK SR DMR 5.0 (SK lidar terrain): LIDAR terrain © ÚGKK SR,
-  2017-2023 / Freemap Slovakia, CC BY 4.0.
+- Freemap Slovakia / ÚGKK SR DMR 5.0 (SK lidar terrain, fallback only while the national
+  portal is unavailable): LIDAR terrain © ÚGKK SR, 2017-2023 / Freemap Slovakia, CC BY 4.0.
   XYZ hillshade: https://dmr5-shading.tiles.freemap.sk/{z}/{x}/{y}.jpg
 - GUGiK / Geoportal.gov.pl (PL shaded relief): LIDAR terrain © GUGiK / Geoportal.gov.pl.
   The service's AccessConstraints exclude automatic image harvesting; FieldTick disables
@@ -60,6 +94,47 @@ National map imagery and terrain (read at run time, never bundled):
   the GURS general terms (e-prostor.gov.si); the credit names the source, the data type and
   the dataset status date. WMS layer SI.GURS.ZPDZ:LIDAR. Coverage, formats and verification:
   docs/LIDAR_SOURCES.md.
+- swisstopo (CH terrain hillshade): Terrain © swisstopo, swissALTI3D; free geodata (OGD) terms,
+  source credit required; WMTS layer ch.swisstopo.swissalti3d-reliefschattierung.
+- IGN Géoplateforme (FR lidar hillshade): LIDAR terrain © IGN, LiDAR HD; Licence Ouverte 2.0 and
+  the cartes.gouv.fr terms of use; WMTS layer IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW.
+- IGN-CNIG (ES lidar surface model): LIDAR surface © IGN-CNIG, PNOA-LiDAR, CC BY 4.0 (scne.es);
+  Mapa LiDAR WMTS, a shaded surface model (not a terrain model).
+- Digitaal Vlaanderen (Flemish lidar hillshade): LIDAR terrain © Digitaal Vlaanderen, DHMV II;
+  free use of the geographic web services with source credit.
+- SPW Wallonie (Walloon lidar hillshade): LIDAR terrain © SPW (Service public de Wallonie),
+  2021-2022; listed as open data in the Géoportail catalogue (service metadata names no licence).
+- AHN (Dutch lidar hillshade): LIDAR terrain © AHN / Esri Nederland; AHN4 DTM 0.5 m data is
+  CC0 1.0, served by the Esri Nederland ImageServer.
+- Autonome Provinz Bozen – Südtirol (South Tyrol lidar hillshade): LIDAR terrain © Autonome Provinz
+  Bozen – Südtirol; DTM 0.5 m hillshade WMS (service states no fees or access constraints).
+- Environment Agency (England lidar hillshade): Contains Environment Agency information
+  © Environment Agency, Open Government Licence v3.0.
+
+Place search (Map tab):
+- GeoNames gazetteer (https://www.geonames.org), CC BY 4.0: the bundled offline place list
+  (populated places, mountains and mines of CZ and SK, places over 1000 inhabitants of PL, DE,
+  AT, HU and UA) is derived from the GeoNames dumps; "Places © GeoNames" is shown in the search panel.
+- Photon geocoder (photon.komoot.io, komoot) and Nominatim (nominatim.openstreetmap.org,
+  OpenStreetMap Foundation): online place search; results are © OpenStreetMap contributors (ODbL).
+  Only user-typed text (debounced, 3+ characters for Photon; Nominatim on explicit submit, at most
+  once a second) and the map-view centre are sent.
+- Plus codes (Open Location Code): decoded by FieldTick's own implementation of the public
+  specification (https://github.com/google/open-location-code, Apache-2.0); no code is copied.
+
+Elevation values for the sweep planner (raw heights, fetched for one area when the user asks and kept
+on the device; no hillshade pictures; details and verification: docs/LIDAR_SOURCES.md):
+- ČÚZK DMR 5G: © ČÚZK, DMR 5G, CC BY 4.0 (ArcGIS ImageServer exportImage).
+- AHN4 DTM 0.5 m: Actueel Hoogtebestand Nederland, CC0 1.0 (Esri Nederland ImageServer exportImage).
+- IGN Géoplateforme (FR): © IGN, LiDAR HD MNT and RGE ALTI, Licence Ouverte 2.0 (WMS-R, raw 32-bit
+  float answer, layers IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93 and
+  ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES).
+- GUGiK / Geoportal.gov.pl (PL): © GUGiK / Geoportal.gov.pl, NMT 1 m grid; the Geoportal states the data
+  is free of charge for any purpose (WCS coverage DTM_PL-KRON86-NH_TIFF, at most 7 km² per request).
+- IGN-CNIG (ES): © Instituto Geográfico Nacional de España, MDT05, CC BY 4.0 (scne.es), WCS coverage
+  Elevacion4258_5 (whole metres).
+- Terrain Tiles (AWS Open Data, Terrarium PNG): Mapzen; EU-DEM © Copernicus, SRTM © USGS, as above;
+  the coarse worldwide fallback (about 30 m).
 
 Raysid driver (core/detector-raysid):
 
@@ -119,8 +194,10 @@ core/detector-multigeiger) are FieldTick's own Kotlin code. Protocol facts and l
 
 Facts only, no code, from repositories without a licence file or under the GPL:
 Safecast/bGeigieNanoKit and Safecast/bGeigieCast (sentence format, UUIDs, BLE segmentation; one
-README log line as a test vector) and ecocurious2/MultiGeiger (GPL-3.0; BLE Heart Rate layout and
-tube table). AtomFast sensitivity: KB Radar brochure as published by Gammaspectacular.
+README log line as a test vector), ecocurious2/MultiGeiger (GPL-3.0; BLE Heart Rate layout and
+tube table) and glennmckechnie/weewx-uradmon (GPL-3.0; the local `/j` JSON endpoint shape and the
+20 s minimum poll period of uRADMonitor A3/KIT1/D stations, core/detector-lan URadMonitorDriver.kt).
+AtomFast sensitivity: KB Radar brochure as published by Gammaspectacular.
 
 USB transports and drivers (app/src/main/kotlin/app/fieldtick/usb, core/detector-radpro,
 core/detector-gqgmc, core/detector-radiacode USB bulk profile):
@@ -158,3 +235,94 @@ Facts only, no code copied, from GPL repositories:
 OpenGammaProject/Open-Gamma-Detector (GPL-3.0; documented case-sensitive serial commands in
 software/README.md and semicolon-separated event/histogram line format). No code was taken from
 ssesselmann/impulse (GPL-3.0) or Am6er/BecqMoni (GPL-2.0).
+
+Bundled libraries (also attributed in the app's About screen, which lists the same resolved set):
+
+<!-- BEGIN GENERATED: third-party-libraries -->
+Libraries packaged in the apps (generated from the resolved dependency graph by licensee; do not edit.
+The phone app contains all of them, the watch app a subset):
+
+- AndroidX libraries (Apache-2.0 / BSD-3-Clause) — Apache-2.0 / BSD-3-Clause — https://developer.android.com/jetpack
+  androidx.camera:camera-core:1.6.2
+- AndroidX libraries (Apache-2.0) — Apache-2.0 — https://developer.android.com/jetpack
+  199 artifacts
+- AndroidX libraries (BSD-3-Clause) — BSD-3-Clause — https://developer.android.com/jetpack
+  androidx.datastore:datastore-preferences-external-protobuf:1.3.0, androidx.glance:glance-appwidget-external-protobuf:1.2.0, androidx.wear.protolayout:protolayout-external-protobuf:1.4.2
+- AutoValue Annotations — Apache-2.0 — https://github.com/google/auto
+  com.google.auto.value:auto-value-annotations:1.6.3
+- Checker Qual — MIT — https://github.com/typetools/checker-framework
+  org.checkerframework:checker-qual:3.43.0
+- Dagger — Apache-2.0 — https://github.com/google/dagger/
+  com.google.dagger:dagger:2.59
+- error-prone annotations — Apache-2.0 — https://github.com/google/error-prone
+  com.google.errorprone:error_prone_annotations:2.28.0
+- FindBugs-jsr305 — Apache-2.0 — https://code.google.com/p/jsr-305/
+  com.google.code.findbugs:jsr305:3.0.2
+- Google Play services — Android SDK License — https://developer.android.com/studio/terms
+  com.google.android.gms:play-services-base:18.5.0, com.google.android.gms:play-services-basement:18.10.0, com.google.android.gms:play-services-nearby:19.5.1, com.google.android.gms:play-services-tasks:18.2.0, com.google.android.gms:play-services-wearable:20.0.1
+- Gson — Apache-2.0 — https://github.com/google/gson/gson/
+  com.google.code.gson:gson:2.10.1
+- Guava InternalFutureFailureAccess and InternalFutures — Apache-2.0 — https://github.com/google/guava
+  com.google.guava:failureaccess:1.0.2
+- Guava ListenableFuture only — Apache-2.0 — https://github.com/google/guava
+  com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava
+- Guava: Google Core Libraries for Java — Apache-2.0 — https://github.com/google/guava
+  com.google.guava:guava:33.3.1-android
+- HiveMQ MQTT Client — Apache-2.0 — https://github.com/hivemq/hivemq-mqtt-client
+  com.hivemq:hivemq-mqtt-client:1.4.2
+- J2ObjC Annotations — Apache-2.0 — https://github.com/google/j2objc
+  com.google.j2objc:j2objc-annotations:3.0.0
+- Jakarta Dependency Injection — Apache-2.0 — https://github.com/eclipse-ee4j/injection-api
+  jakarta.inject:jakarta.inject-api:2.0.1
+- Java Concurrency Tools Core Library — Apache-2.0 — https://github.com/JCTools/JCTools
+  org.jctools:jctools-core:4.0.7
+- javax.inject — Apache-2.0 — https://code.google.com/p/atinject/source/checkout
+  javax.inject:javax.inject:1
+- JSpecify annotations — Apache-2.0 — https://github.com/jspecify/jspecify/
+  org.jspecify:jspecify:1.0.0
+- Kotlin, kotlinx and JetBrains annotations — Apache-2.0 — https://kotlinlang.org
+  15 artifacts
+- MapLibre Android (Apache-2.0) — Apache-2.0 — https://github.com/maplibre/maplibre-native
+  org.maplibre.gl:android-sdk-geojson:6.0.1, org.maplibre.gl:android-sdk-turf:6.0.1
+- MapLibre Android (BSD-2-Clause) — BSD-2-Clause — https://github.com/maplibre/maplibre-native
+  org.maplibre.gl:android-sdk:13.8.1, org.maplibre.gl:maplibre-android-gestures:0.0.4
+- Netty — Apache-2.0 — https://netty.io
+  7 artifacts
+- OkHttp — Apache-2.0 — https://github.com/square/okhttp
+  com.squareup.okhttp3:okhttp:4.12.0
+- Okio — Apache-2.0 — https://github.com/square/okio
+  com.squareup.okio:okio:3.17.0, com.squareup.okio:okio-jvm:3.17.0
+- reactive-streams — MIT-0 — https://github.com/reactive-streams/reactive-streams
+  org.reactivestreams:reactive-streams:1.0.4
+- RxJava — Apache-2.0 — https://www.apache.org/licenses/LICENSE-2.0
+  io.reactivex.rxjava2:rxjava:2.2.21
+- Timber — Apache-2.0 — https://github.com/JakeWharton/timber
+  com.jakewharton.timber:timber:5.0.1
+- usb-serial-for-android — MIT — https://github.com/mik3y/usb-serial-for-android
+  com.github.mik3y:usb-serial-for-android:3.12.0
+- ZXing Core — Apache-2.0 — https://github.com/zxing/zxing
+  com.google.zxing:core:3.5.4
+[Drive sync builds only]
+- AndroidX libraries — Apache-2.0 — https://developer.android.com/jetpack
+  androidx.browser:browser:1.3.0
+- AppAuth for Android — Apache-2.0 — https://github.com/openid/AppAuth-Android/
+  net.openid:appauth:0.11.1
+[End of Drive-sync-only text]
+<!-- END GENERATED: third-party-libraries -->
+
+Notes on the libraries above:
+- MapLibre Native (BSD 2-Clause): full text with its copyright holders in
+  third_party_licenses/MapLibre-Native-BSD-2-Clause.txt.
+- hivemq/hivemq-mqtt-client: Copyright 2018-present HiveMQ and the HiveMQ Community (MQTT integration,
+  core/integration-mqtt). mik3y/usb-serial-for-android (MIT) is attributed in the USB transports
+  section above.
+- The Protocol Buffers lite runtime (BSD 3-Clause, © Google) is repackaged inside AndroidX DataStore (both
+  apps) and the Wear OS ProtoLayout libraries (watch app).
+- Google Play services (Wear OS Data Layer link between phone and watch) is used under the Android
+  Software Development Kit License (https://developer.android.com/studio/terms).
+- reactive-streams is MIT-0 (CC0-equivalent, no attribution required).
+- OkHttp bundles the Public Suffix List (publicsuffix.org), licensed MPL-2.0
+  (https://www.mozilla.org/MPL/2.0/); used unmodified.
+
+Nuclear data: the gamma-line energies and intensities in core/signal IsotopeLibrary are physical
+constants of standard evaluated nuclear data (facts, not a copied table); no dataset is bundled.

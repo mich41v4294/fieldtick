@@ -259,6 +259,12 @@ class AudioOutputs(
         announcer.speak(SpeechPriority.REQUESTED) { lang -> app.fieldtick.audio.speech.RockPrompts.text(prompt, lang) }
     }
 
+    /** Sweep-helper / navigate-to guidance: short sentences, spoken at "requested" priority (never over an alarm). */
+    fun speakGuidance(speech: app.fieldtick.audio.speech.GuidanceSpeech): Unit = synchronized(lock) {
+        scheduler.markOtherSpeech(clock())
+        announcer.speak(SpeechPriority.REQUESTED) { lang -> app.fieldtick.audio.speech.GuidancePhrases.text(speech, lang) }
+    }
+
     /** Mutes/unmutes ticks and tones (alarms always sound), with a confirming earcon. */
     fun setMuted(muted: Boolean): Unit = synchronized(lock) {
         if (muted == engine.isMuted) return
@@ -267,6 +273,15 @@ class AudioOutputs(
     }
 
     val isMuted: Boolean get() = engine.isMuted
+
+    /**
+     * Pauses ticks and routine speech while a voice note is recorded or played, without an earcon and without
+     * touching the user's mute. Alarms are never held back.
+     */
+    fun setVoiceNoteHold(hold: Boolean): Unit = synchronized(lock) {
+        engine.setVoiceNoteHold(hold)
+        announcer.setVoiceNoteHold(hold)
+    }
 
     /**
      * What the watch currently plays on its own speaker (or watch-paired earbuds), as it reported. Pass

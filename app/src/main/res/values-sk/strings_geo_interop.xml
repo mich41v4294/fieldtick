@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Share location -->
+    <string name="geo_filter_label">Otvoriť polohu vo FieldTick</string>
+    <string name="geo_share_title">Zdieľať polohu</string>
+    <string name="geo_share_cd">Zdieľať polohu</string>
+    <string name="geo_share_exact">Presná poloha</string>
+    <string name="geo_share_approx">Približná, asi %1$d\u00A0m</string>
+    <string name="geo_share_private_hint">Tento nález je súkromný. Aplikácie, ktorým jeho polohu pošlete, budú vedieť, kde je. Zvoľte približnú polohu, aby presné miesto zostalo skryté.</string>
+    <string name="geo_share_public_hint">Verejné nálezy sa v predvolenom nastavení zdieľajú približne, s rozostrením z nastavení.</string>
+    <string name="geo_open_google">Otvoriť v Mapách Google</string>
+    <string name="geo_navigate">Spustiť navigáciu</string>
+    <string name="geo_navigate_summary">V Mapách Google, Mapy.cz alebo inej navigačnej aplikácii</string>
+    <string name="geo_open_mapy">Otvoriť v Mapy.cz</string>
+    <string name="geo_open_any">Otvoriť v ľubovoľnej mapovej aplikácii</string>
+    <string name="geo_open_any_summary">GeoShare, OsmAnd, Organic Maps a ďalšie</string>
+    <string name="geo_share_text">Zdieľať ako text</string>
+    <string name="geo_copy">Kopírovať súradnice</string>
+    <string name="geo_copied">Súradnice skopírované</string>
+    <string name="geo_no_app">V tomto telefóne to žiadna aplikácia neotvorí</string>
+    <string name="geo_format_label">Formát súradníc pri kopírovaní a zdieľaní</string>
+    <string name="geo_format_decimal">Desatinný</string>
+    <string name="geo_format_dms">Stupne</string>
+    <string name="geo_format_both">Oba</string>
+
+    <!-- Receiving a location -->
+    <string name="geo_from_google">Poloha z Máp Google</string>
+    <string name="geo_from_mapy">Poloha z Mapy.cz</string>
+    <string name="geo_from_osm">Poloha z OpenStreetMap</string>
+    <string name="geo_from_osmand">Poloha z OsmAnd</string>
+    <string name="geo_from_plus">Poloha z Plus kódu</string>
+    <string name="geo_from_coordinates">Poloha zo zdieľaných súradníc</string>
+    <string name="geo_from_geo">Poloha z mapovej aplikácie</string>
+    <string name="geo_from_other">Poloha z mapového odkazu</string>
+    <string name="geo_unnamed">Zdieľaná poloha</string>
+    <string name="geo_save_find">Uložiť ako nález</string>
+    <string name="geo_saved">Uložené ako nález</string>
+    <string name="geo_save_failed">Nález sa nepodarilo uložiť</string>
+    <string name="geo_plan_sweep">Naplánovať prehľadanie okolia</string>
+    <string name="geo_none">V zdieľanom obsahu nie je žiadna poloha.</string>
+    <string name="geo_search_only">Odkaz neobsahuje súradnice, iba vyhľadávanie „%1$s“. Otvorte ho v mapovej aplikácii, alebo použite vyhľadávanie na mape.</string>
+
+    <!-- Short links -->
+    <string name="geo_service_google">Google</string>
+    <string name="geo_service_mapy">Mapy.cz (Seznam)</string>
+    <string name="geo_service_osm">OpenStreetMap</string>
+    <string name="geo_short_title">Zistiť miesto z krátkeho odkazu?</string>
+    <string name="geo_short_body">Odkaz obsahuje iba krátky kód, takže miesto pozná len služba %1$s. FieldTick sa jej môže raz opýtať. Služba potom uvidí internetovú adresu tohto telefónu a ktorý odkaz to bol. Nič ďalšie sa neodosiela a odkaz sa neukladá. Odkaz môžete aj zdieľať cez GeoShare, ktorý ho zistí za vás.</string>
+    <string name="geo_short_confirm">Zistiť</string>
+    <string name="geo_short_working">Zisťujem miesto…</string>
+    <string name="geo_short_offline">Nie ste pripojení na internet. Skúste to neskôr.</string>
+    <string name="geo_short_failed">Odkaz sa nepodarilo zistiť. Zdieľajte ho cez GeoShare, alebo ho otvorte v prehliadači.</string>
+    <string name="geo_short_no_coordinates">Odkaz vedie na vyhľadávanie, nie na miesto so súradnicami.</string>
+</resources>

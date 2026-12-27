@@ -3,7 +3,7 @@
 **Working name:** *FieldTick*.
 **What it is:** an Android phone app and a Wear OS companion for hands-free radiation prospecting with supported detectors carried on a stick. RadiaCode was the original reference detector; the app now has a vendor-neutral driver layer and multi-transport support.
 
-**Status:** implementation notes updated 2026-12-24. Sections 1–15 retain the original RadiaCode research and design context; §9 and §17 describe the current architecture and implementation, §16 is historical Phase 0 progress. The original answers are retained for context and do not limit supported hardware.
+**Status:** implementation notes updated 2026-12-26. Sections 1–15 retain the original RadiaCode research and design context; §9 and §17 describe the current architecture and implementation, §16 is historical Phase 0 progress. The original answers are retained for context and do not limit supported hardware.
 
 ---
 
@@ -161,7 +161,7 @@ The official knowledge base, Home Assistant integration and community apps all a
     - time sync;
     - dose and spectrum reset;
     - push thresholds to the device itself as a backup alarm.
-21. **Simulator / demo mode.** Built-in simulators include a byte-level RadiaCode that generates Poisson counts with scriptable hotspots and a ScintiCore placeholder for capability-gated paths. They are essential for development and testing, and handy for showing the app without radioactive rocks.
+21. **Simulator / demo mode.** Built-in simulators include a byte-level RadiaCode that generates Poisson counts with scriptable hotspots and a byte-level ScintiCore WIM BLE simulator (real GATT service, cached-spectrum model, capability-gated paths). They are essential for development and testing, and handy for showing the app without radioactive rocks.
 22. **Diagnostics screen.** Connection event log, RSSI, packet rate, reconnect count and an exportable debug bundle, for when BLE misbehaves in the field.
 23. **Optional standalone watch mode, later.** The watch connects directly to the RadiaCode when the phone is left in the car. It reuses the same pure-Kotlin protocol module.
 
@@ -243,7 +243,7 @@ The official knowledge base, Home Assistant integration and community apps all a
 
 **As built (review 2026-12-23)**
 - Ticks use `USAGE_MEDIA`, not `USAGE_ASSISTANCE_SONIFICATION`: the latter is aliased to the ring stream on phones and muted on vibrate/silent.
-- Speech queue: an alarm never cuts off a *more severe* alarm that is already speaking; it queues behind it. Severity order: DANGER > link lost > WARNING > NOTICE. One alarm update is spoken most severe first, with at most one "back to normal".
+- Speech queue: an alarm never cuts off a *more severe* alarm that is already speaking; it queues behind it. Severity order: high alarm (`DANGER` level) > link lost > WARNING > NOTICE. One alarm update is spoken most severe first, with at most one "back to normal".
 - A TTS engine that fails, hangs in init (15 s) or dies mid-session is re-bound with backoff (2 s, 10 s, 30 s, then every 60 s). `TextToSpeech` never reconnects by itself.
 - Periodic readings pause during phone or VoIP calls. Alarms still speak.
 - With "alarms on the phone speaker" on and no earbuds, the alarm earcon plays at alarm volume, not at the speaker's media volume.
@@ -399,7 +399,7 @@ Optional **haptic Geiger**: pulse rate tracks σ above background. Watch-battery
 
 ## 9. Architecture
 
-Kotlin 2.2+, Jetpack Compose, coroutines and Flow, Hilt, Room, DataStore and kotlinx.serialization. The app uses a vendor-neutral driver layer; RadiaCode-specific protocol code is an implementation detail of its driver, not a requirement for other detectors.
+Kotlin 2.5, Jetpack Compose, coroutines and Flow, Room, DataStore and kotlinx.serialization. The app uses a vendor-neutral driver layer; RadiaCode-specific protocol code is an implementation detail of its driver, not a requirement for other detectors.
 
 ```
 :app / :wear             phone and watch UI, navigation, DI, foreground service
@@ -612,8 +612,8 @@ Each question has my proposed **default** in brackets. Reply like "defaults exce
   - bridged phone notifications (these depend on Galaxy Wearable's notification access);
   - watch-standalone BLE mode.
 
-**Google Drive backup**
-- Use the **Drive REST API + AppAuth + WorkManager**, scope `drive.file`.
+**Google Drive backup — decision (2026-12-26): opt-in build flag, off by default.** Users back up with the Android share sheet / *Save to…* / the automatic folder and restore from a picked file; no account or OAuth setup. The direct Drive sync below is only compiled with `-Pfieldtick.driveSync=true` (README no longer advertises it; see docs/RELEASING.md). When enabled it:
+- Uses the **Drive REST API + AppAuth + WorkManager**, scope `drive.file`.
 - **Your action:** create a Google Cloud OAuth client (Android type), enable custom-URI redirects and set the consent screen to *In production*. Otherwise refresh tokens expire after 7 days.
 - SAF export remains as a manual fallback.
 
@@ -701,16 +701,16 @@ The app is multi-detector and multi-transport. The table summarizes the current 
 | `:core:detector-radpro`, `:core:detector-gqgmc`, `:core:detector-linegeiger`, `:core:detector-opengamma`, `:core:detector-shproto` | Registered USB serial/bulk drivers, including configurable text-line and spectrum protocols |
 | `:core:detector-lan` | TCP/HTTP transports, generic JSON HTTP and uRADMonitor drivers |
 | `:core:audiopulse`, `:core:audiopulse-android`, `:feature:audiopulse` | Audio-input DSP, Android capture, audio driver and setup UI |
-| `:core:detector-scinticore` | ScintiCore skeleton + developer-mode simulator (placeholder protocol, `experimental`) |
+| `:core:detector-scinticore` | ScintiCore WIM BLE + DPU UART drivers from the upstream spec/firmware, plus a WIM simulator (`experimental`, offered only in developer mode). ScintiCore itself is a supported driver |
 | `:core:detector-testkit` | Conformance suite every driver passes |
 | `:core:protocol` | Framing, schema-driven DATA_BUF decoder, spectrum decoder, VSFR access and a byte-level RC-110 simulator (implementation detail of the RadiaCode driver) |
 | `:core:signal` | Background (automatic and captured), σ/hotspot, rock measurement and score, isotope hints |
 | `:core:alarms` | Alarm ladder with hysteresis, re-alerts and acknowledgement; mirroring of the detector's own alarms |
 | `:core:audio` | Android audio output: tick stream, TTS, earbud buttons, routing |
 | `:core:audiologic` | Pure JVM, shared with the watch: synth (ticks, pitch accent, earcons), phrases (en/cs/sk), announcement scheduling |
-| `:core:data` | Room v4 (v3 rock protocol; v4 `deviceDriver`/`deviceKey` on sessions, rocks, spectra and `sessions.firmwareBuild`), DataStore settings (backgrounds keyed by storage key, `device.lastDriverId`), backup and restore (incl. `device-snapshots/`) |
+| `:core:data` | Room <!-- BEGIN GENERATED: room-version -->v19<!-- END GENERATED: room-version --> (v3 rock protocol; v4 `deviceDriver`/`deviceKey` on sessions, rocks, spectra and `sessions.firmwareBuild`; v5 custom GPX map layers; v6 moves their payload out of the database into `filesDir/map-layers/`), DataStore settings (backgrounds keyed by storage key, `device.lastDriverId`), backup and restore (incl. `device-snapshots/` and `map-layers/`) |
 | `:core:export` | CSV, GPX, KML, GeoJSON, N42, `.rctrk` and spectrum XML |
-| `:core:drive` | Optional direct Google Drive sync (AppAuth, `drive.file`); shown only in builds with an OAuth client ID |
+| `:core:drive`, `:core:drive-api` | Optional direct Google Drive sync (AppAuth, `drive.file`): `:core:drive` is on the classpath only with `-Pfieldtick.driveSync=true` and shows its UI only with an OAuth client ID; `:core:drive-api` is the dependency-free `DriveBackup` contract |
 | `:core:integration-schema`, `:core:integration-mqtt` | Versioned integration payloads, local broadcasts, MQTT and Home Assistant discovery |
 | `:core:location`, `:core:designsystem`, `:core:model`, `:core:wearbridge` | GNSS, the shared theme (including sunlight mode), models, and the pinned phone↔watch wire contract |
 | `:feature:community` | Community-data abstraction: `CommunitySource` (+ `SourceInfo`: id, name, badge, attribution, licence, capabilities, coverage Bulk/Viewport, marker shape, politeness `GateConfig`, texts), normalised records (`CommunityPoint/Route/Station`, `Reading` with µSv/h only when convertible + documented `conversion`), shared plumbing (`PoliteHttpClient` with per-server `RequestGate`, coalescing, conditional GET; `ResponseCache`; `CachedLoader` TTL/revalidate/stale-fallback; `AreaGrid` quantised boxes), shared filter model, one `CommunityViewModel` for all sources (one selection, merged near me, search, per-source filters), shared UI (layer rows, status chips with source badges, detail sheet, legend, `CommunityMapPlugin` per source) |
@@ -729,6 +729,8 @@ The app is multi-detector and multi-transport. The table summarizes the current 
 - Background-spectrum edits made anywhere apply to isotope hints at once.
 - Settings › Alarms › Test also vibrates the watch, over `/fieldtick/alarm_test`, without touching its alarm state.
 - The Live screen warns, with a deep link to fix it, when alarm notifications are blocked.
+- **Experimental detectors** have their own switch (Settings › Diagnostics › Detectors › *Experimental detectors*, `UiPrefs.experimentalDetectors`, on by default). It shows drivers flagged `experimental` (labelled "Experimental" in every picker) and opens their experimental capabilities. Developer mode is separate and only gates simulators and debug tools (`DriverRegistry.visibleTo`). Maturity criteria: [docs/drivers/ADDING_A_DETECTOR.md](docs/drivers/ADDING_A_DETECTOR.md#maturity-and-promotion-criteria).
+- **Watch app from the phone** (sideload builds): Data Layer APK transfer plus `PackageInstaller` on the watch when FieldTick is already there, ADB over Wi-Fi with a pairing code when it is not; the APK's package and signing key are checked first. `-Pfieldtick.playBuild=true` compiles all of it out for Google Play ([docs/RELEASING.md](docs/RELEASING.md)).
 - **Backup needs no account.** Settings › Backup builds one ZIP (`FieldTick-backup-<local date_time>-v<version>.zip`) and offers:
   - the share sheet (Drive, Nextcloud, e-mail …);
   - *Save to…* (`ACTION_CREATE_DOCUMENT`, with progress and cancel; a half-written document is deleted);
@@ -782,6 +784,6 @@ Simulators and protocol fixtures do not establish physical validation for any dr
   - whether Drive's folders can be picked for automatic backup (`ACTION_OPEN_DOCUMENT_TREE`); expected: no. FieldTick then explains this and falls back to reminders;
   - that the chooser reports the picked app, so "Last backup … shared to Drive" is recorded;
   - restore of a ZIP opened straight from Drive.
-- **Direct Drive sync** (optional): needs your OAuth client (see §15.2).
+- **Direct Drive sync** (opt-in build flag `-Pfieldtick.driveSync=true`, off by default): needs your OAuth client (see §15.2).
 - **Soak:** a 30-minute screen-off run, then a 4-hour field session (battery, reconnects, recording flushes).
 - **Driver layer on the RC-110:** sample rate and watchdog unchanged over 30 min; raw DATA_BUF captures still written; Connect sheet shows "RadiaCode"; hand-off round trip with the official app installed and not installed; settings restore after a firmware update (read-back in the log); calibration restore (`WR_VIRT_STRING ENERGY_CALIB`, then CHN_TO_keV_A0..A2 read back) only on a unit whose calibration you have noted down.

@@ -4,8 +4,8 @@
     <string name="ft_alarm_no_data">No data from the detector</string>
     <string name="ft_alarm_connection_lost">Detector connection lost</string>
     <string name="ft_alarm_dose_rate_notice">Dose rate above notice level</string>
-    <string name="ft_alarm_dose_rate_warning">Dose rate high: move away</string>
-    <string name="ft_alarm_dose_rate_danger">Dose rate dangerous: leave now</string>
+    <string name="ft_alarm_dose_rate_warning">Dose rate above warning level</string>
+    <string name="ft_alarm_dose_rate_danger">Dose rate above high-alarm level</string>
     <string name="ft_alarm_relative_interesting">Interesting: above background</string>
     <string name="ft_alarm_relative_hot">Hot spot: far above background</string>
     <string name="ft_alarm_hotspot">Significant anomaly</string>
@@ -20,10 +20,10 @@
 
     <!-- Alarm details: %1$d seconds; %1$s value, %2$s limit, %3$s unit -->
     <string name="ft_alarm_detail_no_data">Nothing received for %1$d\u00A0s</string>
-    <string name="ft_alarm_detail_dose_rate">%1$s %3$s (limit %2$s)</string>
-    <string name="ft_alarm_detail_ratio">%1$s background</string>
-    <string name="ft_alarm_detail_sigma">%1$s above background</string>
-    <string name="ft_alarm_detail_session_dose">%1$s\u00A0µSv this session</string>
+    <string name="ft_alarm_detail_dose_rate">%1$s (limit %2$s)</string>
+    <string name="ft_alarm_detail_ratio">currently %1$s</string>
+    <string name="ft_alarm_detail_sigma">currently %1$s vs background</string>
+    <string name="ft_alarm_detail_session_dose">%1$s this session</string>
     <string name="ft_alarm_detail_battery">%1$d\u00A0%% left</string>
     <string name="ft_alarm_detail_temperature">%1$.0f\u00A0°C</string>
 
@@ -39,5 +39,8 @@
     <string name="ft_live_error">Something went wrong: %1$s</string>
     <string name="ft_action_open">Open</string>
     <string name="ft_action_undo">Undo</string>
+    <string name="ft_action_voice_note">Add voice note</string>
+    <string name="ft_voice_sheet_saved">Voice notes saved on this find: %1$d</string>
+    <string name="ft_voice_sheet_done">Done</string>
     <string name="ft_detector_last_seen">Detector (last data)</string>
 </resources>

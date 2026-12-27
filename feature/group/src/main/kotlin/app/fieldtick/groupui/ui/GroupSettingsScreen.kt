@@ -1,0 +1,150 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+
+package app.fieldtick.groupui.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtSwitchRow
+import app.fieldtick.groupui.R
+import app.fieldtick.groupui.model.GroupFormat
+import app.fieldtick.groupui.model.GroupSettingsUi
+import app.fieldtick.groupui.model.TransportKind
+import app.fieldtick.groupui.model.TransportProblem
+import app.fieldtick.groupui.model.TransportStatusUi
+import app.fieldtick.groupui.vm.GroupSettingsScreenState
+
+/** Group settings: who you are, what is shared, notifications, transports (with the no-Play-services guidance). */
+@Composable
+fun GroupSettingsScreen(
+    state: GroupSettingsScreenState,
+    onBack: () -> Unit,
+    onChange: ((GroupSettingsUi) -> GroupSettingsUi) -> Unit,
+    modifier: Modifier = Modifier,
+    onRequestNearbyPermission: () -> Unit = {},
+    onManualConnect: (host: String, port: Int) -> Unit = { _, _ -> },
+    manualResult: Boolean? = null,
+    onClearPhotos: () -> Unit = {},
+) {
+    val s = state.settings
+    GroupScaffold(stringResource(R.string.ft_grp_settings_title), onBack, modifier) { pad ->
+        Column(
+            Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SectionLabel(stringResource(R.string.ft_grp_settings_you))
+            IdentityFields(s.displayName, s.colourArgb, { v -> onChange { it.copy(displayName = v.take(GroupFormat.NAME_MAX)) } }, { c -> onChange { it.copy(colourArgb = c) } })
+
+            SectionLabel(stringResource(R.string.ft_grp_settings_sharing))
+            SwitchRow(R.string.ft_grp_set_auto_finds, R.string.ft_grp_set_auto_finds_sub, s.autoShareFinds) { v -> onChange { it.copy(autoShareFinds = v) } }
+            SwitchRow(R.string.ft_grp_set_public, R.string.ft_grp_set_public_sub, s.allowPublicSharing) { v -> onChange { it.copy(allowPublicSharing = v) } }
+            SwitchRow(R.string.ft_grp_set_thumbs, R.string.ft_grp_set_thumbs_sub, s.fetchThumbnails) { v -> onChange { it.copy(fetchThumbnails = v) } }
+            SwitchRow(R.string.ft_grp_set_share_alarms, R.string.ft_grp_set_share_alarms_sub, s.shareAlarms) { v -> onChange { it.copy(shareAlarms = v) } }
+
+            PhotoStorage(state.photoCacheBytes, onClearPhotos)
+
+            SectionLabel(stringResource(R.string.ft_grp_settings_notifications))
+            SwitchRow(R.string.ft_grp_set_notify_alarms, R.string.ft_grp_set_notify_alarms_sub, s.notifyMemberAlarms) { v -> onChange { it.copy(notifyMemberAlarms = v) } }
+            SwitchRow(R.string.ft_grp_set_mirror_watch, R.string.ft_grp_set_mirror_watch_sub, s.mirrorToWatch) { v -> onChange { it.copy(mirrorToWatch = v) } }
+
+            SectionLabel(stringResource(R.string.ft_grp_settings_transports))
+            Text(stringResource(R.string.ft_grp_transports_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val nearby = state.transports.firstOrNull { it.kind == TransportKind.NEARBY }
+            SwitchRow(R.string.ft_grp_set_nearby, R.string.ft_grp_set_nearby_sub, s.transportNearby, enabled = nearby?.problem != TransportProblem.NOT_AVAILABLE) { v -> onChange { it.copy(transportNearby = v) } }
+            TransportNote(nearby, onRequestNearbyPermission)
+            SwitchRow(R.string.ft_grp_set_lan, R.string.ft_grp_set_lan_sub, s.transportLan) { v -> onChange { it.copy(transportLan = v) } }
+
+            if (s.developerMode) {
+                SectionLabel(stringResource(R.string.ft_grp_settings_debug))
+                ManualConnect(onManualConnect, manualResult)
+            }
+        }
+    }
+}
+
+/** Storage used by friends' photos, with "Clear cached photos". */
+@Composable
+private fun PhotoStorage(bytes: Long, onClear: () -> Unit) {
+    val size = android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, bytes)
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.ft_grp_set_photos_title), style = MaterialTheme.typography.bodyLarge)
+        if (bytes > 0) {
+            Text(stringResource(R.string.ft_grp_set_photos_sub, size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = { confirm = true }) { Text(stringResource(R.string.ft_grp_set_photos_clear)) }
+        } else {
+            Text(stringResource(R.string.ft_grp_set_photos_none), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text(stringResource(R.string.ft_grp_set_photos_clear_title)) },
+        text = { Text(stringResource(R.string.ft_grp_set_photos_clear_body)) },
+        confirmButton = { TextButton(onClick = { confirm = false; onClear() }) { Text(stringResource(R.string.ft_grp_set_photos_clear)) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.ft_grp_photo_cancel)) } },
+    )
+}
+
+@Composable
+private fun TransportNote(t: TransportStatusUi?, onRequestPermission: () -> Unit) {
+    when (t?.problem) {
+        TransportProblem.NOT_AVAILABLE -> NearbyMissingCard()
+        TransportProblem.NEEDS_PERMISSION -> InfoCard(container = MaterialTheme.colorScheme.secondaryContainer) {
+            Text(stringResource(R.string.ft_grp_nearby_permission), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            FilledTonalButton(onClick = onRequestPermission) { Text(stringResource(R.string.ft_grp_nearby_allow)) }
+        }
+        else -> Unit
+    }
+}
+
+@Composable
+private fun SwitchRow(title: Int, summary: Int, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    FtSwitchRow(stringResource(title), checked, onChange, summary = stringResource(summary), enabled = enabled)
+}
+
+/** Developer options only: dial another phone or emulator by address (design 3.3 and 9.3). */
+@Composable
+private fun ManualConnect(onConnect: (String, Int) -> Unit, result: Boolean?) {
+    var host by rememberSaveable { mutableStateOf("10.0.2.2") }
+    var port by rememberSaveable { mutableStateOf("7001") }
+    OutlinedTextField(host, { host = it }, singleLine = true, label = { Text(stringResource(R.string.ft_grp_debug_host)) }, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(
+        port, { port = it.filter(Char::isDigit).take(5) }, singleLine = true,
+        label = { Text(stringResource(R.string.ft_grp_debug_port)) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
+    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        FilledTonalButton(onClick = { port.toIntOrNull()?.takeIf { it in 1..65535 }?.let { onConnect(host, it) } }, enabled = host.isNotBlank()) {
+            Text(stringResource(R.string.ft_grp_debug_connect))
+        }
+        result?.let { TextButton(onClick = {}, enabled = false) { Text(stringResource(if (it) R.string.ft_grp_debug_ok else R.string.ft_grp_debug_fail)) } }
+    }
+}

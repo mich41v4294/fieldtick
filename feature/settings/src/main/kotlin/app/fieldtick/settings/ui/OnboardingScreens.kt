@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -63,7 +64,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.ftCpsCompareNote
 import app.fieldtick.settings.PermissionsActions
 import app.fieldtick.settings.PermissionsUiState
 import app.fieldtick.settings.R
@@ -380,10 +384,14 @@ fun WelcomeScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 24.dp, vertical = 48.dp),
+                // Edge-to-edge like the rest of the app: keep the hero clear of the status bar and
+                // the display cutout above, the navigation bar below, then add the screen's margin.
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 24.dp)
+                .padding(top = 48.dp, bottom = 24.dp),
         ) {
+        // The action stays pinned at the bottom; only the introduction scrolls (large fonts, small screens).
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Surface(
                 shape = MaterialShapes.Cookie12Sided.toShape(),
                 color = cs.primaryContainer,
@@ -395,14 +403,18 @@ fun WelcomeScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
                 }
             }
             Spacer(Modifier.size(32.dp))
-            Text(stringResource(R.string.welcome_title), style = MaterialTheme.typography.displaySmall)
+            Text(stringResource(R.string.welcome_title), style = MaterialTheme.typography.displaySmall, modifier = Modifier.semantics { heading() })
             Spacer(Modifier.size(12.dp))
             Text(stringResource(R.string.welcome_body), style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant)
             Spacer(Modifier.size(28.dp))
             WelcomePoint(Icons.AutoMirrored.Outlined.VolumeUp, MaterialShapes.Clover4Leaf, stringResource(R.string.welcome_point_ears))
             WelcomePoint(Icons.Outlined.Watch, MaterialShapes.Cookie6Sided, stringResource(R.string.welcome_point_watch))
             WelcomePoint(Icons.Outlined.Map, MaterialShapes.Pentagon, stringResource(R.string.welcome_point_finds))
-            Spacer(Modifier.size(32.dp))
+            Spacer(Modifier.size(12.dp))
+            Text(ftCpsCompareNote(), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+            Spacer(Modifier.size(16.dp))
+        }
+            Spacer(Modifier.size(16.dp))
             Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.welcome_start))
             }

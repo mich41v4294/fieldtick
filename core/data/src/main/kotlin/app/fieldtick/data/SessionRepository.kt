@@ -6,6 +6,7 @@ import app.fieldtick.data.db.DEFAULT_DRIVER
 import app.fieldtick.data.db.EventKinds
 import app.fieldtick.data.db.FieldTickDatabase
 import app.fieldtick.data.db.HeatCell
+import app.fieldtick.data.db.OriginSession
 import app.fieldtick.data.db.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SessionEvent
@@ -200,7 +201,16 @@ class SessionRepository internal constructor(
 
     fun observeSessions(): Flow<List<SessionSummary>> = sessions.observeSummaries()
     fun observeSession(id: Long): Flow<Session?> = sessions.observe(id)
+    fun observeOriginSessions(): Flow<List<OriginSession>> = sessions.observeOriginSessions()
     suspend fun getSession(id: Long): Session? = withContext(io) { sessions.get(id) }
+
+    /** Links the session with [sessionUuid] to the group outing [outingId] (hex), or unlinks it with null. */
+    suspend fun linkGroupOuting(sessionUuid: String, outingId: String?) = withContext(io) { sessions.setGroupOuting(sessionUuid, outingId) }
+
+    /** Your sessions that took part in a group outing. */
+    fun observeGroupSessions(): Flow<List<Session>> = sessions.observeGroupSessions()
+
+    suspend fun sessionsOfGroupOuting(outingId: String): List<Session> = withContext(io) { sessions.forGroupOuting(outingId) }
     fun observeEvents(sessionId: Long): Flow<List<SessionEvent>> = eventDao.observe(sessionId)
     suspend fun events(sessionId: Long): List<SessionEvent> = withContext(io) { eventDao.all(sessionId) }
 
@@ -302,17 +312,17 @@ class SessionRepository internal constructor(
      */
     suspend fun delete(id: Long, deleteFinds: Boolean = false): Boolean {
         if (_active.value?.sessionId == id) return false
-        val photos = withContext(io) {
+        val gone = withContext(io) {
             db.withTransaction {
-                val photos = mutableListOf<String>()
+                val gone = mutableListOf<DeletedFindFiles>()
                 if (deleteFinds) {
-                    for (f in db.findDao().forSession(id)) photos += FindRepository.deleteFindRows(db, f)
+                    for (f in db.findDao().forSession(id)) gone += FindRepository.deleteFindRows(db, f)
                 }
                 sessions.delete(id)
-                photos
+                gone
             }
         }
-        withContext(io) { files.deletePhotos(photos) }
+        withContext(io) { gone.forEach { it.deleteFrom(files) } }
         return true
     }
 

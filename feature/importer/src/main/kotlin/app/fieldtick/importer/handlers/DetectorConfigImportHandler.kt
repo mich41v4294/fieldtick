@@ -12,9 +12,12 @@ import app.fieldtick.importer.ImportKind
 import app.fieldtick.importer.ImportOptions
 import app.fieldtick.importer.ImportPreview
 import app.fieldtick.importer.ImportResult
+import app.fieldtick.importer.ImportStrings
+import app.fieldtick.importer.R
 import app.fieldtick.importer.ImportSizeCaps
 import app.fieldtick.importer.OpenTarget
 import app.fieldtick.importer.StagedImportFile
+import kotlinx.coroutines.CancellationException
 
 /**
  * Handles extensible `fieldtick.detector-config` v1 envelopes by delegating validation and
@@ -23,6 +26,7 @@ import app.fieldtick.importer.StagedImportFile
  */
 class DetectorConfigImportHandler(
     private val configRegistry: DetectorConfigRegistry,
+    private val strings: ImportStrings,
 ) : ImportHandler {
     override val id: String = "fieldtick.detector-config"
     override val kind: ImportKind = ImportKind.DETECTOR_CONFIG
@@ -35,14 +39,20 @@ class DetectorConfigImportHandler(
     override suspend fun preview(file: StagedImportFile): ImportPreview {
         val text = readBounded(file)
         val env = try {
-            DetectorConfigEnvelope.decode(text)
+            DetectorConfigEnvelope.decode(text, strings)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            throw ImportException(ImportErrorCode.CORRUPT_FILE, "Invalid detector config: ${e.message}", e)
+            throw ImportException(
+                ImportErrorCode.CORRUPT_FILE,
+                strings.get(R.string.imp_msg_cfg_invalid_file, e.message.orEmpty()),
+                e,
+            )
         }
         val plugin = configRegistry.byDriverId(env.driverId)
         val validation = plugin?.validate(env) ?: DetectorConfigValidation(
             valid = false,
-            warnings = listOf("No driver plugin registered for '${env.driverId}'."),
+            warnings = listOf(strings.get(R.string.imp_msg_cfg_no_plugin, env.driverId)),
         )
         return ImportPreview.DetectorConfig(
             title = env.displayName,
@@ -57,33 +67,35 @@ class DetectorConfigImportHandler(
     }
 
     override suspend fun import(file: StagedImportFile, options: ImportOptions): ImportResult = try {
-        val env = DetectorConfigEnvelope.decode(readBounded(file))
+        val env = DetectorConfigEnvelope.decode(readBounded(file), strings)
         val plugin = configRegistry.byDriverId(env.driverId)
-            ?: return ImportResult.Failure(kind, "No driver plugin registered for '${env.driverId}'.")
+            ?: return ImportResult.Failure(kind, strings.get(R.string.imp_msg_cfg_no_plugin, env.driverId))
         val validation = plugin.validate(env)
         if (!validation.valid) {
-            return ImportResult.Failure(kind, validation.errors.joinToString("; ").ifBlank { "Invalid detector configuration." })
+            return ImportResult.Failure(kind, validation.errors.joinToString("; ").ifBlank { strings.get(R.string.imp_msg_cfg_invalid) })
         }
         plugin.apply(env).fold(
             onSuccess = { msg ->
                 ImportResult.Success(
                     kind = kind,
-                    title = "Detector config imported",
-                    message = msg.ifBlank { "Applied configuration for ${env.displayName}." },
+                    title = strings.get(R.string.imp_msg_cfg_imported_title),
+                    message = msg.ifBlank { strings.get(R.string.imp_msg_cfg_applied, env.displayName) },
                     openTarget = OpenTarget.DetectorScreen,
                 )
             },
-            onFailure = { e -> ImportResult.Failure(kind, e.message ?: "Failed to apply detector config") },
+            onFailure = { e -> ImportResult.Failure(kind, (e as? ImportException)?.message ?: strings.get(R.string.imp_msg_cfg_apply_failed)) },
         )
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: ImportException) {
         ImportResult.Failure(kind, e.message)
     } catch (e: Exception) {
-        ImportResult.Failure(kind, e.message ?: "Failed to import detector config")
+        ImportResult.Failure(kind, (e as? ImportException)?.message ?: strings.get(R.string.imp_msg_cfg_failed))
     }
 
     private fun readBounded(file: StagedImportFile): String {
         if (file.sizeBytes > ImportSizeCaps.JSON_CONFIG_BYTES) {
-            throw ImportException(ImportErrorCode.TOO_LARGE, "Detector config file is too large")
+            throw ImportException(ImportErrorCode.TOO_LARGE, strings.get(R.string.imp_msg_cfg_too_large))
         }
         return file.file.readText(Charsets.UTF_8)
     }

@@ -92,6 +92,53 @@ class AppNavigator internal constructor(
         if (switching) lastAction = NavAction.TAB
     }
 
+    /**
+     * True while the window shows list and detail side by side (set by the shell from the window size). Then
+     * [openDetail] swaps the detail instead of stacking another one on it.
+     */
+    var twoPane: Boolean = false
+        set(value) {
+            if (value && !field) collapseDetails()
+            field = value
+        }
+
+    /**
+     * Entering two panes (unfolding, resizing wider): a list shows one detail, so a chain of details of one pair
+     * stacked on its list (session, then a find opened from it) shrinks to the last one; back then returns to the list.
+     */
+    private fun collapseDetails() {
+        for (stack in stacks.values) {
+            var i = stack.size - 1
+            while (i >= 2) {
+                val spec = (stack[i] as? Route)?.pane
+                if (spec?.role == PaneRole.DETAIL && (stack[i - 1] as? Route)?.pane == spec) {
+                    stack.removeAt(i - 1)
+                }
+                i--
+            }
+        }
+    }
+
+    /**
+     * Opens [route] from a list in a list-detail pair. In two panes a detail replaces the detail the list shows (so
+     * back returns to the list, not through every row tapped before); otherwise it is pushed like [navigate].
+     */
+    fun openDetail(route: Route) {
+        val stack = stacks.getValue(tab)
+        val spec = route.pane
+        val top = stack.lastOrNull() as? Route
+        val below = stack.getOrNull(stack.size - 2) as? Route
+        if (twoPane && spec?.role == PaneRole.DETAIL && top != null && top != route &&
+            top.pane == spec && below?.pane == PaneSpec(spec.family, PaneRole.LIST)
+        ) {
+            lastAction = NavAction.PUSH
+            stack.removeAt(stack.lastIndex)
+            stack.add(route)
+        } else {
+            navigate(route)
+        }
+    }
+
     /** Selects one of the Records peer tabs (Sessions / Rocks / Finds); the Records stack is untouched. */
     fun selectRecordsTab(target: RecordsTab) {
         recordsTab = target

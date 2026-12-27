@@ -15,9 +15,12 @@ import app.fieldtick.importer.ImportKind
 import app.fieldtick.importer.ImportOptions
 import app.fieldtick.importer.ImportPreview
 import app.fieldtick.importer.ImportResult
+import app.fieldtick.importer.ImportStrings
+import app.fieldtick.importer.R
 import app.fieldtick.importer.ImportSizeCaps
 import app.fieldtick.importer.OpenTarget
 import app.fieldtick.importer.StagedImportFile
+import kotlinx.coroutines.CancellationException
 import java.time.Instant
 import java.time.ZoneId
 
@@ -28,6 +31,7 @@ import java.time.ZoneId
  */
 class DetectorSettingsImportHandler(
     private val backend: ImportBackend,
+    private val strings: ImportStrings,
 ) : ImportHandler {
     override val id: String = "fieldtick.detector-settings"
     override val kind: ImportKind = ImportKind.DETECTOR_SETTINGS
@@ -41,7 +45,7 @@ class DetectorSettingsImportHandler(
     override suspend fun preview(file: StagedImportFile): ImportPreview {
         val text = readBounded(file)
         val snap = DeviceSettingsSnapshot.parse(text)
-            ?: throw ImportException(ImportErrorCode.CORRUPT_FILE, "Invalid detector settings snapshot")
+            ?: throw ImportException(ImportErrorCode.CORRUPT_FILE, strings.get(R.string.imp_msg_det_settings_invalid))
         val groupCounts = LinkedHashMap<String, Int>()
         var hasCalibration = false
         for (k in snap.values.keys) {
@@ -53,7 +57,7 @@ class DetectorSettingsImportHandler(
         val idLabel = listOf(snap.identity.model, snap.identity.serial)
             .filter { it.isNotBlank() }
             .joinToString(" · ")
-            .ifBlank { snap.identity.driverId.ifBlank { "Detector settings" } }
+            .ifBlank { snap.identity.driverId.ifBlank { strings.get(R.string.imp_msg_det_settings_default_title) } }
         return ImportPreview.DetectorSettings(
             title = idLabel,
             fileName = file.displayName,
@@ -69,18 +73,18 @@ class DetectorSettingsImportHandler(
     override suspend fun import(file: StagedImportFile, options: ImportOptions): ImportResult = try {
         val text = readBounded(file)
         val snap = DeviceSettingsSnapshot.parse(text)
-            ?: return ImportResult.Failure(kind, "Invalid detector settings snapshot")
+            ?: return ImportResult.Failure(kind, strings.get(R.string.imp_msg_det_settings_invalid))
         val canonicalJson = snap.toJson(includeSerial = snap.identity.serial.isNotBlank())
         when (options.detectorSettingsAction) {
             DetectorSettingsAction.OPEN_PREVIEW -> {
                 backend.openDetectorRestorePreview(canonicalJson, file.displayName)
                 ImportResult.Success(
                     kind = kind,
-                    title = "Ready to review on detector",
+                    title = strings.get(R.string.imp_msg_det_settings_ready_title),
                     message = if (backend.isDetectorConnectedForRestore()) {
-                        "Opened in Detector restore preview."
+                        strings.get(R.string.imp_msg_det_settings_opened)
                     } else {
-                        "Saved for Detector restore preview. Connect your detector to review changes."
+                        strings.get(R.string.imp_msg_det_settings_saved_for_preview)
                     },
                     openTarget = OpenTarget.DetectorPreview(canonicalJson, file.displayName),
                 )
@@ -93,21 +97,23 @@ class DetectorSettingsImportHandler(
                 val saved = backend.saveDeviceSnapshotFile(rawName, canonicalJson)
                 ImportResult.Success(
                     kind = kind,
-                    title = "Snapshot saved",
-                    message = "Saved as ${saved.name}.",
+                    title = strings.get(R.string.imp_msg_det_settings_saved_title),
+                    message = strings.get(R.string.imp_msg_det_settings_saved_as, saved.name),
                     openTarget = OpenTarget.DetectorScreen,
                 )
             }
         }
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: ImportException) {
         ImportResult.Failure(kind, e.message)
     } catch (e: Exception) {
-        ImportResult.Failure(kind, e.message ?: "Failed to import detector settings")
+        ImportResult.Failure(kind, (e as? ImportException)?.message ?: strings.get(R.string.imp_msg_det_settings_failed))
     }
 
     private fun readBounded(file: StagedImportFile): String {
         if (file.sizeBytes > ImportSizeCaps.JSON_CONFIG_BYTES) {
-            throw ImportException(ImportErrorCode.TOO_LARGE, "Detector settings file is too large")
+            throw ImportException(ImportErrorCode.TOO_LARGE, strings.get(R.string.imp_msg_det_settings_too_large))
         }
         return file.file.readText(Charsets.UTF_8)
     }

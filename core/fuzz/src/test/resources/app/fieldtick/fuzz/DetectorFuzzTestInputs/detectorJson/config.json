@@ -1,0 +1,1 @@
+{"schema":"fieldtick.detector-config","version":1,"driverId":"linegeiger","displayName":"X","config":{"customRegex":"CPS:(?<cps>[0-9.]+)","baudRate":9600}}

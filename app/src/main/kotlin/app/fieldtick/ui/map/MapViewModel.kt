@@ -7,11 +7,13 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.fieldtick.FieldTickApp
 import app.fieldtick.data.FindSort
+import app.fieldtick.data.SharedTrips
 import app.fieldtick.data.db.Find
+import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.data.db.withVisibility
 import app.fieldtick.data.db.FindWithRock
 import app.fieldtick.data.db.SamplePoint
 import app.fieldtick.engine.SurveyState
-import app.fieldtick.export.GpxReader
 import app.fieldtick.map.BaseMap
 import app.fieldtick.model.CustomMapLayer
 import app.fieldtick.map.DetectorLastKnown
@@ -27,7 +29,6 @@ import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.GeoFix
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -36,19 +37,22 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import kotlin.math.roundToInt
 
 /** Everything the Map tab renders. */
@@ -59,6 +63,14 @@ data class MapUiState(
     val finds: List<MapFind> = emptyList(),
     /** Reusable user-created geographic content, independent of the live recording. */
     val customLayers: List<CustomMapLayer> = emptyList(),
+    /** Names of visible custom layers whose file could not be loaded (shown to the user, never fatal). */
+    val failedCustomLayers: List<String> = emptyList(),
+    /** Big custom layers drawn from their on-disk spatial index (viewport slices), not from memory. */
+    val indexedCustomLayers: List<app.fieldtick.map.IndexedCustomLayer> = emptyList(),
+    /** Big custom layers whose index is being built on first display, with progress. */
+    val indexingCustomLayers: List<app.fieldtick.map.IndexingLayer> = emptyList(),
+    /** Areas (closed rings) per loaded custom layer id; drives the per-layer areas switch of the layers sheet. */
+    val customAreaCounts: Map<Long, LoadedAreas> = emptyMap(),
     val position: MapPosition? = null,
     val detectorLastKnown: DetectorLastKnown? = null,
     /** Navigate-to target (find or detector) or an area to show. */
@@ -77,7 +89,7 @@ interface MapSources {
     val settings: Flow<AppSettings>
     fun finds(): Flow<List<FindWithRock>>
     /** Persisted custom geographic layers; the default keeps lightweight test fakes small. */
-    fun customLayers(): Flow<List<CustomMapLayer>> = emptyFlow()
+    fun customLayers(): Flow<CustomLayerSet> = emptyFlow()
     /** Samples of [sessionId] after [afterRowId] (insertion order), at most [limit]. */
     suspend fun samplesAfter(sessionId: Long, afterRowId: Long, limit: Int): List<SamplePoint>
     /** Own GPS fixes (only collected while no survey runs; the engine tracks during a survey). */
@@ -108,6 +120,8 @@ class MapViewModel(
     /** Device heading; empty on devices without a rotation-vector or compass sensor. */
     headings: Flow<Float> = emptyFlow(),
     private val elapsedNow: () -> Long = android.os.SystemClock::elapsedRealtime,
+    /** Positions of moving navigation targets (group members), shared with the guidance that runs outside the screen. */
+    private val liveTargets: MutableStateFlow<Map<String, LatLon>> = MutableStateFlow(emptyMap()),
 ) : ViewModel() {
 
     /** Last idle viewport (for "download visible area"). */
@@ -147,10 +161,10 @@ class MapViewModel(
         sources.settings.distinctUntilChanged(),
         combine(
             sources.finds().onStart { emit(emptyList()) },
-            sources.customLayers().onStart { emit(emptyList()) },
+            sources.customLayers().onStart { emit(CustomLayerSet()) },
         ) { finds, custom -> finds to custom },
         combine(track.onStart { emit(emptyList()) }, position, heading, ticks) { t, p, h, _ -> Triple(t, p, h) },
-        focusStore,
+        combine(focusStore, liveTargets) { f, live -> NavTargets.resolve(f, live) },
     ) { s, settings, (finds, customLayers), (trackPoints, fix, heading), focus ->
         val alarm = settings.alarm
         // Quantised so a slowly drifting background estimate doesn't re-colour the whole track every tick.
@@ -161,7 +175,11 @@ class MapViewModel(
             track = if (settings.map.recordTrack) trackPoints else emptyList(),
             heatCellMeters = settings.map.heatCellMeters.coerceIn(1, 50),
             finds = finds.mapNotNull { it.find.toMapFind(alarm) },
-            customLayers = customLayers,
+            customLayers = customLayers.layers,
+            failedCustomLayers = customLayers.failedNames,
+            indexedCustomLayers = customLayers.indexed,
+            indexingCustomLayers = customLayers.indexing,
+            customAreaCounts = customLayers.areaCounts,
             position = fix?.toMapPosition(compassHeadingDeg = heading, stale = elapsedNow() - fix.elapsedMs > STALE_FIX_MS),
             detectorLastKnown = (focus as? MapFocus.Target)?.takeIf { it.isDetector }?.let { DetectorLastKnown(it.lat, it.lon, now) },
             focus = focus,
@@ -256,6 +274,27 @@ class MapViewModel(
         focusStore.value = null
     }
 
+    /**
+     * Starts guiding to [target] with the navigate-to card: a find, an imported waypoint, a long-pressed map point, a
+     * group member or the detector's last position all come through here (see [NavTargets]).
+     */
+    fun navigateTo(target: MapFocus.Target) {
+        if (LatLon(target.lat, target.lon).isValid) focusStore.value = target
+    }
+
+    /** Navigate to the long-pressed point (and drop the "add a find here" prompt). */
+    fun navigateToPending(name: String) {
+        val at = _pendingFind.value ?: return
+        _pendingFind.value = null
+        navigateTo(NavTargets.mapPoint(at, name))
+    }
+
+    /** Group mode: the current position of member [id]; the open navigation to that member follows it. */
+    fun setLiveTargetPosition(id: String, at: LatLon) {
+        if (!at.isValid) return
+        liveTargets.value = liveTargets.value + (id to at)
+    }
+
     /** Shows [f] on this map (e.g. "navigate here" from a Žhavá místa place). */
     fun focusOn(f: MapFocus) {
         focusStore.value = f
@@ -277,28 +316,76 @@ class MapViewModel(
                     sources = object : MapSources {
                         override val settings: Flow<AppSettings> = g.settings
                         override fun finds(): Flow<List<FindWithRock>> =
-                            flow { emitAll(g.dataAsync().finds.observeFinds(FindSort.NEWEST)) }
-                        override fun customLayers(): Flow<List<CustomMapLayer>> = flow {
-                            val data = g.dataAsync()
-                            data.mapLayers.observeAll().collect { records ->
-                                val parsed = withContext(Dispatchers.Default) {
-                                    records.filter { it.visible }.mapNotNull { record ->
-                                        runCatching {
-                                            record.xml.inputStream().use { GpxReader.read(it).layer }
-                                        }.getOrNull()
+                            flow {
+                                // Finds merged from a shared trip can be hidden per trip (map layer sheet > Shared trips).
+                                emitAll(
+                                    combine(
+                                        g.dataAsync().finds.observeFinds(FindSort.NEWEST),
+                                        SharedTripVisibility.hidden(app),
+                                        SharedTripVisibility.groupShown(app),
+                                    ) { list, hidden, groupShown ->
+                                        if (groupShown && hidden.isEmpty()) list
+                                        else list.filter { it.find.originTripUuid.let { t -> t == null || (groupShown && t !in hidden) } }
+                                    },
+                                )
+                            }
+                        override fun customLayers(): Flow<CustomLayerSet> = channelFlow {
+                            val layers = g.dataAsync().mapLayers
+                            // Spatial indexes of big layers are derived data: no-backup storage, rebuilt when missing.
+                            val loader = CustomLayerLoader(
+                                layers::fileOf,
+                                importAreasOf = layers::importAreas,
+                                indexDir = java.io.File(app.noBackupFilesDir, "map-layer-index"),
+                            )
+                            // Tracks of merged shared-trip sessions ride along as extra read-only lines, merged with the
+                            // loader's latest set whenever either side changes.
+                            val mutex = kotlinx.coroutines.sync.Mutex()
+                            var latestSet = CustomLayerSet()
+                            var latestTracks = emptyList<CustomMapLayer>()
+                            launch {
+                                combine(g.dataAsync().sessions.observeOriginSessions(), SharedTripVisibility.hidden(app), SharedTripVisibility.groupShown(app)) { s, h, on -> Triple(s, h, on) }
+                                    .collectLatest { (sessions, hidden, on) ->
+                                        val tracks = if (on) SharedTripTracks.layers(sessions, hidden) { id, after, limit -> g.dataAsync().sessions.samplesPage(id, after, limit) }.first() else emptyList()
+                                        mutex.withLock {
+                                            latestTracks = tracks
+                                            send(latestSet.copy(layers = latestSet.layers + tracks))
+                                        }
+                                    }
+                            }
+                            // collectLatest: a newer list (visibility toggle, new import) abandons a parse in flight;
+                            // index builds live in the loader's own scope and survive that.
+                            // optionsVersion: an options sidecar changed (e.g. "Import areas") - Room does not see that.
+                            // "Shared trips" master switch off: view-only trip layers are not loaded at all.
+                            kotlinx.coroutines.flow.combine(layers.observeAll(), layers.optionsVersion, SharedTripVisibility.groupShown(app)) { infos, _, tripsShown ->
+                                if (tripsShown) infos else infos.filterNot { SharedTrips.isTripLayer(it.sourceLabel) }
+                            }.collectLatest { infos ->
+                                loader.loadProgressive(infos) { set ->
+                                    mutex.withLock {
+                                        latestSet = set
+                                        send(set.copy(layers = set.layers + latestTracks))
                                     }
                                 }
-                                emit(parsed)
                             }
                         }
                         override suspend fun samplesAfter(sessionId: Long, afterRowId: Long, limit: Int): List<SamplePoint> =
                             g.dataAsync().sessions.samplesPage(sessionId, afterRowId, limit)
                         override fun fixes(): Flow<GeoFix> = if (g.location.hasPermission()) g.location.fixes() else emptyFlow()
-                        override suspend fun createFind(find: Find): Long = g.dataAsync().finds.create(find)
-                        override suspend fun deleteFind(id: Long): Boolean = g.dataAsync().finds.delete(id)
+                        override suspend fun createFind(find: Find): Long {
+                            // During a group outing a find placed on the map starts at the Group level and is sent like the others.
+                            val inOuting = g.groupCore?.activeOuting?.value?.participating == true && g.uiPrefs.current().groupAutoShareFinds
+                            val id = g.dataAsync().finds.create(if (inOuting) find.withVisibility(FindVisibility.GROUP) else find)
+                            if (inOuting) g.groupFindSync.changed(id)
+                            return id
+                        }
+                        override suspend fun deleteFind(id: Long): Boolean {
+                            // "Undo" of a find placed during an outing: it may already be with the group, so the delete goes there too.
+                            val uuid = g.dataAsync().finds.get(id)?.uuid
+                            return g.dataAsync().finds.delete(id).also { if (it && uuid != null) g.groupFindSync.deleted(uuid) }
+                        }
                     },
                     focusStore = g.mapFocus,
                     headings = CompassHeadingSource(app).headings(),
+                    liveTargets = g.navLiveTargets,
                 )
             }
         }
@@ -331,6 +418,7 @@ class MapViewModel(
                 title = name.ifBlank { note.ifBlank { "#$id" } },
                 doseRateMicroSvH = peakDoseRate.takeIf { it > 0 },
                 level = levelOf(peakDoseRate, alarm),
+                wallMs = wallMs,
             )
         }
 

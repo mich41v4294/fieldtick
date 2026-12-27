@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      THE one place that holds the public privacy-policy URL (Settings > About > Privacy policy; also the URL entered
+      in Play Console > App content > Privacy policy): PRIVACY.md in the code repository, which is public from the first
+      release on. Released builds must point here, not at the interim pre-release gist (see docs/RELEASING.md). The app
+      always shows the bundled policy text first, so the online link is secondary.
+    -->
+    <string name="privacy_policy_url" translatable="false">https://github.com/mich41v4294/fieldtick/blob/main/PRIVACY.md</string>
+</resources>

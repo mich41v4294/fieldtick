@@ -11,6 +11,7 @@ import com.hoho.android.usbserial.driver.CdcAcmSerialDriver
 import com.hoho.android.usbserial.driver.Ch34xSerialDriver
 import com.hoho.android.usbserial.driver.Cp21xxSerialDriver
 import com.hoho.android.usbserial.driver.FtdiSerialDriver
+import com.hoho.android.usbserial.driver.ProlificSerialDriver
 import com.hoho.android.usbserial.driver.ProbeTable
 import com.hoho.android.usbserial.driver.UsbSerialDriver
 import com.hoho.android.usbserial.driver.UsbSerialPort
@@ -44,6 +45,7 @@ object UsbProbeTables {
         addProduct(0x10C4, 0xEA60, Cp21xxSerialDriver::class.java) // Silicon Labs CP210x
         addProduct(0x0403, 0x6001, FtdiSerialDriver::class.java)   // FTDI FT232R
         addProduct(0x0403, 0x6015, FtdiSerialDriver::class.java)   // FTDI FT230X / FT231X
+        addProduct(0x067B, 0x2303, ProlificSerialDriver::class.java) // Prolific PL2303 (ScintiCore DPU RS-485 adapter)
     }
 
     /**

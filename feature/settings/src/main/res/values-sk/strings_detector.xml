@@ -6,5 +6,7 @@
     <string name="device_handoff_body">Detektor bol odovzdaný aplikácii výrobcu. Keď tam skončíte, otvorte Podrobnosti o detektore: pripojíte ho, porovnáte firmvér a nastavenia a obnovíte tie svoje.</string>
     <string name="device_handoff_action">Skontrolovať</string>
     <string name="device_dose_derived_title">Odhadovaný dávkový príkon</string>
-    <string name="device_dose_derived_body">Tento detektor hlási len impulzy. FieldTick odhaduje µSv/h z početnosti a citlivosti detektora na Cs-137, takže dávkové príkony berte ako približné.</string>
+    <string name="device_dose_derived_body">Tento detektor hlási len impulzy. FieldTick odhaduje μSv/h z početnosti a citlivosti detektora na Cs-137, takže dávkové príkony berte ako približné.</string>
+    <string name="device_check_source">Kontrolný zdroj</string>
+    <string name="device_check_source_summary">Sledujte, ako detektor v čase meria referenčný zdroj</string>
 </resources>

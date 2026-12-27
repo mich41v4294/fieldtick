@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Aktuálny dávkový príkon, úroveň poplachu a tlačidlá merania.</string>
+    <string name="widget_not_connected">Nepripojené</string>
+    <string name="widget_connecting">Pripájam…</string>
+    <string name="widget_no_data">Žiadne dáta</string>
+    <string name="widget_connection_lost">Spojenie stratené</string>
+    <string name="widget_survey_running">Meranie prebieha</string>
+    <string name="widget_survey_elapsed_min">Meranie %1$d\u00A0min</string>
+    <string name="widget_survey_elapsed_hours">Meranie %1$d:%2$02d\u00A0h</string>
+    <string name="widget_last_reading">Posledná hodnota %1$s</string>
+    <string name="widget_level_none">V poriadku</string>
+    <string name="widget_level_notice">Upozornenie</string>
+    <string name="widget_level_warning">Varovanie</string>
+    <string name="widget_level_danger">Vysoký alarm</string>
+    <string name="widget_level_lost">Bez spojenia</string>
+    <string name="widget_trend_rising">Rastie</string>
+    <string name="widget_trend_falling">Klesá</string>
+    <string name="widget_start_survey">Spustiť meranie</string>
+    <string name="widget_stop_survey">Ukončiť meranie</string>
+    <string name="widget_mark_find">Označiť nález</string>
+    <string name="widget_open_app">Otvoriť FieldTick</string>
+    <string name="widget_find_marked">Nález označený</string>
+    <string name="widget_find_failed">Nález sa nepodarilo označiť</string>
+    <string name="widget_start_failed">Meranie spustite v aplikácii FieldTick</string>
+    <string name="tile_survey_label">Meranie</string>
+    <string name="tile_survey_idle">Klepnutím spustíte</string>
+    <string name="tile_survey_open_app">Najprv otvorte aplikáciu</string>
+    <string name="tile_survey_unavailable">Nedostupné</string>
+    <string name="tile_find_label">Označiť nález</string>
+    <string name="tile_find_need_survey">Najprv spustite meranie</string>
+    <string name="tile_find_ready">Klepnutím označíte miesto</string>
+    <string name="tile_car_label">Režim do auta</string>
+    <string name="tile_car_idle">Klepnutím otvoríte</string>
+    <string name="tile_car_open">Otvorené</string>
+    <string name="tile_find_done">Označené</string>
+    <string name="widget_tile_added">Dlaždica pridaná</string>
+    <string name="widget_tile_already">Dlaždica už je pridaná</string>
+    <string name="widget_tile_failed">Dlaždicu sa nepodarilo pridať. Upravte rýchle nastavenia a pridajte ju zo zoznamu.</string>
+    <string name="widget_pin_unsupported">Váš launcher tu nemôže pridať miniaplikáciu. Dlho podržte plochu a vyberte Miniaplikácie.</string>
+    <string name="widget_tile_old_android">Dlaždice rýchlych nastavení vyžadujú Android 13 alebo novší. Pridajte ich úpravou rýchlych nastavení.</string>
+</resources>

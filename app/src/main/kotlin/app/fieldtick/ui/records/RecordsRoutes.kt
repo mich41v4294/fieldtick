@@ -9,10 +9,15 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,6 +43,7 @@ import app.fieldtick.sessions.ui.SessionDetailActions
 import app.fieldtick.sessions.ui.SessionDetailScreen
 import app.fieldtick.sessions.ui.SessionsActions
 import app.fieldtick.sessions.ui.SessionsScreen
+import app.fieldtick.sessions.ui.TripShareSheet
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.IsotopeHint
 import app.fieldtick.signal.spectrum.SourceHint
@@ -45,6 +51,9 @@ import app.fieldtick.spectrum.SpectrumActions
 import app.fieldtick.spectrum.SpectrumListActions
 import app.fieldtick.spectrum.SpectrumListScreen
 import app.fieldtick.spectrum.SpectrumScreen
+import app.fieldtick.voice.MicrophoneMessage
+import app.fieldtick.voice.openMicrophoneSettings
+import app.fieldtick.voice.rememberMicrophoneGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -84,29 +93,42 @@ fun RecordsRoute(
     onOpenSession: (Long) -> Unit,
     onOpenFind: (Long) -> Unit,
     onOpenRockHelp: () -> Unit = {},
+    onOpenRockWizard: () -> Unit = {},
+    onScanLabel: () -> Unit = {},
+    onOpenDoseLog: () -> Unit = {},
 ) {
     when (tab) {
-        RecordsTab.SESSIONS -> SessionsRoute(onOpenSession = onOpenSession, onTabSelected = onTabSelected)
-        RecordsTab.ROCKS -> RockRankingRoute(onOpenFind = onOpenFind, onTabSelected = onTabSelected)
-        RecordsTab.FINDS -> FindsRoute(onOpenFind = onOpenFind, onOpenRockHelp = onOpenRockHelp, onTabSelected = onTabSelected)
+        RecordsTab.SESSIONS -> SessionsRoute(onOpenSession = onOpenSession, onTabSelected = onTabSelected, onOpenDoseLog = onOpenDoseLog)
+        RecordsTab.ROCKS -> RockRankingRoute(
+            onOpenFind = onOpenFind,
+            onTabSelected = onTabSelected,
+            onOpenRockWizard = onOpenRockWizard,
+            onOpenRockHelp = onOpenRockHelp,
+        )
+        RecordsTab.FINDS -> FindsRoute(onOpenFind = onOpenFind, onOpenRockHelp = onOpenRockHelp, onTabSelected = onTabSelected, onScanLabel = onScanLabel)
     }
 }
 
 @Composable
-internal fun SessionsRoute(onOpenSession: (Long) -> Unit, onTabSelected: (RecordsTab) -> Unit) {
+internal fun SessionsRoute(onOpenSession: (Long) -> Unit, onTabSelected: (RecordsTab) -> Unit, onOpenDoseLog: () -> Unit = {}) {
     val deps = rememberRecordsDeps()
+    val context = LocalContext.current
+    val appVersion = remember(context) { TripSharePrefs.appVersion(context) }
     val untitled = untitledSessionTitle()
-    val vm = viewModel(key = "records-sessions") {
-        SessionsViewModel(deps.store, deps.files, deps.appScope, deps.dispatchers, untitled = untitled)
+    val vm = viewModel(key = "records-sessions-${LocalConfiguration.current.locales.toLanguageTags()}") {
+        SessionsViewModel(deps.store, deps.files, deps.appScope, deps.dispatchers, untitled = untitled, appVersion = appVersion, groupRecords = deps.groupRecords)
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val exportFor by vm.exportFor.collectAsStateWithLifecycle()
     val exporting by vm.exporting.collectAsStateWithLifecycle()
+    val tripFor by vm.tripFor.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val open by rememberUpdatedState(onOpenSession)
     val tabs by rememberUpdatedState(onTabSelected)
+    val doseLog by rememberUpdatedState(onOpenDoseLog)
     val actions = remember(vm) {
         object : SessionsActions by vm {
+            override fun onOpenDoseLog() = doseLog()
             override fun onOpen(id: Long) = open(id)
             override fun onTabSelected(tab: RecordsTab) = tabs(tab)
         }
@@ -115,7 +137,27 @@ internal fun SessionsRoute(onOpenSession: (Long) -> Unit, onTabSelected: (Record
         SessionsScreen(state, actions)
     }
     if (exportFor != null) {
-        ExportSheet(hasTrack = true, exporting = exporting, onExport = vm::export, onDismiss = vm::dismissExport)
+        ExportSheet(hasTrack = true, exporting = exporting, onExport = vm::export, onDismiss = vm::dismissExport, onShareTrip = vm::openTripFromExport)
+    }
+    tripFor?.let { ids ->
+        val picked = state.items.filter { it.id in ids }
+        val locale = LocalConfiguration.current.locales.get(0) ?: Locale.ROOT
+        val defaultTitle = when {
+            picked.size == 1 -> picked.first().let { it.name.trim().ifEmpty { untitled(it.startWallMs) } }
+            picked.isEmpty() -> ""
+            else -> stringResource(
+                app.fieldtick.sessions.R.string.st_trip_default_title,
+                app.fieldtick.sessions.format.SessionFormat.shortDay(picked.minOf { it.startWallMs }, locale, java.time.ZoneId.systemDefault()),
+            )
+        }
+        TripShareSheet(
+            sessionCount = ids.size,
+            defaultTitle = defaultTitle,
+            initialAuthor = remember(context) { TripSharePrefs.author(context) },
+            onConfirm = { options -> TripSharePrefs.saveAuthor(context, options.author); vm.shareTrip(ids, options) },
+            onDismiss = vm::dismissTrip,
+            groupPeople = picked.mapNotNull { it.group?.people }.maxOrNull() ?: 0,
+        )
     }
     RecordsEffects(vm.effects, snackbar, deps.files, onBack = {})
 }
@@ -126,22 +168,46 @@ fun SessionDetailRoute(
     onBack: () -> Unit,
     onOpenFind: (Long) -> Unit,
     onShowCommunityNearby: ((Double, Double) -> Unit)? = null,
+    onOpenGroupLeaderboard: ((outingId: String) -> Unit)? = null,
 ) {
     val deps = rememberRecordsDeps()
+    val context = LocalContext.current
+    val appVersion = remember(context) { TripSharePrefs.appVersion(context) }
     val untitled = untitledSessionTitle()
-    val vm = viewModel(key = "records-session-$sessionId") {
-        SessionDetailViewModel(sessionId, deps.store, deps.files, deps.appScope, deps.dispatchers, untitled = untitled)
+    val vm = viewModel(key = "records-session-$sessionId-${LocalConfiguration.current.locales.toLanguageTags()}") {
+        SessionDetailViewModel(sessionId, deps.store, deps.files, deps.appScope, deps.dispatchers, untitled = untitled, appVersion = appVersion, groupShare = deps.groupShare, groupRecords = deps.groupRecords)
     }
-    val state by vm.state.collectAsStateWithLifecycle()
+    val baseState by vm.state.collectAsStateWithLifecycle()
+    // Who a share of this session's group outing includes (members who have not allowed public sharing are left out).
+    val groupShare by produceState<app.fieldtick.sessions.model.GroupShareUi?>(null, sessionId) {
+        deps.store.observeSession(sessionId).map { it?.groupOutingId }.distinctUntilChanged().collectLatest { outing ->
+            value = outing?.let { deps.groupShare.snapshot(it) }?.let(GroupShare::ui)
+        }
+    }
+    val state = remember(baseState, groupShare) { baseState.copy(groupShare = groupShare) }
     val map by vm.map.collectAsStateWithLifecycle()
     val settings by deps.store.settings.collectAsStateWithLifecycle(AppSettings())
     val snackbar = remember { SnackbarHostState() }
     val back by rememberUpdatedState(onBack)
     val openFind by rememberUpdatedState(onOpenFind)
+    val openBoard by rememberUpdatedState(onOpenGroupLeaderboard)
+    val shareLocation by rememberUpdatedState(app.fieldtick.ui.location.LocalShareLocation.current)
+    val sessionPrivate by rememberUpdatedState(state.header?.isPrivate ?: true)
     val actions = remember(vm) {
         object : SessionDetailActions by vm {
             override fun onBack() = back()
             override fun onOpenFind(id: Long) = openFind(id)
+            override fun onOpenGroupLeaderboard(outingId: String) { openBoard?.invoke(outingId) }
+            override fun onShareLocation(lat: Double, lon: Double, name: String) {
+                // The start of a walk is often home: a private session asks exact or approximate.
+                val privacy = if (sessionPrivate) app.fieldtick.ui.location.LocationPrivacy.FIND_PRIVATE else app.fieldtick.ui.location.LocationPrivacy.FIND_PUBLIC
+                shareLocation(app.fieldtick.ui.location.ShareLocationRequest(lat, lon, name, privacy))
+            }
+            override fun savedTripAuthor(): String = TripSharePrefs.author(context)
+            override fun onShareTrip(options: app.fieldtick.sessions.model.TripShareOptions) {
+                TripSharePrefs.saveAuthor(context, options.author)
+                vm.onShareTrip(options)
+            }
         }
     }
     val mapDescription = stringResource(R.string.rec_map_session_cd)
@@ -157,7 +223,7 @@ fun SessionDetailRoute(
                     ) { pm ->
                         RecordsMapPreview(
                             settings.map.style, map.track, map.heat, map.finds, map.colorScale, mapDescription, pm,
-                            interactive = true, doseUnit = settings.display.doseRateUnit,
+                            interactive = true, doseUnit = settings.display.doseRateUnit, friendTracks = map.friendTracks,
                         )
                     }
                 }
@@ -174,16 +240,24 @@ fun SessionDetailRoute(
 // =================================================================================================
 
 @Composable
-fun FindsRoute(onOpenFind: (Long) -> Unit, onOpenRockHelp: () -> Unit = {}, onTabSelected: (RecordsTab) -> Unit = {}) {
+fun FindsRoute(onOpenFind: (Long) -> Unit, onOpenRockHelp: () -> Unit = {}, onTabSelected: (RecordsTab) -> Unit = {}, onScanLabel: () -> Unit = {}) {
     val deps = rememberRecordsDeps()
-    val vm = viewModel(key = "records-finds") { FindsViewModel(deps.store, deps.files, deps.prefs, deps.appScope, deps.dispatchers) }
+    val context = LocalContext.current
+    val appVersion = remember(context) { TripSharePrefs.appVersion(context) }
+    val untitled = untitledSessionTitle()
+    val vm = viewModel(key = "records-finds") {
+        FindsViewModel(deps.store, deps.files, deps.prefs, deps.appScope, deps.dispatchers, untitled = untitled, appVersion = appVersion)
+    }
     val state by vm.state.collectAsStateWithLifecycle()
+    val tripFor by vm.tripFor.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val open by rememberUpdatedState(onOpenFind)
     val rockHelp by rememberUpdatedState(onOpenRockHelp)
     val tabs by rememberUpdatedState(onTabSelected)
+    val scanLabel by rememberUpdatedState(onScanLabel)
     val actions = remember(vm) {
         object : FindsActions by vm {
+            override fun onScanLabel() = scanLabel()
             override fun onOpen(id: Long) = open(id)
             override fun onOpenRockHelp() = rockHelp()
             override fun onTabSelected(tab: RecordsTab) = tabs(tab)
@@ -191,6 +265,22 @@ fun FindsRoute(onOpenFind: (Long) -> Unit, onOpenRockHelp: () -> Unit = {}, onTa
     }
     RecordsHost(deps, snackbar) {
         FindsScreen(state, actions)
+    }
+    tripFor?.let { ids ->
+        val locale = LocalConfiguration.current.locales.get(0) ?: Locale.ROOT
+        val first = state.finds.filter { it.sessionId in ids }.minOfOrNull { it.wallMs }
+        TripShareSheet(
+            sessionCount = ids.size,
+            defaultTitle = first?.let {
+                stringResource(
+                    app.fieldtick.sessions.R.string.st_trip_default_title,
+                    app.fieldtick.sessions.format.SessionFormat.shortDay(it, locale, java.time.ZoneId.systemDefault()),
+                )
+            } ?: "",
+            initialAuthor = remember(context) { TripSharePrefs.author(context) },
+            onConfirm = { options -> TripSharePrefs.saveAuthor(context, options.author); vm.shareTrip(ids, options) },
+            onDismiss = vm::dismissTrip,
+        )
     }
     RecordsEffects(vm.effects, snackbar, deps.files, onBack = {})
 }
@@ -212,9 +302,19 @@ fun FindDetailRoute(
             findId, deps.store, deps.files, deps.appScope, deps.dispatchers,
             renderCard = { FindCardSharing.render(it, deps.contentResolver) },
             hintText = { hintText(appContext, it) },
+            voice = deps.voice,
+            groupShare = deps.groupShare,
         )
     }
-    val state by vm.state.collectAsStateWithLifecycle()
+    val baseState by vm.state.collectAsStateWithLifecycle()
+    // A find kept from a friend: public destinations need that friend's consent.
+    val findGroupShare by produceState<app.fieldtick.sessions.model.FindGroupShareUi?>(null, findId) {
+        deps.store.observeFind(findId).map { Triple(it?.find?.originTripUuid, it?.find?.originLabel, it?.find?.uuid) }.distinctUntilChanged().collectLatest { (key, label, uuid) ->
+            value = GroupShare.findNotice(deps.groupShare, key, label, uuid)
+        }
+    }
+    val state = remember(baseState, findGroupShare) { baseState.copy(groupShare = findGroupShare) }
+    val voiceState by vm.voiceState.collectAsStateWithLifecycle()
     val mapFind by vm.mapFind.collectAsStateWithLifecycle()
     val settings by deps.store.settings.collectAsStateWithLifecycle(AppSettings())
     val snackbar = remember { SnackbarHostState() }
@@ -238,35 +338,77 @@ fun FindDetailRoute(
     val openSession by rememberUpdatedState(onOpenSession)
     val openSpectrum by rememberUpdatedState(onOpenSpectrum)
     val navigateTo by rememberUpdatedState(onNavigateTo)
+    val shareLocation by rememberUpdatedState(app.fieldtick.ui.location.LocalShareLocation.current)
     val startRock by rememberUpdatedState(onStartRockMeasurement)
     val currentState by rememberUpdatedState(state)
     val noCamera = stringResource(R.string.rec_error_no_camera)
+    val micNeeded = stringResource(R.string.rec_voice_permission_needed)
+    val micBlocked = stringResource(R.string.rec_voice_permission_blocked)
+    val micSettings = stringResource(R.string.rec_voice_open_settings)
+    val micGate = rememberMicrophoneGate { message ->
+        scope.launch {
+            when (message) {
+                MicrophoneMessage.NEEDED -> snackbar.showSnackbar(micNeeded)
+                MicrophoneMessage.BLOCKED -> {
+                    val r = snackbar.showSnackbar(micBlocked, actionLabel = micSettings)
+                    if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) openMicrophoneSettings(context)
+                }
+            }
+        }
+    }
+    val cameraOff = stringResource(R.string.lbl_camera_off_photo)
+    // The app declares CAMERA (QR label scanner). From then on the platform throws SecurityException when the camera
+    // app is started without the permission, so "Take photo" asks for it first (and says what to do when refused).
+    val launchCapture: () -> Unit = {
+        scope.launch {
+            // File creation (mkdirs) and the FileProvider URI (canonical paths) touch the disk: not on main.
+            val (file, uri) = withContext(Dispatchers.IO) {
+                runCatching { deps.files.newPhotoFile("find").let { it to deps.files.uriFor(it) } }.getOrNull()
+            } ?: return@launch
+            pendingPhoto = file.absolutePath
+            try {
+                takePicture.launch(uri)
+            } catch (e: ActivityNotFoundException) {
+                withContext(Dispatchers.IO) { file.delete() }
+                pendingPhoto = null
+                snackbar.showSnackbar(noCamera)
+            } catch (e: SecurityException) {
+                withContext(Dispatchers.IO) { file.delete() }
+                pendingPhoto = null
+                snackbar.showSnackbar(cameraOff)
+            }
+        }
+    }
+    val cameraGate = app.fieldtick.ui.permissions.rememberPermissionGate()
     val actions = remember(vm) {
         object : FindDetailActions by vm {
+            override fun onVoiceRecordStart() = micGate.run { vm.onVoiceRecordStart() }
             override fun onBack() = back()
             override fun onOpenSession(sessionId: Long) = openSession(sessionId)
             override fun onOpenSpectrum(spectrumId: Long) = openSpectrum(spectrumId)
             override fun onStartRockMeasurement() = startRock()
             override fun onNavigate() {
                 val f = currentState.find ?: return
-                if (f.hasLocation) navigateTo(f.lat!!, f.lon!!, f.name)
+                val lat = f.lat ?: return
+                val lon = f.lon ?: return
+                if (f.hasLocation) navigateTo(lat, lon, f.name)
+            }
+
+            override fun onShareLocation() {
+                val f = currentState.find ?: return
+                val lat = f.lat ?: return
+                val lon = f.lon ?: return
+                // A Private or Group find asks exact-or-approximate (exact preselected); a Public one follows the sharing blur.
+                val privacy = if (f.isPrivate) app.fieldtick.ui.location.LocationPrivacy.FIND_PRIVATE else app.fieldtick.ui.location.LocationPrivacy.FIND_PUBLIC
+                shareLocation(app.fieldtick.ui.location.ShareLocationRequest(lat, lon, f.name.ifBlank { null }, privacy))
             }
 
             override fun onTakePhoto() {
-                scope.launch {
-                    // File creation (mkdirs) and the FileProvider URI (canonical paths) touch the disk: not on main.
-                    val (file, uri) = withContext(Dispatchers.IO) {
-                        runCatching { deps.files.newPhotoFile("find").let { it to deps.files.uriFor(it) } }.getOrNull()
-                    } ?: return@launch
-                    pendingPhoto = file.absolutePath
-                    try {
-                        takePicture.launch(uri)
-                    } catch (e: ActivityNotFoundException) {
-                        withContext(Dispatchers.IO) { file.delete() }
-                        pendingPhoto = null
-                        snackbar.showSnackbar(noCamera)
-                    }
-                }
+                // The camera permission is asked here, at the first photo, after a short explanation.
+                cameraGate.require(
+                    app.fieldtick.ui.permissions.JitFeature.CAMERA,
+                    onDenied = { scope.launch { snackbar.showSnackbar(cameraOff) } },
+                ) { launchCapture() }
             }
 
             override fun onPickPhoto() {
@@ -279,9 +421,20 @@ fun FindDetailRoute(
         }
     }
     val mapDescription = stringResource(R.string.rec_map_find_cd)
+    // A link to a find that does not exist (deleted elsewhere): say so and leave instead of an empty page.
+    // A find that disappears after having been shown is handled by the delete flow itself.
+    var seenFind by rememberSaveable { mutableStateOf(false) }
+    val findGone = stringResource(R.string.rec_find_gone)
+    LaunchedEffect(state.find, state.loading) {
+        if (state.find != null) seenFind = true
+        else if (!state.loading && !seenFind) {
+            android.widget.Toast.makeText(context, findGone, android.widget.Toast.LENGTH_SHORT).show()
+            back()
+        }
+    }
     RecordsHost(deps, snackbar) {
         FindDetailScreen(
-            state = state,
+            state = if (voiceState != null) state.copy(voice = voiceState) else state,
             actions = actions,
             mapSlot = mapFind?.let { f ->
                 { m ->
@@ -299,15 +452,24 @@ fun FindDetailRoute(
 }
 
 @Composable
-internal fun RockRankingRoute(onOpenFind: (Long) -> Unit, onTabSelected: (RecordsTab) -> Unit = {}) {
+internal fun RockRankingRoute(
+    onOpenFind: (Long) -> Unit,
+    onTabSelected: (RecordsTab) -> Unit = {},
+    onOpenRockWizard: () -> Unit = {},
+    onOpenRockHelp: () -> Unit = {},
+) {
     val deps = rememberRecordsDeps()
     val vm = viewModel(key = "records-rocks") { RockRankingViewModel(deps.store, deps.files, deps.prefs, deps.appScope, deps.dispatchers) }
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val open by rememberUpdatedState(onOpenFind)
     val tabs by rememberUpdatedState(onTabSelected)
+    val wizard by rememberUpdatedState(onOpenRockWizard)
+    val help by rememberUpdatedState(onOpenRockHelp)
     val actions = remember(vm) {
         object : RockRankingActions by vm {
+            override fun onStartRockMeasurement() = wizard()
+            override fun onOpenRockHelp() = help()
             override fun onOpenFind(findId: Long) = open(findId)
             override fun onTabSelected(tab: RecordsTab) = tabs(tab)
         }
@@ -331,18 +493,20 @@ private fun spectrumLabels() = SpectrumLabels(
 
 /** [snapshotId] null = the connected detector's live spectrum; otherwise a saved snapshot. */
 @Composable
-fun SpectrumRoute(snapshotId: Long?, onBack: (() -> Unit)?, onOpenSnapshots: () -> Unit) {
+fun SpectrumRoute(snapshotId: Long?, onBack: (() -> Unit)?, onOpenSnapshots: () -> Unit, onOpenCalibration: () -> Unit = {}) {
     val deps = rememberRecordsDeps()
     val labels = spectrumLabels()
-    val vm = viewModel(key = "records-spectrum-${snapshotId ?: "live"}") {
+    val vm = viewModel(key = "records-spectrum-${snapshotId ?: "live"}-${labels.locale.toLanguageTag()}") {
         SpectrumViewModel(snapshotId, deps.store, deps.device, deps.prefs, deps.files, deps.appScope, deps.dispatchers, labels = labels)
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val openSnapshots by rememberUpdatedState(onOpenSnapshots)
+    val openCalibration by rememberUpdatedState(onOpenCalibration)
     val actions = remember(vm) {
         object : SpectrumActions by vm {
             override fun onOpenSnapshots() = openSnapshots()
+            override fun onOpenCalibration() = openCalibration()
         }
     }
     // Poll the detector only while the screen is visible.
@@ -359,8 +523,12 @@ fun SpectrumRoute(snapshotId: Long?, onBack: (() -> Unit)?, onOpenSnapshots: () 
 fun SpectrumListRoute(onBack: () -> Unit, onOpenSnapshot: (Long) -> Unit) {
     val deps = rememberRecordsDeps()
     val labels = spectrumLabels()
-    val vm = viewModel(key = "records-spectrum-list") {
-        SpectrumListViewModel(deps.store, deps.prefs, deps.files, deps.appScope, deps.dispatchers, labels)
+    val appContext = LocalContext.current.applicationContext
+    val vm = viewModel(key = "records-spectrum-list-${labels.locale.toLanguageTag()}") {
+        SpectrumListViewModel(
+            deps.store, deps.prefs, deps.files, deps.appScope, deps.dispatchers, labels,
+            importStrings = app.fieldtick.importer.ContextImportStrings(appContext),
+        )
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }

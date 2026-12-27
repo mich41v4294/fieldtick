@@ -84,10 +84,15 @@ import kotlin.math.roundToInt
 @Composable
 fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: Modifier = Modifier) {
     val settings = state.settings
-    val a = settings.alarm
+    // While a linked slider (ladder, relative pair, watchdog pair) is dragged, the neighbours it pushes follow at once:
+    // the drag drives this draft, every row reads it, and the release commits it. It resets whenever the stored
+    // config changes, so a committed or restored value always wins and nothing re-reads storage mid-drag.
+    var draft by remember(settings.alarm) { mutableStateOf<AlarmConfig?>(null) }
+    val a = draft ?: settings.alarm
     val unit = settings.display.doseRateUnit
     val locale = currentLocale()
     val set: (AlarmConfig) -> Unit = { actions.onSettingsChange(settings.copy(alarm = it)) }
+    val drag: (AlarmConfig) -> Unit = { draft = it }
     val issues = AlarmValidation.check(a)
     var editing by rememberSaveable { mutableStateOf<AlarmField?>(null) }
     var confirmReset by rememberSaveable { mutableStateOf(false) }
@@ -126,6 +131,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     shapes = it, level = AlarmLevel.NOTICE, title = stringResource(R.string.alarms_level_notice),
                     microSvH = a.doseRateNotice, unit = unit,
                     error = issues.firstOrNull { i -> i.field == AlarmField.DOSE_NOTICE }?.let { i -> issueText(i) },
+                    onDrag = { v -> drag(AlarmLinking.withDoseStep(a, AlarmField.DOSE_NOTICE, v)) },
                     onChange = { v -> set(AlarmLinking.withDoseStep(a, AlarmField.DOSE_NOTICE, v)) }, onEdit = { editing = AlarmField.DOSE_NOTICE },
                 )
             }
@@ -134,6 +140,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     shapes = it, level = AlarmLevel.WARNING, title = stringResource(R.string.alarms_level_warning),
                     microSvH = a.doseRateWarning, unit = unit,
                     error = issues.firstOrNull { i -> i.field == AlarmField.DOSE_WARNING }?.let { i -> issueText(i) },
+                    onDrag = { v -> drag(AlarmLinking.withDoseStep(a, AlarmField.DOSE_WARNING, v)) },
                     onChange = { v -> set(AlarmLinking.withDoseStep(a, AlarmField.DOSE_WARNING, v)) }, onEdit = { editing = AlarmField.DOSE_WARNING },
                 )
             }
@@ -142,6 +149,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     shapes = it, level = AlarmLevel.DANGER, title = stringResource(R.string.alarms_level_danger),
                     microSvH = a.doseRateDanger, unit = unit,
                     error = issues.firstOrNull { i -> i.field == AlarmField.DOSE_DANGER }?.let { i -> issueText(i) },
+                    onDrag = { v -> drag(AlarmLinking.withDoseStep(a, AlarmField.DOSE_DANGER, v)) },
                     onChange = { v -> set(AlarmLinking.withDoseStep(a, AlarmField.DOSE_DANGER, v)) }, onEdit = { editing = AlarmField.DOSE_DANGER },
                 )
             }
@@ -159,6 +167,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     it, stringResource(R.string.alarms_relative_interesting),
                     value = a.relativeInteresting.toFloat(),
                     valueRange = AlarmLinking.RELATIVE_INTERESTING_MIN.toFloat()..AlarmLinking.RELATIVE_INTERESTING_MAX.toFloat(), steps = 16,
+                    onValueChange = { v -> drag(AlarmLinking.withRelativeInteresting(a, Fmt.roundTo(v.toDouble(), 0.5))) },
                     onValueChangeFinished = { v ->
                         set(AlarmLinking.withRelativeInteresting(a, Fmt.roundTo(v.toDouble(), 0.5)))
                     },
@@ -172,6 +181,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     it, stringResource(R.string.alarms_relative_hot),
                     value = a.relativeHot.toFloat(),
                     valueRange = AlarmLinking.RELATIVE_HOT_MIN.toFloat()..AlarmLinking.RELATIVE_HOT_MAX.toFloat(), steps = 27,
+                    onValueChange = { v -> drag(AlarmLinking.withRelativeHot(a, v.roundToInt().toDouble())) },
                     onValueChangeFinished = { v ->
                         set(AlarmLinking.withRelativeHot(a, v.roundToInt().toDouble()))
                     },
@@ -215,7 +225,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
             row {
                 ValueRow(
                     it, stringResource(R.string.alarms_session_limit),
-                    value = Fmt.significant(a.sessionDoseMicroSv, locale) + " µSv",
+                    value = Fmt.significant(a.sessionDoseMicroSv, locale) + " μSv",
                     onClick = { editing = AlarmField.SESSION_DOSE },
                     enabled = a.sessionDoseEnabled,
                     error = issues.firstOrNull { i -> i.field == AlarmField.SESSION_DOSE }?.let { i -> issueText(i) },
@@ -228,6 +238,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                 SliderRow(
                     it, stringResource(R.string.alarms_watchdog_warn),
                     value = a.noDataWarnMs / 1000f, valueRange = 2f..30f, steps = 27,
+                    onValueChange = { v -> drag(AlarmLinking.withNoDataWarn(a, v.roundToInt() * 1000L)) },
                     onValueChangeFinished = { v ->
                         set(AlarmLinking.withNoDataWarn(a, v.roundToInt() * 1000L))
                     },
@@ -239,6 +250,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                 SliderRow(
                     it, stringResource(R.string.alarms_watchdog_alarm),
                     value = a.noDataAlarmMs / 1000f, valueRange = 3f..60f, steps = 56,
+                    onValueChange = { v -> drag(AlarmLinking.withNoDataAlarm(a, v.roundToInt() * 1000L)) },
                     onValueChangeFinished = { v ->
                         set(AlarmLinking.withNoDataAlarm(a, v.roundToInt() * 1000L))
                     },
@@ -340,7 +352,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
             title = title,
             supporting = rangeHint,
             initial = if (isSession) Fmt.editable(current, locale) else Fmt.doseRateValue(current, unit, locale),
-            unit = if (isSession) "µSv" else unit.label,
+            unit = if (isSession) "μSv" else unit.label,
             parse = { t -> Fmt.parseDecimal(t, locale) },
             validate = { v ->
                 val uSv = if (isSession) v else unit.toMicroSvH(v)
@@ -415,6 +427,8 @@ private fun DoseThresholdRow(
     microSvH: Double,
     unit: DoseRateUnit,
     error: String?,
+    /** Every drag frame with the stage the thumb is on, so the screen can show the pushed neighbours at once. */
+    onDrag: (Double) -> Unit,
     onChange: (Double) -> Unit,
     onEdit: () -> Unit,
 ) {
@@ -427,8 +441,10 @@ private fun DoseThresholdRow(
         else -> 2..steps.lastIndex
     }
     var index by remember(microSvH) { mutableFloatStateOf(LogSteps.nearestIndex(steps, microSvH).toFloat()) }
-    var dragging by remember { mutableStateOf(false) }
-    val shown = if (dragging) steps[index.roundToInt()] else microSvH
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val shown = microSvH
+    // A touch that never moves the thumb must not snap a typed custom value onto the nearest 1-2-5 step.
+    var moved by remember { mutableStateOf(false) }
     val shapeIcon = when (level) {
         AlarmLevel.NOTICE -> MaterialShapes.Cookie4Sided
         AlarmLevel.WARNING -> MaterialShapes.Cookie9Sided
@@ -453,13 +469,18 @@ private fun DoseThresholdRow(
                 }
                 Slider(
                     value = index,
-                    onValueChange = { dragging = true; index = it.roundToInt().toFloat().coerceIn(bounds.first.toFloat(), bounds.last.toFloat()) },
-                    onValueChangeFinished = {
-                        dragging = false
-                        onChange(steps[index.roundToInt()])
+                    onValueChange = {
+                        val next = it.roundToInt().toFloat().coerceIn(bounds.first.toFloat(), bounds.last.toFloat())
+                        if (next != index) {
+                            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentFrequentTick)
+                            index = next
+                            moved = true
+                            onDrag(steps[next.roundToInt()])
+                        }
                     },
+                    onValueChangeFinished = { if (moved) onChange(steps[index.roundToInt()]); moved = false },
                     valueRange = 0f..steps.lastIndex.toFloat(),
-                    modifier = Modifier.fillMaxWidth().semantics { stateDescription = Fmt.doseRate(shown, unit, locale) },
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = title; stateDescription = Fmt.doseRate(shown, unit, locale) },
                 )
                 if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
@@ -531,7 +552,7 @@ private fun LabeledMiniSlider(
         valueRange = range,
         steps = steps,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().semantics { stateDescription = "$label ${value.roundToInt()} %" },
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label; stateDescription = Fmt.percent(value.roundToInt()) },
     )
 }
 

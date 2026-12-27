@@ -25,6 +25,8 @@ enum class ImportKind {
     IMAGE,
     APP_SETTINGS,
     DETECTOR_CONFIG,
+    /** A shared trip file (`*.fieldtick`): sessions, finds, optional photos and spectra from a friend. */
+    TRIP,
     UNKNOWN,
 }
 
@@ -47,11 +49,21 @@ enum class DetectorSettingsAction {
     SAVE_SNAPSHOT,
 }
 
+/** What to do with a shared trip file. */
+enum class TripImportMode {
+    /** Copy the sessions, finds, photos and spectra into the user's records (marked "From …"). */
+    MERGE,
+    /** Keep nothing in the records: add the trip only as a toggleable layer on the map. */
+    LAYER_ONLY,
+}
+
 /** User-selectable import options passed to [ImportHandler.import]. */
 data class ImportOptions(
     val detectorSettingsAction: DetectorSettingsAction = DetectorSettingsAction.OPEN_PREVIEW,
     val allowDuplicateTrack: Boolean = false,
     val allowDuplicateMapLayer: Boolean = false,
+    /** GPX: show closed rings (polygons) as areas. Off skips them entirely (smaller, faster layer). */
+    val importMapAreas: Boolean = true,
     val importSpectrumBackground: Boolean = true,
     /** Mark a single imported spectrum as background for its detector. */
     val markSpectrumAsBackground: Boolean = false,
@@ -60,6 +72,13 @@ data class ImportOptions(
     val newFindName: String = "",
     val stripImageExif: Boolean = true,
     val selectedAppSettingsSections: Set<String> = APP_SETTINGS_SECTIONS,
+    val tripMode: TripImportMode = TripImportMode.MERGE,
+    /** Copy the photos of a shared trip (only used with [TripImportMode.MERGE]). */
+    val tripIncludePhotos: Boolean = true,
+    /** Copy the voice notes of a shared trip (only used with [TripImportMode.MERGE]). */
+    val tripIncludeVoiceNotes: Boolean = true,
+    /** Add the saved survey areas a shared trip carries (only used with [TripImportMode.MERGE]). */
+    val tripIncludeAreas: Boolean = true,
 ) {
     companion object {
         val APP_SETTINGS_SECTIONS: Set<String> = setOf("alarm", "audio", "display", "watch", "map", "sharing")
@@ -143,9 +162,25 @@ sealed interface ImportPreview {
         override val title: String,
         override val fileName: String,
         override val sizeBytes: Long,
+        /**
+         * Lightweight preview copy of the parsed layer: metadata, styles and extension facts only.
+         * Point geometry is deliberately NOT retained here — a large export must not keep hundreds
+         * of thousands of points in hub UI state while the card is displayed. Use the explicit
+         * count fields below for what the card shows.
+         */
         val layer: CustomMapLayer,
+        val pointCount: Int,
+        val segmentCount: Int = 0,
+        val routeCount: Int = 0,
+        val trackCount: Int = 0,
+        val areaCount: Int = 0,
+        /** Plain line segments (not closed rings) and closed rings detected as polygons; see `GpxAreas`. */
+        val lineSegmentCount: Int = 0,
+        val polygonCount: Int = 0,
         val duplicateLayerId: Long?,
         val errors: List<String> = emptyList(),
+        /** True total of skipped invalid items, including ones beyond the retained [errors] window. */
+        val errorCount: Int = errors.size,
         override val warning: String? = null,
     ) : ImportPreview {
         override val kind: ImportKind = ImportKind.GPX
@@ -203,6 +238,33 @@ sealed interface ImportPreview {
         override val warning: String? = null,
     ) : ImportPreview {
         override val kind: ImportKind = ImportKind.APP_SETTINGS
+    }
+
+    /** Preview of a shared trip file. Counts are what the file holds; the `new…` counts exclude what is already imported. */
+    data class Trip(
+        override val title: String,
+        override val fileName: String,
+        override val sizeBytes: Long,
+        val tripTitle: String,
+        val author: String,
+        val createdAtMs: Long,
+        val appVersion: String,
+        val sessionCount: Int,
+        val findCount: Int,
+        val photoCount: Int,
+        val spectrumCount: Int,
+        val newSessionCount: Int,
+        val newFindCount: Int,
+        val startMs: Long?,
+        val endMs: Long?,
+        /** 0 = exact positions, otherwise rounded to a grid of this many metres. */
+        val roundedToM: Int,
+        override val warning: String? = null,
+        val voiceNoteCount: Int = 0,
+        /** Saved survey areas in the file (0 for files without the optional section). */
+        val areaCount: Int = 0,
+    ) : ImportPreview {
+        override val kind: ImportKind = ImportKind.TRIP
     }
 
     data class DetectorConfig(

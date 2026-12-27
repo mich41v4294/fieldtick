@@ -82,7 +82,7 @@ class SessionRecorder internal constructor(
     private val onClosed: (SessionRecorder) -> Unit,
 ) {
     private sealed interface Cmd {
-        class Row(val sample: Sample, val fix: GeoFix?) : Cmd
+        class Row(val sample: Sample, val fix: GeoFix?, val pressureHpa: Double?) : Cmd
         class Ev(val event: SessionEvent) : Cmd
         class Background(val cps: Double?, val microSvH: Double?, val capturedAt: Long?) : Cmd
         data object Tick : Cmd
@@ -121,7 +121,7 @@ class SessionRecorder internal constructor(
             for (cmd in channel) {
                 when (cmd) {
                     is Cmd.Row -> {
-                        consume(cmd.sample, cmd.fix)
+                        consume(cmd.sample, cmd.fix, cmd.pressureHpa)
                         if (samples.size >= config.flushBatchSize) flushBuffered()
                     }
                     is Cmd.Ev -> events += cmd.event
@@ -153,10 +153,12 @@ class SessionRecorder internal constructor(
     }
 
     /**
-     * Enqueues a reading with the latest known [fix] (may be null). Never blocks.
+     * Enqueues a reading with the latest known [fix] (may be null) and, when the phone has a barometer, the current
+     * air pressure [pressureHpa]. Never blocks.
      * @return false if the recorder is already closed.
      */
-    fun append(sample: Sample, fix: GeoFix?): Boolean = !isClosed && channel.trySend(Cmd.Row(sample, fix)).isSuccess
+    fun append(sample: Sample, fix: GeoFix?, pressureHpa: Double? = null): Boolean =
+        !isClosed && channel.trySend(Cmd.Row(sample, fix, pressureHpa)).isSuccess
 
     /** Enqueues a session event. Never blocks. */
     fun event(kind: String, level: AlarmLevel = AlarmLevel.NONE, payload: String = "", wallMs: Long = nowWallMs()): Boolean =
@@ -184,7 +186,7 @@ class SessionRecorder internal constructor(
 
     // ---- consumer side ----
 
-    private fun consume(sample: Sample, fix: GeoFix?) {
+    private fun consume(sample: Sample, fix: GeoFix?, pressureHpa: Double?) {
         // SQLite stores NaN as NULL, which would violate NOT NULL and wedge every later flush.
         if (!sample.cps.isFinite() || !sample.doseRateMicroSvH.isFinite()) {
             s = s.copy(droppedInvalid = s.droppedInvalid + 1)
@@ -222,6 +224,7 @@ class SessionRecorder internal constructor(
             doseRateMicroSvH = sample.doseRateMicroSvH,
             doseRateErrPct = sample.doseRateErrPct.finiteOr0(),
             altitudeM = usableFix?.altitudeM?.takeIf { it.isFinite() },
+            pressureHpa = pressureHpa?.takeIf { it.isFinite() },
             lat = usableFix?.lat,
             lon = usableFix?.lon,
             accuracyM = usableFix?.accuracyM?.takeIf { it.isFinite() },

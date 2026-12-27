@@ -4,6 +4,8 @@
     <string name="sound_mode_header">Zvuk ve sluchátkách</string>
     <string name="sound_mode_footer">Bluetooth sluchátka přidávají zpoždění asi 0,2\u00A0s. Přejíždějte pomaleji než zhruba 1 m/s, aby zvuk stíhal tyč.</string>
     <string name="sound_audition">Přehrát ukázku: %1$s</string>
+    <string name="sound_audition_pause">Pozastavit ukázku: %1$s</string>
+    <string name="sound_audition_resume">Pokračovat v ukázce: %1$s</string>
     <string name="sound_survey_running_title">Měření probíhá</string>
     <string name="sound_survey_running_body">Měření používá zvukové výstupy. Ukončete měření, abyste slyšeli ukázky zvuků a zkušební alarmy bez míchání s živým zvukem.</string>
     <string name="sound_stop_survey">Ukončit měření</string>
@@ -12,7 +14,7 @@
     <string name="sound_mode_geiger">Geigerovo cvakání</string>
     <string name="sound_mode_geiger_desc">Jedno cvaknutí na impulz, při vysokých četnostech proředěné, aby se dalo sledovat</string>
     <string name="sound_mode_vario">Variometr</string>
-    <string name="sound_mode_vario_desc">Rychlost a výška pípání stoupají s σ nad pozadím, „přihořívá / samá voda“ podle sluchu</string>
+    <string name="sound_mode_vario_desc">Pípání je rychlejší a vyšší, čím víc počet impulzů stoupá nad pozadí (měřeno v σ), „přihořívá / samá voda“ podle sluchu</string>
     <string name="sound_mode_anomaly">Jen anomálie</string>
     <string name="sound_mode_anomaly_desc">Ticho až do výrazné anomálie, pak stoupající cvrlikání</string>
     <string name="sound_mode_off">Vypnuto</string>

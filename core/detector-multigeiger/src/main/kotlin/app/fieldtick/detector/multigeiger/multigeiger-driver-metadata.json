@@ -3,6 +3,8 @@
   "transports": ["Bluetooth LE (BLE Heart Rate service)"],
   "status": "supported",
   "readOnly": true,
+  "models": ["MultiGeiger"],
+  "modelsSource": "docs/drivers/MULTIGEIGER.md",
   "capabilities": [
     "Live CPM-derived count rate",
     "Tube-specific estimated dose conversion",

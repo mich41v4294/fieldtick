@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Looper
 import android.os.StrictMode
 import android.util.Log
+import app.fieldtick.map.pack.PoliteHostInterceptor
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import org.maplibre.android.MapLibre
@@ -56,7 +57,9 @@ object FieldTickMaps {
                 .retryOnConnectionFailure(true)
                 .addInterceptor(UserAgentInterceptor(userAgent))
                 .build()
-            val mapClient = base.newBuilder().addInterceptor(MapProxy(upstream = base)).build()
+            // Real tile hosts are paced and backed off only while an offline pack downloads (PackActivity).
+            val upstream = base.newBuilder().addInterceptor(PoliteHostInterceptor()).build()
+            val mapClient = base.newBuilder().addInterceptor(MapProxy(upstream = upstream)).build()
             HttpRequestUtil.setOkHttpClient(mapClient)
             OfflineManager.getInstance(app).setMaximumAmbientCacheSize(
                 AMBIENT_CACHE_BYTES,

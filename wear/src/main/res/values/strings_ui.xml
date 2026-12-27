@@ -6,4 +6,8 @@
     <string name="status_notifications_off">Notifications off</string>
     <string name="status_fsi_off">Full-screen alarms off</string>
     <string name="status_tap_to_allow">Tap to allow</string>
+    <string name="notif_rationale_title">Alarms on your wrist</string>
+    <string name="notif_rationale_body">Allow notifications so alarms from your phone reach your wrist.</string>
+    <string name="notif_rationale_continue">Continue</string>
+    <string name="notif_rationale_not_now">Not now</string>
 </resources>

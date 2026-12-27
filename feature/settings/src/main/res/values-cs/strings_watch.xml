@@ -2,7 +2,7 @@
 <resources>
     <string name="watch_title">Hodinky</string>
     <string name="watch_status_unavailable">Spojení s hodinkami není dostupné</string>
-    <string name="watch_status_unavailable_detail">Služby Google Play se k hodinkám nedostanou. Podívejte se na tipy k řešení potíží níže.</string>
+    <string name="watch_status_unavailable_detail">Wear OS na tomto telefonu není dostupný, nebo Služby Google Play nedosáhnou na hodinky. Viz tipy k řešení níže.</string>
     <string name="watch_status_no_watch">Nenalezeny žádné hodinky</string>
     <string name="watch_status_no_watch_detail">Spárujte hodinky v Galaxy Wearable a nechte zapnutý Bluetooth.</string>
     <string name="watch_status_no_app">Aplikace pro hodinky není nainstalovaná</string>
@@ -16,7 +16,6 @@
     <string name="watch_ping_rtt">Ping %1$d\u00A0ms</string>
     <string name="watch_last_seen">naposledy %1$s</string>
     <string name="watch_ping">Pingnout hodinky</string>
-    <string name="watch_install">Nainstalovat do hodinek</string>
 
     <string name="watch_on_watch_header">Na hodinkách</string>
     <string name="watch_haptic_geiger">Haptický Geiger</string>

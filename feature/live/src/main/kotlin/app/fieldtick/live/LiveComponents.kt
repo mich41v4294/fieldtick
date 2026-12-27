@@ -16,9 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Battery1Bar
 import androidx.compose.material.icons.rounded.Battery3Bar
 import androidx.compose.material.icons.rounded.Battery5Bar
@@ -39,6 +42,7 @@ import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material.icons.rounded.WatchOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -46,7 +50,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -100,12 +109,13 @@ internal fun StatusRow(
     state: LiveUiState,
     modifier: Modifier = Modifier,
     onOpenStatus: () -> Unit = {},
+    onChip: (StatusChipKind) -> Unit = {},
 ) {
     // One line on normal font sizes (the pill ellipsizes); wraps only for very large fonts.
     if (LocalDensity.current.fontScale <= 1.3f) {
         Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { LinkPill(state.link, onOpenStatus) }
-            Row(verticalAlignment = Alignment.CenterVertically) { StatusIcons(state) }
+            Row(verticalAlignment = Alignment.CenterVertically) { StatusIcons(state, onChip) }
         }
     } else {
         FlowRow(
@@ -115,13 +125,13 @@ internal fun StatusRow(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             LinkPill(state.link, onOpenStatus)
-            StatusIcons(state)
+            StatusIcons(state, onChip)
         }
     }
 }
 
 @Composable
-private fun StatusIcons(state: LiveUiState) {
+private fun StatusIcons(state: LiveUiState, onChip: (StatusChipKind) -> Unit) {
         val d = state.detector
         if (state.link.state == LinkState.CONNECTED || d.batteryPct != null) {
             val batteryIcon = when {
@@ -155,14 +165,22 @@ private fun StatusIcons(state: LiveUiState) {
                 gps.accuracyM?.let { "${it.roundToInt()} m" },
                 (gps.accuracyM?.roundToInt() ?: 0).let { pluralStringResource(R.plurals.live_status_gps_fix, it, it) },
             )
-            GpsStatus.SEARCHING -> StatusChip(Icons.Rounded.GpsNotFixed, null, stringResource(R.string.live_status_gps_searching))
-            GpsStatus.OFF -> StatusChip(Icons.Rounded.GpsOff, null, stringResource(R.string.live_status_gps_off), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            GpsStatus.SEARCHING -> StatusChip(
+                Icons.Rounded.GpsNotFixed, null, stringResource(R.string.live_status_gps_searching),
+                onTap = { onChip(StatusChipKind.GPS) }, onClickLabel = stringResource(R.string.live_status_open_gps),
+            )
+            GpsStatus.OFF -> StatusChip(
+                Icons.Rounded.GpsOff, null, stringResource(R.string.live_status_gps_off), tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                onTap = { onChip(StatusChipKind.GPS) }, onClickLabel = stringResource(R.string.live_status_open_gps),
+            )
         }
+        val watchClick = { onChip(StatusChipKind.WATCH) }
+        val watchLabel = stringResource(R.string.live_status_open_watch)
         when (state.watch) {
-            WatchLinkUi.CONNECTED -> StatusChip(Icons.Rounded.Watch, null, stringResource(R.string.live_status_watch_on))
-            WatchLinkUi.NOT_CONNECTED -> StatusChip(Icons.Rounded.WatchOff, null, stringResource(R.string.live_status_watch_off), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            WatchLinkUi.NONE -> StatusChip(Icons.Rounded.WatchOff, null, stringResource(R.string.live_status_watch_none), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            WatchLinkUi.PROBLEM -> StatusChip(Icons.Rounded.WatchOff, null, stringResource(R.string.live_status_watch_problem), tint = MaterialTheme.colorScheme.error)
+            WatchLinkUi.CONNECTED -> StatusChip(Icons.Rounded.Watch, null, stringResource(R.string.live_status_watch_on), onTap = watchClick, onClickLabel = watchLabel)
+            WatchLinkUi.NOT_CONNECTED -> StatusChip(Icons.Rounded.WatchOff, null, stringResource(R.string.live_status_watch_off), tint = MaterialTheme.colorScheme.onSurfaceVariant, onTap = watchClick, onClickLabel = watchLabel)
+            WatchLinkUi.NONE -> StatusChip(Icons.Rounded.WatchOff, null, stringResource(R.string.live_status_watch_none), tint = MaterialTheme.colorScheme.onSurfaceVariant, onTap = watchClick, onClickLabel = watchLabel)
+            WatchLinkUi.PROBLEM -> StatusChip(Icons.Rounded.WatchOff, null, stringResource(R.string.live_status_watch_problem), tint = MaterialTheme.colorScheme.error, onTap = watchClick, onClickLabel = watchLabel)
         }
         val a = state.audio
         val (audioIcon, audioDesc) = when {
@@ -175,6 +193,7 @@ private fun StatusIcons(state: LiveUiState) {
         StatusChip(
             audioIcon, null, audioDesc,
             tint = if (a.muted) MaterialTheme.colorScheme.error else null,
+            onTap = { onChip(StatusChipKind.SOUND) }, onClickLabel = stringResource(R.string.live_status_open_sound),
         )
 }
 
@@ -275,13 +294,25 @@ private fun StatusChip(
     text: String?,
     description: String,
     tint: Color? = null,
+    /** Tapping opens the settings page behind the chip (a 48 dp target); null = an information-only chip. */
+    onTap: (() -> Unit)? = null,
+    onClickLabel: String? = null,
 ) {
     val color = tint ?: MaterialTheme.colorScheme.onSurface
     Row(
         Modifier
-            .heightIn(min = 36.dp)
-            .clearAndSetSemantics { contentDescription = description }
-            .padding(horizontal = 2.dp),
+            .then(
+                if (onTap != null) Modifier.heightIn(min = 48.dp).widthIn(min = 40.dp).clip(CircleShape).clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onTap)
+                else Modifier.heightIn(min = 36.dp),
+            )
+            .clearAndSetSemantics {
+                contentDescription = description
+                if (onTap != null) {
+                    role = Role.Button
+                    onClick(label = onClickLabel) { onTap(); true }
+                }
+            }
+            .padding(horizontal = if (onTap != null) 8.dp else 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -317,20 +348,22 @@ internal fun MetricTiles(state: LiveUiState, modifier: Modifier = Modifier) {
             value = ratio?.let { LiveFormat.ratio(it) } ?: dash,
             label = stringResource(if (bgSet) R.string.live_tile_background else R.string.live_tile_no_bg),
             level = ratio?.let { ratioLevel(it, state.chart.ratioThresholds) },
+            info = stringResource(R.string.live_tile_background_info),
         ),
         Tile(
             value = sigma?.let { LiveFormat.sigma(it) } ?: dash,
             label = stringResource(R.string.live_tile_sigma),
             level = if (live?.hotspot == true) AlarmLevel.NOTICE else null,
+            info = stringResource(R.string.live_tile_sigma_info),
         ),
         Tile(
             value = live?.let { if (cpsHero) LiveFormat.doseRate(it.doseRateMicroSvH, state.display.doseRateUnit) else LiveFormat.cps(it.cps) } ?: dash,
-            label = if (cpsHero) state.display.doseRateUnit.label else stringResource(R.string.live_cps),
+            label = if (cpsHero) (live?.let { LiveFormat.doseRateUnit(it.doseRateMicroSvH, state.display.doseRateUnit) } ?: state.display.doseRateUnit.label) else stringResource(R.string.live_cps),
             level = null,
         ),
         Tile(
             value = state.sessionDoseMicroSv?.let { LiveFormat.dose(it) } ?: dash,
-            label = stringResource(R.string.live_tile_session_dose),
+            label = stringResource(R.string.live_tile_session_dose, state.sessionDoseMicroSv?.let { LiveFormat.doseUnit(it) } ?: "\u03BCSv"),
             level = null,
         ),
     )
@@ -344,7 +377,7 @@ internal fun MetricTiles(state: LiveUiState, modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
             maxItemsInEachRow = perRow,
         ) {
-            tiles.forEach { MetricTile(it, Modifier.weight(1f)) }
+            tiles.forEach { MetricTile(it, Modifier.weight(1f), labelLines = if (perRow == 4) 2 else 1) }
         }
     }
 }
@@ -352,14 +385,18 @@ internal fun MetricTiles(state: LiveUiState, modifier: Modifier = Modifier) {
 private fun ratioLevel(ratio: Double, ladder: List<Threshold>): AlarmLevel? =
     LiveVisuals.levelFor(ratio, ladder).takeIf { it != AlarmLevel.NONE }
 
-private data class Tile(val value: String, val label: String, val level: AlarmLevel?)
+private data class Tile(val value: String, val label: String, val level: AlarmLevel?, /** One-line plain-language explanation (opens from the tile); null = nothing to explain. */ val info: String? = null)
 
 @Composable
-private fun MetricTile(tile: Tile, modifier: Modifier) {
+private fun MetricTile(tile: Tile, modifier: Modifier, labelLines: Int = 1) {
     val tokens = LocalLiveTokens.current
     val palette = tile.level?.let { levelPalette(it) }
+    var infoOpen by remember { mutableStateOf(false) }
+    val explain = stringResource(R.string.live_tile_explain)
     Surface(
-        modifier = modifier.semantics(mergeDescendants = true) {},
+        modifier = modifier
+            .then(if (tile.info != null) Modifier.clip(MaterialTheme.shapes.large).clickable(onClickLabel = explain, role = Role.Button) { infoOpen = true } else Modifier)
+            .semantics(mergeDescendants = true) {},
         shape = MaterialTheme.shapes.large,
         color = when {
             tokens.sunlight -> MaterialTheme.colorScheme.surface
@@ -368,6 +405,7 @@ private fun MetricTile(tile: Tile, modifier: Modifier) {
         },
         border = if (tokens.sunlight) BorderStroke(tokens.outline, palette?.strong ?: MaterialTheme.colorScheme.onSurface) else null,
     ) {
+        Box {
         Column(Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
             // Long values step down a type size instead of being cut ("12 345" must never read "12 34").
             val style = when {
@@ -388,10 +426,27 @@ private fun MetricTile(tile: Tile, modifier: Modifier) {
                 tile.label,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                // Plain-language labels wrap to two lines instead of being cut; minLines keeps every chip in a row the same height.
+                minLines = labelLines,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        // The "explain" affordance sits in the corner, so it never takes width from the label.
+        if (tile.info != null) {
+            Box(Modifier.matchParentSize(), contentAlignment = Alignment.TopEnd) {
+                Icon(Icons.Outlined.Info, null, Modifier.padding(6.dp).size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        }
+    }
+    if (infoOpen && tile.info != null) {
+        AlertDialog(
+            onDismissRequest = { infoOpen = false },
+            title = { Text(tile.label) },
+            text = { Text(tile.info) },
+            confirmButton = { TextButton(onClick = { infoOpen = false }) { Text(stringResource(R.string.live_info_close)) } },
+        )
     }
 }
 

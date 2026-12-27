@@ -18,7 +18,7 @@ data class DetectorIdentity(
     val vendor: String,
     /** Marketing model, e.g. "RC-110". */
     val model: String,
-    /** Vendor serial, e.g. "RC-110-000001". */
+    /** Vendor serial, e.g. "RC-110-000042". */
     val serial: String,
     val firmware: List<FirmwareComponent>,
     val hardwareRevision: String? = null,

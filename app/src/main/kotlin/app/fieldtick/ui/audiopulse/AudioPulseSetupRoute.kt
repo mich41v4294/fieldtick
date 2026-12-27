@@ -35,9 +35,7 @@ fun AudioPulseSetupRoute(
         return if (SurveyPermissions.wasAsked(Manifest.permission.RECORD_AUDIO)) MicPermission.DENIED else MicPermission.NOT_ASKED
     }
 
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        vm.setPermission(if (granted) MicPermission.GRANTED else MicPermission.DENIED)
-    }
+    val micGate = app.fieldtick.ui.permissions.rememberPermissionGate()
 
     LaunchedEffect(Unit) { vm.setPermission(currentPermission()) }
     LifecycleResumeEffect(Unit) {
@@ -45,16 +43,13 @@ fun AudioPulseSetupRoute(
         onPauseOrDispose { }
     }
 
-    val actions = remember(vm, onBack, onOpenSoundSettings) {
+    val actions = remember(vm, onBack, onOpenSoundSettings, micGate) {
         object : AudioPulseSetupActions {
             override fun back() = onBack()
             override fun requestPermission() {
-                val activity = context.findActivity()
-                if (SurveyPermissions.permanentlyDenied(activity, Manifest.permission.RECORD_AUDIO)) {
-                    SurveyPermissions.openAppSettings(context)
-                } else {
-                    SurveyPermissions.markAsked(listOf(Manifest.permission.RECORD_AUDIO))
-                    launcher.launch(Manifest.permission.RECORD_AUDIO)
+                // Explained first (sheet), then the system dialog, or the settings page after a permanent denial.
+                micGate.ask(app.fieldtick.ui.permissions.JitFeature.MICROPHONE) { out ->
+                    vm.setPermission(if (out.has(app.fieldtick.ui.permissions.JitFeature.MICROPHONE)) MicPermission.GRANTED else MicPermission.DENIED)
                 }
             }
             override fun selectInput(id: Int) = vm.selectInput(id)

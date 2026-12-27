@@ -1,0 +1,169 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
+package app.fieldtick.designsystem
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.material3.IconButton
+
+/** A scrolling page showing every shared component; drives previews and screenshot tests. */
+@Composable
+internal fun FtGallery(page: Int = 0) {
+    val snackbar = remember { SnackbarHostState() }
+    FtScreenScaffold(
+        title = "Component gallery",
+        subtitle = "Material 3 Expressive building blocks",
+        onBack = {},
+        actions = { IconButton(onClick = {}) { Icon(Icons.Rounded.Share, contentDescription = "Share") } },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = FtSpacing.l, end = FtSpacing.l,
+                top = padding.calculateTopPadding() + FtSpacing.xs,
+                bottom = padding.calculateBottomPadding() + FtSpacing.xl,
+            ),
+            verticalArrangement = Arrangement.spacedBy(FtSpacing.m),
+        ) {
+            if (page == 0) {
+                item { GalleryRows() }
+                item { GalleryStatus() }
+            } else {
+                item { GalleryFeedback() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GalleryRows() {
+    var checked by remember { mutableStateOf(true) }
+    var radio by remember { mutableIntStateOf(1) }
+    FtRowGroup(header = "Alarms", supporting = "Thresholds apply to every connected detector.") {
+        row { FtSwitchRow("Phone alarms", checked, { checked = it }, shapes = it, summary = "Sound and vibration on this phone", leading = { FtRowIcon(Icons.Rounded.Bolt) }) }
+        row {
+            FtSliderRow(
+                "Alarm volume", 0.6f, 0f..1f, {}, { "${(it * 100).toInt()} %" }, shapes = it,
+                summary = "Follows the system alarm stream", leading = { FtRowIcon(Icons.Rounded.Settings) },
+            )
+        }
+        row { FtValueRow("Warning threshold", "1.0 μSv/h", {}, shapes = it, summary = "Tap to change") }
+        row { FtNavRow("Map layers", {}, shapes = it, summary = "Base map, overlays", leading = { FtRowIcon(Icons.Rounded.Map) }) }
+    }
+    FtRowGroup(header = "Units") {
+        row { FtRadioRow("Microsievert per hour", radio == 0, { radio = 0 }, shapes = it) }
+        row { FtRadioRow("Counts per second", radio == 1, { radio = 1 }, shapes = it, summary = "Raw detector counts") }
+        row { FtRadioRow("Disabled option", false, {}, shapes = it, enabled = false) }
+    }
+}
+
+@Composable
+private fun GalleryStatus() {
+    FtSection(header = "Status", supporting = "Chips describe state; they are never buttons.") {
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(FtSpacing.s),
+            verticalArrangement = Arrangement.spacedBy(FtSpacing.s),
+        ) {
+            FtStatusChip("Connected", FtTone.Ok)
+            FtStatusChip("Low battery", FtTone.Warn)
+            FtStatusChip("Link lost", FtTone.Error)
+            FtStatusChip("Offline", FtTone.Offline)
+            FtStatusChip("Syncing", FtTone.Syncing)
+            FtStatusChip("Simulator", FtTone.Neutral)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            FtAvatar("MK", Color(0xFF2E7D5B))
+            FtAvatar("AB", Color(0xFFFFB74D), shapeSeed = 1)
+            FtAvatar("JN", Color(0xFF7E57C2), shapeSeed = 2)
+            FtAvatar("Z", Color(0xFF00ACC1), shapeSeed = 3)
+            FtAvatar("PQ", Color(0xFFE53935), shapeSeed = 4, size = 56.dp)
+        }
+        FtLegend(
+            listOf(
+                FtLegendItem("Normal", LevelColors.calm),
+                FtLegendItem("Notice", LevelColors.notice),
+                FtLegendItem("Warning", LevelColors.warning),
+                FtLegendItem("Danger", LevelColors.danger),
+                FtLegendItem("Connection lost", LevelColors.lost, MaterialShapes.Diamond.toShape()),
+            ),
+        )
+    }
+    FtSection(header = "Live values") {
+        FtHeroValue("0.12", unit = "μSv/h")
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+            FtMetricTile("Count rate", "14.2", Modifier.weight(1f), unit = "cps")
+            FtMetricTile("Detector temperature", "23", Modifier.weight(1f), unit = "°C", tone = FtTone.Warn)
+            FtMetricTile("Members", "4", Modifier.weight(1f), tone = FtTone.Ok)
+        }
+    }
+}
+
+@Composable
+private fun GalleryFeedback() {
+    FtBannerStack {
+    FtBanner("Bluetooth is turned off. Turn it on to reconnect.", tone = FtTone.Warn, title = "Detector not connected", actionLabel = "Turn on", onAction = {}, onDismiss = {})
+    FtBanner("Backup finished.", tone = FtTone.Ok)
+    FtBanner("Could not reach the detector. Move closer and try again.", tone = FtTone.Error, actionLabel = "Retry", onAction = {})
+    FtBanner("Group data stays on your devices.", tone = FtTone.Neutral)
+    }
+    FtSection(header = "Actions") {
+        FtButtonRow(
+            listOf(
+                FtAction("Share", {}, FtButtonKind.Filled, Icons.Rounded.Share),
+                FtAction("Export", {}, FtButtonKind.Tonal, Icons.Rounded.Download),
+                FtAction("Cancel", {}, FtButtonKind.Outlined),
+            ),
+        )
+    }
+    FtSection(header = "Loading") {
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.l), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            FtLoadingIndicator()
+            FtLoadingIndicator(contained = true)
+        }
+        FtProgressBar(progress = { 0.6f })
+    }
+    FtSection(header = "Empty state", contentPadding = PaddingValues(0.dp)) {
+        FtEmptyState("No records yet", message = "Start a survey and it shows up here.", actionLabel = "Start survey", onAction = {})
+    }
+}
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500)
+@Composable
+private fun FtGalleryRowsPreview() = FieldTickTheme(colorScheme = FieldTickPalettes.light) { FtGallery(0) }
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 1500, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun FtGalleryFeedbackDarkPreview() = FieldTickTheme(colorScheme = FieldTickPalettes.dark, darkTheme = true) { FtGallery(1) }

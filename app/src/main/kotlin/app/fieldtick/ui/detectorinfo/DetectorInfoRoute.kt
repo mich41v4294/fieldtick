@@ -1,11 +1,11 @@
 package app.fieldtick.ui.detectorinfo
 
+import app.fieldtick.designsystem.FtSnackbarHost
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,7 +54,7 @@ fun DetectorInfoRoute(onBack: () -> Unit) {
             override fun onExport(text: String) {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
                     .putExtra(Intent.EXTRA_SUBJECT, "FieldTick detector details")
-                runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                runCatching { context.startActivity(app.fieldtick.ui.share.ShareChooser.create(context, send).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
             override fun onHandOffToOfficialApp(path: FirmwareUpdatePath.VendorApp) = vm.handOffToVendorApp(path)
             override fun onOpenUrl(url: String) {
@@ -69,6 +69,6 @@ fun DetectorInfoRoute(onBack: () -> Unit) {
 
     Box(Modifier.fillMaxSize()) {
         DetectorInfoScreen(state, actions)
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        FtSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
 }

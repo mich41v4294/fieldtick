@@ -31,6 +31,7 @@
     <string name="ft_setup_dev_reconnecting">Pripája sa k %1$s…</string>
     <string name="ft_setup_dev_no_saved">Žiadny zapamätaný detektor. Najprv nejaký vyhľadajte.</string>
     <string name="ft_setup_dev_forgotten">Detektor zabudnutý</string>
+    <string name="ft_setup_survey_start_failed">Meranie sa nepodarilo spustiť. Nechajte FieldTick otvorený na obrazovke a skúste to znova.</string>
     <string name="ft_setup_dev_simulator_started">Simulátor spustený</string>
     <string name="ft_setup_dev_busy">Počkajte, kým sa dokončí predchádzajúci príkaz</string>
     <string name="ft_setup_dev_associated">Spárované s Androidom: detektor sa v dosahu pripojí automaticky</string>
@@ -50,6 +51,7 @@
     <string name="ft_setup_connect_search_again">Hľadať znova</string>
     <string name="ft_setup_connect_stop">Zastaviť</string>
     <string name="ft_setup_connect_simulator">Simulátor</string>
+    <string name="ft_setup_connect_driver_simulator_summary">Simulovaný detektor s vymyslenými hodnotami</string>
     <string name="ft_setup_connect_simulator_summary">Simulovaný RC-110 s vymyslenými hodnotami</string>
     <string name="ft_setup_connect_rssi">%1$d\u00A0dBm</string>
     <string name="ft_setup_connect_permission_title">Povoľte Zariadenia v okolí</string>
@@ -66,6 +68,8 @@
     <string name="ft_setup_diag_share_capture">Zdieľať záznam dát</string>
     <string name="ft_setup_diag_debug_screen">Ladiaca obrazovka</string>
     <string name="ft_setup_diag_sim_stopped">Simulátor zastavený</string>
+    <string name="ft_setup_diag_link_loss_started">Simulátor mlčí 20 sekúnd</string>
+    <string name="ft_setup_diag_link_loss_none">Najprv spustite simulátor</string>
     <string name="ft_setup_debug_title">Ladenie</string>
     <string name="ft_setup_debug_ping_ok">Hodinky odpovedali za %1$d\u00A0ms</string>
     <string name="ft_setup_debug_ping_fail">Hodinky neodpovedali. Je v nich FieldTick nainštalovaný?</string>
@@ -101,5 +105,5 @@
     <string name="ft_setup_ready_body">Detektor pripojíte na karte Naživo. Nemáte detektor poruke? Vyskúšajte FieldTick najprv so simulovaným RC-110.</string>
     <string name="ft_setup_ready_finish">Začať používať FieldTick</string>
     <string name="ft_setup_ready_simulator">Vyskúšať so simulátorom</string>
-    <string name="ft_setup_ready_sim_note">Simulátor ukazuje vymyslené hodnoty. Vypnúť ho môžete v Diagnostike.</string>
+    <string name="ft_setup_ready_sim_note">Simulátor ukazuje vymyslené hodnoty. Vypnúť ho môžete v Nastaveniach › Diagnostika.</string>
 </resources>

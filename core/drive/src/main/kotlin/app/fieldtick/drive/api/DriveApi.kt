@@ -454,7 +454,8 @@ class DriveApi(
         /** `Range: bytes=0-N` → N+1; a missing header means nothing was stored yet → 0. */
         fun nextOffsetFromRange(header: String?): Long {
             if (header.isNullOrBlank()) return 0
-            val end = header.substringAfterLast('-').trim().toLongOrNull()
+            // end + 1 must not overflow: a hostile 63-bit end would otherwise become a negative offset.
+            val end = header.substringAfterLast('-').trim().toLongOrNull()?.takeIf { it in 0 until Long.MAX_VALUE }
                 ?: throw DriveApiException("Unparseable Range header: $header", 308, retryable = true)
             return end + 1
         }

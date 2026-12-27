@@ -241,7 +241,10 @@ class HttpPollTransport(
                         return
                     }
                     val bytes = try {
-                        r.body?.bytes() ?: ByteArray(0)
+                        // Bounded read: a misbehaving/hostile LAN peer must not be able to exhaust memory.
+                        r.peekBody(MAX_BODY_BYTES + 1).bytes().also {
+                            if (it.size > MAX_BODY_BYTES) throw DetectorProtocolException("HTTP body from $peerAddress exceeds $MAX_BODY_BYTES bytes")
+                        }
                     } catch (e: Exception) {
                         if (cont.isActive) cont.resumeWithException(e)
                         return
@@ -285,6 +288,7 @@ class HttpPollTransport(
     companion object {
         const val DEFAULT_MIN_POLL_PERIOD_MS = 1_000L
         const val DEFAULT_MAX_CONSECUTIVE_FAILURES = 3
+        private const val MAX_BODY_BYTES = 1L * 1024 * 1024
         private const val CLEARTEXT_ALIAS_HOST = "fieldtick-lan.local"
     }
 }

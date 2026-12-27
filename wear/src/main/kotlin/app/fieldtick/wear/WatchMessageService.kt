@@ -33,7 +33,11 @@ class WatchMessageService : WearableListenerService() {
             WearPaths.ALARM_TEST -> AlarmMessage.decode(event.data)?.let { onTestAlarm(this, it) }
             WearPaths.PING -> Wearable.getMessageClient(this).sendMessage(event.sourceNodeId, WearPaths.PONG, ByteArray(0))
             WearPaths.OPEN -> onOpenRequest(this)
+            WearPaths.CRASH_REQUEST, WearPaths.CRASH_DELETE ->
+                WatchCrashResponder.onMessage(this, event.path, event.data, event.sourceNodeId)
             WearPaths.WATCH_SETTINGS -> WatchSettingsMessage.decode(event.data)?.let { WatchAudio.onPhoneSettings(this, it) }
+            // The phone-pushed watch-app install (sideload builds); Google Play builds ignore these paths.
+            else -> WatchApkHooks.onMessage(this, event.path, event.data, event.sourceNodeId)
         }
     }
 

@@ -2,6 +2,7 @@
 
 package app.fieldtick.ui.onboarding
 
+import app.fieldtick.designsystem.FtSnackbarHost
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -22,9 +23,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -39,7 +40,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -59,6 +59,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -84,7 +86,10 @@ import kotlinx.coroutines.launch
 private enum class Step { WELCOME, SAFETY, SETUP, READY }
 
 /**
- * First run: Welcome → Safety → Permissions checklist → Ready (+ "Try with simulator"). CONTRACT.
+ * First run: Welcome → Safety → "What FieldTick may ask for, and why" → Ready (+ "Try with simulator"). CONTRACT.
+ * Onboarding never shows a system permission dialog: the explainer only describes what may be asked later, each
+ * permission at the moment its feature is first used. "Try with simulator" asks for nothing but, as a survey
+ * starts, notifications (see [BluetoothGate.run]).
  * @param onFinished onboarding done (persist + show the app).
  * @param onTrySimulator the user wants to try the app without a detector (the host starts the simulator).
  */
@@ -92,22 +97,16 @@ private enum class Step { WELCOME, SAFETY, SETUP, READY }
 fun OnboardingRoute(onFinished: () -> Unit, onTrySimulator: () -> Unit) {
     val context = LocalContext.current
     val vm: PermissionsViewModel = viewModel(factory = PermissionsViewModel.factory(context.app))
-    val state by vm.state.collectAsStateWithLifecycle()
     val safetyAccepted by vm.safetyAccepted.collectAsStateWithLifecycle()
     var step by rememberSaveable { mutableStateOf(Step.WELCOME) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val finished by rememberUpdatedState(onFinished)
     val trySimulator by rememberUpdatedState(onTrySimulator)
-    // The simulator also runs in the connectedDevice foreground service, which needs BLUETOOTH_CONNECT.
+    // The simulator needs no Bluetooth: only the notification question of a survey start (just in time).
     val gate = rememberBluetoothGate { msg -> scope.launch { showGateMessage(snackbar, context, msg) } }
-    val fixer = rememberSetupFixer(vm)
 
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
-    LifecycleResumeEffect(vm) {
-        vm.refresh()
-        onPauseOrDispose { }
-    }
 
     val skipSafety = safetyAccepted == true
     BackHandler(enabled = step != Step.WELCOME) {
@@ -115,21 +114,6 @@ fun OnboardingRoute(onFinished: () -> Unit, onTrySimulator: () -> Unit) {
             Step.READY -> Step.SETUP
             Step.SETUP -> if (skipSafety) Step.WELCOME else Step.SAFETY
             else -> Step.WELCOME
-        }
-    }
-
-    val actions = remember(vm, fixer) {
-        object : PermissionsActions {
-            override fun onFix(item: SetupItem) = fixer.fix(item)
-            override fun onRefresh() = vm.refresh()
-            override fun onSafetyAccepted() = vm.acceptSafety()
-            override fun onFinished() { step = Step.READY }
-            override fun onBack() { step = if (skipSafety) Step.WELCOME else Step.SAFETY }
-            override fun onSelectTtsEngine(packageName: String?) = vm.selectTtsEngine(packageName)
-            override fun onInstallTtsVoice(languageTag: String) = fixer.installVoice()
-            override fun onInstallTtsEngine(option: TtsInstallOptionUi) = fixer.installEngine(option)
-            override fun onOpenSystemTtsSettings() = fixer.openTtsSettings()
-            override fun onRecheckTts() = vm.recheckTts()
         }
     }
 
@@ -149,17 +133,19 @@ fun OnboardingRoute(onFinished: () -> Unit, onTrySimulator: () -> Unit) {
                     onAccept = { vm.acceptSafety(); step = Step.SETUP },
                     onBack = { step = Step.WELCOME },
                 )
-                Step.SETUP -> PermissionsScreen(state = state, actions = actions, showBack = true, onContinue = { step = Step.READY })
+                Step.SETUP -> PermissionsExplainerScreen(
+                    onContinue = { step = Step.READY },
+                    onBack = { step = if (skipSafety) Step.WELCOME else Step.SAFETY },
+                )
                 Step.READY -> ReadyScreen(
                     onFinish = { finished() },
-                    onTrySimulator = { gate.run(requireAdapter = false) { trySimulator() } },
+                    onTrySimulator = { gate.run(simulator = true, startsSurvey = true) { trySimulator() } },
                     onBack = { step = Step.SETUP },
                 )
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 72.dp))
+        FtSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 72.dp))
     }
-    fixer.Dialogs()
 }
 
 /** Setup checklist re-opened from Settings. CONTRACT. */
@@ -193,7 +179,7 @@ fun PermissionsRoute(onBack: () -> Unit) {
     }
     Box(Modifier.fillMaxSize()) {
         PermissionsScreen(state = state, actions = actions, showBack = true)
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        FtSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
     fixer.Dialogs()
 }
@@ -212,10 +198,14 @@ internal fun ReadyScreen(onFinish: () -> Unit, onTrySimulator: () -> Unit, onBac
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 24.dp, vertical = 48.dp),
+                // Edge-to-edge like the rest of the app: keep the hero clear of the status bar and
+                // the display cutout above, the navigation bar below, then add the screen's margin.
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 24.dp)
+                .padding(top = 48.dp, bottom = 24.dp),
         ) {
+        // Actions are pinned below the scrolling text.
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Surface(
                 shape = MaterialShapes.SoftBurst.toShape(),
                 color = cs.primaryContainer,
@@ -227,10 +217,11 @@ internal fun ReadyScreen(onFinish: () -> Unit, onTrySimulator: () -> Unit, onBac
                 }
             }
             Spacer(Modifier.size(32.dp))
-            Text(stringResource(R.string.ft_setup_ready_title), style = MaterialTheme.typography.displaySmall)
+            Text(stringResource(R.string.ft_setup_ready_title), style = MaterialTheme.typography.displaySmall, modifier = Modifier.semantics { heading() })
             Spacer(Modifier.size(12.dp))
             Text(stringResource(R.string.ft_setup_ready_body), style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant)
-            Spacer(Modifier.size(32.dp))
+        }
+            Spacer(Modifier.size(16.dp))
             Button(onClick = onFinish, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_setup_ready_finish)) }
             Spacer(Modifier.size(12.dp))
             FilledTonalButton(onClick = onTrySimulator, modifier = Modifier.fillMaxWidth()) {
@@ -240,8 +231,8 @@ internal fun ReadyScreen(onFinish: () -> Unit, onTrySimulator: () -> Unit, onBac
             }
             Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.ft_setup_ready_sim_note), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-            Spacer(Modifier.size(24.dp))
-            TextButton(onClick = onBack) { Text(stringResource(R.string.ft_setup_back)) }
+            Spacer(Modifier.size(8.dp))
+            TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.ft_setup_back)) }
         }
     }
 }

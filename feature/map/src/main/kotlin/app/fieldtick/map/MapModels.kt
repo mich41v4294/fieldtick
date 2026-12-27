@@ -89,6 +89,8 @@ data class MapFind(
     val title: String,
     val doseRateMicroSvH: Double? = null,
     val level: AlarmLevel = AlarmLevel.NONE,
+    /** When it was marked (epoch ms), for the tap callout; null when unknown. */
+    val wallMs: Long? = null,
 )
 
 /** The phone's current position as shown on the map. */

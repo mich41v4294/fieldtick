@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_grp_lb_title">Leaderboard</string>
+    <string name="ft_grp_lb_open">Leaderboards</string>
+    <string name="ft_grp_lb_open_outing">Outing leaderboard</string>
+    <string name="ft_grp_lb_open_group">Group leaderboard</string>
+    <string name="ft_grp_lb_summary">Who found what, who covered the most ground</string>
+    <string name="ft_grp_proposals_row">Declined sweep proposals (%1$d)</string>
+    <string name="ft_grp_proposals_row_summary">Accept one later on the map</string>
+    <string name="ft_grp_lb_scope_outing">This outing</string>
+    <string name="ft_grp_lb_scope_group">Whole group</string>
+    <string name="ft_grp_lb_scope_label">Which results to show</string>
+    <string name="ft_grp_lb_running">Running now</string>
+    <string name="ft_grp_lb_board_fair">Fair comparison</string>
+    <string name="ft_grp_lb_board_finds">Most finds</string>
+    <string name="ft_grp_lb_board_hottest">Hottest find</string>
+    <string name="ft_grp_lb_board_ground">Ground covered</string>
+    <string name="ft_grp_lb_board_walk">Longest walk</string>
+    <string name="ft_grp_lb_note_fair">Ranked by how far each person\'s best find stands above the background their own detector measured. Counts per second differ between detectors and cannot be compared, so they are not used here. Not a certified measurement.</string>
+    <string name="ft_grp_lb_note_finds">Finds shared with the group.</string>
+    <string name="ft_grp_lb_note_hottest">The highest dose rate among shared finds. Detectors differ, so this is a reading, not a fair comparison.</string>
+    <string name="ft_grp_lb_note_ground">Ground each person was the first to cover on the coverage grid.</string>
+    <string name="ft_grp_lb_note_walk">The longest single walk of the recorded tracks.</string>
+    <string name="ft_grp_lb_ratio">%1$s× background</string>
+    <string name="ft_grp_lb_dose">%1$s&#160;μSv/h</string>
+    <string name="ft_grp_lb_area_m2">%1$d&#160;m²</string>
+    <string name="ft_grp_lb_area_km2">%1$.2f&#160;km²</string>
+    <string name="ft_grp_lb_dist_m">%1$d&#160;m</string>
+    <string name="ft_grp_lb_dist_km">%1$.2f&#160;km</string>
+    <plurals name="ft_grp_lb_finds">
+        <item quantity="one">%d find</item>
+        <item quantity="other">%d finds</item>
+    </plurals>
+    <plurals name="ft_grp_lb_outings_count">
+        <item quantity="one">%d outing</item>
+        <item quantity="other">%d outings</item>
+    </plurals>
+    <string name="ft_grp_lb_unranked_no_detector">No detector</string>
+    <string name="ft_grp_lb_unranked_no_finds">No finds yet</string>
+    <string name="ft_grp_lb_unranked_no_reading">No background reading</string>
+    <string name="ft_grp_lb_unranked_no_track">No track</string>
+    <string name="ft_grp_lb_unranked_not_public">Finds not shareable</string>
+    <plurals name="ft_grp_lb_left_out">
+        <item quantity="one">%1$d find is left out of the find boards (not marked as shareable); it still counts as a find.</item>
+        <item quantity="other">%1$d finds are left out of the find boards (not marked as shareable); they still count as finds.</item>
+    </plurals>
+    <string name="ft_grp_lb_rank_desc">%1$s, rank %2$d, %3$s</string>
+    <string name="ft_grp_lb_unranked_desc">%1$s, not ranked, %2$s</string>
+    <string name="ft_grp_lb_private_mark">Your private find</string>
+    <string name="ft_grp_lb_include_private">Include my private finds</string>
+    <string name="ft_grp_lb_include_private_hint">Only you see these. They are never counted for others and never exported.</string>
+    <string name="ft_grp_lb_range_all">All time</string>
+    <string name="ft_grp_lb_range_30">Last 30 days</string>
+    <string name="ft_grp_lb_range_90">Last 90 days</string>
+    <string name="ft_grp_lb_range_year">This year</string>
+    <string name="ft_grp_lb_range_custom">Pick dates</string>
+    <string name="ft_grp_lb_range_apply">Apply</string>
+    <string name="ft_grp_lb_range_header">Date range</string>
+    <string name="ft_grp_lb_outings_header">Outings in this range</string>
+    <string name="ft_grp_lb_outing_row">%1$s · %2$s</string>
+    <string name="ft_grp_lb_empty_title">No results yet</string>
+    <string name="ft_grp_lb_empty_body">Results appear once someone shares a find or records a walk during a group outing.</string>
+    <string name="ft_grp_lb_not_found">These results are not on this phone.</string>
+    <string name="ft_grp_lb_saved_note">Finished outings are saved on this phone and are part of your backup file, so past results survive a restore.</string>
+    <string name="ft_grp_lb_save">Save results now</string>
+    <string name="ft_grp_lb_saved">Results saved</string>
+    <string name="ft_grp_lb_save_failed">Results could not be saved</string>
+    <string name="ft_grp_lb_export">Export</string>
+    <string name="ft_grp_lb_export_csv">Share as CSV</string>
+    <string name="ft_grp_lb_export_image">Share as image</string>
+    <string name="ft_grp_lb_export_note">Exports contain only finds shared with the group, never private finds.</string>
+    <string name="ft_grp_lb_export_failed">Could not export the leaderboard</string>
+    <string name="ft_grp_lb_open_find">Open find</string>
+    <string name="ft_grp_lb_card_footer">FieldTick · not a certified dosimeter</string>
+    <string name="ft_grp_lb_card_title">%1$s · %2$s</string>
+    <string name="ft_grp_lb_share_subject">FieldTick leaderboard: %1$s</string>
+</resources>

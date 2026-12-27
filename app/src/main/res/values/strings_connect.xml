@@ -25,7 +25,6 @@
     <string name="ft_connect_bt_ble_header">Bluetooth LE</string>
     <string name="ft_connect_bt_spp_header">Classic Bluetooth (SPP)</string>
     <string name="ft_connect_bt_spp_empty">No paired Classic Bluetooth serial detectors. Pair HC-05/06 or ESP32 boards in system Bluetooth settings first (typical PIN 1234 or 0000).</string>
-    <string name="ft_connect_bt_spp_note">Classic SPP transport arrives in a future update. Paired devices are already listed here.</string>
     <string name="ft_connect_bt_spp_bonded">Paired</string>
     <string name="ft_connect_bt_settings">Bluetooth settings</string>
 
@@ -40,12 +39,15 @@
     <string name="ft_connect_usb_generic_badge">Generic chip</string>
     <string name="ft_connect_usb_disambig_title">Which detector is connected?</string>
     <string name="ft_connect_usb_disambig_body">This USB serial chip (%1$s) is used by many devices. Pick the protocol to use:</string>
+    <string name="ft_connect_usb_choice_radpro_summary">FNIRSI GC-01/GC-03, Bosean FS, GMC-800 (115200 8N1)</string>
+    <string name="ft_connect_usb_choice_gqgmc_summary">GMC-300/320/500/600 stock firmware (57600/115200)</string>
+    <string name="ft_connect_usb_choice_line_geiger_label">Generic text-line Geiger counter</string>
+    <string name="ft_connect_usb_choice_line_geiger_summary">MightyOhm, CPS=/CPM= text lines, custom regex</string>
     <string name="ft_connect_usb_cancel">Cancel</string>
-    <string name="ft_connect_usb_pending">USB detector drivers arrive in a future update. Attached devices and disambiguation are ready.</string>
 
     <!-- Network tab -->
     <string name="ft_connect_net_header">Local network detectors</string>
-    <string name="ft_connect_net_perm_title">Allow Local network</string>
+    <string name="ft_connect_net_perm_title">Allow local network access</string>
     <string name="ft_connect_net_perm_body">Android 17 requires Local network permission to reach detectors over Wi-Fi, hotspot or Ethernet. FieldTick asks only when you use this tab.</string>
     <string name="ft_connect_net_picker">Choose with system picker</string>
     <string name="ft_connect_net_picker_note">The system picker avoids needing the Local network permission.</string>
@@ -56,11 +58,10 @@
     <string name="ft_connect_net_protocol">Protocol</string>
     <string name="ft_connect_net_invalid">Enter a valid host and port (1–65535).</string>
     <string name="ft_connect_net_connect">Connect</string>
-    <string name="ft_connect_net_pending">LAN detector drivers arrive in a future update.</string>
 
     <!-- Audio tab -->
     <string name="ft_connect_audio_header">Audio inputs</string>
-    <string name="ft_connect_audio_perm_title">Allow Microphone access</string>
+    <string name="ft_connect_audio_perm_title">Allow microphone access</string>
     <string name="ft_connect_audio_perm_body">FieldTick reads audio only while counting pulses from a cable or speaker clicks. Nothing is recorded or sent anywhere.</string>
     <string name="ft_connect_audio_empty">No audio input found. Phones without a jack need a USB-C adapter with a microphone input (4-pole TRRS).</string>
     <string name="ft_connect_audio_external">External input</string>
@@ -72,8 +73,10 @@
 
     <!-- Simulator tab -->
     <string name="ft_connect_sim_header">Simulators</string>
-    <string name="ft_connect_sim_disabled">Simulator mode is turned off. Enable it in Settings › Developer to test with simulated readings.</string>
+    <string name="ft_connect_sim_disabled">Simulator mode is turned off. Turn on Developer options in Settings › Diagnostics to test with simulated readings.</string>
 
     <!-- Unavailable notice -->
     <string name="ft_connect_transport_unavailable">This transport is not active in this build yet.</string>
+    <string name="ft_connect_ble_mac_label">BLE MAC address</string>
+    <string name="ft_connect_lg_profile_first">Save a text-line profile first</string>
 </resources>

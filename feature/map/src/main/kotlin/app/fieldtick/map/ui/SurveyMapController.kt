@@ -53,7 +53,7 @@ class SurveyMapController {
         val m = map ?: return false
         val z = ((targetZoom ?: m.cameraPosition.zoom) + delta).coerceIn(m.minZoomLevel, m.maxZoomLevel)
         targetZoom = z
-        m.animateCamera(CameraUpdateFactory.zoomTo(z), ZOOM_MS)
+        m.animateCameraOrJump(CameraUpdateFactory.zoomTo(z), ZOOM_MS)
         return true
     }
 
@@ -65,18 +65,22 @@ class SurveyMapController {
             .target(LatLng(target.lat, target.lon))
             .zoom(zoom ?: cur.zoom)
             .bearing(bearingDeg ?: cur.bearing)
-            .tilt(0.0)
+            .tilt(cur.tilt) // the 3D view keeps its tilt when the map flies somewhere
             .build()
-        m.animateCamera(CameraUpdateFactory.newCameraPosition(pos), FLY_MS)
+        m.animateCameraOrJump(CameraUpdateFactory.newCameraPosition(pos), FLY_MS)
         return true
     }
 
-    fun fitBounds(bounds: GeoBounds, paddingPx: Int = 96): Boolean {
+    fun fitBounds(bounds: GeoBounds, paddingPx: Int = 96): Boolean =
+        fitBounds(bounds, paddingPx, paddingPx, paddingPx, paddingPx)
+
+    /** Fits [bounds] inside the map minus per-edge padding, for overlays (attribution, bars) that cover an edge. */
+    fun fitBounds(bounds: GeoBounds, leftPx: Int, topPx: Int, rightPx: Int, bottomPx: Int): Boolean {
         val m = map ?: return false
         if (!bounds.isValid) return false
         val b = if (bounds.north - bounds.south < 1e-5 || bounds.east - bounds.west < 1e-5) bounds.expandedBy(50.0) else bounds
-        m.animateCamera(
-            CameraUpdateFactory.newLatLngBounds(LatLngBounds.from(b.north, b.east, b.south, b.west), paddingPx),
+        m.animateCameraOrJump(
+            CameraUpdateFactory.newLatLngBounds(LatLngBounds.from(b.north, b.east, b.south, b.west), leftPx, topPx, rightPx, bottomPx),
             FLY_MS,
         )
         return true
@@ -107,11 +111,11 @@ class SurveyMapController {
         val desiredY = (top + bottom) / 2f
         // Moving the camera centre by (p - desired) moves the target onto the desired spot.
         val newCenter = proj.fromScreenLocation(android.graphics.PointF(w / 2f + (p.x - w / 2f), h / 2f + (p.y - desiredY)))
-        m.animateCamera(CameraUpdateFactory.newLatLng(newCenter), FLY_MS)
+        m.animateCameraOrJump(CameraUpdateFactory.newLatLng(newCenter), FLY_MS)
         return true
     }
 
-    fun resetNorth(): Boolean = map?.let { it.animateCamera(CameraUpdateFactory.bearingTo(0.0), ZOOM_MS); true } ?: false
+    fun resetNorth(): Boolean = map?.let { it.animateCameraOrJump(CameraUpdateFactory.bearingTo(0.0), ZOOM_MS); true } ?: false
 
     private companion object {
         const val ZOOM_MS = 250
@@ -121,3 +125,11 @@ class SurveyMapController {
 
 @Composable
 fun rememberSurveyMapController(): SurveyMapController = remember { SurveyMapController() }
+
+/**
+ * Camera moves are animated, except when the system has animations switched off ("Remove animations",
+ * animator duration scale 0): MapLibre runs its own animator and would otherwise keep gliding regardless.
+ */
+internal fun MapLibreMap.animateCameraOrJump(update: org.maplibre.android.camera.CameraUpdate, durationMs: Int) {
+    if (android.animation.ValueAnimator.areAnimatorsEnabled()) animateCamera(update, durationMs) else moveCamera(update)
+}

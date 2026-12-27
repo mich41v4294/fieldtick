@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bugrep_title">Report a problem</string>
+    <string name="bugrep_intro">Reports go to the FieldTick project on GitHub, which needs a free GitHub account. No account? Copy the report or share it by e-mail or a messaging app instead.</string>
+    <string name="bugrep_preview_title">What will be included</string>
+    <string name="bugrep_privacy">Only technical facts. No location, names, notes or photos. Nothing is sent until you submit it yourself.</string>
+    <string name="bugrep_open">Open GitHub issue</string>
+    <string name="bugrep_copy">Copy report</string>
+    <string name="bugrep_share">Share report…</string>
+    <string name="bugrep_copied">Report copied</string>
+    <string name="bugrep_share_subject">FieldTick problem report</string>
+</resources>

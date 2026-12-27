@@ -3,6 +3,8 @@
   "transports": ["Bluetooth LE (BLE GATT)", "LAN / Wi-Fi (TCP)"],
   "status": "experimental",
   "readOnly": true,
+  "models": ["KC761A", "KC761B", "KC761C", "KC761CN"],
+  "modelsSource": "displayName of this driver and docs/drivers/KC761.md (A / B / C / CN)",
   "capabilities": [
     "Live count rate and device dose rate",
     "Battery, temperature, diagnostics and firmware information",

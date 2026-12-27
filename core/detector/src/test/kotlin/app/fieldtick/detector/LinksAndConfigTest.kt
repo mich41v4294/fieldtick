@@ -173,4 +173,16 @@ class LinksAndConfigTest {
         assertThat(CustomDetectorConfig.parseOrNull("""{"schema":"fieldtick.detector-config","version":2,"driverId":"a","displayName":"b","config":{}}""", "x")).isNull()
         assertThat(CustomDetectorConfig.parseOrNull("not json", "x")).isNull()
     }
+
+    @Test
+    fun decodeRejectsOversizedUntrustedInput() {
+        val huge = """{"schema":"fieldtick.detector-config","version":1,"driverId":"a","displayName":"b","config":{"x":"${"y".repeat(70_000)}"}}"""
+        assertThat(CustomDetectorConfig.parseOrNull(huge, "x")).isNull()
+        val longValue = """{"schema":"fieldtick.detector-config","version":1,"driverId":"a","displayName":"b","config":{"url":"${"u".repeat(3_000)}"}}"""
+        assertThat(CustomDetectorConfig.parseOrNull(longValue, "x")).isNull()
+        val longName = """{"schema":"fieldtick.detector-config","version":1,"driverId":"a","displayName":"${"n".repeat(500)}","config":{}}"""
+        assertThat(CustomDetectorConfig.parseOrNull(longName, "x")).isNull()
+        val ok = """{"schema":"fieldtick.detector-config","version":1,"driverId":"a","displayName":"b","config":{"url":"http://h/p"}}"""
+        assertThat(CustomDetectorConfig.parseOrNull(ok, "x")).isNotNull()
+    }
 }

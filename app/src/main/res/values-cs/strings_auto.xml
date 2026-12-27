@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_alerts_action">Upozornění</string>
+    <string name="auto_alerts_title">Poslední upozornění</string>
+    <string name="auto_alerts_empty">Zatím žádná upozornění</string>
+    <string name="auto_row_dose">Dávkový příkon</string>
+    <string name="auto_row_detector">Detektor</string>
+    <string name="auto_row_alert">Poslední upozornění</string>
+    <string name="auto_no_survey">Měření neběží</string>
+    <string name="auto_no_reading">Zatím žádná hodnota</string>
+    <string name="auto_no_alert">Žádné</string>
+    <string name="auto_alert_cleared">Zpět v normálu</string>
+    <string name="auto_mark_spot">Označit místo</string>
+    <string name="auto_spot_marked">Místo označeno</string>
+    <string name="auto_spot_failed">Místo se nepodařilo označit</string>
+    <string name="auto_starting">Spouštím měření…</string>
+    <string name="auto_stopped">Měření zastaveno</string>
+    <string name="auto_phone_needed_title">Použijte telefon</string>
+    <string name="auto_phone_needed">Detektor připojte nebo měření spusťte ve FieldTicku v telefonu. Na telefon se dívejte, jen když je to bezpečné.</string>
+    <string name="auto_spot_no_position">Zatím bez polohy</string>
+    <string name="auto_phone_needed_detector">Nejdřív připojte detektor ve FieldTicku v telefonu. Na telefon se dívejte, jen když je to bezpečné.</string>
+    <string name="auto_phone_needed_recording">Nejdřív zastavte běžící záznam ve FieldTicku v telefonu. Na telefon se dívejte, jen když je to bezpečné.</string>
+    <string name="auto_phone_needed_location">Nejdřív povolte polohu ve FieldTicku v telefonu. Na telefon se dívejte, jen když je to bezpečné.</string>
+</resources>

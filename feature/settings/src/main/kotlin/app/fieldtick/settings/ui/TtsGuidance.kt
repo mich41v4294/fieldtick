@@ -16,6 +16,7 @@ import app.fieldtick.settings.TtsGuidanceUi
 import app.fieldtick.settings.TtsInstallOptionUi
 import app.fieldtick.settings.TtsStore
 import app.fieldtick.settings.TtsVoiceLanguage
+import app.fieldtick.settings.components.NoticeButton
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 
@@ -116,7 +117,7 @@ internal fun TtsGuidanceCard(g: TtsGuidanceUi, actions: TtsGuidanceActions) {
 fun TtsGuidanceButtons(g: TtsGuidanceUi, actions: TtsGuidanceActions, tonal: Boolean) {
     @Composable
     fun button(label: String, onClick: () -> Unit) {
-        if (tonal) FilledTonalButton(onClick = onClick) { Text(label) } else TextButton(onClick = onClick) { Text(label) }
+        if (tonal) FilledTonalButton(onClick = onClick) { Text(label) } else NoticeButton(onClick = onClick) { Text(label) }
     }
     when (g) {
         TtsGuidanceUi.Checking, is TtsGuidanceUi.Ready -> Unit

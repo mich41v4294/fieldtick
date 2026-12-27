@@ -2,6 +2,7 @@ package app.fieldtick.zhava.data
 
 import app.fieldtick.community.data.AreaQuery
 import app.fieldtick.community.data.CachedLoader
+import app.fieldtick.community.data.CommunityArea
 import app.fieldtick.community.data.CommunityPoint
 import app.fieldtick.community.data.CommunityPointDetail
 import app.fieldtick.community.data.CommunityRoute
@@ -26,6 +27,7 @@ import app.fieldtick.zhava.ZhavaSourceInfo
  * |----------------------|---------------------------------|------|
  * | all public places    | 1× `/points` (whole list)       | 24 h |
  * | monitoring stations  | 1× `/monitorings`               | 1 h  |
+ * | areas of interest    | 1× `/areas` (only while shown)  | 24 h |
  * | routes in an area    | `/routes?bounds=` (quantised)   | 24 h |
  * | details (cached)     | `/detailpoint`, `/route/{id}`…  | 7 d  |
  *
@@ -37,7 +39,7 @@ class ZhavaRepository(
     cache: ResponseCache,
     private val now: () -> Long = System::currentTimeMillis,
 ) : CommunitySource {
-    private val loader = CachedLoader(api, cache, now, pinnedKeys = setOf("points", "stations"))
+    private val loader = CachedLoader(api, cache, now, pinnedKeys = setOf("points", "stations", "areas"))
 
     override val info: SourceInfo get() = ZhavaSourceInfo.INFO
 
@@ -46,6 +48,12 @@ class ZhavaRepository(
         loader.load("points", ZhavaUrls.pointsPath(), TTL_POINTS, force) { ZhavaJson.points(it).takeIf { _ -> CachedLoader.looksLikeJson(it) } }
 
     override suspend fun points(area: AreaQuery?, force: Boolean): LoadResult<List<CommunityPoint>> = points(force)
+
+    /** The areas list: one request per [TTL_AREAS] (conditional when stale), only called while areas are shown. */
+    override suspend fun areas(force: Boolean): LoadResult<List<CommunityArea>> =
+        loader.load("areas", ZhavaUrls.areasPath(), TTL_AREAS, force) { ZhavaJson.areas(it).takeIf { _ -> CachedLoader.looksLikeJson(it) } }
+
+    override suspend fun cachedAreas(): Loaded<List<CommunityArea>>? = loader.cached("areas", TTL_AREAS) { ZhavaJson.areas(it) }
 
     override suspend fun stations(force: Boolean): LoadResult<List<CommunityStation>> =
         loader.load("stations", ZhavaUrls.stationsPath(), TTL_STATIONS, force) { ZhavaJson.stations(it).takeIf { _ -> CachedLoader.looksLikeJson(it) } }
@@ -84,6 +92,7 @@ class ZhavaRepository(
         const val HOUR = CachedLoader.HOUR
         const val TTL_POINTS = 24 * HOUR
         const val TTL_STATIONS = HOUR
+        const val TTL_AREAS = 24 * HOUR
         const val TTL_ROUTES = 24 * HOUR
         const val TTL_DETAIL = 7 * 24 * HOUR
         const val TTL_SEARCH = HOUR

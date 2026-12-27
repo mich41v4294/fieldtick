@@ -10,6 +10,10 @@
     <string name="rec_error_save">Could not save the file</string>
     <string name="rec_error_share">Sharing failed: %1$s</string>
     <string name="rec_error_photo">Photo not added: %1$s</string>
+    <string name="rec_grp_kept">Added to your finds.</string>
+    <string name="rec_grp_keep_failed">Could not keep the find.</string>
+    <string name="rec_find_gone">This find no longer exists.</string>
+    <string name="rec_error_photo_find_gone">Photo not added: the find no longer exists.</string>
     <string name="rec_error_no_app">No app can handle this</string>
     <string name="rec_error_no_browser">No browser installed</string>
     <string name="rec_error_no_camera">No camera or photo picker app available</string>
@@ -22,6 +26,11 @@
     <string name="rec_map_fullscreen">Full screen map</string>
     <string name="rec_map_close_fullscreen">Close full screen map</string>
     <string name="rec_map_session_selection_cd">Map of the walk. Selected %1$s at %2$s, average dose rate %3$s</string>
+    <string name="rec_map_track_point_title">Track sample</string>
+    <string name="rec_map_track_point_time">Time</string>
+    <string name="rec_map_track_point_dose">Dose rate</string>
+    <string name="rec_map_track_point_location">Position</string>
+    <string name="rec_map_track_point_elapsed">Elapsed</string>
 
     <string name="rec_spectrum_current">This spectrum</string>
     <string name="rec_spectrum_background">Background</string>
@@ -49,4 +58,18 @@
     <string name="rec_conf_low">low confidence</string>
     <string name="rec_conf_medium">medium confidence</string>
     <string name="rec_conf_high">high confidence</string>
+    <string name="rec_voice_saved">Voice note saved</string>
+    <string name="rec_voice_saved_limit">Voice note saved. That is the longest a note can be.</string>
+    <string name="rec_voice_too_short">Too short to keep. Tap to start and tap again to stop, or hold the button while you speak.</string>
+    <string name="rec_voice_error_save">The voice note could not be saved.</string>
+    <string name="rec_voice_error_start">Recording could not start. Another app may be using the microphone.</string>
+    <string name="rec_voice_mic_busy">The microphone is counting pulses for your detector. Stop that survey to record a note.</string>
+    <string name="rec_voice_error_play">This voice note cannot be played.</string>
+    <string name="rec_voice_transcribed">Text added to the note.</string>
+    <string name="rec_voice_no_speech">No speech was recognised.</string>
+    <string name="rec_voice_language">Speech recognition for this language is not installed on this phone.</string>
+    <string name="rec_voice_error_transcribe">The note could not be transcribed.</string>
+    <string name="rec_voice_permission_needed">Voice notes need the microphone. Allow it to record.</string>
+    <string name="rec_voice_permission_blocked">Microphone access is off for FieldTick. Turn it on in Settings to record voice notes.</string>
+    <string name="rec_voice_open_settings">Settings</string>
 </resources>

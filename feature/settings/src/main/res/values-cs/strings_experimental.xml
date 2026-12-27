@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="device_experimental_badge">Experimentální</string>
+    <string name="device_experimental_badge_desc">Experimentální podpora, zatím neověřená na skutečném zařízení</string>
+    <string name="diag_detectors_header">Detektory</string>
+    <string name="diag_experimental_detectors">Experimentální detektory</string>
+    <string name="diag_experimental_detectors_summary">Nabídne detektory, jejichž podpora je zatím experimentální, a zapne jejich experimentální funkce. Všude, kde detektor vybíráte, jsou označeny „Experimentální“.</string>
+    <string name="diag_detectors_footer">Po vypnutí se nabídnou jen plně podporované detektory.</string>
+</resources>

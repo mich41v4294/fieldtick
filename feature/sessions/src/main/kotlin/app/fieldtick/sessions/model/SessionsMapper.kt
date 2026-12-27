@@ -40,10 +40,12 @@ object SessionsMapper {
             sampleCount = x.sampleCount,
             isPrivate = x.isPrivate,
             level = levelOf(x.maxDoseRate, x.backgroundMicroSvH, alarms),
+            originLabel = x.originLabel,
+            groupOutingId = x.groupOutingId,
         )
     }
 
-    fun header(x: Session, alarms: AlarmConfig = AlarmConfig(), transport: TransportKind? = inferTransport(x.deviceDriver)): SessionHeader = SessionHeader(
+    fun header(x: Session, alarms: AlarmConfig = AlarmConfig(), transport: TransportKind? = null): SessionHeader = SessionHeader(
         id = x.id,
         name = x.name,
         note = x.note,
@@ -61,7 +63,9 @@ object SessionsMapper {
         sampleCount = x.sampleCount,
         isPrivate = x.isPrivate,
         level = levelOf(x.maxDoseRate, x.backgroundMicroSvH, alarms),
-        transport = transport,
+        transport = transport ?: inferTransport(x.deviceDriver),
+        originLabel = x.originLabel,
+        groupOutingId = x.groupOutingId,
     )
 
     /** Best-effort transport inference from driver id when no explicit CONNECTED event payload is present. */
@@ -70,6 +74,23 @@ object SessionsMapper {
         "simulator" -> TransportKind.SIMULATOR
         "radiacode", "raysid", "atom", "bgeigie", "multigeiger", "kc761", "scinticore" -> TransportKind.BLE
         else -> null
+    }
+
+    /**
+     * The transport recorded in the session's CONNECTED event (its payload carries the actual
+     * [TransportKind.name]) — the only place the link family is recorded for dual-transport
+     * drivers (e.g. ScintiCore WIM BLE vs DPU UART, or RadiaCode USB). The newest CONNECTED event
+     * wins (a reconnect may switch transports). Null when no event or field is present: callers
+     * then fall back to [inferTransport], which cannot distinguish the link family.
+     */
+    fun transportFromEvents(events: List<SessionEvent>): TransportKind? {
+        for (e in events.asReversed()) {
+            if (e.kind != EventKinds.CONNECTED) continue
+            val json = runCatching { if (e.payload.trimStart().startsWith("{")) JSONObject(e.payload) else null }.getOrNull() ?: continue
+            val name = json.optString("transport").takeIf { it.isNotBlank() && it != "null" } ?: continue
+            return TransportKind.entries.firstOrNull { it.name == name }
+        }
+        return null
     }
 
     /** Severity of a dose rate on the user's ladder; the ratio counts only when a background is known. */
@@ -129,18 +150,23 @@ object SessionsMapper {
             protocolVersion = r.protocolVersion,
             compliant = r.compliant && r.protocolVersion != null,
             geometry = r.geometry,
+            isotopeHint = r.isotopeHint,
+            hintConfidence = r.hintConfidence,
         )
     }
 
     /**
      * A find for the UI. [photoPath] resolves stored photo names (use `FileStore.photoFile(name).absolutePath`).
-     * The device comes from the rock measurement or, failing that, from [session].
+     * The device comes from the rock measurement or, failing that, from [session]. [transport] is the
+     * transport recorded in the session's CONNECTED event ([transportFromEvents]); null falls back to
+     * [inferTransport].
      */
     fun find(
         f: FindWithRock,
         photoPath: (String) -> String,
         session: Session? = null,
         alarms: AlarmConfig = AlarmConfig(),
+        transport: TransportKind? = null,
         observer: String? = null,
     ): FindItem {
         val x: Find = f.find
@@ -162,6 +188,7 @@ object SessionsMapper {
             photos = x.photoPaths.map { PhotoRef(photoPath(it)) },
             rock = rock,
             isPrivate = x.isPrivate,
+            shareWithGroup = x.shareWithGroup,
             sharedAt = x.sharedAt,
             deviceModel = model,
             deviceSerial = rock?.deviceSerial?.takeIf { it.isNotBlank() } ?: session?.deviceSerial.orEmpty(),
@@ -171,7 +198,8 @@ object SessionsMapper {
             sessionName = session?.name,
             spectrumId = x.spectrumId,
             level = FindCard.levelFor(x.peakDoseRate, x.ratio, alarms),
-            transport = inferTransport(session?.deviceDriver),
+            transport = transport ?: inferTransport(session?.deviceDriver),
+            originLabel = x.originLabel,
         )
     }
 

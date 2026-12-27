@@ -309,7 +309,7 @@ class N42WriterTest {
         val root = TestSupport.parseXml(N42Writer.toString(s, docUuid = uuid)).documentElement
         val rii = root.el("RadInstrumentInformation")
         assertThat(rii.child("RadInstrumentIdentifier")).isNull()
-        assertThat(rii.el("RadInstrumentModelName").textContent).isEqualTo("RadiaCode")
+        assertThat(rii.el("RadInstrumentModelName").textContent).isEqualTo("Unknown") // no identity: never claim RadiaCode
         assertThat(rii.els("RadInstrumentVersion")[0].el("RadInstrumentComponentVersion").textContent).isEqualTo("unknown")
         val zero = TestSupport.parseXml(N42Writer.toString(s.copy(realTimeS = 0.0, liveTimeS = 5.0), docUuid = uuid)).documentElement
         val rm = zero.el("RadMeasurement")
@@ -325,6 +325,8 @@ class N42WriterTest {
         TestSupport.validate(N42Writer.toString(Spectra.fg(background = Spectra.bg(true)), docUuid = uuid), xsd)
         TestSupport.validate(N42Writer.toString(Spectra.fg(background = Spectra.bg(false)), docUuid = uuid), xsd)
         TestSupport.validate(N42Writer.toString(ExportSpectrum(LongArray(4), 0.0, 1.0, 0.0, 0.0, null, 0, 0), docUuid = uuid), xsd)
+        // An unidentified spectrum is written with the "Unknown" manufacturer/model and the "Other" detector kind, and still validates.
+        TestSupport.validate(N42Writer.toString(ExportSpectrum(LongArray(4), 0.0, 1.0, 0.0, 1.0, null, 0, 1000), docUuid = uuid), xsd)
     }
 }
 

@@ -220,7 +220,9 @@ class ShprotoConnection(
     }
 
     override suspend fun onClose() {
-        runCatching { transport.write(ShprotoProtocol.encodeTextCommand(ShprotoProtocol.TEXT_STOP), LinkChannel.Stream) }
+        // Deliberately no `-sto`: closing (including a transient link drop before a reconnect)
+        // leaves the detector's acquisition running, so its spectrum keeps accumulating and a
+        // third-party device's state is not changed by FieldTick disconnecting.
         data.close()
         textReplies.close()
     }

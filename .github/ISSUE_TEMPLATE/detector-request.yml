@@ -1,0 +1,94 @@
+name: New detector support request
+description: Ask for support for a radiation detector that FieldTick does not support yet
+title: "[Detector]: "
+labels: ["detector-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping FieldTick support more detectors. Adding a driver needs a way to talk to the device, so the more
+        you can tell us about the protocol, the faster it goes. The contributor guide is in
+        [docs/drivers/ADDING_A_DETECTOR.md](https://github.com/mich41v4294/fieldtick/blob/main/docs/drivers/ADDING_A_DETECTOR.md);
+        a pull request with a driver is very welcome. Third-party detectors are supported read-only.
+  - type: input
+    id: detector
+    attributes:
+      label: Detector manufacturer and model
+      placeholder: e.g. Example Instruments EX-100
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: How does it connect?
+      options:
+        - Bluetooth LE
+        - Bluetooth Classic (SPP)
+        - USB OTG
+        - LAN / Wi-Fi
+        - Audio input
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware version
+      description: Shown in the detector's menu or its own app, if you know it.
+    validations:
+      required: false
+  - type: input
+    id: links
+    attributes:
+      label: Protocol documentation or existing open-source code
+      description: Links to a vendor protocol document, SDK, or an open-source project that already talks to the device.
+    validations:
+      required: false
+  - type: textarea
+    id: capabilities
+    attributes:
+      label: What does it measure or report?
+      description: Count rate, dose rate, spectrum, temperature, battery, GPS, and so on. FieldTick fills in what it saw.
+    validations:
+      required: false
+  - type: dropdown
+    id: capture_zip
+    attributes:
+      label: Is a capture ZIP attached?
+      description: >-
+        FieldTick's "Request support for a detector" flow saves a privacy-checked capture ZIP in your Downloads folder.
+        Drag it into the box below or use "Paste, drop, or click to add files".
+      options:
+        - Yes, attached below
+        - No
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Anything else we should know?
+      description: Notes about the detector, the capture, or what you saw. Please do not write names, serial numbers or places.
+    validations:
+      required: false
+  - type: dropdown
+    id: tester
+    attributes:
+      label: Can you test a driver on the real device?
+      options:
+        - Yes, I own it and can test builds
+        - Maybe, I can lend it or ask the owner
+        - No, I do not have the detector
+    validations:
+      required: false
+  - type: markdown
+    attributes:
+      value: |
+        Before you submit, [search existing issues for this model](https://github.com/mich41v4294/fieldtick/issues?q=is%3Aissue)
+        and add a comment there instead if it is already requested.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched the supported detectors list in the README and existing issues
+          required: true

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ZoomOutMap
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -143,6 +144,11 @@ fun SpectrumScreen(
                     }
                 },
                 actions = {
+                    if (!state.isSnapshot) {
+                        IconButton(onClick = actions::onOpenCalibration) {
+                            Icon(Icons.Outlined.Tune, contentDescription = stringResource(R.string.ec_open))
+                        }
+                    }
                     IconButton(onClick = actions::onOpenSnapshots) { Icon(Icons.Outlined.FolderOpen, contentDescription = stringResource(R.string.sp_saved_spectra)) }
                     IconButton(onClick = actions::onShare, enabled = state.spectrum != null && !state.busy) {
                         Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.sp_share))
@@ -211,6 +217,8 @@ private fun subtitle(s: SpectrumUiState): String {
 private fun SidePanel(state: SpectrumUiState, actions: SpectrumActions, colors: SpectrumColors, onReset: () -> Unit, onSave: () -> Unit) {
     val sp = state.spectrum ?: return
     StatsRow(sp)
+    // Channel numbers are not energies: no isotope hint or K/U/Th card until the energy calibration is done.
+    if (state.uncalibrated) { ControlsCard(state, actions, onReset, onSave); return }
     ClassificationCard(
         hint = state.analysis?.hint,
         analyzing = state.analyzing,
@@ -219,6 +227,13 @@ private fun SidePanel(state: SpectrumUiState, actions: SpectrumActions, colors: 
         liveTimeS = sp.data.liveTimeS,
         totalCounts = sp.data.totalCounts,
         colors = colors,
+    )
+    AnalysisCard(
+        analysis = state.analysis,
+        hasBackground = state.background != null,
+        referenceCount = state.kuthReferences,
+        geometry = state.kuthGeometry,
+        actions = actions,
     )
     ControlsCard(state, actions, onReset, onSave)
 }
@@ -242,15 +257,19 @@ private fun PlotCard(
     val resolution = remember { EnergyResolution() }
     val bg = state.background
     val cmp = state.compare
-    val model = remember(sp, bg, cmp, v.yUnit, v.subtractBackground, v.smooth) {
-        PlotModel.build(sp.data, bg?.data, cmp?.data, v.yUnit, v.subtractBackground, v.smooth, resolution)
+    val uncal = state.uncalibrated
+    // "per keV" means nothing on a channel axis.
+    val yUnit = if (uncal) YUnit.COUNTS else v.yUnit
+    val model = remember(sp, bg, cmp, yUnit, v.subtractBackground, v.smooth) {
+        PlotModel.build(sp.data, bg?.data, cmp?.data, yUnit, v.subtractBackground, v.smooth, resolution)
     }
-    val markers = remember(v.markers) { markerLinesFor(v.markers, resolution) }
+    // No isotope lines, peaks, windows or hint on an uncalibrated (channel) axis.
+    val markers = remember(v.markers, uncal) { if (uncal) emptyList() else markerLinesFor(v.markers, resolution) }
     val analysis = state.analysis
-    val hint = analysis?.hint
-    val peaks = remember(analysis) {
+    val hint = if (uncal) null else analysis?.hint
+    val peaks = remember(analysis, uncal) {
         // Unmatched "peaks" at the electronic threshold are artefacts, not lines.
-        analysis?.peaks.orEmpty().filter { it.bestMatch != null || it.energyKeV >= 45.0 }
+        if (uncal) emptyList() else analysis?.peaks.orEmpty().filter { it.bestMatch != null || it.energyKeV >= 45.0 }
     }
     val log = v.yScale == YScale.LOG
     val content = remember(model, log, markers, peaks, v.showPeaks, v.showRois, v.showBackground, v.showCompare, hint) {
@@ -261,7 +280,7 @@ private fun PlotCard(
             peaks = peaks,
             showPeaks = v.showPeaks,
             rois = hint?.windows,
-            showRois = v.showRois,
+            showRois = v.showRois && !uncal,
             showBackground = v.showBackground,
             showCompare = v.showCompare,
             resolution = resolution,
@@ -270,6 +289,13 @@ private fun PlotCard(
     }
     Surface(modifier = modifier, shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = cardBorder()) {
         Column(Modifier.padding(top = 12.dp, bottom = 12.dp)) {
+            if (uncal) {
+                UncalibratedChip(live = !state.isSnapshot, onOpen = actions::onOpenCalibration, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp))
+            }
+            // Only when an in-app energy calibration is (or was) in use, so the usual screen is unchanged.
+            state.calibration?.takeIf { !uncal }?.let { badge ->
+                CalibrationChip(badge, live = !state.isSnapshot, onOpen = actions::onOpenCalibration, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp))
+            }
             Legend(state, model.subtracted, plotState, colors, actions, Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(6.dp))
             val plotMod = if (plotHeight != null) Modifier.fillMaxWidth().height(plotHeight) else Modifier.fillMaxWidth().weight(1f)
@@ -308,7 +334,7 @@ private fun PlotOptions(state: SpectrumUiState, actions: SpectrumActions, colors
         }
     }
     ViewChips(state, actions, Modifier.padding(horizontal = 12.dp))
-    MarkerChips(v, actions, colors, Modifier.padding(horizontal = 12.dp))
+    if (!state.uncalibrated) MarkerChips(v, actions, colors, Modifier.padding(horizontal = 12.dp))
 }
 
 @Composable
@@ -398,10 +424,11 @@ private fun ViewChips(state: SpectrumUiState, actions: SpectrumActions, modifier
     val hasBg = state.background != null
     FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Chip(stringResource(R.string.sp_chip_log), v.yScale == YScale.LOG) { actions.onViewChange(v.copy(yScale = if (v.yScale == YScale.LOG) YScale.LINEAR else YScale.LOG)) }
-        Chip("cps/keV", v.yUnit == YUnit.CPS_PER_KEV) { actions.onViewChange(v.copy(yUnit = if (v.yUnit == YUnit.COUNTS) YUnit.CPS_PER_KEV else YUnit.COUNTS)) }
+        // "per keV" and the K/U/Th windows need an energy scale.
+        if (!state.uncalibrated) Chip("cps/keV", v.yUnit == YUnit.CPS_PER_KEV) { actions.onViewChange(v.copy(yUnit = if (v.yUnit == YUnit.COUNTS) YUnit.CPS_PER_KEV else YUnit.COUNTS)) }
         Chip(stringResource(R.string.sp_smooth), v.smooth) { actions.onViewChange(v.copy(smooth = !v.smooth)) }
-        Chip(stringResource(R.string.sp_chip_peaks), v.showPeaks) { actions.onViewChange(v.copy(showPeaks = !v.showPeaks)) }
-        Chip("K·U·Th", v.showRois) { actions.onViewChange(v.copy(showRois = !v.showRois)) }
+        if (!state.uncalibrated) Chip(stringResource(R.string.sp_chip_peaks), v.showPeaks) { actions.onViewChange(v.copy(showPeaks = !v.showPeaks)) }
+        if (!state.uncalibrated) Chip("K·U·Th", v.showRois) { actions.onViewChange(v.copy(showRois = !v.showRois)) }
         Chip(stringResource(R.string.sp_chip_bkg), v.showBackground && hasBg, enabled = hasBg && !(v.subtractBackground && state.subtractionAvailable)) {
             actions.onViewChange(v.copy(showBackground = !v.showBackground))
         }

@@ -61,9 +61,9 @@ object ShareText {
         append(FindValues.dateTime(h.startWallMs, zone))
         h.endWallMs?.let { append(" – ").append(ExportFormat.pattern(it, "HH:mm", zone)) }
         append('\n')
-        append(labels.max).append(": ").append(FindValues.doseRate(doseUnit.fromMicroSvH(h.maxDoseRate))).append(' ').append(doseUnit.label)
+        append(labels.max).append(": ").append(FindValues.doseRate(doseUnit.fromMicroSvH(h.maxDoseRate))).append(' ').append(doseUnit.exportLabel)
         h.maxRatio?.takeIf { it.isFinite() }?.let { append(" (×").append(FindValues.ratio(it)).append(' ').append(labels.background).append(')') }
-        h.backgroundMicroSvH?.let { append(", ").append(labels.background).append(' ').append(FindValues.doseRate(doseUnit.fromMicroSvH(it))).append(' ').append(doseUnit.label) }
+        h.backgroundMicroSvH?.let { append(", ").append(labels.background).append(' ').append(FindValues.doseRate(doseUnit.fromMicroSvH(it))).append(' ').append(doseUnit.exportLabel) }
         append('\n')
         append(labels.dose).append(": ").append(FindValues.doseRate(h.sessionDoseMicroSv)).append(" µSv")
         append(", ").append(labels.distance).append(": ").append(ExportFormat.decimal(h.distanceM / 1000.0, 2)).append(" km\n")

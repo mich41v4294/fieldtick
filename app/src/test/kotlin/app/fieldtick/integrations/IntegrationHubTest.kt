@@ -3,8 +3,8 @@ package app.fieldtick.integrations
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.data.FieldTickData
-import app.fieldtick.drive.auth.AesGcmCipher
-import app.fieldtick.drive.auth.SecretKeyProvider
+import app.fieldtick.data.secret.AesGcmCipher
+import app.fieldtick.data.secret.SecretKeyProvider
 import app.fieldtick.engine.FindSummary
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.integration.mqtt.MqttConfig

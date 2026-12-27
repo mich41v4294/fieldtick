@@ -33,6 +33,18 @@ On the research date, sample EOX, AWS and OpenTopoMap tile requests returned HTT
 image content types. These are endpoint checks, not a guarantee of availability or coverage at every
 location. Live device/network verification remains part of final integration.
 
+Re-verified on **2026-12-25** after a report that Slovak orthophotos fell back to the global source:
+the ČÚZK tile and the EOX global tile both returned HTTP 200 (`image/jpeg`), while every service on
+`zbgisws.skgeodesy.sk` (the ortho and DMR WMS) returned **HTTP 503** with the provider's own planned
+maintenance page ("prebieha plánovaná údržba", `retry-after: 3600`) — the announced **23–28 December
+2026** outage also documented in `docs/LIDAR_SOURCES.md`. The geoportal itself (www.skgeodesy.sk,
+reachable) still lists `https://zbgisws.skgeodesy.sk/zbgis_ortofoto_wms/service.svc/get` as the
+orthophoto WMS, so the endpoint FieldTick uses is current and no endpoint change is warranted; Slovak
+tiles resume from GKÚ when the maintenance window ends. The ZBGIS WMTS variant is on the same host
+(and in S-JTSK), so there is no alternate live endpoint for the same imagery. Regression tests pin the
+Slovak source selection, the WMS request contract and the style bounds/zoom window
+(`MapProxyTest`, `StyleComposerTest`).
+
 ## Offline style behavior
 
 `MapProxy.styleUrl` accepts a `MapLayerSelection`. Offline region definitions add `offline=1`; style

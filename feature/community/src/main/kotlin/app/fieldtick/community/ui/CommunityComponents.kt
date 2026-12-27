@@ -101,6 +101,7 @@ import app.fieldtick.community.data.RecordKind
 import app.fieldtick.community.data.SourceInfo
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.designsystem.LocalSunlightMode
+import app.fieldtick.map.LatLon
 import app.fieldtick.map.Attribution
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -119,6 +120,7 @@ class CommunityActions(
     val onPointClick: (sourceId: String, id: Long) -> Unit = { _, _ -> },
     val onStationClick: (sourceId: String, id: Long) -> Unit = { _, _ -> },
     val onRouteClick: (sourceId: String, CommunityRoute) -> Unit = { _, _ -> },
+    val onAreaClick: (sourceId: String, id: Long) -> Unit = { _, _ -> },
     val onNearbyClick: (NearbyItem) -> Unit = {},
     val onCloseSelection: () -> Unit = {},
     val onRetryDetail: () -> Unit = {},
@@ -133,6 +135,13 @@ class CommunityActions(
     val onDismissIntro: (sourceId: String) -> Unit = {},
     val onDismissEmpty: (sourceId: String) -> Unit = {},
     val onFitRoute: () -> Unit = {},
+    /**
+     * "Plan a sweep in this area": hands the host an area's [name], its rings (outer first, then holes; open,
+     * no repeated closing vertex) and the source name. Null = the host has no sweep helper (button hidden).
+     */
+    val onPlanSweep: ((name: String, rings: List<List<LatLon>>, sourceName: String) -> Unit)? = null,
+    /** Scrub on the open route's dose-along-route chart (null clears it); the map shows that point. */
+    val onRouteScrub: (RouteScrubHit?) -> Unit = {},
 )
 
 /** Credits of the enabled layers, for the map's attribution bar (disabled sources are not credited). */
@@ -459,6 +468,7 @@ fun CommunitySearchResults(state: CommunityUiState, colors: CommunityColors, act
                                     RecordKind.ROUTE -> f.showRoutes
                                     RecordKind.STATION -> f.showStations
                                     RecordKind.SPECTRUM -> f.showSpectra
+                                    RecordKind.AREA -> f.showAreas
                                     else -> true
                                 }
                             }
@@ -493,7 +503,7 @@ private fun SearchRowItem(row: SearchRow, state: CommunityUiState, colors: Commu
             }
         }
         row.microSvH?.let {
-            Text("${CommunityFormat.dose(it)} µSv/h", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Text("${CommunityFormat.dose(it)} μSv/h", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         }
     }
 }

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diag_crash_header">Crash reports</string>
+    <string name="diag_crash_footer">Crash reports are stored only on this phone and on your watch, and are never sent automatically. Records from the watch travel only between your watch and this phone. They contain no location, detector serial numbers or recordings. Share sends them only where you choose.</string>
+    <string name="diag_crash_prompt">Offer a bug report after a crash</string>
+    <string name="diag_crash_prompt_summary">On the next launch after FieldTick closed unexpectedly, ask whether to share a bug report.</string>
+    <string name="diag_crash_empty">No crash reports</string>
+    <string name="diag_crash_kind_crash">Crash</string>
+    <string name="diag_crash_kind_anr">Not responding</string>
+    <string name="diag_crash_kind_native">Native crash</string>
+    <string name="diag_crash_share">Share</string>
+    <string name="diag_crash_delete_all">Delete all</string>
+    <string name="diag_crash_delete_q">Delete all crash reports?</string>
+    <string name="diag_crash_delete_text">The crash reports stored on this phone and on your connected watch are deleted. This cannot be undone.</string>
+    <string name="diag_crash_test">Crash now</string>
+    <string name="diag_crash_test_summary">Throws an uncaught exception to test crash reporting. FieldTick closes; the report is offered on the next launch.</string>
+    <string name="diag_crash_test_q">Crash FieldTick now?</string>
+    <string name="diag_crash_test_text">The app closes immediately and any running recording is interrupted. Use this only to test crash reporting.</string>
+    <string name="diag_crash_from_watch">From watch: %1$s</string>
+</resources>

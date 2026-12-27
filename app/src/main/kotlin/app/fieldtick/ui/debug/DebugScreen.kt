@@ -39,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,11 +49,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.fieldtick.R
 import app.fieldtick.ble.FoundDevice
 import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.service.formatDose
@@ -90,6 +93,8 @@ fun DebugScreen(
     scanning: Boolean,
     found: List<FoundDevice>,
     actions: DebugActions,
+    /** Group mode counters for battery tests; null hides the panel. */
+    groupPower: app.fieldtick.ui.group.GroupPowerPort? = null,
 ) {
     val link = state.link.state
     Scaffold { pad ->
@@ -106,29 +111,29 @@ fun DebugScreen(
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!state.isRunning) {
-                        Button(onClick = actions.onScan) { Text(if (scanning) "Scanning…" else "Find detector") }
-                        FilledTonalButton(onClick = actions.onSimulator) { Text("Simulator") }
+                        Button(onClick = actions.onScan) { Text(stringResource(if (scanning) R.string.dbg_scanning else R.string.dbg_find_detector)) }
+                        FilledTonalButton(onClick = actions.onSimulator) { Text(stringResource(R.string.dbg_simulator)) }
                     } else {
-                        OutlinedButton(onClick = actions.onDisconnect) { Text("Release detector") }
-                        if (state.audio.backgroundAudioBlocked) Button(onClick = actions.onEnableAudio) { Text("Tap to enable audio") }
-                        FilledTonalButton(onClick = actions.onAnnounce) { Text("Announce") }
-                        FilledTonalButton(onClick = actions.onToggleMute) { Text(if (state.audio.muted) "Unmute" else "Mute") }
+                        OutlinedButton(onClick = actions.onDisconnect) { Text(stringResource(R.string.dbg_release)) }
+                        if (state.audio.backgroundAudioBlocked) Button(onClick = actions.onEnableAudio) { Text(stringResource(R.string.dbg_enable_audio)) }
+                        FilledTonalButton(onClick = actions.onAnnounce) { Text(stringResource(R.string.dbg_announce)) }
+                        FilledTonalButton(onClick = actions.onToggleMute) { Text(stringResource(if (state.audio.muted) R.string.dbg_unmute else R.string.dbg_mute)) }
                         FilledTonalButton(onClick = actions.onCaptureBackground) {
-                            Text(state.background.captureProgress?.let { "Background ${(it * 100).toInt()} %" } ?: "Set background")
+                            Text(state.background.captureProgress?.let { stringResource(R.string.dbg_background_progress, (it * 100).toInt()) } ?: stringResource(R.string.dbg_set_background))
                         }
-                        FilledTonalButton(onClick = actions.onMarkFind) { Text("Mark find (${state.finds.count})") }
+                        FilledTonalButton(onClick = actions.onMarkFind) { Text(stringResource(R.string.dbg_mark_find, state.finds.count)) }
                         FilledTonalButton(onClick = actions.onRock) {
-                            Text(if (state.rock.running) "Finish rock ${(state.rock.progress.coerceAtLeast(0f) * 100).toInt()} %" else "Measure rock")
+                            Text(if (state.rock.running) stringResource(R.string.dbg_finish_rock, (state.rock.progress.coerceAtLeast(0f) * 100).toInt()) else stringResource(R.string.dbg_measure_rock))
                         }
-                        FilledTonalButton(onClick = actions.onToggleRecording) { Text(if (state.recording.active) "Stop recording" else "Record") }
-                        FilledTonalButton(onClick = actions.onLocator) { Text("Locator beep") }
-                        FilledTonalButton(onClick = actions.onReadSpectrum) { Text("Read spectrum") }
+                        FilledTonalButton(onClick = actions.onToggleRecording) { Text(stringResource(if (state.recording.active) R.string.dbg_stop_recording else R.string.dbg_record)) }
+                        FilledTonalButton(onClick = actions.onLocator) { Text(stringResource(R.string.dbg_locator)) }
+                        FilledTonalButton(onClick = actions.onReadSpectrum) { Text(stringResource(R.string.dbg_read_spectrum)) }
                     }
-                    FilledTonalButton(onClick = actions.onPingWatch) { Text("Ping watch") }
+                    FilledTonalButton(onClick = actions.onPingWatch) { Text(stringResource(R.string.dbg_ping_watch)) }
                 }
             }
             if (!state.isRunning && (scanning || found.isNotEmpty())) {
-                item { Text("Nearby detectors", style = MaterialTheme.typography.titleMedium) }
+                item { Text(stringResource(R.string.dbg_nearby), style = MaterialTheme.typography.titleMedium) }
                 items(found, key = { it.address }) { d ->
                     Card(Modifier.fillMaxWidth().clickable { actions.onPick(d) }) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -136,7 +141,7 @@ fun DebugScreen(
                                 Text(d.name, style = MaterialTheme.typography.titleMedium)
                                 Text(d.address, style = MaterialTheme.typography.bodySmall)
                             }
-                            Text("${d.rssi} dBm", style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.dbg_rssi, d.rssi), style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -145,6 +150,7 @@ fun DebugScreen(
             state.spectrum.latest?.let { item { SpectrumCard(state) } }
             item { WatchCard(state.watch) }
             item { DiagnosticsCard(state) }
+            if (groupPower != null) item { GroupPowerCard(groupPower) }
             if (link == LinkState.DISCONNECTED && state.log.isEmpty()) item { Spacer(Modifier.height(1.dp)) }
         }
     }
@@ -154,9 +160,9 @@ fun DebugScreen(
 private fun AlarmCard(state: SurveyState) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Alarms", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.dbg_alarms), style = MaterialTheme.typography.titleSmall)
             state.alarms.active.forEach { a ->
-                Text("${a.level}: ${a.text}${if (a.acknowledged) " (ack)" else ""}", style = MaterialTheme.typography.bodyMedium)
+                Text(if (a.acknowledged) stringResource(R.string.dbg_alarm_acked, a.level.toString(), a.text) else "${a.level}: ${a.text}", style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -167,10 +173,10 @@ private fun RockCard(state: SurveyState) {
     val r = state.rock.result ?: return
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Rock measurement · ${state.rock.phase ?: "–"}", style = MaterialTheme.typography.titleSmall)
-            Text("${formatDose(r.grossMicroSvH)} µSv/h gross, net ${formatDose(r.netMicroSvH)} ± ${formatDose(r.netMicroSvHSigma)}", style = MaterialTheme.typography.bodyMedium)
-            r.ratio?.let { Text("×${formatRatio(it)} background", style = MaterialTheme.typography.bodyMedium) }
-            state.rock.savedRockId?.let { Text("Saved #$it (find ${state.rock.savedFindId ?: "–"})", style = MaterialTheme.typography.bodySmall) }
+            Text(stringResource(R.string.dbg_rock_title, state.rock.phase?.toString() ?: "–"), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.dbg_rock_dose, formatDose(r.grossMicroSvH), formatDose(r.netMicroSvH), formatDose(r.netMicroSvHSigma)), style = MaterialTheme.typography.bodyMedium)
+            r.ratio?.let { Text(stringResource(R.string.dbg_rock_ratio, formatRatio(it)), style = MaterialTheme.typography.bodyMedium) }
+            state.rock.savedRockId?.let { Text(stringResource(R.string.dbg_rock_saved, it.toString(), state.rock.savedFindId?.toString() ?: "–"), style = MaterialTheme.typography.bodySmall) }
             state.rock.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         }
     }
@@ -181,8 +187,8 @@ private fun SpectrumCard(state: SurveyState) {
     val sp = state.spectrum.latest ?: return
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Spectrum · ${sp.durationS} s · ${sp.totalCounts} counts", style = MaterialTheme.typography.titleSmall)
-            state.spectrum.hint?.let { Text("Hint: ${it.hint} (${it.confidence})", style = MaterialTheme.typography.bodyMedium) }
+            Text(stringResource(R.string.dbg_spectrum_title, sp.durationS.toString(), sp.totalCounts.toString()), style = MaterialTheme.typography.titleSmall)
+            state.spectrum.hint?.let { Text(stringResource(R.string.dbg_spectrum_hint, it.hint.toString(), it.confidence.toString()), style = MaterialTheme.typography.bodyMedium) }
         }
     }
 }
@@ -191,12 +197,16 @@ private fun SpectrumCard(state: SurveyState) {
 @Composable
 private fun StatusLine(state: SurveyState) {
     val text = when (state.link.state) {
-        LinkState.DISCONNECTED -> "Not connected"
-        LinkState.SCANNING -> "Scanning"
-        LinkState.CONNECTING -> "Connecting to ${targetName(state)}"
-        LinkState.CONNECTED -> "${state.device?.serial ?: "Connected"} · fw ${state.device?.firmware ?: "?"}"
-        LinkState.RECONNECTING -> "Reconnecting to ${targetName(state)}"
-        LinkState.NO_DATA -> "No data from detector"
+        LinkState.DISCONNECTED -> stringResource(R.string.dbg_not_connected)
+        LinkState.SCANNING -> stringResource(R.string.dbg_scanning_short)
+        LinkState.CONNECTING -> stringResource(R.string.dbg_connecting_to, targetName(state))
+        LinkState.CONNECTED -> stringResource(
+            R.string.dbg_connected_fw,
+            state.device?.serial ?: stringResource(R.string.dbg_connected),
+            state.device?.firmware ?: "?",
+        )
+        LinkState.RECONNECTING -> stringResource(R.string.dbg_reconnecting_to, targetName(state))
+        LinkState.NO_DATA -> stringResource(R.string.dbg_no_data)
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -209,15 +219,16 @@ private fun StatusLine(state: SurveyState) {
     }
 }
 
-private fun targetName(s: SurveyState) = when (val t = s.target) {
+@Composable
+private fun targetName(s: SurveyState): String = when (val t = s.target) {
     is app.fieldtick.session.Target.Ble -> t.name
     is app.fieldtick.session.Target.Usb -> t.name
     is app.fieldtick.session.Target.Spp -> t.name
     is app.fieldtick.session.Target.Lan -> t.name
     is app.fieldtick.session.Target.Audio -> t.label.ifBlank { t.inputName }
-    app.fieldtick.session.Target.Simulator -> "simulator"
-    is app.fieldtick.session.Target.DriverSimulator -> "${t.driverId} simulator"
-    null -> "detector"
+    app.fieldtick.session.Target.Simulator -> stringResource(R.string.dbg_target_simulator)
+    is app.fieldtick.session.Target.DriverSimulator -> stringResource(R.string.dbg_target_driver_simulator, t.driverId)
+    null -> stringResource(R.string.dbg_target_detector)
 }
 
 /**
@@ -258,8 +269,8 @@ private fun Hero(state: SurveyState) {
                 fontFamily = FontFamily.Default, textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
             )
-            Text("µSv/h", style = MaterialTheme.typography.titleLarge, color = onColor)
-            if (level == AlarmLevel.CONNECTION_LOST) Text("CONNECTION LOST", style = MaterialTheme.typography.labelLarge, color = onColor)
+            Text("μSv/h", style = MaterialTheme.typography.titleLarge, color = onColor)
+            if (level == AlarmLevel.CONNECTION_LOST) Text(stringResource(R.string.dbg_connection_lost), style = MaterialTheme.typography.labelLarge, color = onColor)
         }
     }
 }
@@ -271,13 +282,13 @@ private fun SecondaryRow(state: SurveyState) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Metric("cps", r?.let { f(it.cps, "%.1f") } ?: "–", r?.let { "±${it.cpsErrPct.toInt()}%" }, Modifier.weight(1f))
-            Metric("× bg", r?.smoothedRatio?.let { formatRatio(it) } ?: "–", state.background.source.name.lowercase(), Modifier.weight(1f))
+            Metric(stringResource(R.string.dbg_metric_bg), r?.smoothedRatio?.let { formatRatio(it) } ?: "–", state.background.source.name.lowercase(), Modifier.weight(1f))
             Metric("σ", r?.sigma?.let { f(it, "%.1f") } ?: "–", r?.trend?.name?.lowercase(), Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Metric("dose", f(state.sessionDoseMicroSv, "%.3f"), "µSv session", Modifier.weight(1f))
-            Metric("battery", state.device?.batteryPct?.toString() ?: "–", "%", Modifier.weight(1f))
-            Metric("temp", state.device?.temperatureC?.let { f(it, "%.0f") } ?: "–", "°C", Modifier.weight(1f))
+            Metric(stringResource(R.string.dbg_metric_dose), f(state.sessionDoseMicroSv, "%.3f"), stringResource(R.string.dbg_metric_session), Modifier.weight(1f))
+            Metric(stringResource(R.string.dbg_metric_battery), state.device?.batteryPct?.toString() ?: "–", "%", Modifier.weight(1f))
+            Metric(stringResource(R.string.dbg_metric_temp), state.device?.temperatureC?.let { f(it, "%.0f") } ?: "–", "°C", Modifier.weight(1f))
         }
     }
 }
@@ -300,7 +311,7 @@ private fun HistoryCard(history: List<HistoryPoint>, level: AlarmLevel) {
     val grid = MaterialTheme.colorScheme.outlineVariant
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("Count rate · last ${history.size} s", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.dbg_history_title, history.size), style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(8.dp))
             Canvas(Modifier.fillMaxWidth().height(140.dp)) {
                 if (history.size < 2) return@Canvas
@@ -330,10 +341,10 @@ private fun HistoryCard(history: List<HistoryPoint>, level: AlarmLevel) {
 private fun WatchCard(w: WatchInfo) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Watch", style = MaterialTheme.typography.titleSmall)
-            Text(if (w.nodes.isEmpty()) "No watch connected via Wear OS" else "Nodes: ${w.nodes.joinToString()}", style = MaterialTheme.typography.bodyMedium)
-            w.lastPingMs?.let { Text("Ping round trip: $it ms", style = MaterialTheme.typography.bodyMedium) }
-            Text("Frames sent: ${w.framesSent}${if (w.reachable) " · reachable" else ""}", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.dbg_watch), style = MaterialTheme.typography.titleSmall)
+            Text(if (w.nodes.isEmpty()) stringResource(R.string.dbg_watch_none) else stringResource(R.string.dbg_watch_nodes, w.nodes.joinToString()), style = MaterialTheme.typography.bodyMedium)
+            w.lastPingMs?.let { Text(stringResource(R.string.dbg_ping_rtt, it.toString()), style = MaterialTheme.typography.bodyMedium) }
+            Text(stringResource(if (w.reachable) R.string.dbg_frames_sent_reachable else R.string.dbg_frames_sent, w.framesSent.toString()), style = MaterialTheme.typography.bodySmall)
             w.lastError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         }
     }
@@ -343,22 +354,52 @@ private fun WatchCard(w: WatchInfo) {
 private fun DiagnosticsCard(s: SurveyState) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Diagnostics", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.dbg_diagnostics), style = MaterialTheme.typography.titleSmall)
             Text(
-                "Layouts: ${s.device?.configSource ?: "–"} · reconnects: ${s.link.reconnects} · incomplete buffers: ${s.device?.incompleteBuffers ?: 0}",
+                stringResource(R.string.dbg_layouts_line, s.device?.configSource?.toString() ?: "–", s.link.reconnects, s.device?.incompleteBuffers ?: 0),
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(
-                "GPS: ${s.gps.status}${s.gps.accuracyM?.let { " ±${it.toInt()} m" } ?: ""} · audio: ${s.audio.outputRoute}" +
-                    (if (s.audio.speechLanguageFallback) " (speech fallback ${s.audio.speechLanguage})" else "") +
-                    (if (s.recording.active) " · recording ${s.recording.samples} samples, ${s.recording.distanceM.toInt()} m" else ""),
+                stringResource(R.string.dbg_gps_audio_line, s.gps.status.toString(), s.gps.accuracyM?.let { " ±${it.toInt()} m" } ?: "", s.audio.outputRoute.toString()) +
+                    (if (s.audio.speechLanguageFallback) stringResource(R.string.dbg_speech_fallback, s.audio.speechLanguage.toString()) else "") +
+                    (if (s.recording.active) stringResource(R.string.dbg_recording_suffix, s.recording.samples, s.recording.distanceM.toInt()) else ""),
                 style = MaterialTheme.typography.bodySmall,
             )
             s.device?.recordCounts?.takeIf { it.isNotEmpty() }?.let {
-                Text("Records: " + it.entries.joinToString { e -> "${e.key}=${e.value}" }, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.dbg_records, it.entries.joinToString { e -> "${e.key}=${e.value}" }), style = MaterialTheme.typography.bodySmall)
             }
-            s.link.lastError?.let { Text("Last error: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            s.link.lastError?.let { Text(stringResource(R.string.dbg_last_error, it.toString()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             s.log.takeLast(14).reversed().forEach { Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
+        }
+    }
+}
+
+/** Developer only: per-transport counters of group mode (bytes, frames, link-up time, wakeups, events/s, crypto operations). */
+@Composable
+private fun GroupPowerCard(port: app.fieldtick.ui.group.GroupPowerPort) {
+    val stats by port.stats.collectAsState(initial = null)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.dbg_group_power), style = MaterialTheme.typography.titleSmall)
+            val s = stats
+            if (s == null) {
+                Text(stringResource(R.string.dbg_group_power_none), style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text(stringResource(R.string.dbg_group_power_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                s.transports.forEach { t ->
+                    app.fieldtick.ui.group.GroupPowerFormat.transportLines(t).forEach { Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
+                }
+                Text(app.fieldtick.ui.group.GroupPowerFormat.totalsLine(s), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { port.reset() }) { Text(stringResource(R.string.dbg_group_power_reset)) }
+                    OutlinedButton(onClick = {
+                        context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(
+                            android.content.ClipData.newPlainText("group power", app.fieldtick.ui.group.GroupPowerFormat.text(s, System.currentTimeMillis())),
+                        )
+                    }) { Text(stringResource(R.string.dbg_group_power_copy)) }
+                }
+            }
         }
     }
 }

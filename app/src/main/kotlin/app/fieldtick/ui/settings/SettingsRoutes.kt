@@ -1,5 +1,7 @@
 package app.fieldtick.ui.settings
 
+import app.fieldtick.designsystem.FtSnackbarHost
+import app.fieldtick.feedback.BugReportSheet
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -10,12 +12,17 @@ import android.speech.tts.TextToSpeech
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -39,12 +46,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.fieldtick.R
 import app.fieldtick.app
+import app.fieldtick.feedback.openFeedbackLink
+import app.fieldtick.model.feedback.FeedbackLink
 import app.fieldtick.data.settings.AppSettingsJson
 import app.fieldtick.importer.IncomingImportUri
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.SoundMode
 import app.fieldtick.settings.AboutActions
+import app.fieldtick.settings.QuickTile
+import app.fieldtick.qstile.QuickAccess
 import app.fieldtick.settings.AboutUiState
 import app.fieldtick.settings.SettingsActions
 import app.fieldtick.settings.TtsGuidanceUi
@@ -55,6 +66,7 @@ import app.fieldtick.backup.BackupShare
 import androidx.core.content.FileProvider
 import androidx.lifecycle.repeatOnLifecycle
 import app.fieldtick.settings.SettingsDestination
+import app.fieldtick.settings.WatchLinkStatus
 import app.fieldtick.settings.ui.AboutScreen
 import app.fieldtick.settings.ui.SettingsSection
 import kotlinx.coroutines.delay
@@ -73,20 +85,31 @@ fun SettingsRoute(
     modifier: Modifier = Modifier,
     /** ROOT: the "Records" row opens the Records destination (hidden when null). */
     onOpenRecords: (() -> Unit)? = null,
+    /** ROOT: the "Dose log" row opens the personal dose log (hidden when null). */
+    onOpenDoseLog: (() -> Unit)? = null,
+    /** "Request support for a detector" (Help and feedback) opens the in-app flow instead of a web form. */
+    onOpenDetectorRequest: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
     val app = context.app
+    val detectorRequest by rememberUpdatedState(onOpenDetectorRequest)
     val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(app, destination))
     val state by vm.state.collectAsStateWithLifecycle()
     val restartPending by vm.restartPending.collectAsStateWithLifecycle()
+    // One-time tip on the root list: from the third app start, until dismissed or used.
+    val tipPrefs by app.graph.uiPrefs.prefs.collectAsStateWithLifecycle(initialValue = null)
+    val showTip = destination == SettingsDestination.ROOT && tipPrefs?.let { !it.feedbackTipDismissed && it.appStarts >= 3 } == true
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var showWatchInstall by rememberSaveable { mutableStateOf(false) }
+    var bugReportOpen by remember { mutableStateOf(false) }
+    // "Install the watch app from the phone" (inert in Google Play builds): installers are process-wide so a
+    // transfer survives navigating away.
+    val watchInstall = rememberWatchInstall { res -> scope.launch { snackbar.showSnackbar(resources.getString(res)) } }
 
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
-            val text = resources.getString(m.res, *m.args.toTypedArray())
+            val text = resources.getString(m.res, *m.args.map { if (it is StringArg) resources.getString(it.res) else it }.toTypedArray())
             val result = snackbar.showSnackbar(
                 message = text,
                 actionLabel = m.actionRes?.let { resources.getString(it) },
@@ -192,11 +215,17 @@ fun SettingsRoute(
             }
 
             override fun onSettingsChange(settings: AppSettings) = vm.onSettingsChange(settings)
+            override fun onPrivacyChange(next: app.fieldtick.settings.PrivacyUiState) = vm.onPrivacyChange(next)
+            override fun onOpenUrl(url: String) {
+                if (!context.startSafely(Intent(Intent.ACTION_VIEW, Uri.parse(url)))) vm.showMessage(SettingsMessage(R.string.ft_settings_msg_no_app))
+            }
             override fun onNavigate(destination: SettingsDestination) = navigate(destination)
             override fun onBack() = back()
 
             override fun onTestAlarm(level: AlarmLevel) = vm.testAlarm(level, (current?.settings ?: AppSettings()).alarm)
             override fun onAuditionSound(mode: SoundMode) = vm.auditionSound(mode)
+            override fun onPauseAudition() = vm.pauseAudition()
+            override fun onResumeAudition() = vm.resumeAudition()
             override fun onTestVoice() = vm.testVoice()
             override fun onStopSurvey() = vm.stopSurvey()
             override fun onSelectTtsEngine(packageName: String?) = vm.selectTtsEngine(packageName)
@@ -220,9 +249,7 @@ fun SettingsRoute(
             override fun onRecheckTts() = vm.recheckTts()
 
             override fun onPingWatch() = vm.pingWatch()
-            override fun onInstallWatchApp() {
-                showWatchInstall = true
-            }
+            override fun onInstallWatchApp() = watchInstall.requestInstall(current?.watch?.status)
 
             override fun onOpenAppPermissions(packageName: String) {
                 val ok = context.startSafely(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
@@ -230,6 +257,26 @@ fun SettingsRoute(
             }
 
             override fun onOpenOfflineMaps() = openMaps()
+
+            override fun onOpenFeedback(link: app.fieldtick.model.feedback.FeedbackLink) {
+                val request = detectorRequest
+                if (link == FeedbackLink.REQUEST_DETECTOR && request != null) {
+                    request()
+                } else if (link == FeedbackLink.REPORT_PROBLEM) {
+                    bugReportOpen = true // a short in-app step first: what is included, alternatives to GitHub
+                } else if (!context.openFeedbackLink(link)) vm.showMessage(SettingsMessage(R.string.ft_gh_no_browser))
+            }
+
+            override fun onDismissFeedbackTip() {
+                scope.launch { runCatching { app.graph.uiPrefs.update { it.copy(feedbackTipDismissed = true) } } }
+            }
+
+            override fun onAddQuickTile(tile: QuickTile) =
+                QuickAccess.requestTile(context, tile) { vm.showMessage(SettingsMessage(it)) }
+
+            override fun onAddHomeWidget() {
+                QuickAccess.requestWidget(context)?.let { vm.showMessage(SettingsMessage(it)) }
+            }
 
             override fun onDriveConnect() {
                 val intent = vm.driveSignInIntent() ?: return
@@ -302,8 +349,9 @@ fun SettingsRoute(
 
     Box(modifier.fillMaxSize()) {
         // Nothing until the stored settings are read: an edit made on defaults would overwrite them.
-        state?.let { s -> SettingsSection(destination, s, actions, onOpenRecords = onOpenRecords) }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+        state?.let { s -> SettingsSection(destination, s.copy(showFeedbackTip = showTip), actions, onOpenRecords = onOpenRecords, onOpenDoseLog = onOpenDoseLog) }
+        FtSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+        if (bugReportOpen) BugReportSheet({ bugReportOpen = false }, onNoBrowser = { vm.showMessage(SettingsMessage(R.string.ft_gh_no_browser)) })
     }
 
     if (restartPending) {
@@ -318,32 +366,37 @@ fun SettingsRoute(
         )
     }
 
-    if (showWatchInstall) {
-        AlertDialog(
-            onDismissRequest = { showWatchInstall = false },
-            title = { Text(stringResource(R.string.ft_settings_watch_install_title)) },
-            text = {
-                Text(stringResource(R.string.ft_settings_watch_install_body), Modifier.verticalScroll(rememberScrollState()))
-            },
-            confirmButton = { TextButton(onClick = { showWatchInstall = false }) { Text(stringResource(R.string.ft_settings_ok)) } },
-        )
-    }
+    // Install-on-watch dialogs (sideload builds): method choice, Data Layer progress, Wireless-debugging wizard.
+    watchInstall.Dialogs()
 }
 
 /** About screen. CONTRACT. */
 @Composable
-fun AboutRoute(onBack: () -> Unit, onOpenSafety: () -> Unit) {
+fun AboutRoute(onBack: () -> Unit, onOpenSafety: () -> Unit, onOpenDetectorRequest: (() -> Unit)? = null) {
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
     val state = remember(context) { aboutState(context) }
     val back by rememberUpdatedState(onBack)
     val safety by rememberUpdatedState(onOpenSafety)
+    val detectorRequest by rememberUpdatedState(onOpenDetectorRequest)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    var bugReportOpen by remember { mutableStateOf(false) }
     val actions = remember(context) {
         object : AboutActions {
             override fun onBack() = back()
             override fun onOpenSafety() = safety()
+            override fun onOpenFeedback(link: app.fieldtick.model.feedback.FeedbackLink) {
+                val request = detectorRequest
+                if (link == FeedbackLink.REQUEST_DETECTOR && request != null) {
+                    request()
+                } else if (link == FeedbackLink.REPORT_PROBLEM) {
+                    bugReportOpen = true
+                } else if (!context.openFeedbackLink(link)) {
+                    scope.launch { snackbar.showSnackbar(resources.getString(R.string.ft_gh_no_browser)) }
+                }
+            }
+
             override fun onOpenUrl(url: String) {
                 if (!context.startSafely(Intent(Intent.ACTION_VIEW, Uri.parse(url)))) {
                     scope.launch { snackbar.showSnackbar(resources.getString(R.string.ft_settings_msg_no_app)) }
@@ -353,7 +406,8 @@ fun AboutRoute(onBack: () -> Unit, onOpenSafety: () -> Unit) {
     }
     Box(Modifier.fillMaxSize()) {
         AboutScreen(state, actions)
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+        FtSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+        if (bugReportOpen) BugReportSheet({ bugReportOpen = false }, onNoBrowser = { scope.launch { snackbar.showSnackbar(resources.getString(R.string.ft_gh_no_browser)) } })
     }
 }
 

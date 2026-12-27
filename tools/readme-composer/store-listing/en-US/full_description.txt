@@ -1,0 +1,38 @@
+Prospect with friends: FieldTick shows your group's positions, tracks and finds on one map, end-to-end encrypted between your phones, with no server. It works with {detector_models#detector model|detector models} from {detector_families} detector families, among them {detector_examples}, and keeps your phone in your pocket: readings are spoken or ticked in your earbuds, the watch shows the dose rate and vibrates on alarms, and everything is stored on the device.
+
+FieldTick is not a certified dosimeter or a safety instrument. Do not use it to decide whether a place is safe. It shows what the detector measures and nothing more.
+
+Group mode
+- Friends' live positions, tracks and finds on your map, and yours on theirs
+- End-to-end encrypted between devices, no server, no account
+
+Detectors ({detector_models#model|models})
+- Families ({detector_families}): {detector_list}
+- Connections: Bluetooth LE and Classic, USB OTG, LAN or Wi-Fi and audio input, depending on the detector
+Some drivers are read-only. The list in the project README states what each driver can and cannot do.
+
+Live reading
+- Dose rate in µSv/h with background multiple, statistical significance and trend
+- Hotspot alarms based on significance, with separate warning and danger levels
+- Audio ticks, speech and vibration; the phone speaker stays silent unless you turn it on
+
+Spectrum and measurements
+- Gamma spectrum with peaks and U, Th and K line markers
+- An indicative isotope hint, and a standard rock measurement that counts until the result settles
+
+Maps, sessions and finds
+- Your track and your finds on an offline-capable map, with optional community layers
+- LiDAR terrain overlay for {lidar_regions#region|regions}, such as Czechia, Slovakia, Poland and Germany
+- Sessions with a dose-rate chart, hotspots and the track
+- Finds with photo, notes and a shareable card that blurs the place
+- Import and export of GPX, CSV and other common formats
+
+Wear OS
+- Live value and gauge, quick actions, a tile, complications and watch faces
+
+Privacy
+- FieldTick collects no data. There is no account, no analytics and no advertising. Anything that leaves the device, such as an export, a backup, a share or group mode, only happens when you start it.
+
+App languages: {languages}
+
+FieldTick is open source under the Apache-2.0 licence. Source code and documentation are on GitHub. Questions and bug reports: github.com/mich41v4294/fieldtick/issues

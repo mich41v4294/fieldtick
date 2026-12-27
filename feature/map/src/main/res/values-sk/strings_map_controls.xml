@@ -14,4 +14,5 @@
     <string name="mp_map_data">Mapové údaje</string>
     <string name="mp_map_data_show">Zobraziť zdroje mapových údajov</string>
     <string name="mp_close">Zavrieť</string>
+    <string name="mp_track_action">Zobraziť celú trasu</string>
 </resources>

@@ -34,7 +34,7 @@
     <string name="map_style_standard">Základná</string>
     <string name="map_style_satellite">Letecká</string>
     <string name="map_style_summary">V stiahnutých oblastiach funguje offline</string>
-    <string name="map_style_satellite_summary">Letecké snímky potrebujú mobilné dáta, ak nie sú stiahnuté</string>
+    <string name="map_style_satellite_summary">Národná ortofotomapa, kde je k dispozícii, inde Sentinel-2. Bez stiahnutia potrebuje mobilné dáta</string>
     <string name="map_heat_cell">Bunka tepelnej mriežky</string>
     <string name="map_heat_cell_summary">Menšie bunky ukazujú viac detailov, ale vyžadujú pomalšie a hustejšie prechádzanie</string>
     <string name="map_record_track">Zaznamenávať trasu GPS</string>
@@ -50,7 +50,7 @@
     </plurals>
 
     <!-- Sharing -->
-    <string name="sharing_title">Zdieľanie a súkromie</string>
+    <string name="sharing_title">Zdieľanie</string>
     <string name="sharing_rules_title">Zdieľajte zodpovedne</string>
     <string name="sharing_rules_body">Web Žhavá místa žiada, aby sa nezverejňovali malé výskyty uránu alebo tória, chránené územia ani otvorené banské diela. Nálezy zostávajú v tomto telefóne, kým ich nezdieľate.</string>
     <string name="sharing_privacy_header">Súkromie</string>

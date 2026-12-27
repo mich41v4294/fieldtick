@@ -52,8 +52,10 @@ class LanNetworkMonitor(
         val req = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
-            // Do not remove NET_CAPABILITY_INTERNET: a normal home-LAN Wi-Fi network has it,
-            // while a detector-only AP may not. Both must drive the LAN reconnect policy.
+            // NetworkRequest requires NET_CAPABILITY_INTERNET by default. A normal home-LAN Wi-Fi
+            // network has it, but a detector-only AP (joined via WifiNetworkSpecifier) does not.
+            // Both must drive the LAN reconnect policy, so drop the requirement.
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .build()
         runCatching { manager.registerNetworkCallback(req, callback) }
             .onFailure { registered.set(false) }

@@ -68,6 +68,7 @@ import app.fieldtick.settings.components.ConfirmDialog
 import app.fieldtick.settings.components.ContentRow
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
+import app.fieldtick.settings.components.NumberInputDialog
 import app.fieldtick.settings.components.ProvideGloveMode
 import app.fieldtick.settings.components.RowIcon
 import app.fieldtick.settings.components.SettingsScaffold
@@ -174,11 +175,13 @@ fun IntegrationsScreen(
                                         if (st.mqttBrokerUri.isNotBlank()) append(" · ").append(st.mqttBrokerUri)
                                     },
                                 )
-                                Text(
-                                    stringResource(R.string.integrations_status_mqtt_detail, st.mqttPublishedCount, st.mqttQueuedCount, st.mqttDroppedCount),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                if (st.mqttState != MqttStatusUi.DISABLED) {
+                                    Text(
+                                        stringResource(R.string.integrations_status_mqtt_detail, st.mqttPublishedCount, st.mqttQueuedCount, st.mqttDroppedCount),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                                 if (st.mqttDiscoveryPublished) {
                                     Text(
                                         stringResource(R.string.integrations_status_ha_active),
@@ -565,7 +568,9 @@ fun IntegrationsScreen(
         )
     }
     if (editHost) {
+        val hostError = stringResource(R.string.integrations_mqtt_host_invalid)
         TextInputDialog(
+            validate = { v -> if (v.isEmpty() || isPlausibleBrokerHost(v)) null else hostError },
             title = stringResource(R.string.integrations_mqtt_host),
             initial = mq.host,
             placeholder = "homeassistant.local",
@@ -574,12 +579,16 @@ fun IntegrationsScreen(
         )
     }
     if (editPort) {
-        TextInputDialog(
+        val portRangeError = stringResource(R.string.integrations_mqtt_port_range)
+        NumberInputDialog(
             title = stringResource(R.string.integrations_mqtt_port),
             initial = mq.port.toString(),
-            placeholder = "8883",
-            onConfirm = { v -> v.trim().toIntOrNull()?.takeIf { it in 1..65535 }?.let { actions.onMqttChange(mq.copy(port = it)) } },
+            unit = null,
+            parse = { it.trim().toDoubleOrNull() },
+            validate = { v -> if (v % 1.0 != 0.0 || v < 1.0 || v > 65535.0) portRangeError else null },
+            onConfirm = { v -> actions.onMqttChange(mq.copy(port = v.toInt())) },
             onDismiss = { editPort = false },
+            decimal = false,
         )
     }
     if (editUsername) {
@@ -860,3 +869,12 @@ private fun rateLabel(ms: Long): String = stringResource(
 private fun coarsenLabel(meters: Int): String =
     if (meters <= 0) stringResource(R.string.integrations_priv_exact)
     else stringResource(R.string.integrations_priv_grid, meters)
+
+private val HOST_LABEL = Regex("^[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?$")
+
+/** Host name, IPv4 or bracket-less IPv6 only: no scheme, port, path or spaces (those belong elsewhere). */
+internal fun isPlausibleBrokerHost(v: String): Boolean {
+    if (v.length > 253 || v.any { it.isWhitespace() }) return false
+    if (v.contains(':')) return v.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' || it == ':' || it == '.' } && v.count { it == ':' } >= 2
+    return v.trimEnd('.').split('.').all { HOST_LABEL.matches(it) }
+}

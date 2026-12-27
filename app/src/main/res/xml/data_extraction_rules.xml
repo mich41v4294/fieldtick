@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 12+ cloud backup and device-to-device transfer. Nothing of the app is carried by either:
+    - the database is one file and holds group mode's tables (friends' tracks, finds and names, in plain text) next to the user's
+      own records; the keys and the identity that belong to them live in noBackupFilesDir and the Keystore, which never move,
+      so a transferred database would leave friends' data on a phone that can neither use nor delete it (GROUP_MODE.md
+      "Data on device and backups");
+    - photos, voice notes and layers without the database are orphans, and the preferences refer to database rows and to
+      Keystore-encrypted secrets that do not move either.
+    The user's own data moves with the app's own backup (Settings, Backup), which drops group data and keeps friends' finds only as counts.
+    allowBackup="false" already turns cloud backup off; the rules make device transfer match.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>

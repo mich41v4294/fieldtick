@@ -25,7 +25,7 @@ object ZhavaSourceInfo {
         licence = Licence("CC BY-NC", ZhavaUrls.SITE),
         capabilities = setOf(
             Capability.POINTS, Capability.ROUTES, Capability.STATIONS, Capability.SPECTRA,
-            Capability.SEARCH, Capability.PHOTOS, Capability.POINT_DETAILS,
+            Capability.SEARCH, Capability.PHOTOS, Capability.POINT_DETAILS, Capability.AREAS,
         ),
         coverage = Coverage.Bulk,
         pointShape = MarkerShape.DIAMOND,

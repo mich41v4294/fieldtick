@@ -96,6 +96,32 @@ class ScintiCoreSerialConnectionTest {
     }
 
     @Test
+    fun informationalHandshakeReadsDegradeWithoutFailingTheSession() = runTest {
+        val r = rig()
+        // $RST (head), $RCE (click output) and $RID (divider) are informational: a firmware that
+        // does not answer them degrades the session instead of breaking it. $RUS/$REO/$REM/$RPS
+        // stay strict and still gate the connection.
+        r.fake.errCommands += setOf("RST", "RCE", "RID")
+        val h = r.connection.handshake()
+        assertThat(h.identity.extra).doesNotContainKey("detector_head")
+        assertThat(h.profile.sensor).isNull()
+        assertThat(h.capabilities.supported).contains(Capability.TEMPERATURE)
+        // The degraded reads are surfaced in diagnostics, not swallowed silently.
+        r.collect()
+        r.advance(2_000)
+        assertThat(r.events.filterIsInstance<DetectorEvent.Reading>().size).isAtLeast(1)
+        val d = r.connection.execute(DetectorCommand.ReadDiagnostics())
+        val link = d.section(DiagnosticSectionId.LINK)!!
+        assertThat(link.entries.first { it.key == "link.degraded_reads" }.value).contains("RST")
+        // Settings lack the optional fields but keep the strict ones ($RPS answered).
+        val settings = r.connection.execute(DetectorCommand.ReadDeviceSettings)
+        assertThat(settings.vendorValues).doesNotContainKey("click_output")
+        assertThat(settings.vendorValues).doesNotContainKey("indicator_divider")
+        assertThat(settings.soundOn).isNotNull()
+        assertThat(r.failure).isNull()
+    }
+
+    @Test
     fun pollingProducesReadingsWithDoseCountsAndTemperature() = runTest {
         val r = rig()
         r.connection.handshake()
@@ -131,15 +157,18 @@ class ScintiCoreSerialConnectionTest {
     }
 
     @Test
-    fun corruptRhbChecksumRejectsTheBlockButTheNextTransferWorks() = runTest {
+    fun firmwareStyleBrokenRhbChecksumsAreTolerated() = runTest {
         val r = rig()
         r.connection.handshake()
-        r.fake.corruptNextRhbChecksum = true
-        assertThat(runCatching { r.connection.execute(DetectorCommand.ReadSpectrum(false)) }.exceptionOrNull())
-            .isInstanceOf(DetectorTimeoutException::class.java)
+        r.fake.buggyRhbChecksums = true
         val s = r.connection.execute(DetectorCommand.ReadSpectrum(false))
         assertThat(s.channels).isEqualTo(4096)
-        assertThat(s.counts[662]).isEqualTo(50_000L)
+        assertThat(s.counts[661]).isEqualTo(50_000L)
+        assertThat(r.fake.commands.count { it == "RHB" }).isEqualTo(32)
+        val d = r.connection.execute(DetectorCommand.ReadDiagnostics())
+        val link = d.section(DiagnosticSectionId.LINK)!!
+        assertThat(link.entries.first { it.key == "link.checksum_mismatches" }.value.toInt()).isAtLeast(32)
+        assertThat(link.entries.first { it.key == "link.checksum_rejected" }.value).isEqualTo("0")
     }
 
     @Test
@@ -150,7 +179,7 @@ class ScintiCoreSerialConnectionTest {
         r.connection.handshake()
         val s = r.connection.execute(DetectorCommand.ReadSpectrum(accumulated = true))
         assertThat(s.channels).isEqualTo(4096)
-        assertThat(s.counts[662]).isEqualTo(50_000L)
+        assertThat(s.counts[661]).isEqualTo(50_000L)
         assertThat(s.calibration).isEqualTo(listOf(30.0, 2.0))
         assertThat(s.accumulated).isTrue()
         assertThat(r.fake.commands.count { it == "RHB" }).isEqualTo(32)
@@ -229,6 +258,159 @@ class ScintiCoreSerialConnectionTest {
     }
 
     @Test
+    fun negativeEnergyOffsetRestoreIsSkippedNotClamped() = runTest {
+        val r = rig()
+        r.fake.energyOffset = 30
+        r.connection.handshake()
+        // $SEO is an unsigned 16-bit keV offset: a negative calibrated offset cannot be stored.
+        // It must be reported as skipped, never silently clamped to 0 (a different calibration).
+        val cal = DeviceSettingsSnapshot(
+            r.connection.identity!!, 0,
+            mapOf("calibration.a0" to "-30", "calibration.a1" to "0.5"),
+        )
+        val report = r.connection.execute(DetectorCommand.RestoreSettings(cal, includeCalibration = true, confirmCalibration = true))
+        val a0 = report.results.first { it.key == "calibration.a0" }
+        assertThat(a0.status).isEqualTo(RestoreStatus.SKIPPED)
+        assertThat(a0.message).contains("65535")
+        val a1 = report.results.first { it.key == "calibration.a1" }
+        assertThat(a1.status).isEqualTo(RestoreStatus.WRITTEN)
+        // The stored offset is untouched; the multiplier was written.
+        assertThat(r.fake.energyOffset).isEqualTo(30)
+        assertThat(r.fake.energyMultMilli).isEqualTo(500L)
+    }
+
+    @Test
+    fun calibrationMultiplierIsRoundedNotTruncatedWhenWrittenAsMilli() = runTest {
+        val r = rig()
+        r.connection.handshake()
+        // 1.001 * 1000 = 1000.9999999999999 in binary floating point: truncation would store 1000.
+        val cal = DeviceSettingsSnapshot(r.connection.identity!!, 0, mapOf("calibration.a1" to "1.001"))
+        r.connection.execute(DetectorCommand.RestoreSettings(cal, includeCalibration = true, confirmCalibration = true))
+        assertThat(r.fake.energyMultMilli).isEqualTo(1001L)
+    }
+
+    @Test
+    fun nanDoseReplyDoesNotStallPollingOrRaiseFailureDiagnostics() = runTest {
+        val r = rig()
+        r.connection.handshake()
+        r.fake.nanDose = true
+        r.collect()
+        r.advance(6_000)
+        assertThat(r.failure).isNull()
+        assertThat(r.events.count { it is DetectorEvent.Reading }).isAtLeast(3)
+        // The rejected payload is noted as a discarded frame, never as a failed poll.
+        val diags = r.events.filterIsInstance<DetectorEvent.LinkDiagnostic>()
+        assertThat(diags.filter { it.kind == LinkDiagnosticKind.POLL_FAILED }).isEmpty()
+    }
+
+    @Test
+    fun soundOnlyRestoreWritesTheBuzzerNotTheVibrator() = runTest {
+        val r = rig()
+        r.connection.handshake()
+        // serial_comm.c:150-157: B4/B9 = vibrator value/apply flag, B5/B10 = buzzer value/apply flag
+        val snap = DeviceSettingsSnapshot(r.connection.identity!!, 0, mapOf("sound.on" to "true"))
+        val report = r.connection.execute(DetectorCommand.RestoreSettings(snap))
+        assertThat(report.results.single().status).isEqualTo(RestoreStatus.WRITTEN)
+        assertThat(r.fake.buzzerEnabled).isTrue()
+        assertThat(r.fake.vibratorEnabled).isFalse()
+    }
+
+    @Test
+    fun vibrationOnlyRestoreWritesTheVibratorNotTheBuzzer() = runTest {
+        val r = rig()
+        r.connection.handshake()
+        val snap = DeviceSettingsSnapshot(r.connection.identity!!, 0, mapOf("vibration.on" to "true"))
+        val report = r.connection.execute(DetectorCommand.RestoreSettings(snap))
+        assertThat(report.results.single().status).isEqualTo(RestoreStatus.WRITTEN)
+        assertThat(r.fake.vibratorEnabled).isTrue()
+        assertThat(r.fake.buzzerEnabled).isFalse()
+    }
+
+    @Test
+    fun soundAndVibrationRestoreTogether() = runTest {
+        val r = rig()
+        r.connection.handshake()
+        val snap = DeviceSettingsSnapshot(r.connection.identity!!, 0, mapOf("sound.on" to "true", "vibration.on" to "true"))
+        val report = r.connection.execute(DetectorCommand.RestoreSettings(snap))
+        assertThat(report.results.map { it.status }).containsExactly(RestoreStatus.WRITTEN, RestoreStatus.WRITTEN)
+        assertThat(r.fake.buzzerEnabled).isTrue()
+        assertThat(r.fake.vibratorEnabled).isTrue()
+    }
+
+    @Test
+    fun offsetOnlyRestoreDoesNotRewriteTheSlope() = runTest {
+        val r = rig()
+        r.fake.energyMultMilli = 700
+        r.connection.handshake()
+        val snap = DeviceSettingsSnapshot(r.connection.identity!!, 0, mapOf("calibration.a0" to "40"))
+        r.connection.execute(DetectorCommand.RestoreSettings(snap, includeCalibration = true, confirmCalibration = true))
+        assertThat(r.fake.commands).contains("SEO")
+        assertThat(r.fake.commands).doesNotContain("SEM")
+        assertThat(r.fake.energyOffset).isEqualTo(40)
+    }
+
+    @Test
+    fun slopeIsPreCompensatedForTheDpuFloatTruncation() = runTest {
+        val r = rig()
+        r.connection.handshake()
+        val snap = DeviceSettingsSnapshot(r.connection.identity!!, 0, mapOf("calibration.a1" to "4.002"))
+        val report = r.connection.execute(DetectorCommand.RestoreSettings(snap, includeCalibration = true, confirmCalibration = true))
+        assertThat(report.results.single().status).isEqualTo(RestoreStatus.WRITTEN)
+        assertThat(report.results.single().message).isNull()
+        assertThat(r.fake.energyMultMilli).isEqualTo(4002L)
+    }
+
+    @Test
+    fun slopeTheDpuCannotHoldIsAcceptedWithinItsResolution() = runTest {
+        val r = rig()
+        r.connection.handshake()
+        // 251 -> the DPU reads back 250 whatever is sent (float truncation in serial_comm.c)
+        val snap = DeviceSettingsSnapshot(r.connection.identity!!, 0, mapOf("calibration.a1" to "0.251"))
+        val report = r.connection.execute(DetectorCommand.RestoreSettings(snap, includeCalibration = true, confirmCalibration = true))
+        val a1 = report.results.single()
+        assertThat(a1.status).isEqualTo(RestoreStatus.WRITTEN)
+        assertThat(a1.message).contains("0.001")
+        assertThat(r.fake.energyMultMilli).isEqualTo(250L)
+    }
+
+    @Test
+    fun handshakePingRetriesAfterAnErrReplyFromAMisalignedFrame() = runTest {
+        // The DPU's RX ISR blocks for 15 bytes after '$': a partial frame left by an earlier session swallows
+        // the start of our first ping and the DPU answers $ERR. The next attempt is aligned again.
+        val r = rig()
+        r.fake.errNext = true
+        r.connection.handshake()
+        assertThat(r.fake.commands.take(2)).containsExactly("RUS", "RUS").inOrder()
+    }
+
+    @Test
+    fun rejectedDoseIsATypedFastFailNotAMessageMatch() = runTest {
+        val r = rig()
+        r.connection.handshake()
+        r.fake.nanDose = true
+        r.collect()
+        r.advance(3_000)
+        // one reading per second although every $RDS is rejected: nothing waited out the 2 s reply timeout
+        val readings = r.events.filterIsInstance<DetectorEvent.Reading>()
+        assertThat(readings.size).isAtLeast(3)
+        assertThat(readings.all { it.doseRateMicroSvH == null && it.cps != null }).isTrue()
+    }
+
+    @Test
+    fun aLongStreakOfInvalidDoseIsReportedOnceNotEverySecond() = runTest {
+        val r = rig()
+        r.connection.handshake()
+        r.fake.nanDose = true
+        r.collect()
+        r.advance(28_000)
+        assertThat(r.events.filterIsInstance<DetectorEvent.LinkDiagnostic>().filter { it.kind == LinkDiagnosticKind.POLL_FAILED }).isEmpty()
+        r.advance(10_000)
+        val failed = r.events.filterIsInstance<DetectorEvent.LinkDiagnostic>().filter { it.kind == LinkDiagnosticKind.POLL_FAILED }
+        assertThat(failed).hasSize(1)
+        assertThat(failed.single().message).contains("dose")
+    }
+
+    @Test
     fun garbageAndTruncatedRepliesDoNotBreakTheStream() = runTest {
         val r = rig()
         r.connection.handshake()
@@ -287,7 +469,7 @@ class ScintiCoreSerialConnectionTest {
     fun protocolErrorsSurfaceAsProtocolExceptions() = runTest {
         val r = rig()
         // A firmware that answers $ERR to everything makes the handshake fail loudly, not silently.
-        r.fake.errNext = true
+        r.fake.errCommands += "RUS"
         val e = runCatching { r.connection.handshake() }.exceptionOrNull()
         assertThat(e).isInstanceOf(DetectorProtocolException::class.java)
         assertThat(e!!.message).contains("ERR")

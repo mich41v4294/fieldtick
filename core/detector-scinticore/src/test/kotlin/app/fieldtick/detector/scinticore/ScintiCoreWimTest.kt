@@ -55,8 +55,76 @@ class ScintiCoreWimTest {
         assertThat(bytes[1]).isEqualTo(((1234 ushr 8) and 0xFF).toByte())
         assertThat(ScintiCoreWim.decodeTelemetry(bytes.copyOf(6))).isNull() // too short
         assertThat(ScintiCoreWim.decodeTelemetry(ScintiCoreWim.encodeTelemetry(t.copy(batteryPct = 101)))).isNull()
-        assertThat(ScintiCoreWim.decodeTelemetry(ScintiCoreWim.encodeTelemetry(t.copy(doseMicroSvH = Double.NaN)))).isNull()
-        assertThat(ScintiCoreWim.decodeTelemetry(ScintiCoreWim.encodeTelemetry(t.copy(doseMicroSvH = -0.5)))).isNull()
+        // A NaN/negative dose (e.g. blank dose coefficient) drops only the dose: cps and battery are still good.
+        for (bad in listOf(Double.NaN, -0.5, Double.POSITIVE_INFINITY)) {
+            val partial = ScintiCoreWim.decodeTelemetry(ScintiCoreWim.encodeTelemetry(t.copy(doseMicroSvH = bad)))!!
+            assertThat(partial.doseMicroSvH).isNull()
+            assertThat(partial.cps).isEqualTo(1234)
+            assertThat(partial.batteryPct).isEqualTo(83)
+        }
+    }
+
+    @Test
+    fun payloadLayoutsMatchTheFirmwareMemcpyOrder() {
+        // wim/ble_task.c:334-336 — memcpy(&telem_buf[0], &CPS, 2); [2] float; [6] battery (ESP32-C6 is little-endian)
+        val telem = ScintiCoreWim.decodeTelemetry(
+            byteArrayOf(0xD2.toByte(), 0x04, 0x3D, 0x0A, 0xD7.toByte(), 0x3E, 0x53) // 1234 cps, 0.42f, 83 %
+        )!!
+        assertThat(telem.cps).isEqualTo(1234)
+        assertThat(telem.doseMicroSvH).isWithin(1e-7).of(0.42)
+        assertThat(telem.batteryPct).isEqualTo(83)
+        // ble_task.c:139-143 — buzzer, vibrator, float en_mult @2, int32 en_offset @6, u16 divider @10
+        val cfg = ScintiCoreWim.decodeDetectorConfig(
+            byteArrayOf(
+                0, 1, 0xB6.toByte(), 0xF3.toByte(), 0x9D.toByte(), 0x3F, // 1.234f
+                0xE2.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), // -30
+                0x0A, 0x00,
+            )
+        )!!
+        assertThat(cfg.vibratorEnabled).isTrue()
+        assertThat(cfg.energyMultKeVPerChannel).isWithin(1e-6).of(1.234)
+        assertThat(cfg.energyOffsetKeV).isEqualTo(-30)
+        assertThat(cfg.indicatorDivider).isEqualTo(10)
+        // ble_task.c:63-68 — beep, click, log, sleep, ble_clicks
+        val ui = ScintiCoreWim.decodeUiConfig(byteArrayOf(1, 0, 1, 0, 1))!!
+        assertThat(ui).isEqualTo(ScintiCoreWim.UiConfig(true, false, true, false, true))
+        // ble_task.c:184-185 — spectrum request is start u16 LE, len u16 LE; 4096 = 00 10
+        assertThat(ScintiCoreWim.encodeSpectrumRequest(0, 4096)).isEqualTo(byteArrayOf(0, 0, 0, 0x10))
+        // ble_task.c:313-318 — chunk: start u16, size u16, u32[] counts
+        val chunk = ScintiCoreWim.decodeSpectrumChunk(
+            byteArrayOf(0x80.toByte(), 0, 2, 0, 5, 0, 0, 0, 0x00, 0x01, 0, 0)
+        )!!
+        assertThat(chunk.startChannel).isEqualTo(128)
+        assertThat(chunk.counts.toList()).containsExactly(5L, 256L).inOrder()
+    }
+
+    @Test
+    fun wimFailureSentinelsAreRecognisedAsUnknownNotAsCalibration() {
+        // detector.c:565 returns -1.0f from DetectorReadEnergyMultiplier, :613 and :766 return 0xFFFF
+        val sentinel = ScintiCoreWim.decodeDetectorConfig(
+            byteArrayOf(0, 0, 0, 0, 0x80.toByte(), 0xBF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0, 0, 0xFF.toByte(), 0xFF.toByte())
+        )!!
+        assertThat(sentinel.energyMultKeVPerChannel).isEqualTo(-1.0)
+        assertThat(sentinel.calibrationKnown).isFalse()
+        assertThat(sentinel.dividerKnown).isFalse()
+        val real = ScintiCoreWim.DetectorConfig(false, false, 0.7, 12, 10)
+        assertThat(real.calibrationKnown).isTrue()
+        assertThat(real.dividerKnown).isTrue()
+        assertThat(real.copy(energyOffsetKeV = ScintiCoreWim.UNKNOWN_U16).calibrationKnown).isFalse()
+        assertThat(real.copy(energyMultKeVPerChannel = 0.0).calibrationKnown).isFalse()
+    }
+
+    @Test
+    fun wireSlopeSurvivesTheWimAndDpuFloatTruncation() {
+        // The WIM sends (uint32_t)(f * 1000.f) as $SEM; the DPU reads it back through /1000.f then *1000.f.
+        fun viaWimAndDpu(kev: Double): Long {
+            val f = ScintiCoreWim.multiplierForWire(kev).toFloat()
+            return ScintiCoreProtocol.multiplierReadback((f * 1000f).toLong())
+        }
+        // every slope the DPU can hold (all but ~2 % of milli values) is stored exactly, 0.001 .. 8.000 keV/ch
+        var misses = 0
+        for (m in 1..8000L) if (viaWimAndDpu(m / 1000.0) != m) misses++
+        assertThat(misses).isLessThan(8000 / 40)
     }
 
     @Test
@@ -72,6 +140,10 @@ class ScintiCoreWimTest {
         // temperature outside the sane range
         val badTemp = ScintiCoreWim.encodeHardwareStats(ScintiCoreWim.HardwareStats(500.0, 0.0))
         assertThat(ScintiCoreWim.decodeHardwareStats(badTemp)).isNull()
+        // the TMP102 ceiling: 125 °C is legitimate, beyond it is corruption
+        assertThat(ScintiCoreWim.decodeHardwareStats(ScintiCoreWim.encodeHardwareStats(ScintiCoreWim.HardwareStats(125.0, 0.0)))!!.temperatureC).isEqualTo(125.0)
+        assertThat(ScintiCoreWim.decodeHardwareStats(ScintiCoreWim.encodeHardwareStats(ScintiCoreWim.HardwareStats(125.1, 0.0)))).isNull()
+        assertThat(ScintiCoreWim.decodeHardwareStats(ScintiCoreWim.encodeHardwareStats(ScintiCoreWim.HardwareStats(-60.1, 0.0)))).isNull()
     }
 
     @Test
@@ -91,6 +163,9 @@ class ScintiCoreWimTest {
             java.nio.ByteBuffer.wrap(it, 2, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).putFloat(Float.NaN)
         }
         assertThat(ScintiCoreWim.decodeDetectorConfig(nan)).isNull()
+        assertThat(ScintiCoreWim.decodeDetectorConfig(ScintiCoreWim.encodeDetectorConfig(c).also {
+            java.nio.ByteBuffer.wrap(it, 2, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).putFloat(Float.POSITIVE_INFINITY)
+        })).isNull()
     }
 
     @Test

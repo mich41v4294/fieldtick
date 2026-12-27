@@ -26,6 +26,7 @@ import app.fieldtick.detector.SettingKeys
 import app.fieldtick.export.ExportSpectrum
 import app.fieldtick.export.N42Writer
 import app.fieldtick.export.SpectrumXmlWriter
+import app.fieldtick.importer.handlers.GpxImportHandler
 import app.fieldtick.model.AppSettings
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
@@ -60,10 +61,10 @@ class ImportHubTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         stagingDir = tmp.newFolder("staging")
-        ingestion = SafeIngestion(stagingDir)
+        ingestion = SafeIngestion(stagingDir, ContextImportStrings(context))
         backend = FakeImportBackend(tmp.newFolder("photos"), tmp.newFolder("snapshots"))
         configRegistry = DetectorConfigRegistry()
-        registry = createDefaultImportRegistry(backend, configRegistry)
+        registry = createDefaultImportRegistry(backend, ContextImportStrings(context), configRegistry)
         TestFileProvider.files.clear()
         Robolectric.buildContentProvider(TestFileProvider::class.java).create(AUTHORITY)
     }
@@ -99,7 +100,7 @@ class ImportHubTest {
         val zipFile = writeValidBackupZip()
         val uri = registerFile("definitely_not_a_zip.txt", zipFile, mime = "text/plain")
 
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectUris(context.contentResolver, listOf(IncomingImportUri(uri, "text/plain")))
 
         val item = controller.state.value.items.single()
@@ -118,7 +119,7 @@ class ImportHubTest {
             z.closeEntry()
         }
         val uri = registerFile("backup.zip", evilZip, "application/zip")
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectUris(context.contentResolver, listOf(IncomingImportUri(uri, "application/zip")))
 
         val failed = controller.state.value.items.single().status as ImportItemStatus.Failed
@@ -136,7 +137,7 @@ class ImportHubTest {
             }
         }
         val uri = registerFile("bomb.zip", bomb, "application/zip")
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectUris(context.contentResolver, listOf(IncomingImportUri(uri, "application/zip")))
 
         val failed = controller.state.value.items.single().status as ImportItemStatus.Failed
@@ -150,7 +151,7 @@ class ImportHubTest {
             writeText("""<?xml version="1.0"?><!DOCTYPE x [<!ENTITY lol "lol">]><ResultDataFile>&lol;</ResultDataFile>""")
         }
         val uri = registerFile("spectrum.xml", xml, "application/xml")
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectUris(context.contentResolver, listOf(IncomingImportUri(uri, "application/xml")))
 
         val failed = controller.state.value.items.single().status as ImportItemStatus.Failed
@@ -164,7 +165,7 @@ class ImportHubTest {
             writeText("""{"schema":"fieldtick.app-settings","version":1,"pad":"${"A".repeat((ImportSizeCaps.JSON_CONFIG_BYTES + 1024).toInt())}"}""")
         }
         val uri = registerFile("huge.json", huge, "application/json")
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectUris(context.contentResolver, listOf(IncomingImportUri(uri, "application/json")))
 
         val failed = controller.state.value.items.single().status as ImportItemStatus.Failed
@@ -202,16 +203,19 @@ class ImportHubTest {
         val gpx = File(tmp.root, "custom.gpx").apply {
             writeText("""<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1" xmlns:osmand="https://osmand.net"><metadata><name>Custom places</name></metadata><wpt lat="49.0" lon="14.0"><name>Place</name><extensions><osmand:color>#FF0000</osmand:color></extensions></wpt></gpx>""")
         }
-        val first = ImportSessionController(ingestion, registry)
+        val first = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         first.inspectFiles(listOf(stage(gpx, "custom.gpx", "application/gpx+xml")))
         val preview = first.state.value.items.single().preview as ImportPreview.Gpx
         assertThat(preview.layer.name).isEqualTo("Custom places")
-        assertThat(preview.layer.totalPointCount).isEqualTo(1)
+        assertThat(preview.pointCount).isEqualTo(1)
+        // The preview layer is geometry-free; the counts above are the source of truth for the card.
+        assertThat(preview.layer.waypoints).isEmpty()
+        assertThat(preview.layer.tracks).isEmpty()
         first.importAllReady()
         assertThat(backend.importedMapLayers).hasSize(1)
         assertThat((first.state.value.items.single().status as ImportItemStatus.Done).result.openTarget).isEqualTo(OpenTarget.Map)
 
-        val second = ImportSessionController(ingestion, registry)
+        val second = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         second.inspectFiles(listOf(stage(gpx, "copy.gpx", "application/octet-stream")))
         val duplicate = second.state.value.items.single()
         assertThat((duplicate.preview as ImportPreview.Gpx).duplicateLayerId).isNotNull()
@@ -226,13 +230,13 @@ class ImportHubTest {
         val gpx = File(tmp.root, "long-prolog.gpx").apply {
             writeText("<!--${"x".repeat(ImportSizeCaps.SNIFF_HEAD_BYTES + 128)}--><gpx version=\"1.1\" creator=\"test\" xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"49\" lon=\"14\"/></gpx>")
         }
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectFiles(listOf(stage(gpx, gpx.name, "application/gpx+xml")))
 
         val item = controller.state.value.items.single()
         assertThat(item.status).isEqualTo(ImportItemStatus.Ready)
         assertThat(item.preview).isInstanceOf(ImportPreview.Gpx::class.java)
-        assertThat((item.preview as ImportPreview.Gpx).layer.totalPointCount).isEqualTo(1)
+        assertThat((item.preview as ImportPreview.Gpx).pointCount).isEqualTo(1)
     }
 
     /**
@@ -251,18 +255,21 @@ class ImportHubTest {
             repeat(points) { out.write(row) }
             out.write("</trkseg></trk></gpx>".toByteArray())
         }
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectFiles(listOf(stage(gpx, "big-survey.gpx", "application/gpx+xml")))
 
         val item = controller.state.value.items.single()
         assertThat(item.status).isEqualTo(ImportItemStatus.Ready)
-        assertThat((item.preview as ImportPreview.Gpx).layer.totalPointCount).isEqualTo(points)
+        val preview = item.preview as ImportPreview.Gpx
+        assertThat(preview.pointCount).isEqualTo(points)
+        // Preview state must not retain the point geometry itself.
+        assertThat(preview.layer.tracks).isEmpty()
 
         controller.importAllReady()
         assertThat(controller.state.value.doneCount).isEqualTo(1)
         // The preview (whole parsed layer) is dropped while/after importing, not retained in state.
         assertThat(controller.state.value.items.single().preview).isNull()
-        assertThat(backend.importedMapLayers.single().xml.size).isEqualTo(gpx.length().toInt())
+        assertThat(backend.importedMapBytes.single().size).isEqualTo(gpx.length().toInt())
     }
 
     /** A prolog comment far beyond the sniff header must not defeat root detection or the parse. */
@@ -275,7 +282,7 @@ class ImportHubTest {
             repeat(20 * 1024 * 1024 / chunk.size) { out.write(chunk) }
             out.write("--><gpx version=\"1.1\" creator=\"test\" xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"49\" lon=\"14\"/></gpx>".toByteArray())
         }
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectFiles(listOf(stage(gpx, gpx.name, "application/gpx+xml")))
 
         val item = controller.state.value.items.single()
@@ -283,6 +290,202 @@ class ImportHubTest {
         assertThat(item.preview).isInstanceOf(ImportPreview.Gpx::class.java)
         controller.importAllReady()
         assertThat(controller.state.value.doneCount).isEqualTo(1)
+    }
+
+    /**
+     * Regression for the reported crash shape: a GPX larger than the 200 MiB cap arriving through
+     * a ContentProvider must be rejected cleanly by the size cap — after surviving a multi-MiB
+     * prolog comment during sniffing — without ever being parsed or materialised as a
+     * document-sized allocation.
+     */
+    @Test
+    fun gpx_oversizeProviderFileIsRejectedWithoutParsing() = runTest {
+        val gpx = File(tmp.root, "oversize.gpx")
+        var written = 0L
+        gpx.outputStream().buffered(1 shl 20).use { out ->
+            // A 4 MiB prolog comment first: sniffing must stream past it, not buffer it.
+            val open = "<!--".toByteArray()
+            val close = "-->".toByteArray()
+            val chunk = ByteArray(64 * 1024) { 'x'.code.toByte() }
+            val head = ("<gpx version=\"1.1\" creator=\"test\" " +
+                "xmlns=\"http://www.topografix.com/GPX/1/1\"><trk><name>Big</name><trkseg>").toByteArray()
+            val row = "<trkpt lat=\"50.123456\" lon=\"14.654321\"><ele>250.5</ele><time>2026-06-21T17:31:14Z</time></trkpt>".toByteArray()
+            val tail = "</trkseg></trk></gpx>".toByteArray()
+            val target = ImportSizeCaps.GPX_BYTES + 1024 * 1024 // cap + ~1 MiB
+
+            out.write(open); written += open.size
+            repeat((4 * 1024 * 1024) / chunk.size) { out.write(chunk); written += chunk.size }
+            out.write(close); written += close.size
+            out.write(head); written += head.size
+            while (written + row.size + tail.size <= target) {
+                out.write(row); written += row.size
+            }
+            out.write(tail); written += tail.size
+        }
+        assertThat(gpx.length()).isGreaterThan(ImportSizeCaps.GPX_BYTES)
+
+        val uri = registerFile("oversize.gpx", gpx, "application/gpx+xml")
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
+        controller.inspectUris(context.contentResolver, listOf(IncomingImportUri(uri, "application/gpx+xml")))
+
+        val failed = controller.state.value.items.single().status as ImportItemStatus.Failed
+        assertThat(failed.errorCode).isEqualTo(ImportErrorCode.TOO_LARGE)
+        assertThat(failed.reason).contains("200 MiB")
+    }
+
+    /**
+     * The 200 MiB cap (binary: 200 * 1024 * 1024 = 209,715,200 bytes) is inclusive: a ContentProvider
+     * GPX of exactly that size must be accepted, one byte more rejected with the localised limit
+     * message — both without buffering the document (a 4 MiB comment pads the generated file).
+     */
+    @Test
+    fun gpx_exactlyAtCapIsAcceptedAndOneByteAboveIsRejected_viaContentProvider() = runTest {
+        assertThat(ImportSizeCaps.GPX_BYTES).isEqualTo(209_715_200L)
+
+        val atCap = writeGpxOfSize("at-cap.gpx", ImportSizeCaps.GPX_BYTES)
+        assertThat(atCap.length()).isEqualTo(ImportSizeCaps.GPX_BYTES)
+        val okController = ImportSessionController(ingestion, registry, ContextImportStrings(context))
+        okController.inspectUris(
+            context.contentResolver,
+            listOf(IncomingImportUri(registerFile("at-cap.gpx", atCap, "application/gpx+xml"), "application/gpx+xml")),
+        )
+        val ok = okController.state.value.items.single()
+        assertThat(ok.status).isEqualTo(ImportItemStatus.Ready)
+        assertThat((ok.preview as ImportPreview.Gpx).pointCount).isEqualTo(1)
+        ok.staged?.let { ingestion.cleanup(it) }
+        atCap.delete()
+
+        val over = writeGpxOfSize("over-cap.gpx", ImportSizeCaps.GPX_BYTES + 1)
+        val overController = ImportSessionController(ingestion, registry, ContextImportStrings(context))
+        overController.inspectUris(
+            context.contentResolver,
+            listOf(IncomingImportUri(registerFile("over-cap.gpx", over, "application/gpx+xml"), "application/gpx+xml")),
+        )
+        val failed = overController.state.value.items.single().status as ImportItemStatus.Failed
+        assertThat(failed.errorCode).isEqualTo(ImportErrorCode.TOO_LARGE)
+        assertThat(failed.reason).contains("200 MiB")
+    }
+
+    private fun writeGpxOfSize(name: String, total: Long): File {
+        val head = ("<gpx version=\"1.1\" creator=\"test\" xmlns=\"http://www.topografix.com/GPX/1/1\">" +
+            "<wpt lat=\"49\" lon=\"14\"/><!--").toByteArray()
+        val tail = "--></gpx>".toByteArray()
+        val file = File(tmp.root, name)
+        file.outputStream().buffered(1 shl 20).use { out ->
+            out.write(head)
+            var remaining = total - head.size - tail.size
+            val chunk = ByteArray(1 shl 20) { 'x'.code.toByte() }
+            while (remaining > 0) {
+                val n = minOf(chunk.size.toLong(), remaining).toInt()
+                out.write(chunk, 0, n)
+                remaining -= n
+            }
+            out.write(tail)
+        }
+        return file
+    }
+
+    /**
+     * The preview card must keep only counts/metadata: the point geometry of a large export would
+     * otherwise stay in hub UI state (the GC-thrash/OOM precursor), while the import still stores
+     * the original bytes verbatim.
+     */
+    @Test
+    fun gpx_previewKeepsCountsNotGeometry_andImportStoresOriginalBytes() = runTest {
+        val gpx = File(tmp.root, "mixed.gpx").apply {
+            writeText(
+                "<gpx version=\"1.1\" creator=\"test\" xmlns=\"http://www.topografix.com/GPX/1/1\">" +
+                    "<metadata><name>Mixed</name><desc>Survey</desc></metadata>" +
+                    "<wpt lat=\"49.0\" lon=\"14.0\"/><wpt lat=\"50.0\" lon=\"15.0\"/>" +
+                    "<trk><name>Track</name><trkseg><trkpt lat=\"51.0\" lon=\"16.0\"/><trkpt lat=\"52.0\" lon=\"17.0\"/></trkseg></trk>" +
+                    "</gpx>",
+            )
+        }
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
+        controller.inspectFiles(listOf(stage(gpx, "mixed.gpx", "application/gpx+xml")))
+
+        val preview = controller.state.value.items.single().preview as ImportPreview.Gpx
+        assertThat(preview.pointCount).isEqualTo(4)
+        assertThat(preview.trackCount).isEqualTo(1)
+        assertThat(preview.routeCount).isEqualTo(0)
+        assertThat(preview.areaCount).isEqualTo(0)
+        assertThat(preview.segmentCount).isEqualTo(1)
+        assertThat(preview.errorCount).isEqualTo(0)
+        assertThat(preview.layer.waypoints).isEmpty()
+        assertThat(preview.layer.tracks).isEmpty()
+        assertThat(preview.layer.name).isEqualTo("Mixed")
+
+        controller.importAllReady()
+        assertThat(controller.state.value.doneCount).isEqualTo(1)
+        assertThat(backend.importedMapBytes.single()).isEqualTo(gpx.readBytes())
+    }
+
+    /** Importing without a prior preview (direct handler use) must fall back to parsing. */
+    @Test
+    fun gpx_previewCountsPolygonsAndImportPassesTheAreaChoice() = runTest {
+        val ring = "<trk><name>ring</name><trkseg>" + listOf("50,14", "50,14.001", "50.001,14.001", "50.001,14", "50,14").joinToString("") { val (a, b) = it.split(','); "<trkpt lat=\"$a\" lon=\"$b\"/>" } + "</trkseg></trk>"
+        val adit = "<trk><name>adit</name><trkseg>" + listOf("50,14", "50,14.001", "50.001,14.001", "50.001,14").joinToString("") { val (a, b) = it.split(','); "<trkpt lat=\"$a\" lon=\"$b\"/>" } + "</trkseg></trk>"
+        val gpx = File(tmp.root, "areas.gpx").apply {
+            writeText("<gpx version=\"1.1\" creator=\"t\" xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"50\" lon=\"14\"/>$ring$adit</gpx>")
+        }
+        val session = ImportSessionController(ingestion, registry, ContextImportStrings(context))
+        session.inspectFiles(listOf(stage(gpx, "areas.gpx", "application/gpx+xml")))
+        val item = session.state.value.items.single()
+        val preview = item.preview as ImportPreview.Gpx
+        assertThat(preview.polygonCount).isEqualTo(1)
+        assertThat(preview.lineSegmentCount).isEqualTo(1)
+        assertThat(item.options.importMapAreas).isTrue()
+        session.updateOptions(item.id) { it.copy(importMapAreas = false) }
+        session.importAllReady()
+        assertThat(backend.importedMapAreas).containsExactly(false)
+    }
+
+    @Test
+    fun gpx_importWithoutPreviewFallsBackToParse() = runTest {
+        val gpx = File(tmp.root, "direct.gpx").apply {
+            writeText("<gpx version=\"1.1\" creator=\"test\" xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"49\" lon=\"14\"/></gpx>")
+        }
+        val handler = GpxImportHandler(backend, ContextImportStrings(context))
+        val result = handler.import(stage(gpx, "direct.gpx", "application/gpx+xml"), ImportOptions())
+        assertThat(result).isInstanceOf(ImportResult.Success::class.java)
+        assertThat((result as ImportResult.Success).message).contains("Imported points: 1")
+        assertThat(backend.importedMapBytes.single()).isEqualTo(gpx.readBytes())
+    }
+
+    /** A ContentProvider display name is untrusted: it is shown, but never used as a path. */
+    @Test
+    fun gpx_providerDisplayNameIsSanitizedForStaging() = runTest {
+        val gpx = File(tmp.root, "real.gpx").apply {
+            writeText("<gpx version=\"1.1\" creator=\"test\" xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"49\" lon=\"14\"/></gpx>")
+        }
+        val uri = registerFile("real.gpx", gpx, "application/gpx+xml", displayName = "../../evil.gpx")
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
+        controller.inspectUris(context.contentResolver, listOf(IncomingImportUri(uri, "application/gpx+xml")))
+
+        val item = controller.state.value.items.single()
+        assertThat(item.status).isEqualTo(ImportItemStatus.Ready)
+        val staged = checkNotNull(item.staged)
+        // The staged copy lives inside the staging directory under a name that cannot traverse.
+        assertThat(staged.file.parentFile!!.parentFile).isEqualTo(stagingDir)
+        assertThat(app.fieldtick.data.storage.FileStore.isSafeName(staged.file.name)).isTrue()
+        assertThat(staged.file.name).doesNotContain("/")
+        assertThat(staged.file.readBytes()).isEqualTo(gpx.readBytes())
+    }
+
+    /** A provider stream that never delivers data must fail the item, not spin forever. */
+    @Test
+    fun ingestion_zeroReadingStreamFailsInsteadOfSpinning() {
+        val zeroStream = object : java.io.InputStream() {
+            override fun read(): Int = 0
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int = 0
+        }
+        var thrown: ImportException? = null
+        try {
+            ingestion.copyFromStream(zeroStream, "zero.bin")
+        } catch (e: ImportException) {
+            thrown = e
+        }
+        assertThat(thrown?.code).isEqualTo(ImportErrorCode.READ_FAILED)
     }
 
     /**
@@ -306,7 +509,7 @@ class ImportHubTest {
             }
             out.write(chunk, 0, (target - written).toInt())
         }
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectFiles(listOf(stage(big, "oversize.rctrk", "application/octet-stream")))
 
         val failed = controller.state.value.items.single().status as ImportItemStatus.Failed
@@ -317,7 +520,7 @@ class ImportHubTest {
     @Test
     fun emptyFile_isReportedAsCorruptNotUnsupported() = runTest {
         val empty = File(tmp.root, "empty.bin").apply { writeBytes(ByteArray(0)) }
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectFiles(listOf(stage(empty, "empty.bin", "application/octet-stream")))
 
         val failed = controller.state.value.items.single().status as ImportItemStatus.Failed
@@ -330,7 +533,7 @@ class ImportHubTest {
         val empty = File(tmp.root, "empty.gpx").apply {
             writeText("<gpx version=\"1.1\" creator=\"test\" xmlns=\"http://www.topografix.com/GPX/1/1\"/>")
         }
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectFiles(listOf(stage(empty, empty.name, "application/gpx+xml")))
 
         val item = controller.state.value.items.single()
@@ -357,7 +560,7 @@ class ImportHubTest {
             override suspend fun import(file: StagedImportFile, options: ImportOptions): ImportResult =
                 ImportResult.Failure(kind, "not reached")
         }))
-        val controller = ImportSessionController(ingestion, oomRegistry)
+        val controller = ImportSessionController(ingestion, oomRegistry, ContextImportStrings(context))
         controller.inspectFiles(listOf(stage(gpx, gpx.name, "application/gpx+xml")))
 
         val item = controller.state.value.items.single()
@@ -373,7 +576,7 @@ class ImportHubTest {
             writeText("""<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1"><wpt lat="49" lon="14"/></gpx>""")
         }
         val invalid = File(tmp.root, "invalid.gpx").apply { writeText("<gpx>") }
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectFiles(listOf(stage(valid, "valid.gpx", "application/gpx+xml"), stage(invalid, "invalid.gpx", "application/xml")))
         assertThat(controller.state.value.readyCount).isEqualTo(1)
         assertThat(controller.state.value.failedCount).isEqualTo(1)
@@ -387,7 +590,7 @@ class ImportHubTest {
     @Test
     fun backupZip_stagesWithoutAutoApply() = runTest {
         val zip = writeValidBackupZip()
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectFiles(listOf(stage(zip, "FieldTick-backup.zip", "application/zip")))
         controller.importAllReady()
 
@@ -413,7 +616,7 @@ class ImportHubTest {
             values = linkedMapOf(SettingKeys.DISPLAY_BRIGHTNESS to "5", SettingKeys.SOUND_ON to "true"),
         )
         val file = File(tmp.root, "rc.fieldtick-settings.json").apply { writeText(snap.toJson(includeSerial = true)) }
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectFiles(listOf(stage(file, file.name, "application/json")))
         controller.updateOptions(controller.state.value.items.single().id) {
             it.copy(detectorSettingsAction = DetectorSettingsAction.SAVE_SNAPSHOT)
@@ -426,6 +629,39 @@ class ImportHubTest {
     }
 
     @Test
+    fun bgeigieLog_isSniffedByContent_importsWithChecksumAndGpsHandling() = runTest {
+        fun rec(body: String) = app.fieldtick.export.BgeigieLogReader.withChecksum(body)
+        val text = listOf(
+            "# NEW LOG",
+            "# format=1.2.6nano",
+            rec("BNRDD,9001,2024-05-04T10:00:05Z,334,5,60,A,5005.0000,N,01425.0000,E,250.0,A,6,1.10"),
+            rec("BNRDD,9001,2024-05-04T10:00:10Z,668,6,127,A,5005.0600,N,01425.0600,E,251.0,V,2,9.90"),
+            rec("BNRDD,9001,2024-05-04T10:00:15Z,70,6,1199,A,5005.2400,N,01425.2400,E,253.0,A,7,1.00").dropLast(2) + "00",
+        ).joinToString("\n") + "\n"
+        // Neutral name and MIME: only the content identifies the format.
+        val file = File(tmp.root, "GEIGIE.TXT").apply { writeText(text) }
+
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
+        controller.inspectFiles(listOf(stage(file, "GEIGIE.TXT", "application/octet-stream")))
+        val item = controller.state.value.items.single()
+        assertThat(item.status).isEqualTo(ImportItemStatus.Ready)
+        val preview = item.preview as ImportPreview.Track
+        assertThat(preview.pointCount).isEqualTo(2)
+        assertThat(preview.skippedRows).isEqualTo(1) // bad checksum
+        assertThat(preview.deviceModel).isEqualTo("bGeigie Nano")
+        assertThat(preview.warning).isNotNull()
+
+        controller.importAllReady()
+        assertThat(backend.importedSessions).hasSize(1)
+        assertThat(backend.importedSessions.single().deviceSerial).isEqualTo("9001")
+        val samples = backend.importedSamples.single()
+        assertThat(samples[0].doseRateMicroSvH).isWithin(1e-9).of(1.0)
+        assertThat(samples[0].lat).isWithin(1e-9).of(50.0 + 5.0 / 60.0)
+        assertThat(samples[1].lat).isNull() // GPS flag V
+        assertThat(samples[1].doseRateMicroSvH).isWithin(1e-9).of(2.0)
+    }
+
+    @Test
     fun track_importsAndDeduplicatesByContentHash() = runTest {
         val tsv = """
             Track: Forest Walk	RC-110-001234	 	EC
@@ -435,14 +671,14 @@ class ImportHubTest {
         """.trimIndent() + "\n"
         val file = File(tmp.root, "walk.rctrk").apply { writeText(tsv) }
 
-        val first = ImportSessionController(ingestion, registry)
+        val first = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         first.inspectFiles(listOf(stage(file, "walk.rctrk", "text/tab-separated-values")))
         first.importAllReady()
         assertThat(backend.importedSessions).hasSize(1)
         assertThat(backend.importedSessions.single().deviceSerial).isEqualTo("RC-110-001234")
 
         // Second import of identical content is flagged as duplicate and blocked by default.
-        val second = ImportSessionController(ingestion, registry)
+        val second = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         second.inspectFiles(listOf(stage(file, "walk-copy.rctrk", "application/octet-stream")))
         val item = second.state.value.items.single()
         assertThat((item.preview as ImportPreview.Track).duplicateSessionId).isNotNull()
@@ -462,7 +698,7 @@ class ImportHubTest {
         val rcFile = File(tmp.root, "rc.xml").apply { writeText(SpectrumXmlWriter.toString(fg)) }
         val n42File = File(tmp.root, "sample.n42").apply { writeText(N42Writer.toString(fg)) }
 
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectFiles(listOf(stage(rcFile, "rc.xml", "application/xml"), stage(n42File, "sample.n42", "application/xml")))
         controller.importAllReady()
 
@@ -480,7 +716,7 @@ class ImportHubTest {
         val rcFile = File(tmp.root, "rc-same-serial.xml").apply { writeText(SpectrumXmlWriter.toString(rc)) }
         val scFile = File(tmp.root, "sc-same-serial.n42").apply { writeText(N42Writer.toString(sc)) }
 
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectFiles(listOf(stage(rcFile, rcFile.name, "application/xml"), stage(scFile, scFile.name, "application/xml")))
         controller.importAllReady()
 
@@ -502,7 +738,7 @@ class ImportHubTest {
         FileOutputStream(png).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bmp.recycle()
 
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectFiles(listOf(stage(png, "rock.png", "image/png")))
         val item = controller.state.value.items.single()
         assertThat(item.preview).isInstanceOf(ImportPreview.Image::class.java)
@@ -522,7 +758,7 @@ class ImportHubTest {
             ),
         )
         val file = File(tmp.root, "prefs.fieldtick-app-settings.json").apply { writeText(incoming) }
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectFiles(listOf(stage(file, file.name, "application/json")))
 
         val item = controller.state.value.items.single()
@@ -558,7 +794,7 @@ class ImportHubTest {
             createdAt = 1_735_000_000_000L,
         )
         val file = File(tmp.root, "diy.fieldtick-detector.json").apply { writeText(env.toJson()) }
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectFiles(listOf(stage(file, file.name, "application/json")))
         controller.importAllReady()
 
@@ -578,7 +814,7 @@ class ImportHubTest {
         val u2 = registerFile("bad.xml", badXml, "application/xml")
         val u3 = registerFile("random.bin", unknown, "application/octet-stream")
 
-        val controller = ImportSessionController(ingestion, registry)
+        val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
         controller.inspectUris(
             context.contentResolver,
             listOf(IncomingImportUri(u1), IncomingImportUri(u2), IncomingImportUri(u3)),
@@ -597,9 +833,12 @@ class ImportHubTest {
     private fun stage(file: File, displayName: String, mime: String?): StagedImportFile =
         file.inputStream().use { ingestion.copyFromStream(it, displayName, mime) }
 
-    private fun registerFile(name: String, file: File, mime: String): Uri {
+    private fun registerFile(name: String, file: File, mime: String): Uri =
+        registerFile(name, file, mime, displayName = null)
+
+    private fun registerFile(name: String, file: File, mime: String, displayName: String?): Uri {
         val uri = Uri.parse("content://$AUTHORITY/$name")
-        TestFileProvider.files[name] = TestFileProvider.Entry(file, mime)
+        TestFileProvider.files[name] = TestFileProvider.Entry(file, mime, displayName)
         return uri
     }
 
@@ -625,7 +864,11 @@ class ImportHubTest {
         var autoAppliedOrRestarted = false
         val savedSnapshots = mutableListOf<File>()
         val importedSessions = mutableListOf<Session>()
+        val importedSamples = mutableListOf<List<SamplePoint>>()
         val importedMapLayers = mutableListOf<CustomMapLayerRecord>()
+        val importedMapAreas = mutableListOf<Boolean>()
+        /** Bytes of the staged file handed to [importMapLayer], captured because staging is cleaned up. */
+        val importedMapBytes = mutableListOf<ByteArray>()
         private val hashes = HashMap<String, Long>()
         private val mapHashes = HashMap<String, Long>()
         val savedSpectra = mutableListOf<SpectrumSnapshot>()
@@ -653,15 +896,18 @@ class ImportHubTest {
         ): Long {
             val id = (importedSessions.size + 1).toLong()
             importedSessions += session.copy(id = id)
+            importedSamples += samples
             hashes[contentHash] = id
             return id
         }
 
         override suspend fun findImportedMapLayerByHash(sha256: String): Long? = mapHashes[sha256]
 
-        override suspend fun importMapLayer(layer: CustomMapLayerRecord, allowDuplicate: Boolean): Long {
+        override suspend fun importMapLayer(layer: CustomMapLayerRecord, source: File, allowDuplicate: Boolean, importAreas: Boolean): Long {
+            importedMapAreas += importAreas
             if (!allowDuplicate) mapHashes[layer.contentHash]?.let { return it }
             val id = (importedMapLayers.size + 1).toLong()
+            importedMapBytes += source.readBytes()
             importedMapLayers += layer.copy(id = id)
             mapHashes[layer.contentHash] = id
             return id
@@ -691,7 +937,7 @@ class ImportHubTest {
     }
 
     class TestFileProvider : ContentProvider() {
-        data class Entry(val file: File, val mime: String)
+        data class Entry(val file: File, val mime: String, val displayName: String? = null)
 
         override fun onCreate(): Boolean = true
         override fun getType(uri: Uri): String? = files[uri.lastPathSegment]?.mime
@@ -704,7 +950,7 @@ class ImportHubTest {
             val name = uri.lastPathSegment.orEmpty()
             val entry = files[name]
             val cursor = MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE))
-            if (entry != null) cursor.addRow(arrayOf<Any?>(name, entry.file.length()))
+            if (entry != null) cursor.addRow(arrayOf<Any?>(entry.displayName ?: name, entry.file.length()))
             return cursor
         }
 

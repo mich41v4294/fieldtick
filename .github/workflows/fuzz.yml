@@ -1,0 +1,86 @@
+name: Fuzz
+
+# Coverage-guided fuzzing (Jazzer) of every parser and codec in core/fuzz: file importers, trip/backup/capture zips,
+# group wire formats, detector protocols, pairing/handshake messages, DEM decoders. Never a pull-request check (it
+# is long and randomised, so a finding must not block an unrelated change): it runs weekly on main (nightly once the repo is public) and on demand.
+# The checked-in seed corpus is replayed on every pull request by the ordinary `./gradlew build` (:core:fuzz:test, regression
+# mode, seconds). A finding fails this run and uploads the crashing input: add it to the target's seed directory
+# (core/fuzz/src/test/resources/app/fieldtick/fuzz/<Class>Inputs/<target>/) together with the fix.
+#
+# One matrix job per fuzz test class (the targets of a class run one after another, one JVM each). Every class keeps its
+# own corpus in actions/cache, so each run builds on what the previous runs found instead of starting from the checked-in
+# seeds; the corpus is saved even when a target fails. A class added under core/fuzz/src/test/kotlin must be added to the
+# matrix below (the nightly run of an unlisted class would silently never happen).
+
+on:
+  schedule:
+    # Weekly while the repo is private (Actions minutes quota); switch to nightly ("17 2 * * *") once public.
+    - cron: "17 2 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    name: Fuzz ${{ matrix.class }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        class:
+          - DetectorFuzzTest
+          - ExportFuzzTest
+          - GeoFuzzTest
+          - GroupFuzzTest
+          - MiscFuzzTest
+          - NetworkFuzzTest
+          - ProtocolFuzzTest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-build
+        with:
+          gradle-cache-read-only: true
+
+      # Jazzer keeps its evolving corpus in <workingDir>/.cifuzz-corpus/<test class>/<target>/ (one directory per target).
+      # The key is unique per run so the cache is always refreshed; restore-keys picks the newest corpus of the same class.
+      - name: Restore corpus
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: core/fuzz/build/fuzz-work/.cifuzz-corpus/app.fieldtick.fuzz.${{ matrix.class }}
+          key: fuzz-corpus-${{ matrix.class }}-${{ github.run_id }}
+          restore-keys: |
+            fuzz-corpus-${{ matrix.class }}-
+
+      # One JVM per target (Jazzer runs a single fuzz test per JVM); --continue so one finding does not hide the rest.
+      - name: Fuzz (30 to 60 seconds per target)
+        run: ./gradlew :core:fuzz:fuzzAll${{ matrix.class }} --continue --stacktrace
+
+      - name: Save corpus
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: core/fuzz/build/fuzz-work/.cifuzz-corpus/app.fieldtick.fuzz.${{ matrix.class }}
+          key: fuzz-corpus-${{ matrix.class }}-${{ github.run_id }}
+
+      - name: Upload findings
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-findings-${{ matrix.class }}
+          path: |
+            core/fuzz/build/fuzz-work/crash-*
+            core/fuzz/build/fuzz-work/timeout-*
+            core/fuzz/build/fuzz-work/oom-*
+            core/fuzz/build/reports/tests/
+          retention-days: 30
+          if-no-files-found: ignore

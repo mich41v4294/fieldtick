@@ -37,6 +37,7 @@ import app.fieldtick.detector.UsbMatcher
 import app.fieldtick.detector.framing.FramerOutput
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -102,7 +103,8 @@ class OpenGammaConnection(
     }
 
     private val framer = OpenGammaProtocol.newFramer()
-    private val data = Channel<InboundItem>(Channel.UNLIMITED)
+    // Spectrum lines are up to 16k longs: bounded so an uncollected stream can't exhaust memory (totals are cumulative, so a dropped line loses nothing).
+    private val data = Channel<InboundItem>(128, BufferOverflow.DROP_OLDEST)
     private val textReplies = Channel<String>(Channel.UNLIMITED)
     private val spectrumReplies = Channel<LongArray>(Channel.UNLIMITED)
     private val linkLock = Mutex()

@@ -26,6 +26,7 @@ class AppSettingsJsonTest {
             watch = app.fieldtick.model.WatchConfig(hapticGeiger = true, relayHz = 4, speaker = WatchSpeakerMode.ALARMS),
             map = app.fieldtick.model.MapConfig(style = MapStyle.SATELLITE, heatCellMeters = 8, recordTrack = false),
             sharing = app.fieldtick.model.SharingConfig(privateByDefault = true, sharePrivateFindsViaMqtt = true, blurMeters = 1000, observerName = "Alex"),
+            doseLog = app.fieldtick.model.DoseLogConfig(startDate = "2026-01-15", includeImported = true, backgroundMicroSvH = 0.12, dayLevelMicroSv = 5.0, monthLevelMicroSv = 100.0, yearLevelMicroSv = 1_000.0),
         )
         val json = AppSettingsJson.encode(original, createdAtWallMs = 1_735_000_000_000L, appVersion = "0.1.0")
         assertThat(AppSettingsJson.matches(json)).isTrue()
@@ -50,6 +51,30 @@ class AppSettingsJsonTest {
         )
         val json = AppSettingsJson.encode(original, createdAtWallMs = 1L, appVersion = "test")
         assertThat(AppSettingsJson.decode(json).settings.sharing.sharePrivateFindsViaMqtt).isTrue()
+    }
+
+    @Test
+    fun doseLogLegacyJsonGetsDefaultsAndBadValuesAreIgnored() {
+        val legacy = """{"schema":"fieldtick.app-settings","version":1,"settings":{}}"""
+        assertThat(AppSettingsJson.decode(legacy).settings.doseLog).isEqualTo(app.fieldtick.model.DoseLogConfig())
+        val bad = """{"schema":"fieldtick.app-settings","version":1,"settings":{"doseLog":{"startDate":"yesterday","backgroundMicroSvH":-1,"dayLevelMicroSv":-5,"yearLevelMicroSv":50}}}"""
+        val d = AppSettingsJson.decode(bad).settings.doseLog
+        assertThat(d.startDate).isEmpty()
+        assertThat(d.backgroundMicroSvH).isEqualTo(0.10)
+        assertThat(d.dayLevelMicroSv).isEqualTo(0.0)
+        assertThat(d.yearLevelMicroSv).isEqualTo(50.0)
+    }
+
+    @Test
+    fun backupsFromBeforeStationModeWasRemovedStillImport() {
+        // "includeStation" was a dose-log setting until station mode was cancelled: old backups carry it, and it is
+        // dropped silently (neither applied nor reported as an unknown key), the rest of the section still imports.
+        val old = """{"schema":"fieldtick.app-settings","version":1,"settings":{"doseLog":{"includeStation":true,"includeImported":true,"dayLevelMicroSv":7}}}"""
+        val d = AppSettingsJson.decode(old)
+        assertThat(d.settings.doseLog.includeImported).isTrue()
+        assertThat(d.settings.doseLog.dayLevelMicroSv).isEqualTo(7.0)
+        assertThat(d.ignoredKeys).isEmpty()
+        assertThat(d.includedKeys).doesNotContain("doseLog.includeStation")
     }
 
     @Test

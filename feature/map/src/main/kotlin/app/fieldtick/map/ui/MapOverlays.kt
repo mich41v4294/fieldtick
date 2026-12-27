@@ -7,6 +7,8 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import androidx.core.graphics.createBitmap
+import app.fieldtick.map.FindShape
+import app.fieldtick.map.FindStyle
 import app.fieldtick.map.GeoJsonBuilder
 import app.fieldtick.map.OverlayGeoJson
 import org.maplibre.android.maps.Style
@@ -21,6 +23,71 @@ import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonOptions
 import org.maplibre.android.style.sources.GeoJsonSource
+
+/** Pre-rendered find markers: one image per [FindShape] and ramp colour, white keyline plus a thin dark outline. */
+internal object FindMarkerBitmaps {
+    fun render(shape: FindShape, argb: Int, density: Float): Bitmap {
+        val size = (30 * density).toInt().coerceAtLeast(30)
+        val bmp = createBitmap(size, size)
+        val c = Canvas(bmp)
+        val cx = size / 2f
+        val cy = size / 2f
+        val r = size * 0.36f
+        val path = Path()
+        when (shape) {
+            FindShape.CIRCLE, FindShape.UNMEASURED -> path.addCircle(cx, cy, r, Path.Direction.CW)
+            FindShape.DIAMOND -> {
+                val d = r * 1.2f
+                path.moveTo(cx, cy - d); path.lineTo(cx + d, cy); path.lineTo(cx, cy + d); path.lineTo(cx - d, cy); path.close()
+            }
+            FindShape.SQUARE -> path.addRoundRect(cx - r * 0.92f, cy - r * 0.92f, cx + r * 0.92f, cy + r * 0.92f, r * 0.18f, r * 0.18f, Path.Direction.CW)
+            FindShape.TRIANGLE -> {
+                val d = r * 1.25f
+                path.moveTo(cx, cy - d); path.lineTo(cx + d * 0.98f, cy + d * 0.72f); path.lineTo(cx - d * 0.98f, cy + d * 0.72f); path.close()
+            }
+            FindShape.STAR -> {
+                val outer = r * 1.3f
+                val inner = outer * 0.48f
+                for (i in 0 until 10) {
+                    val rad = if (i % 2 == 0) outer else inner
+                    val a = Math.toRadians(-90.0 + i * 36.0)
+                    val x = (cx + rad * Math.cos(a)).toFloat()
+                    val y = (cy + rad * Math.sin(a)).toFloat()
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                path.close()
+            }
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        if (shape == FindShape.UNMEASURED) {
+            // A hollow grey ring: nothing was measured here, so it must not read as a measured "normal" find.
+            val ring = Paint(Paint.ANTI_ALIAS_FLAG)
+            ring.style = Paint.Style.FILL
+            ring.color = 0xCCFFFFFF.toInt()
+            c.drawPath(path, ring)
+            ring.style = Paint.Style.STROKE
+            ring.strokeWidth = 4f * density
+            ring.color = 0x99000000.toInt()
+            c.drawPath(path, ring)
+            ring.strokeWidth = 2.4f * density
+            ring.color = FindStyle.UNMEASURED_ARGB
+            c.drawPath(path, ring)
+            return bmp
+        }
+        paint.style = Paint.Style.STROKE
+        paint.strokeJoin = Paint.Join.ROUND
+        paint.strokeWidth = 4.2f * density
+        paint.color = 0x99000000.toInt()
+        c.drawPath(path, paint)
+        paint.strokeWidth = 3f * density
+        paint.color = 0xFFFFFFFF.toInt()
+        c.drawPath(path, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = argb
+        c.drawPath(path, paint)
+        return bmp
+    }
+}
 
 /**
  * The overlay sources/layers on top of any base style. Created once per style load; afterwards
@@ -54,6 +121,9 @@ internal class MapOverlays {
         sources.clear()
         if (!style.isFullyLoaded) return
         style.addImage(HEADING_IMAGE, headingBitmap(density))
+        for (shape in FindShape.entries) for (bucket in 0 until FindStyle.BUCKETS) {
+            style.addImage(FindStyle.imageName(shape, bucket), FindMarkerBitmaps.render(shape, FindStyle.bucketArgb(bucket), density))
+        }
         for (s in Src.entries) {
             // Small tolerance keeps the 30 k-point track cheap at low zoom; heat cells need none.
             val opts = GeoJsonOptions().withTolerance(if (s == Src.HEAT) 0f else 0.375f).withBuffer(32)
@@ -170,12 +240,15 @@ internal class MapOverlays {
                 PropertyFactory.circleStrokeWidth(2f),
             ).also { it.setFilter(selected) },
         )
+        // Markers differ in shape (band) as well as colour (dose on the heat-map ramp): see FindStyle.
         st.addLayer(
-            CircleLayer(L_FINDS, Src.FINDS.id).withProperties(
-                PropertyFactory.circleRadius(Expression.switchCase(selected, literal(12f), literal(9f))),
-                PropertyFactory.circleColor(color),
-                PropertyFactory.circleStrokeColor("#ffffff"),
-                PropertyFactory.circleStrokeWidth(3f),
+            SymbolLayer(L_FINDS, Src.FINDS.id).withProperties(
+                PropertyFactory.iconImage(
+                    Expression.concat(literal("ft-find-"), get(OverlayGeoJson.P_SHAPE), literal("-"), Expression.toString(get(OverlayGeoJson.P_BUCKET))),
+                ),
+                PropertyFactory.iconSize(Expression.switchCase(selected, literal(1.35f), literal(1f))),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true),
             ),
         )
         st.addLayer(
@@ -212,6 +285,9 @@ internal class MapOverlays {
 
         /** Layers that respond to taps. */
         val TAPPABLE = arrayOf(L_FINDS, L_FIND_HALO, L_DETECTOR)
+
+        /** Track layers queried (instead of tapped directly) when the track is a tap target. */
+        val TRACK_LAYERS = arrayOf(L_FROZEN_CASING, L_FROZEN, L_TAIL_CASING, L_TAIL, L_TAIL_DOT)
 
         private const val HEADING_IMAGE = "ft-heading-cone"
         private const val POSITION_COLOR = "#1a73e8"

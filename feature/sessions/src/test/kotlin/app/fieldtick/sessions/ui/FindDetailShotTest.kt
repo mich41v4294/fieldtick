@@ -45,7 +45,8 @@ class FindDetailShotTest {
 
     @Config(qualifiers = "sk-rSK-w360dp-h1900dp-xhdpi")
     @Test fun detail_sk() = rule.snap("find_detail_sk") {
-        FindDetailScreen(state, actions, mapSlot = { FakeMap(it) })
+        // Production text comes from rec_hint_* resources (app module); the fixture mimics the Slovak result.
+        FindDetailScreen(state.copy(spectrum = SpectrumHint(7, "Uránový rad · stredná istota", 300.0)), actions, mapSlot = { FakeMap(it) })
     }
 
     /** Wide enough to show the add-photo tile next to one photo: labels must not be cut ("Take…"). */

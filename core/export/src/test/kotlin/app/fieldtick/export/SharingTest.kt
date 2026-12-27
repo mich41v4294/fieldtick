@@ -191,7 +191,7 @@ class FindCardTest {
             labels = FindCard.Labels(ratioPattern = "×%s pozadí"))
         assertThat(c.title).isEqualTo("Rovnost dump")
         assertThat(c.value).isEqualTo("2,35")
-        assertThat(c.unit).isEqualTo("µSv/h")
+        assertThat(c.unit).isEqualTo("\u03BCSv/h")
         assertThat(c.ratio).isEqualTo("×12 pozadí")
         assertThat(c.secondary).isEqualTo("182 cps")
         assertThat(c.device).isEqualTo("RadiaCode-110") // model only by default
@@ -250,7 +250,7 @@ class FindCardTest {
     @Test
     fun heroCps_withoutCps_fallsBackToDose() {
         val c = FindCard.build(find.copy(cps = null, name = ""), hero = HeroValue.CPS, locale = Locale.US, zone = prague)
-        assertThat(c.unit).isEqualTo("µSv/h")
+        assertThat(c.unit).isEqualTo("\u03BCSv/h")
         assertThat(c.title).isEqualTo("Find")
         assertThat(c.secondary).isNull()
     }

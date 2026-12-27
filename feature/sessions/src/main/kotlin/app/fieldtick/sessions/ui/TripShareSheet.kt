@@ -1,0 +1,194 @@
+package app.fieldtick.sessions.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import app.fieldtick.sessions.R
+import app.fieldtick.sessions.model.ExportTarget
+import app.fieldtick.sessions.model.GroupShareLines
+import app.fieldtick.sessions.model.TripShareOptions
+
+/**
+ * "Share trip…": one `.fieldtick` file with the selected walks, their finds and optionally photos and spectra,
+ * for friends who use FieldTick. Positions are exact by default (friends need the real spots); "About 100 m"
+ * is for wider sharing. Nothing is uploaded: the file goes wherever the user sends it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TripShareSheet(
+    sessionCount: Int,
+    defaultTitle: String,
+    initialAuthor: String,
+    onConfirm: (TripShareOptions) -> Unit,
+    onDismiss: () -> Unit,
+    /** People in the group outing these walks belong to (0 = none: the "group's tracks" option is hidden). */
+    groupPeople: Int = 0,
+    /** Who of the group goes into a file with rounded positions (a public destination), when known (one outing). */
+    groupPublicLines: GroupShareLines? = null,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        TripShareContent(sessionCount, defaultTitle, initialAuthor, onConfirm, Modifier.navigationBarsPadding().imePadding(), groupPeople, groupPublicLines)
+    }
+}
+
+@Composable
+fun TripShareContent(
+    sessionCount: Int,
+    defaultTitle: String,
+    initialAuthor: String,
+    onConfirm: (TripShareOptions) -> Unit,
+    modifier: Modifier = Modifier,
+    groupPeople: Int = 0,
+    groupPublicLines: GroupShareLines? = null,
+) {
+    var title by rememberSaveable { mutableStateOf(defaultTitle) }
+    var group by rememberSaveable { mutableStateOf(true) }
+    var author by rememberSaveable { mutableStateOf(initialAuthor) }
+    var photos by rememberSaveable { mutableStateOf(false) }
+    var spectra by rememberSaveable { mutableStateOf(true) }
+    var voice by rememberSaveable { mutableStateOf(false) }
+    var privateFinds by rememberSaveable { mutableStateOf(false) }
+    var rounded by rememberSaveable { mutableStateOf(false) }
+    // Saved areas: on for friends (exact positions), off once positions are rounded for wider sharing, until the user decides.
+    var areas by rememberSaveable { mutableStateOf(true) }
+    var areasChosen by rememberSaveable { mutableStateOf(false) }
+    fun setRounded(value: Boolean) {
+        rounded = value
+        if (!areasChosen) areas = !value
+    }
+    fun options(target: ExportTarget) = TripShareOptions(
+        title = title.trim().ifEmpty { defaultTitle },
+        author = author.trim(),
+        includePhotos = photos,
+        includeSpectra = spectra,
+        includeVoiceNotes = voice && !rounded,
+        roundMeters = if (rounded) TripShareOptions.ROUNDED_METERS else 0,
+        includeGroup = group && groupPeople > 0,
+        includeAreas = areas,
+        includePrivateFinds = privateFinds,
+        target = target,
+    )
+    Column(modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+    // Save / Share stay pinned below the scrolling options.
+    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.st_trip_title), style = MaterialTheme.typography.headlineSmall)
+        Text(
+            pluralStringResource(R.plurals.st_trip_intro, sessionCount, sessionCount),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedTextField(
+            title, { title = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.st_trip_name)) },
+        )
+        OutlinedTextField(
+            author, { author = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.st_trip_author)) },
+            supportingText = { Text(stringResource(R.string.st_trip_author_hint)) },
+        )
+        if (groupPeople > 0) {
+            // Rounded positions are for wider sharing: friends' data follows their consent there (GroupShare.tripForDestination).
+            SwitchRow(stringResource(R.string.st_trip_group), stringResource(if (rounded) R.string.st_trip_group_rounded_hint else R.string.st_trip_group_hint), group) { group = it }
+            if (rounded && group) groupPublicLines?.let { GroupShareLinesText(it, Modifier.fillMaxWidth()) }
+        }
+        SwitchRow(
+            stringResource(R.string.st_trip_private_finds),
+            stringResource(if (rounded) R.string.st_trip_private_finds_rounded_hint else R.string.st_trip_private_finds_hint),
+            privateFinds,
+        ) { privateFinds = it }
+        SwitchRow(stringResource(R.string.st_trip_photos), stringResource(R.string.st_trip_photos_hint), photos) { photos = it }
+        SwitchRow(stringResource(R.string.st_trip_spectra), null, spectra) { spectra = it }
+        SwitchRow(stringResource(R.string.st_trip_areas), stringResource(R.string.st_trip_areas_hint), areas) { areas = it; areasChosen = true }
+        SwitchRow(
+            stringResource(R.string.st_trip_voice),
+            stringResource(if (rounded) R.string.st_trip_voice_rounded_hint else R.string.st_trip_voice_hint),
+            voice && !rounded,
+            enabled = !rounded,
+        ) { voice = it }
+        Text(stringResource(R.string.st_trip_positions), style = MaterialTheme.typography.titleSmall)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            SegmentedButton(
+                selected = !rounded, onClick = { setRounded(false) },
+                shape = SegmentedButtonDefaults.itemShape(0, 2),
+                label = { Text(stringResource(R.string.st_trip_pos_exact), maxLines = 1) },
+            )
+            SegmentedButton(
+                selected = rounded, onClick = { setRounded(true) },
+                shape = SegmentedButtonDefaults.itemShape(1, 2),
+                label = { Text(stringResource(R.string.st_trip_pos_rounded), maxLines = 1) },
+            )
+        }
+        Text(
+            stringResource(if (rounded) R.string.st_trip_pos_rounded_hint else R.string.st_trip_pos_exact_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            stringResource(R.string.st_trip_privacy_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            OutlinedButton(onClick = { onConfirm(options(ExportTarget.SAVE)) }, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Rounded.Download, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
+                Text(stringResource(R.string.st_export_save), maxLines = 1)
+            }
+            Button(onClick = { onConfirm(options(ExportTarget.SHARE)) }, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Rounded.IosShare, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
+                Text(stringResource(R.string.st_export_share), maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, hint: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.size(12.dp))
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
+}

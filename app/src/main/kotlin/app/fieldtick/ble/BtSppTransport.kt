@@ -245,7 +245,9 @@ class BtSppTransport(
                     return
                 }
                 if (count > 0) {
-                    inbound(InboundPacket(Channel.Stream, buf.copyOf(count)))
+                    // A throwing inbound handler must not silently kill the reader (link would look alive but mute).
+                    runCatching { inbound(InboundPacket(Channel.Stream, buf.copyOf(count))) }
+                        .onFailure { log("SPP inbound handler failed: ${it.message}") }
                 }
             }
         } catch (e: CancellationException) {

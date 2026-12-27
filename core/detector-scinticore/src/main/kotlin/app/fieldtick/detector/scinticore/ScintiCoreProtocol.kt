@@ -15,16 +15,17 @@ import app.fieldtick.detector.framing.Checksums
  * - bulk histogram (`$RHB` only), 518 bytes: `"$RHB" | 128 × u32 LE | chk | '\n'`
  *
  * Checksum: 8-bit additive sum of the bytes before the checksum byte (bytes 0..13 for standard
- * frames, 0..515 for `$RHB`). **Caveat (firmware v0.1, `tx_checksum()`):** the DPU's TX checksum
- * accumulator is left uninitialized and is summed with `size = 16`, i.e. over two stale bytes, so
- * the checksum of *standard* frames on the wire is not reliable, and the RX side never validates
- * checksums. Hosts must therefore validate the 4-byte `$CMD` header and the `'\n'` terminator and
- * treat a standard-frame checksum mismatch as a warning, not as corruption (see [ScintiCoreFrameFramer]
- * and the connection's `checksumMismatches` counter). The `$RHB` checksum *is* computed correctly
- * (sum of bytes 0..515), so histogram blocks may be validated strictly.
+ * frames, 0..515 for `$RHB`). **Caveat (firmware, verified in `serial_comm.c`):** `tx_checksum()`
+ * leaves its accumulator uninitialised (every frame) *and*, for standard frames, is called with the
+ * full frame size, so it also sums the checksum and terminator slots (stale bytes of the previous
+ * reply). Checksum bytes on the wire are therefore unreliable, and the RX side never validates checksums.
+ * Hosts must validate the 4-byte `$CMD` header and the `'\n'` terminator and treat a checksum
+ * mismatch as a warning, not as corruption (see [ScintiCoreFrameFramer] and the connection's
+ * `checksumMismatches` counter). Rejecting every `$RHB` block with a bad checksum would make serial
+ * spectrum reads time out on real firmware even when the payload and framing are intact.
  *
- * Request frames always carry a correct checksum (the DPU ignores it, but other implementations of
- * the protocol, e.g. the WIM firmware, do compute one).
+ * Request frames carry the spec's additive checksum (the DPU ignores it; the WIM firmware's own
+ * request checksums are computed the same flawed way, so no peer can rely on it).
  */
 object ScintiCoreProtocol {
     const val SYNC: Byte = '$'.code.toByte()
@@ -74,7 +75,7 @@ object ScintiCoreProtocol {
     const val CMD_SBR = "SBR" // switch UART baud rate (B4 preset index 0..4)
     const val CMD_ERR = "ERR" // unsupported command (B4 = 0xFF)
 
-    /** `$RDT` encoding: raw = 0x7FFFFFFF + floor(T °C × 1000). */
+    /** `$RDT` encoding: raw = 0x7FFFFFFF + (int)(T °C × 1000) (C cast: truncates toward zero). */
     const val TEMP_RAW_OFFSET = 2147483647L
 
     val ALL_COMMANDS = setOf(
@@ -142,7 +143,7 @@ object ScintiCoreProtocol {
 
     data class CountsPerSecond(val counts: Int, override val command: String = CMD_RCS) : Response
 
-    /** `$RDT`: raw = 0x7FFFFFFF + floor(T × 1000); [celsius] decodes it. */
+    /** `$RDT`: raw = 0x7FFFFFFF + (int)(T × 1000) (truncated toward zero); [celsius] decodes it. */
     data class Temperature(val raw: Long, override val command: String = CMD_RDT) : Response {
         val celsius: Double get() = (raw - TEMP_RAW_OFFSET) / 1000.0
     }
@@ -209,6 +210,13 @@ object ScintiCoreProtocol {
         override val command: String get() = CMD_ERR
     }
 
+    /**
+     * A well-framed reply whose payload this driver refuses (e.g. a NaN or absurd dose value). The
+     * firmware has no such signal of its own — it always answers with the matching header — so this is
+     * the driver's typed result; waiting requests fail fast on it instead of sitting out their timeout.
+     */
+    data class InvalidPayload(override val command: String) : Response
+
     /** A well-formed frame with an unknown header; kept for diagnostics. */
     data class Unknown(val payload: ByteArray, override val command: String) : Response {
         override fun equals(other: Any?): Boolean = other is Unknown && other.command == command && payload.contentEquals(other.payload)
@@ -239,7 +247,8 @@ object ScintiCoreProtocol {
      * Parses one validated frame (header + terminator already checked by [headerOf]) into a typed
      * response, or null when the payload is inconsistent (wrong size for the command, NaN/negative
      * dose, out-of-range temperature, …). Checksums are *not* checked here — see the caveat above;
-     * callers use [checksumValid] for diagnostics and strict `$RHB` validation.
+     * callers use [checksumValid] for diagnostics, while framing and payload validation determine
+     * whether a frame is accepted.
      */
     fun parseResponse(frame: ByteArray): Response? {
         val cmd = headerOf(frame) ?: return null
@@ -251,7 +260,8 @@ object ScintiCoreProtocol {
             CMD_RDT -> {
                 if (frame.size != FRAME_SIZE) return null
                 val t = Temperature(u32(frame, 4))
-                t.celsius.takeIf { it.isFinite() && it in -60.0..120.0 }?.let { t }
+                // TMP102 measures up to 125 °C; anything beyond that window is corruption.
+                t.celsius.takeIf { it.isFinite() && it in -60.0..125.0 }?.let { t }
             }
             CMD_RBV -> {
                 if (frame.size != FRAME_SIZE) return null
@@ -289,10 +299,30 @@ object ScintiCoreProtocol {
     private inline fun doseResponse(frame: ByteArray, make: (Double) -> Response): Response? {
         if (frame.size != FRAME_SIZE) return null
         val v = f32(frame, 4)
-        // The DPU can emit NaN at 0 cps (known issue); hosts must not propagate it.
+        // Dose is energy-rate x an EEPROM coefficient (detector.c): NaN/inf can only come from a blank or
+        // corrupt coefficient (the upstream "NaN at 0 cps" erratum concerns an unused average, not $RDS).
+        // Either way a non-finite or absurd value must not be propagated.
         if (!v.isFinite() || v < 0.0 || v > 1.0e6) return null
         return make(v)
     }
+
+    // ---- $SEM / $REM float quantisation ------------------------------------------------------------------
+
+    /**
+     * What `$REM` returns after `$SEM` was sent [sentMilli]: the DPU stores `sentMilli / 1000.f` as a
+     * float and answers `(uint32_t)(mult * 1000.f)`, which truncates — 184 of the first 20 000 values
+     * (e.g. 251 -> 250) come back one LSB low (firmware `serial_comm.c` SEM/REM, `detector.c`
+     * `set_energy_multiplier`). Float32 arithmetic here matches the RP2040's.
+     */
+    fun multiplierReadback(sentMilli: Long): Long = ((sentMilli.toFloat() / 1000f) * 1000f).toLong()
+
+    /** The `$SEM` value that makes the DPU read back exactly [targetMilli] (the target itself unless the DPU would truncate it). */
+    fun multiplierMilliToSend(targetMilli: Long): Long =
+        (targetMilli..targetMilli + 2).firstOrNull { multiplierReadback(it) == targetMilli } ?: targetMilli
+
+    /** keV/channel -> the milli value to put in `$SEM`, rounded (not truncated) and truncation-compensated. */
+    fun multiplierMilliForKeVPerChannel(kevPerChannel: Double): Long =
+        multiplierMilliToSend(Math.round(kevPerChannel * 1000))
 
     // ---- request payload builders ------------------------------------------------------------------------
 

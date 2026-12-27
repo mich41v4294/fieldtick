@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Map tab: Base map and Prospecting layers sheet, quick chips, legend (docs/design/MAP_LAYERS_UX.md). -->
+<resources>
+    <string name="ft_map_base_title">Podkladová mapa</string>
+    <string name="ft_map_prospecting_title">Prospekčné vrstvy</string>
+    <string name="ft_map_page_base">Podklad</string>
+    <string name="ft_map_page_prospecting">Prospekcia</string>
+    <string name="ft_map_pages_label">Stránka vrstiev</string>
+    <string name="ft_map_base_button_desc">Podkladová mapa, vybrané: %1$s</string>
+    <string name="ft_map_base_button_error">%1$s. Niektorá vrstva sa nenačítava.</string>
+    <string name="ft_map_prospecting_button_on">Prospekčné vrstvy, zapnuté: %1$d</string>
+    <string name="ft_map_section_map_type">Typ mapy</string>
+    <string name="ft_map_tile_topo">Topografická</string>
+    <string name="ft_map_tile_standard">Štandardná</string>
+    <string name="ft_map_tile_satellite">Satelitná</string>
+    <string name="ft_map_tile_tourist">Turistická</string>
+    <string name="ft_map_tile_selected">Vybrané</string>
+    <string name="ft_map_tile_satellite_hint">Národná ortofotomapa, kde je k dispozícii, inde Sentinel-2</string>
+    <string name="ft_map_section_terrain">Terén</string>
+    <string name="ft_map_lidar_row">Terén z LiDARu</string>
+    <string name="ft_map_lidar_info">O zdrojoch LiDARu</string>
+    <string name="ft_map_lidar_provider">Používa sa %1$s</string>
+    <string name="ft_map_lidar_available">Tu je k dispozícii: %1$s</string>
+    <string name="ft_map_lidar_opacity">Nepriehľadnosť LiDARu: %1$d&#160;%%</string>
+    <string name="ft_map_lidar_opacity_label">Nepriehľadnosť LiDARu</string>
+    <string name="ft_map_opacity_less">Znížiť nepriehľadnosť</string>
+    <string name="ft_map_opacity_more">Zvýšiť nepriehľadnosť</string>
+    <string name="ft_map_report_always">Mapa sa nenačítava? Nahláste to</string>
+    <string name="ft_map_section_mydata">Moje dáta</string>
+    <string name="ft_map_section_sweep">Plochy na prehľadanie</string>
+    <string name="ft_map_section_imported">Importované</string>
+    <string name="ft_map_section_community">Komunita</string>
+    <string name="ft_map_section_summary">Zapnuté %1$d z %2$d</string>
+    <string name="ft_map_section_expanded">Rozbalené</string>
+    <string name="ft_map_section_collapsed">Zbalené</string>
+    <string name="ft_map_adjust">Upraviť</string>
+    <string name="ft_map_adjust_for">Upraviť: %1$s</string>
+    <string name="ft_map_pin">Pripnúť na mapu: %1$s</string>
+    <string name="ft_map_unpin">Odopnúť z mapy: %1$s</string>
+    <string name="ft_map_pin_replaced">Nahradené: %1$s</string>
+    <string name="ft_map_quick_chips">Zobraziť rýchle prepínače</string>
+    <string name="ft_map_quick_chips_hint">Pomocou špendlíka pripnite až štyri vrstvy</string>
+    <string name="ft_map_quick_more">Ďalšie vrstvy</string>
+    <string name="ft_map_quick_row">Rýchle prepínače vrstiev</string>
+    <string name="ft_map_chip_finds">Nálezy</string>
+    <string name="ft_map_chip_track">Trasa</string>
+    <string name="ft_map_chip_history">História merania</string>
+    <string name="ft_map_chip_coverage">Pokrytie</string>
+    <string name="ft_map_legend">Legenda</string>
+    <string name="ft_map_legend_collapse">Zbaliť legendu</string>
+    <string name="ft_map_legend_coverage">Prejdená oblasť, dosah %1$s</string>
+    <string name="ft_map_legend_details">Podrobnosti</string>
+</resources>

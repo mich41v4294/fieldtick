@@ -2,6 +2,8 @@
   "displayName": "Open Gamma Detector",
   "transports": ["USB serial (USB CDC)"],
   "status": "experimental",
+  "models": ["Open Gamma Detector"],
+  "modelsSource": "docs/drivers/USB_TRANSPORTS.md",
   "capabilities": [
     "Live count rate and interval counts",
     "Gamma spectra and spectrum reset",

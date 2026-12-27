@@ -1,7 +1,11 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtSnackbarHost
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import app.fieldtick.signal.spectrum.HintConfidence
+import app.fieldtick.signal.spectrum.MainChain
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -32,11 +36,10 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Insights
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Share
@@ -57,10 +60,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -80,7 +84,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -96,23 +100,29 @@ import app.fieldtick.sessions.model.ExportTarget
 import app.fieldtick.sessions.model.FindDetailUiState
 import app.fieldtick.sessions.model.FindExportFormat
 import app.fieldtick.sessions.model.FindItem
+import app.fieldtick.sessions.model.LabelRequest
 import app.fieldtick.sessions.model.PhotoRef
 import app.fieldtick.sessions.model.RockUi
 import app.fieldtick.sessions.photo.PhotoImage
 import app.fieldtick.sessions.ui.common.LevelBadge
 import app.fieldtick.sessions.ui.common.LevelShape
+import app.fieldtick.sessions.ui.common.OriginBadge
 import app.fieldtick.sessions.ui.common.SectionTitle
 import app.fieldtick.sessions.ui.common.Stat
 import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.levelContentColor
 import app.fieldtick.sessions.ui.common.readableColor
 import app.fieldtick.sessions.ui.common.tabular
+import app.fieldtick.sessions.ui.common.visibilityLabel
+import app.fieldtick.data.db.FindVisibility
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import kotlinx.coroutines.launch
 
 /** Callbacks of [FindDetailScreen]; all default to no-ops. */
 @Stable
-interface FindDetailActions {
+interface FindDetailActions : VoiceNoteActions {
+    /** Isotope analysis of a stored spectrum (by id) for the label's "radiation chain" line; null = not available. */
+    suspend fun spectrumChain(spectrumId: Long): app.fieldtick.signal.spectrum.MainChain? = null
     fun onBack() {}
 
     /** Launch `ActivityResultContracts.TakePicture` into `FileStore.newPhotoFile()`, then `FindRepository.addPhoto`. */
@@ -123,6 +133,9 @@ interface FindDetailActions {
     fun onRemovePhoto(photo: PhotoRef) {}
     fun onRename(name: String, note: String) {}
     fun onSetPrivate(isPrivate: Boolean) {}
+
+    /** Private / Group / Public. A change from Group to Private withdraws the find from the group. */
+    fun onSetVisibility(visibility: FindVisibility) {}
     fun onBlurChange(meters: Int) {}
 
     /** Render with `FindCardSharing.render`, write a PNG and share it; then `FindRepository.markShared`. */
@@ -136,6 +149,12 @@ interface FindDetailActions {
      */
     fun onExport(format: FindExportFormat, target: ExportTarget, blurMeters: Int, exactConfirmed: Boolean = false) {}
     fun onNavigate() {}
+
+    /** "Share location": the app opens its sheet (Google Maps, Mapy.cz, any map app, copy, text); it asks exact or approximate for a find. */
+    fun onShareLocation() {}
+
+    /** Render, print or share the QR label made in the label sheet. */
+    fun onMakeLabels(request: LabelRequest) {}
     fun onOpenSpectrum(spectrumId: Long) {}
     fun onOpenSession(sessionId: Long) {}
 
@@ -164,6 +183,7 @@ fun FindDetailScreen(
     var deleting by rememberSaveable { mutableStateOf(false) }
     var showCard by rememberSaveable { mutableStateOf(false) }
     var showZhava by rememberSaveable { mutableStateOf(false) }
+    var showLabel by rememberSaveable { mutableStateOf(false) }
     var askPublished by rememberSaveable { mutableStateOf(false) }
     val guard = rememberExactLocationGuard()
     var removing by remember { mutableStateOf<PhotoRef?>(null) }
@@ -176,7 +196,7 @@ fun FindDetailScreen(
 
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { FtSnackbarHost(snackbar) },
         topBar = {
             AdaptiveTopAppBar(
                 title = { Text(f?.let { findTitle(it) } ?: stringResource(R.string.st_find_title), maxLines = 2, overflow = TextOverflow.Ellipsis) },
@@ -235,7 +255,9 @@ fun FindDetailScreen(
                         RockBlock(f.rock, state.otherRocks.size, state.display.doseUnit, actions::onStartRockMeasurement)
                     }
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(pad)) {
+                        state.voice?.let { VoiceNotesBlock(it, actions) }
                         ShareBlock(f, onCard = { showCard = true }, onCopy = onCopy, onZhava = { showZhava = true })
+                        LabelBlock(f) { showLabel = true }
                         SpectrumBlock(state, actions)
                         LocationBlock(f, mapSlot, actions)
                         PrivacyBlock(f, state.blurMeters, actions)
@@ -246,7 +268,9 @@ fun FindDetailScreen(
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pad)) {
                     Gallery(f, actions, onRemove = { removing = it }, height = 260)
                     ValuesBlock(f, state, actions)
+                    state.voice?.let { VoiceNotesBlock(it, actions) }
                     ShareBlock(f, onCard = { showCard = true }, onCopy = onCopy, onZhava = { showZhava = true })
+                    LabelBlock(f) { showLabel = true }
                     RockBlock(f.rock, state.otherRocks.size, state.display.doseUnit, actions::onStartRockMeasurement)
                     SpectrumBlock(state, actions)
                     LocationBlock(f, mapSlot, actions)
@@ -258,7 +282,17 @@ fun FindDetailScreen(
     }
 
     if (f != null) {
-        if (showCard) ShareCardSheet(f, state.display, state.blurMeters, state.placeName, actions::onShareCard) { showCard = false }
+        if (showLabel) {
+            LabelSheet(
+                finds = listOf(f),
+                display = state.display,
+                onRequest = { showLabel = false; actions.onMakeLabels(it) },
+                onDismiss = { showLabel = false },
+                chainFor = actions::spectrumChain,
+            )
+        }
+        val blocked = state.groupShare?.takeIf { !it.publicAllowed }?.let { stringResource(R.string.st_grp_find_blocked, it.memberName) }
+        if (showCard) ShareCardSheet(f, state.display, state.blurMeters, state.placeName, actions::onShareCard, { showCard = false }, blockedMessage = blocked)
         if (showZhava) {
             val labels = zhavaLabels()
             ZhavaMistaSheet(
@@ -273,6 +307,7 @@ fun FindDetailScreen(
                     showZhava = false
                 },
                 onDismiss = { showZhava = false },
+                blockedMessage = blocked,
             )
         }
         if (askPublished) {
@@ -329,7 +364,7 @@ private fun Gallery(f: FindItem, actions: FindDetailActions, onRemove: (PhotoRef
             Box {
                 PhotoImage(
                     p, stringResource(R.string.st_photo_cd, i + 1, total),
-                    Modifier.height(height.dp).width((height * if (total == 1) 1.25f else 1.0f).dp).clip(MaterialTheme.shapes.extraLarge),
+                    (if (total == 1) Modifier.fillParentMaxWidth(0.64f) else Modifier.width(height.dp)).height(height.dp).clip(MaterialTheme.shapes.extraLarge),
                     maxSidePx = 1080,
                 )
                 FilledTonalIconButton(
@@ -420,13 +455,14 @@ private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDeta
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(verticalAlignment = Alignment.Bottom) {
+                        val headline = SessionFormat.doseRateMeasure(f.headlineDoseRate, locale, unit)
                         Text(
-                            if (f.hasReading) SessionFormat.doseRate(f.headlineDoseRate, locale, unit) else "—",
+                            if (f.hasReading) headline.value else "—",
                             style = MaterialTheme.typography.displaySmall.tabular().copy(fontWeight = FontWeight.Bold),
                             color = levelContentColor(f.level),
                         )
                         Spacer(Modifier.size(6.dp))
-                        Text(unit.label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+                        Text(if (f.hasReading) headline.unit else unit.label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
                     }
                     if (f.hasReading) {
                         LevelBadge(f.level)
@@ -442,13 +478,14 @@ private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDeta
                 val who = whoLine(f)
                 if (who.isNotBlank()) Stat(stringResource(R.string.st_device), who)
             }
+            f.originLabel?.let { OriginBadge(it, Modifier.padding(top = 10.dp)) }
             f.sessionId?.let { sessionId ->
                 // Keep the link available for imported/legacy rows whose session was deleted or whose
                 // name is blank. The id is a stable fallback; the route still owns navigation.
                 val sessionLabel = f.sessionName?.takeIf { it.isNotBlank() } ?: "#$sessionId"
                 TextButton(onClick = { actions.onOpenSession(sessionId) }, contentPadding = PaddingValues(horizontal = 0.dp)) {
                     Text(
-                        stringResource(R.string.st_session_link) + ": " + sessionLabel,
+                        stringResource(R.string.st_session_link, sessionLabel),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -458,6 +495,7 @@ private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDeta
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ShareBlock(f: FindItem, onCard: () -> Unit, onCopy: () -> Unit, onZhava: () -> Unit) {
     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -465,14 +503,63 @@ private fun ShareBlock(f: FindItem, onCard: () -> Unit, onCopy: () -> Unit, onZh
             Icon(Icons.Rounded.Share, null, Modifier.size(20.dp)); Spacer(Modifier.size(10.dp))
             Text(stringResource(R.string.st_share_card), style = MaterialTheme.typography.titleSmall)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onCopy, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+        // Large fonts: stack the two buttons so "Kopírovat" never breaks mid-word.
+        val stacked = LocalDensity.current.fontScale > 1.15f
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (stacked) 1 else 2) {
+            OutlinedButton(onClick = onCopy, modifier = (if (stacked) Modifier.fillMaxWidth() else Modifier.weight(1f)).heightIn(min = 48.dp)) {
                 Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
                 Text(stringResource(R.string.st_copy_summary), maxLines = 2, textAlign = TextAlign.Center)
             }
-            OutlinedButton(onClick = onZhava, enabled = f.hasLocation, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+            OutlinedButton(onClick = onZhava, enabled = f.hasLocation, modifier = (if (stacked) Modifier.fillMaxWidth() else Modifier.weight(1f)).heightIn(min = 48.dp)) {
                 Icon(Icons.Rounded.Radar, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
                 Text(stringResource(R.string.st_open_zhava), maxLines = 2, textAlign = TextAlign.Center)
+            }
+        }
+        if (!f.hasLocation) {
+            Text(
+                stringResource(R.string.st_zhava_needs_location),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** The find's printed label ID and the "Make label" action (QR sample label). */
+@Composable
+private fun LabelBlock(f: FindItem, onMake: () -> Unit) {
+    if (!app.fieldtick.qr.label.LabelContent.canLabel(f.uuid)) return
+    val id = remember(f.uuid) { app.fieldtick.qr.LabelId.fromUuid(f.uuid.trim().lowercase()) }
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        // Large fonts: the button drops under the ID instead of squeezing it into a column of 3 characters.
+        val stacked = LocalDensity.current.fontScale > 1.15f
+        val button: @Composable (Modifier) -> Unit = { m ->
+            FilledTonalButton(onClick = onMake, modifier = m.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.st_label_make), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        val cd = stringResource(R.string.st_label_id_cd, id)
+        val idColumn: @Composable (Modifier) -> Unit = { m ->
+            Column(m.semantics(mergeDescendants = true) { contentDescription = cd }) {
+                Text(stringResource(R.string.st_label_title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(id, style = MaterialTheme.typography.titleMedium.tabular(), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (stacked) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.QrCode2, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.size(14.dp))
+                    idColumn(Modifier.weight(1f))
+                }
+                button(Modifier.align(Alignment.End))
+            }
+        } else {
+            Row(Modifier.padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.QrCode2, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.size(14.dp))
+                idColumn(Modifier.weight(1f))
+                button(Modifier)
             }
         }
     }
@@ -522,6 +609,19 @@ private fun RockBlock(rock: RockUi?, older: Int, doseUnit: DoseRateUnit, onStart
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 Stat(stringResource(R.string.st_rock_gross), SessionFormat.cps(rock.grossCps, locale), Modifier.weight(1f), unit = "cps")
                 Stat(stringResource(R.string.st_rock_duration), SessionFormat.duration((rock.durationS * 1000).toLong()), Modifier.weight(1f))
+            }
+            Text(
+                stringResource(R.string.st_rock_net_explain),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            MainChain.fromStored(rock.isotopeHint, rock.hintConfidence)?.let { chain ->
+                Text(analysisLine(chain), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(R.string.st_spectrum_hint_indicative),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Text(
                 stringResource(
@@ -587,7 +687,12 @@ private fun SpectrumBlock(state: FindDetailUiState, actions: FindDetailActions) 
             Icon(Icons.Rounded.Insights, null, tint = MaterialTheme.colorScheme.tertiary)
             Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(s.hint ?: stringResource(R.string.st_spectrum_open), style = MaterialTheme.typography.bodyLarge)
+                // The rock card already prints the same "Analysis: …" line when the hint was stored with the measurement.
+                val analysisAbove = state.find?.rock?.let { MainChain.fromStored(it.isotopeHint, it.hintConfidence) } != null
+                Text(
+                    (if (analysisAbove) null else s.chain?.let { analysisLine(it) } ?: s.hint) ?: stringResource(R.string.st_spectrum_open),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
                 Text(
                     SessionFormat.duration((s.realTimeS * 1000).toLong()) + " · " + stringResource(R.string.st_spectrum_hint_indicative),
                     style = MaterialTheme.typography.bodySmall,
@@ -599,6 +704,20 @@ private fun SpectrumBlock(state: FindDetailUiState, actions: FindDetailActions) 
     }
 }
 
+/** "Analysis: U-238 series · medium confidence": the main chain of the spectrum, always indicative. */
+@Composable
+private fun analysisLine(chain: MainChain): String {
+    val res = LocalContext.current.resources
+    val confidence = stringResource(
+        when (chain.confidence) {
+            HintConfidence.HIGH -> R.string.st_analysis_conf_high
+            HintConfidence.MEDIUM -> R.string.st_analysis_conf_medium
+            else -> R.string.st_analysis_conf_low
+        },
+    )
+    return stringResource(R.string.st_analysis_line, BrotherTexts.chainName(res, chain), confidence)
+}
+
 @Composable
 private fun LocationBlock(f: FindItem, mapSlot: (@Composable (Modifier) -> Unit)?, actions: FindDetailActions) {
     SectionTitle(stringResource(R.string.st_location))
@@ -607,22 +726,26 @@ private fun LocationBlock(f: FindItem, mapSlot: (@Composable (Modifier) -> Unit)
             if (f.hasLocation && mapSlot != null) {
                 mapSlot(Modifier.fillMaxWidth().height(200.dp).clip(MaterialTheme.shapes.extraLarge))
             }
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    if (f.hasLocation) {
-                        Text(SessionFormat.latLon(f.lat!!, f.lon!!), style = MaterialTheme.typography.bodyLarge.tabular())
-                        val extra = listOfNotNull(
-                            f.accuracyM?.let { stringResource(R.string.st_accuracy, it.toInt().toString()) },
-                            f.altitudeM?.let { "▲ ${it.toInt()} m" },
-                        ).joinToString(" · ")
-                        if (extra.isNotEmpty()) Text(extra, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        Text(stringResource(R.string.st_no_location), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (f.hasLocation) {
+                    // Coordinates get the full width so they never wrap, even at 360 dp or a large font.
+                    Text(SessionFormat.latLon(f.lat!!, f.lon!!), style = MaterialTheme.typography.bodyLarge.tabular())
+                    val extra = listOfNotNull(
+                        f.accuracyM?.let { stringResource(R.string.st_accuracy, it.toInt().toString()) },
+                        f.altitudeM?.let { "▲ ${it.toInt()} m" },
+                    ).joinToString(" · ")
+                    if (extra.isNotEmpty()) Text(extra, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Text(stringResource(R.string.st_no_location), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                FilledTonalButton(onClick = actions::onNavigate, enabled = f.hasLocation, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Icon(Icons.Rounded.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
-                    Text(stringResource(R.string.st_navigate), maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(onClick = actions::onNavigate, enabled = f.hasLocation, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Icon(Icons.Rounded.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
+                        Text(stringResource(R.string.st_navigate), maxLines = 1)
+                    }
+                    IconButton(onClick = actions::onShareLocation, enabled = f.hasLocation, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Rounded.Share, stringResource(R.string.st_share_location))
+                    }
                 }
             }
         }
@@ -634,22 +757,30 @@ private fun PrivacyBlock(f: FindItem, blurMeters: Int, actions: FindDetailAction
     SectionTitle(stringResource(R.string.st_privacy))
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(
-                Modifier.toggleable(value = !f.isPrivate, role = Role.Switch, onValueChange = { actions.onSetPrivate(!it) }),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(if (f.isPrivate) Icons.Rounded.Lock else Icons.Rounded.Public, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.size(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(if (f.isPrivate) R.string.st_private else R.string.st_public), style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        stringResource(if (f.isPrivate) R.string.st_privacy_private_body else R.string.st_privacy_public_body),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(stringResource(R.string.st_vis_title), style = MaterialTheme.typography.labelLarge)
+            val levels = FindVisibility.entries
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                levels.forEachIndexed { i, v ->
+                    SegmentedButton(
+                        selected = f.visibility == v,
+                        onClick = { actions.onSetVisibility(v) },
+                        shape = SegmentedButtonDefaults.itemShape(i, levels.size),
+                        // The check on the selected segment is enough; per-level icons made "Shareable"/"Zdieľateľné" clip at 360 dp.
+                        label = { Text(visibilityLabel(v), maxLines = 1, style = MaterialTheme.typography.labelMedium) },
                     )
                 }
-                Switch(checked = !f.isPrivate, onCheckedChange = null)
             }
+            Text(
+                stringResource(
+                    when (f.visibility) {
+                        FindVisibility.PRIVATE -> R.string.st_privacy_private_body
+                        FindVisibility.GROUP -> R.string.st_privacy_group_body
+                        FindVisibility.PUBLIC -> R.string.st_privacy_public_body
+                    },
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Text(stringResource(R.string.st_blur_title), style = MaterialTheme.typography.labelLarge)
             BlurSelector(blurMeters, actions::onBlurChange)
         }

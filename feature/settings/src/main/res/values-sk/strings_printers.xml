@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_printers_title">Tlačiarne</string>
+    <string name="settings_printers_summary">Štítkové tlačiarne Brother cez Wi-Fi alebo Bluetooth</string>
+</resources>

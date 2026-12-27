@@ -40,7 +40,7 @@ object BackupShare {
             context, REQUEST_CODE, callback,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
         )
-        return Intent.createChooser(send, title, pending.intentSender).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        return app.fieldtick.ui.share.ShareChooser.create(context, send, title, pending.intentSender)
     }
 
     /** Label of the app the user shared to, e.g. "Drive". */

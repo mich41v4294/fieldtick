@@ -2,18 +2,18 @@
 <resources>
     <string name="alarms_title">Alarmy</string>
     <string name="alarms_restore_defaults">Obnovit výchozí alarmy</string>
-    <string name="alarms_restore_defaults_text">Prahy se vrátí na 1 / 10 / 100\u00A0µSv/h, ×3 / ×10 pozadí, 4\u00A0σ, 10\u00A0µSv na měření a hlídání spojení 5\u00A0s / 15\u00A0s.</string>
+    <string name="alarms_restore_defaults_text">Prahy se vrátí na 1 / 10 / 100\u00A0μSv/h, ×3 / ×10 pozadí, 4\u00A0σ, 10\u00A0μSv na měření a hlídání spojení 5\u00A0s / 15\u00A0s.</string>
     <string name="alarms_invalid_title">Některá nastavení alarmů nedávají smysl</string>
     <string name="alarms_edit_value">Upravit %1$s</string>
 
-    <string name="alarms_ladder_header">Bezpečnostní stupně dávkového příkonu</string>
+    <string name="alarms_ladder_header">Úrovně alarmů dávkového příkonu</string>
     <string name="alarms_ladder_footer">Absolutní limity v %1$s, nezávislé na pozadí. Každý stupeň musí být vyšší než předchozí. Klepnutím na hodnotu ji zadáte přesně.</string>
     <string name="alarms_level_notice">Upozornění</string>
     <string name="alarms_level_warning">Varování</string>
-    <string name="alarms_level_danger">Nebezpečí</string>
+    <string name="alarms_level_danger">Vysoký alarm</string>
 
     <string name="alarms_relative_header">Vzhledem k pozadí</string>
-    <string name="alarms_relative_footer">Vychází z pozadí změřeného přes „Nastavit pozadí“. Nálezy s přáteli porovnávejte v × pozadí nebo v µSv/h; surové cps se mezi modely detektorů liší.</string>
+    <string name="alarms_relative_footer">Vychází z pozadí změřeného přes „Nastavit pozadí“. Nálezy s přáteli porovnávejte v × pozadí nebo v μSv/h; surové cps se mezi modely detektorů liší.</string>
     <string name="alarms_relative_enabled">Upozornění vůči pozadí</string>
     <string name="alarms_relative_interesting">Zajímavé</string>
     <string name="alarms_relative_interesting_summary">Stojí za bližší pohled</string>
@@ -25,7 +25,7 @@
     <string name="alarms_hotspot_enabled_summary">Zacvrliká, když počet impulzů v okně 2\u00A0s výrazně stoupne nad pozadí, i při nízkých úrovních</string>
     <string name="alarms_hotspot_sigma">Práh</string>
     <string name="alarms_sigma_tradeoff">%1$s při stálém pozadí · %2$s</string>
-    <string name="alarms_sigma_explainer">Nižší hodnoty zachytí slabší anomálie dřív, ale způsobí víc falešných poplachů. Vyšší hodnoty se spustí jen u silných, jistých anomálií. Odhad je přibližný.</string>
+    <string name="alarms_sigma_explainer">σ (sigma) říká, jak daleko nad běžné náhodné kolísání počet impulzů stoupl: čím vyšší, tím jistější, že jde o skutečný nárůst. Nižší hodnoty zachytí slabší anomálie dřív, ale způsobí víc falešných poplachů. Vyšší hodnoty se spustí jen u silných, jistých anomálií. Odhad je přibližný.</string>
     <plurals name="false_alarms_per_hour">
         <item quantity="one">≈ %d falešný poplach za hodinu</item>
         <item quantity="few">≈ %d falešné poplachy za hodinu</item>
@@ -75,7 +75,7 @@
 
     <string name="issue_dose_positive">Stupeň upozornění musí být větší než nula.</string>
     <string name="issue_warning_above_notice">Varování musí být vyšší než upozornění.</string>
-    <string name="issue_danger_above_warning">Nebezpečí musí být vyšší než varování.</string>
+    <string name="issue_danger_above_warning">Vysoký alarm musí být vyšší než varování.</string>
     <string name="issue_interesting_above_one">„Zajímavé“ musí být nad ×1 pozadí.</string>
     <string name="issue_hot_above_interesting">„Horké“ musí být vyšší než „Zajímavé“.</string>
     <string name="issue_sigma_noisy">Pod 3\u00A0σ počítejte s několika falešnými poplachy za hodinu.</string>
@@ -88,17 +88,17 @@
     <string name="alarms_edit_above">Nad %1$s.</string>
     <string name="alarms_edit_below">Pod %1$s.</string>
     <string name="alarms_device_write_named">Zapsat alarmy do %1$s</string>
-    <string name="alarms_device_levels_two">Uloží %1$s a %2$s (tvoje úrovně upozornění a varování) jako úrovně alarmu detektoru %3$s.</string>
-    <string name="alarms_device_levels_one">Uloží %1$s (tvou úroveň upozornění) jako úroveň alarmu detektoru %2$s.</string>
+    <string name="alarms_device_levels_two">Uloží %1$s a %2$s (vaše úrovně upozornění a varování) jako úrovně alarmu detektoru %3$s.</string>
+    <string name="alarms_device_levels_one">Uloží %1$s (vaši úroveň upozornění) jako úroveň alarmu detektoru %2$s.</string>
     <string name="alarms_device_also">Navíc: %1$s.</string>
     <string name="alarms_device_extras_generic">Pokud to detektor umí, vypne cvakání a zapne zvuk a vibrace alarmu.</string>
-    <string name="alarms_device_purpose">Detektor tě tak varuje, i když se spojení s telefonem přeruší.</string>
+    <string name="alarms_device_purpose">Detektor vás tak varuje, i když se spojení s telefonem přeruší.</string>
     <string name="alarms_device_partial">%1$s nepodporuje: %2$s.</string>
     <string name="alarms_device_unsupported_detail">Nemá vlastní úrovně alarmu, kam by je uložil.</string>
     <string name="feature_not_supported_by">%1$s tohle nepodporuje.</string>
     <string name="feature_not_supported">Tento detektor tohle nepodporuje.</string>
-    <string name="feature_applies_when_supported">Uplatní se, až připojíš detektor, který to podporuje.</string>
-    <string name="detector_generic">tvůj detektor</string>
+    <string name="feature_applies_when_supported">Uplatní se, až připojíte detektor, který to podporuje.</string>
+    <string name="detector_generic">váš detektor</string>
     <string name="part_clicks_off">vypnuté cvakání, pípání alarmů zapnuté</string>
     <string name="part_alarm_sound">zapnutý zvuk alarmu</string>
     <string name="part_alarm_vibration">zapnuté vibrace alarmu</string>

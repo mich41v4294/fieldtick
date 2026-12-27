@@ -29,9 +29,19 @@ import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.companion.DetectorCompanion
 import app.fieldtick.session.Target
+import app.fieldtick.ui.permissions.AndroidPermissionProbe
+import app.fieldtick.ui.permissions.JitFeature
+import app.fieldtick.ui.permissions.PermissionGateState
+import app.fieldtick.ui.permissions.PermissionLogic
+import app.fieldtick.ui.permissions.PermissionStatus
+import app.fieldtick.ui.permissions.rememberPermissionGate
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Runtime permissions a survey needs (the connectedDevice foreground service requires BLUETOOTH_CONNECT, even for the simulator). */
+/**
+ * Runtime permission names. Each is asked just in time through the permission gate (see ui/permissions); the
+ * connectedDevice foreground service type is satisfied by the install-time CHANGE_NETWORK_STATE permission, so the
+ * simulator needs no Bluetooth permission.
+ */
 object SurveyPermissions {
     val bluetooth: List<String> = listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
 
@@ -46,10 +56,22 @@ object SurveyPermissions {
 
     fun bluetoothGranted(context: Context): Boolean = bluetooth.all { granted(context, it) }
 
-    /** Permissions asked at least once in this process (a denial without rationale then means "don't ask again"). */
+    /** Permissions asked at least once (a denial without rationale then means "don't ask again"). Kept across restarts. */
     private val asked = HashSet<String>()
+    private var store: android.content.SharedPreferences? = null
 
-    @Synchronized fun markAsked(permissions: Collection<String>) { asked += permissions }
+    /** Loads the remembered answers; call once with any context (the application start does). */
+    @Synchronized fun init(context: Context) {
+        if (store != null) return
+        val prefs = context.applicationContext.getSharedPreferences("permissions_asked", Context.MODE_PRIVATE)
+        store = prefs
+        asked += prefs.getStringSet("asked", emptySet()).orEmpty()
+    }
+
+    @Synchronized fun markAsked(permissions: Collection<String>) {
+        asked += permissions
+        store?.edit()?.putStringSet("asked", HashSet(asked))?.apply()
+    }
 
     @Synchronized fun wasAsked(permission: String): Boolean = permission in asked
 
@@ -89,64 +111,55 @@ fun Context.bluetoothEnabled(): Boolean =
     runCatching { getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true }.getOrDefault(false)
 
 /**
- * Runs actions that need a working Bluetooth link: asks for the Bluetooth (+ notification, + once the optional
- * location) permissions, asks to turn Bluetooth on, then runs the action. Failures are reported through
- * [onMessage] (snackbar text) with an optional "open settings" action.
+ * Runs actions that need a working Bluetooth link: explains and asks for the Bluetooth permission just in time,
+ * asks to turn Bluetooth on, then runs the action. When the action starts a survey ([run]'s `startsSurvey`) it
+ * also asks once for notifications and, with a real detector, for location (both optional, each only the first
+ * time). The simulator needs no permission at all: it runs in the foreground service without Bluetooth.
+ * Failures are reported through [onMessage] (snackbar text) with an optional "open settings" action.
  */
 @Stable
 class BluetoothGate internal constructor(
     private val context: Context,
-    private val requestPermissions: (Array<String>) -> Unit,
+    private val permissions: PermissionGateState,
     private val requestEnable: () -> Unit,
     private val message: () -> (GateMessage) -> Unit,
 ) {
     internal var pending: (() -> Unit)? = null
-    private var pendingNeedsAdapter = true
 
     /**
-     * Ensures the permissions (and, when [requireAdapter], an enabled adapter), then runs [block] (dropped if the
-     * user refuses). The simulator needs only the permissions (for the connectedDevice service), not Bluetooth on.
+     * Ensures what [block] needs, then runs it (dropped if the user refuses a required permission). [simulator]
+     * means no hardware at all (no Bluetooth, no location question); [needsBluetooth] asks for the Bluetooth
+     * permission; [requireAdapter] additionally needs Bluetooth switched on; [startsSurvey] adds the optional
+     * notification (and, with real hardware, location) questions.
      */
-    fun run(requireAdapter: Boolean = true, block: () -> Unit) {
-        val activity = context.findActivity()
-        val missingRequired = SurveyPermissions.bluetooth.filterNot { SurveyPermissions.granted(context, it) }
-        if (missingRequired.isNotEmpty() && missingRequired.all { SurveyPermissions.permanentlyDenied(activity, it) }) {
-            message()(GateMessage.BluetoothDeniedForever)
-            return
-        }
-        val toAsk = buildList {
-            addAll(missingRequired)
-            addAll(SurveyPermissions.notifications.filterNot { SurveyPermissions.granted(context, it) || SurveyPermissions.wasAsked(it) })
-            // Location is optional: ask once per process, and not again after a plain denial (the checklist offers it).
-            if (!locationAsked.get() && SurveyPermissions.location.none { SurveyPermissions.granted(context, it) } &&
-                (activity == null || !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.ACCESS_FINE_LOCATION))
-            ) {
-                addAll(SurveyPermissions.location)
+    fun run(
+        requireAdapter: Boolean = true,
+        simulator: Boolean = false,
+        startsSurvey: Boolean = false,
+        needsBluetooth: Boolean = !simulator,
+        block: () -> Unit,
+    ) {
+        val sdk = Build.VERSION.SDK_INT
+        val probe = AndroidPermissionProbe(context)
+        // Optional permissions are offered once; a plain "no" is respected and never nagged about again.
+        val features = PermissionLogic.surveyFeatures(needsBluetooth, simulator, startsSurvey) { PermissionLogic.status(it, sdk, probe) }
+        val needAdapter = needsBluetooth && requireAdapter
+        if (features.isEmpty()) return if (needAdapter) ensureEnabled(block) else block()
+        permissions.ask(*features.toTypedArray()) { out ->
+            if (needsBluetooth && !out.has(JitFeature.BLUETOOTH)) {
+                message()(if (JitFeature.BLUETOOTH in out.blocked) GateMessage.BluetoothDeniedForever else GateMessage.BluetoothDenied)
+                return@ask
             }
+            if (JitFeature.LOCATION in features && !out.has(JitFeature.LOCATION)) message()(GateMessage.NoLocation)
+            if (needAdapter) ensureEnabled(block) else block()
         }
-        if (toAsk.isEmpty()) return if (requireAdapter) ensureEnabled(block) else block()
-        if (toAsk.any { it in SurveyPermissions.location }) locationAsked.set(true)
-        pending = block
-        pendingNeedsAdapter = requireAdapter
-        SurveyPermissions.markAsked(toAsk)
-        requestPermissions(toAsk.toTypedArray())
     }
 
-    internal fun onPermissionsResult(result: Map<String, Boolean>) {
-        val block = pending
-        pending = null
-        if (!SurveyPermissions.bluetoothGranted(context)) {
-            val activity = context.findActivity()
-            message()(
-                if (SurveyPermissions.bluetooth.any { SurveyPermissions.permanentlyDenied(activity, it) }) GateMessage.BluetoothDeniedForever
-                else GateMessage.BluetoothDenied,
-            )
-            return
-        }
-        if (result.containsKey(Manifest.permission.ACCESS_FINE_LOCATION) && SurveyPermissions.location.none { SurveyPermissions.granted(context, it) }) {
-            message()(GateMessage.NoLocation)
-        }
-        if (block != null) if (pendingNeedsAdapter) ensureEnabled(block) else block()
+    /** [run] for starting a survey on [target]: only a Bluetooth detector needs Bluetooth; the simulator needs nothing. */
+    fun runFor(target: Target, block: () -> Unit) {
+        val bluetooth = target is Target.Ble || target is Target.Spp
+        run(requireAdapter = bluetooth, simulator = target is Target.Simulator || target is Target.DriverSimulator,
+            startsSurvey = true, needsBluetooth = bluetooth, block = block)
     }
 
     private fun ensureEnabled(block: () -> Unit) {
@@ -159,10 +172,6 @@ class BluetoothGate internal constructor(
         val block = pending
         pending = null
         if (context.bluetoothEnabled()) block?.invoke() else message()(GateMessage.BluetoothOff)
-    }
-
-    companion object {
-        private val locationAsked = AtomicBoolean(false)
     }
 }
 
@@ -178,16 +187,14 @@ fun rememberBluetoothGate(onMessage: (GateMessage) -> Unit): BluetoothGate {
     val context = LocalContext.current
     val currentOnMessage by rememberUpdatedState(onMessage)
     val holder = remember { arrayOfNulls<BluetoothGate>(1) }
-    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
-        holder[0]?.onPermissionsResult(res)
-    }
+    val permissions = rememberPermissionGate()
     val enable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         holder[0]?.onEnableResult()
     }
-    return remember(context) {
+    return remember(context, permissions) {
         BluetoothGate(
             context = context,
-            requestPermissions = { p -> runCatching { permissions.launch(p) }.onFailure { holder[0]?.onPermissionsResult(emptyMap()) } },
+            permissions = permissions,
             requestEnable = {
                 @SuppressLint("MissingPermission")
                 val ok = runCatching { enable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }.isSuccess
@@ -290,24 +297,17 @@ fun rememberCompanionLinker(): CompanionLinker {
     }
 }
 
-/** Battery-optimisation exemption: Doze would otherwise throttle a screen-off survey. Asked at most once per process. */
+/**
+ * Battery-optimisation exemption: Doze may throttle a screen-off survey. Never requested automatically (Play policy
+ * on REQUEST_IGNORE_BATTERY_OPTIMIZATIONS): the user opens the system's battery list from a recommendation card
+ * during a long survey or from the setup checklist.
+ */
 object BatteryExemption {
-    private val asked = AtomicBoolean(false)
-
     fun isExempt(context: Context): Boolean =
         runCatching { context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName) }
             .getOrDefault(true)
 
-    /** Opens the system request dialog (or the list as a fallback). */
-    @SuppressLint("BatteryLife")
+    /** Opens the system's battery optimisation list (no special permission needed); false when no app handles it. */
     fun request(context: Context): Boolean =
-        context.startActivitySafely(
-            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}")),
-        ) || context.startActivitySafely(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-
-    /** On the first connect: asks for the exemption when missing. */
-    fun requestOnce(context: Context) {
-        if (isExempt(context)) return
-        if (asked.compareAndSet(false, true)) request(context)
-    }
+        context.startActivitySafely(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
 }

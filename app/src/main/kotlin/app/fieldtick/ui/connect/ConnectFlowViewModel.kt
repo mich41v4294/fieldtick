@@ -19,6 +19,7 @@ import app.fieldtick.prefs.UiPrefs
 import app.fieldtick.session.LinkProblem
 import app.fieldtick.session.Target
 import app.fieldtick.settings.ScanUiState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -295,7 +296,16 @@ class ConnectFlowViewModel(
     fun connect(target: Target) {
         scan.stop()
         networkSource.stopDiscovery()
-        commands.start(target)
+        try {
+            commands.start(target)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // e.g. ForegroundServiceStartNotAllowedException when the app is not in the foreground.
+            scan.setConnecting(null)
+            extras.update { it.copy(noticeMessage = text.get(app.fieldtick.R.string.ft_setup_survey_start_failed)) }
+            return
+        }
         saved.value = target
         scan.setConnecting(null)
         extras.update { it.copy(noticeMessage = null, pendingUsbDisambiguation = null) }
@@ -409,7 +419,9 @@ class ConnectFlowViewModel(
             ConnectAttemptResult.Unavailable -> extras.update {
                 it.copy(noticeMessage = text.get(app.fieldtick.R.string.ft_connect_transport_unavailable))
             }
-            is ConnectAttemptResult.Failed -> extras.update { it.copy(noticeMessage = result.message) }
+            is ConnectAttemptResult.Failed -> extras.update {
+                it.copy(noticeMessage = text.get(app.fieldtick.R.string.ft_setup_survey_start_failed))
+            }
         }
     }
 
@@ -429,13 +441,16 @@ class ConnectFlowViewModel(
                     memory = AppDetectorMemory(app),
                     text = TextResolver.of(app.resources),
                     driverSimulators = g.drivers.simulators.map { it.id to it.displayName },
-                    sppSource = AndroidSppDiscoverySource(app) { g.drivers },
-                    usbSource = AndroidUsbDiscoverySource(app) { g.drivers },
-                    networkSource = DefaultNetworkDiscoverySource(app, drivers = { g.drivers }),
+                    // Discovery, connectors and manual driver lists all use the *visible* registry:
+                    // experimental drivers (KC761, ScintiCore, Open Gamma, Shproto, …) stay behind
+                    // the developer-mode gate on every transport, not only in BLE scans.
+                    sppSource = AndroidSppDiscoverySource(app) { g.visibleDrivers() },
+                    usbSource = AndroidUsbDiscoverySource(app) { g.visibleDrivers() },
+                    networkSource = DefaultNetworkDiscoverySource(app, drivers = { g.visibleDrivers() }),
                     audioSource = AndroidAudioDiscoverySource(g.audioInputDevices),
-                    connector = AndroidMultiTransportConnector(g.commands) { g.drivers },
-                    usbChoices = usbDisambiguationChoices(g.drivers),
-                    networkDriverChoices = lanDriverChoices(g.drivers),
+                    connector = AndroidMultiTransportConnector(g.commands) { g.visibleDrivers() },
+                    usbChoices = usbDisambiguationChoices(g.visibleDrivers()),
+                    networkDriverChoices = lanDriverChoices(g.visibleDrivers()),
                     lineGeigerBleLinks = LineGeigerDriver().links
                         .filterIsInstance<app.fieldtick.detector.LinkProfile.BleGatt>()
                         .map { it.name to it.gatt.name },

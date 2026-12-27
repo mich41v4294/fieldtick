@@ -242,7 +242,7 @@ class ShprotoConnectionTest {
     }
 
     @Test
-    fun byteAtATime8192ChannelStressAndResetAndStopOnClose() = runTest {
+    fun byteAtATime8192ChannelStressAndResetAndAcquisitionKeptOnClose() = runTest {
         val sim = ShprotoSimulatedDetector(backgroundScope, cps = 55L, channels = 8_192)
         sim.transport.byteAtATime = true
         val conn = ShprotoDriver().create(sim.transport, DriverEnvironment(clock()))
@@ -273,7 +273,8 @@ class ShprotoConnectionTest {
 
         job.cancel()
         conn.close()
-        assertThat(sim.fake.receivedCommands).contains(ShprotoProtocol.TEXT_STOP)
+        // Disconnecting leaves acquisition running on the detector.
+        assertThat(sim.fake.receivedCommands).doesNotContain(ShprotoProtocol.TEXT_STOP)
     }
 
     @Test

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jit_sheet_title">Proč se FieldTick ptá</string>
+    <string name="jit_sheet_intro">Android se vás zeptá hned potom. Svou volbu můžete kdykoli změnit v\u00A0nastavení systému.</string>
+    <string name="jit_continue">Pokračovat</string>
+    <string name="jit_not_now">Teď ne</string>
+    <string name="jit_open_settings">Otevřít nastavení</string>
+    <string name="jit_blocked_title">Vypnuto v\u00A0nastavení</string>
+    <string name="jit_blocked_intro">Android se už znovu nezeptá. Pro použití to zapněte v\u00A0nastavení aplikace.</string>
+    <string name="jit_bluetooth_title">Bluetooth</string>
+    <string name="jit_bluetooth_why">Aby FieldTick našel váš detektor a\u00A0připojil se k\u00A0němu. Bez toho se k\u00A0Bluetooth detektoru nepřipojí; simulátor a\u00A0ostatní typy detektorů fungují dál.</string>
+    <string name="jit_bluetooth_blocked">Oprávnění Zařízení v\u00A0okolí je pro FieldTick vypnuté, takže nenajde Bluetooth detektor ani se k\u00A0němu nepřipojí. Zapněte ho v\u00A0nastavení aplikace.</string>
+    <string name="jit_location_title">Poloha</string>
+    <string name="jit_location_why">Aby se stopa měření a\u00A0nálezy zobrazily na mapě. Bez ní měření poběží, ale bez stopy a\u00A0bez polohy nálezů.</string>
+    <string name="jit_location_blocked">Poloha je pro FieldTick vypnutá, takže měření nemá stopu ani polohy nálezů. Zapněte ji v\u00A0nastavení aplikace.</string>
+    <string name="jit_notifications_title">Oznámení</string>
+    <string name="jit_notifications_why">Aby se v\u00A0pozadí zobrazovaly alarmy a probíhající měření.</string>
+    <string name="jit_notifications_blocked">Oznámení jsou pro FieldTick vypnutá, takže alarmy a\u00A0stav měření na pozadí neuvidíte. Zapněte je v\u00A0nastavení aplikace.</string>
+    <string name="jit_nearby_title">Zařízení v\u00A0okolí</string>
+    <string name="jit_nearby_why">Aby FieldTick našel telefony přátel při skupinové vycházce. Bez toho se členové skupiny v\u00A0okolí nenajdou.</string>
+    <string name="jit_nearby_blocked">Oprávnění Zařízení v\u00A0okolí je pro FieldTick vypnuté, takže skupina nenajde telefony přátel. Zapněte ho v\u00A0nastavení aplikace.</string>
+    <string name="jit_microphone_title">Mikrofon</string>
+    <string name="jit_microphone_why">Jen pro detektory, které cvakají přes zvukový vstup, a\u00A0pro hlasové poznámky.</string>
+    <string name="jit_microphone_blocked">Mikrofon je pro FieldTick vypnutý, takže nefungují zvukové detektory ani hlasové poznámky. Zapněte ho v\u00A0nastavení aplikace.</string>
+    <string name="jit_camera_title">Fotoaparát</string>
+    <string name="jit_camera_why">Aby šlo skenovat štítky vzorků a\u00A0fotit nálezy.</string>
+    <string name="jit_camera_blocked">Fotoaparát je pro FieldTick vypnutý, takže nejde skenovat štítky ani fotit nálezy. Zapněte ho v\u00A0nastavení aplikace.</string>
+    <string name="jit_optional">Volitelné</string>
+    <string name="jit_explainer_title">Oč FieldTick může požádat a\u00A0proč</string>
+    <string name="jit_explainer_intro">FieldTick teď o\u00A0nic nežádá. Každé oprávnění vyžádá až ve chvíli, kdy poprvé použijete funkci, která ho potřebuje, a\u00A0předem stručně vysvětlí proč. Když odmítnete, zbytek aplikace funguje dál.</string>
+    <string name="jit_explainer_battery_title">Baterie</string>
+    <string name="jit_explainer_battery_why">Při dlouhém měření vám FieldTick může navrhnout povolit neomezené používání baterie. Sám to nikdy nemění.</string>
+    <string name="jit_explainer_continue">Pokračovat</string>
+    <string name="jit_battery_title">Běží dlouhé měření</string>
+    <string name="jit_battery_body">Android může FieldTick při vypnutém displeji pozastavit. Povolte neomezené používání baterie, aby měření nepřestalo zaznamenávat.</string>
+    <string name="jit_battery_action">Nastavení baterie</string>
+    <string name="jit_explainer_bar">Oprávnění</string>
+</resources>

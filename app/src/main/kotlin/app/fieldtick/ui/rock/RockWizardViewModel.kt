@@ -89,6 +89,8 @@ class RockWizardViewModel(
         val sensorMarkFound: Boolean = false,
         val peakCps: Double? = null,
         val peakRatio: Double? = null,
+        /** The reading on screen when the search step was entered: it is from before the step, so it never counts towards the peak. */
+        val entryReading: app.fieldtick.engine.LiveReading? = null,
         /** The capture started from the wizard is running (advance when it completes). */
         val capturing: Boolean = false,
         /** The engine has reported that capture as running (before that, "no progress" doesn't mean "finished"). */
@@ -130,7 +132,7 @@ class RockWizardViewModel(
         val rock = s.rock
         // Peak hold while searching.
         if (l.step == WizardStep.SEARCH) {
-            s.reading?.let { r ->
+            s.reading?.takeIf { it != l.entryReading }?.let { r ->
                 local.update {
                     it.copy(
                         peakCps = maxOf(it.peakCps ?: 0.0, r.cps).takeIf { v -> v > 0 },
@@ -157,7 +159,7 @@ class RockWizardViewModel(
             local.update { it.copy(step = WizardStep.RESULT) }
         }
         if (l.step == WizardStep.MEASURE && !rock.running && rock.error != null) {
-            local.update { it.copy(step = WizardStep.SEARCH) }
+            enterSearch()
         }
         // Rank among standard measurements once saved and assessed.
         val id = rock.savedRockId
@@ -176,8 +178,14 @@ class RockWizardViewModel(
         RockProtocol.checkBackground(s.background.source, s.background.capturedAtWallMs, nowWallMs())
 
     private fun goSearch() {
-        local.update { it.copy(step = WizardStep.SEARCH, peakCps = null, peakRatio = null) }
+        enterSearch()
         commands.speakRockPrompt(RockPrompt.SEARCH)
+    }
+
+    /** Every way into the search step starts a fresh peak hold (no maximum left over from an earlier round or from before the step). */
+    private fun enterSearch(rank: Boolean = false) {
+        val entry = surveyState.value.reading
+        local.update { it.copy(step = WizardStep.SEARCH, peakCps = null, peakRatio = null, entryReading = entry, rank = if (rank) null else it.rank) }
     }
 
     private fun setup(l: Local, s: SurveyState) = RockProtocolSetup(
@@ -219,7 +227,13 @@ class RockWizardViewModel(
                 BackgroundCheck.STALE -> WizardBackground.STALE
             },
             backgroundAgeMs = bg.capturedAtWallMs?.let { (now - it).coerceAtLeast(0) },
-            backgroundCps = bg.captureMeanCps?.takeIf { bg.captureProgress != null } ?: bg.cps,
+            // While capturing, show the running estimate only once it has some samples behind it: the first seconds
+            // are dominated by the first (backlog) samples and read far above the live rate.
+            backgroundCps = if (bg.captureProgress != null) {
+                bg.captureMeanCps?.takeIf { (bg.captureProgress ?: 0f) >= 0.1f }
+            } else {
+                bg.cps
+            },
             backgroundMicroSvH = bg.doseRateMicroSvH.takeIf { bg.captureProgress == null },
             backgroundCapture = bg.captureProgress,
             cps = s.reading?.smoothedCps,
@@ -289,7 +303,7 @@ class RockWizardViewModel(
                 if (local.value.capturing) commands.cancelBackgroundCapture()
                 local.update { it.copy(step = WizardStep.PREPARE, capturing = false) }
             }
-            WizardStep.SEARCH -> local.update { it.copy(step = WizardStep.BACKGROUND) }
+            WizardStep.SEARCH -> local.update { it.copy(step = WizardStep.BACKGROUND, peakCps = null, peakRatio = null) }
             WizardStep.MEASURE -> onCancelMeasurement()
         }
     }
@@ -335,7 +349,7 @@ class RockWizardViewModel(
 
     override fun onCancelMeasurement() {
         commands.cancelRockMeasurement()
-        local.update { it.copy(step = WizardStep.SEARCH) }
+        enterSearch()
     }
 
     override fun onRepeat() {
@@ -345,7 +359,7 @@ class RockWizardViewModel(
         // Repeats compare with the first placement, so a chain of repeats keeps the original reference.
         if (local.value.repeatOf == null && id != null && r != null) local.update { it.copy(repeatOf = id to r.score) }
         commands.speakRockPrompt(RockPrompt.REPEAT)
-        local.update { it.copy(step = WizardStep.SEARCH, rank = null) }
+        enterSearch(rank = true)
         rearm()
     }
 

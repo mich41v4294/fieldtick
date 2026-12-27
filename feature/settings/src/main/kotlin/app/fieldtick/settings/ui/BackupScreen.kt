@@ -74,8 +74,10 @@ import app.fieldtick.settings.components.ChoiceRow
 import app.fieldtick.settings.components.ConfirmDialog
 import app.fieldtick.settings.components.ContentRow
 import app.fieldtick.settings.components.NavRow
+import app.fieldtick.settings.components.NoticeButton
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
+import app.fieldtick.settings.components.NoticeTextButton
 import app.fieldtick.settings.components.RowIcon
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.ShapeIcon
@@ -104,7 +106,6 @@ fun BackupSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
     var confirmDisconnect by rememberSaveable { mutableStateOf(false) }
     var confirmRemoveFolder by rememberSaveable { mutableStateOf(false) }
     var advancedOpen by rememberSaveable { mutableStateOf(b.account != null) }
-    val driveRunning = b.status == BackupStatus.RUNNING
 
     SettingsScaffold(title = stringResource(R.string.backup_title), onBack = actions::onBack, modifier = modifier) {
         val restorePending = state.pendingRestore != PendingRestoreUi.NONE
@@ -225,38 +226,18 @@ fun BackupSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
             }
         }
 
-        // ---- advanced: direct Google Drive sync (OAuth), only when this build has a client ID -----------
-        if (b.driveConfigured) {
-            group("advanced") {
-                row {
-                    NavRow(
-                        it, stringResource(R.string.backup_advanced_title), onClick = { advancedOpen = !advancedOpen },
-                        summary = stringResource(R.string.backup_advanced_summary),
-                        leading = { RowIcon(Icons.Outlined.CloudSync) },
-                        trailing = { Icon(if (advancedOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null) },
-                        showChevron = false,
-                    )
-                }
-            }
-            if (advancedOpen) driveSection(b, actions, locale, driveRunning, onRestore = { confirmRestoreId = it }, onDisconnect = { confirmDisconnect = true })
-        }
+        // ---- advanced: direct Google Drive sync (OAuth): only in builds made with -Pfieldtick.driveSync=true ----
+        driveBackupSections(
+            b, actions, locale, advancedOpen, onToggleAdvanced = { advancedOpen = !advancedOpen },
+            onRestore = { confirmRestoreId = it }, onDisconnect = { confirmDisconnect = true },
+        )
     }
 
-    confirmRestoreId?.let { id ->
-        val entry = b.backups.firstOrNull { it.id == id }
-        if (entry == null) {
-            // The backup vanished from the list (refresh); drop the confirmation outside composition.
-            LaunchedEffect(id) { confirmRestoreId = null }
-        } else {
-            ConfirmDialog(
-                title = stringResource(R.string.backup_restore_title),
-                text = stringResource(R.string.backup_restore_text, dateTime(entry.createdWallMs)),
-                confirmLabel = stringResource(R.string.action_restore),
-                onConfirm = { actions.onRestoreBackup(entry.id) },
-                onDismiss = { confirmRestoreId = null },
-            )
-        }
-    }
+    DriveBackupDialogs(
+        b, actions,
+        confirmRestoreId = confirmRestoreId, onDismissRestore = { confirmRestoreId = null },
+        confirmDisconnect = confirmDisconnect, onDismissDisconnect = { confirmDisconnect = false },
+    )
     if (confirmImport) {
         ConfirmDialog(
             title = stringResource(R.string.backup_import_title),
@@ -264,15 +245,6 @@ fun BackupSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
             confirmLabel = stringResource(R.string.backup_import_choose),
             onConfirm = actions::onImportLocal,
             onDismiss = { confirmImport = false },
-        )
-    }
-    if (confirmDisconnect) {
-        ConfirmDialog(
-            title = stringResource(R.string.backup_disconnect_title),
-            text = stringResource(R.string.backup_disconnect_text),
-            confirmLabel = stringResource(R.string.backup_disconnect),
-            onConfirm = actions::onDriveDisconnect,
-            onDismiss = { confirmDisconnect = false },
         )
     }
     if (confirmRemoveFolder) {
@@ -387,7 +359,7 @@ private fun FolderIssueCard(issue: FolderIssue, name: String?, detail: String?, 
     NoticeCard(
         kind = kind, title = title, body = body,
         actions = {
-            FilledTonalButton(onClick = actions::onChooseBackupFolder) { Text(stringResource(R.string.backup_folder_choose_other)) }
+            NoticeButton(onClick = actions::onChooseBackupFolder) { Text(stringResource(R.string.backup_folder_choose_other)) }
         },
     )
 }
@@ -408,7 +380,7 @@ private fun lastBackupDetail(last: LastBackupUi?): String? {
         BackupTargetKind.SHARE -> last.label?.let { stringResource(R.string.backup_via_share_named, it) } ?: stringResource(R.string.backup_via_share)
         BackupTargetKind.FILE -> last.label?.let { stringResource(R.string.backup_via_file_named, it) } ?: stringResource(R.string.backup_via_file)
         BackupTargetKind.FOLDER -> last.label?.let { stringResource(R.string.backup_via_folder_named, it) } ?: stringResource(R.string.backup_via_folder)
-        BackupTargetKind.DRIVE -> stringResource(R.string.backup_via_drive)
+        BackupTargetKind.DRIVE -> driveViaLabel()
     }
     return listOfNotNull(last.sizeBytes?.let { Fmt.bytes(it, locale) }, where).joinToString(" · ")
 }
@@ -419,120 +391,6 @@ private fun progressLabel(task: LocalBackupTask, progress: Float?): String = whe
     progress == null -> stringResource(R.string.backup_progress_preparing)
     task == LocalBackupTask.RESTORE -> stringResource(R.string.backup_progress_reading, Fmt.percent((progress * 100).toInt()))
     else -> stringResource(R.string.backup_progress_saving, Fmt.percent((progress * 100).toInt()))
-}
-
-/** The OAuth Drive sync (account, status, list). */
-private fun androidx.compose.foundation.lazy.LazyListScope.driveSection(
-    b: BackupUiState,
-    actions: SettingsActions,
-    locale: java.util.Locale,
-    running: Boolean,
-    onRestore: (String) -> Unit,
-    onDisconnect: () -> Unit,
-) {
-    group("drive", header = { stringResource(R.string.backup_drive_header) }, footer = { stringResource(R.string.backup_drive_footer) }) {
-        val account = b.account
-        if (account == null) {
-            row {
-                ContentRow(
-                    it,
-                    leading = { RowIcon(Icons.Outlined.AccountCircle) },
-                    supporting = {
-                        Column {
-                            Text(stringResource(R.string.backup_connect_summary))
-                            Spacer(Modifier.size(8.dp))
-                            Button(onClick = actions::onDriveConnect) { Text(stringResource(R.string.backup_connect)) }
-                        }
-                    },
-                ) { Text(stringResource(R.string.backup_not_connected)) }
-            }
-        } else {
-            row {
-                ContentRow(
-                    it,
-                    leading = { RowIcon(Icons.Outlined.AccountCircle) },
-                    trailing = { TextButton(onClick = onDisconnect) { Text(stringResource(R.string.backup_disconnect)) } },
-                    supporting = { Text(account, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                ) { Text(stringResource(R.string.backup_connected_as)) }
-            }
-            row {
-                ContentRow(
-                    it,
-                    leading = { RowIcon(Icons.Outlined.CloudSync) },
-                    supporting = {
-                        Column(Modifier.fillMaxWidth()) {
-                            when (b.status) {
-                                BackupStatus.RUNNING -> {
-                                    Text(stringResource(R.string.backup_running))
-                                    Spacer(Modifier.size(8.dp))
-                                    LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-                                }
-                                BackupStatus.FAILED -> Text(
-                                    stringResource(R.string.backup_failed, b.lastError ?: "?"),
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                                else -> Text(
-                                    b.lastBackupWallMs?.let { t -> stringResource(R.string.backup_last, relativeTime(t)) }
-                                        ?: stringResource(R.string.backup_never),
-                                )
-                            }
-                            Spacer(Modifier.size(8.dp))
-                            Button(onClick = actions::onBackupNow, enabled = !running) {
-                                Icon(Icons.Outlined.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.size(8.dp))
-                                Text(stringResource(R.string.backup_now))
-                            }
-                        }
-                    },
-                ) { Text(stringResource(R.string.backup_status)) }
-            }
-            row {
-                SwitchRow(
-                    it, stringResource(R.string.backup_auto), b.autoBackup, actions::onAutoBackupChange,
-                    summary = stringResource(R.string.backup_auto_summary),
-                    leading = { RowIcon(Icons.Outlined.Schedule) },
-                )
-            }
-        }
-    }
-
-    if (b.account != null) {
-        group("list", header = { stringResource(R.string.backup_list_header) }) {
-            row {
-                ContentRow(
-                    it,
-                    trailing = {
-                        IconButton(onClick = actions::onRefreshBackups, enabled = !b.loadingList) {
-                            Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.backup_refresh))
-                        }
-                    },
-                    supporting = {
-                        Text(
-                            when {
-                                b.loadingList -> stringResource(R.string.backup_list_loading)
-                                b.backups.isEmpty() -> stringResource(R.string.backup_list_empty)
-                                else -> stringResource(R.string.backup_list_summary)
-                            },
-                        )
-                    },
-                ) { Text(stringResource(R.string.backup_list_title)) }
-            }
-            b.backups.forEach { entry ->
-                row {
-                    ContentRow(
-                        it,
-                        leading = { RowIcon(Icons.Outlined.Inventory2) },
-                        trailing = {
-                            TextButton(onClick = { onRestore(entry.id) }, enabled = !running) {
-                                Text(stringResource(R.string.action_restore))
-                            }
-                        },
-                        supporting = { Text(dateTime(entry.createdWallMs) + " · " + Fmt.bytes(entry.sizeBytes, locale)) },
-                    ) { Text(entry.name) }
-                }
-            }
-        }
-    }
 }
 
 /** Root-list summary of the backup row. */
@@ -554,7 +412,7 @@ internal fun BackupReminderCard(b: BackupUiState, onOpen: () -> Unit) {
         title = if (days >= 1 && b.last != null) pluralStringResource(R.plurals.backup_last_days, days, days) else stringResource(R.string.backup_never),
         body = stringResource(R.string.backup_reminder_body),
         icon = Icons.Outlined.Backup,
-        actions = { Button(onClick = onOpen) { Text(stringResource(R.string.backup_now)) } },
+        actions = { NoticeButton(onClick = onOpen) { Text(stringResource(R.string.backup_now)) } },
     )
 }
 
@@ -576,8 +434,8 @@ internal fun PendingRestoreBanner(state: SettingsUiState, actions: SettingsActio
         icon = Icons.Outlined.Restore,
         modifier = modifier,
         actions = {
-            TextButton(onClick = actions::onDiscardPendingRestore) { Text(stringResource(R.string.backup_pending_discard)) }
-            TextButton(onClick = actions::onApplyPendingRestore) {
+            NoticeTextButton(onClick = actions::onDiscardPendingRestore) { Text(stringResource(R.string.backup_pending_discard)) }
+            NoticeButton(onClick = actions::onApplyPendingRestore) {
                 Text(stringResource(if (blocked) R.string.backup_blocked_apply else R.string.backup_pending_apply))
             }
         },

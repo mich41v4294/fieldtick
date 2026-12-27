@@ -35,12 +35,16 @@ class DriverSelectionTest {
         assertThat(all.found(Advertisement("B2", "ESP32", listOf(NordicUart.SERVICE)))).isNull()
     }
 
-    @Test fun experimentalDriversOnlyInDeveloperMode() {
+    @Test fun scintiCoreIsStableAndExperimentalDriversCarryTheFlag() {
         val sc = Advertisement("C1", "ScintiCore One", listOf(NordicUart.SERVICE))
-        assertThat(user.found(sc)).isNull()
-        val dev = all.found(sc)!!
-        assertThat(dev.driverId).isEqualTo("scinticore")
-        assertThat(dev.vendorLabel).isEqualTo("ScintiCore")
+        val found = user.found(sc)!! // stable: offered even with experimental detectors switched off
+        assertThat(found.driverId).isEqualTo("scinticore")
+        assertThat(found.vendorLabel).isEqualTo("ScintiCore")
+        assertThat(found.experimental).isFalse()
+        // KC761 is still experimental: hidden when switched off, flagged (badge) when shown.
+        val kc = Advertisement("C2", "KC761B", rssi = -60)
+        assertThat(user.found(kc)).isNull()
+        assertThat(all.found(kc)!!.experimental).isTrue()
         // Simulators are never scan results.
         assertThat(all.scannable.map { it.id }).containsNoneOf("simulator", "scinticore-sim")
         assertThat(all.simulators.map { it.id }).containsExactly("simulator", "scinticore-sim")

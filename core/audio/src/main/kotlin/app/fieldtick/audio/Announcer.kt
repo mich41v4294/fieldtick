@@ -101,6 +101,8 @@ class Announcer(
     private var pendingBeforeReady: PendingSpeech? = null
     private var focusRequest: AudioFocusRequest? = null
     private var shutDown = false
+    /** While true (a voice note is recorded or played) everything below [SpeechPriority.ALERT] is dropped. */
+    private var voiceHold = false
     /** Settles utterances the engine never reports on (engine crash/unbind), see [speak]. */
     private val watchdog = Handler(Looper.getMainLooper())
 
@@ -346,6 +348,7 @@ class Announcer(
             val engine = tts
             when {
                 shutDown || _state.value.failed -> rejected = true
+                voiceHold && priority < SpeechPriority.ALERT -> rejected = true
                 !ready || engine == null -> {
                     // Keep only the most important request until the engine is up.
                     val p = pendingBeforeReady
@@ -420,6 +423,15 @@ class Announcer(
         }
         if (becameSpeaking) onSpeakingChanged?.invoke(true)
         return true
+    }
+
+    /**
+     * Holds back periodic and requested speech while a voice note is recorded or played; alarms still speak.
+     * Turning the hold on also cuts the speech that is running now.
+     */
+    fun setVoiceNoteHold(hold: Boolean) {
+        val wasHeld = synchronized(lock) { voiceHold.also { voiceHold = hold } }
+        if (hold && !wasHeld) stop()
     }
 
     /** Stops speaking and drops the queue. */

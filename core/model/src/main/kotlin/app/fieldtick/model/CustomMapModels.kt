@@ -169,6 +169,8 @@ data class CustomMapLayer(
     val extensionXml: String = "",
     /** Human-readable features preserved in the source but not rendered/used by this app. */
     val unsupportedFeatures: List<String> = emptyList(),
+    /** Database id of the stored layer this model was read from (0 = not stored); lets the map address one layer. */
+    val sourceId: Long = 0L,
 ) {
     val segmentCount: Int
         get() = routes.sumOf { it.segments.size } + tracks.sumOf { it.segments.size }

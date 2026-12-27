@@ -9,6 +9,7 @@ import app.fieldtick.data.backup.PendingRestore
 import app.fieldtick.data.backup.PendingRestoreStatus
 import app.fieldtick.data.db.CustomMapLayerRepository
 import app.fieldtick.data.db.FieldTickDatabase
+import app.fieldtick.data.doselog.DoseLogRepository
 import app.fieldtick.data.settings.SettingsDetectorConfigStore
 import app.fieldtick.data.settings.SettingsRepository
 import app.fieldtick.data.storage.FileStore
@@ -41,7 +42,7 @@ class FieldTickData internal constructor(
     val files: FileStore = FileStore(appContext)
 
     /** True if this process start applied a restored backup. */
-    val restoredOnStart: Boolean = database == null && PendingRestore.applyIfPresent(appContext, photosDir = files.photosDir, snapshotsDir = files.deviceSnapshotsDir)
+    val restoredOnStart: Boolean = database == null && PendingRestore.applyIfPresent(appContext, photosDir = files.photosDir, snapshotsDir = files.deviceSnapshotsDir, layersDir = files.mapLayersDir, voiceDir = files.voiceNotesDir)
 
     /**
      * A staged restore was **not** applied at this start because data newer than its staging was recorded
@@ -49,7 +50,7 @@ class FieldTickData internal constructor(
      */
     val restoreBlockedOnStart: Boolean = database == null && PendingRestore.status(appContext) == PendingRestoreStatus.BLOCKED
 
-    val database: FieldTickDatabase = database ?: FieldTickDatabase.build(appContext)
+    val database: FieldTickDatabase = database ?: FieldTickDatabase.build(appContext, layersDir = files.mapLayersDir)
 
     val settings: SettingsRepository = SettingsRepository(
         SettingsRepository.createDataStore(appContext, appScope, settingsFileName),
@@ -60,9 +61,17 @@ class FieldTickData internal constructor(
 
     val sessions: SessionRepository = SessionRepository(this.database, files, appScope, io, RecorderConfig(), nowWallMs)
     val finds: FindRepository = FindRepository(this.database, files, io, nowWallMs)
+    val voiceNotes: VoiceNoteRepository = VoiceNoteRepository(this.database, files, io, nowWallMs)
+    /** Personal dose log (derived from the sessions; the station feature plugs its session ids in with [DoseLogRepository]'s constructor). */
+    val doseLog: DoseLogRepository = DoseLogRepository(this.database, io, nowWallMs)
+    val checkSources: CheckSourceRepository = CheckSourceRepository(this.database, io, nowWallMs)
     val rocks: RockRepository = RockRepository(this.database, io)
     val spectra: SpectrumRepository = SpectrumRepository(this.database, io)
-    val mapLayers: CustomMapLayerRepository = CustomMapLayerRepository(this.database, io)
+    val trips: TripRepository = TripRepository(this.database, sessions, io)
+    val heatHistory: HeatHistoryRepository = HeatHistoryRepository(this.database, io)
+    val coverage: CoverageRepository = CoverageRepository(this.database, io, nowWallMs)
+    val outingArchives: OutingArchiveRepository = OutingArchiveRepository(this.database, io)
+    val mapLayers: CustomMapLayerRepository = CustomMapLayerRepository(this.database, io, files.mapLayersDir)
     val backupSource: BackupSource = BackupSource(appContext, this.database, settings, files, io, nowWallMs)
 
     /** Remote backup transport; replace with the Drive implementation when available. */
@@ -74,6 +83,7 @@ class FieldTickData internal constructor(
             .onFailure { Log.e(TAG, "Session recovery failed", it) }.getOrDefault(emptyList())
         runCatching { files.cleanupTransient() }
         runCatching { finds.cleanupOrphanPhotos() }
+        runCatching { mapLayers.deleteOrphanFiles() }
         recovered
     }
 

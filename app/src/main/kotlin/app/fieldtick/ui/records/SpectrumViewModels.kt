@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import app.fieldtick.R
 import app.fieldtick.spectrum.R as SpR
 import app.fieldtick.data.db.SpectrumSnapshot
+import app.fieldtick.data.db.calibrationProvenance
 import app.fieldtick.data.db.SpectrumSummary
 import app.fieldtick.data.storage.FileStore
 import app.fieldtick.detector.Capability
@@ -11,12 +12,20 @@ import app.fieldtick.engine.SurveyState
 import app.fieldtick.export.ExportSpectrum
 import app.fieldtick.importer.ImportErrorCode
 import app.fieldtick.importer.ImportException
+import app.fieldtick.importer.ImportStrings
 import app.fieldtick.importer.SpectrumImport
 import app.fieldtick.model.LinkState
 import app.fieldtick.engine.Spectrum
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.signal.spectrum.IsotopeHint
+import app.fieldtick.signal.spectrum.KuthDefaults
+import app.fieldtick.signal.spectrum.KuthGeometry
+import app.fieldtick.signal.spectrum.KuthReference
+import app.fieldtick.signal.spectrum.KuthSensitivity
+import app.fieldtick.signal.spectrum.KuthWindows
+import app.fieldtick.signal.spectrum.EnergyCalibration
 import app.fieldtick.signal.spectrum.SpectrumData
+import app.fieldtick.spectrum.CalibrationBadge
 import app.fieldtick.spectrum.SnapshotItem
 import app.fieldtick.spectrum.SpectrumActions
 import app.fieldtick.spectrum.SpectrumAnalysis
@@ -56,8 +65,18 @@ import java.util.concurrent.atomic.AtomicBoolean
 fun interface SpectrumAnalyzer {
     fun analyze(spectrum: SpectrumSeries, background: SpectrumSeries?, subtractForPeaks: Boolean): SpectrumAnalysisResult
 
+    /** Same with the K/U/Th [kuth] sensitivity (user calibration or rough default); analyzers that ignore it just forward. */
+    fun analyze(spectrum: SpectrumSeries, background: SpectrumSeries?, subtractForPeaks: Boolean, kuth: KuthSensitivity?): SpectrumAnalysisResult =
+        analyze(spectrum, background, subtractForPeaks)
+
     companion object {
-        val Default = SpectrumAnalyzer { s, b, sub -> SpectrumAnalysis.analyze(s, b, sub) }
+        val Default: SpectrumAnalyzer = object : SpectrumAnalyzer {
+            override fun analyze(spectrum: SpectrumSeries, background: SpectrumSeries?, subtractForPeaks: Boolean) =
+                SpectrumAnalysis.analyze(spectrum, background, subtractForPeaks)
+
+            override fun analyze(spectrum: SpectrumSeries, background: SpectrumSeries?, subtractForPeaks: Boolean, kuth: KuthSensitivity?) =
+                SpectrumAnalysis.analyze(spectrum, background, subtractForPeaks, kuthSensitivity = kuth)
+        }
     }
 }
 
@@ -75,8 +94,10 @@ data class SpectrumLabels(
 internal object SpectrumSeriesFactory {
     fun liveTime(s: SpectrumSnapshot): Double = s.liveTimeS?.takeIf { it > 0 } ?: s.realTimeS
 
+    /** Analysis form of a stored spectrum: its stored (lower-edge) coefficients become the channel-centre calibration. */
     fun data(s: SpectrumSnapshot): SpectrumData? =
-        if (s.counts.isEmpty() || liveTime(s) <= 0) null else SpectrumData.fromCounts(s.counts, liveTime(s), s.a0, s.a1, s.a2)
+        if (s.counts.isEmpty() || liveTime(s) <= 0) null
+        else SpectrumData.fromCounts(s.counts, liveTime(s), EnergyCalibration.fromStored(s.calibrationCoefficients()))
 
     fun series(prefix: String, s: SpectrumSnapshot, label: String): SpectrumSeries? =
         data(s)?.let { SpectrumSeries("$prefix-${s.id}", 1, it, label, s.realTimeS) }
@@ -155,7 +176,7 @@ class SpectrumViewModel(
                 val sp = r.spectrum
                 SpectrumSeries(
                     "live", r.version,
-                    SpectrumData.fromCounts(sp.counts, sp.durationS.toDouble(), sp.a0, sp.a1, sp.a2),
+                    SpectrumData.fromCounts(sp.counts, sp.durationS.toDouble(), sp.calibration),
                     labels.current, sp.durationS.toDouble(),
                 )
             }
@@ -195,6 +216,15 @@ class SpectrumViewModel(
         }
     }
 
+    private data class AnalysisInput(
+        val spectrum: SpectrumSeries?,
+        val background: SpectrumSeries?,
+        val subtract: Boolean,
+        val kuthReferences: String,
+        val kuthGeometry: KuthGeometry,
+        val model: String?,
+    )
+
     private data class Plot(
         val spectrum: SpectrumSeries?,
         val background: SpectrumSeries?,
@@ -203,12 +233,19 @@ class SpectrumViewModel(
         val analyzing: Boolean,
     )
 
+    /** The in-app energy calibration of the shown spectrum (live read or saved snapshot), for the chip above the plot. */
+    private val calibrationBadge: Flow<CalibrationBadge?> = combine(live, snapshot) { l, s ->
+        val p = if (snapshotId == null) l?.spectrum?.provenance else s?.calibrationProvenance
+        p?.takeIf { it.isInApp }?.let { CalibrationBadge(it.inAppVersion, it.inAppCreatedWallMs, it.stale) }
+    }.distinctUntilChanged()
+
     val state: StateFlow<SpectrumUiState> = combine(
         combine(currentSeries, backgroundSeries, compareSeries, analysis, analyzing, ::Plot),
         prefs.spectrum,
         chrome,
         busy,
-    ) { p, pr, c, b ->
+        calibrationBadge,
+    ) { p, pr, c, b, cal ->
         SpectrumUiState(
             spectrum = p.spectrum,
             background = p.background,
@@ -229,6 +266,9 @@ class SpectrumViewModel(
             snapshotWallMs = c.snapshotWallMs,
             snapshotName = c.snapshotName,
             noSpectrometer = c.noSpectrometer,
+            kuthReferences = KuthReference.decodeAll(pr.kuthReferences).size,
+            kuthGeometry = pr.kuthGeometry,
+            calibration = cal,
         )
     }.stateIn(
         viewModelScope, SharingStarted.Eagerly,
@@ -263,9 +303,13 @@ class SpectrumViewModel(
         }
         // Analysis: once per (spectrum version, background, subtraction) on the compute dispatcher.
         viewModelScope.launch {
-            combine(currentSeries, backgroundSeries, prefs.spectrum.map { it.view.subtractBackground }.distinctUntilChanged()) { s, b, sub ->
-                Triple(s, b, sub)
-            }.distinctUntilChanged().collectLatest { (s, b, sub) ->
+            combine(
+                currentSeries, backgroundSeries, prefs.spectrum.map { it.view.subtractBackground }.distinctUntilChanged(),
+                prefs.spectrum.map { it.kuthReferences to it.kuthGeometry }.distinctUntilChanged(),
+                chrome.map { it.deviceLabel?.substringBefore(" · ") }.distinctUntilChanged(),
+            ) { s, b, sub, cal, model ->
+                AnalysisInput(s, b, sub, cal.first, cal.second, model)
+            }.distinctUntilChanged().collectLatest { (s, b, sub, refs, geo, model) ->
                 if (s == null) {
                     analysis.value = null
                     analyzing.value = false
@@ -274,7 +318,13 @@ class SpectrumViewModel(
                 analyzing.value = true
                 try {
                     analysisRuns++
-                    val r = withContext(dispatchers.compute) { runCatching { analyzer.analyze(s, b, sub) }.getOrNull() }
+                    val r = withContext(dispatchers.compute) {
+                        runCatching {
+                            // User calibration when the references determine it, else the rough default of this model.
+                            val sens = KuthSensitivity.fromReferences(KuthReference.decodeAll(refs), geo) ?: KuthDefaults.forModel(model)
+                            analyzer.analyze(s, b, sub, sens)
+                        }.getOrNull()
+                    }
                     analysis.value = r
                 } finally {
                     analyzing.value = false
@@ -334,6 +384,16 @@ class SpectrumViewModel(
     override fun onAutoRefreshChange(seconds: Int) = prefs.updateSpectrum { it.copy(autoRefreshS = seconds.coerceAtLeast(0)) }
     override fun onClearCompare() = prefs.updateSpectrum { it.copy(compareId = null) }
 
+    override fun onAddKuthReference(kPercent: Double, uPpm: Double, thPpm: Double) {
+        val sp = currentSeries.value ?: return
+        val rates = KuthWindows.rates(sp.data, backgroundSeries.value?.data) ?: return
+        val ref = KuthReference(rates.cps, rates.variance, kPercent, uPpm, thPpm, sp.label)
+        prefs.updateSpectrum { it.copy(kuthReferences = KuthReference.encodeAll(KuthReference.decodeAll(it.kuthReferences) + ref)) }
+    }
+
+    override fun onClearKuthReferences() = prefs.updateSpectrum { it.copy(kuthReferences = "") }
+    override fun onKuthGeometryChange(geometry: KuthGeometry) = prefs.updateSpectrum { it.copy(kuthGeometry = geometry) }
+
     override fun onResetSpectrum() {
         if (snapshotId != null) return message(R.string.rec_spectrum_live_only)
         launchUi(R.string.rec_spectrum_reset_failed) {
@@ -376,7 +436,7 @@ class SpectrumViewModel(
             deviceKey = st.device?.storageKey.orEmpty(),
             name = name,
             isBackground = isBackground,
-        )
+        ).copy(a3 = sp.a3, calibration = sp.provenance)
     }
 
     /** The shown spectrum as an export model (with its background for viewers that subtract). */
@@ -399,7 +459,11 @@ class SpectrumViewModel(
                 // Firmware: the live detector's, or that of the session the snapshot was taken in (N42 records it).
                 val firmware = if (snapshotId == null) device.state.value.device?.firmware
                 else snapshot.value?.sessionId?.let { sessionFirmware(store, it) }
-                val sp = exported.copy(firmware = firmware?.trim()?.ifEmpty { null })
+                val analysisNote = app.fieldtick.spectrum.AnalysisNote.text(analysis.value)
+                val sp = exported.copy(
+                    firmware = firmware?.trim()?.ifEmpty { null },
+                    note = listOf(exported.note.trim(), analysisNote.orEmpty()).filter { it.isNotEmpty() }.joinToString("\n"),
+                )
                 val file = withContext(dispatchers.io) { RecordsExports.writeSpectrum(files, format, sp, zone) }
                 val mime = RecordsExports.spectrumMime(format, forSaf = !share)
                 emit(if (share) RecordsEffect.ShareFile(file, mime, subject = sp.name) else RecordsEffect.SaveFile(file, mime))
@@ -434,6 +498,8 @@ class SpectrumListViewModel(
     dispatchers: RecordsDispatchers = RecordsDispatchers(),
     private val labels: SpectrumLabels = SpectrumLabels(),
     private val zone: ZoneId = ZoneId.systemDefault(),
+    /** Localises importer error messages and default spectrum names; null = English (unit tests). */
+    private val importStrings: ImportStrings? = null,
 ) : RecordsViewModel(appScope, dispatchers), SpectrumListActions {
     /**
      * Isotope hints, keyed by (snapshot id, background id it was computed against), computed lazily off the
@@ -500,8 +566,11 @@ class SpectrumListViewModel(
             try {
                 val parsed = try {
                     val input = openStream()
-                        ?: throw ImportException(ImportErrorCode.READ_FAILED, "Cannot open the selected file")
-                    input.use { withContext(dispatchers.io) { SpectrumImport.parse(it) } }
+                    if (input == null) {
+                        message(SpR.string.sp_import_unreadable)
+                        return@launchApp
+                    }
+                    input.use { withContext(dispatchers.io) { SpectrumImport.parse(it, importStrings) } }
                 } catch (e: ImportException) {
                     val fixed = when (e.code) {
                         ImportErrorCode.TOO_LARGE -> SpR.string.sp_import_too_large
@@ -533,20 +602,20 @@ class SpectrumListViewModel(
                     if (duplicate(item.spectrum, item.isBackground)) {
                         duplicates++
                     } else {
-                        store.saveSpectrum(SpectrumImport.toSnapshot(item.spectrum, item.isBackground, displayName, driver))
+                        store.saveSpectrum(SpectrumImport.toSnapshot(item.spectrum, item.isBackground, displayName, driver, importStrings))
                         saved++
                     }
                     // A RadiaCode XML file may carry its background as a nested layer.
                     item.spectrum.background?.let { bg ->
                         if (duplicate(bg, true)) duplicates++ else {
-                            store.saveSpectrum(SpectrumImport.toSnapshot(bg, true, displayName, driver))
+                            store.saveSpectrum(SpectrumImport.toSnapshot(bg, true, displayName, driver, importStrings))
                             saved++
                         }
                     }
                 }
                 if (saved > 0) message(SpR.string.sp_import_done, saved.toString())
                 if (duplicates > 0) message(SpR.string.sp_import_duplicates, duplicates.toString())
-                if (saved == 0 && duplicates == 0) message(SpR.string.sp_import_failed, "the file contains no spectra")
+                if (saved == 0 && duplicates == 0) message(SpR.string.sp_import_empty)
             } finally {
                 importBusy.set(false)
             }

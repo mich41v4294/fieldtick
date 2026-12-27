@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="privacy_title">Súkromie</string>
+    <string name="privacy_summary_online">Online vyhľadávanie miest je zapnuté</string>
+    <string name="privacy_summary_offline">Funguje úplne offline</string>
+    <string name="privacy_promise_title">Nič neopustí telefón samo</string>
+    <string name="privacy_promise_body">FieldTick nezbiera žiadne údaje a nemá účet. Nižšie uvedené prepínače riadia jediné funkcie, ktoré kontaktujú iný server alebo ukladajú ladiace súbory; všetko ostatné funguje offline.</string>
+    <string name="privacy_online_header">Online služby</string>
+    <string name="privacy_online_footer">Online funkcie sa pýtajú len vtedy, keď ich používate.</string>
+    <string name="privacy_online_search">Online vyhľadávanie miest</string>
+    <string name="privacy_online_search_summary">Odošle text zadaný do vyhľadávania na mape a približný stred mapy verejnej službe na vyhľadávanie miest.</string>
+    <string name="privacy_layers">Vrstvy Žhavá místa a Safecast</string>
+    <string name="privacy_layers_summary">Zapínajú a vypínajú sa v Mapa › Vrstvy. Po zapnutí mapa žiada ich servery o údaje o zobrazenej oblasti.</string>
+    <string name="privacy_group_lan">Hľadať priateľov v miestnej sieti</string>
+    <string name="privacy_group_lan_summary">Skupinový režim sa môže oznámiť v sieti Wi-Fi, aby sa priatelia v blízkosti mohli pripojiť. Obsah je šifrovaný end-to-end.</string>
+    <string name="privacy_device_header">V tomto telefóne</string>
+    <string name="privacy_capture">Záznam surových údajov</string>
+    <string name="privacy_capture_summary">Ukladá, čo detektor posiela, do súboru v telefóne na ladenie. Nič sa nikam neodosiela.</string>
+    <string name="privacy_crash_prompt">Otázka na hlásenia o páde</string>
+    <string name="privacy_crash_prompt_summary">Po páde sa opýta, či ho chcete nahlásiť. Nič sa neodošle, kým sa nerozhodnete.</string>
+    <string name="privacy_more_header">Súvisiace</string>
+    <string name="privacy_sharing_summary">Kto vidí vaše nálezy a ako presne sa zdieľajú polohy.</string>
+    <string name="privacy_integrations_summary">MQTT a miestne vysielanie: len po vašom nastavení.</string>
+    <string name="privacy_backup_summary">Zálohy idú len tam, kam určíte: do súboru, priečinka alebo vášho Disku Google.</string>
+</resources>

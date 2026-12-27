@@ -32,6 +32,12 @@ class FileStoreTest {
         assertThat(store.deletePhotos(listOf("../x"))).isEqualTo(0)
     }
 
+    @Test fun sanitizeKeepsExtensionWhenTruncating() {
+        val out = FileStore.sanitizeFileName("a".repeat(300) + ".gpx")
+        assertThat(out).hasLength(120)
+        assertThat(out).endsWith("a.gpx")
+    }
+
     @Test fun sanitizeKeepsCzechLetters() {
         assertThat(FileStore.sanitizeFileName("Jáchymov – šachta č. 1/2.gpx")).isEqualTo("Jáchymov _ šachta č. 1_2.gpx")
         assertThat(FileStore.sanitizeFileName("...")).isEqualTo("file")

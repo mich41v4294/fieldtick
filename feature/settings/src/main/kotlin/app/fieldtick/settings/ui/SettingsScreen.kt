@@ -4,14 +4,19 @@ package app.fieldtick.settings.ui
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.Shield
@@ -59,6 +64,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     showBack: Boolean = false,
     onOpenRecords: (() -> Unit)? = null,
+    onOpenDoseLog: (() -> Unit)? = null,
 ) {
     val s = state.settings
     val locale = currentLocale()
@@ -77,6 +83,13 @@ fun SettingsScreen(
                 block("backup_reminder", topPadding = false) {
                     BackupReminderCard(state.backup) { actions.onNavigate(SettingsDestination.BACKUP) }
                 }
+            }
+            if (state.showFeedbackTip) {
+                feedbackTip(
+                    "feedback_tip",
+                    onReport = { actions.onOpenFeedback(app.fieldtick.model.feedback.FeedbackLink.REPORT_PROBLEM); actions.onDismissFeedbackTip() },
+                    onDismiss = actions::onDismissFeedbackTip,
+                )
             }
             group("detect", header = { stringResource(R.string.settings_group_field) }) {
                 row {
@@ -143,6 +156,23 @@ fun SettingsScreen(
                         leading = { ShapeIcon(Icons.Outlined.History, MaterialShapes.Cookie7Sided.toShape(), cs.secondaryContainer, cs.onSecondaryContainer) },
                     )
                 }
+                if (onOpenDoseLog != null) row {
+                    val cs = MaterialTheme.colorScheme
+                    NavRow(
+                        shapes = it,
+                        title = stringResource(R.string.settings_dose_log_title),
+                        summary = stringResource(R.string.settings_dose_log_summary),
+                        onClick = onOpenDoseLog,
+                        leading = { ShapeIcon(Icons.Outlined.BarChart, MaterialShapes.Cookie6Sided.toShape(), cs.tertiaryContainer, cs.onTertiaryContainer) },
+                    )
+                }
+                row {
+                    val p = state.privacy
+                    val summary = stringResource(
+                        if (p.onlinePlaceSearch) R.string.privacy_summary_online else R.string.privacy_summary_offline,
+                    )
+                    TopRow(it, SettingsDestination.PRIVACY, actions, Icons.Outlined.PrivacyTip, MaterialShapes.Flower, stringResource(R.string.privacy_title), summary, tone = 1)
+                }
                 row {
                     val sh = s.sharing
                     val summary = (if (sh.privateByDefault) stringResource(R.string.settings_sharing_private) else stringResource(R.string.settings_sharing_shared)) +
@@ -176,6 +206,24 @@ fun SettingsScreen(
                     )
                 }
                 row {
+                    TopRow(
+                        it, SettingsDestination.GROUP, actions, Icons.Outlined.Groups, MaterialShapes.Cookie9Sided,
+                        stringResource(R.string.settings_group_title), stringResource(R.string.settings_group_summary), tone = 0,
+                    )
+                }
+                row {
+                    TopRow(
+                        it, SettingsDestination.PRINTERS, actions, Icons.Outlined.Print, MaterialShapes.Cookie6Sided,
+                        stringResource(R.string.settings_printers_title), stringResource(R.string.settings_printers_summary), tone = 1,
+                    )
+                }
+                row {
+                    TopRow(
+                        it, SettingsDestination.NOTIFICATIONS, actions, Icons.Outlined.Notifications, MaterialShapes.Pentagon,
+                        stringResource(R.string.settings_notifications_title), stringResource(R.string.settings_notifications_summary), tone = 0,
+                    )
+                }
+                row {
                     val pending = state.setupIssues
                     TopRow(
                         it, SettingsDestination.PERMISSIONS, actions, Icons.Outlined.Checklist, MaterialShapes.Flower,
@@ -199,6 +247,7 @@ fun SettingsScreen(
                     )
                 }
             }
+            feedbackGroup("feedback", actions::onOpenFeedback)
         }
     }
 }
@@ -252,7 +301,7 @@ internal fun linkStateLabel(link: LinkState): String = stringResource(
 val SettingsDestination.isSettingsSection: Boolean
     get() = this in setOf(
         SettingsDestination.ROOT, SettingsDestination.ALARMS, SettingsDestination.SOUND, SettingsDestination.DISPLAY,
-        SettingsDestination.WATCH, SettingsDestination.MAP, SettingsDestination.SHARING, SettingsDestination.BACKUP,
+        SettingsDestination.WATCH, SettingsDestination.MAP, SettingsDestination.SHARING, SettingsDestination.PRIVACY, SettingsDestination.BACKUP,
     )
 
 /**
@@ -269,16 +318,19 @@ fun SettingsSection(
     modifier: Modifier = Modifier,
     /** ROOT only: opens the Records destination (see [SettingsScreen]). */
     onOpenRecords: (() -> Unit)? = null,
+    /** ROOT only: opens the personal dose log (see [SettingsScreen]). */
+    onOpenDoseLog: (() -> Unit)? = null,
 ) {
     ProvideGloveMode(state.settings.display.gloveMode) {
         when (destination) {
-            SettingsDestination.ROOT -> SettingsScreen(state, actions, modifier, onOpenRecords = onOpenRecords)
+            SettingsDestination.ROOT -> SettingsScreen(state, actions, modifier, onOpenRecords = onOpenRecords, onOpenDoseLog = onOpenDoseLog)
             SettingsDestination.ALARMS -> AlarmsSettingsScreen(state, actions, modifier)
             SettingsDestination.SOUND -> SoundSettingsScreen(state, actions, modifier)
             SettingsDestination.DISPLAY -> DisplaySettingsScreen(state, actions, modifier)
             SettingsDestination.WATCH -> WatchSettingsScreen(state, actions, modifier)
             SettingsDestination.MAP -> MapSettingsScreen(state, actions, modifier)
             SettingsDestination.SHARING -> SharingSettingsScreen(state, actions, modifier)
+            SettingsDestination.PRIVACY -> PrivacySettingsScreen(state, actions, modifier)
             SettingsDestination.BACKUP -> BackupSettingsScreen(state, actions, modifier)
             else -> Unit
         }

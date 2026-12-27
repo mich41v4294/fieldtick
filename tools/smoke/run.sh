@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Runs the instrumented smoke suite (annotation app.fieldtick.smoke.Smoke, app/src/androidTest/.../smoke) on one
+# emulator/device and collects the evidence. Used by .github/workflows/smoke.yml; also fine locally:
+#   tools/smoke/run.sh emulator-5554 app/build/outputs/apk/debug/app-debug.apk \
+#       app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk out
+# Exit status: 0 = every test passed, 1 = a test failed, 2 = usage error. `am instrument` itself always exits 0,
+# so the result is read from its output. The serial is mandatory: never fall back to "whatever adb finds".
+set -u
+[ "$#" -eq 4 ] || { echo "usage: $0 <adb-serial> <app.apk> <test.apk> <output-dir>" >&2; exit 2; }
+SERIAL="$1"; APK="$2"; TEST_APK="$3"; OUT="$4"
+adb() { command adb -s "$SERIAL" "$@"; }
+mkdir -p "$OUT"
+
+adb install -r -t -g "$APK" >/dev/null || exit 2
+adb install -r -t -g "$TEST_APK" >/dev/null || exit 2
+adb shell pm clear app.fieldtick >/dev/null   # fresh first run: the onboarding test needs it
+adb shell rm -rf /data/local/tmp/smoke
+adb logcat -c
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+adb shell svc power stayon true
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+adb shell settings put system font_scale 1.0
+
+adb shell am instrument -w -e annotation app.fieldtick.smoke.Smoke \
+    app.fieldtick.test/androidx.test.runner.AndroidJUnitRunner | tee "$OUT/instrument.txt"
+
+adb logcat -d -v time > "$OUT/logcat.txt" || true
+adb pull /data/local/tmp/smoke "$OUT/screenshots" >/dev/null 2>&1 || true
+adb exec-out screencap -p > "$OUT/final-screen.png" 2>/dev/null || true
+
+if grep -q "^OK (" "$OUT/instrument.txt"; then
+    echo "smoke: all tests passed"
+    exit 0
+fi
+echo "smoke: FAILED (see $OUT/instrument.txt)" >&2
+exit 1

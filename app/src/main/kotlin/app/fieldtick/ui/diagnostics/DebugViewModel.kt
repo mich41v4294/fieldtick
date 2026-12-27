@@ -12,6 +12,7 @@ import app.fieldtick.engine.SurveyState
 import app.fieldtick.ui.connect.ScanController
 import app.fieldtick.ui.connect.TextResolver
 import app.fieldtick.ui.connect.scanErrorText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +28,17 @@ class DebugViewModel(
     val scan = ScanController(commands::scan, viewModelScope, describeError = { scanErrorText(text, it) })
     private val messageChannel = Channel<String>(Channel.BUFFERED)
     val messages: Flow<String> = messageChannel.receiveAsFlow()
+
+    /** Starts the survey; a refused foreground-service start (app not in the foreground) is reported, not thrown. */
+    fun startSurvey(target: app.fieldtick.session.Target): Boolean = try {
+        commands.start(target)
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        messageChannel.trySend(text.get(R.string.ft_setup_survey_start_failed))
+        false
+    }
 
     fun pingWatch() {
         viewModelScope.launch {

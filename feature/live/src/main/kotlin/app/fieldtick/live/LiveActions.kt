@@ -2,6 +2,9 @@ package app.fieldtick.live
 
 import androidx.compose.runtime.Immutable
 
+/** The status chips that open a settings page when tapped. */
+enum class StatusChipKind { GPS, WATCH, SOUND }
+
 /**
  * Every user intent on the Live screen. All default to no-ops so previews and tests can pass
  * only what they need; the integration layer should wire all of them.
@@ -28,6 +31,10 @@ data class LiveActions(
     val onStartRockMeasurement: () -> Unit = {},
     /** Open the guided standard rock measurement (FieldTick Rock Protocol). */
     val onStartStandardRockMeasurement: () -> Unit = {},
+    /** Open the QR scanner for a sample label (opens that find). */
+    val onScanLabel: () -> Unit = {},
+    /** Open the car survey screen (driving mode, docs/design/CAR_MODE.md). */
+    val onOpenCarMode: () -> Unit = {},
     /** Finish counting now; the state moves to [RockPhase.RESULT]. */
     val onStopRockMeasurement: () -> Unit = {},
     /** Abort a running measurement (sheet dismissed or Cancel) without a result. */
@@ -44,6 +51,8 @@ data class LiveActions(
     val onChartLogScaleChange: (Boolean) -> Unit = {},
     /** Tap on the status row (open device / audio / settings details). */
     val onOpenStatus: () -> Unit = {},
+    /** Tap on the GPS, watch or sound status chip: open the matching settings page (see [StatusChipKind]). */
+    val onOpenStatusChip: (StatusChipKind) -> Unit = {},
     /** "Fix" on the blocked-alarm-notifications warning: open the system notification settings. */
     val onFixAlarmNotifications: () -> Unit = {},
 )

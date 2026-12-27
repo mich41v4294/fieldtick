@@ -59,24 +59,24 @@ data class DetectorConfigEnvelope(
         private val prettyJson = Json { prettyPrint = true }
 
         /** Parses a `fieldtick.detector-config` v1 envelope. Throws [IllegalArgumentException] on invalid input. */
-        fun decode(text: String): DetectorConfigEnvelope {
+        fun decode(text: String, strings: ImportStrings? = null): DetectorConfigEnvelope {
             val clean = text.removePrefix("\uFEFF")
             require(clean.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) {
-                "Detector config exceeds $MAX_BYTES bytes"
+                strings.textOr(R.string.imp_msg_cfgdec_too_large, "Detector config exceeds $MAX_BYTES bytes", MAX_BYTES)
             }
             val root = try {
                 Json.parseToJsonElement(clean).jsonObject
             } catch (e: Exception) {
-                throw IllegalArgumentException("Not a valid JSON object", e)
+                throw IllegalArgumentException(strings.textOr(R.string.imp_msg_cfgdec_not_json, "Not a valid JSON object"), e)
             }
             val schema = root.str("schema") ?: root.str("format")
-            require(schema == SCHEMA) { "Not a FieldTick detector config file" }
+            require(schema == SCHEMA) { strings.textOr(R.string.imp_msg_cfgdec_not_config, "Not a FieldTick detector config file") }
             val version = (root["version"] as? JsonPrimitive)?.intOrNull ?: 0
-            require(version in 1..VERSION) { "Unsupported detector config version: $version" }
+            require(version in 1..VERSION) { strings.textOr(R.string.imp_msg_cfgdec_version, "Unsupported detector config version: $version", version) }
             val driverId = root.str("driverId")?.trim().orEmpty()
-            require(driverId.isNotEmpty() && driverId.length <= 64) { "Missing or invalid driverId" }
+            require(driverId.isNotEmpty() && driverId.length <= 64) { strings.textOr(R.string.imp_msg_cfgdec_driver, "Missing or invalid driverId") }
             val displayName = root.str("displayName")?.trim().orEmpty().ifEmpty { driverId }.take(120)
-            val config = root["config"] as? JsonObject ?: throw IllegalArgumentException("Missing 'config' object")
+            val config = root["config"] as? JsonObject ?: throw IllegalArgumentException(strings.textOr(R.string.imp_msg_cfgdec_no_config, "Missing 'config' object"))
             val createdAt = (root["createdAt"] as? JsonPrimitive)?.longOrNull ?: 0L
             return DetectorConfigEnvelope(
                 schema = SCHEMA,

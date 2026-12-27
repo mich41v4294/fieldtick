@@ -61,6 +61,11 @@ data class SessionListItem(
     val isPrivate: Boolean,
     /** Severity of [maxDoseRate] on the user's ladder. */
     val level: AlarmLevel,
+    /** "Trip · Author" of the shared trip file this session came from; null for the user's own sessions. */
+    val originLabel: String? = null,
+    /** Group outing (hex) this walk was shared in, and its chip; null for solo walks. */
+    val groupOutingId: String? = null,
+    val group: GroupChipUi? = null,
 ) {
     val isActive: Boolean get() = endWallMs == null
     val durationMs: Long? get() = endWallMs?.let { (it - startWallMs).coerceAtLeast(0) }
@@ -117,6 +122,9 @@ data class RockUi(
     val compliant: Boolean = false,
     /** `RockGeometry` name (SPECIMEN / OUTCROP) of a standard measurement. */
     val geometry: String? = null,
+    /** Indicative spectrum hint (`SourceHint` name) and its `HintConfidence` name, for the main-chain line of a label. */
+    val isotopeHint: String? = null,
+    val hintConfidence: String? = null,
 ) {
     val significance: Double get() = if (netCpsSigma > 0) netCps / netCpsSigma else 0.0
     val comparable: ComparableScore get() = ComparableScore(netMicroSvH, netMicroSvHSigma, ratio, ratioSigma)
@@ -139,7 +147,10 @@ data class FindItem(
     val ratio: Double?,
     val photos: List<PhotoRef> = emptyList(),
     val rock: RockUi? = null,
+    /** Not public (Private or Group); see [visibility]. */
     val isPrivate: Boolean,
+    /** The Group level: not public, but shared with my group during outings. */
+    val shareWithGroup: Boolean = false,
     val sharedAt: Long? = null,
     /** Detector short model, e.g. `RC-110` (from the rock measurement or the session). */
     val deviceModel: String = "",
@@ -154,10 +165,20 @@ data class FindItem(
     val level: AlarmLevel = AlarmLevel.NONE,
     /** Transport link used when the find was recorded (null when unknown). */
     val transport: TransportKind? = null,
+    /** "Trip · Author" of the shared trip file this find came from; null for the user's own finds. */
+    val originLabel: String? = null,
 ) {
     val hasLocation: Boolean
         get() = lat != null && lon != null && lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0
     val coverPhoto: PhotoRef? get() = photos.firstOrNull()
+
+    /** Private / Group / Public. */
+    val visibility: app.fieldtick.data.db.FindVisibility
+        get() = when {
+            !isPrivate -> app.fieldtick.data.db.FindVisibility.PUBLIC
+            shareWithGroup -> app.fieldtick.data.db.FindVisibility.GROUP
+            else -> app.fieldtick.data.db.FindVisibility.PRIVATE
+        }
 
     /**
      * False for a find "placed on map" away from the user (stored without a reading as 0/0; a real detector
@@ -185,7 +206,25 @@ data class FindsUiState(
     val order: FindOrder = FindOrder.NEWEST,
     val loading: Boolean = false,
     val display: SessionsDisplay = SessionsDisplay(),
+    /** A bulk Group / Public change would send finds from before the running group outing: asks first (null = nothing to ask). */
+    val bulkShare: BulkSharePrompt? = null,
 )
+
+/** "[olderCount] finds from before this outing will be shared with the group, with exact positions" (of [total] selected). */
+@Immutable
+data class BulkSharePrompt(val olderCount: Int, val total: Int)
+
+/** Answers to [BulkSharePrompt]. */
+enum class BulkShareChoice {
+    /** Share every selected find with the outing. */
+    SHARE_ALL,
+
+    /** Change the level of every selected find, but send only the ones made during the outing. */
+    ONLY_NEW,
+
+    /** Change nothing. */
+    CANCEL,
+}
 
 /** Kinds of timeline entries in a session. */
 enum class TimelineKind { ALARM, ALARM_CLEARED, HOTSPOT, BACKGROUND, FIND, CONNECTED, DISCONNECTED, NOTE, RECOVERED, RESUMED, ROCK, OTHER }
@@ -227,6 +266,10 @@ data class SessionHeader(
     val level: AlarmLevel,
     /** Transport link used for the session (null when unknown). */
     val transport: TransportKind? = null,
+    /** "Trip · Author" of the shared trip file this session came from; null for the user's own sessions. */
+    val originLabel: String? = null,
+    /** Group outing (hex) this walk was shared in; null for solo walks. */
+    val groupOutingId: String? = null,
 ) {
     val isActive: Boolean get() = endWallMs == null
     val maxRatio: Double? get() = backgroundMicroSvH?.takeIf { it > 0 }?.let { maxDoseRate / it }
@@ -263,10 +306,31 @@ data class SessionDetailUiState(
     /** Where to centre the Žhavá místa map (e.g. the hottest point); null = no position. */
     val hottestLat: Double? = null,
     val hottestLon: Double? = null,
+    /** First and last recorded position of the track (for "Share start / end"); null without GPS. */
+    val startLat: Double? = null,
+    val startLon: Double? = null,
+    val endLat: Double? = null,
+    val endLon: Double? = null,
     /** Format currently being written, for a progress indicator. */
     val exporting: SessionExportFormat? = null,
     val loading: Boolean = false,
     val display: SessionsDisplay = SessionsDisplay(),
+    /** Elevation + dose profile of the track; null when the session has no (usable) altitude, which hides the card. */
+    val profile: ElevationProfileUi? = null,
+    /** Set for a session of a group outing with other members: who a share includes. */
+    val groupShare: GroupShareUi? = null,
+    /** The people, tracks and finds of the group outing this walk belongs to; null for solo walks. */
+    val group: GroupOutingRecordUi? = null,
+)
+
+/**
+ * The elevation profile plus the colour of each of its points (the map's dose-band colour of the point's dose rate,
+ * ARGB, same length as `profile.points`; computed where the map's colour scale lives).
+ */
+@Immutable
+data class ElevationProfileUi(
+    val profile: app.fieldtick.model.profile.TrackProfile,
+    val colorsArgb: List<Int>,
 )
 
 /** Spectrum attached to a find, with an (indicative) isotope hint. */
@@ -276,6 +340,8 @@ data class SpectrumHint(
     /** e.g. "Uranium series (Bi-214 609 keV)". */
     val hint: String?,
     val realTimeS: Double,
+    /** The main radiation chain of the spectrum (isotope analysis, indicative), null when none is identified. */
+    val chain: app.fieldtick.signal.spectrum.MainChain? = null,
 )
 
 /** State of [app.fieldtick.sessions.ui.FindDetailScreen]. */
@@ -291,6 +357,10 @@ data class FindDetailUiState(
     val placeName: String? = null,
     val loading: Boolean = false,
     val display: SessionsDisplay = SessionsDisplay(),
+    /** Voice notes block; null hides it (hosts without voice notes, previews). */
+    val voice: VoiceUiState? = null,
+    /** Set for a find kept from a friend of a group outing: public sharing needs that friend's consent. */
+    val groupShare: FindGroupShareUi? = null,
 )
 
 /** Ranking orderings for rock measurements (mirrors `RockSort`). */

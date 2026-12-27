@@ -1,9 +1,9 @@
 # Generator fixture
 
-<!-- supported-detectors:begin -->
+<!-- BEGIN GENERATED: supported-detectors -->
 ## Supported detectors
 
 This stale content must be replaced.
-<!-- supported-detectors:end -->
+<!-- END GENERATED: supported-detectors -->
 
 Tail remains unchanged.

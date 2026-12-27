@@ -12,7 +12,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.fieldtick.FieldTickApp
+import app.fieldtick.R
 import app.fieldtick.app
+import app.fieldtick.feedback.openBugForm
+import app.fieldtick.importer.ContextImportStrings
 import app.fieldtick.importer.ImportHubUiState
 import app.fieldtick.importer.ImportOptions
 import app.fieldtick.importer.ImportSessionController
@@ -21,6 +24,7 @@ import app.fieldtick.importer.OpenTarget
 import app.fieldtick.importer.SafeIngestion
 import app.fieldtick.importer.createDefaultImportRegistry
 import app.fieldtick.importer.ui.ImportHubScreen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.io.File
@@ -28,10 +32,17 @@ import java.io.File
 class ImportHubViewModel(
     private val app: FieldTickApp,
 ) : ViewModel() {
-    private val ingestion = SafeIngestion(File(app.cacheDir, "import_staging"))
+    private val strings = ContextImportStrings(app)
+    private val ingestion = SafeIngestion(File(app.cacheDir, "import_staging"), strings)
     private val backend = AppImportBackend(app.graph)
-    private val registry = createDefaultImportRegistry(backend, app.graph.detectorConfigRegistry)
-    private val controller = ImportSessionController(ingestion, registry)
+    private val registry = createDefaultImportRegistry(backend, strings, app.graph.detectorConfigRegistry)
+    private val controller = ImportSessionController(ingestion, registry, strings)
+
+    init {
+        // Housekeeping: a crashed/killed import session can leave staged copies in the cache that
+        // no session will ever clean up. Purge stale ones once, off the main thread.
+        viewModelScope.launch(Dispatchers.IO) { runCatching { ingestion.cleanupOld() } }
+    }
 
     val state: StateFlow<ImportHubUiState> = controller.state
     private var loadedUris: List<IncomingImportUri>? = null
@@ -77,6 +88,7 @@ fun ImportHubRoute(
     onOpenTarget: (OpenTarget) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val app = context.app
     val vm: ImportHubViewModel = viewModel(factory = ImportHubViewModel.factory(app))
     val pending by app.graph.pendingImportUris.collectAsStateWithLifecycle()
@@ -99,6 +111,12 @@ fun ImportHubRoute(
         onCancel = {
             vm.dismissAndCleanup()
             onClose()
+        },
+        onReportProblem = { format, error ->
+            // Only the format and the error class go into the form, never the file name, content or path.
+            if (!context.openBugForm("Import failed ($format)", "Importing a $format file failed with error $error.")) {
+                android.widget.Toast.makeText(context, resources.getString(R.string.ft_gh_no_browser), android.widget.Toast.LENGTH_SHORT).show()
+            }
         },
     )
 }

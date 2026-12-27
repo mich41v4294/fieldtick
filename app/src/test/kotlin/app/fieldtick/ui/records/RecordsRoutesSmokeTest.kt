@@ -1,14 +1,23 @@
 package app.fieldtick.ui.records
 
 import android.app.Application
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -16,6 +25,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.data.db.Find
 import app.fieldtick.data.db.SamplePoint
@@ -105,10 +117,10 @@ class RecordsRoutesSmokeTest {
         host { SessionDetailRoute(sid, onBack = {}, onOpenFind = {}) }
         waitForText("Torbernite crust")
         compose.waitUntil(10_000) {
-            runCatching { compose.onNodeWithTag("session_map_fullscreen_button", useUnmergedTree = true).fetchSemanticsNode() }.isSuccess
+            runCatching { compose.onNodeWithTag("session_map_open_fullscreen").fetchSemanticsNode() }.isSuccess
         }
-        compose.waitForIdle()
-        compose.onNodeWithTag("session_map_fullscreen_button").performScrollTo().performClick()
+        // The inline map has no fullscreen button any more: the map itself is the tap target.
+        compose.onNodeWithTag("session_map_open_fullscreen").performScrollTo().performClick()
         compose.waitUntil(10_000) {
             runCatching { compose.onNodeWithContentDescription("Close full screen map").fetchSemanticsNode() }.isSuccess
         }
@@ -133,8 +145,85 @@ class RecordsRoutesSmokeTest {
                 )
             }
         }
-        compose.onNodeWithTag("session_map_fullscreen_button", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("session_map_open_fullscreen").performClick()
         compose.onNodeWithContentDescription("Close full screen map").assertExists()
+    }
+
+    @Test fun inlineMapHidesControlsAndFullscreenShowsThem() {
+        val (sid, _) = seed()
+        host { SessionDetailRoute(sid, onBack = {}, onOpenFind = {}) }
+        waitForText("Torbernite crust")
+        compose.waitUntil(10_000) {
+            runCatching { compose.onNodeWithTag("session_map", useUnmergedTree = true).fetchSemanticsNode() }.isSuccess
+        }
+        // Inline: no fullscreen button and no map controls — the map is a static preview.
+        compose.onNodeWithTag("session_map_fullscreen_button", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Zoom in").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Follow my position").assertDoesNotExist()
+        compose.onNodeWithTag("session_map_open_fullscreen").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            runCatching { compose.onNodeWithContentDescription("Close full screen map").fetchSemanticsNode() }.isSuccess
+        }
+        // Full screen: the controls are available again.
+        compose.onNodeWithContentDescription("Zoom in").assertExists()
+        compose.onNodeWithContentDescription("Zoom out").assertExists()
+        compose.onNodeWithContentDescription("Follow my position").assertExists()
+    }
+
+    @Test fun inlineMapStaysStaticAndThePageScrollsOverIt() {
+        lateinit var scroll: ScrollState
+        compose.setContent {
+            CompositionLocalProvider(LocalRecordsMapEnabled provides false) {
+                val state = rememberScrollState()
+                scroll = state
+                Column(Modifier.fillMaxSize().verticalScroll(state)) {
+                    RecordsMapPreview(
+                        style = MapStyle.TOPO,
+                        track = listOf(MapTrackPoint(50.0, 12.0, 0.1, wallMs = 1_000)),
+                        heat = emptyList(),
+                        finds = emptyList(),
+                        colorScale = DoseColorScale(),
+                        description = "Map",
+                        modifier = Modifier.fillMaxWidth().height(240.dp),
+                        interactive = true,
+                    )
+                    Box(Modifier.height(1500.dp))
+                }
+            }
+        }
+        // The inline map handles no gestures: a drag over it scrolls the page instead of the map.
+        compose.onNodeWithTag("session_map_open_fullscreen").performTouchInput {
+            swipe(center, Offset(center.x, center.y - 100f), durationMillis = 300)
+        }
+        compose.waitForIdle()
+        assertThat(scroll.value).isGreaterThan(0)
+    }
+
+    @Test fun fullscreenTrackTapShowsPointInfo() {
+        compose.setContent {
+            CompositionLocalProvider(LocalRecordsMapEnabled provides false) {
+                RecordsMapPreview(
+                    style = MapStyle.TOPO,
+                    track = listOf(MapTrackPoint(50.0, 12.0, 0.42, wallMs = 5_000)),
+                    heat = emptyList(),
+                    finds = emptyList(),
+                    colorScale = DoseColorScale(),
+                    description = "Map",
+                    modifier = Modifier.fillMaxSize(),
+                    interactive = true,
+                )
+            }
+        }
+        compose.onNodeWithTag("session_map_open_fullscreen").performClick()
+        compose.waitUntil(10_000) {
+            runCatching { compose.onNodeWithTag("session_map_fullscreen", useUnmergedTree = true).fetchSemanticsNode() }.isSuccess
+        }
+        // A single-sample track is drawn at the centre of the schematic map; tap it.
+        compose.onNodeWithTag("session_map_fullscreen", useUnmergedTree = true).performTouchInput { click(center) }
+        compose.waitUntil(10_000) {
+            runCatching { compose.onNodeWithText("0.42", substring = true).fetchSemanticsNode() }.isSuccess
+        }
+        compose.onNodeWithText("50.00000", substring = true).assertExists()
     }
 
     @Test fun chartSelectionUpdatesMapDescription() {

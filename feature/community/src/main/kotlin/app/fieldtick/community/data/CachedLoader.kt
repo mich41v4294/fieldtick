@@ -28,7 +28,8 @@ fun <T> LoadResult<T>.valueOrNull(): Loaded<T>? = (this as? LoadResult.Ok<T>)?.v
  * - a fresh cache entry (younger than the caller's TTL) answers without a request;
  * - when stale, a conditional request revalidates (304 → same body, new fetch time);
  * - if that fails, the stale copy is returned with [Loaded.error] set ("cached · 3 h ago");
- * - "refresh" (`force`) is ignored within [MIN_REFRESH_MS] of the last fetch;
+ * - a manual refresh (`force`) skips the TTL but is ignored within [MIN_REFRESH_MS] (60 s) of the last fetch, and
+ *   still revalidates with ETag / If-Modified-Since, so an unchanged list costs a 304;
  * - parsed values are memoised per key and fetch time, so a cached list is parsed once.
  *
  * [pinnedKeys] (e.g. bulk lists) are never evicted from the parse memo.
@@ -119,7 +120,8 @@ class CachedLoader(
 
     companion object {
         const val HOUR = 3_600_000L
-        const val MIN_REFRESH_MS = 5 * 60_000L
+        /** Shortest gap between two manual refreshes of one list (also the UI guard, see [ManualRefreshGuard]). */
+        const val MIN_REFRESH_MS = 60_000L
 
         /** Guards against HTML error pages answered with 200 (lists would otherwise parse as empty). */
         fun looksLikeJson(body: String): Boolean {

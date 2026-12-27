@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Offline packs: one-tap area packs (map tiles, allowed LiDAR/terrain overlays, elevation, community lists) for use without signal. -->
+    <string name="offline_pack_open">Offline packs</string>
+    <string name="offline_pack_open_desc">Plan at home: map, terrain, elevation and community data for one area in one go</string>
+    <string name="offline_pack_title">Offline packs</string>
+    <string name="offline_pack_region_name">Pack: %1$s</string>
+
+    <string name="offline_pack_err_paused">The map download was paused in Offline maps.</string>
+    <string name="offline_pack_err_network">No connection. Try again when you have signal.</string>
+    <string name="offline_pack_err_limit">The map download reached a provider limit. Choose a smaller area or less detail.</string>
+
+    <string name="offline_pack_new">New pack</string>
+    <string name="offline_pack_area">Area</string>
+    <string name="offline_pack_area_view">Current map view</string>
+    <string name="offline_pack_area_saved">Saved area</string>
+    <string name="offline_pack_area_find">Around a find</string>
+    <string name="offline_pack_area_none_saved">No saved areas yet. Draw an area in the sweep helper on the map and it appears here.</string>
+    <string name="offline_pack_area_none_finds">No finds with a position yet.</string>
+    <string name="offline_pack_area_no_view">Open the map first to use its current view.</string>
+    <string name="offline_pack_radius">Radius</string>
+    <string name="offline_pack_name">Pack name</string>
+    <string name="offline_pack_detail">Map detail</string>
+    <string name="offline_pack_detail_value">Up to zoom %1$d</string>
+    <string name="offline_pack_inc_lidar">LiDAR terrain overlay</string>
+    <string name="offline_pack_inc_lidar_desc">Only from services that allow offline storage</string>
+    <string name="offline_pack_inc_dem">Elevation for sweep planning</string>
+    <string name="offline_pack_inc_community">Community layers snapshot</string>
+    <string name="offline_pack_inc_community_desc">Read-only lists of the layers you switched on</string>
+
+    <string name="offline_pack_plan">What is included</string>
+    <string name="offline_pack_plan_map">Map tiles: %1$s tiles, about %2$s, zoom %3$d to %4$d</string>
+    <string name="offline_pack_plan_map_none">Map tiles: no provider has data for this area</string>
+    <string name="offline_pack_plan_excluded">Not included: %1$s, because %2$s</string>
+    <string name="offline_pack_why_prohibit">its terms of use forbid downloading tiles</string>
+    <string name="offline_pack_why_unverified">no terms that allow offline storage could be confirmed</string>
+    <string name="offline_pack_plan_dem">Elevation: about %1$s. Sweep planning inside this area finds it automatically.</string>
+    <string name="offline_pack_plan_dem_large">Elevation: skipped, the area is wider than one degree of longitude.</string>
+    <string name="offline_pack_plan_dem_off">Elevation: not included.</string>
+    <string name="offline_pack_plan_places">Place search: built in, works offline.</string>
+    <string name="offline_pack_plan_places_far">Place search: names outside Central Europe need signal.</string>
+    <string name="offline_pack_plan_community">Community layers: %1$s, about %2$s</string>
+    <string name="offline_pack_plan_community_none">Community layers: none switched on.</string>
+    <string name="offline_pack_plan_user">Your own layers, finds and tracks are already on this device.</string>
+    <string name="offline_pack_total">Total: about %1$s</string>
+    <string name="offline_pack_start">Download pack</string>
+    <string name="offline_pack_privacy">Starting sends only the area box to the map providers listed above. Nothing else leaves the device.</string>
+    <string name="offline_pack_storage">Packs use %1$s on this device</string>
+
+    <string name="offline_pack_list">Your packs</string>
+    <string name="offline_pack_empty_title">No packs yet</string>
+    <string name="offline_pack_empty_message">Choose an area above and download everything you need for the field in one go.</string>
+    <string name="offline_pack_state_ready">Ready offline</string>
+    <string name="offline_pack_state_downloading">Downloading</string>
+    <string name="offline_pack_state_paused">Paused</string>
+    <string name="offline_pack_state_failed">Incomplete</string>
+    <string name="offline_pack_due_soon">Update due %1$s</string>
+    <string name="offline_pack_due">Update due</string>
+    <string name="offline_pack_due_banner">Some packs are due for an update. Update them while you have signal.</string>
+    <string name="offline_pack_meta">%1$s, zoom %2$d to %3$d</string>
+    <string name="offline_pack_updated">Updated %1$s</string>
+    <string name="offline_pack_step_map">Map tiles</string>
+    <string name="offline_pack_step_dem">Elevation</string>
+    <string name="offline_pack_step_community">Community layers</string>
+    <string name="offline_pack_step_done">%1$s: done, %2$s</string>
+    <string name="offline_pack_step_pending">%1$s: waiting</string>
+    <string name="offline_pack_step_running">%1$s: downloading</string>
+    <string name="offline_pack_step_failed">%1$s: %2$s</string>
+    <string name="offline_pack_step_skipped">%1$s: skipped</string>
+    <string name="offline_pack_pause">Pause</string>
+    <string name="offline_pack_resume">Resume</string>
+    <string name="offline_pack_update">Update</string>
+    <string name="offline_pack_show">Show on map</string>
+    <string name="offline_pack_delete">Delete</string>
+    <string name="offline_pack_delete_title">Delete %1$s?</string>
+    <string name="offline_pack_delete_text">This frees about %1$s. The stored map tiles and the elevation of this pack are removed; place names and your own data are not affected.</string>
+    <string name="offline_pack_cancel">Cancel</string>
+</resources>

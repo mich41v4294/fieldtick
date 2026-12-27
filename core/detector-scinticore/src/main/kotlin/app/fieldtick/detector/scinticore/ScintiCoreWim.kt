@@ -33,11 +33,11 @@ object ScintiCoreWim {
     val SERVICE: UUID = uuid(0x0001)
     /** NOTIFY, 7 B: 1 Hz push of cps (u16), equivalent dose µSv/h (f32), battery % (u8). */
     val TELEMETRY: UUID = uuid(0x0002)
-    /** READ, 8 B: temperature °C (f32), bias V (f32; reports 0.0 until the WIM firmware polls $RBV). */
+    /** READ, 8 B: temperature °C (f32), bias V (f32; never written by the WIM firmware, always 0.0). */
     val HW_STATS: UUID = uuid(0x0003)
     /** READ+WRITE, 12 B: DPU buzzer/vibrator flags, energy calibration, indicator divider. */
     val DET_CONFIG: UUID = uuid(0x0004)
-    /** READ+WRITE, 5 B: WIM beep, piezo clicks, OLED histogram log/sleep, BLE click stream. */
+    /** READ+WRITE, 5 B: WIM beep, piezo clicks, OLED histogram log/sleep (NVS) and BLE click stream (RAM only, boots off). */
     val UI_CONFIG: UUID = uuid(0x0005)
     /** WRITE, 1 B: one-shot commands (0x01 = clear spectrum). */
     val CMD: UUID = uuid(0x0006)
@@ -88,31 +88,38 @@ object ScintiCoreWim {
 
     // ---- payload codecs (pure; null = malformed) ----------------------------------------------------------------
 
-    /** Live telemetry (1 Hz push). Battery must be 0..100, dose a finite non-negative float. */
-    data class Telemetry(val cps: Int, val doseMicroSvH: Double, val batteryPct: Int)
+    /**
+     * Live telemetry (1 Hz push). Battery must be 0..100. [doseMicroSvH] is null when the float is
+     * NaN/negative/absurd (e.g. a blank dose coefficient in the DPU EEPROM): the cps and battery in the
+     * same packet are still good, so only the dose is dropped.
+     */
+    data class Telemetry(val cps: Int, val doseMicroSvH: Double?, val batteryPct: Int)
 
     fun decodeTelemetry(b: ByteArray): Telemetry? {
         if (b.size < 7) return null
         val cps = u16(b, 0)
-        val dose = f32(b, 2)
+        val dose = f32(b, 2).takeIf { it.isFinite() && it >= 0.0 && it <= 1.0e6 }
         val batt = b[6].toInt() and 0xFF
-        if (!dose.isFinite() || dose < 0.0 || dose > 1.0e6) return null
         if (batt > 100) return null
         return Telemetry(cps, dose, batt)
     }
 
     fun encodeTelemetry(t: Telemetry): ByteArray =
         ByteBuffer.allocate(7).order(ByteOrder.LITTLE_ENDIAN)
-            .putShort(t.cps.toShort()).putFloat(t.doseMicroSvH.toFloat()).put(t.batteryPct.toByte()).array()
+            .putShort(t.cps.toShort()).putFloat(t.doseMicroSvH?.toFloat() ?: Float.NaN).put(t.batteryPct.toByte()).array()
 
-    /** Hardware stats (READ). Bias is 0.0 V on current WIM firmware (known issue: $RBV not polled). */
+    /**
+     * Hardware stats (READ). The WIM firmware never writes the bias field (`current_det_conf.bias` has no
+     * writer and `DetectorReadBias()` is unscheduled and broken), so [biasVolts] is always 0.0 on real
+     * units — do not present it as a reading.
+     */
     data class HardwareStats(val temperatureC: Double, val biasVolts: Double)
 
     fun decodeHardwareStats(b: ByteArray): HardwareStats? {
         if (b.size < 8) return null
         val t = f32(b, 0)
         val bias = f32(b, 4)
-        if (!t.isFinite() || t !in -60.0..120.0) return null
+        if (!t.isFinite() || t !in -60.0..125.0) return null // TMP102 range tops out at 125 °C
         if (!bias.isFinite() || bias < 0.0 || bias > 60.0) return null
         return HardwareStats(t, bias)
     }
@@ -125,6 +132,12 @@ object ScintiCoreWim {
      * Detector config (READ+WRITE, 12 B). Writing `enMult`/`enOffset`/`indicatorDivider` that differ
      * from the cache makes the WIM forward `$SEM`/`$SEO`/`$SID` to the DPU (persisted to EEPROM);
      * the buzzer/vibrator bytes are accepted but currently unused by the WIM stack.
+     *
+     * The WIM refreshes this cache from the DPU about once a second and, when the DPU does not answer,
+     * stores **failure sentinels** instead: `en_mult = -1.0`, `en_offset = 65535` (a 0xFFFF u16 widened
+     * to i32), `indicator_divider = 65535`. [calibrationKnown] / [dividerKnown] tell real values from
+     * sentinels; sentinels must never be shown as calibration or written back (a write that differs from
+     * the WIM's cache is forwarded to the DPU as `$SEM`/`$SEO`/`$SID`).
      */
     data class DetectorConfig(
         val buzzerEnabled: Boolean,
@@ -132,12 +145,19 @@ object ScintiCoreWim {
         val energyMultKeVPerChannel: Double,
         val energyOffsetKeV: Int,
         val indicatorDivider: Int,
-    )
+    ) {
+        val calibrationKnown: Boolean
+            get() = energyMultKeVPerChannel > 0.0 && energyOffsetKeV in 0 until UNKNOWN_U16
+        val dividerKnown: Boolean get() = indicatorDivider != UNKNOWN_U16
+    }
+
+    /** `0xFFFF`: the WIM's "DPU did not answer" marker for u16 reads. */
+    const val UNKNOWN_U16 = 0xFFFF
 
     fun decodeDetectorConfig(b: ByteArray): DetectorConfig? {
         if (b.size < 12) return null
         val mult = f32(b, 2)
-        if (!mult.isFinite() || mult < 0.0 || mult > 1.0e4) return null
+        if (!mult.isFinite() || mult > 1.0e4) return null // negative = the -1.0 failure sentinel, kept
         val offset = ByteBuffer.wrap(b, 6, 4).order(ByteOrder.LITTLE_ENDIAN).int
         return DetectorConfig(
             buzzerEnabled = b[0].toInt() != 0,
@@ -154,7 +174,7 @@ object ScintiCoreWim {
             .putFloat(c.energyMultKeVPerChannel.toFloat()).putInt(c.energyOffsetKeV)
             .putShort(c.indicatorDivider.toShort()).array()
 
-    /** UI & audio config (READ+WRITE, 5 B, persisted to NVS by the WIM on write). */
+    /** UI & audio config (READ+WRITE, 5 B). The first four flags are persisted to NVS by the WIM on write; [bleClicksEnabled] is not. */
     data class UiConfig(
         val beepEnabled: Boolean,
         /** WIM piezo gamma-click audio. */
@@ -209,6 +229,18 @@ object ScintiCoreWim {
     fun encodeSpectrumRequest(start: Int, len: Int): ByteArray {
         require(start in 0 until CHANNELS && len in 1..CHANNELS && start + len <= CHANNELS) { "spectrum range $start+$len outside 0..$CHANNELS" }
         return ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putShort(start.toShort()).putShort(len.toShort()).array()
+    }
+
+    /**
+     * The float to write into characteristic 0004 so the DPU ends up holding [kevPerChannel] to 0.001.
+     * The WIM forwards `(uint32_t)(f * 1000.f)` (truncating) as `$SEM` and the DPU then truncates again
+     * ([ScintiCoreProtocol.multiplierReadback]); aiming at the middle of a milli step and compensating
+     * the DPU's step loss keeps the stored value exact.
+     */
+    fun multiplierForWire(kevPerChannel: Double): Double {
+        val sendMilli = ScintiCoreProtocol.multiplierMilliForKeVPerChannel(kevPerChannel)
+        val f = (sendMilli + 0.5f) / 1000f
+        return if ((f * 1000f).toLong() == sendMilli) f.toDouble() else sendMilli / 1000.0
     }
 
     /**

@@ -50,14 +50,13 @@ class ResourceLiveStrings(private val context: Context) : LiveStrings {
                 }
                 res.getString(
                     R.string.ft_alarm_detail_dose_rate,
-                    LiveFormat.doseRate(it.smoothedDoseRateMicroSvH, unit, locale),
-                    LiveFormat.doseRate(limit, unit, locale),
-                    unit.label,
+                    LiveFormat.doseRateText(it.smoothedDoseRateMicroSvH, unit, locale),
+                    LiveFormat.doseRateText(limit, unit, locale),
                 )
             }
             AlarmKind.RELATIVE -> (r?.smoothedRatio ?: r?.ratio)?.let { res.getString(R.string.ft_alarm_detail_ratio, LiveFormat.ratio(it, locale)) }
             AlarmKind.HOTSPOT -> r?.sigma?.let { res.getString(R.string.ft_alarm_detail_sigma, LiveFormat.sigma(it, locale)) }
-            AlarmKind.SESSION_DOSE -> res.getString(R.string.ft_alarm_detail_session_dose, LiveFormat.dose(state.sessionDoseMicroSv, locale))
+            AlarmKind.SESSION_DOSE -> res.getString(R.string.ft_alarm_detail_session_dose, LiveFormat.doseText(state.sessionDoseMicroSv, locale))
             AlarmKind.DETECTOR_BATTERY, AlarmKind.DEVICE_BATTERY ->
                 state.device?.batteryPct?.let { res.getString(R.string.ft_alarm_detail_battery, it) }
             AlarmKind.DEVICE_TEMPERATURE -> state.device?.temperatureC?.let { res.getString(R.string.ft_alarm_detail_temperature, it) }

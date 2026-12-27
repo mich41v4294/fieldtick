@@ -174,6 +174,10 @@ object IsotopeClassifier {
         efficiencyExponent: Double = -1.3,
         modelSystematic: Double = 0.10,
     ): IsotopeHint {
+        if (spectrum.isUncalibrated) {
+            // Channel numbers are not energies: no hint at all (INSUFFICIENT, no windows analysed).
+            return IsotopeHint(SourceHint.NONE, HintConfidence.INSUFFICIENT, components.map { ComponentShare(it, 0.0, 0.0, 0.0, 0.0) }, standardWindows(spectrum), 0.0, 0)
+        }
         val templates = components.map { template(it, spectrum, resolution, efficiencyExponent) }
         val y = ArrayList<Double>()
         val v = ArrayList<Double>()
@@ -265,10 +269,10 @@ object IsotopeClassifier {
         return hint to confidence
     }
 
-    private class Fit(val a: DoubleArray, val cov: Array<DoubleArray>, val chi2: Double, val active: Int)
+    internal class Fit(val a: DoubleArray, val cov: Array<DoubleArray>, val chi2: Double, val active: Int)
 
     /** Non-negative weighted least squares by exhaustive active-set enumeration (k ≤ 4). */
-    private fun nnls(m: List<DoubleArray>, y: List<Double>, v: List<Double>, k: Int): Fit {
+    internal fun nnls(m: List<DoubleArray>, y: List<Double>, v: List<Double>, k: Int): Fit {
         val nObs = y.size
         var best: Fit? = null
         for (mask in 0 until (1 shl k)) {
@@ -315,7 +319,7 @@ object IsotopeClassifier {
     }
 
     /** Gauss–Jordan inverse with partial pivoting; null if (near) singular. */
-    private fun invert(a: Array<DoubleArray>): Array<DoubleArray>? {
+    internal fun invert(a: Array<DoubleArray>): Array<DoubleArray>? {
         val n = a.size
         val m = Array(n) { i -> DoubleArray(2 * n) { j -> if (j < n) a[i][j] else if (j - n == i) 1.0 else 0.0 } }
         val scale = a.maxOf { row -> row.maxOf { abs(it) } }.takeIf { it > 0 } ?: return null

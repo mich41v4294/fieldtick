@@ -29,16 +29,18 @@
     <string name="nav_waiting_gps">Waiting for GPS…</string>
     <string name="nav_arrived">You\'re there</string>
     <string name="nav_within_accuracy">Within GPS accuracy</string>
-    <string name="nav_head">Head %1$s (%2$d°) · compass is north-up</string>
+    <string name="nav_head">Head\u00A0%1$s\u00A0(%2$d°)\u00A0· arrow is north-up</string>
     <string name="nav_stop">Stop navigating</string>
+    <string name="nav_voice_on">Turn voice guidance on</string>
+    <string name="nav_voice_off">Turn voice guidance off</string>
     <string name="nav_straight">Straight ahead</string>
     <string name="nav_behind">Behind you</string>
-    <string name="nav_turn_right">Turn right %1$d°</string>
-    <string name="nav_turn_left">Turn left %1$d°</string>
+    <string name="nav_turn_right">Turn\u00A0right\u00A0%1$d°</string>
+    <string name="nav_turn_left">Turn\u00A0left\u00A0%1$d°</string>
     <!-- Compass points N, NE, E, SE, S, SW, W, NW (comma-separated, 8 items). -->
     <string name="nav_cardinals">N,NE,E,SE,S,SW,W,NW</string>
-    <string name="nav_weak_gps">%1$s · weak GPS</string>
-    <string name="nav_turn_line">%1$s · %2$s %3$d°</string>
+    <string name="nav_weak_gps">%1$s\u00A0· weak\u00A0GPS</string>
+    <string name="nav_turn_line">%1$s\u00A0· %2$s\u00A0%3$d°</string>
     <string name="nav_cd_waiting">%1$s. Waiting for GPS.</string>
     <string name="nav_cd_arrived">%1$s. You are there.</string>
     <string name="nav_cd_turn">%1$s, %2$s, %3$s.</string>

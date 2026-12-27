@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diag_crash_header">Hlášení o pádech</string>
+    <string name="diag_crash_footer">Hlášení o pádech se ukládají jen v tomto telefonu a v hodinkách a nikdy se neodesílají automaticky. Záznamy z hodinek putují jen mezi vašimi hodinkami a tímto telefonem. Neobsahují polohu, sériová čísla detektorů ani záznamy. Sdílení je pošle jen tam, kam sami určíte.</string>
+    <string name="diag_crash_prompt">Nabídnout hlášení chyby po pádu</string>
+    <string name="diag_crash_prompt_summary">Při dalším spuštění po neočekávaném ukončení aplikace FieldTick se zeptá, zda chcete sdílet hlášení chyby.</string>
+    <string name="diag_crash_empty">Žádná hlášení o pádech</string>
+    <string name="diag_crash_kind_crash">Pád</string>
+    <string name="diag_crash_kind_anr">Neodpovídá</string>
+    <string name="diag_crash_kind_native">Nativní pád</string>
+    <string name="diag_crash_share">Sdílet</string>
+    <string name="diag_crash_delete_all">Smazat vše</string>
+    <string name="diag_crash_delete_q">Smazat všechna hlášení o pádech?</string>
+    <string name="diag_crash_delete_text">Hlášení o pádech uložená v tomto telefonu a v připojených hodinkách se smažou. Tuto akci nelze vrátit.</string>
+    <string name="diag_crash_test">Shodit aplikaci</string>
+    <string name="diag_crash_test_summary">Vyvolá neošetřenou výjimku pro vyzkoušení hlášení o pádech. FieldTick se ukončí a hlášení se nabídne při dalším spuštění.</string>
+    <string name="diag_crash_test_q">Shodit FieldTick teď?</string>
+    <string name="diag_crash_test_text">Aplikace se okamžitě ukončí a případný probíhající záznam se přeruší. Použijte jen k vyzkoušení hlášení o pádech.</string>
+    <string name="diag_crash_from_watch">Z hodinek: %1$s</string>
+</resources>

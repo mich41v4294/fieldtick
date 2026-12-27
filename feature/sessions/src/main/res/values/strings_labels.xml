@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sample labels (QR) -->
+    <string name="st_label_title">Sample label</string>
+    <string name="st_label_id_cd">Label ID %1$s</string>
+    <string name="st_label_make">Make label</string>
+    <string name="st_labels_action">Labels</string>
+    <string name="st_scan_label">Scan label</string>
+    <string name="st_label_sheet_title">Sample labels</string>
+    <plurals name="st_labels_count">
+        <item quantity="one">%d label</item>
+        <item quantity="other">%d labels</item>
+    </plurals>
+    <string name="st_label_size">Label format</string>
+    <string name="st_label_fmt_brother">62 mm roll (Brother DK)</string>
+    <string name="st_label_fmt_50x30">50 × 30 mm</string>
+    <string name="st_label_fmt_a4">A4 sheet, 3 × 8</string>
+    <string name="st_label_start_at">Start at label %1$d of %2$d</string>
+    <string name="st_label_start_less">Start one label earlier</string>
+    <string name="st_label_start_more">Start one label later</string>
+    <string name="st_label_print">Print</string>
+    <string name="st_label_save_pdf">Save PDF</string>
+    <string name="st_label_share_pdf">Share PDF</string>
+    <string name="st_label_share_png">Share image</string>
+    <string name="st_label_privacy">The QR code holds only the find’s ID. It has no location, name, reading or personal data.</string>
+    <string name="st_label_preview_cd">Label preview</string>
+</resources>

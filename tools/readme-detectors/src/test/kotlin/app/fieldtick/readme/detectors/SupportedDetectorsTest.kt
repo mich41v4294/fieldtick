@@ -32,7 +32,7 @@ class SupportedDetectorsTest {
     @Test
     fun generationIsIdempotentAndCheckModeRejectsStaleReadme() = withTempFixture { repo ->
         val stale = assertThrows(StaleReadmeException::class.java) { generate(repo, check = true) }
-        assertThat(stale).hasMessageThat().contains("generateSupportedDetectors")
+        assertThat(stale).hasMessageThat().contains("generateDocs")
 
         val first = generate(repo, check = false)
         assertThat(first.changed).isTrue()
@@ -136,7 +136,8 @@ class SupportedDetectorsTest {
     @Test
     fun missingOrDuplicateMarkersAreRejected() {
         assertThrows(IllegalArgumentException::class.java) { renderReadme("# No markers", emptyList()) }
-        val duplicate = "$BEGIN_MARKER\n$BEGIN_MARKER\n$END_MARKER"
+        val begin = Markers.begin(DETECTORS_ID)
+        val duplicate = "$begin\n$begin\n${Markers.end(DETECTORS_ID)}"
         assertThrows(IllegalArgumentException::class.java) { renderReadme(duplicate, emptyList()) }
     }
 

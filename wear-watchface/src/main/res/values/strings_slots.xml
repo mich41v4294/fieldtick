@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="slot_dose_rate">Dose rate</string>
+    <string name="slot_dose">Cumulative dose</string>
+    <string name="slot_status">Status</string>
+    <string name="slot_level">Alarm band</string>
+    <string name="slot_dose_rate_ring">Dose rate ring</string>
+    <string name="slot_dose_ring">Dose ring</string>
+    <string name="config_background">Background</string>
+    <string name="bg_black">Black</string>
+    <string name="bg_midnight">Midnight</string>
+    <string name="bg_forest">Forest</string>
+    <string name="bg_wine">Wine</string>
+    <string name="config_hands">Hands</string>
+    <string name="hand_classic">Classic</string>
+    <string name="hand_bold">Bold</string>
+    <string name="hand_slim">Slim</string>
+    <string name="slot_badge">Alarm badge</string>
+</resources>

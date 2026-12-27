@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qr_close">Close scanner</string>
+    <string name="qr_torch_on">Turn the torch on</string>
+    <string name="qr_torch_off">Turn the torch off</string>
+    <string name="qr_permission_title">Camera access needed</string>
+    <string name="qr_permission_body">FieldTick uses the camera only to read QR codes. Nothing is recorded or sent anywhere.</string>
+    <string name="qr_permission_blocked_body">Camera access is turned off for FieldTick. Turn it on in the app settings to scan QR codes.</string>
+    <string name="qr_allow_camera">Allow camera</string>
+    <string name="qr_open_settings">Open app settings</string>
+    <string name="qr_no_camera_title">No camera found</string>
+    <string name="qr_no_camera_body">This device has no usable camera, so QR codes cannot be scanned.</string>
+</resources>

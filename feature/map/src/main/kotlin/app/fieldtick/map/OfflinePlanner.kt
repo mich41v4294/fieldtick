@@ -1,5 +1,7 @@
 package app.fieldtick.map
 
+import app.fieldtick.map.pack.OfflineProviderTermsRegistry
+import app.fieldtick.map.pack.offlineCachingAllowed
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.ln
@@ -42,6 +44,10 @@ data class OfflineEstimate(
 ) {
     val tiles: Long get() = perProvider.sumOf { it.tiles }
     val bytes: Long get() = perProvider.sumOf { it.bytes }
+
+    /** Plausible download size range: tile sizes vary a lot with terrain, so a single number would be false precision. */
+    val bytesRange: LongRange
+        get() = if (bytes == 0L) 0L..0L else (bytes * OfflinePlanner.LOW_FACTOR).toLong()..(bytes * OfflinePlanner.HIGH_FACTOR).toLong()
     val allowed: Boolean get() = blocked == null
 
     /** Runtime byte guard: the download is paused if it grows beyond this (null = no guard). */
@@ -73,17 +79,28 @@ object OfflinePlanner {
     /** Never download above this zoom regardless of style (over-zoom covers the rest). */
     const val ABSOLUTE_MAX_ZOOM = 19
 
+    /**
+     * Resources a vector style needs besides its tiles: the sprite sheet, TileJSON and above all the glyph (font)
+     * ranges, which MapLibre downloads for every font stack regardless of the area (about 300 resources, measured
+     * 6.3 MB on a 10-tile test region whose tiles were only 0.36 MB).
+     */
+    const val VECTOR_STYLE_OVERHEAD_BYTES = 6_300_000L
+
+    /** The estimate is within roughly this factor of the real size (low .. high). */
+    const val LOW_FACTOR = 0.7
+    const val HIGH_FACTOR = 1.5
+
     fun estimate(req: OfflineRequest): OfflineEstimate {
         val per = LinkedHashMap<TileProvider, LongArray>()
         if (req.bounds.isValid && req.minZoom in 0..req.maxZoom) {
             val selection = req.effectiveLayers
-            val optional = MapLayerProviders.enabled(selection).map { it.tileSourceSpec() }
-            val lidar = if (selection.lidar) LidarSources.ALL.map { it.tileSourceSpec() } else emptyList()
+            val optional = MapLayerProviders.enabled(selection).filter { it.offlineCachingAllowed }.map { it.tileSourceSpec() }
+            val lidar = if (selection.lidar) LidarSources.ALL.filter { it.offlineCachingAllowed }.map { it.tileSourceSpec() } else emptyList()
             // A source can be shared by a base style and an overlay (notably CZ/SK aerial and
             // the AWS DEM). Count it once, and never prefetch an online-only provider.
             val sources = (req.baseMap.sources + optional + lidar)
                 .distinctBy { it.id }
-                .filter { it.offlineAllowed }
+                .filter { it.offlineAllowed && OfflineProviderTermsRegistry.allowsOfflineCaching(it.provider) }
             for (src in sources) {
                 val area = src.coverage?.let { req.bounds.intersect(it) } ?: req.bounds
                 if (src.coverage != null && !req.bounds.intersects(src.coverage)) continue
@@ -95,6 +112,9 @@ object OfflinePlanner {
                 acc[1] += tiles * src.provider.avgTileBytes
             }
         }
+        // Fixed glyph / sprite cost of the vector base map (counted under its provider: MapLibre reports all bytes together).
+        val vectorProvider = if (per.isEmpty()) null else req.baseMap.sources.firstOrNull { it.type == TileSourceType.VECTOR && it.provider in per.keys }?.provider
+        if (vectorProvider != null) per.getValue(vectorProvider)[1] += VECTOR_STYLE_OVERHEAD_BYTES
         val list = per.map { (p, a) -> ProviderEstimate(p, a[0], a[1]) }
         return OfflineEstimate(req, list, blockedReason(req, list))
     }
@@ -158,11 +178,26 @@ object OfflinePlanner {
         return best
     }
 
+    /** "6.3 MB – 9.5 MB" for an estimate that is only good to a factor; a single value when both ends read the same. */
+    fun formatBytesRange(r: LongRange, locale: java.util.Locale = java.util.Locale.ROOT): String {
+        val lo = formatBytes(r.first, locale)
+        val hi = formatBytes(r.last, locale)
+        return if (lo == hi) lo else "$lo\u00A0–\u00A0$hi"
+    }
+
     /** "12 kB", "3.4 MB" (no-break space before the unit; decimal separator of [locale]). */
-    fun formatBytes(b: Long, locale: java.util.Locale = java.util.Locale.ROOT): String = when {
-        b < 1024 -> "$b\u00A0B"
-        b < 1024 * 1024 -> "${(b / 1024.0).roundToInt()}\u00A0kB"
-        b < 1024L * 1024 * 1024 -> String.format(locale, "%.1f\u00A0MB", b / (1024.0 * 1024))
-        else -> String.format(locale, "%.2f\u00A0GB", b / (1024.0 * 1024 * 1024))
+    fun formatBytes(b: Long, locale: java.util.Locale = java.util.Locale.ROOT): String {
+        // At most three significant digits (the app's number rule): 34.6 MB, 172 MB, 2.50 GB, 17.2 GB, 172 GB.
+        val mb = b / (1024.0 * 1024)
+        val gb = mb / 1024
+        return when {
+            b < 1024 -> "$b\u00A0B"
+            b < 1024 * 1024 -> "${(b / 1024.0).roundToInt()}\u00A0kB"
+            mb < 100 -> String.format(locale, "%.1f\u00A0MB", mb)
+            mb < 1000 -> String.format(locale, "%.0f\u00A0MB", mb)
+            gb < 10 -> String.format(locale, "%.2f\u00A0GB", gb)
+            gb < 100 -> String.format(locale, "%.1f\u00A0GB", gb)
+            else -> String.format(locale, "%.0f\u00A0GB", gb)
+        }
     }
 }

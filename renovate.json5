@@ -1,0 +1,102 @@
+// Renovate (https://docs.renovatebot.com). Needs the Renovate GitHub App on this repository (docs/GITHUB_SETUP.md).
+// Why Renovate and not Dependabot: it reads gradle/libs.versions.toml (version.ref aliases, plugins, the Compose BOM),
+// groups related artifacts into one PR, keeps GitHub Actions pinned to commit SHAs *with* the "# vX.Y.Z" comment the
+// workflows use, can automerge selected updates behind the required checks, and updates the Gradle wrapper.
+//
+// Licences: a bumped or new transitive dependency may bring a licence that the licensee allowlist (root
+// build.gradle.kts) rejects, and any change to the shipped library set makes `checkDocs -Pdocs.full` fail because
+// NOTICE, third_party_licenses and the About list are generated. Both show up as a red CI on the Renovate PR, on
+// purpose: review the licence, allow it, then add the `update-screenshots` label (it regenerates the docs on the PR
+// branch) or run `./gradlew generateDocs -Pdocs.full`. See docs/RELEASING.md "Dependency updates".
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: [
+    "config:recommended",
+    // Pin GitHub Actions to digests and keep the "# v1.2.3" comment in step.
+    "helpers:pinGitHubActionDigestsToSemver",
+  ],
+  timezone: "UTC",
+  schedule: ["before 6am on monday"],
+  labels: ["dependencies"],
+  // Commit/PR titles "chore(deps): ..." follow Conventional Commits (release-please hides chore from the changelog).
+  semanticCommits: "enabled",
+  semanticCommitType: "chore",
+  semanticCommitScope: "deps",
+  prConcurrentLimit: 5,
+  prHourlyLimit: 4,
+  dependencyDashboard: true,
+  packageRules: [
+    {
+      description: "AndroidX libraries (not Compose, not Wear)",
+      groupName: "AndroidX",
+      matchPackageNames: ["androidx.**"],
+      excludePackageNames: ["androidx.compose.**", "androidx.wear.**", "androidx.test.**"],
+    },
+    {
+      description: "Compose BOM and the Compose artifacts it manages",
+      groupName: "Compose",
+      matchPackageNames: ["androidx.compose.**"],
+    },
+    {
+      description: "Wear OS libraries (tiles, protolayout, complications, Wear Compose)",
+      groupName: "Wear OS",
+      matchPackageNames: ["androidx.wear.**", "com.google.android.gms:play-services-wearable"],
+    },
+    {
+      description: "Kotlin compiler, plugins, KSP: must move together (KSP is versioned against Kotlin)",
+      groupName: "Kotlin",
+      matchPackageNames: ["org.jetbrains.kotlin*", "com.google.devtools.ksp*"],
+    },
+    {
+      description: "Android Gradle Plugin on its own: needs a matching Gradle wrapper and a human look",
+      groupName: "Android Gradle Plugin",
+      matchPackageNames: ["com.android.application", "com.android.library", "com.android.tools.build:gradle"],
+      automerge: false,
+    },
+    {
+      description: "Roborazzi/Robolectric change screenshots and shadows: group them and never automerge",
+      groupName: "Screenshot testing",
+      matchPackageNames: ["io.github.takahirom.roborazzi*", "org.robolectric*"],
+      automerge: false,
+    },
+    {
+      description: "Test-only dependencies: automerge patch updates once the required checks are green",
+      matchPackageNames: [
+        "junit:junit",
+        "com.google.truth:truth",
+        "app.cash.turbine:turbine",
+        "androidx.test.**",
+        "com.squareup.okhttp3:mockwebserver",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-test",
+        "com.networknt:json-schema-validator",
+        "org.bouncycastle:bcpkix-jdk18on",
+        "com.hivemq:hivemq-community-edition-embedded",
+        "net.sf.kxml:kxml2",
+      ],
+      matchUpdateTypes: ["patch"],
+      groupName: "Test dependencies (patch)",
+      automerge: true,
+      platformAutomerge: true,
+      semanticCommitType: "chore",
+    },
+    {
+      description: "GitHub Actions: digest-pinned, one grouped PR, never automerged (they run with repository secrets)",
+      matchManagers: ["github-actions"],
+      groupName: "GitHub Actions",
+      automerge: false,
+      semanticCommitType: "ci",
+    },
+    {
+      description: "Gradle wrapper: reviewed by hand",
+      matchManagers: ["gradle-wrapper"],
+      automerge: false,
+      semanticCommitType: "build",
+    },
+  ],
+  vulnerabilityAlerts: {
+    labels: ["security"],
+    // Security fixes ignore the weekly schedule and the PR limits.
+    schedule: ["at any time"],
+    prConcurrentLimit: 0,
+  },
+}

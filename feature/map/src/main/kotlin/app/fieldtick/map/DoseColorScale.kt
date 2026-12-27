@@ -70,23 +70,38 @@ data class DoseColorScale(
     fun colorArgb(band: MapBand): Int = BAND_ARGB[band.ordinal]
 
     /**
-     * Continuous colour for the heat grid: interpolates between band colours on a log scale so
-     * that gradients *inside* a band (0.4 vs 0.9 µSv/h on a dump) stay visible.
+     * Continuous colour for the heat grids: the viridis [HeatRamp] at [heatPosition] (log scale between the
+     * band anchors) so gradients *inside* a band (0.4 vs 0.9 µSv/h on a dump) stay visible. [BAND_ARGB]/[colorArgb]
+     * remain the discrete level colours (track, legend dots).
      */
-    fun heatColorArgb(doseMicroSvH: Double): Int {
+    fun heatColorArgb(doseMicroSvH: Double): Int =
+        HeatRamp.colorAt(heatPosition(doseMicroSvH) / MapBand.DANGER.ordinal)
+
+    /**
+     * Continuous position on the band ladder, 0 (calm) .. 4 (danger): the log-scale interpolation between
+     * the band anchors that [heatColorArgb] colours. Shared with the all-surveys heat map's ramp so both
+     * use the same thresholds (alarm ladder, background ratios).
+     */
+    fun heatPosition(doseMicroSvH: Double): Double {
         val v = if (doseMicroSvH.isFinite() && doseMicroSvH > 0) doseMicroSvH else 1e-3
         val r = if (alarm.relativeEnabled) ratio(v) else null
         // Anchor values for CALM..DANGER on each scale.
         val absAnchors = doubleArrayOf(elevatedMicroSvH / 2.5, elevatedMicroSvH, alarm.doseRateNotice, alarm.doseRateWarning, alarm.doseRateDanger)
         val absPos = position(v, absAnchors)
-        val pos = if (r != null) {
+        return if (r != null) {
             val relAnchors = doubleArrayOf(1.0, elevatedRatio, alarm.relativeInteresting, alarm.relativeHot, alarm.relativeHot * 10)
             // Ratio scale tops out at WARNING (the danger band is absolute-only).
             maxOf(absPos, position(r, relAnchors).coerceAtMost(MapBand.WARNING.ordinal.toDouble()))
         } else absPos
-        val i = pos.toInt().coerceIn(0, BAND_ARGB.size - 1)
-        if (i >= BAND_ARGB.size - 1) return BAND_ARGB.last()
-        return lerpArgb(BAND_ARGB[i], BAND_ARGB[i + 1], (pos - i).coerceIn(0.0, 1.0))
+    }
+
+    /** Absolute dose rate (µSv/h) at which [band] starts on [heatPosition]'s scale; legend tick values. */
+    fun absoluteAnchorMicroSvH(band: MapBand): Double = when (band) {
+        MapBand.CALM -> elevatedMicroSvH / 2.5
+        MapBand.ELEVATED -> elevatedMicroSvH
+        MapBand.NOTICE -> alarm.doseRateNotice
+        MapBand.WARNING -> alarm.doseRateWarning
+        MapBand.DANGER -> alarm.doseRateDanger
     }
 
     companion object {

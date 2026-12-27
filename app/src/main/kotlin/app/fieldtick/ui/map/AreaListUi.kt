@@ -1,0 +1,127 @@
+package app.fieldtick.ui.map
+
+import android.text.format.DateUtils
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.fieldtick.R
+import app.fieldtick.data.db.AreaKind
+import kotlin.math.roundToInt
+
+/** "1.2 ha · Walked boundary" for a panel or row. */
+@Composable
+internal fun areaSubtitle(a: AreaRow): String = buildList {
+    add(areaText(a.areaM2))
+    when (a.kind) {
+        AreaKind.WALKED -> add(stringResource(R.string.ft_cov_kind_walked))
+        AreaKind.CIRCLE -> add(stringResource(R.string.ft_cov_kind_circle))
+        AreaKind.IMPORTED -> add(a.sourceLabel.ifBlank { stringResource(R.string.ft_cov_kind_imported) })
+        AreaKind.DRAWN -> if (a.sourceLabel.isNotBlank()) add(a.sourceLabel)
+    }
+}.joinToString(" · ")
+
+@Composable
+private fun sweptText(ms: Long?): String =
+    if (ms == null) stringResource(R.string.ft_cov_swept_never)
+    else stringResource(R.string.ft_cov_swept_ago, DateUtils.getRelativeTimeSpanString(ms, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString())
+
+/**
+ * The saved areas, the home of the sweep flow: the four ways to make a new one, and a list with percent covered and last swept
+ * and, per row, Show on map, Plan a sweep, Edit shape, Rename, Duplicate and Delete.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SavedAreasCard(c: CoverageSweepController, modifier: Modifier) {
+    LaunchedEffect(c.ui.areas.size) { c.measureAll() }
+    ToolCard(modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.6f).dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.ft_cov_areas_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                OutlinedButton(onClick = c::closeAreas, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_close)) }
+            }
+            Text(stringResource(R.string.ft_cov_new_area), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { NewAreaButtons(c) }
+            if (c.ui.areas.isEmpty()) Text(stringResource(R.string.ft_cov_areas_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            for (a in c.ui.areas) AreaListRow(c, a)
+        }
+    }
+}
+
+@Composable
+private fun AreaListRow(c: CoverageSweepController, a: AreaRow) {
+    var menu by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    val copyName = stringResource(R.string.ft_cov_copy_name, a.name)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable { c.openArea(a.id) }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(a.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val parts = buildList {
+                add(areaSubtitle(a))
+                a.percent?.let { add(stringResource(R.string.ft_cov_percent_covered, it.roundToInt())) }
+            }
+            Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                if (a.sweeping) stringResource(R.string.ft_cov_sweeping_badge) else sweptText(a.lastSweptMs),
+                style = MaterialTheme.typography.bodySmall, color = if (a.sweeping) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onClick = { menu = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+            Icon(Icons.Rounded.MoreVert, stringResource(R.string.ft_cov_area_menu, a.name))
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            fun item(res: Int, action: () -> Unit) = @Composable { DropdownMenuItem(text = { Text(stringResource(res)) }, onClick = { menu = false; action() }, modifier = Modifier.heightIn(min = 48.dp)) }
+            item(R.string.ft_cov_act_plan) { c.openPlan(a.id) }()
+            item(R.string.ft_cov_act_show) { c.showArea(a.id) }()
+            item(R.string.ft_cov_act_edit) { c.startEditing(a.id) }()
+            item(R.string.ft_cov_act_rename) { renaming = true }()
+            item(R.string.ft_cov_act_duplicate) { c.duplicateArea(a.id, copyName) }()
+            item(R.string.ft_cov_delete) { deleting = true }()
+        }
+    }
+    if (renaming) NameDialog(defaultName = a.name, title = stringResource(R.string.ft_cov_rename_title), onDismiss = { renaming = false }) { c.renameArea(a.id, it); renaming = false }
+    if (deleting) {
+        AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text(stringResource(R.string.ft_cov_delete_title)) },
+            text = { Text(stringResource(R.string.ft_cov_delete_body, a.name)) },
+            confirmButton = { TextButton(onClick = { c.deleteArea(a.id); deleting = false }) { Text(stringResource(R.string.ft_cov_delete)) } },
+            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(android.R.string.cancel)) } },
+        )
+    }
+}

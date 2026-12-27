@@ -29,6 +29,8 @@ object KmlWriter {
         maxGapMs: Long = TrackGeometry.DEFAULT_MAX_GAP_MS,
         zone: ZoneId = ZoneOffset.UTC,
         documentName: String? = null,
+        /** More tracks (other members of a group outing, already filtered for the destination), one folder each. */
+        extraTracks: List<ExportTrack> = emptyList(),
     ) {
         val x = XmlWriter(out)
         x.declaration("UTF-8")
@@ -69,10 +71,10 @@ object KmlWriter {
         x.end()
         x.end()
 
-        if (track != null) {
+        for ((ti, t) in (listOfNotNull(track) + extraTracks).withIndex()) {
             x.start("Folder")
-            x.leaf("name", "Track")
-            for (seg in TrackGeometry.segments(track.points, maxGapMs)) {
+            x.leaf("name", if (ti == 0 && track != null) "Track" else "Track: " + t.name)
+            for (seg in TrackGeometry.segments(t.points, maxGapMs)) {
                 val alt = seg.all { it.altitudeM?.isFinite() == true }
                 for ((band, run) in TrackGeometry.bandRuns(seg, bands)) {
                     x.start("Placemark")
@@ -127,7 +129,8 @@ object KmlWriter {
         bands: DoseBands = DoseBands.DEFAULT,
         maxGapMs: Long = TrackGeometry.DEFAULT_MAX_GAP_MS,
         zone: ZoneId = ZoneOffset.UTC,
-    ) = writeUtf8(out) { write(track, finds, it, bands, maxGapMs, zone) }
+        extraTracks: List<ExportTrack> = emptyList(),
+    ) = writeUtf8(out) { write(track, finds, it, bands, maxGapMs, zone, null, extraTracks) }
 
     fun toString(
         track: ExportTrack?,

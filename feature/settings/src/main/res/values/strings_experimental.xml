@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="device_experimental_badge">Experimental</string>
+    <string name="device_experimental_badge_desc">Experimental support, not yet verified on real hardware</string>
+    <string name="diag_detectors_header">Detectors</string>
+    <string name="diag_experimental_detectors">Experimental detectors</string>
+    <string name="diag_experimental_detectors_summary">Offer detectors whose support is still experimental and enable their experimental features. They are labelled “Experimental” wherever you choose a detector.</string>
+    <string name="diag_detectors_footer">Switch off to list only fully supported detectors.</string>
+</resources>

@@ -117,7 +117,7 @@
     <string name="rh_s6_title">6 · Zopakujte (odporúčané)</string>
     <string name="rh_s6_body">Zdvihnite detektor, priložte ho znova na to isté miesto a zmerajte znova. Obe hodnoty by sa mali líšiť najviac asi o 20\u00A0%.</string>
     <string name="rh_s7_title">7 · Uložte a porovnajte</string>
-    <string name="rh_s7_body">Pridajte fotku a poznámku. Rebríček používa čistý príkon v µSv/h pri kontakte zo štandardných meraní. Rôzne modely detektorov sa od seba líšia zhruba o 15\u00A0%. Vzorky a výchozy sa spolu neporovnávajú.</string>
+    <string name="rh_s7_body">Pridajte fotku a poznámku. Rebríček používa čistý príkon v μSv/h pri kontakte zo štandardných meraní. Rôzne modely detektorov sa od seba líšia zhruba o 15\u00A0%. Vzorky a výchozy sa spolu neporovnávajú.</string>
     <string name="rh_limits_title">Čo vreckový detektor nevie</string>
     <string name="rh_limits_body">Neurčí ppm uránu ani tória — na to treba kalibračné bloky a veľký výchoz. Odhad izotopov je orientačný. Malá vzorka vždy ukáže menej než veľký kameň rovnakej kvality.</string>
     <string name="rh_safety_title">Bezpečnosť</string>

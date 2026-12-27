@@ -13,7 +13,10 @@ data class HandlerMatch(
  * Extensible registry of [ImportHandler]s. Sniffs file content once, enforces per-type size caps
  * and XML/ZIP safety invariants, and dispatches to the highest-confidence handler.
  */
-class ImportRegistry(initialHandlers: List<ImportHandler> = emptyList()) {
+class ImportRegistry(
+    initialHandlers: List<ImportHandler> = emptyList(),
+    private val strings: ImportStrings? = null,
+) {
     private val handlers = CopyOnWriteArrayList(initialHandlers)
 
     fun register(handler: ImportHandler) {
@@ -30,13 +33,13 @@ class ImportRegistry(initialHandlers: List<ImportHandler> = emptyList()) {
     suspend fun resolve(file: StagedImportFile): HandlerMatch {
         if (file.sizeBytes == 0L) {
             // An empty or truncated download is not "unsupported": say what is actually wrong.
-            throw ImportException(ImportErrorCode.CORRUPT_FILE, "The file is empty")
+            throw ImportException(ImportErrorCode.CORRUPT_FILE, strings.textOr(R.string.imp_msg_file_empty, "The file is empty"))
         }
-        val sniff = ContentSniffer.inspect(file.file)
+        val sniff = ContentSniffer.inspect(file.file, strings)
         if (sniff.xmlThreatDetected) {
             throw ImportException(
                 ImportErrorCode.XML_ENTITY_FORBIDDEN,
-                "XML DOCTYPE or ENTITY declarations are not allowed",
+                strings.textOr(R.string.imp_msg_xml_doctype, "XML DOCTYPE or ENTITY declarations are not allowed"),
             )
         }
 
@@ -49,7 +52,7 @@ class ImportRegistry(initialHandlers: List<ImportHandler> = emptyList()) {
         }
         val match = best ?: throw ImportException(
             ImportErrorCode.UNSUPPORTED_FORMAT,
-            "Unrecognized file format: ${file.displayName}",
+            strings.textOr(R.string.imp_msg_unrecognized_format, "Unrecognized file format: ${file.displayName}", file.displayName),
         )
 
         val cap = ImportSizeCaps.capFor(
@@ -59,7 +62,11 @@ class ImportRegistry(initialHandlers: List<ImportHandler> = emptyList()) {
         if (file.sizeBytes > cap) {
             throw ImportException(
                 ImportErrorCode.TOO_LARGE,
-                "File exceeds the ${cap / (1024 * 1024)} MiB limit for ${match.handler.kind.name.lowercase()}",
+                strings.textOr(
+                    R.string.imp_msg_type_too_large,
+                    "File exceeds the ${cap / (1024 * 1024)} MiB limit for this file type",
+                    cap / (1024 * 1024),
+                ),
             )
         }
         return match

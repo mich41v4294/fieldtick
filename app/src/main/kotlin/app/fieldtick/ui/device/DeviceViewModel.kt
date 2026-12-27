@@ -30,6 +30,7 @@ import app.fieldtick.session.LinkProblem
 import app.fieldtick.settings.DeviceAlarmQuantity
 import app.fieldtick.settings.DeviceAlarmRangeUi
 import app.fieldtick.settings.DeviceCountUnitUi
+import app.fieldtick.settings.DeviceTransport
 import app.fieldtick.settings.DeviceDoseUnitUi
 import app.fieldtick.settings.DeviceOrientationUi
 import app.fieldtick.settings.DeviceRestorePreviewUi
@@ -181,7 +182,11 @@ internal fun mapDeviceUiState(
     val a = regs?.settings
     val overridesValid = local.overrideBase === regs
     val sameSerial = device != null && device.storageKey == local.serial
-    val features = device?.let { featuresOf(it, writeDeviceAlarms) } ?: DeviceFeatures()
+    val deviceFeatures = device?.let { featuresOf(it, writeDeviceAlarms) } ?: DeviceFeatures()
+    // The simulator has no hardware behind it: locator beep, clock sync, power-off and raw register writes do nothing.
+    val features = if (simulated) {
+        deviceFeatures.copy(locator = false, timeSync = false, powerOff = false, registerWrite = false)
+    } else deviceFeatures
     // What the detector reported itself wins over remembered/override values (they exist for detectors that can't report).
     val st = local.settings?.takeIf { device != null && local.settingsKey == device.storageKey }
     val controls = DeviceControlsUi(
@@ -211,6 +216,13 @@ internal fun mapDeviceUiState(
     return DeviceUiState(
         link = if (running) s.link.state else LinkState.DISCONNECTED,
         simulated = simulated,
+        transport = when (target) {
+            is Target.Usb -> DeviceTransport.USB
+            is Target.Lan -> DeviceTransport.NETWORK
+            is Target.Audio -> DeviceTransport.AUDIO
+            Target.Simulator, is Target.DriverSimulator -> DeviceTransport.SIMULATOR
+            else -> DeviceTransport.BLUETOOTH
+        },
         identity = identity,
         batteryPct = device?.batteryPct,
         charging = device?.charging,
@@ -221,7 +233,9 @@ internal fun mapDeviceUiState(
         lastDataAgeMs = if (running) s.link.dataAgeMs else null,
         controls = controls,
         features = features,
-        vendor = device?.vendor?.takeIf { it.isNotBlank() },
+        vendor = device?.vendor?.takeIf { it.isNotBlank() }?.let { v ->
+            if (simulated && v.startsWith("FieldTick (simulated")) text.get(R.string.ft_dev_vendor_simulated) else v
+        },
         doseRateDerived = device?.doseRateDerived == true,
         poweredOff = s.detectorPoweredOff && !running,
         detectorName = device?.let(nameOf),
@@ -762,7 +776,16 @@ class DeviceViewModel(
     /** Starts (or switches) the survey to [target]. */
     fun connect(target: Target) {
         scan.stop()
-        commands.start(target)
+        try {
+            commands.start(target)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // e.g. ForegroundServiceStartNotAllowedException when the app is not in the foreground.
+            scan.setConnecting(null)
+            emit(text.get(R.string.ft_setup_survey_start_failed))
+            return
+        }
         saved.value = target
         scan.setConnecting(null)
         local.update { it.copy(lastResult = null) }

@@ -64,6 +64,8 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
@@ -106,6 +108,8 @@ import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.audiopulse.InputMode
 import app.fieldtick.audiopulse.android.InputKind
+import app.fieldtick.designsystem.ExperimentalBadge
+import app.fieldtick.feedback.openBugForm
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.designsystem.LocalSunlightMode
 import app.fieldtick.detector.linegeiger.GeigerTube
@@ -147,6 +151,8 @@ fun rememberConnectFlow(): ConnectFlow = androidx.compose.runtime.saveable.remem
 fun ConnectFlowHost(
     flow: ConnectFlow,
     onOpenAudioSetup: () -> Unit = {},
+    /** "Request support for a detector": the host closes the sheet and opens the flow. */
+    onRequestDetectorSupport: () -> Unit = {},
 ) {
     if (!flow.visible) return
     val context = LocalContext.current
@@ -166,15 +172,13 @@ fun ConnectFlowHost(
         btGranted = SurveyPermissions.bluetoothGranted(context)
     }
 
-    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        micGranted = ok
-        micDeniedForever = !ok && SurveyPermissions.permanentlyDenied(context.findActivity(), Manifest.permission.RECORD_AUDIO)
-    }
+    val permissionGate = app.fieldtick.ui.permissions.rememberPermissionGate()
 
     val localNetLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         vm.refreshNetworkPermission()
     }
 
+    var showExperimentalHelp by remember { mutableStateOf(false) }
     val linker = rememberCompanionLinker()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -197,7 +201,7 @@ fun ConnectFlowHost(
                 putExtra(Intent.EXTRA_TEXT, json)
                 putExtra(Intent.EXTRA_SUBJECT, "FieldTick detector config")
             }
-            context.startActivitySafely(Intent.createChooser(send, null))
+            context.startActivitySafely(app.fieldtick.ui.share.ShareChooser.create(context, send))
         }
     }
     LaunchedEffect(lineGeigerVm) {
@@ -212,7 +216,6 @@ fun ConnectFlowHost(
 
     fun connected(t: Target) {
         vm.connect(t)
-        BatteryExemption.requestOnce(context)
         dismiss()
     }
 
@@ -224,13 +227,11 @@ fun ConnectFlowHost(
         }
     }
 
+    // Microphone: explained just in time (sheet), then the system dialog; a permanent denial offers the settings page.
     fun requestMic() {
-        val activity = context.findActivity()
-        if (SurveyPermissions.permanentlyDenied(activity, Manifest.permission.RECORD_AUDIO)) {
-            SurveyPermissions.openAppSettings(context)
-        } else {
-            SurveyPermissions.markAsked(listOf(Manifest.permission.RECORD_AUDIO))
-            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        permissionGate.ask(app.fieldtick.ui.permissions.JitFeature.MICROPHONE) { out ->
+            micGranted = out.has(app.fieldtick.ui.permissions.JitFeature.MICROPHONE)
+            micDeniedForever = app.fieldtick.ui.permissions.JitFeature.MICROPHONE in out.blocked
         }
     }
 
@@ -264,6 +265,10 @@ fun ConnectFlowHost(
     ModalBottomSheet(
         onDismissRequest = { showLineGeigerConfig = false; vm.onClose(); flow.close() },
         sheetState = sheetState,
+        // Landscape phones: the drag handle row would waste scarce height.
+        dragHandle = if (LocalConfiguration.current.screenHeightDp < 480) null else {
+            { BottomSheetDefaults.DragHandle() }
+        },
         modifier = Modifier.semantics { testTag = "connect_sheet" },
     ) {
         if (showLineGeigerConfig) {
@@ -290,6 +295,7 @@ fun ConnectFlowHost(
             }
             LineGeigerConfigScreen(state = lineGeigerState, actions = actions)
         } else {
+            androidx.compose.runtime.CompositionLocalProvider(LocalExperimentalHelp provides { showExperimentalHelp = true }) {
             ConnectSheetContent(
                 state = state,
             bluetoothGranted = btGranted,
@@ -305,14 +311,13 @@ fun ConnectFlowHost(
                 onStopBluetooth = vm::stopScan,
                 onReconnect = { t ->
                     when (t) {
-                        is Target.Ble -> gate.run(requireAdapter = true) { connected(t) }
-                        is Target.Audio -> if (micGranted) connected(t) else requestMic()
-                        else -> connected(t)
+                        is Target.Audio -> if (micGranted) gate.runFor(t) { connected(t) } else requestMic()
+                        else -> gate.runFor(t) { connected(t) }
                     }
                 },
                 onPickBle = { d ->
                     val t = vm.prepareConnect(d.address)
-                    gate.run { linker.associateThenConnect(t) { connected(it) } }
+                    gate.run(startsSurvey = true) { linker.associateThenConnect(t) { connected(it) } }
                 },
                 onPickSpp = vm::connectSpp,
                 onManualBleAddressChange = vm::updateManualBleAddress,
@@ -336,18 +341,33 @@ fun ConnectFlowHost(
                 onSubmitManualNetwork = vm::submitManualNetwork,
                 onAllowMic = { requestMic() },
                 onStartAudio = { item ->
-                    if (micGranted) connected(vm.targetForAudio(item)) else requestMic()
+                    if (micGranted) vm.targetForAudio(item).let { t -> gate.runFor(t) { connected(t) } } else requestMic()
                 },
                 onOpenAudioSetup = onOpenAudioSetup,
-                onSimulator = { id -> connected(Target.simulatorFor(id)) },
+                onSimulator = { id -> Target.simulatorFor(id).let { t -> gate.runFor(t) { connected(t) } } },
                 onRetryProblem = {
                     val t = state.runningTarget
-                    if (t != null) connected(t) else context.app.graph.session.kick()
+                    if (t != null) gate.runFor(t) { connected(t) } else context.app.graph.session.kick()
                 },
                 onDone = { dismiss() },
+                onRequestDetectorSupport = onRequestDetectorSupport,
+                onReportDetectorBug = {
+                    context.openBugForm("Detector not found by Bluetooth scan", "A supported detector is not found by the Bluetooth scan.")
+                },
             ),
             )
+            }
         }
+    }
+    if (showExperimentalHelp) {
+        ExperimentalHelpDialog(
+            onRequest = { showExperimentalHelp = false; onRequestDetectorSupport() },
+            onBug = {
+                showExperimentalHelp = false
+                context.openBugForm("Experimental detector does not work", "An experimental detector is not working.")
+            },
+            onClose = { showExperimentalHelp = false },
+        )
     }
 }
 
@@ -383,6 +403,8 @@ internal data class ConnectSheetActions(
     val onSimulator: (String) -> Unit = {},
     val onRetryProblem: () -> Unit = {},
     val onDone: () -> Unit = {},
+    val onRequestDetectorSupport: () -> Unit = {},
+    val onReportDetectorBug: () -> Unit = {},
 )
 
 @Composable
@@ -427,16 +449,20 @@ internal fun ConnectSheetContent(
             Column(Modifier.weight(1f)) {
                 Text(
                     stringResource(R.string.ft_setup_connect_title),
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = if (LocalConfiguration.current.screenHeightDp < 480) {
+                        MaterialTheme.typography.titleMedium
+                    } else {
+                        MaterialTheme.typography.headlineSmall
+                    },
                     modifier = Modifier.semantics { heading() },
                 )
-                Text(
-                    stringResource(R.string.ft_setup_connect_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (LocalConfiguration.current.screenHeightDp >= 480) {
+                    Text(
+                        stringResource(R.string.ft_setup_connect_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
             }
         }
 
@@ -452,30 +478,26 @@ internal fun ConnectSheetContent(
 
         // ---- Transport tabs (each reachable in 1 tap) ----
         Spacer(Modifier.size(14.dp))
-        Row(
-            Modifier
+        // Scrollable tabs: all five stay reachable on narrow screens / large fonts; the selected one scrolls into view.
+        androidx.compose.material3.PrimaryScrollableTabRow(
+            selectedTabIndex = state.selectedTab.ordinal,
+            modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .semantics { testTag = "connect_tabs" },
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            edgePadding = 0.dp,
         ) {
             ConnectTab.entries.forEach { tab ->
                 val isSelected = state.selectedTab == tab
                 val label = stringResource(tabLabelRes(tab))
-                FilterChip(
+                androidx.compose.material3.Tab(
                     selected = isSelected,
                     onClick = { actions.onSelectTab(tab) },
-                    label = { Text(label, maxLines = 1, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal) },
-                    leadingIcon = { Icon(tabIcon(tab), contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    border = if (sunlight) BorderStroke(if (isSelected) 2.dp else 1.dp, cs.onSurface) else null,
+                    text = { Text(label, maxLines = 1, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal) },
+                    icon = { Icon(tabIcon(tab), contentDescription = null, modifier = Modifier.size(20.dp)) },
                     modifier = Modifier
-                        .heightIn(min = if (glove) 56.dp else 44.dp)
-                        .semantics {
-                            testTag = "connect_tab_${tab.name.lowercase()}"
-                            role = Role.Tab
-                            selected = isSelected
-                            contentDescription = label
-                        },
+                        .heightIn(min = if (glove) 64.dp else 56.dp)
+                        .semantics { testTag = "connect_tab_${tab.name.lowercase()}" },
                 )
             }
         }
@@ -499,6 +521,12 @@ internal fun ConnectSheetContent(
             ConnectTab.AUDIO -> AudioTabContent(state, micGranted, micDeniedForever, actions)
             ConnectTab.SIMULATOR -> SimulatorTabContent(state, busy, actions)
         }
+
+        // Footer of every tab: a detector the lists do not know is requested here, in one flow.
+        androidx.compose.material3.OutlinedButton(
+            onClick = actions.onRequestDetectorSupport,
+            modifier = Modifier.fillMaxWidth().heightIn(min = if (glove) 56.dp else 48.dp).semantics { testTag = "connect_request_support" },
+        ) { Text(stringResource(R.string.dreq_footer_missing)) }
 
         if (state.running) {
             Spacer(Modifier.size(12.dp))
@@ -622,6 +650,7 @@ private fun BluetoothTabContent(
             color = cs.onSurfaceVariant,
             modifier = Modifier.semantics { testTag = "bt_empty_state" },
         )
+        ScanEmptyHelp(onSupported = actions.onReportDetectorBug, onNotSupported = actions.onRequestDetectorSupport)
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
         scan.devices.forEach { d ->
@@ -630,6 +659,7 @@ private fun BluetoothTabContent(
                 icon = signalIcon(d.rssiDbm),
                 title = d.name,
                 subtitle = listOfNotNull(d.vendorLabel, d.address).joinToString(" · "),
+                experimental = d.experimental,
                 trailing = {
                     if (connecting) LoadingIndicator(Modifier.size(32.dp))
                     else d.rssiDbm?.let {
@@ -655,14 +685,6 @@ private fun BluetoothTabContent(
             }
         },
     )
-    SheetRow(
-        icon = Icons.Outlined.Bluetooth,
-        title = stringResource(app.fieldtick.linegeiger.ui.R.string.lg_title),
-        subtitle = stringResource(app.fieldtick.linegeiger.ui.R.string.lg_subtitle),
-        trailing = {},
-        enabled = !busy,
-        onClick = actions.onOpenLineGeiger,
-    )
     if (state.sppDevices.isEmpty()) {
         Text(stringResource(R.string.ft_connect_bt_spp_empty), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
     } else {
@@ -673,6 +695,7 @@ private fun BluetoothTabContent(
                     icon = Icons.Outlined.Bluetooth,
                     title = dev.name,
                     subtitle = listOfNotNull(dev.matchedDriverName, dev.address, defaultProfile?.displayName, if (dev.bonded) stringResource(R.string.ft_connect_bt_spp_bonded) else null).joinToString(" · "),
+                    experimental = dev.matchedDriverExperimental,
                     trailing = { TransportBadgePill("SPP") },
                     enabled = !busy,
                     onClick = {
@@ -708,21 +731,29 @@ private fun BluetoothTabContent(
             }
         }
     }
-    Spacer(Modifier.size(6.dp))
-    Text(stringResource(R.string.ft_connect_bt_spp_note), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
 
     Spacer(Modifier.size(14.dp))
     SectionHeader(title = stringResource(app.fieldtick.linegeiger.ui.R.string.lg_title))
+    // One Text-line Geiger section: configure profiles, then connect over Bluetooth LE by address.
+    SheetRow(
+        icon = Icons.Outlined.Bluetooth,
+        title = stringResource(app.fieldtick.linegeiger.ui.R.string.lg_title),
+        subtitle = stringResource(app.fieldtick.linegeiger.ui.R.string.lg_subtitle),
+        trailing = { Icon(Icons.Outlined.Tune, contentDescription = null) },
+        enabled = !busy,
+        onClick = actions.onOpenLineGeiger,
+    )
+    Spacer(Modifier.size(8.dp))
     OutlinedTextField(
         value = state.manualBleAddress,
         onValueChange = actions.onManualBleAddressChange,
-        label = { Text("BLE MAC address") },
+        label = { Text(stringResource(R.string.ft_connect_ble_mac_label)) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth().semantics { testTag = "line_geiger_ble_address" },
     )
     Spacer(Modifier.size(6.dp))
     if (state.lineGeigerProfiles.isEmpty()) {
-        Text("Save a text-line profile first", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        Text(stringResource(R.string.ft_connect_lg_profile_first), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             state.lineGeigerProfiles.forEach { profile ->
@@ -799,6 +830,7 @@ private fun UsbTabContent(
                     icon = Icons.Outlined.Usb,
                     title = dev.displayName,
                     subtitle = sub,
+                    experimental = dev.matchedDriverExperimental,
                     trailing = {
                         TransportBadgePill(if (dev.isAmbiguous) "?" else "USB")
                     },
@@ -811,8 +843,6 @@ private fun UsbTabContent(
     }
     Spacer(Modifier.size(10.dp))
     Text(stringResource(R.string.ft_connect_usb_permission_hint), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-    Spacer(Modifier.size(4.dp))
-    Text(stringResource(R.string.ft_connect_usb_pending), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
 }
 
 @Composable
@@ -842,8 +872,11 @@ private fun UsbDisambiguationDialog(
                             .semantics { testTag = "usb_choice_${choice.driverId}" },
                     ) {
                         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                            Text(choice.label, style = MaterialTheme.typography.titleSmall)
-                            Text(choice.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(choice.labelRes?.let { stringResource(it) } ?: choice.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
+                                if (choice.experimental) ExperimentalDriverBadge()
+                            }
+                            Text(choice.summaryRes?.let { stringResource(it) } ?: choice.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -922,6 +955,7 @@ private fun NetworkTabContent(
                     icon = Icons.Outlined.Wifi,
                     title = dev.name,
                     subtitle = listOfNotNull(dev.matchedDriverName, dev.addressLabel, dev.protocol.label).joinToString(" · "),
+                    experimental = dev.matchedDriverExperimental,
                     trailing = { TransportBadgePill("LAN") },
                     enabled = true,
                     onClick = { actions.onPickNetworkDevice(dev) },
@@ -946,7 +980,12 @@ private fun NetworkTabContent(
                 FilterChip(
                     selected = state.manualDriverId == choice.driverId,
                     onClick = { actions.onManualDriverChange(choice.driverId) },
-                    label = { Text(choice.label, maxLines = 1) },
+                    label = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(choice.label, maxLines = 1)
+                            if (choice.experimental) ExperimentalDriverBadge()
+                        }
+                    },
                 )
             }
         }
@@ -994,8 +1033,6 @@ private fun NetworkTabContent(
     ) {
         Text(stringResource(R.string.ft_connect_net_connect))
     }
-    Spacer(Modifier.size(8.dp))
-    Text(stringResource(R.string.ft_connect_net_pending), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1068,11 +1105,25 @@ private fun AudioTabContent(
                 val rates = dev.sampleRatesHz.maxOrNull()?.let { hz ->
                     if (hz % 1000 == 0) "${hz / 1000}\u00A0kHz" else "$hz\u00A0Hz"
                 }
+                val usesKindTitle = dev.name == dev.kind.key
+                val rowTitle = if (usesKindTitle) {
+                        stringResource(
+                            when (dev.kind) {
+                                InputKind.BUILT_IN_MIC -> app.fieldtick.audiopulse.ui.R.string.ap_kind_builtin
+                                InputKind.USB_HEADSET -> app.fieldtick.audiopulse.ui.R.string.ap_kind_usb
+                                InputKind.USB_DEVICE -> app.fieldtick.audiopulse.ui.R.string.ap_kind_usb_interface
+                                InputKind.WIRED_HEADSET -> app.fieldtick.audiopulse.ui.R.string.ap_kind_wired
+                                InputKind.LINE -> app.fieldtick.audiopulse.ui.R.string.ap_kind_line
+                            },
+                        )
+                    } else {
+                        dev.name
+                    }
                 val isCurrent = state.running && (state.runningTarget as? Target.Audio)?.inputId == dev.id
                 SheetRow(
                     icon = if (dev.kind == InputKind.BUILT_IN_MIC) Icons.Outlined.Mic else Icons.Outlined.Usb,
-                    title = dev.name,
-                    subtitle = listOfNotNull(kindLabel, rates).joinToString(" · "),
+                    title = rowTitle,
+                    subtitle = listOfNotNull(kindLabel.takeIf { !usesKindTitle }, rates).joinToString(" · "),
                     trailing = {
                         if (isCurrent) {
                             Text(stringResource(R.string.ft_setup_connect_in_use), style = MaterialTheme.typography.labelLarge, color = cs.primary)
@@ -1136,7 +1187,7 @@ private fun SimulatorTabContent(
             SheetRow(
                 icon = Icons.Outlined.Science,
                 title = label,
-                subtitle = stringResource(R.string.ft_setup_connect_simulator_summary),
+                subtitle = stringResource(R.string.ft_setup_connect_driver_simulator_summary),
                 trailing = {
                     if (current) Text(stringResource(R.string.ft_setup_connect_in_use), style = MaterialTheme.typography.labelLarge, color = cs.primary)
                 },
@@ -1264,6 +1315,8 @@ private fun SheetRow(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The matched driver is still experimental: an "Experimental" badge follows the title. */
+    experimental: Boolean = false,
 ) {
     val glove = LocalGloveMode.current
     val sunlight = LocalSunlightMode.current
@@ -1274,8 +1327,13 @@ private fun SheetRow(
         modifier = modifier.fillMaxWidth(),
     ) {
         ListItem(
-            headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            supportingContent = { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            headlineContent = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (experimental) ExperimentalDriverBadge()
+                }
+            },
+            supportingContent = subtitle.takeIf { it.isNotEmpty() }?.let { sub -> { Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
             leadingContent = { Icon(icon, null) },
             trailingContent = trailing,
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -1283,6 +1341,58 @@ private fun SheetRow(
                 .heightIn(min = if (glove) 64.dp else 56.dp)
                 .clickable(enabled = enabled, onClick = onClick),
         )
+    }
+}
+
+/** "Experimental" label next to a detector driver in the Connect pickers (stable drivers get none). */
+@Composable
+private fun ExperimentalDriverBadge(modifier: Modifier = Modifier) {
+    ExperimentalBadge(
+        text = stringResource(R.string.experimental_badge),
+        contentDescription = stringResource(R.string.experimental_badge_desc),
+        modifier = modifier,
+        onClick = LocalExperimentalHelp.current,
+    )
+}
+
+/** Opens the "Experimental detector" help (Not working? Request support / Report a bug); null where no host provides it. */
+private val LocalExperimentalHelp = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
+
+@Composable
+private fun ExperimentalHelpDialog(onRequest: () -> Unit, onBug: () -> Unit, onClose: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.dreq_exp_sheet_title)) },
+        text = { Text(stringResource(R.string.dreq_exp_sheet_body)) },
+        confirmButton = {
+            androidx.compose.material3.FilledTonalButton(onClick = onRequest, modifier = Modifier.semantics { testTag = "experimental_request_support" }) {
+                Text(stringResource(R.string.dreq_exp_not_working))
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onBug) { Text(stringResource(R.string.dreq_exp_bug)) }
+                TextButton(onClick = onClose) { Text(stringResource(R.string.dreq_exp_close)) }
+            }
+        },
+    )
+}
+
+/**
+ * The Bluetooth scan found nothing. One question decides where the user goes: a detector that FieldTick does support
+ * but cannot find is a bug; anything else is a support request for the new detector.
+ */
+@Composable
+private fun ScanEmptyHelp(onSupported: () -> Unit, onNotSupported: () -> Unit) {
+    Column(Modifier.padding(top = 8.dp).semantics { testTag = "scan_empty_help" }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.dreq_scan_empty_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.dreq_scan_empty_q), style = MaterialTheme.typography.bodyMedium)
+        androidx.compose.material3.OutlinedButton(onClick = onSupported, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { testTag = "scan_empty_supported" }) {
+            Text(stringResource(R.string.dreq_scan_empty_yes))
+        }
+        androidx.compose.material3.OutlinedButton(onClick = onNotSupported, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { testTag = "scan_empty_unsupported" }) {
+            Text(stringResource(R.string.dreq_scan_empty_no))
+        }
     }
 }
 

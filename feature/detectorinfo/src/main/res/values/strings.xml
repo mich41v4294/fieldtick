@@ -110,7 +110,7 @@
     <string name="dinfo_note_meaning_unverified">meaning unverified</string>
     <string name="dinfo_note_manufacturer_spec">manufacturer specification (approximate)</string>
     <string name="dinfo_note_raw_index">raw index</string>
-    <string name="dinfo_unit_cps_per_usvh">cps per µSv/h</string>
+    <string name="dinfo_unit_cps_per_usvh">cps per μSv/h</string>
     <string name="dinfo_return_title">Back from the vendor app</string>
     <string name="dinfo_return_waiting_title">Detector handed to the vendor app</string>
     <string name="dinfo_return_waiting_body">FieldTick saved your settings and released the detector. Update it in the vendor app, then come back and tap the button below: FieldTick reconnects and compares.</string>

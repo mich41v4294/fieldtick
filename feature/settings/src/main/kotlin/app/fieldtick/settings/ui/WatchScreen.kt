@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.InstallMobile
 import androidx.compose.material.icons.outlined.NetworkPing
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Vibration
@@ -41,8 +40,10 @@ import app.fieldtick.settings.SettingsUiState
 import app.fieldtick.settings.WatchLinkStatus
 import app.fieldtick.settings.WatchLinkUiState
 import app.fieldtick.settings.components.ChoiceRow
+import app.fieldtick.settings.components.NoticeButton
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
+import app.fieldtick.settings.components.NoticeTextButton
 import app.fieldtick.settings.components.RowIcon
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.ShapeIcon
@@ -93,8 +94,8 @@ fun WatchSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                 body = stringResource(R.string.watch_trouble_body),
                 icon = Icons.Outlined.WatchOff,
                 actions = {
-                    TextButton(onClick = { actions.onOpenAppPermissions(PLAY_SERVICES_PACKAGE) }) { Text(stringResource(R.string.watch_trouble_play)) }
-                    TextButton(onClick = { actions.onOpenAppPermissions(GALAXY_WEARABLE_PACKAGE) }) { Text(stringResource(R.string.watch_trouble_wearable)) }
+                    NoticeTextButton(onClick = { actions.onOpenAppPermissions(PLAY_SERVICES_PACKAGE) }) { Text(stringResource(R.string.watch_trouble_play)) }
+                    NoticeButton(onClick = { actions.onOpenAppPermissions(GALAXY_WEARABLE_PACKAGE) }) { Text(stringResource(R.string.watch_trouble_wearable)) }
                 },
             )
         }
@@ -133,10 +134,8 @@ private fun WatchStatusCard(link: WatchLinkUiState, actions: SettingsActions) {
             }
             Spacer(Modifier.size(12.dp))
             Text(watchStatusDetail(link), style = MaterialTheme.typography.bodyMedium)
-            if (link.lastError != null) {
-                Spacer(Modifier.size(4.dp))
-                Text(link.lastError, style = MaterialTheme.typography.bodySmall, color = cs.error)
-            }
+            // The raw Data Layer error text ("17: API: Wearable.API is not available…") is deliberately not shown;
+            // the status detail above explains it, and the raw text stays in the diagnostics report.
             Spacer(Modifier.size(16.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
@@ -147,13 +146,9 @@ private fun WatchStatusCard(link: WatchLinkUiState, actions: SettingsActions) {
                     Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.watch_ping))
                 }
-                if (link.status == WatchLinkStatus.APP_NOT_INSTALLED) {
-                    OutlinedButton(onClick = actions::onInstallWatchApp) {
-                        Icon(Icons.Outlined.InstallMobile, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.watch_install))
-                    }
-                }
+                // "Install on watch" (sideload builds only; Google Play builds have no such button). Offered whatever
+                // the link status: with no watch app yet, the wireless-debugging path is the way to install it.
+                WatchInstallButton(onClick = actions::onInstallWatchApp)
             }
         }
     }

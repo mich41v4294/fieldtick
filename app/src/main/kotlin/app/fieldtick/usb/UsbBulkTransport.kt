@@ -39,7 +39,9 @@ class UsbBulkTransport(
 ) : DetectorTransport, OpenableTransport {
 
     override val maxWrite: Int get() = link.maxPacket
-    override val peerAddress: String get() = device.deviceName
+    // Prefer the device's stable serial number over the volatile /dev/bus name (see UsbSerialTransport).
+    override val peerAddress: String
+        get() = runCatching { device.serialNumber }.getOrNull()?.takeIf { it.isNotBlank() } ?: device.deviceName
     override val peerName: String? get() = runCatching { device.productName }.getOrNull() ?: device.deviceName
 
     private val writeLock = Mutex()
@@ -124,13 +126,20 @@ class UsbBulkTransport(
         val buf = ByteArray(packetSize)
         var consecutiveErrors = 0
         while (!closed.get() && scope.isActive) {
+            val startedAt = System.nanoTime()
             val n = conn.bulkTransfer(inEp, buf, buf.size, READ_TIMEOUT_MS)
             when {
                 n > 0 -> {
                     consecutiveErrors = 0
-                    inbound(InboundPacket(Channel.Stream, buf.copyOf(n)))
+                    // A throwing inbound handler must not kill the reader thread (or the app).
+                    runCatching { inbound(InboundPacket(Channel.Stream, buf.copyOf(n))) }
+                        .onFailure { log("USB bulk inbound handler failed: ${it.message}") }
                 }
                 n == 0 -> Unit // timeout with no data
+                // Android reports a plain read timeout as -1 too; only an immediate failure is a real error,
+                // otherwise a quiet but healthy device would be dropped after 50 idle timeouts.
+                (System.nanoTime() - startedAt) / 1_000_000 >= READ_TIMEOUT_MS / 2 &&
+                    device.deviceName in usbManager.deviceList.keys -> consecutiveErrors = 0
                 device.deviceName !in usbManager.deviceList.keys -> {
                     if (!closed.get()) reportDisconnect("USB bulk device detached")
                     break

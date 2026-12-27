@@ -175,6 +175,8 @@ fun MapLocateButton(
     onOrientationChange: (MapOrientation) -> Unit,
     gloveMode: Boolean,
     modifier: Modifier = Modifier,
+    /** Tapped while there is no position yet (stays dimmed): the host explains why / offers the fix. */
+    onUnavailableClick: (() -> Unit)? = null,
 ) {
     val m = MapControlMetrics.of(gloveMode)
     val headingUp = orientation == MapOrientation.HEADING_UP
@@ -205,12 +207,13 @@ fun MapLocateButton(
     Surface(
         onClick = {
             when {
+                !hasPosition -> onUnavailableClick?.invoke()
                 !followPosition -> onFollowPositionChange(true)
                 headingUp -> onOrientationChange(MapOrientation.NORTH_UP)
                 else -> onOrientationChange(MapOrientation.HEADING_UP)
             }
         },
-        enabled = hasPosition,
+        enabled = hasPosition || onUnavailableClick != null,
         shape = RoundedCornerShape(if (gloveMode) 22.dp else 16.dp),
         color = container,
         contentColor = content,
@@ -232,6 +235,31 @@ fun MapLocateButton(
                 contentDescription = null,
                 modifier = Modifier.size(m.icon + 4.dp),
             )
+        }
+    }
+}
+
+/** "Show the whole track": frames the recorded session track (shown only when there is one). */
+@Composable
+fun MapTrackButton(
+    onClick: () -> Unit,
+    gloveMode: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val m = MapControlMetrics.of(gloveMode)
+    val label = stringResource(R.string.mp_track_action)
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(if (gloveMode) 22.dp else 16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.primary,
+        shadowElevation = 6.dp,
+        modifier = modifier
+            .size(m.fab)
+            .semantics { contentDescription = label },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(MapIcons.Timeline, contentDescription = null, modifier = Modifier.size(m.icon + 4.dp))
         }
     }
 }

@@ -12,14 +12,25 @@ import app.fieldtick.R
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.session.Target
+import app.fieldtick.crash.CrashReportsAccess
+import app.fieldtick.crash.NoCrashReports
+import app.fieldtick.crash.WatchCrashFetch
+import app.fieldtick.model.crash.CrashScrubber
+import app.fieldtick.model.crash.CrashRecord
 import app.fieldtick.settings.CaptureFile
+import app.fieldtick.settings.CrashReportUi
 import app.fieldtick.settings.DiagnosticsUiState
 import app.fieldtick.settings.IntegrationsDiagnosticsUi
 import app.fieldtick.ui.integrations.toDiagnosticsUi
 import app.fieldtick.ui.connect.AppDetectorMemory
 import app.fieldtick.ui.connect.DetectorMemory
 import app.fieldtick.ui.connect.TextResolver
+import app.fieldtick.feedback.GitHubReportFlow
+import app.fieldtick.feedback.GitHubReportState
+import app.fieldtick.feedback.issueFacts
+import app.fieldtick.feedback.saveZipToDownloads
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -57,10 +68,25 @@ class DiagnosticsViewModel(
     private val wallMs: () -> Long = System::currentTimeMillis,
     tickMs: Long = 1_000,
     private val integrationStatus: Flow<IntegrationsDiagnosticsUi?> = kotlinx.coroutines.flow.flowOf(null),
+    private val crash: CrashReportsAccess = NoCrashReports,
+    githubFlow: ((CoroutineScope) -> GitHubReportFlow)? = null,
 ) : ViewModel() {
+    private val github: GitHubReportFlow? = githubFlow?.invoke(viewModelScope)
+    private val githubIdle = MutableStateFlow<GitHubReportState>(GitHubReportState.Idle)
+    /** Progress of Report on GitHub (save the ZIP, then the prefilled form); the route shows the dialog. */
+    val githubState: StateFlow<GitHubReportState> = github?.state ?: githubIdle
+
+    /** Saves the bug-report ZIP to Downloads, then offers the prefilled GitHub bug form. */
+    fun reportOnGitHub() { github?.start() }
+
+    fun dismissGitHub() { github?.dismiss() }
 
     private val captures = MutableStateFlow<List<CaptureFile>>(emptyList())
     private val exporting = MutableStateFlow(false)
+    private val sharingCrash = MutableStateFlow(false)
+    private val crashList = MutableStateFlow<List<CrashRecord>>(emptyList())
+    /** Crash records on the connected watch (fetched when Diagnostics opens); empty when none or unreachable. */
+    private val watchCrashList = MutableStateFlow<List<CrashReportUi>>(emptyList())
     private val meter = PacketRateMeter()
     private val events = Channel<DiagnosticsEvent>(Channel.BUFFERED)
     val effects: Flow<DiagnosticsEvent> = events.receiveAsFlow()
@@ -86,8 +112,11 @@ class DiagnosticsViewModel(
         captures,
         prefs.prefs,
         exporting,
-        integrationStatus,
-    ) { (log, counts, pps), caps, p, exp, integ ->
+        combine(integrationStatus, crashList, sharingCrash, watchCrashList) { integ, crashes, sharing, watch ->
+            CrashPart(integ, crashes, sharing, watch)
+        },
+    ) { (log, counts, pps), caps, p, exp, part ->
+        val (integ, crashes, sharingCrashes, watchCrashes) = part
         DiagnosticsUiState(
             log = log,
             recordCounts = counts,
@@ -95,14 +124,20 @@ class DiagnosticsViewModel(
             capturing = p.rawCapture,
             simulatorEnabled = p.simulatorEnabled,
             developerMode = p.developerMode,
+            experimentalDetectors = p.experimentalDetectors,
             exportingBundle = exp,
             packetsPerSecond = pps,
             integrationStatus = integ,
+            crashReports = (crashes.map { CrashReportUi(it.name, it.timeMs, it.kind, it.summary) } + watchCrashes)
+                .sortedByDescending { it.timeMs },
+            crashPromptEnabled = p.crashPrompt,
+            sharingCrashReports = sharingCrashes,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiagnosticsUiState())
 
     init {
         refreshCaptures()
+        refreshCrashReports()
     }
 
     private fun message(id: Int, vararg args: Any) { events.trySend(DiagnosticsEvent.Message(text.get(id, *args))) }
@@ -155,6 +190,8 @@ class DiagnosticsViewModel(
 
     fun setDeveloperMode(enabled: Boolean) = launchSafely { prefs.update { it.copy(developerMode = enabled) } }
 
+    fun setExperimentalDetectors(enabled: Boolean) = launchSafely { prefs.update { it.copy(experimentalDetectors = enabled) } }
+
     /** Turning the simulator off also stops a simulator survey and forgets it as the remembered target. */
     fun setSimulator(enabled: Boolean) = launchSafely {
         prefs.update { it.copy(simulatorEnabled = enabled) }
@@ -167,25 +204,13 @@ class DiagnosticsViewModel(
         }
     }
 
-    /** A PII-redacted bug-report ZIP: log, safe state summary, device registers and allow-listed settings. */
+    /** A PII-redacted bug-report ZIP: log, safe state summary, device registers, allow-listed settings, crash records. */
     fun exportBundle() {
         if (exporting.value) return
         exporting.value = true
         viewModelScope.launch {
             try {
-                val s = survey.value
-                val p = prefs.prefs.first()
-                val r = files.redactor()
-                val settingsJson = runCatching { r.settings(files.settingsSnapshot()) }.getOrElse { "{\"error\":\"settings unavailable\"}" }
-                val texts = linkedMapOf(
-                    "README.txt" to "FieldTick bug report\n\n" + r.text(files.appInfo()) + "\n" + PRIVACY_NOTE,
-                    "log.txt" to r.text(s.log.joinToString("\n")),
-                    "state.txt" to DiagnosticsLogic.stateDump(s, r),
-                    "device.txt" to r.text(deviceText(s, r)),
-                    "settings.json" to settingsJson,
-                    "ui_prefs.txt" to r.text(p.toString()),
-                )
-                val uri = files.writeBundle(texts)
+                val uri = BugReport.write(survey.value, prefs.prefs.first(), files, crash)
                 message(R.string.ft_setup_diag_bundle_ready)
                 events.trySend(DiagnosticsEvent.Share(uri, "application/zip", text.get(R.string.ft_setup_diag_share_bundle)))
             } catch (e: CancellationException) {
@@ -198,32 +223,66 @@ class DiagnosticsViewModel(
         }
     }
 
-    private fun deviceText(s: SurveyState, r: DebugRedactor): String = buildString {
-        appendLine("target=${DiagnosticsLogic.target(s.target, r)}")
-        val d = s.device
-        if (d == null) {
-            appendLine("no detector info")
-        } else {
-            appendLine("driver=${d.driverId} vendor=${d.vendor} simulated=${d.simulated} doseRateDerived=${d.doseRateDerived}")
-            appendLine("model=${d.model} serial=${r.serial(d.serial)} firmware=${d.firmware} (${d.firmwareBuild})")
-            appendLine("capabilities=${d.capabilities?.supported?.sorted()?.joinToString(",")}")
-            appendLine("cpsPerMicroSvH=${d.cpsPerMicroSvH} configSource=${d.configSource}")
-            appendLine("battery=${d.batteryPct} charging=${d.charging} temperatureC=${d.temperatureC} deviceDoseMicroSv=${d.deviceDoseMicroSv}")
-            appendLine("incompleteBuffers=${d.incompleteBuffers}")
-            appendLine("recordCounts=${d.recordCounts}")
-            val r = d.alarmRegisters
-            if (r == null) {
-                appendLine("registers: not read")
-            } else {
-                val a = r.settings
-                appendLine("soundSources=${a?.soundSources} vibrationSources=${a?.vibrationSources}")
-                appendLine("soundOn=${a?.soundOn} vibrationOn=${a?.vibrationOn}")
-                appendLine("doseRateLevels=${a?.doseRateLevelsMicroSvH} µSv/h")
-                appendLine("backupAlarmsWritten=${r.backupAlarmsWritten} error=${r.error}")
+    /** Stored crash reports, shared as part of a bug report ZIP (the user picks the destination in the share sheet). */
+    fun shareCrashReports() {
+        if (sharingCrash.value) return
+        sharingCrash.value = true
+        viewModelScope.launch {
+            try {
+                val uri = BugReport.write(survey.value, prefs.prefs.first(), files, crash)
+                crash.markSeen()
+                events.trySend(DiagnosticsEvent.Share(uri, "application/zip", text.get(R.string.ft_crash_share_title)))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failed(e)
+            } finally {
+                sharingCrash.value = false
             }
         }
-        appendLine("link=${s.link.copy(lastError = s.link.lastError?.let(r::text))}")
     }
+
+    fun deleteCrashReports() = launchSafely {
+        crash.deleteAll()
+        crashList.value = crash.list()
+        // The watch is asked too (it may be out of range: then its records stay until the next Delete all).
+        val watchHad = watchCrashList.value.isNotEmpty()
+        if (watchHad) {
+            if (crash.deleteWatchCrashes()) {
+                watchCrashList.value = emptyList()
+                message(R.string.ft_crash_deleted)
+            } else {
+                message(R.string.ft_crash_deleted_watch_failed)
+            }
+        } else {
+            message(R.string.ft_crash_deleted)
+        }
+    }
+
+    fun setCrashPrompt(enabled: Boolean) = launchSafely { prefs.update { it.copy(crashPrompt = enabled) } }
+
+    fun refreshCrashReports() {
+        launchSafely {
+            crash.prepare()
+            crashList.value = crash.list()
+        }
+        // The watch answers within about 3 s; the phone's own records are already on screen by then.
+        launchSafely {
+            watchCrashList.value = when (val f = crash.watchCrashes()) {
+                WatchCrashFetch.Unreachable -> emptyList()
+                is WatchCrashFetch.Reply -> f.report.records.map {
+                    CrashReportUi(it.name, it.timeMs, it.kind, CrashScrubber.message(it.text.lineSequence().firstOrNull().orEmpty().removePrefix("summary="), 200), fromWatch = true)
+                }
+            }
+        }
+    }
+
+    private data class CrashPart(
+        val integ: IntegrationsDiagnosticsUi?,
+        val crashes: List<CrashRecord>,
+        val sharing: Boolean,
+        val watch: List<CrashReportUi>,
+    )
 
     companion object {
         /** What the bundle leaves out (README.txt); the UI text says the same in en/cs/sk. */
@@ -231,7 +290,8 @@ class DiagnosticsViewModel(
             "Privacy: no locations, altitudes, notes, names, photos, email addresses or phone numbers. " +
                 "Raw captures are omitted. Detector serials, Bluetooth addresses, network hosts and watch ids " +
                 "are replaced by salted hashes (the same within this install). Settings are limited to a " +
-                "non-personal allow-list. App and hardware versions are included for reproduction.\n"
+                "non-personal allow-list. App and hardware versions are included for reproduction. " +
+                "If the app crashed, crashes.txt holds the stored crash records (stack traces, no personal data).\n"
 
         fun factory(app: FieldTickApp): ViewModelProvider.Factory = viewModelFactory {
             initializer {
@@ -245,6 +305,17 @@ class DiagnosticsViewModel(
                     clearSessionLog = { g.session.clearLog() },
                     text = TextResolver.of(app.resources),
                     integrationStatus = g.integrations.status.map { it.toDiagnosticsUi() },
+                    crash = app.crashReports,
+                    githubFlow = { scope ->
+                        val files = AppDiagnosticsFiles(app)
+                        val prefs = g.uiPrefs.access()
+                        GitHubReportFlow(
+                            scope,
+                            buildZip = { BugReport.write(g.state.value, prefs.prefs.first(), files, app.crashReports) },
+                            saveZip = { zip -> saveZipToDownloads(app, zip) },
+                            facts = { issueFacts(app, g.state.value) },
+                        )
+                    },
                 )
             }
         }

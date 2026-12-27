@@ -1,1 +1,8 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/mich41v4294/fieldtick/security/advisories/new
+    about: Please report vulnerabilities privately (see SECURITY.md); do not open a public issue.
+  - name: Documentation and supported detectors
+    url: https://github.com/mich41v4294/fieldtick#readme
+    about: Setup, supported detectors, integrations and privacy are documented in the README and docs folder.

@@ -2,10 +2,13 @@
 
 package app.fieldtick.ui.diagnostics
 
+import app.fieldtick.designsystem.FtSnackbarHost
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -24,7 +27,6 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -52,13 +54,13 @@ import app.fieldtick.app
 import app.fieldtick.session.Target
 import app.fieldtick.settings.DiagnosticsActions
 import app.fieldtick.settings.ui.DiagnosticsScreen
-import app.fieldtick.ui.connect.BatteryExemption
 import app.fieldtick.ui.connect.rememberBluetoothGate
 import app.fieldtick.ui.connect.rememberCompanionLinker
 import app.fieldtick.ui.connect.startActivitySafely
 import app.fieldtick.ui.debug.DebugActions
 import app.fieldtick.ui.debug.DebugScreen
 import app.fieldtick.ui.device.showGateMessage
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Diagnostics (log, record counts, captures, debug bundle, developer switches). CONTRACT. */
@@ -67,7 +69,7 @@ fun DiagnosticsRoute(
     onBack: () -> Unit,
     onOpenDebug: () -> Unit,
     onOpenDetectorDetails: () -> Unit = {},
-    onOpenDetectorGuide: () -> Unit = {},
+    onOpenDetectorRequest: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val vm: DiagnosticsViewModel = viewModel(factory = DiagnosticsViewModel.factory(context.app))
@@ -75,9 +77,13 @@ fun DiagnosticsRoute(
     val survey by context.app.graph.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val back by rememberUpdatedState(onBack)
-    val detectorGuide by rememberUpdatedState(onOpenDetectorGuide)
+    val detectorRequest by rememberUpdatedState(onOpenDetectorRequest)
     var exportName by rememberSaveable { mutableStateOf<String?>(null) }
     val noApp = stringResource(R.string.ft_setup_no_app)
+    val noBrowser = stringResource(R.string.ft_gh_no_browser)
+    val linkLossStarted = stringResource(R.string.ft_setup_diag_link_loss_started)
+    val linkLossNone = stringResource(R.string.ft_setup_diag_link_loss_none)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     val createDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         val name = exportName
@@ -96,7 +102,7 @@ fun DiagnosticsRoute(
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     // ClipData carries the read grant through the chooser to the picked app.
                     send.clipData = ClipData.newRawUri(e.title, e.uri)
-                    val chooser = Intent.createChooser(send, e.title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    val chooser = app.fieldtick.ui.share.ShareChooser.create(context, send, e.title)
                     if (!context.startActivitySafely(chooser)) launch { snackbar.showSnackbar(noApp) }
                 }
             }
@@ -128,16 +134,47 @@ fun DiagnosticsRoute(
             override fun onExportDebugBundle() = vm.exportBundle()
             override fun onSimulatorChange(enabled: Boolean) = vm.setSimulator(enabled)
             override fun onDeveloperModeChange(enabled: Boolean) = vm.setDeveloperMode(enabled)
+            override fun onSimulateLinkLoss() {
+                val g = context.app.graph
+                if (!g.session.setSimulatorSilent(true)) {
+                    scope.launch { snackbar.showSnackbar(linkLossNone) }
+                    return
+                }
+                scope.launch { snackbar.showSnackbar(linkLossStarted) }
+                g.appScope.launch {
+                    delay(20_000)
+                    g.session.setSimulatorSilent(false)
+                }
+            }
+            override fun onExperimentalDetectorsChange(enabled: Boolean) = vm.setExperimentalDetectors(enabled)
+            override fun onReportOnGitHub() = vm.reportOnGitHub()
+            override fun onShareCrashReports() = vm.shareCrashReports()
+            override fun onDeleteCrashReports() = vm.deleteCrashReports()
+            override fun onCrashPromptChange(enabled: Boolean) = vm.setCrashPrompt(enabled)
+            override fun onCrashNow() {
+                // Developer tool: an uncaught exception on the main thread, handled by the crash recorder like any other.
+                Handler(Looper.getMainLooper()).post { throw IllegalStateException("Test crash from Diagnostics > Developer options") }
+            }
         }
     }
 
+    val github by vm.githubState.collectAsStateWithLifecycle()
+    app.fieldtick.feedback.GitHubReportDialog(
+        github,
+        onDismiss = vm::dismissGitHub,
+        onNoBrowser = { scope.launch { snackbar.showSnackbar(noBrowser) } },
+    )
+
     Box(Modifier.fillMaxSize()) {
-        DiagnosticsScreen(state, actions)
+        // Each extended FAB is 56 dp + 12 dp gap; reserve their column (+ 16 dp outer padding) below the list.
+        val fabCount = (if (survey.device?.has(app.fieldtick.detector.Capability.DIAGNOSTICS) == true) 1 else 0) +
+            1 + (if (state.developerMode) 1 else 0)
+        DiagnosticsScreen(state, actions, bottomContentPadding = if (fabCount == 0) 0.dp else (68 * fabCount + 16).dp)
         Column(
             Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp),
             horizontalAlignment = Alignment.End,
         ) {
-            SnackbarHost(snackbar)
+            FtSnackbarHost(snackbar)
             if (survey.device?.has(app.fieldtick.detector.Capability.DIAGNOSTICS) == true) {
                 ExtendedFloatingActionButton(
                     onClick = onOpenDetectorDetails,
@@ -146,13 +183,14 @@ fun DiagnosticsRoute(
                     modifier = Modifier.padding(bottom = 12.dp).semantics { testTag = "open_detector_details" },
                 )
             }
+            // Visible for everyone (also in the Play build), not only in developer mode.
+            ExtendedFloatingActionButton(
+                onClick = { detectorRequest() },
+                icon = { Icon(Icons.Outlined.Add, null) },
+                text = { Text(stringResource(R.string.dreq_title)) },
+                modifier = Modifier.padding(bottom = 12.dp).semantics { testTag = "open_detector_request" },
+            )
             if (state.developerMode) {
-                ExtendedFloatingActionButton(
-                    onClick = { detectorGuide() },
-                    icon = { Icon(Icons.Outlined.Add, null) },
-                    text = { Text(stringResource(R.string.guide_title)) },
-                    modifier = Modifier.padding(bottom = 12.dp).semantics { testTag = "open_detector_guide" },
-                )
                 ExtendedFloatingActionButton(
                     onClick = onOpenDebug,
                     icon = { Icon(Icons.Outlined.BugReport, null) },
@@ -185,14 +223,11 @@ fun DebugRoute(onBack: () -> Unit) {
             onScan = { gate.run { vm.scan.start() } },
             onPick = { d ->
                 vm.scan.stop()
-                gate.run {
-                    linker.associateThenConnect(Target.Ble(d.address, d.name)) { t ->
-                        vm.commands.start(t)
-                        BatteryExemption.requestOnce(context)
-                    }
+                gate.run(startsSurvey = true) {
+                    linker.associateThenConnect(Target.Ble(d.address, d.name)) { t -> vm.startSurvey(t) }
                 }
             },
-            onSimulator = { gate.run(requireAdapter = false) { vm.commands.start(Target.Simulator) } },
+            onSimulator = { gate.run(simulator = true, startsSurvey = true) { vm.startSurvey(Target.Simulator) } },
             onDisconnect = { vm.commands.releaseDetector() },
             onPingWatch = vm::pingWatch,
             onLocator = { vm.commands.locatorBeep() },
@@ -219,10 +254,10 @@ fun DebugRoute(onBack: () -> Unit) {
                 },
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { FtSnackbarHost(snackbar) },
     ) { pad ->
         Box(Modifier.padding(pad).consumeWindowInsets(pad)) {
-            DebugScreen(state = state, scanning = scan.scanning, found = found, actions = actions)
+            DebugScreen(state = state, scanning = scan.scanning, found = found, actions = actions, groupPower = context.app.graph.groupPower)
         }
     }
 }

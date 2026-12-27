@@ -63,13 +63,13 @@ class DoseColorScaleTest {
 
     @Test
     fun `heat colour hits anchors and saturates`() {
-        assertThat(abs.heatColorArgb(0.01)).isEqualTo(DoseColorScale.BAND_ARGB[0])
-        assertThat(abs.heatColorArgb(0.3)).isEqualTo(DoseColorScale.BAND_ARGB[1])
-        assertThat(abs.heatColorArgb(1.0)).isEqualTo(DoseColorScale.BAND_ARGB[2])
-        assertThat(abs.heatColorArgb(1e6)).isEqualTo(DoseColorScale.BAND_ARGB[4])
+        assertThat(abs.heatColorArgb(0.01)).isEqualTo(HeatRamp.colorAt(0.0))
+        assertThat(abs.heatColorArgb(0.3)).isEqualTo(HeatRamp.colorAt(1 / 4.0))
+        assertThat(abs.heatColorArgb(1.0)).isEqualTo(HeatRamp.colorAt(2 / 4.0))
+        assertThat(abs.heatColorArgb(1e6)).isEqualTo(HeatRamp.colorAt(1.0))
         // In-band gradient: 0.5 and 0.9 differ.
         assertThat(abs.heatColorArgb(0.5)).isNotEqualTo(abs.heatColorArgb(0.9))
-        assertThat(abs.heatColorArgb(Double.NaN)).isEqualTo(DoseColorScale.BAND_ARGB[0])
+        assertThat(abs.heatColorArgb(Double.NaN)).isEqualTo(HeatRamp.colorAt(0.0))
     }
 
     @Test
@@ -85,7 +85,7 @@ class DoseColorScaleTest {
             v *= 1.3
         }
         // ratio cap: a ×1000 reading at low absolute dose stays ≤ WARNING colour
-        assertThat(s.heatColorArgb(5.0)).isEqualTo(DoseColorScale.BAND_ARGB[3])
+        assertThat(s.heatColorArgb(5.0)).isEqualTo(HeatRamp.colorAt(3 / 4.0))
     }
 
     @Test

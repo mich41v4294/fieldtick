@@ -24,6 +24,8 @@ object GpxWriter {
         out: Writer,
         creator: String = "FieldTick",
         maxGapMs: Long = TrackGeometry.DEFAULT_MAX_GAP_MS,
+        /** More tracks (the other members of a group outing, already filtered for the destination); one `<trk>` each. */
+        extraTracks: List<ExportTrack> = emptyList(),
     ) {
         val x = XmlWriter(out)
         x.declaration("UTF-8")
@@ -37,15 +39,16 @@ object GpxWriter {
             "xsi:schemaLocation" to "$GPX_NAMESPACE http://www.topografix.com/GPX/1/1/gpx.xsd",
         )
         val pts = track?.points.orEmpty().filter { it.lat.isFinite() && it.lon.isFinite() }
+        val boundsPts = pts + extraTracks.flatMap { t -> t.points.filter { it.lat.isFinite() && it.lon.isFinite() } }
         val validFinds = finds.filter { it.lat.isFinite() && it.lon.isFinite() }
 
         x.start("metadata")
         track?.name?.takeIf { it.isNotBlank() }?.let { x.leaf("name", it) }
         track?.comment?.takeIf { it.isNotBlank() }?.let { x.leaf("desc", it) }
-        val firstTime = (pts.map { it.wallMs } + validFinds.map { it.wallMs }).minOrNull()
+        val firstTime = (boundsPts.map { it.wallMs } + validFinds.map { it.wallMs }).minOrNull()
         firstTime?.let { x.leaf("time", ExportFormat.isoUtcMillis(it)) }
-        val lats = pts.map { it.lat } + validFinds.map { it.lat }
-        val lons = pts.map { it.lon } + validFinds.map { it.lon }
+        val lats = boundsPts.map { it.lat } + validFinds.map { it.lat }
+        val lons = boundsPts.map { it.lon } + validFinds.map { it.lon }
         if (lats.isNotEmpty()) {
             x.empty(
                 "bounds",
@@ -57,7 +60,7 @@ object GpxWriter {
 
         for (f in validFinds) {
             x.start("wpt", "lat" to coord(f.lat), "lon" to lon(f.lon))
-            f.altitudeM?.takeIf { it.isFinite() }?.let { x.leaf("ele", ExportFormat.decimal(it, 1)) }
+            ExportFormat.knownAltitude(f.altitudeM)?.let { x.leaf("ele", ExportFormat.decimal(it, 1)) }
             x.leaf("time", ExportFormat.isoUtcMillis(f.wallMs))
             x.leaf("name", f.name.ifBlank { ExportFormat.significant(f.doseRateMicroSvH) + " µSv/h" })
             if (f.note.isNotBlank()) x.leaf("desc", f.note)
@@ -71,18 +74,19 @@ object GpxWriter {
             x.end()
         }
 
-        if (track != null) {
+        for (t in listOfNotNull(track) + extraTracks) {
+            val tpts = t.points.filter { it.lat.isFinite() && it.lon.isFinite() }
             x.start("trk")
-            if (track.name.isNotBlank()) x.leaf("name", track.name)
-            if (track.comment.isNotBlank()) x.leaf("desc", track.comment)
-            val src = listOfNotNull(track.deviceModel?.takeIf { it.isNotBlank() }, track.deviceSerial?.takeIf { it.isNotBlank() })
+            if (t.name.isNotBlank()) x.leaf("name", t.name)
+            if (t.comment.isNotBlank()) x.leaf("desc", t.comment)
+            val src = listOfNotNull(t.deviceModel?.takeIf { it.isNotBlank() }, t.deviceSerial?.takeIf { it.isNotBlank() })
             if (src.isNotEmpty()) x.leaf("src", src.joinToString(" "))
             x.leaf("type", "radiation survey")
-            for (seg in TrackGeometry.segments(pts, maxGapMs)) {
+            for (seg in TrackGeometry.segments(tpts, maxGapMs)) {
                 x.start("trkseg")
                 for (p in seg) {
                     x.start("trkpt", "lat" to coord(p.lat), "lon" to lon(p.lon))
-                    p.altitudeM?.takeIf { it.isFinite() }?.let { x.leaf("ele", ExportFormat.decimal(it, 1)) }
+                    ExportFormat.knownAltitude(p.altitudeM)?.let { x.leaf("ele", ExportFormat.decimal(it, 1)) }
                     x.leaf("time", ExportFormat.isoUtcMillis(p.wallMs))
                     p.comment?.takeIf { it.isNotBlank() }?.let { x.leaf("cmt", it) }
                     x.start("extensions")
@@ -106,7 +110,8 @@ object GpxWriter {
         out: OutputStream,
         creator: String = "FieldTick",
         maxGapMs: Long = TrackGeometry.DEFAULT_MAX_GAP_MS,
-    ) = writeUtf8(out) { write(track, finds, it, creator, maxGapMs) }
+        extraTracks: List<ExportTrack> = emptyList(),
+    ) = writeUtf8(out) { write(track, finds, it, creator, maxGapMs, extraTracks) }
 
     fun toString(track: ExportTrack?, finds: List<ExportFind> = emptyList(), creator: String = "FieldTick"): String =
         java.io.StringWriter().also { write(track, finds, it, creator) }.toString()

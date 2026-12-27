@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Notification channel groups (system settings headings) -->
+    <string name="ft_nchg_alarms">Alarms</string>
+    <string name="ft_nchg_survey">Survey</string>
+    <string name="ft_nchg_group">Group</string>
+    <string name="ft_nchg_reminders">Reminders</string>
+    <string name="ft_nchg_sync">Backup and sync</string>
+    <!-- Notification channels (names and descriptions in the system settings) -->
+    <string name="ft_nch_connection">Connection problems</string>
+    <string name="ft_nch_connection_desc">The detector connection or the survey service stopped</string>
+    <string name="ft_nch_group_finds">Friends’ finds</string>
+    <string name="ft_nch_group_finds_desc">A friend logs a find while an outing you take part in is running</string>
+    <string name="ft_nch_group_alarms">Friends’ alarms</string>
+    <string name="ft_nch_group_alarms_desc">A friend’s high alarm during an outing, if you turned this on in Group settings</string>
+    <string name="ft_nch_group_position">Sharing your position</string>
+    <string name="ft_nch_group_position_desc">Shown while this phone shares your position with the group without a running survey</string>
+    <string name="ft_nch_backup">Backup and restore</string>
+    <string name="ft_nch_backup_desc">Progress and problems of backups, and a restore that is waiting for you</string>
+    <!-- Friends’ finds -->
+    <string name="ft_gnotif_find_title">%1$s found something</string>
+    <string name="ft_gnotif_someone">A friend</string>
+    <string name="ft_gnotif_unnamed_find">Find</string>
+    <string name="ft_gnotif_show_on_map">Show on map</string>
+    <string name="ft_gnotif_navigate">Navigate</string>
+    <string name="ft_gnotif_public_title">New find in your group</string>
+    <string name="ft_gnotif_public_activity">Group activity</string>
+    <string name="ft_gnotif_catchup_text">Tap to see them on the map.</string>
+    <plurals name="ft_gnotif_catchup_title">
+        <item quantity="one">%d find from friends</item>
+        <item quantity="other">%d finds from friends</item>
+    </plurals>
+    <plurals name="ft_gnotif_summary_title">
+        <item quantity="one">%d new find from friends</item>
+        <item quantity="other">%d new finds from friends</item>
+    </plurals>
+    <string-array name="ft_gnotif_directions">
+        <item>north</item>
+        <item>north-east</item>
+        <item>east</item>
+        <item>south-east</item>
+        <item>south</item>
+        <item>south-west</item>
+        <item>west</item>
+        <item>north-west</item>
+    </string-array>
+    <!-- Settings › Notifications -->
+    <string name="ft_notifs_title">Notifications</string>
+    <string name="ft_notifs_intro">Every kind of notification has its own switch in Android. Open one to change its sound, vibration, lock screen and Do Not Disturb behavior.</string>
+    <string name="ft_notifs_off_title">Notifications are off for FieldTick</string>
+    <string name="ft_notifs_off_text">No alarm, reminder or group notification can appear until you turn them on in Android settings.</string>
+    <string name="ft_notifs_off_action">Open settings</string>
+    <string name="ft_notifs_all">All notification settings</string>
+    <string name="ft_notifs_all_sum">Android settings for all FieldTick notifications</string>
+    <string name="ft_notifs_st_off">Off</string>
+    <string name="ft_notifs_st_silent">On, silent</string>
+    <string name="ft_notifs_st_on">On</string>
+    <string name="ft_notifs_st_alert">On, shows on screen</string>
+</resources>

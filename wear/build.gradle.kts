@@ -3,6 +3,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.roborazzi)
+    alias(libs.plugins.licensee)
 }
 
 android {
@@ -14,8 +16,9 @@ android {
         applicationId = "app.fieldtick"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = rootProject.extra["fieldtickWearVersionCode"] as Int
+        versionName = rootProject.extra["fieldtickVersionName"] as String
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // Release signing from the root build (same key for phone and watch); unsigned when not configured.
@@ -58,6 +61,21 @@ kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
+// Google Play build (-Pfieldtick.playBuild=true, see the root build file): the watch app cannot receive
+// an APK from the phone — no receiver/installer code, no REQUEST_INSTALL_PACKAGES, no receiver
+// declaration, no install strings. Sideload (default) builds add src/sideload; Play adds the no-op hook.
+val playBuild = rootProject.extra["fieldtickPlayBuild"] as Boolean
+androidComponents {
+    onVariants { variant ->
+        val flavour = if (playBuild) "play" else "sideload"
+        variant.sources.kotlin?.addStaticSourceDirectory("src/$flavour/kotlin")
+        if (!playBuild) {
+            variant.sources.res?.addStaticSourceDirectory("src/sideload/res")
+            variant.sources.manifests.addStaticManifestFile("src/sideload/AndroidManifest.xml")
+        }
+    }
+}
+
 dependencies {
     implementation(project(":core:wearbridge"))
     // Pure synth + phrase tables for the optional watch speaker (shared with the phone).
@@ -84,9 +102,6 @@ dependencies {
     implementation(libs.wear.protolayout.expression)
     implementation(libs.wear.protolayout.material3)
     implementation(libs.wear.complications.data.source.ktx)
-    // Custom watch face (surfaces/FieldTickWatchFace): slots + the stock complication drawing.
-    implementation(libs.wear.watchface)
-    implementation(libs.wear.watchface.complications.rendering)
     implementation(libs.wear.tiles.tooling.preview)
     debugImplementation(libs.wear.tiles.tooling)
 
@@ -104,6 +119,14 @@ dependencies {
     // Compose screenshot tests (Robolectric native graphics).
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
     // The test activity must be in the (debug) manifest that Robolectric merges.
     debugImplementation(libs.compose.ui.test.manifest)
+
+    // FGS demo videos (src/androidTest, tools/fgs-videos).
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.uiautomator)
 }

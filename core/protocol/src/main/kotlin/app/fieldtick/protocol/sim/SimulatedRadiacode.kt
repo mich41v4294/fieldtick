@@ -52,6 +52,17 @@ class SimulatedRadiacode(
     var locatorBeeps = 0
         private set
 
+    /**
+     * Quiet mode: the field stays at the scenario's baseline ([field] at t = 0, i.e. plain background) so a
+     * background capture (Rock wizard) is not contaminated by the demo hotspots. The app sets this while such a
+     * capture runs; the device-style filter needs a few seconds to settle after switching it on.
+     */
+    @Volatile var quiet = false
+
+    /** Link-loss test: no frames are produced while set (the link stays up; time still passes, so no backlog on resume). */
+    @Volatile var muted = false
+    private val baselineCps = field(0.0)
+
     /** DEVICE_ON = 0 was written: the simulator answers nothing any more. */
     @Volatile var poweredOff = false
         private set
@@ -275,6 +286,7 @@ class SimulatedRadiacode(
     /** Generates 500 ms device frames up to "now". */
     private fun advance() {
         val now = clockMs()
+        if (muted) { lastTickMs = now; return }
         var frames = ((now - lastTickMs) / FRAME_MS).toInt()
         if (frames > MAX_BACKLOG_FRAMES) {
             lastTickMs = now - MAX_BACKLOG_FRAMES * FRAME_MS
@@ -283,7 +295,7 @@ class SimulatedRadiacode(
         repeat(frames) {
             lastTickMs += FRAME_MS
             val t = (lastTickMs - startMs) / 1000.0
-            val trueCps = max(0.0, field(t))
+            val trueCps = max(0.0, if (quiet) baselineCps else field(t))
             val counts = poisson(trueCps * FRAME_MS / 1000.0)
             addToSpectrum(counts)
             val instantCps = counts * 1000.0 / FRAME_MS
@@ -424,10 +436,16 @@ class SimulatedRadiacode(
 }
 
 object Scenarios {
-    /** Background with periodic hotspots, roughly like sweeping over a mine dump. */
+    private const val WARMUP_S = 120.0
+
+    /**
+     * Background with periodic hotspots, roughly like sweeping over a mine dump. The first [WARMUP_S] seconds are
+     * plain background so a Rock wizard background capture started right after connecting (60 s) is clean.
+     */
     fun walkWithHotspots(backgroundCps: Double = 22.0): (Double) -> Double = { t ->
         val cycle = t % 90.0
         val hotspot = when {
+            t < WARMUP_S -> 0.0
             cycle in 30.0..40.0 -> 60.0 * kotlin.math.sin((cycle - 30.0) / 10.0 * Math.PI)
             cycle in 60.0..75.0 -> 400.0 * kotlin.math.sin((cycle - 60.0) / 15.0 * Math.PI)
             else -> 0.0

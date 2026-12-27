@@ -27,6 +27,7 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:data"))
     implementation(project(":core:export"))
+    implementation(project(":core:qr"))
     implementation(project(":core:signal"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
@@ -36,6 +37,7 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
 
     // README screenshot suite (*ReadmeShots; run by ./gradlew readmeScreenshots).
     testImplementation(project(":tools:screenshot-kit"))

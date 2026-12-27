@@ -318,7 +318,7 @@ class ProtocolTest {
     fun units() {
         assertThat(Units.doseRateToMicroSvH(1e-5)).isWithin(1e-12).of(0.1)
         assertThat(Units.doseRateToMicroRH(1e-5)).isWithin(1e-9).of(10.0)
-        assertThat(DeviceIdentity("RC-110-000001", FirmwareVersion(4, 1, "", 4, 15, "")).model).isEqualTo("RC-110")
+        assertThat(DeviceIdentity("RC-110-000042", FirmwareVersion(4, 1, "", 4, 15, "")).model).isEqualTo("RC-110")
         assertThat(DeviceIdentity("RC-103G-000001", FirmwareVersion(4, 1, "", 4, 15, "")).cpsPerMicroSvH).isEqualTo(40.0)
     }
 }

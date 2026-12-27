@@ -19,11 +19,11 @@ class DeviceAlarmLevelsTest {
         assertThat(DeviceAlarmLevels.toShown(dr, 0.4, DeviceDoseUnitUi.ROENTGEN, null)).isWithin(1e-9).of(40.0)
         assertThat(DeviceAlarmLevels.fromShown(ds, 150.0, DeviceDoseUnitUi.ROENTGEN, null)).isWithin(1e-9).of(1.5)
         assertThat(DeviceAlarmLevels.toShown(cr, 20.0, null, DeviceCountUnitUi.CPM)).isWithin(1e-9).of(1200.0)
-        assertThat(DeviceAlarmLevels.unit(dr, DeviceDoseUnitUi.SIEVERT, null)).isEqualTo("µSv/h")
+        assertThat(DeviceAlarmLevels.unit(dr, DeviceDoseUnitUi.SIEVERT, null)).isEqualTo("\u03BCSv/h")
         assertThat(DeviceAlarmLevels.unit(cr, null, DeviceCountUnitUi.CPM)).isEqualTo("cpm")
         assertThat(DeviceAlarmLevels.label(ds, 9_999_999.99, DeviceDoseUnitUi.SIEVERT, null, Locale.US)).isEqualTo("10 Sv")
         assertThat(DeviceAlarmLevels.label(dr, 12.0, DeviceDoseUnitUi.ROENTGEN, null, Locale.US)).isEqualTo("1.2 mR/h")
-        assertThat(DeviceAlarmLevels.label(dr, 0.4, DeviceDoseUnitUi.SIEVERT, null, Locale.US)).isEqualTo("0.4 µSv/h")
+        assertThat(DeviceAlarmLevels.label(dr, 0.4, DeviceDoseUnitUi.SIEVERT, null, Locale.US)).isEqualTo("0.4 \u03BCSv/h")
     }
 
     @Test

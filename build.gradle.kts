@@ -1,3 +1,5 @@
+import io.github.takahirom.roborazzi.RoborazziExtension
+
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
@@ -7,7 +9,30 @@ plugins {
     alias(libs.plugins.room) apply false
     alias(libs.plugins.roborazzi) apply false
     alias(libs.plugins.kotlin.serialization) apply false
+    alias(libs.plugins.licensee) apply false
 }
+
+// ---- Version (single source of truth: version.txt) -----------------------------------------------
+// version.txt holds the semantic version (e.g. 0.1.0) and is bumped by release-please (docs/RELEASING.md); never edit
+// it by hand. :app, :wear and :wear-watchface read versionName/versionCode from here so phone and watch always match.
+// base code = major * 1_000_000 + minor * 1_000 + patch (so 0.1.0 = 1000, 1.2.3 = 1_002_003), times 10 plus a form-factor digit
+// (below); monotonic as long as
+// minor and patch stay below 1000. A pre-release suffix (1.0.0-rc.1) is ignored for the code.
+val appVersionName: String = file("version.txt").readText().trim()
+val appVersionCode: Int = run {
+    val m = Regex("""^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$""").matchEntire(appVersionName)
+        ?: error("version.txt must hold a semantic version such as 0.1.0, found '$appVersionName'")
+    val (major, minor, patch) = m.destructured
+    require(minor.toInt() < 1000 && patch.toInt() < 1000) { "minor and patch must stay below 1000 for the versionCode scheme" }
+    major.toInt() * 1_000_000 + minor.toInt() * 1_000 + patch.toInt()
+}
+extra["fieldtickVersionName"] = appVersionName
+// Google Play needs a unique versionCode for every bundle uploaded to one listing, and the watch app ships in the phone
+// app's listing (Wear OS form factor). So the last digit is the form factor: 0 = phone, 1 = watch, 2 = watch faces.
+// 0.1.0 → phone 10000, watch 10001, faces 10002.
+extra["fieldtickVersionCode"] = appVersionCode * 10
+extra["fieldtickWearVersionCode"] = appVersionCode * 10 + 1
+extra["fieldtickWatchFaceVersionCode"] = appVersionCode * 10 + 2
 
 // ---- Release signing ------------------------------------------------------------------------------
 // Phone and watch must be signed with the same key (Wear Data Layer). Both modules read this one
@@ -28,6 +53,27 @@ val releaseSigning: Map<String, String>? = run {
 }
 extra["fieldtickReleaseSigning"] = releaseSigning
 
+// ---- Google Play build switch -------------------------------------------------------------------
+// `-Pfieldtick.playBuild=true` builds the Google Play flavour of the apps: everything that installs or
+// updates the watch app *from the phone* is left out — the phone's Settings › Watch install flow, the
+// Data Layer APK transfer (core/wearbridge ApkTransfer/ApkPusher/ApkAssembler), the ADB-over-Wi-Fi
+// client (:core:adb), the watch's APK receiver/installer, its
+// REQUEST_INSTALL_PACKAGES permission, manifest declarations and the related resources. Without the
+// property (the default, what CI and sideload builds use) all of that is included. The task names
+// are the same either way (:app:assembleDebug, :wear:assembleRelease, ...). Modules pick the
+// `src/sideload` or `src/play` source set from this flag; see docs/RELEASING.md.
+val playBuild: Boolean = providers.gradleProperty("fieldtick.playBuild").map { it.toBoolean() }.getOrElse(false)
+extra["fieldtickPlayBuild"] = playBuild
+
+// ---- Google Drive sync switch --------------------------------------------------------------------
+// `-Pfieldtick.driveSync=true` adds the optional direct Google Drive sync (OAuth sign-in with AppAuth, the
+// Drive REST client, a WorkManager uploader, the OAuth redirect activity and its Settings > Backup UI).
+// DEFAULT IS OFF: without the property the apps contain no Drive/OAuth code or dependency at all and
+// users back up with the Android share sheet / file picker. Composes with fieldtick.playBuild. Modules
+// pick `src/drive` or `src/nodrive` from this flag; see docs/RELEASING.md.
+val driveSync: Boolean = providers.gradleProperty("fieldtick.driveSync").map { it.toBoolean() }.getOrElse(false)
+extra["fieldtickDriveSync"] = driveSync
+
 // ---- README screenshot suite -------------------------------------------------------------------
 // `*ReadmeShots` test classes render the curated README screens. They are skipped by every normal
 // test run (`./gradlew build` stays fast) and are the only tests run when `readmeScreenshots` is
@@ -35,10 +81,12 @@ extra["fieldtickReleaseSigning"] = releaseSigning
 // as a test-task output so a build-cache hit restores them instead of silently writing nothing.
 // `-Pfieldtick.readmeShots` switches a single module's test task to the suite as well, e.g.
 // `./gradlew :feature:live:testDebugUnitTest -Pfieldtick.readmeShots`.
-val readmeShotsRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "readmeScreenshots" } ||
+val readmeShotsRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':') in setOf("readmeScreenshots", "storeAssets") } ||
     providers.gradleProperty("fieldtick.readmeShots").isPresent
 subprojects {
-    val rawDir = rootProject.layout.buildDirectory.dir("readme-screenshots/raw/" + path.trim(':').replace(':', '-'))
+    // Store listing renders per language: -Pfieldtick.shotLocale=cs|sk writes to raw-<lang>/ (English stays in raw/).
+    val shotLocale = providers.gradleProperty("fieldtick.shotLocale").orNull?.takeIf { it != "en" }
+    val rawDir = rootProject.layout.buildDirectory.dir("readme-screenshots/raw" + (shotLocale?.let { "-$it" } ?: "") + "/" + path.trim(':').replace(':', '-'))
     tasks.withType<Test>().configureEach {
         if (readmeShotsRequested) {
             filter {
@@ -46,6 +94,7 @@ subprojects {
                 isFailOnNoMatchingTests = false
             }
             systemProperty("fieldtick.readme.out", rawDir.get().asFile.absolutePath)
+            if (shotLocale != null) systemProperty("fieldtick.shot.locale", shotLocale)
             outputs.dir(rawDir)
             // Start clean, so a shot that moved to another module never lingers here as a duplicate.
             doFirst { rawDir.get().asFile.deleteRecursively() }
@@ -53,4 +102,115 @@ subprojects {
             filter { excludeTestsMatching("*ReadmeShots") }
         }
     }
+}
+
+// ---- Screenshot goldens (Roborazzi) --------------------------------------------------------------
+// Verification goldens are NOT stored in git. CI records them on `main` (job "screenshot-baseline" in
+// .github/workflows/ci.yml) and publishes them as the `roborazzi-baseline` artifact; pull requests download
+// that artifact into <module>/build/roborazzi-baseline and compare against it. Never record on a developer
+// machine: font rendering differs between macOS and the Linux runner. gradle.properties sets
+// `roborazzi.record.filePathStrategy=relativePathFromRoborazziContextOutputDirectory`, so every path a test
+// passes to captureRoboImage() is resolved below `outputDir`; the compare/actual/diff images go to a separate
+// directory so the baseline never contains them.
+subprojects {
+    plugins.withId("io.github.takahirom.roborazzi") {
+        extensions.configure<RoborazziExtension>("roborazzi") {
+            outputDir.set(layout.projectDirectory.dir("build/roborazzi-baseline"))
+            compare { outputDir.set(layout.projectDirectory.dir("build/roborazzi-compare")) }
+        }
+        // Deterministic rendering inputs shared by every screenshot module: language, region, zone, encoding.
+        // (Density, size, clock, locale of individual shots are pinned per test via @Config and screenshot-kit.)
+        tasks.withType<Test>().configureEach {
+            jvmArgs("-Duser.language=en", "-Duser.country=US", "-Duser.timezone=UTC", "-Dfile.encoding=UTF-8", "-Djava.awt.headless=true")
+        }
+    }
+}
+
+// ---- Dependency licence audit (cashapp/licensee) ---------------------------------------------------
+// Applied to :app, :wear and :wear-watchface. `licenseeAndroidRelease` fails the build when a resolved runtime
+// dependency has a licence that is not allowed below, and writes build/reports/licensee/<variant>/artifacts.json,
+// which feeds the About screen, NOTICE and third_party_licenses/README.md (docs/RELEASING.md, "Licences").
+// Adding a dependency with another licence fails here on purpose: review it, then allow it explicitly.
+subprojects {
+    plugins.withId("app.cash.licensee") {
+        extensions.configure<app.cash.licensee.LicenseeExtension>("licensee") {
+            // The allowances are shared by :app, :wear and :wear-watchface; each module uses only some of them.
+            unusedAction(app.cash.licensee.UnusedAction.IGNORE)
+            allow("Apache-2.0")
+            allow("MIT")
+            allow("MIT-0")
+            allow("BSD-2-Clause")
+            allow("BSD-3-Clause")
+            // Google Play services (Wear Data Layer): proprietary Android SDK Licence; redistribution inside apps is permitted.
+            allowUrl("https://developer.android.com/studio/terms.html") { because("Android Software Development Kit License of Google Play services") }
+        }
+    }
+}
+
+// ---- Generated documentation ---------------------------------------------------------------------
+// The generators live in tools/readme-detectors (see CONTRIBUTING.md): `generateDocs` rewrites every
+// `<!-- BEGIN GENERATED: id -->` region, `checkDocs` fails when one is stale. Add -Pdocs.full for the
+// permissions table, which needs the merged manifests (`exportMergedManifests`, run once per build
+// configuration). The screenshots are separate (`readmeScreenshots`, CI only) and not part of these tasks.
+tasks.register("generateDocs") {
+    group = "documentation"
+    description = "Regenerates every generated documentation region."
+    dependsOn(":tools:readme-detectors:generateDocs", ":tools:readme-composer:generateStoreListing")
+}
+tasks.register("checkDocs") {
+    group = "documentation"
+    description = "Fails when a generated documentation region is stale."
+    dependsOn(":tools:readme-detectors:checkDocs", ":tools:readme-composer:checkStoreListing")
+}
+// Old names, kept so existing scripts and docs keep working.
+tasks.register("generateSupportedDetectors") {
+    group = "documentation"
+    description = "Alias of generateDocs."
+    dependsOn("generateDocs")
+}
+tasks.register("checkSupportedDetectors") {
+    group = "documentation"
+    description = "Alias of checkDocs."
+    dependsOn("checkDocs")
+}
+
+// Copies the merged release manifests of the phone and the watch to build/docs-input/manifests/<variant>/ for
+// the permissions table. Default and Google Play builds differ through a global property, so run it twice:
+//   ./gradlew exportMergedManifests
+//   ./gradlew exportMergedManifests -Pfieldtick.playBuild=true -Pdocs.manifestVariant=play
+val manifestVariant = providers.gradleProperty("docs.manifestVariant").getOrElse("default")
+tasks.register<Copy>("exportMergedManifests") {
+    group = "documentation"
+    description = "Exports the merged release manifests for the permissions table (variant: -Pdocs.manifestVariant)."
+    dependsOn(":app:processReleaseManifest", ":wear:processReleaseManifest")
+    into(layout.buildDirectory.dir("docs-input/manifests/$manifestVariant"))
+    from(project(":app").layout.buildDirectory.file("intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml")) { rename { "app.xml" } }
+    from(project(":wear").layout.buildDirectory.file("intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml")) { rename { "wear.xml" } }
+}
+
+// Copies the licensee reports (resolved dependencies + licences) of the phone, the watch and the watch faces to
+// build/docs-input/licensee/<config>/ for the NOTICE / third_party_licenses sections. The configuration name follows
+// the build flags, so run it once per build configuration:
+//   ./gradlew exportLicensee                                              (sideload)
+//   ./gradlew exportLicensee -Pfieldtick.playBuild=true                   (play)
+//   ./gradlew exportLicensee -Pfieldtick.driveSync=true                   (sideload-drive)
+//   ./gradlew exportLicensee -Pfieldtick.playBuild=true -Pfieldtick.driveSync=true   (play-drive)
+// then `./gradlew generateDocs -Pdocs.full`. (.github/scripts/export-licensee.sh runs all four.)
+val licenseeConfig = (if (playBuild) "play" else "sideload") + (if (driveSync) "-drive" else "")
+tasks.register<Copy>("exportLicensee") {
+    group = "documentation"
+    description = "Exports the licensee dependency reports for the licence docs (config follows -Pfieldtick.playBuild / driveSync)."
+    dependsOn(":app:licenseeAndroidRelease", ":wear:licenseeAndroidRelease", ":wear-watchface:licenseeAndroidAnalogRelease")
+    into(layout.buildDirectory.dir("docs-input/licensee/$licenseeConfig"))
+    from(project(":app").layout.buildDirectory.file("reports/licensee/androidRelease/artifacts.json")) { rename { "app.json" } }
+    from(project(":wear").layout.buildDirectory.file("reports/licensee/androidRelease/artifacts.json")) { rename { "wear.json" } }
+    from(project(":wear-watchface").layout.buildDirectory.file("reports/licensee/androidAnalogRelease/artifacts.json")) { rename { "wear-watchface.json" } }
+}
+
+// Opt-in: points git at .githooks (pre-commit runs the fast `checkDocs`). Not run automatically.
+tasks.register<Exec>("installGitHooks") {
+    group = "documentation"
+    description = "Opt-in: sets core.hooksPath to .githooks so the pre-commit hook checks the generated docs."
+    commandLine("git", "config", "core.hooksPath", ".githooks")
+    workingDir = rootDir
 }

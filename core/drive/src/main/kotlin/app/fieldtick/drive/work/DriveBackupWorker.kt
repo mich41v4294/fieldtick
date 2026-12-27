@@ -19,6 +19,7 @@ import androidx.work.workDataOf
 import app.fieldtick.drive.DriveBackupException
 import app.fieldtick.drive.DriveBackupManager
 import app.fieldtick.drive.DriveBackupState
+import app.fieldtick.drive.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -35,7 +36,7 @@ class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineW
         val manager = DriveBackupManager.get(applicationContext)
         if (!manager.isConfigured || !manager.isSignedIn) {
             Log.i(TAG, "Drive backup skipped: not configured / not signed in")
-            return Result.failure(workDataOf(KEY_ERROR to "Not connected to Google Drive"))
+            return Result.failure(workDataOf(KEY_ERROR to applicationContext.getString(R.string.drive_worker_not_connected)))
         }
         if (trigger != TRIGGER_PERIODIC) {
             // Android 12+ refuses foreground starts from the background; then we simply run as a normal job.
@@ -77,8 +78,8 @@ class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineW
                         if (retryable && runAttemptCount < MAX_ATTEMPTS) {
                             Result.retry()
                         } else {
-                            if (trigger != TRIGGER_NOW && !cancelled) notifyFailure(applicationContext, e.message ?: "Backup failed")
-                            Result.failure(workDataOf(KEY_ERROR to (e.message ?: "Backup failed")))
+                            if (trigger != TRIGGER_NOW && !cancelled) notifyFailure(applicationContext, e.message ?: applicationContext.getString(R.string.drive_worker_failed))
+                            Result.failure(workDataOf(KEY_ERROR to (e.message ?: applicationContext.getString(R.string.drive_worker_failed))))
                         }
                     },
                 )
@@ -112,8 +113,8 @@ class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineW
             val nm = context.getSystemService(NotificationManager::class.java) ?: return
             if (nm.getNotificationChannel(CHANNEL_ID) != null) return
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Google Drive backup", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Progress and problems of the Google Drive backup"
+                NotificationChannel(CHANNEL_ID, context.getString(R.string.drive_worker_channel), NotificationManager.IMPORTANCE_LOW).apply {
+                    description = context.getString(R.string.drive_worker_channel_desc)
                     setShowBadge(false)
                 },
             )
@@ -123,7 +124,7 @@ class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineW
             ensureChannel(context)
             return NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_sys_upload)
-                .setContentTitle("Backing up to Google Drive")
+                .setContentTitle(context.getString(R.string.drive_worker_progress_title))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setSilent(true)
@@ -165,7 +166,7 @@ class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineW
                 FAILURE_NOTIFICATION_ID,
                 NotificationCompat.Builder(context, CHANNEL_ID)
                     .setSmallIcon(android.R.drawable.stat_notify_error)
-                    .setContentTitle("Google Drive backup failed")
+                    .setContentTitle(context.getString(R.string.drive_worker_failed_title))
                     .setContentText(message)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(message))
                     .setAutoCancel(true)

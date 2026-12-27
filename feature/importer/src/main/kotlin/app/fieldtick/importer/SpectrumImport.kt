@@ -9,8 +9,8 @@ import app.fieldtick.export.SpectrumXmlReader
 import app.fieldtick.export.XmlSecurity
 import java.io.InputStream
 import java.util.Locale
-import javax.xml.stream.XMLInputFactory
-import javax.xml.stream.XMLStreamConstants
+import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserFactory
 
 /**
  * Spectrum file parsing and snapshot conversion shared by the Import Hub [SpectrumImportHandler]
@@ -34,17 +34,17 @@ object SpectrumImport {
      * Parses [input], throwing [ImportException] with an actionable [ImportErrorCode] for an
      * oversize, unsafe, unsupported or corrupt file. Does not close [input].
      */
-    fun parse(input: InputStream): ParsedFile {
+    fun parse(input: InputStream, strings: ImportStrings? = null): ParsedFile {
         val bytes = try {
             XmlSecurity.readCapped(input, ImportSizeCaps.XML_SPECTRUM_BYTES.toInt(), "Spectrum XML")
         } catch (e: ExportFormatException) {
             if (e.message?.contains("too large") == true) {
-                throw ImportException(ImportErrorCode.TOO_LARGE, "Spectrum file exceeds allowed limit", e)
+                throw ImportException(ImportErrorCode.TOO_LARGE, strings.textOr(R.string.imp_msg_spec_too_large, "Spectrum file exceeds allowed limit"), e)
             }
-            throw ImportException(ImportErrorCode.CORRUPT_FILE, e.message ?: "Malformed spectrum XML", e)
+            throw ImportException(ImportErrorCode.CORRUPT_FILE, e.message ?: strings.textOr(R.string.imp_msg_spec_malformed, "Malformed spectrum XML"), e)
         }
         if (XmlSecurity.containsDoctypeOrEntity(bytes)) {
-            throw ImportException(ImportErrorCode.XML_ENTITY_FORBIDDEN, "XML DOCTYPE or ENTITY declarations are not allowed")
+            throw ImportException(ImportErrorCode.XML_ENTITY_FORBIDDEN, strings.textOr(R.string.imp_msg_xml_doctype, "XML DOCTYPE or ENTITY declarations are not allowed"))
         }
         val root = sniffRoot(bytes)
         return try {
@@ -59,17 +59,20 @@ object SpectrumImport {
                 }
                 else -> throw ImportException(
                     ImportErrorCode.UNSUPPORTED_FORMAT,
-                    "Unrecognized spectrum file: expected a RadiaCode/BecqMoni XML or ANSI N42.42 document",
+                    strings.textOr(
+                        R.string.imp_msg_spec_unrecognized,
+                        "Unrecognized spectrum file: expected a RadiaCode/BecqMoni XML or ANSI N42.42 document",
+                    ),
                 )
             }
             if (parsed.items.isEmpty()) {
-                throw ImportException(ImportErrorCode.CORRUPT_FILE, "The file contains no spectra")
+                throw ImportException(ImportErrorCode.CORRUPT_FILE, strings.textOr(R.string.imp_msg_spec_no_spectra, "The file contains no spectra"))
             }
             parsed
         } catch (e: ImportException) {
             throw e
         } catch (e: Exception) {
-            val msg = e.message ?: "Malformed spectrum XML"
+            val msg = e.message ?: strings.textOr(R.string.imp_msg_spec_malformed, "Malformed spectrum XML")
             // Only genuine declaration/expansion complaints are security violations; an ordinary
             // well-formedness error must not be misread (Xerces says "…within the same entity.").
             val code = if (msg.contains("DOCTYPE", ignoreCase = true) ||
@@ -126,6 +129,7 @@ object SpectrumImport {
         isBackground: Boolean,
         sourceName: String,
         driverId: String,
+        strings: ImportStrings? = null,
     ): SpectrumSnapshot {
         val ser = spectrum.serial.orEmpty()
         return SpectrumSnapshot(
@@ -139,33 +143,30 @@ object SpectrumImport {
             counts = spectrum.counts,
             deviceSerial = ser,
             deviceModel = spectrum.model.orEmpty(),
-            name = spectrum.name.ifBlank { if (isBackground) "Imported background" else sourceName },
-            note = spectrum.note.ifBlank { "Imported from $sourceName" },
+            name = spectrum.name.ifBlank { if (isBackground) strings.textOr(R.string.imp_msg_spec_imported_background, "Imported background") else sourceName },
+            note = spectrum.note.ifBlank { strings.textOr(R.string.imp_msg_spec_imported_from, "Imported from $sourceName", sourceName) },
             isBackground = isBackground,
             deviceDriver = driverId,
             deviceKey = storageKey(driverId, ser),
-        )
+        ).copy(a3 = spectrum.a3, calibration = spectrum.calibration)
     }
 
     /**
-     * Reads only the first element name with StAX (comments stripped, never a DOM or a
+     * Reads only the first element name with XmlPull (comments stripped, never a DOM or a
      * document-sized string), so a wrong-format file is rejected before any spectrum parser runs.
      */
     private fun sniffRoot(bytes: ByteArray): String? = try {
         val stripped = XmlSecurity.commentStrippingInputStream(bytes.inputStream())
-        val factory = XMLInputFactory.newFactory()
-        runCatching { factory.setProperty(XMLInputFactory.IS_NAMESPACE_AWARE, true) }
-        runCatching { factory.setProperty(XMLInputFactory.SUPPORT_DTD, false) }
-        runCatching { factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false) }
-        val reader = factory.createXMLStreamReader(stripped)
-        try {
-            while (reader.hasNext()) {
-                if (reader.next() == XMLStreamConstants.START_ELEMENT) return reader.localName
+        val parser = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }.newPullParser()
+        parser.setInput(stripped, null)
+        var root: String? = null
+        while (parser.eventType != XmlPullParser.END_DOCUMENT) {
+            if (parser.next() == XmlPullParser.START_TAG) {
+                root = parser.name
+                break
             }
-            null
-        } finally {
-            runCatching { reader.close() }
         }
+        root
     } catch (_: Exception) {
         null
     }

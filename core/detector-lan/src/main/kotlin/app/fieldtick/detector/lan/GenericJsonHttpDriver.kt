@@ -160,6 +160,8 @@ class GenericJsonHttpConnection(
     private val storageKey: (String) -> String,
 ) : BaseDetectorConnection(GenericJsonHttpDriver.ID, env) {
 
+    private companion object { const val MAX_JSON_DEPTH = 64 }
+
     data class ExtractedReading(
         val cps: Double?,
         val doseRateMicroSvH: Double?,
@@ -209,6 +211,7 @@ class GenericJsonHttpConnection(
     private fun extract(raw: ByteArray): ExtractedReading? {
         val text = String(raw, Charsets.UTF_8).trim()
         if (!text.startsWith("{") && !text.startsWith("[")) return null
+        if (nestingDepthExceeds(text, MAX_JSON_DEPTH)) return null // untrusted body: no stack-overflowing nesting
         val root: JsonElement = runCatching { json.parseToJsonElement(text) }.getOrNull() ?: return null
         val cpsFromCps = JsonPathExtractor.extractDouble(root, config.cpsPath)?.takeIf { it in 0.0..1e7 }
         val cpsFromCpm = JsonPathExtractor.extractDouble(root, config.cpmPath)?.takeIf { it in 0.0..6e8 }?.div(60.0)
@@ -222,6 +225,27 @@ class GenericJsonHttpConnection(
         return ExtractedReading(cps = cps, doseRateMicroSvH = dose, batteryPct = battery, temperatureC = temp)
     }
 
+    private fun nestingDepthExceeds(text: String, limit: Int): Boolean {
+        var depth = 0
+        var inString = false
+        var escaped = false
+        for (c in text) {
+            if (inString) {
+                if (escaped) escaped = false else if (c == '\\') escaped = true else if (c == '"') inString = false
+            } else when (c) {
+                '"' -> inString = true
+                '{', '[' -> if (++depth > limit) return true
+                '}', ']' -> depth--
+            }
+        }
+        return false
+    }
+
+    /** The endpoint without credentials or query (tokens often live there): for identity, serial and diagnostics. */
+    private val displayUrl: String = config.url.trim().toHttpUrlOrNull()
+        ?.newBuilder()?.username("")?.password("")?.query(null)?.fragment(null)?.build()?.toString()
+        ?: config.url.substringBefore('?').substringBefore('#').substringAfter("://", config.url).let { it.substringAfter('@') }
+
     override fun onAbort(reason: String) {
         incoming.close(DetectorLinkLostException(reason))
     }
@@ -231,7 +255,7 @@ class GenericJsonHttpConnection(
     }
 
     override suspend fun doHandshake(): HandshakeResult {
-        val serial = transport.peerAddress?.takeIf { it.isNotBlank() } ?: config.url.ifBlank { "json-http" }
+        val serial = transport.peerAddress?.takeIf { it.isNotBlank() } ?: displayUrl.ifBlank { "json-http" }
         val model = transport.peerName?.takeIf { it.isNotBlank() } ?: configDisplayName
         val identity = DetectorIdentity(
             driverId = driverId,
@@ -241,7 +265,7 @@ class GenericJsonHttpConnection(
             firmware = listOf(FirmwareComponent(DetectorIdentity.FW_APPLICATION, "unknown")),
             storageKey = storageKey(serial),
             extra = buildMap {
-                put("url", config.url)
+                put("url", displayUrl)
                 config.cpmPath?.let { put("cpmPath", it) }
                 config.cpsPath?.let { put("cpsPath", it) }
                 config.doseRateMicroSvHPath?.let { put("doseRatePath", it) }
@@ -317,7 +341,7 @@ class GenericJsonHttpConnection(
     override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
         DetectorCommand.ReadFirmwareInfo -> FirmwareInfo(
             components = identity!!.firmware,
-            details = listOf(DiagnosticEntry("link.url", "URL", config.url)),
+            details = listOf(DiagnosticEntry("link.url", "URL", displayUrl)),
             updatePath = FirmwareUpdatePath.Unknown,
         ) as R
         is DetectorCommand.ReadDiagnostics -> diagnostics() as R
@@ -325,7 +349,7 @@ class GenericJsonHttpConnection(
             identity!!,
             env.clock.wallMs(),
             buildMap {
-                put("url", config.url)
+                put("url", displayUrl)
                 put("poll_period_ms", "$effectivePeriodMs")
                 config.cpmPath?.let { put("cpm_path", it) }
                 config.cpsPath?.let { put("cps_path", it) }
@@ -352,7 +376,7 @@ class GenericJsonHttpConnection(
             DiagnosticSection(
                 DiagnosticSectionId.LINK,
                 listOf(
-                    DiagnosticEntry("link.url", "URL", config.url),
+                    DiagnosticEntry("link.url", "URL", displayUrl),
                     DiagnosticEntry("link.poll_period_ms", "Poll period", "$effectivePeriodMs", unit = "ms"),
                     DiagnosticEntry("link.received", "Valid responses", "$received"),
                     DiagnosticEntry("link.discarded", "Discarded responses", "$discarded"),

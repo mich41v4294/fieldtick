@@ -1,0 +1,3 @@
+RC-110
+SN=RC-110-001234
+model=RadiaCode

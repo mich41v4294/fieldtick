@@ -28,10 +28,12 @@ import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.NsdMatcher
 import app.fieldtick.detector.ReadingStamper
 import app.fieldtick.detector.TransportEvent
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -165,6 +167,8 @@ class URadMonitorConnection(
     private val stamper = ReadingStamper(effectivePeriodMs)
 
     @Volatile private var lastSnap: URadMonitorProtocol.Snapshot? = null
+    /** The first valid response, for the identity (the unit's own id is its stable storage key; the IP is not). */
+    private val firstSnap = CompletableDeferred<URadMonitorProtocol.Snapshot>()
     @Volatile private var received = 0
     @Volatile private var discarded = 0
 
@@ -176,6 +180,7 @@ class URadMonitorConnection(
                 incoming.trySend(Item.Bad("malformed uRADMonitor JSON"))
             } else {
                 received++
+                firstSnap.complete(snap)
                 incoming.trySend(Item.Ok(snap))
             }
         }
@@ -192,23 +197,27 @@ class URadMonitorConnection(
 
     override fun onAbort(reason: String) {
         incoming.close(DetectorLinkLostException(reason))
+        firstSnap.completeExceptionally(DetectorLinkLostException(reason))
     }
 
     override suspend fun onClose() {
         incoming.close()
+        firstSnap.completeExceptionally(DetectorLinkLostException("closed"))
     }
 
     override suspend fun doHandshake(): HandshakeResult {
-        val serial = lastSnap?.id ?: transport.peerAddress?.takeIf { it.isNotBlank() } ?: "uradmonitor"
-        val model = lastSnap?.type?.let { "uRADMonitor $it" } ?: transport.peerName?.takeIf { it.isNotBlank() } ?: "uRADMonitor"
-        val fw = lastSnap?.swVersion ?: "unknown"
+        // The transport polls right after connecting: wait briefly for the first body to learn the unit's id/type.
+        val snap = lastSnap ?: withTimeoutOrNull(FIRST_RESPONSE_TIMEOUT_MS) { firstSnap.await() }
+        val serial = snap?.id ?: transport.peerAddress?.takeIf { it.isNotBlank() } ?: "uradmonitor"
+        val model = snap?.type?.let { "uRADMonitor $it" } ?: transport.peerName?.takeIf { it.isNotBlank() } ?: "uRADMonitor"
+        val fw = snap?.swVersion ?: "unknown"
         val identity = DetectorIdentity(
             driverId = driverId,
             vendor = URadMonitorDriver.VENDOR,
             model = model,
             serial = serial,
             firmware = listOf(FirmwareComponent(DetectorIdentity.FW_APPLICATION, fw)),
-            hardwareRevision = lastSnap?.hwVersion,
+            hardwareRevision = snap?.hwVersion,
             storageKey = storageKey(serial),
             extra = mapOf("pollPeriodMs" to "$effectivePeriodMs"),
         )
@@ -320,5 +329,10 @@ class URadMonitorConnection(
             configurationText = null,
             collectedAtWallMs = env.clock.wallMs(),
         )
+    }
+
+    private companion object {
+        /** The transport polls immediately after connecting; this is how long the identity waits for that first body. */
+        const val FIRST_RESPONSE_TIMEOUT_MS = 3_000L
     }
 }

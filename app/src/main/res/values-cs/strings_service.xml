@@ -8,7 +8,7 @@
     <string name="ft_notif_chip_lost">ZTRÁTA</string>
     <string name="ft_notif_chip_no_data">BEZ DAT</string>
     <string name="ft_notif_chip_off">VYP</string>
-    <string name="ft_notif_recording">nahrávání</string>
+    <string name="ft_notif_recording">Probíhá záznam měření</string>
     <string name="ft_notif_stop">Ukončit</string>
     <string name="ft_notif_mute">Ztlumit zvuky</string>
     <string name="ft_notif_unmute">Zapnout zvuky</string>
@@ -16,8 +16,8 @@
     <string name="ft_notif_enable_audio">Zapnout zvuk</string>
     <string name="ft_notif_stopped">FieldTick se zastavil. Klepnutím obnovíte sledování</string>
     <string name="ft_notif_acknowledge">Potvrdit</string>
-    <string name="ft_notif_alarm_lost">Spojení s detektorem ztraceno</string>
-    <string name="ft_notif_alarm_danger">FieldTick: NEBEZPEČÍ</string>
+    <string name="ft_notif_alarm_lost">FieldTick: spojení ztraceno</string>
+    <string name="ft_notif_alarm_danger">FieldTick: VYSOKÝ ALARM</string>
     <string name="ft_notif_alarm_warning">FieldTick: varování</string>
     <string name="ft_notif_alarm_notice">FieldTick: upozornění</string>
     <string name="ft_notif_alarm_normal">FieldTick: opět v normě</string>

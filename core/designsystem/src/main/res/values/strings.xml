@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_ds_back">Back</string>
+    <string name="ft_ds_loading">Loading</string>
+    <string name="ft_ds_dismiss">Dismiss</string>
+    <string name="ft_ds_more_actions">More actions</string>
+    <string name="ft_ds_cps_compare_note">Counts per second depend on the detector — you can\'t compare cps between different detectors. Use dose rate (μSv/h) to compare.</string>
+    <!-- Overrides androidx.compose.ui's "close_sheet" (the bottom-sheet scrim label): its Czech text reads "Close notebook". -->
+    <string name="close_sheet">Close sheet</string>
+</resources>

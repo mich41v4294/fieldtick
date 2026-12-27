@@ -124,7 +124,7 @@
     <string name="rh_s6_title">6 · Repeat (recommended)</string>
     <string name="rh_s6_body">Lift and re-place the detector on the same spot and count again. Both should agree within about 20\u00A0%.</string>
     <string name="rh_s7_title">7 · Save &amp; compare</string>
-    <string name="rh_s7_body">Add a photo and a note. Rankings use net µSv/h at contact from standard measurements. Different detector models agree within ~15\u00A0%. Specimens and outcrops are not compared with each other.</string>
+    <string name="rh_s7_body">Add a photo and a note. Rankings use net μSv/h at contact from standard measurements. Different detector models agree within ~15\u00A0%. Specimens and outcrops are not compared with each other.</string>
     <string name="rh_limits_title">What a pocket detector can\'t do</string>
     <string name="rh_limits_body">It can\'t tell ppm of uranium or thorium — that needs calibration pads and a large outcrop. The isotope hint is indicative. A small specimen always reads lower than a large rock of the same grade.</string>
     <string name="rh_safety_title">Safety</string>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_gh_report">Nahlásiť na GitHube</string>
+    <string name="ft_gh_saving">Pripravuje sa hlásenie chyby…</string>
+    <string name="ft_gh_saved">ZIP s hlásením chyby je uložený v priečinku Stiahnuté súbory pod názvom %1$s.</string>
+    <string name="ft_gh_checklist">Potom otvorte GitHub. Formulár je už vyplnený verziou aplikácie, modelom telefónu a modelom detektora. Opíšte, čo sa stalo, a potom pripojte ZIP: presuňte ho do poľa komentára alebo ťuknite na „Paste, drop, or click to add files“.</string>
+    <string name="ft_gh_contents">ZIP obsahuje záznam pripojenia, počítadlá a verzie. Polohy, poznámky, mená, fotografie a kontaktné údaje v ňom nie sú a sériové čísla detektorov a adresy Bluetooth sú nahradené kódmi. Potrebujete účet na GitHube a nič sa neodošle, kým formulár sami neodošlete.</string>
+    <string name="ft_gh_open">Otvoriť GitHub</string>
+    <string name="ft_gh_share">Zdieľať inak</string>
+    <string name="ft_gh_close">Zavrieť</string>
+    <string name="ft_gh_failed">Hlásenie chyby sa nepodarilo uložiť. Stále ho môžete zdieľať inou aplikáciou.</string>
+    <string name="ft_gh_no_browser">Na otvorenie GitHubu sa nenašiel žiadny webový prehliadač.</string>
+    <string name="ft_gh_layer_help">Vrstva mapy sa nenačítava? Nahláste to na GitHube</string>
+</resources>

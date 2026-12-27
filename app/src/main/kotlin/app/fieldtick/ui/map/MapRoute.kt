@@ -1,5 +1,6 @@
 package app.fieldtick.ui.map
 
+import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,15 +25,19 @@ import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,15 +63,33 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.text.style.TextOverflow
 import app.fieldtick.importer.IncomingImportUri
+import app.fieldtick.map.HeatDetectorChoice
+import app.fieldtick.map.HeatHistoryPrefs
+import app.fieldtick.map.HeatSessionChoice
+import app.fieldtick.map.HistoryHeatSource
+import app.fieldtick.map.CustomPointInfo
 import app.fieldtick.map.ui.CustomMapPlugin
+import app.fieldtick.map.ui.HistoryHeatPlugin
+import app.fieldtick.map.ui.RevisitMapPlugin
+import app.fieldtick.map.ui.RevisitSpot
+import app.fieldtick.car.DrivePayloads
+import app.fieldtick.data.db.EventKinds
 import app.fieldtick.map.ui.AttributionDialog
 import app.fieldtick.map.ui.MapCompassButton
 import app.fieldtick.map.ui.MapControlMetrics
 import app.fieldtick.map.ui.MapLocateButton
 import app.fieldtick.map.ui.MapMotion
 import app.fieldtick.map.ui.MapZoomGroup
+import app.fieldtick.map.ui.terrain3d.Terrain3dButtons
+import app.fieldtick.map.ui.terrain3d.Terrain3dController
+import app.fieldtick.map.ui.terrain3d.Terrain3dHaze
+import app.fieldtick.map.ui.terrain3d.Terrain3dSection
+import app.fieldtick.map.ui.terrain3d.rememberTerrain3d
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -83,10 +106,15 @@ import app.fieldtick.app
 import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.live.LiveFormat
-import app.fieldtick.ui.live.FindSavedDialog
+import app.fieldtick.prefs.UiPrefs
+import app.fieldtick.prefs.heatHistory
+import app.fieldtick.prefs.withHeatHistory
+import app.fieldtick.ui.live.FindSavedSnackbarContent
+import app.fieldtick.ui.live.FindSavedVisuals
 import app.fieldtick.map.BaseMap
 import app.fieldtick.map.GeoBounds
 import app.fieldtick.map.LatLon
+import app.fieldtick.map.LidarFailover
 import app.fieldtick.map.LidarLayerController
 import app.fieldtick.map.LidarProvider
 import app.fieldtick.map.LidarSources
@@ -97,6 +125,10 @@ import app.fieldtick.map.MapLayerProviders
 import app.fieldtick.map.MapLayerSelection
 import app.fieldtick.map.MapProxy
 import app.fieldtick.map.MapOrientation
+import app.fieldtick.map.MapCameraStore
+import app.fieldtick.map.MapStartFraming
+import app.fieldtick.map.SavedCamera
+import app.fieldtick.map.StartFraming
 import app.fieldtick.map.MapViewport
 import app.fieldtick.map.OfflineMapManager
 import app.fieldtick.map.ui.NavigateToFindCard
@@ -116,6 +148,31 @@ import androidx.compose.ui.platform.LocalUriHandler
 import app.fieldtick.map.Attribution
 import app.fieldtick.map.ui.MapOverlayPlugin
 import app.fieldtick.map.ui.LidarMapPlugin
+import app.fieldtick.model.MapStyle
+import app.fieldtick.ui.map.layers.BaseMapChoice
+import app.fieldtick.ui.map.layers.BaseMapFab
+import app.fieldtick.ui.map.layers.BaseMapPage
+import app.fieldtick.ui.map.layers.BaseMapPillButton
+import app.fieldtick.ui.map.layers.LayerButtons
+import app.fieldtick.ui.map.layers.LayerControls
+import app.fieldtick.ui.map.layers.LayerSnapshot
+import app.fieldtick.ui.map.layers.LayersPage
+import app.fieldtick.ui.map.layers.LayersSheetState
+import app.fieldtick.ui.map.layers.LegendRules
+import app.fieldtick.ui.map.layers.MapLayerPrefs
+import app.fieldtick.ui.map.layers.MapLayersSheetHost
+import app.fieldtick.ui.adaptive.aboveHinge
+import app.fieldtick.ui.map.layers.MapLegend
+import app.fieldtick.ui.map.layers.ProspectingButton
+import app.fieldtick.ui.map.layers.ProspectingLayer
+import app.fieldtick.ui.map.layers.ProspectingPage
+import app.fieldtick.ui.map.layers.QuickChipRow
+import app.fieldtick.ui.map.layers.QuickChips
+import app.fieldtick.ui.map.layers.failingLayers
+import app.fieldtick.ui.map.layers.labelRes
+import app.fieldtick.ui.map.layers.lidarProviderFor
+import app.fieldtick.ui.map.layers.mapLayerPrefs
+import app.fieldtick.ui.map.layers.withMapLayerPrefs
 import app.fieldtick.map.ui.OptionalMapLayerPlugin
 import androidx.compose.runtime.CompositionLocalProvider
 import app.fieldtick.community.CommunityGraph
@@ -131,7 +188,12 @@ import app.fieldtick.community.ui.LocalCommunityImageLoader
 import app.fieldtick.community.ui.Panel
 import app.fieldtick.community.ui.attributions
 import app.fieldtick.community.ui.rememberCommunityMapPlugins
+import app.fieldtick.ui.map.search.MapSearchSources
+import app.fieldtick.ui.map.search.UnifiedMapSearch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import app.fieldtick.ui.connect.SurveyPermissions
+import app.fieldtick.ui.connect.findActivity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import app.fieldtick.community.R as CR
@@ -139,7 +201,18 @@ import app.fieldtick.community.R as CR
 /** Something the map should show when it opens. */
 sealed interface MapFocus {
     /** Guide to a point (find, detector) with the navigate-to card. */
-    data class Target(val lat: Double, val lon: Double, val name: String, val isDetector: Boolean = false) : MapFocus
+    data class Target(
+        val lat: Double,
+        val lon: Double,
+        val name: String,
+        val isDetector: Boolean = false,
+        /** What is being navigated to (decides the accent and the subtitle); see [NavKind]. */
+        val kind: NavKind = if (isDetector) NavKind.DETECTOR else NavKind.PLACE,
+        /** Set for a moving target (a group member): [MapViewModel.setLiveTargetPosition] keeps the coordinates current. */
+        val liveId: String? = null,
+        /** [NavKind.REVISIT_SPOT] only: when the spot was marked (epoch ms), shown in the card's subtitle. */
+        val spotWallMs: Long? = null,
+    ) : MapFocus
 
     /** Show an area (offline region). */
     data class Area(val bounds: GeoBounds) : MapFocus
@@ -169,6 +242,12 @@ class MapSurfaceParams(
     val extraAttributions: List<Attribution> = emptyList(),
     val lidarEnabled: Boolean = false,
     val layerSelection: MapLayerSelection = MapLayerSelection(),
+    /** The find whose callout is open (drawn larger, with a halo). */
+    val selectedFindId: String? = null,
+    /** Where the camera starts (the position the user left it at); null = the map's own default. */
+    val initialCenter: LatLon? = null,
+    val initialZoom: Double = MapStartFraming.FIX_ZOOM,
+    val initialBearing: Double = 0.0,
 )
 
 /** The map renderer. Tests replace it (MapLibre needs a GL surface that Robolectric doesn't have). */
@@ -211,6 +290,10 @@ internal fun SurveyMapSurface(p: MapSurfaceParams, modifier: Modifier) {
         onMapClick = p.onMapClick,
         extraAttributions = p.extraAttributions,
         layerSelection = p.layerSelection,
+        selectedFindId = p.selectedFindId,
+        initialCenter = p.initialCenter,
+        initialZoom = p.initialZoom,
+        initialBearing = p.initialBearing,
     )
 }
 
@@ -225,16 +308,47 @@ internal fun mapViewModel(): MapViewModel {
 
 /** The Map tab. */
 @Composable
-fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenImport: () -> Unit = {}) {
+fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenImport: () -> Unit = {}, onOpenGroup: (String) -> Unit = {}) {
     val vm = mapViewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     val pending by vm.pendingFind.collectAsStateWithLifecycle()
     val cvm = communityViewModel()
     val community by cvm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    var voiceNoteFor by rememberSaveable { mutableStateOf<Long?>(null) }
     val res = androidx.compose.ui.platform.LocalResources.current
     val openFind by rememberUpdatedState(onOpenFind)
-    var savedFind by remember { mutableStateOf<MapMessage.FindSaved?>(null) }
+    // Group mode: friends on the map while an outing runs (empty otherwise), the strip, and "Navigate to" / "Keep".
+    val groupGraph = LocalContext.current.app.graph
+    val groupState by groupGraph.groupMap.collectAsStateWithLifecycle(initialValue = app.fieldtick.map.GroupMapState.EMPTY)
+    val groupStrip by groupGraph.groupUi.liveStrip.collectAsStateWithLifecycle(initialValue = null)
+    // Layers sheet: the master "Group" switch and the members switched off (kept on this device only).
+    val groupOverlayShown by GroupMapVisibility.shown(LocalContext.current).collectAsStateWithLifecycle()
+    val groupHidden by GroupMapVisibility.hidden(LocalContext.current).collectAsStateWithLifecycle()
+    val groupOnMap = remember(groupState, groupHidden) { groupState.hiding(groupHidden) }
+    LaunchedEffect(groupState.members) { groupState.members.forEach { vm.setLiveTargetPosition(it.id, LatLon(it.lat, it.lon)) } }
+    val groupScope = androidx.compose.runtime.rememberCoroutineScope()
+    val groupRes = LocalContext.current.resources
+    val groupActions = remember(groupState, groupGraph) {
+        GroupMapActions(
+            onNavigate = { t ->
+                when (t) {
+                    is GroupNavTarget.Member -> groupState.members.firstOrNull { it.id == t.memberId }?.let { vm.navigateTo(NavTargets.member(it.id, it.name, LatLon(it.lat, it.lon))) }
+                    is GroupNavTarget.Find -> groupState.finds.firstOrNull { it.id == t.findId }?.let { vm.navigateTo(NavTargets.find(it.lat, it.lon, it.title)) }
+                }
+            },
+            // Kept: the callout's button turns into "Kept" from the group state. A failure is said, with "Try again".
+            onKeepFind = { id ->
+                groupScope.launch {
+                    keepFindWithRetry(
+                        snackbar, groupRes.getString(app.fieldtick.groupui.R.string.ft_grp_keep_failed),
+                        groupRes.getString(app.fieldtick.groupui.R.string.ft_grp_try_again),
+                    ) { groupGraph.groupUi.keepFind(id) }
+                }
+            },
+            blobs = groupGraph.groupBlobs,
+        )
+    }
     val uri = LocalUriHandler.current
     val context = LocalContext.current
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -244,14 +358,52 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
             onOpenImport()
         }
     }
+    // The all-surveys heat map: choices persist in the UI prefs; the cells come from the derived cell cache.
+    val uiPrefs by context.app.graph.uiPrefs.prefs.collectAsStateWithLifecycle(initialValue = UiPrefs())
+    val heatPrefs = remember(uiPrefs) { uiPrefs.heatHistory() }
+    // Base map and Prospecting layers: the switches, pins, LiDAR opacity and section state persist in the UI prefs.
+    val layerPrefs = remember(uiPrefs) { uiPrefs.mapLayerPrefs() }
+    val heatScope = androidx.compose.runtime.rememberCoroutineScope()
+    // Coverage layer, area tools, sweep helper and voice guidance (lives in the activity, not in this screen).
+    val coverage = coverageController()
+    val heatSource = remember(context) {
+        DataHistoryHeatSource({ context.app.graph.dataAsync().heatHistory })
+    }
+    val heatSessions by androidx.compose.runtime.produceState(emptyList<app.fieldtick.map.HeatSessionChoice>(), heatPrefs.enabled) {
+        if (!heatPrefs.enabled) return@produceState
+        context.app.graph.dataAsync().sessions.observeSessions().collect { list ->
+            value = list.filter { it.session.sampleCount > 0 }.map {
+                app.fieldtick.map.HeatSessionChoice(it.session.id, it.session.name, it.session.startWallMs, it.session.sampleCount)
+            }
+        }
+    }
+    val heatDetectors by androidx.compose.runtime.produceState(emptyList<app.fieldtick.map.HeatDetectorChoice>(), heatPrefs.enabled, heatSessions.size) {
+        if (!heatPrefs.enabled) return@produceState
+        value = context.app.graph.dataAsync().heatHistory.detectors().map {
+            app.fieldtick.map.HeatDetectorChoice(it.deviceKey, listOf(it.model, it.serial).filter { p -> p.isNotBlank() }.joinToString(" ").ifBlank { it.deviceKey })
+        }
+    }
     val images = remember { CommunityGraph.imageLoader(context.applicationContext, CommunitySources.all(context.applicationContext)) }
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
             when (m) {
-                is MapMessage.FindSaved -> savedFind = m
+                is MapMessage.FindSaved -> {
+                    val result = snackbar.showSnackbar(FindSavedVisuals(res.getString(R.string.ft_map_find_saved), m.findId))
+                    if (result == SnackbarResult.ActionPerformed) openFind(m.findId)
+                }
                 MapMessage.FindUndone -> snackbar.showSnackbar(res.getString(R.string.ft_map_find_undone))
                 MapMessage.FindNotSaved -> snackbar.showSnackbar(res.getString(R.string.ft_map_find_not_saved), withDismissAction = true)
             }
+        }
+    }
+    // A custom layer whose file is missing/corrupt/too big is skipped; tell the user which one(s).
+    val failedLayers = state.failedCustomLayers
+    LaunchedEffect(failedLayers) {
+        if (failedLayers.isNotEmpty()) {
+            snackbar.showSnackbar(
+                res.getString(R.string.ft_map_custom_layers_failed, failedLayers.joinToString(", ")),
+                withDismissAction = true,
+            )
         }
     }
     // The community layers know where the user is and which finds are theirs ("compare with my finds").
@@ -268,6 +420,13 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
             onPointClick = { src, id -> cvm.selectPoint(src, id) },
             onStationClick = { src, id -> cvm.selectStation(src, id) },
             onRouteClick = { src, r -> cvm.selectRoute(src, r.id, r) },
+            onAreaClick = { src, id -> cvm.selectArea(src, id) },
+            // A community zone becomes a sweep area (saved once; its panel opens, where "Plan a sweep" starts).
+            onPlanSweep = { name, rings, sourceName ->
+                fun ring(r: List<LatLon>) = r.map { app.fieldtick.model.coverage.GeoPoint(it.lat, it.lon) }
+                cvm.clearSelection()
+                coverage.useExternalArea(name, app.fieldtick.model.coverage.GeoPolygon(ring(rings.first()), rings.drop(1).map(::ring)), sourceName)
+            },
             onFitRoute = cvm::fitRoute,
             onNearbyClick = cvm::selectNearby,
             onCloseSelection = cvm::clearSelection,
@@ -286,15 +445,23 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
             onOpenOwnFind = { id -> id.toLongOrNull()?.let { openFind(it) } },
             onDismissIntro = cvm::dismissIntro,
             onDismissEmpty = cvm::dismissEmpty,
+            onRouteScrub = cvm::setRouteScrub,
         )
     }
     // Photos of community records (only from the sources' declared photo hosts).
+    val hiddenAreaLayers by androidx.compose.runtime.produceState(emptySet<String>()) {
+        context.app.graph.dataAsync().mapLayers.observeOptions().collect { opts ->
+            value = opts.filterValues { !it.showAreas }.keys.mapTo(HashSet()) { it.toString() }
+        }
+    }
     CompositionLocalProvider(LocalCommunityImageLoader provides images) {
         MapContent(
+            hiddenAreaLayers = hiddenAreaLayers,
             state = state,
             onFindClick = { id -> id.toLongOrNull()?.let(onOpenFind) },
             onLongPress = vm::onLongPress,
             onViewport = { v -> vm.onViewport(v); cvm.onViewport(v) },
+            cameraStore = remember { MapCameraStore.get(context.applicationContext) },
             onCloseFocus = vm::clearFocus,
             onOpenOfflineMaps = onOpenOfflineMaps,
             onImportGpx = {
@@ -306,6 +473,8 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
                 )
             },
             snackbar = snackbar,
+            onUndoFind = vm::undoFind,
+            onVoiceNote = { voiceNoteFor = it },
             community = community,
             communityActions = communityActions,
             onRouteClick = { sourceId, routeId -> cvm.selectRoute(sourceId, routeId) },
@@ -317,18 +486,41 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
             satelliteController = context.app.graph.satelliteLayer,
             terrainController = context.app.graph.terrainLayer,
             touristController = context.app.graph.touristLayer,
+            layerPrefs = layerPrefs,
+            terrain3dEnabled = uiPrefs.map3dEnabled,
+            terrain3dExaggeration = uiPrefs.map3dExaggeration,
+            onTerrain3d = { on, strength -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.copy(map3dEnabled = on, map3dExaggeration = strength) } } } },
+            onLayerPrefs = { change -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.withMapLayerPrefs(change(it.mapLayerPrefs())) } } } },
+            // The Settings screen writes the same value (map.style): tiles and the Settings row always agree.
+            onBaseMapStyle = { style -> heatScope.launch { runCatching { context.app.graph.updateSettings { it.copy(map = it.map.copy(style = style)) } } } },
+            heat = heatPrefs,
+            onHeat = { next -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.withHeatHistory(next) } } } },
+            heatSource = heatSource,
+            heatSessions = heatSessions,
+            heatDetectors = heatDetectors,
+            coverage = coverage,
+            onNavigateTo = vm::navigateTo,
+            group = groupOnMap,
+            groupVisible = groupOverlayShown,
+            groupStrip = groupStrip,
+            groupActions = groupActions,
+            onOpenGroup = { groupStrip?.groupId?.let(onOpenGroup) },
         )
     }
+    voiceNoteFor?.let { id -> app.fieldtick.ui.live.VoiceNoteSheet(id) { voiceNoteFor = null } }
+    val shareLocationFromMap = app.fieldtick.ui.location.LocalShareLocation.current
     pending?.let { at ->
         val placed = stringResource(R.string.ft_map_find_placed)
-        AddFindDialog(at, onConfirm = { note -> vm.confirmPendingFind(note, placed) }, onDismiss = vm::cancelPendingFind)
-    }
-    savedFind?.let { saved ->
-        FindSavedDialog(
-            message = res.getString(R.string.ft_map_find_saved),
-            onOpen = { openFind(saved.findId); savedFind = null },
-            onUndo = { vm.undoFind(saved.findId); savedFind = null },
-            onDismiss = { savedFind = null },
+        val pointName = stringResource(R.string.ft_nav_name_map_point)
+        AddFindDialog(
+            at,
+            onConfirm = { note -> vm.confirmPendingFind(note, placed) },
+            onDismiss = vm::cancelPendingFind,
+            onNavigate = { vm.navigateToPending(pointName) },
+            onShare = {
+                vm.cancelPendingFind()
+                shareLocationFromMap(app.fieldtick.ui.location.ShareLocationRequest(at.lat, at.lon, null))
+            },
         )
     }
 }
@@ -342,8 +534,12 @@ internal fun MapContent(
     onViewport: (MapViewport) -> Unit,
     onCloseFocus: () -> Unit,
     onOpenOfflineMaps: () -> Unit,
+    /** Remembers the camera across tab switches, sheets, rotation and process death; null in tests. */
+    cameraStore: MapCameraStore? = null,
     onImportGpx: () -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
+    onUndoFind: (Long) -> Unit = {},
+    onVoiceNote: (Long) -> Unit = {},
     community: CommunityUiState = CommunityUiState(),
     communityActions: CommunityActions = CommunityActions(),
     onRouteClick: (sourceId: String, routeId: Long) -> Unit = { _, _ -> },
@@ -353,29 +549,116 @@ internal fun MapContent(
     nowMs: Long = System.currentTimeMillis(),
     initialLayers: MapLayers = MapLayers(),
     layersOpen: Boolean = false,
+    /** Which page [layersOpen] opens (the old meaning of `layersOpen` is the Prospecting page). */
+    layersPage: LayersPage = LayersPage.PROSPECTING,
+    /** Persisted layer choices (own-data switches, pins, LiDAR opacity, section/legend state) and how to change them atomically. */
+    layerPrefs: MapLayerPrefs = MapLayerPrefs(),
+    onLayerPrefs: ((MapLayerPrefs) -> MapLayerPrefs) -> Unit = {},
+    /** The tilted 3D view (Base map > Terrain): the saved switch and relief strength, and how to change them. */
+    terrain3dEnabled: Boolean = false,
+    terrain3dExaggeration: Float = app.fieldtick.map.terrain3d.Terrain3d.DEFAULT_EXAGGERATION,
+    onTerrain3d: (Boolean, Float) -> Unit = { _, _ -> },
+    /** The base map style the Settings screen also writes (`map.style`). */
+    onBaseMapStyle: (MapStyle) -> Unit = {},
     lidarController: LidarLayerController? = null,
     satelliteController: MapLayerController? = null,
     terrainController: MapLayerController? = null,
     touristController: MapLayerController? = null,
+    /** All-surveys heat map: the user's choices, where its cells come from and what the filters can offer. */
+    heat: HeatHistoryPrefs = HeatHistoryPrefs(),
+    onHeat: (HeatHistoryPrefs) -> Unit = {},
+    heatSource: HistoryHeatSource? = null,
+    heatSessions: List<HeatSessionChoice> = emptyList(),
+    heatDetectors: List<HeatDetectorChoice> = emptyList(),
+    /** Stored ids (as strings) of custom layers whose areas the user switched off. */
+    hiddenAreaLayers: Set<String> = emptySet(),
+    /** Coverage layer, area tools, sweep helper and voice guidance; null in tests that do not need them. */
+    coverage: CoverageSweepController? = null,
+    /** Start guiding to a find, an imported waypoint or any other point (the navigate-to card). */
+    onNavigateTo: (MapFocus.Target) -> Unit = {},
+    /** Group mode: friends' positions, tracks, finds and alarms (empty = no outing), the strip above the map and the callout hooks. */
+    group: app.fieldtick.map.GroupMapState = app.fieldtick.map.GroupMapState.EMPTY,
+    groupStrip: app.fieldtick.groupui.model.GroupStripUi? = null,
+    groupVisible: Boolean = true,
+    groupActions: GroupMapActions = GroupMapActions(),
+    onOpenGroup: () -> Unit = {},
 ) {
     val lidar = remember(lidarController) { lidarController ?: LidarLayerController() }
     val satellite = remember(satelliteController) { satelliteController ?: MapLayerController(MapLayerKind.SATELLITE) }
     val terrain = remember(terrainController) { terrainController ?: MapLayerController(MapLayerKind.TERRAIN) }
     val tourist = remember(touristController) { touristController ?: MapLayerController(MapLayerKind.TOURIST) }
     val controller = rememberSurveyMapController()
-    var follow by rememberSaveable { mutableStateOf(true) }
+    val locateContext = LocalContext.current
+    val locateResources = androidx.compose.ui.platform.LocalResources.current
+    val locateScope = androidx.compose.runtime.rememberCoroutineScope()
+    val locationGate = app.fieldtick.ui.permissions.rememberPermissionGate()
+    // The locate button is dimmed without a position: explain why just in time (rationale sheet, then the system
+    // dialog, or the settings page after a permanent denial); with permission it is only waiting for a fix.
+    val onLocateUnavailable: () -> Unit = {
+        val granted = SurveyPermissions.location.any { SurveyPermissions.granted(locateContext, it) }
+        if (granted) {
+            locateScope.launch { snackbar.showSnackbar(locateResources.getString(R.string.ft_map_locate_waiting)) }
+        } else {
+            locationGate.ask(app.fieldtick.ui.permissions.JitFeature.LOCATION) { out ->
+                if (!out.allGranted()) locateScope.launch { snackbar.showSnackbar(locateResources.getString(R.string.ft_map_locate_no_permission)) }
+            }
+        }
+    }
+    // Back where the user left it: a restored camera also restores whether it was following the position.
+    val restoredCamera = (MapStartFraming.decide(cameraStore?.last, null, emptyList()) as? StartFraming.Restore)?.camera
+    var follow by rememberSaveable { mutableStateOf(restoredCamera?.follow ?: true) }
     var orientation by rememberSaveable { mutableStateOf(MapOrientation.NORTH_UP) }
-    var layers by rememberSaveable(stateSaver = MapLayersSaver) {
+    // The raw switches: restored over rotation, seeded from the persisted prefs and the controllers; satellite is NOT one of them any more
+    // (it is part of the base map choice, see [BaseMapChoice]) and only ever holds an old restored value until it is migrated below.
+    var layerState by rememberSaveable(stateSaver = MapLayersSaver) {
         mutableStateOf(
             initialLayers.copy(
-                lidar = initialLayers.lidar || lidar.state.value.enabled,
-                satellite = initialLayers.satellite || satellite.state.value.enabled,
-                terrain = initialLayers.terrain || terrain.state.value.enabled,
-                tourist = initialLayers.tourist || tourist.state.value.enabled,
+                lidar = initialLayers.lidar || lidar.state.value.enabled || layerPrefs.lidar,
+                terrain = initialLayers.terrain || terrain.state.value.enabled || layerPrefs.terrain,
+                tourist = initialLayers.tourist || tourist.state.value.enabled || layerPrefs.tourist,
             ),
         )
     }
+    val baseStyle = state.settings.map.style
+    val baseChoice = BaseMapChoice(baseStyle, layerState.tourist)
+    val layers = remember(layerState, baseChoice) { layerState.copy(satellite = baseChoice.satelliteOverlay) }
+    // The saved prefs arrive a moment after the first frame: adopt them when they differ from what this screen started with.
+    var adoptedPrefs by remember { mutableStateOf(layerPrefs) }
+    var legendOpen by rememberSaveable { mutableStateOf(layerPrefs.legendOpen) }
+    LaunchedEffect(layerPrefs) {
+        if (layerPrefs != adoptedPrefs) {
+            adoptedPrefs = layerPrefs
+            legendOpen = layerPrefs.legendOpen
+            layerState = layerState.copy(
+                track = layerPrefs.track, heat = layerPrefs.heat, finds = layerPrefs.finds, custom = layerPrefs.custom,
+                lidar = layerPrefs.lidar, terrain = layerPrefs.terrain, tourist = layerPrefs.tourist,
+            )
+        }
+    }
+    // Old saved state: "satellite overlay on" over another style is the Satellite style now (once; Settings keeps the user's value after).
+    LaunchedEffect(Unit) {
+        if (layerState.satellite) {
+            val migrated = BaseMapChoice.migrate(baseStyle, layerState)
+            if (migrated.style != baseStyle) onBaseMapStyle(migrated.style)
+            layerState = layerState.copy(satellite = false)
+        }
+    }
+    val setLayers: (MapLayers) -> Unit = { next ->
+        val stored = next.copy(satellite = false)
+        layerState = stored
+        onLayerPrefs { it.withLayers(stored) }
+    }
     var showLayers by rememberSaveable { mutableStateOf(layersOpen) }
+    // The unified search (own data, offline gazetteer, online places, coordinates, community) replaces the top bar while open.
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var layersPageState by rememberSaveable { mutableStateOf(layersPage) }
+    val pressLayers: (LayersPage) -> Unit = { p ->
+        val next = LayersSheetState(showLayers, layersPageState).press(p)
+        showLayers = next.open
+        layersPageState = next.page
+    }
+    var liveLidarOpacity by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(layerPrefs.lidarOpacity) { liveLidarOpacity = null }
     val lidarState by lidar.state.collectAsStateWithLifecycle()
     val satelliteState by satellite.state.collectAsStateWithLifecycle()
     val terrainState by terrain.state.collectAsStateWithLifecycle()
@@ -399,9 +682,10 @@ internal fun MapContent(
         if (community.selection != null || community.panel != Panel.NONE) showLayers = false
     }
     // Back closes one level at a time: layers sheet → search → detail → panel.
-    BackHandler(enabled = showLayers || (community.enabled && (community.search.active || community.selection != null || community.panel != Panel.NONE))) {
+    BackHandler(enabled = showLayers || searchOpen || (community.enabled && (community.search.active || community.selection != null || community.panel != Panel.NONE))) {
         when {
             showLayers -> showLayers = false
+            searchOpen -> { searchOpen = false; communityActions.onSearchClose() }
             community.search.active -> communityActions.onSearchClose()
             community.selection != null -> communityActions.onCloseSelection()
             else -> communityActions.onPanel(Panel.NONE)
@@ -433,6 +717,21 @@ internal fun MapContent(
             null -> Unit
         }
     }
+    // The follow switch is part of the remembered camera (a tab switch while following comes back following).
+    LaunchedEffect(follow) { cameraStore?.last?.let { cameraStore.save(it.copy(follow = follow)) } }
+    // First open without a remembered camera: show the whole session track if there is one, else zoom in on the
+    // user's fix. Waits briefly so a track that is still loading wins over the bare fix; never fights a user who
+    // already moved the map (follow off) or a focus request.
+    var framed by rememberSaveable { mutableStateOf(restoredCamera != null) }
+    LaunchedEffect(controller.isReady, state.position != null, state.track.size >= MapStartFraming.MIN_TRACK_POINTS, framed, focus) {
+        if (framed || !controller.isReady || focus != null || !follow) return@LaunchedEffect
+        delay(500)
+        when (val f = MapStartFraming.decide(null, state.position?.let { LatLon(it.lat, it.lon) }, state.track.map { LatLon(it.lat, it.lon) })) {
+            is StartFraming.FitTrack -> { follow = false; framed = controller.fitBounds(f.bounds, 140) }
+            is StartFraming.ZoomToFix -> framed = controller.flyTo(f.at, f.zoom)
+            else -> Unit
+        }
+    }
     // Camera moves asked for by the community layer (fly to a search hit, fit a route, reveal a tapped place).
     val wideScreen = LocalConfiguration.current.screenWidthDp >= 700
     LaunchedEffect(communityCamera, controller) {
@@ -453,13 +752,29 @@ internal fun MapContent(
     val glove = LocalGloveMode.current
     val cColors = remember(state.colorScale) { CommunityColors(state.colorScale) }
     val communityPlugins = rememberCommunityMapPlugins(
-        community, cColors, communityActions.onPointClick, communityActions.onStationClick, onRouteClick,
+        community, cColors, communityActions.onPointClick, communityActions.onStationClick, onRouteClick, communityActions.onAreaClick,
     )
     val lidarPlugin = remember(layers.lidar, lidar) { if (layers.lidar) LidarMapPlugin(lidar) else null }
+    // Live while the slider is dragged (written to the layers the style already holds), persisted on release.
+    SideEffect { lidarPlugin?.opacity = liveLidarOpacity ?: layerPrefs.lidarOpacity }
     val customPlugin = remember { CustomMapPlugin() }
     customPlugin.visible = layers.custom
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    SideEffect {
+        // Cluster count badges: drawn for this screen density, decimal separator of the user's language ("1,2k").
+        customPlugin.density = density
+        customPlugin.decimalSeparator = java.text.DecimalFormatSymbols.getInstance().decimalSeparator
+    }
+    // Per-layer "show areas" switch: a style filter, so it is applied instantly and never rebuilds a layer.
+    customPlugin.hiddenAreaLayers = hiddenAreaLayers
+    var customPoint by remember { mutableStateOf<CustomPointInfo?>(null) }
+    SideEffect { customPlugin.onPointTap = { customPoint = it } }
     LaunchedEffect(customPlugin, state.customLayers, layers.custom) {
         customPlugin.update(if (layers.custom) state.customLayers else emptyList())
+    }
+    // Big layers: only the visible slice of their on-disk index is handed to the map, re-queried on camera idle.
+    LaunchedEffect(customPlugin, state.indexedCustomLayers, layers.custom) {
+        customPlugin.runIndexed(if (layers.custom) state.indexedCustomLayers else emptyList())
     }
     val optionalPlugins = remember(layers.satellite, layers.terrain, layers.tourist, satellite, terrain, tourist) {
         val controllers = buildMap {
@@ -469,8 +784,116 @@ internal fun MapContent(
         }
         if (controllers.isEmpty()) emptyList() else listOf(OptionalMapLayerPlugin(controllers))
     }
-    val plugins = remember(communityPlugins, lidarPlugin, customPlugin, optionalPlugins) {
-        communityPlugins + listOfNotNull(lidarPlugin) + customPlugin + optionalPlugins
+    // The history heat map: cells of the visible area at a zoom-matched resolution, drawn above the other plugins.
+    val historyPlugin = remember { HistoryHeatPlugin() }
+    historyPlugin.visible = heat.enabled
+    var liveHeatOpacity by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(heat.opacity) { liveHeatOpacity = null }
+    historyPlugin.opacity = liveHeatOpacity ?: heat.opacity
+    var heatViewport by remember { mutableStateOf<MapViewport?>(null) }
+    var heatStatus by remember { mutableStateOf(HeatStatus.IDLE) }
+    var heatTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // While recording the cache grows: re-read every half minute (a no-op read when nothing is new).
+    LaunchedEffect(heat.enabled, state.recording) {
+        while (heat.enabled && state.recording) {
+            delay(30_000)
+            heatTick++
+        }
+    }
+    LaunchedEffect(historyPlugin, heat.enabled, heat.stat, heat.rangeDays, heat.deviceKey, heat.sessionIds, state.colorScale, heatViewport, heatSource, heatTick) {
+        val viewport = heatViewport
+        if (!heat.enabled || heatSource == null || viewport == null) {
+            if (!heat.enabled) historyPlugin.clear()
+            heatStatus = HeatStatus.IDLE
+            return@LaunchedEffect
+        }
+        delay(150) // camera still settling: a newer viewport cancels this one
+        heatStatus = HeatStatus.UPDATING
+        try {
+            val result = heatSource.load(viewport.bounds, viewport.zoom, heat)
+            historyPlugin.update(result, state.colorScale, heat.stat)
+            heatStatus = if (result.cells.isEmpty()) HeatStatus.EMPTY else HeatStatus.IDLE
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("HeatHistory", "heat map load failed", e)
+            heatStatus = HeatStatus.IDLE
+        }
+    }
+    // Satellite / terrain / LIDAR rasters are installed when switched on, after the heat layer: lift it above them.
+    LaunchedEffect(historyPlugin, lidarPlugin, optionalPlugins) {
+        delay(400)
+        historyPlugin.raise()
+        coverage?.plugin?.raise()
+    }
+    if (coverage != null) {
+        val cs = MaterialTheme.colorScheme
+        SideEffect {
+            coverage.colors = CoverageColors(
+                me = cs.primary.toArgb(),
+                done = cs.outline.toArgb(),
+                area = cs.primary.toArgb(),
+                others = listOf(cs.tertiary.toArgb(), cs.secondary.toArgb(), cs.error.toArgb(), 0xFF2E7D32.toInt()),
+            )
+        }
+        LaunchedEffect(coverage, state.position) { coverage.onPosition(state.position) }
+        val groupAreaLabel = stringResource(R.string.ft_cov_group_area)
+        SideEffect { coverage.groupAreaName = groupAreaLabel }
+    }
+    val latestState by rememberUpdatedState(state)
+    if (coverage != null) {
+        // Tapping a sweep line (group claims) and picking an imported area need things only this screen knows.
+        SideEffect {
+            coverage.findImported = { at ->
+                val st = latestState
+                ImportedAreas.at(at.lat, at.lon, st.customLayers, st.indexedCustomLayers, hiddenAreaLayers.mapNotNull { it.toLongOrNull() }.toSet())
+            }
+        }
+        androidx.compose.runtime.DisposableEffect(coverage) {
+            coverage.plugin.onLineTap = { i -> coverage.onLineTapped(i) }
+            onDispose { coverage.plugin.onLineTap = null }
+        }
+    }
+    var groupSelection by remember { mutableStateOf<GroupSelection?>(null) }
+    val groupPlugin = rememberGroupPlugin(group, groupVisible) { groupSelection = it }
+    // "Show on map" from a friend's-find notification: open that find's callout once it is in the group state.
+    val pendingFindFlow = LocalContext.current.app.graph.pendingGroupFind
+    val pendingGroupFind by pendingFindFlow.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingGroupFind, group.finds) {
+        val id = pendingGroupFind ?: return@LaunchedEffect
+        if (group.finds.any { it.id == id }) {
+            groupSelection = GroupSelection.OfFind(id)
+            pendingFindFlow.value = null
+        }
+    }
+    var selectedFindId by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedFind = if (layers.finds) state.finds.firstOrNull { it.id == selectedFindId } else null
+    val terrain3d = rememberTerrain3d(terrain3dEnabled, terrain3dExaggeration)
+    // Spots marked in car mode ("to revisit"): their own flag marker, a tap starts Navigate to.
+    val revisitPlugin = remember { RevisitMapPlugin() }
+    val revisitDensity = androidx.compose.ui.platform.LocalDensity.current.density
+    SideEffect { revisitPlugin.density = revisitDensity }
+    val latestNavigateTo by rememberUpdatedState(onNavigateTo)
+    SideEffect {
+        revisitPlugin.onSpotTap = { spot -> latestNavigateTo(NavTargets.revisitSpot(spot.lat, spot.lon, spot.name, spot.wallMs)) }
+    }
+    LaunchedEffect(revisitPlugin, state.recording) {
+        revisitPlugin.update(
+            runCatching {
+                val rows = locateContext.app.graph.dataAsync().database.eventDao().payloadsOfKind(EventKinds.REVISIT)
+                val counters = HashMap<Long, Int>()
+                rows.mapNotNull { r ->
+                    val pin = DrivePayloads.parsePin(r.wallMs, r.payload) ?: return@mapNotNull null
+                    val n = (counters[r.sessionId] ?: 0) + 1
+                    counters[r.sessionId] = n
+                    RevisitSpot("${r.sessionId}:$n", pin.lat, pin.lon, locateResources.getString(R.string.car_spot_n, n), pin.wallMs)
+                }
+            }.getOrDefault(emptyList()),
+        )
+    }
+    val plugins = remember(communityPlugins, lidarPlugin, customPlugin, optionalPlugins, historyPlugin, groupPlugin, coverage, terrain3d, revisitPlugin) {
+        // The coverage plugin goes last: it draws on top and gets the taps first while an area is being drawn.
+        listOf(terrain3d.mapPlugin) + communityPlugins + listOfNotNull(lidarPlugin) + customPlugin + optionalPlugins + historyPlugin + groupPlugin + revisitPlugin + listOfNotNull(coverage?.plugin)
     }
     val optionalAttributions = MapLayerProviders.enabled(layers.toLayerSelection())
         .filterNot { provider ->
@@ -490,25 +913,48 @@ internal fun MapContent(
                 url = provider.attribution.url,
             )
         }
+    val lidarOnFallback by LidarFailover.shared.onFallback.collectAsStateWithLifecycle()
     val lidarAttributions = if (layers.lidar) LidarSources.ALL.map { provider ->
+        val onFallback = provider.id in lidarOnFallback && provider.fallback != null
         Attribution(
             text = stringResource(
                 when (provider) {
                     LidarProvider.CZ -> R.string.ft_map_lidar_attribution_cz
-                    LidarProvider.SK -> R.string.ft_map_lidar_attribution_sk
+                    LidarProvider.SK ->
+                        if (onFallback) R.string.ft_map_lidar_attribution_sk_fallback else R.string.ft_map_lidar_attribution_sk
                     LidarProvider.PL -> R.string.ft_map_lidar_attribution_pl
                     LidarProvider.DE -> R.string.ft_map_lidar_attribution_de
                     LidarProvider.AT -> R.string.ft_map_lidar_attribution_at
                     LidarProvider.HU -> R.string.ft_map_lidar_attribution_hu
                     LidarProvider.SI -> R.string.ft_map_lidar_attribution_si
+                    LidarProvider.CH -> R.string.ft_map_lidar_attribution_ch
+                    LidarProvider.FR -> R.string.ft_map_lidar_attribution_fr
+                    LidarProvider.ES -> R.string.ft_map_lidar_attribution_es
+                    LidarProvider.BE_FL -> R.string.ft_map_lidar_attribution_be_fl
+                    LidarProvider.BE_WA -> R.string.ft_map_lidar_attribution_be_wa
+                    LidarProvider.GB -> R.string.ft_map_lidar_attribution_gb
+                    LidarProvider.NL -> R.string.ft_map_lidar_attribution_nl
+                    LidarProvider.IT_BZ -> R.string.ft_map_lidar_attribution_it_bz
                 },
             ),
-            url = provider.attribution.url,
+            url = if (onFallback) provider.fallback!!.attribution.url else provider.attribution.url,
         )
     } else emptyList()
     val attributions = (community.attributions() + lidarAttributions + optionalAttributions).distinct()
     var showMapData by rememberSaveable { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().semantics { testTag = "map" }) {
+    // An area tool, the plan preview or the saved-areas list took over: the layers sheet makes room for it.
+    LaunchedEffect(coverage?.ui?.mode, coverage?.ui?.areasOpen) {
+        val ui = coverage?.ui
+        if (ui != null && (ui.mode != CoverageMode.Idle || ui.areasOpen)) showLayers = false
+    }
+    // Half-open foldable (tabletop): the map above the hinge, the sheets and controls in the half below it.
+    val belowHinge = app.fieldtick.ui.adaptive.rememberBelowHingeHeight()
+    Box(
+        Modifier
+            .fillMaxSize()
+            .then(if (belowHinge > 0.dp) Modifier.background(MaterialTheme.colorScheme.surface) else Modifier)
+            .semantics { testTag = "map" },
+    ) {
         surface(
             MapSurfaceParams(
                 state = state,
@@ -518,13 +964,20 @@ internal fun MapContent(
                 orientation = orientation,
                 onOrientationChange = { orientation = it },
                 onLongPress = onLongPress,
-                onFindClick = onFindClick,
+                onFindClick = { id -> selectedFindId = id },
+                selectedFindId = selectedFind?.id,
+                initialCenter = cameraStore?.last?.let { c -> (MapStartFraming.decide(c, null, emptyList()) as? StartFraming.Restore)?.camera?.center },
+                initialZoom = cameraStore?.last?.zoom ?: MapStartFraming.FIX_ZOOM,
+                initialBearing = cameraStore?.last?.bearingDeg ?: 0.0,
                 onDetectorClick = {},
                 onViewportChange = { viewport ->
+                    cameraStore?.save(SavedCamera(viewport.center.lat, viewport.center.lon, viewport.zoom, viewport.bearingDeg, follow))
                     lidar.onViewport(viewport)
                     satellite.onViewport(viewport)
                     terrain.onViewport(viewport)
                     tourist.onViewport(viewport)
+                    heatViewport = viewport
+                    coverage?.onViewport(viewport)
                     onViewport(viewport)
                 },
                 gloveMode = glove,
@@ -534,6 +987,8 @@ internal fun MapContent(
                     // A tap on empty map space dismisses the open non-modal sheet, just like a
                     // pull-down gesture. Marker and control taps are consumed before this callback.
                     if (showLayers) showLayers = false
+                    selectedFindId = null
+                    groupSelection = null
                     if (community.selection != null) communityActions.onCloseSelection()
                     if (community.panel != Panel.NONE) communityActions.onPanel(Panel.NONE)
                     onMapClick(at)
@@ -543,21 +998,92 @@ internal fun MapContent(
                 lidarEnabled = layers.lidar,
                 layerSelection = layers.toLayerSelection(),
             ),
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxSize().aboveHinge(),
         )
+        Terrain3dHaze(terrain3d, Modifier.fillMaxSize())
         // Layers, bottom to top: floating controls → top bar + status → sheets.
-        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        // Screen-reader landmark: the map is a canvas with floating controls, so the screen announces itself and has a
+        // heading to jump to ("Map"), like every other screen.
+        val mapTitle = stringResource(R.string.ft_tab_map)
+        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).semantics { paneTitle = mapTitle }) {
+            Spacer(Modifier.size(1.dp).semantics { heading(); contentDescription = mapTitle })
             // Landscape phones (even under 700 dp beside a navigation rail) use the side-by-side
             // arrangement too: a full-width bar would leave no height for the control column.
-            val wide = maxWidth >= 700.dp || maxWidth > maxHeight
+            // The window's adaptive class decides first (expanded / tablet widths always get the side panel), the local box size catches
+            // narrow multi-window and rail cases.
+            val adaptive = app.fieldtick.ui.adaptive.LocalAdaptiveInfo.current
+            val wide = adaptive.sideBySide || adaptive.width >= app.fieldtick.ui.adaptive.WidthClass.EXPANDED ||
+                maxWidth >= 700.dp || maxWidth > maxHeight || belowHinge > 0.dp
             // M3 bottom sheets already include the system navigation-bar inset through safeDrawing.
             // Do not add another attribution-era margin below the sheet; floating controls keep 16 dp.
             val sheetBottomPadding = 0.dp
             // Wide: the sheet stops under the top bar + status chips (≈ 136 dp) and above the bottom inset.
-            val sheetMax = if (wide) (maxHeight - 150.dp - sheetBottomPadding).coerceAtLeast(160.dp) else maxHeight * 0.6f
-            val searching = community.enabled && community.search.active
+            val sheetMax = if (belowHinge > 0.dp) (belowHinge - 8.dp).coerceAtLeast(160.dp) else if (wide) (maxHeight - 150.dp - sheetBottomPadding).coerceAtLeast(160.dp) else maxHeight * 0.6f
+            if (coverage != null) AreaEditorOverlay(coverage)
+            val searching = searchOpen
             val sheetOpen = showLayers ||
                 (community.enabled && (community.selection != null || community.panel != Panel.NONE || community.intro != null || community.emptyLayer != null))
+            // Layer controls: what is on / has content right now, shared by the sheet rows, the quick chips, the badge and the legend.
+            val shortScreen = maxHeight < 420.dp
+            val inOuting = groupStrip != null
+            val groupShownNow by GroupMapVisibility.shown(locateContext).collectAsStateWithLifecycle()
+            val hasImported = state.customLayers.isNotEmpty() || state.indexedCustomLayers.isNotEmpty()
+            val snapshot = LayerSnapshot(
+                on = buildSet {
+                    if (layers.finds) add(ProspectingLayer.FINDS)
+                    if (layers.track) add(ProspectingLayer.TRACK)
+                    if (layers.heat) add(ProspectingLayer.SURVEY_HEAT)
+                    if (heat.enabled) add(ProspectingLayer.HISTORY_HEAT)
+                    if (coverage?.ui?.enabled == true) add(ProspectingLayer.COVERAGE)
+                    if (inOuting && groupShownNow) add(ProspectingLayer.GROUP)
+                    if (layers.custom && hasImported) add(ProspectingLayer.IMPORTED)
+                },
+                hasContent = buildSet {
+                    if (state.finds.isNotEmpty()) add(ProspectingLayer.FINDS)
+                    if (state.track.isNotEmpty()) { add(ProspectingLayer.TRACK); add(ProspectingLayer.SURVEY_HEAT) }
+                    add(ProspectingLayer.HISTORY_HEAT)
+                    val cov = coverage?.ui
+                    if (cov != null && (cov.enabled || cov.areas.isNotEmpty() || state.track.isNotEmpty())) add(ProspectingLayer.COVERAGE)
+                    if (inOuting) add(ProspectingLayer.GROUP)
+                    if (hasImported) add(ProspectingLayer.IMPORTED)
+                },
+                communityOn = community.layers.count { it.enabled },
+            )
+            val pinReplacedText = androidx.compose.ui.platform.LocalResources.current
+            val layerControls = LayerControls(
+                snapshot = snapshot,
+                pinned = layerPrefs.pinned,
+                onToggle = { l, v ->
+                    when (l) {
+                        ProspectingLayer.FINDS -> setLayers(layers.copy(finds = v))
+                        ProspectingLayer.TRACK -> setLayers(layers.copy(track = v))
+                        ProspectingLayer.SURVEY_HEAT -> setLayers(layers.copy(heat = v))
+                        ProspectingLayer.HISTORY_HEAT -> onHeat(heat.copy(enabled = v))
+                        ProspectingLayer.COVERAGE -> coverage?.setEnabled(v)
+                        ProspectingLayer.GROUP -> GroupMapVisibility.setShown(locateContext, v)
+                        ProspectingLayer.IMPORTED -> setLayers(layers.copy(custom = v))
+                    }
+                },
+                onPin = { l, pin ->
+                    if (pin) {
+                        val replaced = QuickChips.pin(layerPrefs.pinned, l).replaced
+                        onLayerPrefs { it.copy(pinned = QuickChips.pin(it.pinned, l).list) }
+                        if (replaced != null) {
+                            locateScope.launch { snackbar.showSnackbar(pinReplacedText.getString(R.string.ft_map_pin_replaced, pinReplacedText.getString(replaced.labelRes()))) }
+                        }
+                    } else {
+                        onLayerPrefs { it.copy(pinned = QuickChips.unpin(it.pinned, l)) }
+                    }
+                },
+            )
+            val buttons = LayerButtons(
+                sheet = LayersSheetState(showLayers, layersPageState),
+                activeCount = snapshot.activeCount,
+                baseTile = baseChoice.tile,
+                baseError = failingLayers(layers, lidarState, satelliteState, terrainState, touristState).isNotEmpty(),
+                baseInPill = (maxWidth > maxHeight || shortScreen) && !community.enabled,
+                onPress = pressLayers,
+            )
             // Top: search bar (or a compact actions pill) and one row of status chips under it.
             Column(
                 Modifier
@@ -568,64 +1094,212 @@ internal fun MapContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (searching) {
-                    MapSearchBar(community, communityActions)
-                    CommunitySearchResults(community, cColors, communityActions, Modifier.heightIn(max = sheetMax))
+                    MapSearchHost(
+                        state = state, community = community, communityActions = communityActions, coverage = coverage, group = group,
+                        center = heatViewport?.center, sheetMax = sheetMax,
+                        onPick = { picked ->
+                            searchOpen = false
+                            communityActions.onSearchClose()
+                            when (picked) {
+                                is MapFocus.Target -> onNavigateTo(picked)
+                                // A saved sweep area: fit the map to its whole outline.
+                                is MapFocus.Area -> { follow = false; controller.fitBounds(picked.bounds) }
+                                is MapFocus.Community -> Unit
+                            }
+                        },
+                        onClose = { searchOpen = false; communityActions.onSearchClose() },
+                    )
                 } else {
                     MapTopBar(
                         state = state,
                         community = community,
                         actions = communityActions,
-                        layersOpen = showLayers,
-                        onLayers = { showLayers = !showLayers },
+                        buttons = buttons,
                         onOpenOfflineMaps = onOpenOfflineMaps,
                         onImportGpx = onImportGpx,
                         onMapData = { showMapData = true },
+                        onSearchOpen = { searchOpen = true },
                     )
-                    if (community.enabled) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LiveValuePill(state)
-                            CommunityStatusRow(community, communityActions, nowMs, Modifier.weight(1f, fill = false), showNearMe = false)
-                        }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LiveValuePill(state)
+                        if (community.enabled) CommunityStatusRow(community, communityActions, nowMs, Modifier.weight(1f, fill = false), showNearMe = false)
                     }
                 }
+                if (!searching && !shortScreen && !sheetOpen && selectedFind == null && customPoint == null) {
+                    val chips = QuickChips.visible(layerPrefs.pinned, snapshot.hasContent, layerPrefs.quickChips)
+                    if (chips.isNotEmpty()) QuickChipRow(layerControls, chips, onMore = { showLayers = true; layersPageState = LayersPage.PROSPECTING })
+                }
+                if (groupStrip != null && !searching) {
+                    app.fieldtick.groupui.ui.GroupStrip(
+                        strip = groupStrip,
+                        onOpenMember = { id -> groupSelection = GroupSelection.OfMember(id) },
+                        onOpenGroup = onOpenGroup,
+                    )
+                }
+            }
+            groupSelection?.let { sel ->
+                GroupCallout(
+                    selection = sel, state = group,
+                    me = state.position?.let { LatLon(it.lat, it.lon) },
+                    actions = groupActions, onClose = { groupSelection = null },
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp),
+                )
             }
             val controls = @Composable { m: Modifier ->
                 MapFloatingControls(
                     controller = controller,
                     follow = follow,
                     hasPosition = state.position != null,
+                    hasTrack = state.track.size >= MapStartFraming.MIN_TRACK_POINTS,
+                    onShowTrack = {
+                        MapStartFraming.trackBounds(state.track.map { LatLon(it.lat, it.lon) })?.let { b ->
+                            follow = false
+                            controller.fitBounds(b, 140)
+                        }
+                    },
                     onFollowChange = { follow = it },
                     orientation = orientation,
                     onOrientationChange = { orientation = it },
                     community = community,
                     actions = communityActions,
                     glove = glove,
+                    onLocateUnavailable = onLocateUnavailable,
+                    baseMapButton = if (buttons.baseInPill) null else ({ mod -> BaseMapFab(buttons, mod) }),
+                    terrain3d = terrain3d,
                     modifier = m,
                 )
             }
             val target = focus as? MapFocus.Target
+            val navMapPointName = stringResource(R.string.ft_nav_name_map_point)
+            val shareLocation = app.fieldtick.ui.location.LocalShareLocation.current
             val bottomContent = @Composable {
-                SnackbarHost(snackbar)
+                FtSnackbarHost(snackbar) { data -> FindSavedSnackbarContent(data, onUndoFind, onVoiceNote = onVoiceNote) }
+                if (layers.custom) {
+                    CustomIndexingCard(state.indexingCustomLayers, Modifier.fillMaxWidth().padding(horizontal = 8.dp))
+                }
+                // Area tools and the running sweep (their own card, so a navigation target can show at the same time).
+                if (coverage != null && !showLayers) CoverageBottomCard(coverage, Modifier.fillMaxWidth().padding(horizontal = 8.dp))
                 when {
-                    showLayers -> MapLayersSheet(
-                        layers = layers,
-                        onLayers = { layers = it },
-                        community = community,
-                        communityActions = communityActions,
+                    showLayers -> MapLayersSheetHost(
+                        page = layersPageState,
+                        onPage = { layersPageState = it },
                         onClose = { showLayers = false },
                         maxHeight = sheetMax,
-                        lidarState = lidarState,
-                        satelliteState = satelliteState,
-                        terrainState = terrainState,
-                        touristState = touristState,
+                        baseMap = {
+                            BaseMapPage(
+                                choice = baseChoice,
+                                onPick = { tile ->
+                                    val next = baseChoice.pick(tile)
+                                    if (next.style != baseStyle) onBaseMapStyle(next.style)
+                                    if (next.tourist != layerState.tourist) setLayers(layers.copy(tourist = next.tourist))
+                                },
+                                layers = layers,
+                                onLayers = setLayers,
+                                lidarState = lidarState,
+                                satelliteState = satelliteState,
+                                terrainState = terrainState,
+                                touristState = touristState,
+                                lidarProvider = lidarProviderFor(heatViewport?.bounds),
+                                lidarOpacity = layerPrefs.lidarOpacity,
+                                onLidarOpacityLive = { liveLidarOpacity = it },
+                                onLidarOpacityCommit = { v -> liveLidarOpacity = v; onLayerPrefs { it.copy(lidarOpacity = v) } },
+                                onOpenOffline = { showLayers = false; onOpenOfflineMaps() },
+                                onMapData = { showLayers = false; showMapData = true },
+                                extraTerrainControls = {
+                                    Terrain3dSection(terrain3d, terrain3dEnabled, terrain3dExaggeration, { on -> onTerrain3d(on, terrain3dExaggeration) }, { v -> onTerrain3d(terrain3dEnabled, v) }, glove)
+                                },
+                            )
+                        },
+                        prospecting = {
+                            ProspectingPage(
+                                layers = layers,
+                                onLayers = setLayers,
+                                prefs = layerPrefs,
+                                onPrefs = onLayerPrefs,
+                                controls = layerControls,
+                                community = community,
+                                communityActions = communityActions,
+                                onClose = { showLayers = false },
+                                heat = heat,
+                                onHeat = onHeat,
+                                heatSessions = heatSessions,
+                                heatDetectors = heatDetectors,
+                                onHeatOpacity = { liveHeatOpacity = it },
+                                customAreas = CustomAreasInfo(
+                                    loaded = state.customAreaCounts,
+                                    progress = state.indexingCustomLayers.associate { it.id to it.progress },
+                                    failedNames = state.failedCustomLayers,
+                                ),
+                                hasImported = hasImported,
+                                coverage = coverage,
+                                onDrawArea = { showLayers = false; coverage?.startDrawing() },
+                                onPickImported = {
+                                    showLayers = false
+                                    coverage?.startPicking { at ->
+                                        val st = latestState
+                                        ImportedAreas.at(at.lat, at.lon, st.customLayers, st.indexedCustomLayers, hiddenAreaLayers.mapNotNull { it.toLongOrNull() }.toSet())
+                                    }
+                                },
+                                group = group,
+                                inOuting = inOuting,
+                                onImportGpx = { showLayers = false; onImportGpx() },
+                            )
+                        },
                     )
                     community.enabled && (community.selection != null || community.panel != Panel.NONE || community.intro != null || community.emptyLayer != null) ->
                         CommunitySheet(community, cColors, nowMs, communityActions, sheetMax)
+                    customPoint != null -> CustomPointCallout(
+                        info = customPoint!!,
+                        onClose = { customPoint = null },
+                        onNavigate = {
+                            val p = customPoint!!
+                            customPoint = null
+                            onNavigateTo(NavTargets.waypoint(p.lat, p.lon, p.name.ifBlank { p.layerName }.ifBlank { navMapPointName }))
+                        },
+                        onShare = {
+                            val p = customPoint!!
+                            shareLocation(app.fieldtick.ui.location.ShareLocationRequest(p.lat, p.lon, p.name.ifBlank { null }))
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    )
+                    selectedFind != null -> FindCallout(
+                        find = selectedFind,
+                        scale = state.colorScale,
+                        unit = state.settings.display.doseRateUnit,
+                        onOpen = { onFindClick(selectedFind.id) },
+                        onNavigate = {
+                            selectedFindId = null
+                            onNavigateTo(NavTargets.find(selectedFind.lat, selectedFind.lon, selectedFind.title))
+                        },
+                        // The map does not know a find's visibility: treat it as private (asks exact or approximate).
+                        onShare = {
+                            shareLocation(app.fieldtick.ui.location.ShareLocationRequest(selectedFind.lat, selectedFind.lon, selectedFind.title, app.fieldtick.ui.location.LocationPrivacy.FIND_PRIVATE))
+                        },
+                        onClose = { selectedFindId = null },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    )
                     target != null -> NavigateToFindCard(
                         targetName = target.name,
                         target = LatLon(target.lat, target.lon),
                         position = state.position,
-                        accentColor = if (target.isDetector) LevelColors.lost else MaterialTheme.colorScheme.primary,
+                        accentColor = when (target.kind) {
+                            NavKind.DETECTOR -> LevelColors.lost
+                            NavKind.MEMBER -> MaterialTheme.colorScheme.tertiary
+                            NavKind.MAP_POINT -> MaterialTheme.colorScheme.secondary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                        subtitle = when (target.kind) {
+                            NavKind.MAP_POINT -> app.fieldtick.geosearch.LocationLinks.decimal(target.lat, target.lon) // the name already says "point on the map"; the subtitle gives the coordinates
+                            NavKind.WAYPOINT -> stringResource(R.string.ft_nav_sub_waypoint)
+                            NavKind.FIND -> stringResource(R.string.ft_nav_sub_find)
+                            NavKind.MEMBER -> stringResource(R.string.ft_nav_sub_member)
+                            NavKind.REVISIT_SPOT -> target.spotWallMs?.let {
+                                stringResource(R.string.ft_nav_sub_revisit_spot, android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(java.util.Date(it)))
+                            } ?: stringResource(R.string.ft_nav_sub_revisit_spot_untimed)
+                            else -> null
+                        },
+                        voiceGuidance = coverage?.ui?.navVoice,
+                        onVoiceGuidance = { on -> coverage?.setNavVoice(on) },
                         onClose = onCloseFocus,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                     )
@@ -633,7 +1307,7 @@ internal fun MapContent(
             }
             if (wide) {
                 // Sheets on the start side, controls on the end side: they never meet.
-                controls(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp))
+                controls(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp + belowHinge))
                 Column(
                     Modifier
                         .align(Alignment.BottomStart)
@@ -662,6 +1336,26 @@ internal fun MapContent(
                     ) { bottomContent() }
                 }
             }
+            // The legend of what is on the map: a small pill at the bottom start that opens one card; it yields to sheets and bottom cards.
+            val legendKinds = LegendRules.kinds(snapshot)
+            val coverageUi = coverage?.ui
+            val bottomBusy = sheetOpen || selectedFind != null || customPoint != null || groupSelection != null || target != null ||
+                state.indexingCustomLayers.isNotEmpty() ||
+                (coverageUi != null && (coverageUi.mode != CoverageMode.Idle || coverageUi.sweep != null || coverageUi.plan != null || coverageUi.areasOpen || coverageUi.proposal != null || coverageUi.undoPlanId != null || coverageUi.line != null))
+            if (LegendRules.pillVisible(legendKinds, bottomBusy) && !searching) {
+                MapLegend(
+                    kinds = legendKinds,
+                    open = legendOpen,
+                    onOpen = { v -> legendOpen = v; onLayerPrefs { it.copy(legendOpen = v) } },
+                    coverageFootprint = stringResource(R.string.ft_cov_meters, formatMeters((coverageUi?.footprintM ?: 3f).toDouble())),
+                    communityNames = community.enabledLayers.map { it.info.displayName },
+                    onCommunityDetails = { communityActions.onPanel(Panel.LEGEND) },
+                    heat = { m ->
+                        HeatLegendContent(heat.stat, heatStatus, state.colorScale, state.settings.display.doseRateUnit, m)
+                    },
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 16.dp),
+                )
+            }
         }
     }
     if (showMapData) AttributionDialog(state.baseMap, attributions, onDismiss = { showMapData = false })
@@ -677,56 +1371,49 @@ private fun MapTopBar(
     state: MapUiState,
     community: CommunityUiState,
     actions: CommunityActions,
-    layersOpen: Boolean,
-    onLayers: () -> Unit,
+    buttons: LayerButtons,
     onOpenOfflineMaps: () -> Unit,
     onImportGpx: () -> Unit,
     onMapData: () -> Unit,
+    onSearchOpen: () -> Unit,
 ) {
     val glove = LocalGloveMode.current
     val height = if (glove) 64.dp else 56.dp
     val barColor = MaterialTheme.colorScheme.surfaceContainerHigh
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (community.enabled) {
+        run {
             Surface(shape = CircleShape, color = barColor, shadowElevation = 6.dp, modifier = Modifier.weight(1f).heightIn(min = height)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val label = stringResource(CR.string.cm_search_open)
+                    val label = stringResource(R.string.ms_open)
                     Row(
                         Modifier
                             .weight(1f)
                             .heightIn(min = height)
-                            .clickable(onClickLabel = label, role = Role.Button, onClick = actions.onSearchOpen)
+                            .clickable(onClickLabel = label, role = Role.Button, onClick = onSearchOpen)
                             .padding(start = 18.dp, end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            stringResource(R.string.ft_map_search_hint),
+                            stringResource(R.string.ms_hint),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    MapBarActions(layersOpen, onLayers, onOpenOfflineMaps, onImportGpx, onMapData, Modifier.padding(end = 4.dp))
+                    MapBarActions(buttons, onOpenOfflineMaps, onImportGpx, onMapData, Modifier.padding(end = 4.dp))
                 }
-            }
-        } else {
-            LiveValuePill(state)
-            Spacer(Modifier.weight(1f))
-            Surface(shape = CircleShape, color = barColor, shadowElevation = 6.dp, modifier = Modifier.heightIn(min = height)) {
-                MapBarActions(layersOpen, onLayers, onOpenOfflineMaps, onImportGpx, onMapData, Modifier.padding(horizontal = 4.dp))
             }
         }
     }
 }
 
-/** Layers (highlighted while its sheet is open) and the overflow menu: offline maps, map data. */
+/** Prospecting layers (badge = overlays on; highlighted while its page is open), Base map in landscape, and the overflow menu. */
 @Composable
 private fun MapBarActions(
-    layersOpen: Boolean,
-    onLayers: () -> Unit,
+    buttons: LayerButtons,
     onOpenOfflineMaps: () -> Unit,
     onImportGpx: () -> Unit,
     onMapData: () -> Unit,
@@ -734,20 +1421,9 @@ private fun MapBarActions(
 ) {
     val size = if (LocalGloveMode.current) 56.dp else 48.dp
     var menu by remember { mutableStateOf(false) }
-    // Fade the highlight instead of flashing it when the sheet opens or closes (M3E motion).
-    val offColors = IconButtonDefaults.iconButtonColors()
-    val onColors = IconButtonDefaults.filledIconButtonColors()
-    val motion = tween<Color>(MapMotion.StateChangeMs, easing = MapMotion.EmphasizedEasing)
-    val container by animateColorAsState(if (layersOpen) onColors.containerColor else offColors.containerColor, motion, label = "layersContainer")
-    val content by animateColorAsState(if (layersOpen) onColors.contentColor else offColors.contentColor, motion, label = "layersContent")
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        IconButton(
-            onClick = onLayers,
-            modifier = Modifier.size(size),
-            colors = IconButtonDefaults.iconButtonColors(containerColor = container, contentColor = content),
-        ) {
-            Icon(Icons.Rounded.Layers, contentDescription = stringResource(R.string.ft_map_layers))
-        }
+        if (buttons.baseInPill) BaseMapPillButton(buttons, size)
+        ProspectingButton(buttons, size)
         Box {
             IconButton(onClick = { menu = true }, modifier = Modifier.size(size)) {
                 Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.ft_map_more))
@@ -782,19 +1458,32 @@ private fun MapFloatingControls(
     controller: SurveyMapController,
     follow: Boolean,
     hasPosition: Boolean,
+    hasTrack: Boolean,
+    onShowTrack: () -> Unit,
     onFollowChange: (Boolean) -> Unit,
     orientation: MapOrientation,
     onOrientationChange: (MapOrientation) -> Unit,
     community: CommunityUiState,
     actions: CommunityActions,
     glove: Boolean,
+    onLocateUnavailable: () -> Unit,
+    /** The Base map button of the control column (null when it sits in the top pill). */
+    baseMapButton: (@Composable (Modifier) -> Unit)? = null,
+    /** The tilted 3D view's Tilt / Reset buttons (drawn only while that view is on). */
+    terrain3d: Terrain3dController? = null,
     modifier: Modifier = Modifier,
 ) {
     val m = MapControlMetrics.of(glove)
     Column(modifier, horizontalAlignment = Alignment.End) {
         MapCompassButton(controller, orientation, onOrientationChange, glove, Modifier.padding(bottom = m.groupGap))
+        if (terrain3d != null) Terrain3dButtons(terrain3d, glove, Modifier.padding(bottom = m.groupGap))
+        if (baseMapButton != null) baseMapButton(Modifier.padding(bottom = m.groupGap))
         MapZoomGroup(controller, glove)
         Spacer(Modifier.size(m.groupGap))
+        if (hasTrack) {
+            app.fieldtick.map.ui.MapTrackButton(onShowTrack, glove)
+            Spacer(Modifier.size(m.groupGap))
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.groupGap)) {
             if (community.enabled) {
                 val on = community.panel == Panel.NEAR_ME
@@ -809,12 +1498,19 @@ private fun MapFloatingControls(
                     contentColor = content,
                     modifier = Modifier.height(m.fab),
                 ) {
-                    Icon(Icons.Rounded.NearMe, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(CR.string.cm_near_me), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    // At large font sizes the labelled button would run into the legend pill at the bottom start: icon only
+                    // there (the name stays as the spoken label).
+                    val label = stringResource(CR.string.cm_near_me)
+                    if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) {
+                        Icon(Icons.Rounded.NearMe, contentDescription = label)
+                    } else {
+                        Icon(Icons.Rounded.NearMe, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    }
                 }
             }
-            MapLocateButton(follow, hasPosition, onFollowChange, orientation, onOrientationChange, glove)
+            MapLocateButton(follow, hasPosition, onFollowChange, orientation, onOrientationChange, glove, onUnavailableClick = onLocateUnavailable)
         }
     }
 }
@@ -825,12 +1521,18 @@ private fun LiveValuePill(state: MapUiState) {
     val v = state.liveDoseRateMicroSvH ?: return
     val unit = state.settings.display.doseRateUnit
     val color = LevelColors.of(state.liveLevel)
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 3.dp) {
+    // The dot carries the level by colour only: speak it ("0.38 μSv/h, normal") so it is not colour-only.
+    val levelWord = stringResource(app.fieldtick.live.levelText(state.liveLevel))
+    val spoken = LiveFormat.doseRateText(v, unit) + ", " + levelWord + if (state.recording) ", " + stringResource(R.string.ft_map_recording) else ""
+    Surface(
+        shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 3.dp,
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
+    ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(shape = CircleShape, color = color, modifier = Modifier.size(12.dp)) {}
             Spacer(Modifier.size(8.dp))
             Text(
-                "${LiveFormat.doseRate(v, unit)} ${unit.label}",
+                LiveFormat.doseRateText(v, unit),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -848,7 +1550,7 @@ private fun LiveValuePill(state: MapUiState) {
 }
 
 @Composable
-private fun AddFindDialog(at: LatLon, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+private fun AddFindDialog(at: LatLon, onConfirm: (String) -> Unit, onDismiss: () -> Unit, onNavigate: () -> Unit = {}, onShare: (() -> Unit)? = null) {
     var note by rememberSaveable { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -865,6 +1567,8 @@ private fun AddFindDialog(at: LatLon, onConfirm: (String) -> Unit, onDismiss: ()
                     label = { Text(stringResource(R.string.ft_map_add_find_note)) },
                     singleLine = true,
                 )
+                OutlinedButton(onClick = onNavigate) { Text(stringResource(R.string.ft_nav_here)) }
+                if (onShare != null) OutlinedButton(onClick = onShare) { Text(stringResource(R.string.geo_share_title)) }
             }
         },
         confirmButton = { TextButton(onClick = { onConfirm(note.trim()) }) { Text(stringResource(R.string.ft_map_add_find_confirm)) } },
@@ -883,6 +1587,7 @@ fun OfflineMapsRoute(onBack: () -> Unit, onShowOnMap: (GeoBounds) -> Unit) {
     val satelliteState by context.app.graph.satelliteLayer.state.collectAsStateWithLifecycle()
     val terrainState by context.app.graph.terrainLayer.state.collectAsStateWithLifecycle()
     val touristState by context.app.graph.touristLayer.state.collectAsStateWithLifecycle()
+    val layerPrefs = context.app.graph.uiPrefs.prefs.collectAsStateWithLifecycle(initialValue = UiPrefs()).value.mapLayerPrefs()
     // The map engine is native; if it can't load (unsupported ABI, tests) say so instead of crashing.
     val manager = remember { runCatching { OfflineMapManager.get(context.applicationContext) }.getOrNull() }
     if (manager == null) {
@@ -894,18 +1599,93 @@ fun OfflineMapsRoute(onBack: () -> Unit, onShowOnMap: (GeoBounds) -> Unit) {
         }
         return
     }
+    // What the Map shows: the Satellite style carries the Sentinel-2 raster stack (so it is downloaded with it), the rest are the saved switches.
+    val selection = MapLayerSelection(
+        lidar = lidarState.enabled || layerPrefs.lidar,
+        satellite = BaseMapChoice(state.settings.map.style, layerPrefs.tourist).satelliteOverlay,
+        terrain = terrainState.enabled || layerPrefs.terrain,
+        tourist = touristState.enabled || layerPrefs.tourist,
+    )
+    var showPacks by rememberSaveable { mutableStateOf(false) }
+    if (showPacks) {
+        androidx.activity.compose.BackHandler { showPacks = false }
+        app.fieldtick.ui.offlinepack.OfflinePacksRoute(
+            manager = manager,
+            baseMap = state.baseMap,
+            viewport = viewport,
+            layerSelection = selection,
+            onBack = { showPacks = false },
+            onShowOnMap = onShowOnMap,
+        )
+        return
+    }
     OfflineRegionsRoute(
         manager = manager,
         baseMap = state.baseMap,
         visibleViewport = viewport,
         onBack = onBack,
         onShowOnMap = onShowOnMap,
-        lidarEnabled = lidarState.enabled,
-        layerSelection = MapLayerSelection(
-            lidar = lidarState.enabled,
-            satellite = satelliteState.enabled,
-            terrain = terrainState.enabled,
-            tourist = touristState.enabled,
-        ),
+        lidarEnabled = lidarState.enabled || layerPrefs.lidar,
+        layerSelection = selection,
+        topContent = {
+            app.fieldtick.designsystem.FtNavRow(
+                title = stringResource(R.string.offline_pack_open),
+                summary = stringResource(R.string.offline_pack_open_desc),
+                onClick = { showPacks = true },
+            )
+        },
+    )
+}
+
+/** Connects the unified search to the Map tab's data and turns a picked result into the navigate-to card. */
+@Composable
+private fun MapSearchHost(
+    state: MapUiState,
+    community: CommunityUiState,
+    communityActions: CommunityActions,
+    coverage: CoverageSweepController?,
+    group: app.fieldtick.map.GroupMapState,
+    center: LatLon?,
+    sheetMax: androidx.compose.ui.unit.Dp,
+    onPick: (MapFocus) -> Unit,
+    onClose: () -> Unit,
+) {
+    val context = LocalContext.current
+    val graph = context.app.graph
+    val prefs by graph.uiPrefs.prefs.collectAsStateWithLifecycle(initialValue = UiPrefs())
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val finds by androidx.compose.runtime.produceState(emptyList<app.fieldtick.geosearch.LocalItem>()) {
+        graph.dataAsync().finds.observeFinds(app.fieldtick.data.FindSort.NEWEST).collect { value = MapSearchSources.finds(it) }
+    }
+    val local = remember(finds, state.customLayers, coverage?.ui?.areas, group) {
+        finds + MapSearchSources.waypoints(state.customLayers) + MapSearchSources.areas(coverage?.ui?.areas.orEmpty()) + MapSearchSources.members(group)
+    }
+    val near = (center ?: state.position?.let { LatLon(it.lat, it.lon) })?.let { app.fieldtick.model.coverage.GeoPoint(it.lat, it.lon) }
+    UnifiedMapSearch(
+        local = local,
+        indexed = state.indexedCustomLayers,
+        community = community,
+        communityActions = communityActions,
+        near = near,
+        onlineBias = center?.let { app.fieldtick.model.coverage.GeoPoint(it.lat, it.lon) },
+        onlineEnabled = prefs.mapOnlineSearch,
+        onOnlineEnabled = { on -> scope.launch { runCatching { graph.uiPrefs.update { it.copy(mapOnlineSearch = on) } } } },
+        onPick = { r ->
+            onPick(
+                when (r.kind) {
+                    app.fieldtick.geosearch.ResultKind.FIND -> NavTargets.find(r.lat, r.lon, r.title)
+                    app.fieldtick.geosearch.ResultKind.WAYPOINT -> NavTargets.waypoint(r.lat, r.lon, r.title)
+                    app.fieldtick.geosearch.ResultKind.MEMBER -> NavTargets.member(r.ref.orEmpty(), r.title, LatLon(r.lat, r.lon))
+                    // A sweep area flies to its whole outline, not to the mean of its vertices.
+                    app.fieldtick.geosearch.ResultKind.AREA ->
+                        coverage?.ui?.areas?.firstOrNull { it.id.toString() == r.ref }?.bounds?.let { MapFocus.Area(it) }
+                            ?: MapFocus.Target(r.lat, r.lon, r.title, kind = NavKind.PLACE)
+                    app.fieldtick.geosearch.ResultKind.COORDINATES -> NavTargets.mapPoint(LatLon(r.lat, r.lon), r.title)
+                    else -> MapFocus.Target(r.lat, r.lon, r.title, kind = NavKind.PLACE)
+                },
+            )
+        },
+        onClose = onClose,
+        maxResultsHeight = sheetMax,
     )
 }

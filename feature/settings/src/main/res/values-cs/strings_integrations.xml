@@ -6,7 +6,7 @@
     <string name="integrations_summary_mqtt">MQTT</string>
 
     <string name="integrations_privacy_title">Soukromí jako výchozí</string>
-    <string name="integrations_privacy_body">Sériové číslo detektoru a GPS souřadnice nejsou odesílány, dokud je níže nepovolíš. Nálezy jsou ve výchozím stavu vypnuté. Přihlašovací údaje jsou šifrované v Android Keystore a nejsou součástí záloh.</string>
+    <string name="integrations_privacy_body">Sériové číslo detektoru a GPS souřadnice nejsou odesílány, dokud je níže nepovolíte. Nálezy jsou ve výchozím stavu vypnuté. Přihlašovací údaje jsou šifrované v Android Keystore a nejsou součástí záloh.</string>
 
     <string name="integrations_local_net_title">Je vyžadován přístup k místní síti</string>
     <string name="integrations_local_net_body">V Androidu 17+ vyžaduje připojení k MQTT brokeru v LAN (např. Home Assistant nebo Mosquitto) oprávnění pro místní síť.</string>
@@ -26,7 +26,7 @@
     <string name="integrations_state_backoff">Obnova spojení (pokus %1$d)</string>
     <string name="integrations_state_error">Chyba</string>
 
-    <string name="integrations_bc_header">Lokální Broadcast API</string>
+    <string name="integrations_bc_header">Místní broadcast API</string>
     <string name="integrations_bc_footer">Broadcasty obsahují verzovaný JSON v1 a typované extras. Alarmy jsou vždy odeslány okamžitě bez omezení frekvence.</string>
     <string name="integrations_bc_enable">Povolit místní broadcasty</string>
     <string name="integrations_bc_enable_summary">Odesílat intenty měření, alarmů a záznamů automatizačním aplikacím</string>
@@ -43,7 +43,7 @@
     <string name="integrations_bc_packages_count">Vybráno: %1$d</string>
     <string name="integrations_bc_packages_add">Přidat název balíčku</string>
     <string name="integrations_bc_packages_hint">např. net.dinglisch.android.taskerm</string>
-    <string name="integrations_bc_open_warning">Otevřené broadcasty může číst jakákoli aplikace naslouchající za běhu FieldTick. Pro vyšší bezpečnost použij seznam aplikací nebo vlastní oprávnění.</string>
+    <string name="integrations_bc_open_warning">Otevřené broadcasty může číst jakákoli aplikace naslouchající za běhu FieldTick. Pro vyšší bezpečnost použijte seznam aplikací nebo vlastní oprávnění.</string>
     <string name="integrations_bc_rate">Omezení frekvence měření</string>
     <string name="integrations_bc_rate_summary">Maximální frekvence běžných měření; alarmy jdou okamžitě.</string>
     <string name="integrations_bc_test">Otestovat broadcast</string>
@@ -55,13 +55,15 @@
     <string name="integrations_mqtt_host">Hostitel brokeru</string>
     <string name="integrations_mqtt_host_none">Nenastaveno</string>
     <string name="integrations_mqtt_port">Port</string>
+    <string name="integrations_mqtt_host_invalid">Zadejte jen název hostitele nebo IP adresu, bez mqtt://, portu a mezer.</string>
+    <string name="integrations_mqtt_port_range">Zadejte port od 1 do 65535</string>
     <string name="integrations_mqtt_protocol">Verze protokolu</string>
     <string name="integrations_mqtt_tls">Zabezpečení TLS</string>
     <string name="integrations_mqtt_tls_system">Systémová CA (TLS)</string>
     <string name="integrations_mqtt_tls_custom">Vlastní CA certifikát</string>
     <string name="integrations_mqtt_tls_pin">Připnutý otisk SHA-256</string>
     <string name="integrations_mqtt_tls_none">Nešifrované (bez TLS)</string>
-    <string name="integrations_mqtt_tls_warning">Nešifrované MQTT posílá údaje i měření v otevřené podobě. Kdykoli je to možné, použij TLS.</string>
+    <string name="integrations_mqtt_tls_warning">Nešifrované MQTT posílá údaje i měření v otevřené podobě. Kdykoli je to možné, použijte TLS.</string>
     <string name="integrations_mqtt_ca_pem">Vlastní CA PEM</string>
     <string name="integrations_mqtt_ca_set">Certifikát uložen (šifrován)</string>
     <string name="integrations_mqtt_ca_none">Nenastaveno</string>
@@ -90,7 +92,7 @@
 
     <string name="integrations_privacy_header">Soukromí zpráv</string>
     <string name="integrations_priv_serial">Zahrnout sériové číslo detektoru</string>
-    <string name="integrations_priv_serial_summary">Sériové číslo může identifikovat tvůj přístroj napříč exporty</string>
+    <string name="integrations_priv_serial_summary">Sériové číslo může identifikovat váš přístroj napříč exporty</string>
     <string name="integrations_priv_location">Zahrnout polohu</string>
     <string name="integrations_priv_location_summary">Ve výchozím stavu vypnuto; rozmazání přichytí polohu na pevnou mřížku</string>
     <string name="integrations_priv_coarsen">Rozmazání polohy</string>

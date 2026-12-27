@@ -14,6 +14,13 @@ import java.time.format.DateTimeParseException
  *
  * Refuses DTDs/entities before parsing via [XmlSecurity.parseSecure] and enforces [MAX_BYTES].
  * Only uncompressed `ChannelData` (`compressionCode="None"` or absent) is accepted.
+ *
+ * Calibration: `CoefficientValues` are taken as they are (N42 convention, channel lower edges, which is also how
+ * FieldTick stores coefficients). `EnergyBoundaryValues` (channel edges) are turned back into a polynomial of up to
+ * third degree by least squares (exact for the tables [N42Writer] writes for cubic calibrations). A FieldTick
+ * `Calibration coefficients …` remark restores an exact cubic that had to be written as its best quadratic, as long as
+ * the `CoefficientValues` are still that quadratic (an edit by another program wins). A `Calibration source: …`
+ * measurement remark becomes [ExportSpectrum.calibration].
  */
 object N42Reader {
     /** Largest N42 file accepted. */
@@ -49,16 +56,11 @@ object N42Reader {
             ?.child("RadInstrumentComponentVersion")?.text()
             ?.takeUnless { it.isBlank() || it.equals("unknown", ignoreCase = true) }
 
-        val calibrations = LinkedHashMap<String, Triple<Double, Double, Double>>()
+        val calibrations = LinkedHashMap<String, Element>()
         for (cal in root.children("EnergyCalibration")) {
             val id = cal.getAttribute("id").trim()
             if (id.isEmpty()) continue
-            val coeffs = parseDoubleList(cal.child("CoefficientValues")?.text().orEmpty())
-            calibrations[id] = Triple(
-                coeffs.getOrElse(0) { 0.0 },
-                coeffs.getOrElse(1) { 1.0 },
-                coeffs.getOrElse(2) { 0.0 },
-            )
+            calibrations[id] = cal
         }
 
         val parsed = ArrayList<ParsedSpectrum>()
@@ -79,15 +81,18 @@ object N42Reader {
                 val counts = parseCounts(cd.text())
                 if (counts.isEmpty()) continue
                 val calRef = sp.getAttribute("energyCalibrationReference").trim()
-                val cal = calibrations[calRef] ?: calibrations.values.firstOrNull() ?: Triple(0.0, 1.0, 0.0)
+                val cal = (calibrations[calRef] ?: calibrations.values.firstOrNull())?.let { coefficients(it, counts.size) }
+                    ?: listOf(0.0, 1.0, 0.0)
+                val provenance = remarks.firstOrNull { it.startsWith(CalibrationFormats.SOURCE_REMARK) }
+                    ?.removePrefix(CalibrationFormats.SOURCE_REMARK)?.let(CalibrationFormats::parseProvenance)
                 val liveTimeS = sp.child("LiveTimeDuration")?.text()?.let(::parseIsoDurationSeconds)
                 val endMs = startMs + Math.round(realTimeS * 1000.0)
                 parsed += ParsedSpectrum(
                     spectrum = ExportSpectrum(
                         counts = counts,
-                        a0 = cal.first,
-                        a1 = cal.second,
-                        a2 = cal.third,
+                        a0 = cal.getOrElse(0) { 0.0 },
+                        a1 = cal.getOrElse(1) { 1.0 },
+                        a2 = cal.getOrElse(2) { 0.0 },
                         realTimeS = realTimeS,
                         liveTimeS = liveTimeS,
                         startWallMs = startMs,
@@ -97,6 +102,8 @@ object N42Reader {
                         firmware = firmware,
                         name = title,
                         note = note,
+                        a3 = cal.getOrElse(3) { 0.0 },
+                        calibration = provenance,
                     ),
                     isBackground = isBg,
                     measurementClass = cls,
@@ -125,6 +132,34 @@ object N42Reader {
     fun read(input: InputStream): ExportSpectrum = readAll(input).first()
 
     fun read(text: String): ExportSpectrum = read(text.byteInputStream(Charsets.UTF_8))
+
+    /** Coefficients a0.. (lower-edge convention) of one `EnergyCalibration` element for a spectrum of [channels]. */
+    private fun coefficients(cal: Element, channels: Int): List<Double>? {
+        val values = cal.child("CoefficientValues")?.text()?.let(::parseDoubleList)?.takeIf { it.isNotEmpty() }
+        val exact = cal.children("Remark").map { it.text() }
+            .firstOrNull { it.startsWith(CalibrationFormats.COEFFICIENTS_REMARK) }
+            ?.removePrefix(CalibrationFormats.COEFFICIENTS_REMARK)
+            ?.let { runCatching { parseDoubleList(it) }.getOrNull() }
+            ?.takeIf { it.size in 2..4 }
+        if (values != null) {
+            // Our own best-quadratic stand-in for a cubic: use the exact cubic again, unless the values were changed.
+            if (exact != null && exact.size == 4) {
+                val q = CalibrationFormats.quadraticApproximation(exact, channels)
+                val same = values.size <= 3 && (0 until 3).all { i ->
+                    val a = values.getOrElse(i) { 0.0 }
+                    val b = q[i]
+                    kotlin.math.abs(a - b) <= 1e-9 * maxOf(kotlin.math.abs(a), kotlin.math.abs(b), 1e-12)
+                }
+                if (same) return exact
+            }
+            return values
+        }
+        val edges = cal.child("EnergyBoundaryValues")?.text()?.let(::parseDoubleList)?.takeIf { it.size >= 2 } ?: return null
+        val fitted = CalibrationFormats.fitPolynomial(edges.toDoubleArray(), 3)
+        // A table that is exactly our cubic: keep the written coefficients bit for bit.
+        if (exact != null && CalibrationFormats.maxDifferenceKeV(exact, fitted, edges.size - 1) < 1e-6) return exact
+        return fitted
+    }
 
     private fun parseCounts(raw: String): LongArray {
         val trimmed = raw.trim()

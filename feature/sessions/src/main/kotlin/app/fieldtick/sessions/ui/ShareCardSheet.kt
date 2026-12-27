@@ -177,6 +177,8 @@ fun ShareCardContent(
     placeName: String?,
     onShare: (FindCardRequest) -> Unit,
     modifier: Modifier = Modifier,
+    /** A kept friend's find whose owner has not allowed public sharing: the card cannot be shared (the reason is shown). */
+    blockedMessage: String? = null,
 ) {
     var format by rememberSaveable { mutableStateOf(FindCardFormat.PORTRAIT) }
     var photoIndex by rememberSaveable { mutableIntStateOf(if (find.photos.isEmpty()) -1 else 0) }
@@ -254,8 +256,10 @@ fun ShareCardContent(
                 Switch(includePlace, null)
             }
         }
+        blockedMessage?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
         Button(
             onClick = { onShare(FindCardRequest(find.id, photo, format, card, style, includePlace)) },
+            enabled = blockedMessage == null,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) {
             Icon(Icons.Rounded.IosShare, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
@@ -273,9 +277,10 @@ fun ShareCardSheet(
     placeName: String?,
     onShare: (FindCardRequest) -> Unit,
     onDismiss: () -> Unit,
+    blockedMessage: String? = null,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        ShareCardContent(find, display, blurMeters, placeName, { onShare(it); onDismiss() }, Modifier.navigationBarsPadding())
+        ShareCardContent(find, display, blurMeters, placeName, { onShare(it); onDismiss() }, Modifier.navigationBarsPadding(), blockedMessage)
     }
 }
 
@@ -283,9 +288,9 @@ fun ShareCardSheet(
 @Composable
 private fun FindCardImagePreview() {
     val card = FindCard(
-        title = "Halda Jáchymov – šachta Svornost", value = "2,35", unit = "µSv/h", ratio = "×17 pozadí",
+        title = "Halda Jáchymov – šachta Svornost", value = "2,35", unit = "μSv/h", ratio = "×17 pozadí",
         secondary = "182 cps", device = "RadiaCode-110 · fw 4.15", date = "19. 12. 2026 11:57",
         place = "Jáchymov", level = AlarmLevel.WARNING, footer = "FieldTick",
     )
-    FindCardImage(null, card, FindCardStyle(levelLabel = "Vysoké", rockLine = "Kámen 1,84 ± 0,06 µSv/h netto · ustáleno"), FindCardFormat.PORTRAIT)
+    FindCardImage(null, card, FindCardStyle(levelLabel = "Vysoké", rockLine = "Kámen 1,84 ± 0,06 μSv/h netto · ustáleno"), FindCardFormat.PORTRAIT)
 }

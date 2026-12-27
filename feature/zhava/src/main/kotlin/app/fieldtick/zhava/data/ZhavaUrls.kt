@@ -25,6 +25,9 @@ object ZhavaUrls {
      */
     fun pointsPath(): String = "$API_PATH/points?flag_temporary=1&flag_obsolete=0"
 
+    /** All community-drawn areas ("zájmové oblasti"): one small bulk list, like [pointsPath]. */
+    fun areasPath(): String = "$API_PATH/areas"
+
     fun stationsPath(): String = "$API_PATH/monitorings"
 
     fun stationHistoryPath(id: Long): String = "$API_PATH/monitoring?id=$id"

@@ -74,6 +74,18 @@ class CsvWriterTest {
 class GpxWriterTest {
 
     @Test
+    fun elevationIsWrittenOnlyWhenKnown() {
+        val pts = listOf(Geo.point(0, 0.1, alt = 0.0), Geo.point(1, 0.2, alt = null), Geo.point(2, 0.3, alt = 712.5), Geo.point(3, 0.4, alt = Double.NaN))
+        val track = ExportTrack("t", "d", "m", pts)
+        val xml = GpxWriter.toString(track, listOf(ExportFind(name = "f", wallMs = Geo.t0, lat = 50.0, lon = 12.0, doseRateMicroSvH = 0.1, altitudeM = 0.0)))
+        // Only the one real altitude produces an <ele>; 0.0 ("unknown" from the platform), null and NaN do not.
+        assertThat(Regex("<ele>").findAll(xml).count()).isEqualTo(1)
+        assertThat(xml).contains("<ele>712.5</ele>")
+        assertThat(xml).doesNotContain("<ele>0</ele>")
+    }
+
+
+    @Test
     fun structure_waypointsBeforeTrack_extensionsLast_segmentsSplit() {
         val xml = GpxWriter.toString(Geo.track(), Geo.finds)
         TestSupport.writeSample("track.gpx", xml)

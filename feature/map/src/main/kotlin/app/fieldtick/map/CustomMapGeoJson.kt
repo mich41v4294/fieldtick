@@ -11,13 +11,18 @@ object CustomMapGeoJson {
     const val P_LAYER = "custom_layer"
     const val P_NAME = "custom_name"
     const val P_KIND = "custom_kind"
+    /** Id of the stored layer a feature belongs to (string), so one layer's areas can be filtered on the map. */
+    const val P_SRC = "custom_src"
     const val P_WIDTH = "custom_width"
     const val P_LINE_STYLE = "custom_line_style"
+    /** Name / description of a waypoint, shown by the tap callout. */
+    const val P_POINT_NAME = "custom_point_name"
+    const val P_POINT_DESC = "custom_point_desc"
 
-    private const val DEFAULT_POINT = "#d97706"
-    private const val DEFAULT_ROUTE = "#1a73e8"
-    private const val DEFAULT_TRACK = "#7b1fa2"
-    private const val DEFAULT_AREA = "#388e3c"
+    internal const val DEFAULT_POINT = "#d97706"
+    internal const val DEFAULT_ROUTE = "#1a73e8"
+    internal const val DEFAULT_TRACK = "#7b1fa2"
+    internal const val DEFAULT_AREA = "#388e3c"
 
     fun layers(layers: List<CustomMapLayer>): String {
         if (layers.isEmpty()) return GeoJsonBuilder.EMPTY
@@ -34,6 +39,7 @@ object CustomMapGeoJson {
                 P_ID to "custom-${feature++}",
                 P_LAYER to layer.name,
                 P_NAME to layer.name,
+                P_SRC to layer.sourceId.toString(),
                 P_KIND to kind,
                 OverlayGeoJson.P_COLOR to color,
                 OverlayGeoJson.P_OPACITY to alpha(style.color),
@@ -48,7 +54,14 @@ object CustomMapGeoJson {
                 if (!point.isValid) continue
                 val style = merge(merge(layer.style, layer.pointGroups[point.type] ?: CustomMapStyle()), point.style)
                 if (style.hidden) continue
-                b.point(point.lat, point.lon, props(layer, style, DEFAULT_POINT, "point"))
+                val base = props(layer, style, DEFAULT_POINT, "point")
+                val label = point.name.trim()
+                val text = point.description.ifBlank { point.comment }.trim()
+                b.point(
+                    point.lat, point.lon,
+                    if (label.isEmpty() && text.isEmpty()) base
+                    else base + mapOf(P_POINT_NAME to label.take(200), P_POINT_DESC to text.take(600)),
+                )
             }
             for (path in layer.routes + layer.tracks) {
                 val fallback = if (path.kind == app.fieldtick.model.CustomMapPathKind.ROUTE) DEFAULT_ROUTE else DEFAULT_TRACK
@@ -130,7 +143,12 @@ object CustomMapGeoJson {
         colorPalette = override.colorPalette ?: base.colorPalette,
         hidden = base.hidden || override.hidden,
         pinned = override.pinned ?: base.pinned,
-        extensions = base.extensions + override.extensions,
+        // Per point on big layers: avoid building a union map when one side is empty (the common case).
+        extensions = when {
+            override.extensions.isEmpty() -> base.extensions
+            base.extensions.isEmpty() -> override.extensions
+            else -> base.extensions + override.extensions
+        },
     )
 
     private val namedColors = mapOf(

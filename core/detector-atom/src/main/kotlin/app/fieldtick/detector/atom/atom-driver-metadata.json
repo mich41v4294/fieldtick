@@ -3,6 +3,8 @@
   "transports": ["Bluetooth LE (BLE GATT)"],
   "status": "supported",
   "readOnly": true,
+  "models": ["AtomFast", "AtomSwift", "AtomTag"],
+  "modelsSource": "displayName of this driver and docs/drivers/ATOM.md",
   "capabilities": [
     "Live count rate and device dose rate",
     "Accumulated dose, battery and temperature",

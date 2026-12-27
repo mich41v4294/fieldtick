@@ -39,8 +39,9 @@ interface DetectorDriver {
     val isSimulator: Boolean get() = false
 
     /**
-     * Not ready for users (spec incomplete, placeholder protocol): offered in scans and as a simulator
-     * only in developer mode.
+     * Not ready for users (spec incomplete, placeholder protocol, no second source): still offered, labelled
+     * "Experimental" in every picker, unless the user switches off Settings → Diagnostics → Experimental
+     * detectors. Experimental simulators additionally need developer mode.
      */
     val experimental: Boolean get() = false
 
@@ -60,6 +61,14 @@ interface DetectorDriver {
 }
 
 /**
+ * True when this driver exposes at least one USB link ([LinkProfile.UsbSerial] or [LinkProfile.UsbBulk]).
+ * BLE-only drivers must never be offered — or started — as USB-capable: the Connect sheet's USB
+ * disambiguation choices, the multi-transport connector and the device session all enforce this.
+ */
+val DetectorDriver.hasUsbLink: Boolean
+    get() = links.any { it is LinkProfile.UsbSerial || it is LinkProfile.UsbBulk }
+
+/**
  * A driver whose devices can be simulated in-process (demo mode, developer mode, tests): the session
  * connects to [newSimulatorTransport] instead of a live hardware link.
  */
@@ -68,6 +77,19 @@ interface SimulatedDetectorDriver : DetectorDriver {
 
     /** A fresh loopback link to a new simulated device. Push simulators tick in [scope]. */
     fun newSimulatorTransport(scope: kotlinx.coroutines.CoroutineScope): DetectorTransport
+
+    /**
+     * Quiet mode of the most recently created simulated device: hold its field at plain background (no demo
+     * hotspots) while a background capture runs. Returns false (and does nothing) for simulators without such
+     * a field or before any simulated device exists.
+     */
+    fun setSimulatorQuiet(quiet: Boolean): Boolean = false
+
+    /**
+     * Link-loss test (developer tool): the most recent simulated device stops sending readings while [silent]
+     * (the connection itself stays up), so the no-data watchdog and recovery can be exercised. False when unsupported.
+     */
+    fun setSimulatorSilent(silent: Boolean): Boolean = false
 }
 
 /**
@@ -98,7 +120,7 @@ class DriverRegistry(val drivers: List<DetectorDriver>) {
     /** Built-in simulators. */
     val simulators: List<SimulatedDetectorDriver> get() = drivers.filterIsInstance<SimulatedDetectorDriver>()
 
-    /** This registry without [DetectorDriver.experimental] drivers (what users see outside developer mode). */
+    /** This registry without [DetectorDriver.experimental] drivers (what users see with "Experimental detectors" off). */
     fun withoutExperimental(): DriverRegistry = DriverRegistry(drivers.filter { !it.experimental })
 
     /** Service UUIDs worth filtering a BLE scan on (scans should still run unfiltered as a fallback). */

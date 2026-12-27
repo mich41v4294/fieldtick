@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="privacy_title">Privacy</string>
+    <string name="privacy_summary_online">Online place search is on</string>
+    <string name="privacy_summary_offline">Works fully offline</string>
+    <string name="privacy_promise_title">Nothing leaves this phone by itself</string>
+    <string name="privacy_promise_body">FieldTick collects no data and has no account. The switches below are the only features that contact another server or keep debugging files; everything else works offline.</string>
+    <string name="privacy_online_header">Online services</string>
+    <string name="privacy_online_footer">Online features ask only when you use them.</string>
+    <string name="privacy_online_search">Online place search</string>
+    <string name="privacy_online_search_summary">Sends the text you type in map search and the rough map centre to a public place-search service.</string>
+    <string name="privacy_layers">Žhavá místa and Safecast layers</string>
+    <string name="privacy_layers_summary">Switched on or off in Map › Layers. While on, the map asks their servers for data about the area you view.</string>
+    <string name="privacy_group_lan">Find friends on the local network</string>
+    <string name="privacy_group_lan_summary">Group mode may announce itself on your Wi-Fi so friends nearby can connect. Content is end-to-end encrypted.</string>
+    <string name="privacy_device_header">On this phone</string>
+    <string name="privacy_capture">Raw data capture</string>
+    <string name="privacy_capture_summary">Writes what the detector sends to a file on this phone, for debugging. Nothing is sent anywhere.</string>
+    <string name="privacy_crash_prompt">Ask about crash reports</string>
+    <string name="privacy_crash_prompt_summary">After a crash, asks whether you want to report it. Nothing is sent unless you choose to.</string>
+    <string name="privacy_more_header">Related</string>
+    <string name="privacy_sharing_summary">Who sees your finds and how precisely positions are shared.</string>
+    <string name="privacy_integrations_summary">MQTT and the local broadcast: only after you set them up.</string>
+    <string name="privacy_backup_summary">Backups go only where you choose: a file, a folder or your own Google Drive.</string>
+</resources>

@@ -126,7 +126,7 @@ class MultiGeigerDriver : DetectorDriver {
      */
     override val matcher = AdvertisementMatcher(
         genericServiceUuids = setOf(MultiGeigerProtocol.SERVICE),
-        namePattern = Regex("^ESP32-\\d{7,8}$"),
+        namePattern = Regex("^ESP32-\\d{6,8}$"),
         nameRequiresService = true,
     )
 

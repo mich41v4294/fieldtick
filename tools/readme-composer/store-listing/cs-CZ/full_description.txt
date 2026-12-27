@@ -1,0 +1,38 @@
+Prospektujte s přáteli: FieldTick ukazuje na jedné mapě polohy, trasy a nálezy vaší skupiny, šifrované end-to-end mezi telefony a bez serveru. Funguje s {detector_models#modelem detektoru|modely detektorů|modely detektorů} z {detector_families#rodiny|rodin|rodin}, například {detector_examples}, a telefon vám zůstane v kapse: hodnoty slyšíte jako tikání nebo hlasové hlášení ve sluchátkách, hodinky ukazují dávkový příkon a při alarmu vibrují, vše se ukládá do zařízení.
+
+FieldTick není certifikovaný dozimetr ani bezpečnostní přístroj. Nepoužívejte ho k rozhodnutí, zda je místo bezpečné. Ukazuje pouze to, co změří detektor.
+
+Skupinový režim
+- Polohy, trasy a nálezy přátel naživo na vaší mapě, a ty vaše na jejich
+- Šifrování end-to-end mezi zařízeními, bez serveru a bez účtu
+
+Detektory ({detector_models#model|modely|modelů})
+- Rodiny ({detector_families}): {detector_list}
+- Připojení: Bluetooth LE a Classic, USB OTG, LAN nebo Wi-Fi a zvukový vstup, podle detektoru
+Některé ovladače jsou jen pro čtení. Co který ovladač umí a neumí, uvádí seznam v README projektu.
+
+Měření naživo
+- Dávkový příkon v µSv/h s násobkem pozadí, statistickou významností a trendem
+- Alarmy při zvýšení záření podle významnosti, zvlášť úroveň varování a nebezpečí
+- Tikání, hlasové hlášení a vibrace; reproduktor telefonu mlčí, dokud jej nezapnete
+
+Spektrum a měření
+- Gama spektrum s píky a značkami čar U, Th a K
+- Orientační nápověda k izotopům a standardní měření horniny, které počítá, dokud se výsledek neustálí
+
+Mapy, záznamy a nálezy
+- Vaše trasa a nálezy na mapě s offline podporou, volitelně komunitní vrstvy
+- Překryvná vrstva terénu z LiDARu pro {lidar_regions#oblast|oblasti|oblastí}, například Česko, Slovensko, Polsko a Německo
+- Záznamy s grafem dávkového příkonu, horkými místy a trasou
+- Nálezy s fotkou, poznámkou a kartou ke sdílení, na které je místo rozostřené
+- Import a export GPX, CSV a dalších běžných formátů
+
+Wear OS
+- Aktuální hodnota a ukazatel, rychlé akce, dlaždice, komplikace a ciferníky
+
+Soukromí
+- FieldTick neshromažďuje žádná data. Nemá účet, analytiku ani reklamy. Cokoli opustí zařízení, například export, záloha, sdílení nebo skupinový režim, se stane jen tehdy, když to spustíte vy.
+
+Jazyky aplikace: {languages}
+
+FieldTick je open source pod licencí Apache-2.0. Zdrojový kód a dokumentace jsou na GitHubu. Dotazy a hlášení chyb: github.com/mich41v4294/fieldtick/issues

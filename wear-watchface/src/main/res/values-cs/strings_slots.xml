@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="slot_dose_rate">Dávkový příkon</string>
+    <string name="slot_dose">Nasbíraná dávka</string>
+    <string name="slot_status">Stav</string>
+    <string name="slot_level">Pás poplachu</string>
+    <string name="slot_dose_rate_ring">Kruh dávkového příkonu</string>
+    <string name="slot_dose_ring">Kruh dávky</string>
+    <string name="config_background">Pozadí</string>
+    <string name="bg_black">Černá</string>
+    <string name="bg_midnight">Půlnoc</string>
+    <string name="bg_forest">Les</string>
+    <string name="bg_wine">Vínová</string>
+    <string name="config_hands">Ručičky</string>
+    <string name="hand_classic">Klasické</string>
+    <string name="hand_bold">Silné</string>
+    <string name="hand_slim">Tenké</string>
+    <string name="slot_badge">Značka poplachu</string>
+</resources>

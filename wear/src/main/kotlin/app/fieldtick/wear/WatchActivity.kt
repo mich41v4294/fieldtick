@@ -25,9 +25,11 @@ import androidx.wear.compose.material3.HorizontalPagerScaffold
 import androidx.wear.compose.material3.ScreenScaffold
 import app.fieldtick.wear.ui.ActionsScreen
 import app.fieldtick.wear.ui.AmbientUi
+import app.fieldtick.wear.ui.CapFontScale
 import app.fieldtick.wear.ui.FieldTickTheme
 import app.fieldtick.wear.ui.LiveScreen
 import app.fieldtick.wear.ui.LocalAmbient
+import app.fieldtick.wear.ui.NotificationRationale
 import app.fieldtick.wear.ui.StatusScreen
 import app.fieldtick.wear.ui.WatchTimeText
 import kotlinx.coroutines.launch
@@ -65,16 +67,27 @@ class WatchActivity : ComponentActivity() {
         lifecycle.addObserver(ambientObserver)
         WatchNotifications.ensureChannels(this)
         AlarmCenter.load(this)
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-        }
         val prefs = WatchPrefs.get(this)
+        // The watch relays the phone's alarms as notifications, so it asks for the permission at launch; a one-screen
+        // rationale comes first (the system dialog alone would not say why).
+        var rationale by mutableStateOf(needsNotificationRationale(prefs))
         setContent {
             FieldTickTheme {
                 CompositionLocalProvider(LocalAmbient provides ambientUi) {
-                    WatchApp(prefs)
+                    if (rationale) {
+                        NotificationRationale(
+                            onContinue = {
+                                rationale = false
+                                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+                            },
+                            onNotNow = {
+                                prefs.notificationRationaleSnoozedUntilMs = System.currentTimeMillis() + RATIONALE_SNOOZE_MS
+                                rationale = false
+                            },
+                        )
+                    } else {
+                        WatchApp(prefs)
+                    }
                 }
             }
         }
@@ -90,6 +103,11 @@ class WatchActivity : ComponentActivity() {
         }
     }
 
+    private fun needsNotificationRationale(prefs: WatchPrefs): Boolean =
+        Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            System.currentTimeMillis() >= prefs.notificationRationaleSnoozedUntilMs
+
     override fun onResume() {
         super.onResume()
         // Foreground start is always allowed; covers the case where a background start was refused.
@@ -101,6 +119,9 @@ class WatchActivity : ComponentActivity() {
     }
 }
 
+/** "Not now" on the notification rationale: ask again after this long (the Status page offers it any time). */
+private const val RATIONALE_SNOOZE_MS = 3L * 24 * 60 * 60 * 1000
+
 @Composable
 fun WatchApp(prefs: WatchPrefs) {
     val amb = LocalAmbient.current
@@ -109,13 +130,13 @@ fun WatchApp(prefs: WatchPrefs) {
     AppScaffold(timeText = { WatchTimeText() }) {
         if (amb.ambient) {
             // Always-on: only the low-power LIVE view.
-            ScreenScaffold { _ -> LiveScreen(prefs) }
+            ScreenScaffold { _ -> CapFontScale { LiveScreen(prefs) } }
         } else {
             HorizontalPagerScaffold(pagerState = pagerState) {
                 HorizontalPager(state = pagerState) { page ->
                     AnimatedPage(pageIndex = page, pagerState = pagerState) {
                         when (page) {
-                            0 -> ScreenScaffold { _ -> LiveScreen(prefs) }
+                            0 -> ScreenScaffold { _ -> CapFontScale { LiveScreen(prefs) } }
                             1 -> ActionsScreen(prefs)
                             else -> StatusScreen()
                         }

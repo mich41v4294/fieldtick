@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings › Printers (Brother label printers) -->
+    <string name="pr_title">Printers</string>
+    <string name="pr_intro">Print sample labels straight on a Brother printer over Wi-Fi or Bluetooth. The labels go only from this phone to your printer.</string>
+    <string name="pr_beta">Implemented from Brother’s published command reference and tested with simulated printers only. If a label prints wrongly on your model, please report it.</string>
+    <string name="pr_empty">No printer yet.</string>
+    <string name="pr_add_wifi">Find on Wi-Fi</string>
+    <string name="pr_add_manual">Enter address</string>
+    <string name="pr_add_bt">Bluetooth printer</string>
+    <string name="pr_default_chip">Default</string>
+    <string name="pr_make_default">Make default</string>
+    <string name="pr_test_print">Test print</string>
+    <string name="pr_check_again">Check again</string>
+    <string name="pr_remove">Remove</string>
+    <string name="pr_remove_title">Remove %1$s?</string>
+    <string name="pr_remove_body">The printer is only forgotten here. Nothing changes on the printer.</string>
+    <string name="pr_cancel">Cancel</string>
+    <string name="pr_stock">Usual label stock</string>
+    <string name="pr_stock_auto">Whatever is loaded</string>
+    <string name="pr_rotate">Turn labels upside down</string>
+    <string name="pr_rotate_summary">Switch on if the text comes out upside down.</string>
+    <string name="pr_details_title">Details on labels</string>
+    <string name="pr_details_summary">Which details a label shows. You can also change them each time you print.</string>
+    <string name="pr_wifi_title">Printers on Wi-Fi</string>
+    <string name="pr_wifi_searching">Looking for Brother printers on this network…</string>
+    <string name="pr_wifi_none">No Brother printer found yet. Check that it is on and connected to this Wi-Fi network. You can also enter its address.</string>
+    <string name="pr_wifi_picker_hint">Android will ask which devices FieldTick may see. Choose your printer.</string>
+    <string name="pr_model">Printer model</string>
+    <string name="pr_name">Name (optional)</string>
+    <string name="pr_address">Address</string>
+    <string name="pr_address_hint">For example 192.168.1.50 or printer.local</string>
+    <string name="pr_address_invalid">Enter an IP address or host name, optionally with a port.</string>
+    <string name="pr_add">Add</string>
+    <string name="pr_bt_title">Paired Bluetooth devices</string>
+    <string name="pr_bt_none">No paired devices found. Pair the printer in Android’s Bluetooth settings first, then come back.</string>
+    <string name="pr_bt_open_settings">Open Bluetooth settings</string>
+    <string name="pr_bt_permission">Allow Bluetooth access (Nearby devices) to list your paired printers.</string>
+    <string name="pr_bt_other_header">Other paired devices</string>
+    <string name="pr_grant">Allow</string>
+    <string name="pr_addr_wifi">Wi-Fi · %1$s</string>
+    <string name="pr_addr_bt">Bluetooth · %1$s</string>
+    <string name="pr_supported_title">Supported models</string>
+    <string name="pr_supported_body">QL-810W, QL-820NWB, QL-1110NWB, QL-1115NWB (labels on DK rolls), PT-E550W, PT-P750W, PT-P900W, PT-P950NW, PT-P910BT and PT-P710BT (TZe tapes). USB-only models and the Bluetooth-LE-only PT-P300BT are not supported.</string>
+    <string name="pr_back_cd">Back</string>
+    <string name="pr_status_cd">Printer status</string>
+</resources>

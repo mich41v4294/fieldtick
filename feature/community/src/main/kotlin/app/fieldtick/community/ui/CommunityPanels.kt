@@ -21,10 +21,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -49,6 +51,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.fieldtick.community.R
 import app.fieldtick.community.data.DatePreset
@@ -87,20 +92,23 @@ fun CommunityFilterContent(layer: LayerState, actions: CommunityActions, showTit
             }
             val lo = CommunityFilters.sliderToDose(range.start)
             val hi = CommunityFilters.sliderToDose(range.endInclusive)
+            val doseSummary = when {
+                    range.start <= 0f && range.endInclusive >= 1f -> stringResource(R.string.cm_filter_dose_any)
+                    range.endInclusive >= 1f -> "≥\u00A0${CommunityFormat.dose(lo)}\u00A0μSv/h"
+                    range.start <= 0f -> "≤\u00A0${CommunityFormat.dose(hi)}\u00A0μSv/h"
+                    else -> "${CommunityFormat.dose(lo)} – ${CommunityFormat.dose(hi)}\u00A0μSv/h"
+                }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.cm_filter_dose), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 Text(
-                    when {
-                        range.start <= 0f && range.endInclusive >= 1f -> stringResource(R.string.cm_filter_dose_any)
-                        range.endInclusive >= 1f -> "≥\u00A0${CommunityFormat.dose(lo)}\u00A0µSv/h"
-                        range.start <= 0f -> "≤\u00A0${CommunityFormat.dose(hi)}\u00A0µSv/h"
-                        else -> "${CommunityFormat.dose(lo)} – ${CommunityFormat.dose(hi)}\u00A0µSv/h"
-                    },
+                    doseSummary,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
+            val doseTitle = stringResource(R.string.cm_filter_dose)
             RangeSlider(
+                modifier = Modifier.semantics { contentDescription = doseTitle; stateDescription = doseSummary },
                 value = range,
                 onValueChange = { range = it },
                 onValueChangeFinished = {
@@ -115,18 +123,18 @@ fun CommunityFilterContent(layer: LayerState, actions: CommunityActions, showTit
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (v in listOf(0.3, 1.0, 5.0)) {
-                    // Locale decimal separator: "≥ 0,3 µSv/h" in cs/sk.
+                    // Locale decimal separator: "≥ 0,3 μSv/h" in cs/sk.
                     val label = "≥\u00A0" + java.text.NumberFormat.getNumberInstance(LocalConfiguration.current.locales[0]).format(v)
                     FilterChip(
                         selected = f.minMicroSvH == v && f.maxMicroSvH >= CommunityFilter.DOSE_SLIDER_MAX,
                         onClick = { actions.onFilter(id, f.copy(minMicroSvH = v, maxMicroSvH = CommunityFilter.DOSE_SLIDER_MAX)) },
-                        label = { Text("$label\u00A0µSv/h") },
+                        label = { Text("$label\u00A0μSv/h") },
                     )
                 }
             }
 
             // Only the kinds this source has (a source with points only gets no "Show" section).
-            val kinds = listOf(Capability.ROUTES, Capability.STATIONS, Capability.SPECTRA).filter { info.has(it) }
+            val kinds = listOf(Capability.ROUTES, Capability.STATIONS, Capability.SPECTRA, Capability.AREAS).filter { info.has(it) }
             if (kinds.isNotEmpty()) {
                 Text(stringResource(R.string.cm_filter_types), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -134,6 +142,7 @@ fun CommunityFilterContent(layer: LayerState, actions: CommunityActions, showTit
                     if (info.has(Capability.ROUTES)) FilterChip(f.showRoutes, { actions.onFilter(id, f.copy(showRoutes = !f.showRoutes)) }, { Text(stringResource(R.string.cm_type_routes)) })
                     if (info.has(Capability.STATIONS)) FilterChip(f.showStations, { actions.onFilter(id, f.copy(showStations = !f.showStations)) }, { Text(stringResource(R.string.cm_type_stations)) })
                     if (info.has(Capability.SPECTRA)) FilterChip(f.showSpectra, { actions.onFilter(id, f.copy(showSpectra = !f.showSpectra)) }, { Text(stringResource(R.string.cm_type_spectra)) })
+                    if (info.has(Capability.AREAS)) FilterChip(f.showAreas, { actions.onFilter(id, f.copy(showAreas = !f.showAreas)) }, { Text(stringResource(R.string.cm_type_areas)) })
                 }
             }
             info.texts.filterNote?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -193,8 +202,11 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 // ---- near me -----------------------------------------------------------------------------------
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun NearMeContent(state: CommunityUiState, colors: CommunityColors, actions: CommunityActions) {
+    PullToRefreshBox(isRefreshing = state.enabledLayers.any { it.status.loading }, onRefresh = actions.onRefresh) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
+        if (state.enabledLayers.any { it.refreshedJustNow }) Hint(stringResource(R.string.cm_updated_just_now))
         when (val n = state.nearMe) {
             NearMeState.Hidden, NearMeState.Locating -> {
                 PanelTitle(stringResource(R.string.cm_near_me))
@@ -222,7 +234,7 @@ internal fun NearMeContent(state: CommunityUiState, colors: CommunityColors, act
                                     Spacer(Modifier.width(6.dp))
                                 }
                                 val (num, unit) = item.reading?.let { CommunityFormat.reading(it) } ?: ("–" to "")
-                                Text("$num $unit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text(if (item.kind == RecordKind.AREA) kindLabel(item.kind) else "$num $unit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 if (item.hasPhoto) {
                                     Spacer(Modifier.width(6.dp))
                                     Icon(Icons.Rounded.PhotoCamera, stringResource(R.string.cm_has_photo), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -239,7 +251,8 @@ internal fun NearMeContent(state: CommunityUiState, colors: CommunityColors, act
                         Column(horizontalAlignment = Alignment.End) {
                             BearingArrow(item.bearingDeg, MaterialTheme.colorScheme.primary, Modifier.size(22.dp))
                             Text(
-                                "${CommunityFormat.distance(item.distanceM)} ${CommunityFormat.cardinal(item.bearingDeg)}",
+                                if (item.kind == RecordKind.AREA && item.distanceM <= 0.0) stringResource(R.string.cm_area_inside)
+                                else "${CommunityFormat.distance(item.distanceM)} ${CommunityFormat.cardinal(item.bearingDeg)}",
                                 style = MaterialTheme.typography.labelMedium,
                             )
                         }
@@ -247,6 +260,7 @@ internal fun NearMeContent(state: CommunityUiState, colors: CommunityColors, act
                 }
             }
         }
+    }
     }
 }
 
@@ -282,10 +296,13 @@ internal fun BearingArrow(bearingDeg: Double, color: Color, modifier: Modifier =
 // ---- routes in view -------------------------------------------------------------------------------
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun RoutesContent(state: CommunityUiState, colors: CommunityColors, nowMs: Long, actions: CommunityActions) {
     val layers = state.enabledLayers.filter { it.info.has(Capability.ROUTES) }
     val multi = state.enabledLayers.size > 1
+    PullToRefreshBox(isRefreshing = state.enabledLayers.any { it.status.loading }, onRefresh = actions.onRefresh) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
+        if (state.enabledLayers.any { it.refreshedJustNow }) Hint(stringResource(R.string.cm_updated_just_now))
         PanelTitle(stringResource(R.string.cm_routes_title))
         for (l in layers) {
             val r = l.routes
@@ -323,13 +340,14 @@ internal fun RoutesContent(state: CommunityUiState, colors: CommunityColors, now
                     route.maxMicroSvH?.let {
                         Column(horizontalAlignment = Alignment.End) {
                             Text(stringResource(R.string.cm_stat_max), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("${CommunityFormat.dose(it)} µSv/h", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                            Text("${CommunityFormat.dose(it)} μSv/h", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
             }
             if (r.items.size >= 30) Hint(stringResource(R.string.cm_routes_limit))
         }
+    }
     }
 }
 

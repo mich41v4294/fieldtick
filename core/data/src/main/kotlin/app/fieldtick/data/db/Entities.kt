@@ -6,6 +6,8 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.CalibrationProvenance
+import app.fieldtick.model.CalibrationSourceKind
 import java.util.UUID
 
 /*
@@ -22,7 +24,7 @@ import java.util.UUID
 /** One recording (a prospecting walk). Stats are maintained live by [app.fieldtick.data.SessionRecorder]. */
 @Entity(
     tableName = "sessions",
-    indices = [Index("startWallMs"), Index(value = ["uuid"], unique = true)],
+    indices = [Index("startWallMs"), Index(value = ["uuid"], unique = true), Index("groupOutingId")],
 )
 data class Session(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -60,6 +62,15 @@ data class Session(
     val deviceKey: String = "",
     /** Detector firmware build identifier (alongside the application version in [firmware]); null when unknown. Schema v4. */
     val firmwareBuild: String? = null,
+    /**
+     * UUID of the shared trip file (`*.fieldtick`) this session was merged from; null for sessions recorded or
+     * imported on this device. Schema v8. The row is the user's own copy and stays editable.
+     */
+    val originTripUuid: String? = null,
+    /** Display label of the origin ("Trip title · Author") for the "From …" badge; null when [originTripUuid] is. Schema v8. */
+    val originLabel: String? = null,
+    /** Group outing (`group_outings.outingId`) this session shares with friends; null if none. Cleared on restore. Schema v13. */
+    val groupOutingId: String? = null,
 ) {
     val isActive: Boolean get() = endWallMs == null
 }
@@ -83,6 +94,8 @@ data class SamplePoint(
     val lon: Double? = null,
     val accuracyM: Float? = null,
     val altitudeM: Double? = null,
+    /** Phone barometer reading at this sample (hPa) when the device has one; null otherwise and for older sessions. Schema v10. */
+    val pressureHpa: Double? = null,
 )
 
 /** Something that happened during a session (alarm, connect/disconnect, note, find…). See [EventKinds]. */
@@ -115,6 +128,12 @@ object EventKinds {
     const val RESUMED = "resumed"
     /** Session was imported from an external file (payload JSON includes `sha256` for dedupe). */
     const val IMPORTED = "imported"
+    /** The session is a car survey (payload JSON: the car-mode parameters); its coverage uses the road corridor. */
+    const val DRIVE = "drive"
+    /** A road hotspot found during a drive (payload JSON: position, speed, dose, ratio). */
+    const val DRIVE_HOTSPOT = "drive_hotspot"
+    /** A "to revisit" pin dropped during a drive (payload JSON). Not a find: never published. */
+    const val REVISIT = "revisit"
 }
 
 /**
@@ -148,9 +167,63 @@ data class Find(
     val ratio: Double? = null,
     val rockMeasurementId: Long? = null,
     val spectrumId: Long? = null,
+    /**
+     * `true` = this find may NOT be published (a Private or a Group find, see [visibility]); `false` = Public. Every
+     * public destination (Žhavá místa, cards, published GPX/KML, MQTT/Safecast) keeps testing only this flag.
+     */
     val isPrivate: Boolean = true,
+    /** Schema v15: a not-public find that is also shared with my group (the Group level). Ignored while [isPrivate] is false. */
+    @ColumnInfo(defaultValue = "0") val shareWithGroup: Boolean = false,
     /** When the find was last shared (card/export), epoch ms. */
     val sharedAt: Long? = null,
+    /** Shared trip this find was merged from (see [Session.originTripUuid]); null for the user's own finds. Schema v8. */
+    val originTripUuid: String? = null,
+    /** Display label of the origin for the "From …" badge. Schema v8. */
+    val originLabel: String? = null,
+)
+
+/** Who may see a find. Persisted as [Find.isPrivate] + [Find.shareWithGroup] so every older reader of `isPrivate` stays correct. */
+enum class FindVisibility {
+    /** Only me: never sent to the group, never published. */
+    PRIVATE,
+    /** Me and my group (while in an outing); never published. */
+    GROUP,
+    /** Shared with the group and may be published (cards, Žhavá místa, public exports). */
+    PUBLIC,
+}
+
+val Find.visibility: FindVisibility
+    get() = when {
+        !isPrivate -> FindVisibility.PUBLIC
+        shareWithGroup -> FindVisibility.GROUP
+        else -> FindVisibility.PRIVATE
+    }
+
+/** [this] with [visibility] applied to both stored flags. */
+fun Find.withVisibility(visibility: FindVisibility): Find = copy(
+    isPrivate = visibility != FindVisibility.PUBLIC,
+    shareWithGroup = visibility == FindVisibility.GROUP,
+)
+
+/**
+ * A spoken note attached to a [Find] (schema v9). [fileName] is a plain file name in
+ * [app.fieldtick.data.storage.FileStore.voiceNotesDir] (AAC in an `.m4a` container); the file never leaves the device
+ * unless the user shares a trip with voice notes or makes a backup. Deleting the find deletes its notes.
+ */
+@Entity(
+    tableName = "voice_notes",
+    foreignKeys = [ForeignKey(Find::class, ["id"], ["findId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("findId"), Index(value = ["uuid"], unique = true)],
+)
+data class VoiceNote(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val uuid: String = newUuid(),
+    val findId: Long,
+    val fileName: String,
+    val durationMs: Long,
+    val createdAtWallMs: Long,
+    /** Optional title given by the user; blank shows the recording time. */
+    val label: String = "",
 )
 
 /** A stationary "rock measurement": background-subtracted net rate with statistics and a score. */
@@ -248,7 +321,9 @@ data class RockMeasurement(
 
 /**
  * A stored gamma spectrum. [counts] is persisted as a compressed BLOB (see [SpectrumCodec]).
- * Energy calibration: E(keV) = a0 + a1·ch + a2·ch².
+ * Energy calibration: `E(keV) = a0 + a1·x + a2·x² + a3·x³` in the N42 lower-edge convention (channel `i` spans
+ * `[i, i+1)`, its centre is at `i + ½`), exactly as the detector reported it or as the in-app calibration replaced it;
+ * the `cal*` columns (schema v18) say which (see [calibrationProvenance]). Rows from before v18 read as unknown.
  */
 @Entity(
     tableName = "spectra",
@@ -289,9 +364,27 @@ class SpectrumSnapshot(
      */
     @ColumnInfo(defaultValue = "")
     val deviceKey: String = "",
+    // ---- Energy calibration provenance (schema v18) -------------------------------------------------------------
+    /** Cubic term (KC761); 0 for quadratic calibrations and every row before v18. */
+    @ColumnInfo(defaultValue = "0")
+    val a3: Double = 0.0,
+    /** [CalibrationSourceKind.code] of the calibration in a0..a3; null = not recorded (rows before v18, imports). */
+    val calSource: String? = null,
+    /** In-app calibration record id, version and creation time (null for the detector's own). */
+    val calId: String? = null,
+    val calVersion: Int? = null,
+    val calCreatedWallMs: Long? = null,
+    /** The detector's own coefficients reported with this spectrum ([CalibrationProvenance.encodeCoefficients]). */
+    val calDeviceCoefficients: String? = null,
+    /** The detector's own coefficients had changed since the in-app calibration was made. */
+    @ColumnInfo(defaultValue = "0")
+    val calStale: Boolean = false,
 ) {
-    /** Energy (keV) at a (fractional) channel. */
-    fun energyKeV(channel: Double): Double = a0 + a1 * channel + a2 * channel * channel
+    /** Energy (keV) at a (fractional) channel position: the lower edge of channel `i` at `i`, its centre at `i + ½`. */
+    fun energyKeV(channel: Double): Double = a0 + channel * (a1 + channel * (a2 + channel * a3))
+
+    /** Coefficients a0..a2, plus a3 when it is non-zero (stored lower-edge convention). */
+    fun calibrationCoefficients(): List<Double> = if (a3 != 0.0) listOf(a0, a1, a2, a3) else listOf(a0, a1, a2)
 
     fun copy(
         id: Long = this.id, uuid: String = this.uuid, sessionId: Long? = this.sessionId, findId: Long? = this.findId,
@@ -300,9 +393,12 @@ class SpectrumSnapshot(
         counts: LongArray = this.counts, deviceSerial: String = this.deviceSerial, deviceModel: String = this.deviceModel,
         name: String = this.name, note: String = this.note, isBackground: Boolean = this.isBackground,
         deviceDriver: String = this.deviceDriver, deviceKey: String = this.deviceKey,
+        a3: Double = this.a3, calibration: CalibrationProvenance? = this.calibrationProvenance,
     ) = SpectrumSnapshot(
         id, uuid, sessionId, findId, startWallMs, endWallMs, realTimeS, liveTimeS, a0, a1, a2, counts,
         counts.size, counts.sum(), deviceSerial, deviceModel, name, note, isBackground, deviceDriver, deviceKey,
+        a3, calibration?.source?.code, calibration?.inAppId, calibration?.inAppVersion, calibration?.inAppCreatedWallMs,
+        calibration?.deviceCoefficients?.let(CalibrationProvenance::encodeCoefficients), calibration?.stale == true,
     )
 
     override fun equals(other: Any?): Boolean = other is SpectrumSnapshot &&
@@ -311,13 +407,26 @@ class SpectrumSnapshot(
         liveTimeS == other.liveTimeS && a0 == other.a0 && a1 == other.a1 && a2 == other.a2 &&
         counts.contentEquals(other.counts) && deviceSerial == other.deviceSerial && deviceModel == other.deviceModel &&
         name == other.name && note == other.note && isBackground == other.isBackground &&
-        deviceDriver == other.deviceDriver && deviceKey == other.deviceKey
+        deviceDriver == other.deviceDriver && deviceKey == other.deviceKey && a3 == other.a3 &&
+        calSource == other.calSource && calId == other.calId && calVersion == other.calVersion &&
+        calCreatedWallMs == other.calCreatedWallMs && calDeviceCoefficients == other.calDeviceCoefficients &&
+        calStale == other.calStale
 
     override fun hashCode(): Int = 31 * uuid.hashCode() + counts.contentHashCode()
 
     override fun toString(): String =
         "SpectrumSnapshot(id=$id, uuid=$uuid, name=$name, channels=$channels, totalCounts=$totalCounts, realTimeS=$realTimeS)"
 }
+
+/** Where this spectrum's calibration came from; null when it was not recorded (rows before schema v18, imports). */
+val SpectrumSnapshot.calibrationProvenance: CalibrationProvenance?
+    get() {
+        val kind = CalibrationSourceKind.fromCode(calSource) ?: return null
+        return CalibrationProvenance(
+            kind, calId, calVersion, calCreatedWallMs, CalibrationProvenance.decodeCoefficients(calDeviceCoefficients),
+            stale = calStale && kind == CalibrationSourceKind.IN_APP,
+        )
+    }
 
 internal fun newUuid(): String = UUID.randomUUID().toString()
 

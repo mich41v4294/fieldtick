@@ -1,5 +1,7 @@
 package app.fieldtick.ui.records
 
+import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.data.db.visibility
 import android.graphics.Bitmap
 import app.fieldtick.R
 import app.fieldtick.data.db.RockMeasurement
@@ -9,6 +11,8 @@ import app.fieldtick.model.AlarmLevel
 import app.fieldtick.sessions.card.FindCardFormat
 import app.fieldtick.sessions.card.FindCardRequest
 import app.fieldtick.sessions.card.FindCardStyle
+import app.fieldtick.sessions.model.BulkShareChoice
+import app.fieldtick.sessions.model.BulkSharePrompt
 import app.fieldtick.sessions.model.ExportTarget
 import app.fieldtick.sessions.model.FindExportFormat
 import app.fieldtick.sessions.model.FindOrder
@@ -164,6 +168,61 @@ class FindViewModelsTest : RecordsTestBase() {
         assertThat(share.file.name).endsWith(".png")
         assertThat(share.file.length()).isGreaterThan(0L)
         assertThat(store.finds.value[fid]!!.sharedAt).isNotNull()
+    }
+
+    @Test fun visibilityLevelsAreAppliedToOneFindAndToASelection() = test {
+        val a = store.addFind(find(null)); val b = store.addFind(find(null))
+        val vm = track(detail(a)).also { track(it, it.state) }
+        vm.onSetVisibility(FindVisibility.GROUP)
+        advanceUntilIdle()
+        assertThat(vm.state.value.find!!.visibility).isEqualTo(FindVisibility.GROUP)
+        assertThat(vm.state.value.find!!.isPrivate).isTrue()
+        vm.onSetVisibility(FindVisibility.PUBLIC)
+        advanceUntilIdle()
+        assertThat(vm.state.value.find!!.isPrivate).isFalse()
+        store.setFindVisibility(listOf(a, b), FindVisibility.PRIVATE)
+        assertThat(store.finds.value[b]!!.isPrivate).isTrue()
+        assertThat(store.finds.value[a]!!.shareWithGroup).isFalse()
+    }
+
+    @Test fun aBulkShareOfOlderFindsDuringAnOutingAsksFirst() = test {
+        val old1 = store.addFind(find(null, "old 1")); val old2 = store.addFind(find(null, "old 2")); val new = store.addFind(find(null, "new"))
+        store.olderThanOuting = setOf(old1, old2)
+        val vm = track(FindsViewModel(store, files, MemoryRecordsPrefs(), app, dispatchers)).also { track(it, it.state) }
+        advanceUntilIdle()
+        // Cancel: nothing changes
+        vm.onSetVisibility(listOf(old1, old2, new), FindVisibility.GROUP)
+        advanceUntilIdle()
+        assertThat(vm.state.value.bulkShare).isEqualTo(BulkSharePrompt(olderCount = 2, total = 3))
+        assertThat(store.finds.value[new]!!.visibility).isEqualTo(FindVisibility.PRIVATE)
+        vm.onBulkShareChoice(BulkShareChoice.CANCEL)
+        advanceUntilIdle()
+        assertThat(vm.state.value.bulkShare).isNull()
+        assertThat(store.explicitShares).isEmpty()
+        assertThat(store.finds.value.values.map { it.visibility }.toSet()).containsExactly(FindVisibility.PRIVATE)
+        // Only new: every level changes, only the find of the outing is shared as a choice
+        vm.onSetVisibility(listOf(old1, old2, new), FindVisibility.GROUP)
+        advanceUntilIdle()
+        vm.onBulkShareChoice(BulkShareChoice.ONLY_NEW)
+        advanceUntilIdle()
+        assertThat(store.explicitShares.single()).containsExactly(new)
+        assertThat(listOf(old1, old2, new).map { store.finds.value[it]!!.visibility }.toSet()).containsExactly(FindVisibility.GROUP)
+        // Share: all of them
+        store.explicitShares.clear()
+        vm.onSetVisibility(listOf(old1, old2, new), FindVisibility.PUBLIC)
+        advanceUntilIdle()
+        vm.onBulkShareChoice(BulkShareChoice.SHARE_ALL)
+        advanceUntilIdle()
+        assertThat(store.explicitShares.single()).containsExactly(old1, old2, new)
+        // no prompt: a single find, Private, or nothing from before the outing
+        store.explicitShares.clear()
+        vm.onSetVisibility(listOf(old1), FindVisibility.GROUP)
+        vm.onSetVisibility(listOf(old1, old2), FindVisibility.PRIVATE)
+        store.olderThanOuting = emptySet()
+        vm.onSetVisibility(listOf(old1, new), FindVisibility.GROUP)
+        advanceUntilIdle()
+        assertThat(vm.state.value.bulkShare).isNull()
+        assertThat(store.explicitShares).hasSize(3)
     }
 
     @Test fun editsPrivacyBlurAndDelete() = test {

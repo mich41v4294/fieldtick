@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
 import app.fieldtick.data.storage.FileStore
+import app.fieldtick.export.BgeigieLogReader
 import app.fieldtick.export.XmlSecurity
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -16,9 +17,11 @@ import java.nio.charset.Charset
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.UUID
+import java.util.zip.ZipException
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
-import javax.xml.stream.XMLInputFactory
-import javax.xml.stream.XMLStreamConstants
+import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserFactory
 
 /** Per-type byte caps enforced during stream ingestion and handler parsing. */
 object ImportSizeCaps {
@@ -28,9 +31,17 @@ object ImportSizeCaps {
     const val JSON_TRACK_BYTES: Long = 16L * 1024 * 1024
     const val TSV_TRACK_BYTES: Long = 32L * 1024 * 1024
     const val XML_SPECTRUM_BYTES: Long = 16L * 1024 * 1024
-    /** Large OSMAND exports can contain tens of thousands of waypoints. */
-    const val GPX_BYTES: Long = 64L * 1024 * 1024
+    /**
+     * Large OSMAND exports can contain millions of waypoints/track points. Cap: 200 MiB
+     * (200 * 1024 * 1024 = 209,715,200 bytes), the project's binary byte-unit convention.
+     * Kept in sync with [app.fieldtick.export.GpxReader.DEFAULT_MAX_BYTES].
+     */
+    const val GPX_BYTES: Long = 200L * 1024 * 1024
     const val IMAGE_BYTES: Long = 32L * 1024 * 1024
+    /** A shared trip file (`*.fieldtick`). Kept in sync with [app.fieldtick.export.TripFormat.MAX_FILE_BYTES]. */
+    const val TRIP_BYTES: Long = 256L * 1024 * 1024
+    /** Total decompressed bytes of one trip file. Kept in sync with [app.fieldtick.export.TripFormat.MAX_UNCOMPRESSED_BYTES]. */
+    const val TRIP_UNCOMPRESSED_BYTES: Long = 1L * 1024 * 1024 * 1024
     const val UNKNOWN_BYTES: Long = 16L * 1024 * 1024
     const val MAX_ZIP_ENTRIES: Int = 10_000
     const val SNIFF_HEAD_BYTES: Int = 16 * 1024
@@ -46,6 +57,7 @@ object ImportSizeCaps {
         ImportKind.GPX -> GPX_BYTES
         ImportKind.SPECTRUM -> XML_SPECTRUM_BYTES
         ImportKind.IMAGE -> IMAGE_BYTES
+        ImportKind.TRIP -> TRIP_BYTES
         ImportKind.UNKNOWN -> UNKNOWN_BYTES
     }
 }
@@ -65,6 +77,8 @@ data class FileSniff(
     val jsonSchema: String? = null,
     val jsonHasMarkers: Boolean = false,
     val looksLikeTsvTrack: Boolean = false,
+    /** Safecast bGeigie log: `#` banner lines, then a `$BNRDD`/`$BMRDD`/`$BGRDD`/`$BNXRDD` record. */
+    val looksLikeBgeigieLog: Boolean = false,
 )
 
 /** Safe content sniffer and zip validator. */
@@ -74,13 +88,13 @@ object ContentSniffer {
      * Inspects [file] by magic bytes and bounded header reads. Rejects unsafe zip entry paths and
      * flags XML DOCTYPE/ENTITY declarations before any DOM parser is invoked.
      */
-    fun inspect(file: File): FileSniff {
+    fun inspect(file: File, strings: ImportStrings? = null): FileSniff {
         val head = readHead(file, ImportSizeCaps.SNIFF_HEAD_BYTES)
         if (head.isEmpty()) return FileSniff()
 
         // 1. ZIP magic (PK\x03\x04 or empty archive PK\x05\x06 or spanned PK\x07\x08)
         if (isZipMagic(head)) {
-            return inspectZip(file)
+            return inspectZip(file, strings)
         }
 
         // 2. Image magic bytes
@@ -134,80 +148,157 @@ object ContentSniffer {
             return FileSniff(looksLikeJsonObject = true, jsonSchema = schema, jsonHasMarkers = hasMarkers)
         }
 
+        // Safecast bGeigie log: skip blank/# banner lines, the first data line must be a record.
+        val firstData = trimmed.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.startsWith("#") }
+        if (firstData != null && BgeigieLogReader.isRecordLine(firstData)) {
+            return FileSniff(looksLikeBgeigieLog = true)
+        }
+
         return FileSniff()
     }
 
-    private fun inspectZip(file: File): FileSniff {
+    /**
+     * Identifies a zip without inflating anything but `manifest.json` (capped at 64 KiB of bytes
+     * actually read). Entry names come from the central directory; declared sizes are never trusted
+     * and never summed. A damaged central directory falls back to a bounded streaming scan that
+     * counts the bytes it really inflates and aborts past the binary-unit caps.
+     */
+    private fun inspectZip(file: File, strings: ImportStrings?): FileSniff {
+        val found = try {
+            ZipFile(file).use { zf ->
+                var entries = 0
+                var manifestJson: String? = null
+                var hasManifest = false
+                var hasDb = false
+                val it = zf.entries()
+                while (it.hasMoreElements()) {
+                    val entry = it.nextElement()
+                    entries++
+                    checkEntryCount(entries, strings)
+                    validateZipEntryName(entry.name, strings)
+                    if (entry.isDirectory) continue
+                    if (entry.name == "manifest.json") {
+                        hasManifest = true
+                        manifestJson = zf.getInputStream(entry).use { readEntryCapped(it, MANIFEST_SNIFF_BYTES, strings) }
+                            .toString(Charsets.UTF_8)
+                    } else if (entry.name == "database/fieldtick.db") {
+                        hasDb = true
+                    }
+                }
+                ZipFacts(hasManifest, hasDb, manifestJson)
+            }
+        } catch (e: ZipException) {
+            try {
+                inspectZipStreaming(file, strings, ImportSizeCaps.BACKUP_UNCOMPRESSED_BYTES)
+            } catch (e2: IllegalArgumentException) {
+                throw damagedZip(strings, e2)
+            } catch (e2: java.io.EOFException) {
+                throw damagedZip(strings, e2)
+            } catch (e2: ZipException) {
+                throw damagedZip(strings, e2)
+            }
+        } catch (e: IllegalArgumentException) {
+            // Entry names that are not valid UTF-8 ("MALFORMED"), reported by the JDK as IllegalArgumentException.
+            throw damagedZip(strings, e)
+        } catch (e: java.io.EOFException) {
+            throw damagedZip(strings, e)
+        }
+        return FileSniff(
+            isZip = true,
+            zipHasManifest = found.hasManifest,
+            zipHasDatabase = found.hasDb,
+            zipManifestJson = found.manifestJson,
+        )
+    }
+
+    private fun damagedZip(strings: ImportStrings?, cause: Throwable) =
+        ImportException(ImportErrorCode.CORRUPT_FILE, strings.textOr(R.string.imp_msg_import_failed, "Import failed"), cause)
+
+    internal class ZipFacts(val hasManifest: Boolean, val hasDb: Boolean, val manifestJson: String?)
+
+    private fun checkEntryCount(entries: Int, strings: ImportStrings?) {
+        if (entries > ImportSizeCaps.MAX_ZIP_ENTRIES) {
+            throw ImportException(ImportErrorCode.ZIP_BOMB, strings.textOr(R.string.imp_msg_zip_too_many, "Archive contains too many entries (>$entries)", entries))
+        }
+    }
+
+    /** Fallback for archives whose central directory cannot be read; counts real inflated bytes. */
+    internal fun inspectZipStreaming(file: File, strings: ImportStrings?, inflateCapBytes: Long): ZipFacts {
         var hasManifest = false
         var hasDb = false
         var manifestJson: String? = null
         var entries = 0
-        var totalUncompressed = 0L
-
+        var totalInflated = 0L
+        val buf = ByteArray(8192)
         ZipInputStream(BufferedInputStream(FileInputStream(file))).use { zis ->
             while (true) {
                 val entry = zis.nextEntry ?: break
                 entries++
-                if (entries > ImportSizeCaps.MAX_ZIP_ENTRIES) {
-                    throw ImportException(ImportErrorCode.ZIP_BOMB, "Archive contains too many entries (>$entries)")
-                }
-                val name = entry.name
-                validateZipEntryName(name)
-                if (!entry.isDirectory) {
-                    if (name == "manifest.json") {
-                        hasManifest = true
-                        manifestJson = readEntryCapped(zis, 64 * 1024).toString(Charsets.UTF_8)
-                    } else if (name == "database/fieldtick.db") {
-                        hasDb = true
+                checkEntryCount(entries, strings)
+                validateZipEntryName(entry.name, strings)
+                if (entry.isDirectory) continue
+                val isManifest = entry.name == "manifest.json"
+                if (isManifest) hasManifest = true else if (entry.name == "database/fieldtick.db") hasDb = true
+                val manifestOut = if (isManifest) ByteArrayOutputStream() else null
+                var entryBytes = 0L
+                while (true) {
+                    val n = zis.read(buf)
+                    if (n < 0) break
+                    entryBytes += n
+                    totalInflated += n
+                    if (totalInflated > inflateCapBytes) {
+                        throw ImportException(ImportErrorCode.ZIP_BOMB, strings.textOr(R.string.imp_msg_zip_uncompressed, "Archive uncompressed size exceeds limit"))
                     }
-                    // Guard against zip bombs without extracting to disk
-                    val size = entry.size
-                    if (size > 0) {
-                        totalUncompressed += size
-                        if (totalUncompressed > ImportSizeCaps.BACKUP_UNCOMPRESSED_BYTES) {
-                            throw ImportException(ImportErrorCode.ZIP_BOMB, "Archive uncompressed size exceeds limit")
+                    if (manifestOut != null) {
+                        if (entryBytes > MANIFEST_SNIFF_BYTES) {
+                            throw ImportException(ImportErrorCode.ZIP_BOMB, strings.textOr(R.string.imp_msg_zip_meta_too_large, "Archive metadata entry exceeds $MANIFEST_SNIFF_BYTES bytes", MANIFEST_SNIFF_BYTES))
                         }
+                        manifestOut.write(buf, 0, n)
                     }
                 }
+                if (manifestOut != null) manifestJson = manifestOut.toByteArray().toString(Charsets.UTF_8)
                 zis.closeEntry()
             }
         }
-        return FileSniff(
-            isZip = true,
-            zipHasManifest = hasManifest,
-            zipHasDatabase = hasDb,
-            zipManifestJson = manifestJson,
-        )
+        return ZipFacts(hasManifest, hasDb, manifestJson)
     }
 
+    private const val MANIFEST_SNIFF_BYTES = 64 * 1024
+
     /** Rejects zip-slip traversal paths (absolute paths, `..`, backslashes, NUL bytes). */
-    fun validateZipEntryName(name: String) {
+    fun validateZipEntryName(name: String, strings: ImportStrings? = null) {
         if (name.isEmpty() || name.contains('\u0000') || name.startsWith("/") || name.startsWith("\\") ||
             name.contains(":") || name.split('/', '\\').any { it == ".." }
         ) {
-            throw ImportException(ImportErrorCode.UNSAFE_ZIP_PATH, "Unsafe path in archive: $name")
+            throw ImportException(ImportErrorCode.UNSAFE_ZIP_PATH, strings.textOr(R.string.imp_msg_zip_unsafe_path, "Unsafe path in archive: $name", name))
         }
         val base = File("/sandbox").canonicalFile
         val resolved = File(base, name).canonicalFile
         if (resolved.path != base.path && !resolved.path.startsWith(base.path + File.separator)) {
-            throw ImportException(ImportErrorCode.UNSAFE_ZIP_PATH, "Unsafe path in archive: $name")
+            throw ImportException(ImportErrorCode.UNSAFE_ZIP_PATH, strings.textOr(R.string.imp_msg_zip_unsafe_path, "Unsafe path in archive: $name", name))
         }
     }
 
-    private fun readEntryCapped(input: InputStream, maxBytes: Int): ByteArray {
+    private fun readEntryCapped(input: InputStream, maxBytes: Int, strings: ImportStrings?): ByteArray {
         val out = ByteArrayOutputStream()
         val buf = ByteArray(4096)
         while (true) {
             val n = input.read(buf)
             if (n < 0) break
             if (out.size() + n > maxBytes) {
-                throw ImportException(ImportErrorCode.ZIP_BOMB, "Archive metadata entry exceeds $maxBytes bytes")
+                throw ImportException(ImportErrorCode.ZIP_BOMB, strings.textOr(R.string.imp_msg_zip_meta_too_large, "Archive metadata entry exceeds $maxBytes bytes", maxBytes))
             }
             out.write(buf, 0, n)
         }
         return out.toByteArray()
     }
 
+    /**
+     * Scans at most one GPX-cap of declarations. Files above [ImportSizeCaps.GPX_BYTES] are skipped:
+     * every XML-consuming kind (GPX 200 MiB, spectrum 16 MiB, tracks/configs smaller) is rejected by
+     * its size cap in [ImportRegistry.resolve] before any handler consumes it, so such a file can
+     * never be parsed and no document-sized scan is needed here.
+     */
     private fun checkXmlThreatBounded(file: File): Boolean {
         if (file.length() > ImportSizeCaps.GPX_BYTES) return false
         return file.inputStream().buffered().use {
@@ -317,32 +408,27 @@ object ContentSniffer {
     private fun decodeSample(bytes: ByteArray): String = String(bytes, charsetOf(bytes))
 
     /**
-     * Finds the first element with StAX instead of assuming that the XML prolog fits in the 16 KiB
-     * sniff header. Comments and processing instructions may be arbitrarily long; StAX still consumes
-     * only a bounded stream and never builds a DOM or a document-sized string.
+     * Finds the first element with XmlPull instead of assuming that the XML prolog fits in the 16 KiB
+     * sniff header. Comments and processing instructions may be arbitrarily long; the parser still
+     * consumes only a bounded stream and never builds a DOM or a document-sized string.
      */
     private fun sniffXmlRoot(file: File): Pair<String?, String?> = try {
         file.inputStream().buffered().use { input ->
             val secured = XmlSecurity.cappedInputStream(input, ImportSizeCaps.HARD_INGEST_BYTES.toInt(), "XML")
-            // Strip comments before StAX: Xerces buffers a complete comment in scanComment, so a large
-            // prolog comment would otherwise need comment-sized heap here too — and a failed sniff would
-            // misclassify a perfectly valid GPX/spectrum file as unsupported.
+            // Strip comments before parsing so a large prolog comment never needs comment-sized heap
+            // here — and a failed sniff would misclassify a perfectly valid GPX/spectrum file as
+            // unsupported.
             val stripped = XmlSecurity.commentStrippingInputStream(secured)
-            val factory = XMLInputFactory.newFactory()
-            runCatching { factory.setProperty(XMLInputFactory.IS_NAMESPACE_AWARE, true) }
-            runCatching { factory.setProperty(XMLInputFactory.SUPPORT_DTD, false) }
-            runCatching { factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false) }
-            val reader = factory.createXMLStreamReader(stripped)
-            try {
-                while (reader.hasNext()) {
-                    if (reader.next() == XMLStreamConstants.START_ELEMENT) {
-                        return reader.localName to reader.namespaceURI
-                    }
+            val parser = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }.newPullParser()
+            parser.setInput(stripped, null)
+            var result: Pair<String?, String?> = null to null
+            while (parser.eventType != XmlPullParser.END_DOCUMENT) {
+                if (parser.next() == XmlPullParser.START_TAG) {
+                    result = parser.name to parser.namespace
+                    break
                 }
-                null to null
-            } finally {
-                runCatching { reader.close() }
             }
+            result
         }
     } catch (_: Exception) {
         null to null
@@ -362,6 +448,7 @@ object ContentSniffer {
  */
 class SafeIngestion(
     private val cacheRoot: File,
+    private val strings: ImportStrings,
 ) {
     /** Copies [uri] via [resolver] to a fresh staged cache file with a hard byte cap. */
     fun copyFromUri(
@@ -372,17 +459,17 @@ class SafeIngestion(
     ): StagedImportFile {
         val scheme = uri.scheme?.lowercase(Locale.ROOT)
         if (scheme != ContentResolver.SCHEME_CONTENT && scheme != ContentResolver.SCHEME_ANDROID_RESOURCE && scheme != ContentResolver.SCHEME_FILE) {
-            throw ImportException(ImportErrorCode.READ_FAILED, "Unsupported URI scheme: ${scheme ?: "none"}")
+            throw ImportException(ImportErrorCode.READ_FAILED, strings.get(R.string.imp_msg_ingest_bad_scheme, scheme ?: "none"))
         }
         val displayName = queryDisplayName(resolver, uri) ?: uri.lastPathSegment ?: "import"
         val resolvedMime = declaredMime ?: runCatching { resolver.getType(uri) }.getOrNull()
         val input = try {
             resolver.openInputStream(uri)
         } catch (e: SecurityException) {
-            throw ImportException(ImportErrorCode.READ_FAILED, "Permission denied reading shared file", e)
+            throw ImportException(ImportErrorCode.READ_FAILED, strings.get(R.string.imp_msg_ingest_permission), e)
         } catch (e: Exception) {
-            throw ImportException(ImportErrorCode.READ_FAILED, "Cannot open shared file: ${e.message}", e)
-        } ?: throw ImportException(ImportErrorCode.READ_FAILED, "Provider returned an empty stream")
+            throw ImportException(ImportErrorCode.READ_FAILED, strings.get(R.string.imp_msg_ingest_cannot_open, e.message.orEmpty()), e)
+        } ?: throw ImportException(ImportErrorCode.READ_FAILED, strings.get(R.string.imp_msg_ingest_empty_stream))
 
         return input.use { copyFromStream(it, displayName, resolvedMime, uri.toString(), maxBytes) }
     }
@@ -398,23 +485,37 @@ class SafeIngestion(
         val id = UUID.randomUUID().toString()
         val dir = File(cacheRoot, id)
         if (!dir.mkdirs() && !dir.isDirectory) {
-            throw ImportException(ImportErrorCode.READ_FAILED, "Cannot create staging directory")
+            throw ImportException(ImportErrorCode.READ_FAILED, strings.get(R.string.imp_msg_ingest_no_staging))
         }
         val safeName = FileStore.sanitizeFileName(displayName)
         val outFile = File(dir, safeName)
         val digest = MessageDigest.getInstance("SHA-256")
         var total = 0L
+        var consecutiveZeroReads = 0
         try {
             FileOutputStream(outFile).use { out ->
                 val buf = ByteArray(64 * 1024)
                 while (true) {
                     val n = input.read(buf)
                     if (n < 0) break
+                    if (n == 0) {
+                        // A well-behaved stream never returns 0 for a full buffer. Some flaky
+                        // ContentProvider streams do, which would otherwise spin here forever
+                        // ("loading" until the user or the system kills the app).
+                        if (++consecutiveZeroReads >= MAX_CONSECUTIVE_ZERO_READS) {
+                            throw ImportException(
+                                ImportErrorCode.READ_FAILED,
+                                strings.get(R.string.imp_msg_ingest_stalled),
+                            )
+                        }
+                        continue
+                    }
+                    consecutiveZeroReads = 0
                     total += n
                     if (total > maxBytes) {
                         throw ImportException(
                             ImportErrorCode.TOO_LARGE,
-                            "File exceeds maximum allowed size ($maxBytes bytes)",
+                            strings.get(R.string.imp_msg_ingest_too_large, maxBytes),
                         )
                     }
                     digest.update(buf, 0, n)
@@ -423,11 +524,11 @@ class SafeIngestion(
             }
         } catch (e: OutOfMemoryError) {
             dir.deleteRecursively()
-            throw ImportException(ImportErrorCode.READ_FAILED, "Not enough memory while reading file", e)
+            throw ImportException(ImportErrorCode.READ_FAILED, strings.get(R.string.imp_msg_ingest_oom), e)
         } catch (e: Exception) {
             dir.deleteRecursively()
             if (e is ImportException) throw e
-            throw ImportException(ImportErrorCode.READ_FAILED, "Failed reading file: ${e.message}", e)
+            throw ImportException(ImportErrorCode.READ_FAILED, strings.get(R.string.imp_msg_ingest_read_failed, e.message.orEmpty()), e)
         }
         val sha256 = digest.digest().joinToString("") { "%02x".format(it) }
         return StagedImportFile(
@@ -464,4 +565,9 @@ class SafeIngestion(
             if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } else null
         }
     }.getOrNull()
+
+    private companion object {
+        /** Consecutive zero-byte reads tolerated before a provider stream is treated as broken. */
+        const val MAX_CONSECUTIVE_ZERO_READS = 16
+    }
 }

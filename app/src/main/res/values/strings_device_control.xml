@@ -28,5 +28,6 @@
     <string name="ft_dev_usb_unlock_required">Unlock phone to reconnect USB</string>
     <string name="ft_dev_usb_detached">USB detector disconnected — reconnect the cable</string>
     <string name="ft_dev_usb_permission_denied">USB permission was denied</string>
+    <string name="ft_dev_vendor_simulated">FieldTick (simulated RadiaCode)</string>
     <string name="ft_dev_usb_battery_drain_note">USB detectors draw power from the phone and may charge their internal battery from it, causing faster phone battery drain.</string>
 </resources>

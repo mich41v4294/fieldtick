@@ -1,5 +1,7 @@
 package app.fieldtick.map
 
+import app.fieldtick.map.pack.OfflineProviderTermsRegistry
+import app.fieldtick.map.pack.PackActivity
 import okhttp3.Call
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -21,7 +23,10 @@ import java.util.Locale
  *    render blank offline. Virtual URLs never change; the build is resolved here at request time.
  * 2. **Policy in one place.** Unique User-Agent on every request, coverage checks (tiles outside
  *    national orthophoto and terrain coverage are answered 404 locally, so offline downloads never
- *    hit national servers for empty tiles), and a strict allow-list of upstream paths.
+ *    hit national servers for empty tiles), LIDAR border masking against [CountryBorders] (a tile
+ *    outside the country polygon is answered 404 locally even when the rectangular coverage box
+ *    intersects it, so opaque provider no-data never paints over neighbouring countries), and a
+ *    strict allow-list of upstream paths.
  * 3. **WMS and XYZ as XYZ.** National orthophotos and terrain/LIDAR sources can use either WMS or
  *    a direct XYZ raster. The bbox is computed for WMS requests here.
  *
@@ -29,6 +34,15 @@ import java.util.Locale
  */
 class MapProxy(
     private val upstream: Call.Factory,
+    private val lidarProcessor: LidarTileProcessor = LidarTileProcessor(AndroidTileCodec),
+    private val failover: LidarFailover = LidarFailover.shared,
+    /**
+     * The fallback source may be used now. While an offline pack downloads, only if the fallback provider's terms allow
+     * offline caching (Freemap: owner decision 2026-12-27), so a pack still completes when the national portal is down.
+     */
+    private val fallbackAllowed: () -> Boolean = {
+        !PackActivity.active || OfflineProviderTermsRegistry.allowsOfflineCaching(TileProvider.FREEMAP_SK)
+    },
     private val clock: () -> Long = System::currentTimeMillis,
 ) : Interceptor {
 
@@ -82,7 +96,11 @@ class MapProxy(
     private fun proceedLidarTile(chain: Interceptor.Chain, req: Request, route: Route.LidarTile): Response {
         val provider = route.provider
         return try {
-            val response = chain.proceed(req.rewrite(provider.tileUrl(route.z, route.x, route.y)))
+            val response = if (provider.fallback == null) {
+                fetchLidar(chain, req, route, provider.tileUrl(route.z, route.x, route.y))
+            } else {
+                proceedWithFailover(chain, req, route)
+            }
             lidarController?.onTileResponse(provider, response.code, response.header("Content-Type"))
             response
         } catch (e: IOException) {
@@ -92,6 +110,80 @@ class MapProxy(
             lidarController?.onTileError(provider, e.message.orEmpty())
             throw e
         }
+    }
+
+    private fun fetchLidar(chain: Interceptor.Chain, req: Request, route: Route.LidarTile, url: String): Response =
+        maskLidarTile(chain.proceed(req.rewrite(url)), route.provider, route)
+
+    /**
+     * Primary (national service) first; per-tile fallback when a tile fails; the [LidarFailover] breaker keeps a down primary
+     * untouched for a cooldown and lets a single probe request through afterwards. A 404 is "no data", not a failure.
+     */
+    private fun proceedWithFailover(chain: Interceptor.Chain, req: Request, route: Route.LidarTile): Response {
+        val provider = route.provider
+        val id = provider.id
+        val fallbackUrl = provider.fallbackTileUrl(route.z, route.x, route.y)!!
+        val decision = failover.acquire(id)
+        val canFallback = fallbackAllowed()
+        if (decision == UpstreamBreaker.Decision.FALLBACK) {
+            if (!canFallback) throw IOException("national LIDAR source unavailable; fallback is not used for offline downloads")
+            return fetchLidar(chain, req, route, fallbackUrl)
+        }
+        var retryAfterMs: Long? = null
+        val primary: Response? = try {
+            val r = chain.proceed(req.rewrite(provider.tileUrl(route.z, route.x, route.y)))
+            if (isUpstreamFailure(r)) {
+                retryAfterMs = r.header("Retry-After")?.trim()?.toLongOrNull()?.let { it * 1000 }
+                if (!canFallback) return r.also { failover.onFailure(id, decision, retryAfterMs) }
+                r.close()
+                null
+            } else r
+        } catch (e: Exception) {
+            // A tile MapLibre cancelled (panned away) says nothing about the server.
+            if (chain.call().isCanceled()) failover.onAbandon(id, decision) else failover.onFailure(id, decision)
+            if (!canFallback || chain.call().isCanceled() || e !is IOException) throw e
+            return fetchLidar(chain, req, route, fallbackUrl)
+        }
+        if (primary == null) {
+            failover.onFailure(id, decision, retryAfterMs)
+            return fetchLidar(chain, req, route, fallbackUrl)
+        }
+        failover.onSuccess(id, decision)
+        return maskLidarTile(primary, provider, route)
+    }
+
+    /** 5xx, 429 and 200 answers that are an XML/HTML error page instead of an image. */
+    private fun isUpstreamFailure(r: Response): Boolean {
+        if (r.code >= 500 || r.code == 429) return true
+        val type = r.header("Content-Type").orEmpty()
+        return r.code == 200 && (type.startsWith("text/") || type.contains("xml"))
+    }
+
+    /**
+     * Pixel-level border mask: an image answer is decoded only when the tile straddles the provider's
+     * border or the provider has known no-data colours; tiles wholly inside pass through untouched.
+     * Errors, non-image answers (WMS ServiceException XML) and undecodable bodies are passed on as is.
+     */
+    private fun maskLidarTile(upstream: Response, provider: LidarProvider, route: Route.LidarTile): Response {
+        val type = upstream.header("Content-Type").orEmpty()
+        if (upstream.code != 200 || !type.startsWith("image/")) return upstream
+        val bytes = upstream.use { it.body?.bytes() } ?: return upstream
+        val result = try {
+            lidarProcessor.process(provider, route.z, route.x, route.y, bytes)
+        } catch (_: RuntimeException) {
+            LidarTileResult.PassThrough
+        }
+        val (body, mime) = when (result) {
+            is LidarTileResult.PassThrough -> bytes to type.toMediaType()
+            is LidarTileResult.Png -> result.bytes to PNG
+            is LidarTileResult.Empty -> TRANSPARENT_PNG to PNG
+        }
+        return upstream.newBuilder()
+            .removeHeader("Content-Length")
+            .removeHeader("Content-Encoding")
+            .header("Content-Type", mime.toString())
+            .body(body.toResponseBody(mime))
+            .build()
     }
 
     /** Optional raster tile, reported to the same kind of state holder as LIDAR. */
@@ -266,6 +358,12 @@ class MapProxy(
 
         private val UPSTREAM_STYLES = setOf("liberty", "bright")
         private val JSON = "application/json".toMediaType()
+        private val PNG = "image/png".toMediaType()
+
+        /** 1x1 fully transparent PNG, served for LiDAR tiles with nothing left to show after masking. */
+        private val TRANSPARENT_PNG: ByteArray = java.util.Base64.getDecoder().decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+        )
         private val OFM_PASSTHROUGH = listOf("fonts/", "natural_earth/")
         private val SPRITE_SUFFIXES = listOf("@2x.json", "@2x.png", ".json", ".png")
 
@@ -336,13 +434,24 @@ class MapProxy(
                         ) Route.LayerTile(provider, z, x, y) else Route.NotFound("outside layer coverage")
                     } ?: Route.NotFound("layers")
                 }
-                "lidar" -> {
+                // "lidar2" is the masked-tile URL space (a fresh cache key, so tiles cached unmasked by
+                // earlier versions are never reused); "lidar" stays routable for old styles.
+                "lidar", "lidar2" -> {
                     val provider = LidarProvider.entries.firstOrNull { it.id == seg.getOrNull(1) }
                     if (provider == null) Route.NotFound("lidar")
                     else zxy(2, ".png")?.let { (z, x, y) ->
-                        if (z in provider.minZoom..provider.maxZoom &&
-                            GeoMath.tileBounds(z, x, y).intersects(provider.coverage)
-                        ) Route.LidarTile(provider, z, x, y) else Route.NotFound("outside LIDAR coverage")
+                        val tile = GeoMath.tileBounds(z, x, y)
+                        when {
+                            z !in provider.minZoom..provider.maxZoom || !tile.intersects(provider.coverage) ->
+                                Route.NotFound("outside LIDAR coverage")
+                            // Border mask: rectangular coverage boxes spill over neighbouring
+                            // countries, where some providers answer with opaque no-data pixels
+                            // (gray JPEG hillshade, dark WMS gaps). Serve only tiles that touch
+                            // the country polygon; the rest are answered locally so nothing is
+                            // drawn outside the country and offline downloads skip them.
+                            !provider.insideBorders(tile) -> Route.NotFound("outside LIDAR national border")
+                            else -> Route.LidarTile(provider, z, x, y)
+                        }
                     } ?: Route.NotFound("lidar")
                 }
                 "dem" -> zxy(1, ".png")?.let { (z, x, y) ->

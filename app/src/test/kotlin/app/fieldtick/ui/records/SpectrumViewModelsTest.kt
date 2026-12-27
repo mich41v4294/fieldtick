@@ -250,7 +250,7 @@ class SpectrumViewModelsTest : RecordsTestBase() {
         vm.onExport(SpectrumExportFormat.CSV)
         settle()
         val rows = lastEffect<RecordsEffect.SaveFile>().file.readLines().filter { it.isNotBlank() && !it.startsWith("#") }
-        assertThat(rows.first()).isEqualTo("channel,energy_kev,counts,background_counts")
+        assertThat(rows.first()).isEqualTo("channel,energy_center_kev,counts,background_counts")
         assertThat(rows).hasSize(1025)
         assertThat(rows[241].split(',')[2].toLong()).isEqualTo(FakeSpectrumDevice.counts(4)[240])
 
@@ -382,6 +382,7 @@ class SpectrumViewModelsTest : RecordsTestBase() {
         list.onSpectrumFilePicked("gone.xml") { null }
         settle()
         assertThat(store.spectra.value).isEmpty()
-        assertThat(lastEffect<RecordsEffect.Message>().res).isEqualTo(SpR.string.sp_import_failed)
+        // A provider that refuses the document gets its own localised message (no English exception text).
+        assertThat(lastEffect<RecordsEffect.Message>().res).isEqualTo(SpR.string.sp_import_unreadable)
     }
 }

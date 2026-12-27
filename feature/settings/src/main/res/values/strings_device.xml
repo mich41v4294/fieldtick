@@ -88,6 +88,6 @@
     <string name="device_forget_summary">Remove it from FieldTick; you\'ll need to pair again</string>
     <string name="device_forget_q">Forget this detector?</string>
     <string name="device_forget_text">FieldTick disconnects and forgets the detector and its background measurement. Recorded sessions stay.</string>
-    <string name="device_add_detector">Add a detector</string>
-    <string name="device_add_detector_summary">Guided connection, observations and a report for the developer</string>
+    <string name="device_request_support">Request support for a detector</string>
+    <string name="device_request_support_summary">Check, capture and send a privacy-checked report so your detector can be added</string>
 </resources>

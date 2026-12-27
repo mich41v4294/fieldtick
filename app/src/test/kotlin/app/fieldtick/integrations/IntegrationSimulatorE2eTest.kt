@@ -3,8 +3,8 @@ package app.fieldtick.integrations
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.detector.DriverRegistry
-import app.fieldtick.drive.auth.AesGcmCipher
-import app.fieldtick.drive.auth.SecretKeyProvider
+import app.fieldtick.data.secret.AesGcmCipher
+import app.fieldtick.data.secret.SecretKeyProvider
 import app.fieldtick.detector.radiacode.SimulatorDriver
 import app.fieldtick.protocol.sim.SimulatedRadiacode
 import kotlin.random.Random

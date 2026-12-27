@@ -38,11 +38,17 @@ import app.fieldtick.detector.SettingKeys
 import app.fieldtick.detector.SettingsRestore
 import app.fieldtick.detector.SpectrumInfo
 import app.fieldtick.detector.TransportEvent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 
@@ -77,7 +83,13 @@ class ScintiCoreBleConnection(
         val done = CompletableDeferred<Unit>()
     }
 
-    private val data = Channel<Inbound>(Channel.UNLIMITED)
+    // Telemetry, bad-frame diagnostics and the power-off signal: ~1 Hz, so a small bound is plenty, and a click
+    // burst can never evict them (clicks have a channel of their own).
+    private val data = Channel<Inbound>(256, BufferOverflow.DROP_OLDEST)
+    // Bounded: the click stream can notify thousands of times a second and nobody may be collecting.
+    private val clicks = Channel<Inbound>(1024, BufferOverflow.DROP_OLDEST)
+    /** One spectrum transfer at a time: [pending] is a single slot. */
+    private val spectrumLock = Mutex()
     private val stamper = ReadingStamper(ScintiCoreCommon.NOMINAL_INTERVAL_MS)
 
     @Volatile private var discarded = 0
@@ -118,7 +130,7 @@ class ScintiCoreBleConnection(
                 }
                 ScintiCoreWim.CLICK_STREAM -> {
                     clickCount++
-                    data.trySend(Inbound.Click)
+                    clicks.trySend(Inbound.Click)
                 }
                 else -> {
                     discarded += p.bytes.size
@@ -161,14 +173,20 @@ class ScintiCoreBleConnection(
         }
     }
 
+    /** Optional read: null on any failure, but a cancelled coroutine must stay cancelled. */
+    private inline fun <T> bestEffort(block: () -> T): T? =
+        try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+
     override fun onAbort(reason: String) {
         val e = DetectorLinkLostException(reason)
         data.close(e)
+        clicks.close(e)
         pending?.done?.completeExceptionally(e)
     }
 
     override suspend fun onClose() {
         data.close()
+        clicks.close()
         pending?.done?.completeExceptionally(DetectorLinkLostException("closed"))
     }
 
@@ -179,8 +197,10 @@ class ScintiCoreBleConnection(
         gatt.requireMinimumMtu(transport.mtu)
         detConfig = readDetConfig()
         uiConfig = readUiConfig()
-        // Hardware stats are optional (a missing/unreadable characteristic must not block the session).
-        hwStats = runCatching { readHwStats() }.getOrNull()
+        // Hardware stats are optional (a missing/unreadable characteristic must not block the
+        // session). Whether the read succeeded decides the TEMPERATURE claim: it is only advertised
+        // when the stats are actually readable, and then polled on the battery cadence below.
+        hwStats = bestEffort { readHwStats() }
         accumulationStartMs = env.clock.elapsedMs()
 
         val serial = transport.peerAddress?.trim()?.ifEmpty { null }
@@ -198,13 +218,23 @@ class ScintiCoreBleConnection(
             extra = mapOf("link" to "BLE (WIM)"),
         )
         val caps = Capabilities(
-            supported = setOf(
-                Capability.LIVE_COUNT_RATE, Capability.DOSE_RATE, Capability.INTERVAL_COUNTS,
-                Capability.BATTERY, Capability.TEMPERATURE, Capability.PULSE_EVENTS,
-                Capability.SPECTRUM, Capability.SPECTRUM_ACCUMULATED, Capability.SPECTRUM_RESET,
-                Capability.SOUND_CONTROL, Capability.SETTINGS_BACKUP, Capability.ENERGY_CALIBRATION_WRITE,
-                Capability.POWER_OFF, Capability.DIAGNOSTICS, Capability.FIRMWARE_INFO, Capability.RSSI,
-            ),
+            supported = buildSet {
+                add(Capability.LIVE_COUNT_RATE); add(Capability.DOSE_RATE); add(Capability.INTERVAL_COUNTS)
+                add(Capability.BATTERY)
+                // The WIM boots with the BLE click stream OFF (ble_clicks_enabled is RAM-only). The driver never
+                // switches it on (that would rewrite the WIM's flash on every connect and flood the link), so
+                // click events are only claimed when it is already on.
+                if (uiConfig?.bleClicksEnabled == true) add(Capability.PULSE_EVENTS)
+                // Honest claim: HW_STATS is READ-only (no push), so temperature is only offered
+                // when the handshake proved the characteristic readable — the event stream then
+                // polls it on the battery cadence.
+                if (hwStats != null) add(Capability.TEMPERATURE)
+                add(Capability.SPECTRUM); add(Capability.SPECTRUM_ACCUMULATED); add(Capability.SPECTRUM_RESET)
+                add(Capability.SOUND_CONTROL); add(Capability.SETTINGS_BACKUP)
+                // Calibration is only offered when the WIM's cache holds real DPU values, not failure sentinels.
+                if (detConfig?.calibrationKnown == true) add(Capability.ENERGY_CALIBRATION_WRITE)
+                add(Capability.POWER_OFF); add(Capability.DIAGNOSTICS); add(Capability.FIRMWARE_INFO); add(Capability.RSSI)
+            },
             nominalReadingIntervalMs = ScintiCoreCommon.NOMINAL_INTERVAL_MS,
             spectrum = SpectrumInfo(channels = ScintiCoreWim.CHANNELS, calibrationDegree = 1),
         )
@@ -254,7 +284,11 @@ class ScintiCoreBleConnection(
         while (true) {
             checkStreamUsable()
             val item = try {
-                data.receive()
+                // Telemetry / control first (select prefers the earlier clause), so a click flood cannot starve them.
+                select<Inbound> {
+                    data.onReceive { it }
+                    clicks.onReceive { it }
+                }
             } catch (e: ClosedReceiveChannelException) {
                 checkStreamUsable()
                 throw DetectorLinkLostException("closed")
@@ -279,7 +313,15 @@ class ScintiCoreBleConnection(
                         )
                     )
                     // Battery changes slowly: report it every tenth telemetry push (~10 s).
-                    if (telemetryCount % 10 == 0) emit(DetectorEvent.Status(now, wall, batteryPct = t.batteryPct))
+                    if (telemetryCount % 10 == 0) {
+                        // HW_STATS is READ-only (no push): poll it on the same cadence so the
+                        // advertised TEMPERATURE claim is honoured. Best-effort — a failed poll
+                        // simply omits the temperature and keeps the stream alive; the handshake
+                        // already proved the characteristic readable when the claim was made.
+                        val hw = if (hwStats != null) bestEffort { readHwStats() } else null
+                        if (hw != null) hwStats = hw
+                        emit(DetectorEvent.Status(now, wall, batteryPct = t.batteryPct, temperatureC = hw?.temperatureC))
+                    }
                 }
                 is Inbound.Click -> {
                     // One notification per 4 kHz pulse burst (3 ms lockout in the WIM ISR). The app's
@@ -317,23 +359,29 @@ class ScintiCoreBleConnection(
         val start = 0
         val len = ScintiCoreWim.CHANNELS
         val p = PendingSpectrum(start, len)
-        pending = p
-        try {
-            transport.write(ScintiCoreWim.encodeSpectrumRequest(start, len), LinkChannel.Gatt(ScintiCoreWim.SPEC_REQ))
-            val ok = withTimeoutOrNull(ScintiCoreCommon.SPECTRUM_TIMEOUT_MS) { p.done.await() }
-            if (ok == null) throw DetectorTimeoutException("ScintiCore: spectrum transfer stalled at ${p.covered}/$len channels")
-        } finally {
-            pending = null
+        spectrumLock.withLock {
+            pending = p
+            try {
+                transport.write(ScintiCoreWim.encodeSpectrumRequest(start, len), LinkChannel.Gatt(ScintiCoreWim.SPEC_REQ))
+                val ok = withTimeoutOrNull(ScintiCoreCommon.SPECTRUM_TIMEOUT_MS) { p.done.await() }
+                if (ok == null) throw DetectorTimeoutException("ScintiCore: spectrum transfer stalled at ${p.covered}/$len channels")
+            } finally {
+                pending = null
+            }
         }
         val cfg = detConfig
-        val calibration = listOf(cfg?.energyOffsetKeV?.toDouble() ?: 0.0, cfg?.energyMultKeVPerChannel ?: 1.0)
+        val known = cfg?.takeIf { it.calibrationKnown }
+        val calibration = listOf(known?.energyOffsetKeV?.toDouble() ?: 0.0, known?.energyMultKeVPerChannel ?: 1.0)
         val durationS = ((env.clock.elapsedMs() - accumulationStartMs) / 1000L).coerceAtLeast(0L)
         return DetectorSpectrum(counts = p.counts.copyOf(), durationS = durationS, calibration = calibration, accumulated = accumulated)
     }
 
     private suspend fun resetSpectrum() {
+        // Fire-and-forget by design: the WIM acks the GATT write, then queues $SCH to the DPU,
+        // which zeroes its histogram. The WIM serves spectrum reads from its own cache, refreshed
+        // one 128-channel block per second, so an immediate read can still show pre-clear counts
+        // for up to ~32 s. Firmware behaviour — documented, not raced around (SCINTICORE.md).
         transport.write(byteArrayOf(ScintiCoreWim.CMD_CLEAR_SPECTRUM), LinkChannel.Gatt(ScintiCoreWim.CMD))
-        // The WIM queues $SCH to the DPU, which zeroes all 4096 bins; the next read reflects that.
         accumulationStartMs = env.clock.elapsedMs()
     }
 
@@ -361,11 +409,11 @@ class ScintiCoreBleConnection(
         if (det != null) {
             vendor["dpu_buzzer"] = SettingKeys.fmt(det.buzzerEnabled)
             vendor["dpu_vibrator"] = SettingKeys.fmt(det.vibratorEnabled)
-            vendor["indicator_divider"] = det.indicatorDivider.toString()
+            if (det.dividerKnown) vendor["indicator_divider"] = det.indicatorDivider.toString()
         }
         return app.fieldtick.detector.DetectorSettings(
             soundOn = ui?.clickEnabled,
-            energyCalibration = det?.let { listOf(it.energyOffsetKeV.toDouble(), it.energyMultKeVPerChannel) },
+            energyCalibration = det?.takeIf { it.calibrationKnown }?.let { listOf(it.energyOffsetKeV.toDouble(), it.energyMultKeVPerChannel) },
             vendorValues = vendor,
         )
     }
@@ -388,6 +436,8 @@ class ScintiCoreBleConnection(
 
         var uiWrite: ScintiCoreWim.UiConfig? = null
         var detWrite: ScintiCoreWim.DetectorConfig? = null
+        /** Calibration coefficients actually included in [detWrite]; only these are read back. */
+        val calWritten = sortedSetOf<Int>()
         val results = LinkedHashMap<String, RestoreFieldResult>()
 
         fun skip(p: PlannedField, note: String) {
@@ -416,9 +466,23 @@ class ScintiCoreBleConnection(
                         now != null && SettingsRestore.sameValue(p.key, SettingKeys.fmt(now), p.target) -> unchanged(p)
                         else -> {
                             val cfg = detConfig ?: continue
-                            detWrite = (detWrite ?: cfg).let { c ->
-                                if (p.key == SettingKeys.calibration(0)) c.copy(energyOffsetKeV = want.toInt().coerceIn(0, 65535))
-                                else c.copy(energyMultKeVPerChannel = want)
+                            if (p.key == SettingKeys.calibration(0)) {
+                                val keV = want.toInt()
+                                if (keV !in 0..65535) {
+                                    // $SEO is an unsigned 16-bit keV offset: a negative (or absurdly
+                                    // large) calibrated offset cannot be stored. Report it instead of
+                                    // silently clamping into a different calibration.
+                                    skip(p, "offset outside the device's storable range (0..65535 keV)")
+                                } else {
+                                    detWrite = (detWrite ?: cfg).copy(energyOffsetKeV = keV)
+                                    calWritten += 0
+                                }
+                            } else if (want <= 0.0 || want * 1000 > 0xFFFF_FFFFL.toDouble()) {
+                                // The WIM forwards the slope as an unsigned 32-bit keV/channel × 1000 ($SEM).
+                                skip(p, "slope outside the device's storable range")
+                            } else {
+                                detWrite = (detWrite ?: cfg).copy(energyMultKeVPerChannel = want)
+                                calWritten += 1
                             }
                         }
                     }
@@ -440,18 +504,46 @@ class ScintiCoreBleConnection(
             )
         }
         if (detWrite != null) {
-            transport.write(ScintiCoreWim.encodeDetectorConfig(detWrite), LinkChannel.Gatt(ScintiCoreWim.DET_CONFIG))
-            detConfig = readDetConfig()
-            for (i in 0..1) {
-                val key = SettingKeys.calibration(i)
-                val p = plan.firstOrNull { it.key == key } ?: continue
-                val after = SettingKeys.fmt(
-                    if (i == 0) detConfig!!.energyOffsetKeV.toDouble() else detConfig!!.energyMultKeVPerChannel
+            // Base the write on a FRESH copy of characteristic 0004: the WIM forwards any field that differs
+            // from its (continuously refreshed) cache to the DPU, so a stale snapshot — or a failure
+            // sentinel such as en_mult -1.0 / divider 65535 — would overwrite real EEPROM values.
+            val fresh = readDetConfig()
+            if (!fresh.calibrationKnown || !fresh.dividerKnown) {
+                for (i in calWritten) {
+                    val p = plan.firstOrNull { it.key == SettingKeys.calibration(i) } ?: continue
+                    skip(p, "the WIM currently has no calibration from the DPU")
+                }
+            } else {
+                val wire = fresh.copy(
+                    energyOffsetKeV = if (0 in calWritten) detWrite.energyOffsetKeV else fresh.energyOffsetKeV,
+                    // Always re-encode the slope: the WIM re-sends it as $SEM whenever the offset or the slope changes.
+                    energyMultKeVPerChannel = ScintiCoreWim.multiplierForWire(
+                        if (1 in calWritten) detWrite.energyMultKeVPerChannel else fresh.energyMultKeVPerChannel
+                    ),
                 )
-                results[key] = RestoreFieldResult(
-                    key, p.group, p.current, p.target, after,
-                    if (SettingsRestore.sameValue(key, p.target, after)) RestoreStatus.WRITTEN else RestoreStatus.MISMATCH,
-                )
+                transport.write(ScintiCoreWim.encodeDetectorConfig(wire), LinkChannel.Gatt(ScintiCoreWim.DET_CONFIG))
+                // Characteristic 0004 is the WIM's cache, refreshed from the DPU ($REM/$REO) about every
+                // second, and the WIM forwards $SEO/$SEM asynchronously. An immediate read-back could still
+                // show the old value or merely echo what we wrote; wait for a refresh cycle so it reflects the DPU.
+                delay(ScintiCoreCommon.CALIBRATION_VERIFY_DELAY_MS)
+                detConfig = readDetConfig()
+                val after = detConfig!!
+                for (i in calWritten) {
+                    val key = SettingKeys.calibration(i)
+                    val p = plan.firstOrNull { it.key == key } ?: continue
+                    if (!after.calibrationKnown) {
+                        results[key] = RestoreFieldResult(key, p.group, p.current, p.target, p.current, RestoreStatus.FAILED, "the DPU did not confirm the write")
+                        continue
+                    }
+                    val value = if (i == 0) after.energyOffsetKeV.toDouble() else after.energyMultKeVPerChannel
+                    val target = SettingKeys.double(p.target)
+                    val withinResolution = i == 1 && target != null && kotlin.math.abs(value - target) <= 0.001 + 1e-9
+                    results[key] = RestoreFieldResult(
+                        key, p.group, p.current, p.target, SettingKeys.fmt(value),
+                        if (withinResolution || SettingsRestore.sameValue(key, p.target, SettingKeys.fmt(value))) RestoreStatus.WRITTEN else RestoreStatus.MISMATCH,
+                        if (withinResolution && kotlin.math.abs(value - target!!) > 1e-4) "stored with the device's 0.001 keV/channel resolution" else null,
+                    )
+                }
             }
         }
         return RestoreReport(plan.mapNotNull { results[it.key] })
@@ -477,7 +569,7 @@ class ScintiCoreBleConnection(
         val hw = hwStats
         val det = detConfig
         val ui = uiConfig
-        val rssi = runCatching { transport.readRssi() }.getOrNull()
+        val rssi = bestEffort { transport.readRssi() }
         return DetectorDiagnostics(
             identity = id,
             sections = listOf(
@@ -495,22 +587,26 @@ class ScintiCoreBleConnection(
                 DiagnosticSection(DiagnosticSectionId.LIVE, buildList {
                     t?.let {
                         add(DiagnosticEntry("live.cps", "Count rate", SettingKeys.fmt(it.cps.toDouble()), unit = "cps"))
-                        add(DiagnosticEntry("live.dose", "Dose rate", SettingKeys.fmt(it.doseMicroSvH), unit = "µSv/h"))
+                        it.doseMicroSvH?.let { d -> add(DiagnosticEntry("live.dose", "Dose rate", SettingKeys.fmt(d), unit = "µSv/h")) }
                         add(DiagnosticEntry("live.battery", "Battery", "${it.batteryPct}", unit = "%"))
                     }
                     hw?.let {
                         add(DiagnosticEntry(DiagnosticKeys.LIVE_TEMPERATURE, "Detector temperature", SettingKeys.fmt(it.temperatureC), unit = "°C"))
-                        add(
-                            DiagnosticEntry(
-                                DiagnosticKeys.LIVE_SIPM_BIAS, "SiPM bias", SettingKeys.fmt(it.biasVolts), unit = "V",
-                                note = if (it.biasVolts == 0.0) "WIM firmware does not poll \$RBV yet; reads 0.0 V (known issue)" else null,
-                            )
-                        )
+                        // The WIM firmware has no writer for this field: 0.0 V is "not reported", never a reading.
+                        if (it.biasVolts != 0.0) {
+                            add(DiagnosticEntry(DiagnosticKeys.LIVE_SIPM_BIAS, "SiPM bias", SettingKeys.fmt(it.biasVolts), unit = "V"))
+                        } else {
+                            add(DiagnosticEntry(DiagnosticKeys.LIVE_SIPM_BIAS, "SiPM bias", "not reported by the WIM firmware"))
+                        }
                     }
                     det?.let {
-                        add(DiagnosticEntry("calibration.offset", "Energy offset", "${it.energyOffsetKeV}", unit = "keV"))
-                        add(DiagnosticEntry("calibration.mult", "Energy multiplier", SettingKeys.fmt(it.energyMultKeVPerChannel), unit = "keV/ch"))
-                        add(DiagnosticEntry("config.indicator_divider", "Indicator divider", "${it.indicatorDivider}"))
+                        if (it.calibrationKnown) {
+                            add(DiagnosticEntry("calibration.offset", "Energy offset", "${it.energyOffsetKeV}", unit = "keV"))
+                            add(DiagnosticEntry("calibration.mult", "Energy multiplier", SettingKeys.fmt(it.energyMultKeVPerChannel), unit = "keV/ch"))
+                        } else {
+                            add(DiagnosticEntry("calibration.offset", "Energy calibration", "unavailable — the WIM could not read it from the DPU"))
+                        }
+                        if (it.dividerKnown) add(DiagnosticEntry("config.indicator_divider", "Indicator divider", "${it.indicatorDivider}"))
                     }
                     ui?.let {
                         add(DiagnosticEntry("config.ble_clicks", "BLE click stream", SettingKeys.fmt(it.bleClicksEnabled)))

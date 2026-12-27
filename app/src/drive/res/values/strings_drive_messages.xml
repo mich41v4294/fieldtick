@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_settings_msg_drive_not_configured">Google Drive backup is not set up in this build</string>
+    <string name="ft_settings_msg_drive_loading">Google Drive is still starting, try again in a moment</string>
+    <string name="ft_settings_msg_drive_connected">Connected to Google Drive</string>
+    <string name="ft_settings_msg_drive_cancelled">Sign-in cancelled</string>
+    <string name="ft_settings_msg_drive_connect_failed">Could not connect to Google Drive: %1$s</string>
+    <string name="ft_settings_msg_drive_disconnected">Disconnected from Google Drive. Your backups stay on Drive.</string>
+</resources>

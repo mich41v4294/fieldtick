@@ -57,18 +57,18 @@ Rule: implement when ≥ 2 independent sources agree, or one source has bytes ca
 | **Vibration** `07`/`0A` alarm vibration | M, N | **Implemented → `VIBRATION_CONTROL`.** Per-click vibration `04` (M only) is left alone. |
 | **Device alarm event** 0x22 (1 start, 4 keep-alive, 2 end, 3 saved) | M §8, **V captured** the same sequence | **Implemented → `DEVICE_ALARM_EVENTS`** on state 1. The frame names no alarm, so the kind comes from the last 0x17 against the known levels (M's advice). |
 | **Accumulated dose** 0x06 | Layout (packed sum at 2, u64 seconds at 4, 15-byte frame): M, N. **Scale disagrees:** M µR = sum/3600 (verified on device), N µSv = sum/60000 (6× more) | **Experimental → `ACCUMULATED_DOSE`** with M's scale; both values in experimental diagnostics. |
-| Version 0x11 (reply to `1F 00`) | Contents (version, device id): M. Offsets (major, minor, build BE16, id 4 bytes): N only; format matches the changelog's "1.4.9643" | **Experimental**: application firmware and `device_id` only with the opt-in. The storage key does not change. |
+| Version 0x11 (reply to `1F 00`) | Contents (version, device id): M. Offsets (major, minor, build BE16, id 4 bytes): N only; format matches the changelog's "1.4.9643" | **Experimental**: application firmware and `device_id` only while Experimental detectors is on (default). The storage key does not change. |
 | 0x03 Dynamic thresholds, CPS bars, raw settings | M only | **Experimental** raw reads (`EXPERIMENTAL_READS`). |
 
 ## What changed for the app
 
 **`:core:detector` (backward compatible):**
-- `DriverEnvironment.experimentalFeatures` (default false): the developer-settings opt-in.
+- `DriverEnvironment.experimentalFeatures` (default false): the Settings › Diagnostics › Detectors › Experimental detectors switch (on by default in the app; the driver-level default stays false).
 - `Capabilities.experimental`: the subset to badge as "experimental" (`isExperimental(capability|command)`); must be ⊆ `supported`. The conformance suite gained `experimentalFeatures` and checks that nothing experimental is offered without the opt-in.
 - `DeviceAlarmSettings.countRateAlarmOn` / `doseRateAlarmOn`, and `DEVICE_CHOSEN_LEVEL = 0.0` (Raysid "Dynamic").
 - `DetectorSpectrum.energyTableKeV`: optional per-channel energies; `energyKeV()` interpolates it.
 
-**App wiring:** Raysid is registered in `AppGraph.DRIVERS`. `DeviceSession` passes its `experimentalFeatures` flag into every `DriverEnvironment`, and the app's developer-mode preference keeps that flag in sync. The optional accumulated-dose, raw and version reads are therefore disabled normally and become available when developer mode is enabled; the capability badge remains a driver/UI concern.
+**App wiring:** Raysid is registered in `AppGraph.DRIVERS`. `DeviceSession` passes its `experimentalFeatures` flag into every `DriverEnvironment`, and the app's *Experimental detectors* preference (on by default) keeps that flag in sync. The optional accumulated-dose, raw and version reads are therefore available while it is on and disabled when the user switches it off; the capability badge remains a driver/UI concern.
 
 ## Capabilities
 
@@ -107,7 +107,7 @@ MTU 23 (nobody requests more). No bonding (manual: don't pair in Android setting
 ### Connect sequence
 
 1. Subscribe; read Device Information and the GAP name (optional).
-2. Ping tab 0 with the current Unix time, then `1B 01` (and `1F 00` with the experimental opt-in).
+2. Ping tab 0 with the current Unix time, then `1B 01` (and `1F 00` with Experimental detectors enabled).
 3. Wait up to 5 s for the first valid frame, else `DetectorTimeoutException`.
 4. While `events()` is collected, ping every 4 s. A spectrum read that waits longer pings by itself (the device hangs up after ~10 s), so commands work without a collector too; other commands finish within a few seconds.
 

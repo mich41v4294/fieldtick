@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Notification channel groups (system settings headings) -->
+    <string name="ft_nchg_alarms">Alarmy</string>
+    <string name="ft_nchg_survey">Měření</string>
+    <string name="ft_nchg_group">Skupina</string>
+    <string name="ft_nchg_reminders">Připomínky</string>
+    <string name="ft_nchg_sync">Záloha a synchronizace</string>
+    <!-- Notification channels (names and descriptions in the system settings) -->
+    <string name="ft_nch_connection">Potíže s připojením</string>
+    <string name="ft_nch_connection_desc">Spojení s detektorem nebo služba měření se zastavily</string>
+    <string name="ft_nch_group_finds">Nálezy přátel</string>
+    <string name="ft_nch_group_finds_desc">Přítel zapíše nález během vycházky, které se účastníte</string>
+    <string name="ft_nch_group_alarms">Alarmy přátel</string>
+    <string name="ft_nch_group_alarms_desc">Vysoký alarm přítele během vycházky, pokud to zapnete v nastavení skupiny</string>
+    <string name="ft_nch_group_position">Sdílení vaší polohy</string>
+    <string name="ft_nch_group_position_desc">Zobrazí se, když telefon sdílí vaši polohu se skupinou bez běžícího měření</string>
+    <string name="ft_nch_backup">Záloha a obnovení</string>
+    <string name="ft_nch_backup_desc">Průběh a potíže záloh a obnovení, které na vás čeká</string>
+    <!-- Friends’ finds -->
+    <string name="ft_gnotif_find_title">%1$s: nový nález</string>
+    <string name="ft_gnotif_someone">Přítel</string>
+    <string name="ft_gnotif_unnamed_find">Nález</string>
+    <string name="ft_gnotif_show_on_map">Zobrazit na mapě</string>
+    <string name="ft_gnotif_navigate">Navigovat</string>
+    <string name="ft_gnotif_public_title">Nový nález ve vaší skupině</string>
+    <string name="ft_gnotif_public_activity">Aktivita skupiny</string>
+    <string name="ft_gnotif_catchup_text">Klepnutím je zobrazíte na mapě.</string>
+    <plurals name="ft_gnotif_catchup_title">
+        <item quantity="one">%d nález od přátel</item>
+        <item quantity="few">%d nálezy od přátel</item>
+        <item quantity="many">%d nálezu od přátel</item>
+        <item quantity="other">%d nálezů od přátel</item>
+    </plurals>
+    <plurals name="ft_gnotif_summary_title">
+        <item quantity="one">%d nový nález od přátel</item>
+        <item quantity="few">%d nové nálezy od přátel</item>
+        <item quantity="many">%d nového nálezu od přátel</item>
+        <item quantity="other">%d nových nálezů od přátel</item>
+    </plurals>
+    <string-array name="ft_gnotif_directions">
+        <item>sever</item>
+        <item>severovýchod</item>
+        <item>východ</item>
+        <item>jihovýchod</item>
+        <item>jih</item>
+        <item>jihozápad</item>
+        <item>západ</item>
+        <item>severozápad</item>
+    </string-array>
+    <!-- Settings › Notifications -->
+    <string name="ft_notifs_title">Oznámení</string>
+    <string name="ft_notifs_intro">Každý druh oznámení má v Androidu vlastní přepínač. Otevřete jej a změňte zvuk, vibrace, zobrazení na zamčené obrazovce a chování v režimu Nerušit.</string>
+    <string name="ft_notifs_off_title">Oznámení FieldTick jsou vypnutá</string>
+    <string name="ft_notifs_off_text">Dokud je nezapnete v nastavení Androidu, neobjeví se žádný alarm, připomínka ani oznámení skupiny.</string>
+    <string name="ft_notifs_off_action">Otevřít nastavení</string>
+    <string name="ft_notifs_all">Všechna nastavení oznámení</string>
+    <string name="ft_notifs_all_sum">Nastavení všech oznámení FieldTick v Androidu</string>
+    <string name="ft_notifs_st_off">Vypnuto</string>
+    <string name="ft_notifs_st_silent">Zapnuto, tiše</string>
+    <string name="ft_notifs_st_on">Zapnuto</string>
+    <string name="ft_notifs_st_alert">Zapnuto, zobrazí se na obrazovce</string>
+</resources>

@@ -148,6 +148,42 @@ enum class GeigerTube(
 }
 
 /**
+ * One problem found by [LineGeigerConfig.issues]. The UI maps [code] to a localised string and
+ * formats [limit] (the bound that was violated, where there is one) or [detail] (regex only: the
+ * validator's English text, which the UI may show verbatim or replace with a generic message).
+ */
+data class LineGeigerConfigIssue(val code: Code, val limit: Long? = null, val detail: String? = null) {
+    enum class Code {
+        TUBE_FACTOR_INVALID,
+        BAUD_TOO_LOW,
+        BAUD_TOO_HIGH,
+        INTERVAL_TOO_SHORT,
+        INTERVAL_TOO_LONG,
+        INIT_COMMAND_TOO_LONG,
+        POLL_COMMAND_TOO_LONG,
+        INIT_COMMAND_CHARSET,
+        POLL_COMMAND_CHARSET,
+        POLL_INTERVAL_TOO_SHORT,
+        REGEX_INVALID,
+    }
+
+    /** English text (logs, exceptions, tests); user-facing strings come from the UI's resources. */
+    fun englishMessage(): String = when (code) {
+        Code.TUBE_FACTOR_INVALID -> "Tube factor must be a positive finite number"
+        Code.BAUD_TOO_LOW -> "Baud rate must be > 0"
+        Code.BAUD_TOO_HIGH -> "Baud rate must be <= $limit"
+        Code.INTERVAL_TOO_SHORT -> "Reading interval must be >= $limit ms"
+        Code.INTERVAL_TOO_LONG -> "Reading interval must be <= $limit ms"
+        Code.INIT_COMMAND_TOO_LONG -> "Init command must be at most $limit characters"
+        Code.POLL_COMMAND_TOO_LONG -> "Poll command must be at most $limit characters"
+        Code.INIT_COMMAND_CHARSET -> "Init command may only contain printable ASCII characters"
+        Code.POLL_COMMAND_CHARSET -> "Poll command may only contain printable ASCII characters"
+        Code.POLL_INTERVAL_TOO_SHORT -> "Poll interval must be >= $limit ms"
+        Code.REGEX_INVALID -> detail ?: "Invalid regex"
+    }
+}
+
+/**
  * Serializable configuration for [LineGeigerDriver]. Stored verbatim inside
  * [CustomDetectorConfig.configJson] using the `fieldtick.detector-config` v1 envelope.
  */
@@ -183,23 +219,47 @@ data class LineGeigerConfig(
             else -> preset.providesDoseRate
         }
 
-    /** Validates this config and returns a list of human-readable issues (empty = valid). */
-    fun validate(): List<String> = buildList {
+    /**
+     * Validates this config as stable codes for the UI to map to localised strings (empty = valid).
+     * [validate] is the English rendering of the same list, for logs and exceptions.
+     */
+    fun issues(): List<LineGeigerConfigIssue> = buildList {
         if (!effectiveCpmPerMicroSvH.isFinite() || effectiveCpmPerMicroSvH <= 0.0) {
-            add("Tube factor must be a positive finite number")
+            add(LineGeigerConfigIssue(LineGeigerConfigIssue.Code.TUBE_FACTOR_INVALID))
         }
-        if (baudRate <= 0) add("Baud rate must be > 0")
-        if (nominalIntervalMs < 100L) add("Reading interval must be >= 100 ms")
+        if (baudRate <= 0) add(LineGeigerConfigIssue(LineGeigerConfigIssue.Code.BAUD_TOO_LOW))
+        if (baudRate > MAX_BAUD_RATE) add(LineGeigerConfigIssue(LineGeigerConfigIssue.Code.BAUD_TOO_HIGH, MAX_BAUD_RATE.toLong()))
+        if (nominalIntervalMs < 100L) add(LineGeigerConfigIssue(LineGeigerConfigIssue.Code.INTERVAL_TOO_SHORT, 100L))
+        if (nominalIntervalMs > MAX_INTERVAL_MS) add(LineGeigerConfigIssue(LineGeigerConfigIssue.Code.INTERVAL_TOO_LONG, MAX_INTERVAL_MS))
+        // The commands are written to the device verbatim (also from imported share files): keep them short plain text.
+        for ((isInit, cmd) in listOf(true to initCommand, false to pollCommand)) {
+            if (cmd == null) continue
+            val decoded = decodeEscapes(cmd)
+            if (decoded.length > MAX_COMMAND_LENGTH) {
+                add(LineGeigerConfigIssue(
+                    if (isInit) LineGeigerConfigIssue.Code.INIT_COMMAND_TOO_LONG else LineGeigerConfigIssue.Code.POLL_COMMAND_TOO_LONG,
+                    MAX_COMMAND_LENGTH.toLong(),
+                ))
+            }
+            if (decoded.any { it != '\r' && it != '\n' && it != '\t' && (it < ' ' || it > '~') }) {
+                add(LineGeigerConfigIssue(
+                    if (isInit) LineGeigerConfigIssue.Code.INIT_COMMAND_CHARSET else LineGeigerConfigIssue.Code.POLL_COMMAND_CHARSET,
+                ))
+            }
+        }
         if (!pollCommand.isNullOrBlank() && pollIntervalMs < MIN_POLL_INTERVAL_MS) {
-            add("Poll interval must be >= $MIN_POLL_INTERVAL_MS ms")
+            add(LineGeigerConfigIssue(LineGeigerConfigIssue.Code.POLL_INTERVAL_TOO_SHORT, MIN_POLL_INTERVAL_MS))
         }
         if (preset == LineGeigerPreset.CUSTOM) {
             when (val r = RegexValidator.validate(customRegex)) {
-                is RegexValidation.Invalid -> add(r.error)
+                is RegexValidation.Invalid -> add(LineGeigerConfigIssue(LineGeigerConfigIssue.Code.REGEX_INVALID, detail = r.error))
                 is RegexValidation.Valid -> Unit
             }
         }
     }
+
+    /** Validates this config and returns a list of English issues (empty = valid); see [issues] for UI codes. */
+    fun validate(): List<String> = issues().map { it.englishMessage() }
 
     fun encodeConfigJson(): String = json.encodeToString(serializer(), this)
 
@@ -228,6 +288,9 @@ data class LineGeigerConfig(
             """CPS=(?<cps>\d+(?:\.\d+)?)\s+CPM=(?<cpm>\d+(?:\.\d+)?)(?:\s+uSv=(?<usvh>\d+(?:\.\d+)?))?(?:\s+VBAT=(?<vbat>\d+(?:\.\d+)?))?"""
         const val DEFAULT_POLL_INTERVAL_MS = 1_000L
         const val MIN_POLL_INTERVAL_MS = 200L
+        const val MAX_BAUD_RATE = 4_000_000
+        const val MAX_INTERVAL_MS = 3_600_000L
+        const val MAX_COMMAND_LENGTH = 64
 
         val DEFAULT = LineGeigerConfig()
 

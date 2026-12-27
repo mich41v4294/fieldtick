@@ -1,5 +1,8 @@
 package app.fieldtick.community.data
 
+import app.fieldtick.map.GeoBounds
+import app.fieldtick.map.LatLon
+
 /*
  * Normalised records of every community source (Žhavá místa, Safecast, …): what the map, the near-me
  * list and the detail sheet need, whatever the server. A record does not know its source; layers keep
@@ -154,6 +157,25 @@ data class CommunitySpectrum(
         other.energiesKeV.contentEquals(energiesKeV) && other.counts.contentEquals(counts)
 
     override fun hashCode(): Int = (id * 31 + name.hashCode()).toInt()
+}
+
+/**
+ * A polygon the community marked on the map (Žhavá místa "zájmové oblasti": former mines, dumps,
+ * areas with elevated natural radiation). [rings] holds the outer ring first, then holes; rings are
+ * open (no repeated closing vertex) and have at least three vertices. The server carries no type.
+ */
+data class CommunityArea(
+    val id: Long,
+    val name: String,
+    val description: String?,
+    val rings: List<List<LatLon>>,
+    val createdMs: Long?,
+    val authorNick: String?,
+) {
+    val outer: List<LatLon> get() = rings.first()
+
+    /** Bounding box of the outer ring (cached; areas are few and long-lived). */
+    val bounds: GeoBounds by lazy(LazyThreadSafetyMode.PUBLICATION) { GeoBounds.of(outer) ?: outer.first().let { GeoBounds(it.lat, it.lon, it.lat, it.lon) } }
 }
 
 enum class RecordKind { POINT, ROUTE, STATION, SPECTRUM, AREA, ITEM }

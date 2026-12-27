@@ -44,11 +44,14 @@ fun RecordsTabRow(
                 selected = selected == tab,
                 onClick = { onTabSelected(tab) },
                 text = {
-                    Text(
-                        stringResource(tab.label),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    // Three tabs share the width: past 1.3x the label would be cut ("Sessi…") in a landscape window.
+                    app.fieldtick.designsystem.FtCapFontScale(1.3f) {
+                        Text(
+                            stringResource(tab.label),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 },
             )
         }

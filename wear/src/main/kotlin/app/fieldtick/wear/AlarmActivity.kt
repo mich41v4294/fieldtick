@@ -47,6 +47,7 @@ import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.Text
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.wear.logic.Fmt
+import app.fieldtick.wear.ui.CapFontScale
 import app.fieldtick.wear.ui.FieldTickTheme
 import app.fieldtick.wear.ui.WatchTimeText
 import app.fieldtick.wear.ui.levelColor
@@ -123,6 +124,8 @@ internal fun AlarmScreen(a: ActiveAlarm, onAck: () -> Unit) {
     val f = latest?.frame
     val title = levelName(a.level)
     AppScaffold(timeText = { WatchTimeText() }) {
+      // Fixed geometry on the round display: beyond 1.5x the value line and the OK button collide.
+      CapFontScale {
         Box(Modifier.fillMaxSize().background(bg), contentAlignment = Alignment.Center) {
             Column(
                 Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 30.dp, bottom = 80.dp),
@@ -151,7 +154,7 @@ internal fun AlarmScreen(a: ActiveAlarm, onAck: () -> Unit) {
                 )
                 if (a.text.isNotEmpty() && a.text != title) {
                     Text(
-                        a.text,
+                        app.fieldtick.wear.logic.SurfaceFormat.display(a.text),
                         color = fg,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -171,14 +174,26 @@ internal fun AlarmScreen(a: ActiveAlarm, onAck: () -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                     )
                 } else if (f != null && f.doseRateMicroSvH.isFinite()) {
-                    Text(
-                        "${Fmt.doseRate(f.doseRateMicroSvH)} ${stringResource(R.string.unit_usvh)} · ${Fmt.ratio(f.backgroundRatio)}",
-                        color = fg,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                    )
+                    val valueLine = "${app.fieldtick.wear.logic.SurfaceFormat.rate(f.doseRateMicroSvH)} · ${Fmt.ratio(f.backgroundRatio)}"
+                    if (compact) {
+                        // One line that shrinks to fit: the ratio (the key info) must never be cut off.
+                        BasicText(
+                            valueLine,
+                            modifier = Modifier.fillMaxWidth(),
+                            style = TextStyle(color = fg, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                            maxLines = 1,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 17.sp, stepSize = 1.sp),
+                        )
+                    } else {
+                        Text(
+                            valueLine,
+                            color = fg,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                        )
+                    }
                 }
             }
             EdgeButton(
@@ -194,5 +209,6 @@ internal fun AlarmScreen(a: ActiveAlarm, onAck: () -> Unit) {
                 Text(stringResource(R.string.action_ack_short), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { contentDescription = ack })
             }
         }
+      }
     }
 }

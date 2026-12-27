@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sample labels (QR) -->
+    <string name="st_label_title">Štítek vzorku</string>
+    <string name="st_label_id_cd">ID štítku %1$s</string>
+    <string name="st_label_make">Vytvořit štítek</string>
+    <string name="st_labels_action">Štítky</string>
+    <string name="st_scan_label">Skenovat štítek</string>
+    <string name="st_label_sheet_title">Štítky vzorků</string>
+    <plurals name="st_labels_count">
+        <item quantity="one">%d štítek</item>
+        <item quantity="few">%d štítky</item>
+        <item quantity="many">%d štítku</item>
+        <item quantity="other">%d štítků</item>
+    </plurals>
+    <string name="st_label_size">Formát štítku</string>
+    <string name="st_label_fmt_brother">Role 62 mm (Brother DK)</string>
+    <string name="st_label_fmt_50x30">50 × 30 mm</string>
+    <string name="st_label_fmt_a4">Arch A4, 3 × 8</string>
+    <string name="st_label_start_at">Začít štítkem %1$d z %2$d</string>
+    <string name="st_label_start_less">Začít o jeden štítek dříve</string>
+    <string name="st_label_start_more">Začít o jeden štítek později</string>
+    <string name="st_label_print">Tisk</string>
+    <string name="st_label_save_pdf">Uložit PDF</string>
+    <string name="st_label_share_pdf">Sdílet PDF</string>
+    <string name="st_label_share_png">Sdílet obrázek</string>
+    <string name="st_label_privacy">QR kód obsahuje jen identifikátor nálezu. Neobsahuje polohu, název, naměřenou hodnotu ani osobní údaje.</string>
+    <string name="st_label_preview_cd">Náhled štítku</string>
+</resources>

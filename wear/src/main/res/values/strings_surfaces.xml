@@ -5,7 +5,6 @@
     <string name="complication_dose_rate">Dose rate</string>
     <string name="complication_cumulative_dose">Cumulative dose</string>
     <string name="complication_status">Status</string>
-    <string name="watch_face_name" translatable="false">FieldTick</string>
     <string name="surf_short_battery">%1$d%%</string>
     <string name="surf_muted">Muted</string>
     <string name="cd_surf_status">FieldTick status</string>
@@ -18,6 +17,8 @@
     <string name="surf_ago">^1 ago</string>
     <string name="surf_short_offline">offline</string>
     <string name="surf_short_dose">dose</string>
+    <!-- Quantity labels in front of the unit, so the current-reading and accumulated-dose
+         complications are told apart by name as well as by icon and gauge. -->
     <string name="surf_no_session">No session</string>
     <string name="surf_detector_offline">Detector offline</string>
     <string name="surf_session_ended">Session ended</string>
@@ -26,8 +27,8 @@
     <string name="surf_dose_long_detector">Detector %1$s</string>
     <string name="surf_dose_alarm_at">Alarm at %1$s</string>
     <string name="surf_ratio_background">%1$s background</string>
-    <string name="cd_surf_rate">Dose rate %1$s</string>
-    <string name="cd_surf_dose">Session dose %1$s</string>
+    <string name="cd_surf_rate">Current dose rate %1$s</string>
+    <string name="cd_surf_dose">Accumulated dose %1$s</string>
     <string name="cd_surf_no_data">FieldTick: no current reading</string>
 
     <!-- Tile -->
@@ -38,7 +39,6 @@
     <string name="tile_no_session">No session</string>
     <string name="tile_start_hint">Start a session in FieldTick on the phone</string>
     <string name="tile_session">Session</string>
-    <string name="tile_detector">Detector</string>
     <string name="tile_open_app">Open FieldTick</string>
     <string name="tile_find_marked">Find marked</string>
     <string name="tile_announced">Announcing</string>

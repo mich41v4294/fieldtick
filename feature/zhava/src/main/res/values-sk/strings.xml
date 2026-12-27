@@ -6,7 +6,7 @@
     <string name="zm_nearby_link">Žhavá místa v okolí</string>
     <string name="zm_filter_spectra_note">Spektrá nemajú na webe Žhavá místa mapovú vrstvu; nájdete ich vo výsledkoch hľadania.</string>
     <string name="zm_legend_point">Miesto z webu Žhavá místa (kosoštvorec)</string>
-    <string name="zm_intro_title">Krajšie okno do webu Žhavá místa</string>
+    <string name="zm_intro_title">Prehľadné okno do webu Žhavá místa</string>
     <string name="zm_intro_body">Toto je prehliadač verejných dát zo zhavamista.cz, českej občianskej mapy. Dáta iba zobrazuje. Miesta, trasy a fotky patria autorom a komunite webu Žhavá místa (CC BY-NC). FieldTick ich nikde znova nezverejňuje; každý detail odkazuje na originál.</string>
     <string name="zm_intro_rules">Dodržiavajte prosím ich pravidlá: rešpektujte súkromné pozemky, zákazy vstupu a chránené územia a nelezte do starých banských diel. Vlastné nálezy pridávajte na ich webe alebo v aplikácii.</string>
     <string name="zm_credit_note">Zobrazené z webu Žhavá místa len na čítanie. Dáta © autor a prispievatelia webu Žhavá místa (CC BY-NC); FieldTick ich znova nezverejňuje.</string>

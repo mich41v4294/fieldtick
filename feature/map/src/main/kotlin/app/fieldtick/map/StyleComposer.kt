@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.map.pack.offlineCachingAllowed
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -25,6 +26,9 @@ object StyleComposer {
     const val DEM_SOURCE_ID = "fieldtick-dem"
     const val HILLSHADE_LAYER_ID = "fieldtick-hillshade"
     const val DEM_MAX_ZOOM = 12
+
+    /** Lowest zoom of the ~30 m terrain hillshade shown as the LiDAR fallback. */
+    const val FALLBACK_MIN_ZOOM = 4
     const val CZ_SOURCE_ID = "fieldtick-ortho-cz"
     const val SK_SOURCE_ID = "fieldtick-ortho-sk"
 
@@ -38,7 +42,7 @@ object StyleComposer {
         "<a href=\"https://openfreemap.org\">OpenFreeMap</a> <a href=\"https://www.openmaptiles.org/\">© OpenMapTiles</a> " +
             "Data from <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>"
     private const val DEM_ATTRIBUTION =
-        "<a href=\"https://github.com/tilezen/joerd/blob/master/docs/attribution.md\">Mapzen Terrain Tiles</a>"
+        "Terrain (~30 m, not LiDAR): <a href=\"https://github.com/tilezen/joerd/blob/master/docs/attribution.md\">Mapzen Terrain Tiles</a>"
 
     private val json = Json { prettyPrint = false }
 
@@ -96,10 +100,12 @@ object StyleComposer {
         }
 
         var layers = root["layers"]?.jsonArray?.toMutableList() ?: mutableListOf()
-        if (hillshade) {
+        if (hillshade || selection.lidar) {
+            // With LiDAR on, the same terrain hillshade is the seamless fallback below the national
+            // layers (and the only terrain shading at zoom levels where LiDAR is not requested).
             sources[DEM_SOURCE_ID] = demSource(base)
             val idx = hillshadeInsertIndex(layers)
-            layers = layers.toMutableList().also { it.add(idx, hillshadeLayer()) }
+            layers = layers.toMutableList().also { it.add(idx, hillshadeLayer(if (selection.lidar) FALLBACK_MIN_ZOOM else 8)) }
         }
         if (selection.lidar) {
             // Insert below labels and vector content. Reversing the registry keeps the same
@@ -144,7 +150,12 @@ object StyleComposer {
             // above the base imagery (and before LIDAR) so offline downloads contain them too.
             addOptionalLayers(sources, layers, base, selection, offline, insertIndex = layers.size)
         }
-        if (selection.lidar) for (provider in lidarProviders(offline)) layers.add(lidarLayer(provider))
+        if (selection.lidar) {
+            // Seamless ~30 m terrain below the national layers, above the imagery.
+            sources[DEM_SOURCE_ID] = demSource(base)
+            layers.add(hillshadeLayer(FALLBACK_MIN_ZOOM))
+            for (provider in lidarProviders(offline)) layers.add(lidarLayer(provider))
+        }
         return buildJsonObject {
             put("version", 8)
             put("name", "FieldTick Aerial CZ+SK")
@@ -162,7 +173,7 @@ object StyleComposer {
         offline: Boolean,
         insertIndex: Int = hillshadeInsertIndex(layers),
     ) {
-        val providers = MapLayerProviders.enabled(selection).filter { !offline || it.offlineAllowed }
+        val providers = MapLayerProviders.enabled(selection).filter { !offline || it.offlineCachingAllowed }
         for (provider in providers.asReversed()) {
             if (!sources.containsKey(provider.sourceId)) sources[provider.sourceId] = optionalSource(provider, base)
             if (layers.none { (it as? JsonObject)?.get("id")?.jsonPrimitive?.contentOrNullSafe() == provider.layerId }) {
@@ -266,11 +277,11 @@ object StyleComposer {
         put("attribution", DEM_ATTRIBUTION)
     }
 
-    private fun hillshadeLayer() = buildJsonObject {
+    private fun hillshadeLayer(minZoom: Int) = buildJsonObject {
         put("id", HILLSHADE_LAYER_ID)
         put("type", "hillshade")
         put("source", DEM_SOURCE_ID)
-        put("minzoom", 8)
+        put("minzoom", minZoom)
         put(
             "paint",
             buildJsonObject {
@@ -301,7 +312,7 @@ object StyleComposer {
 
     /** Offline styles must not declare sources whose terms prohibit automatic harvesting. */
     private fun lidarProviders(offline: Boolean): List<LidarProvider> =
-        LidarSources.ALL.filter { !offline || it.offlineAllowed }
+        LidarSources.ALL.filter { !offline || it.offlineCachingAllowed }
 
     private fun lidarSource(provider: LidarProvider, base: String) = rasterSource(
         provider.tileTemplate(base), provider.coverage, provider.minZoom, provider.maxZoom, provider.attributionHtml,

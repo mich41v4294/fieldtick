@@ -110,7 +110,7 @@
     <string name="st_fmt_rctrk">Trasa RadiaCode (.rctrk)</string>
     <string name="st_fmt_rctrk_desc">Otevře se v aplikaci RadiaCode; nejlepší formát trasy pro Žhavá místa</string>
     <string name="st_fmt_csv">Tabulka CSV</string>
-    <string name="st_fmt_csv_desc">Každé měření s časem, polohou, µSv/h a cps</string>
+    <string name="st_fmt_csv_desc">Každé měření s časem, polohou, μSv/h a cps</string>
     <string name="st_fmt_gpx">GPX</string>
     <string name="st_fmt_gpx_desc">Trasa a nálezy jako body pro GPS aplikace a OsmAnd</string>
     <string name="st_fmt_kml">KML</string>
@@ -167,8 +167,8 @@
     <string name="st_cmp_peak_higher">%1$s ukazuje víc</string>
     <string name="st_cmp_equal">Oba ukazují stejně</string>
     <string name="st_cmp_factor">%1$s× silnější</string>
-    <string name="st_cmp_net">Netto při kontaktu</string>
-    <string name="st_cmp_ratio">× pozadí</string>
+    <string name="st_cmp_net">Čistý signál při kontaktu</string>
+    <string name="st_cmp_ratio">Vůči pozadí</string>
     <string name="st_cmp_peak">Špička</string>
     <string name="st_cmp_sensitivity">%1$s · %2$s\u00A0cps na %3$s</string>
     <string name="st_cmp_fair_title">Férově napříč detektory</string>
@@ -188,12 +188,12 @@
     <string name="st_values">Hodnoty</string>
     <string name="st_peak_dose_rate">Špičkový dávkový příkon</string>
     <string name="st_peak_cps">Špičková četnost</string>
-    <string name="st_ratio">× pozadí</string>
+    <string name="st_ratio">Vůči pozadí</string>
     <string name="st_rock_title">Měření kamene</string>
-    <string name="st_rock_net">Netto při kontaktu</string>
+    <string name="st_rock_net">Čistý signál při kontaktu</string>
     <string name="st_rock_contact_dose">Dávkový příkon v kontaktu</string>
     <string name="st_rock_net_dose">Čistý dávkový příkon</string>
-    <string name="st_rock_gross">Brutto</string>
+    <string name="st_rock_gross">Celkem</string>
     <string name="st_rock_significance">Významnost</string>
     <string name="st_rock_duration">Doba měření</string>
     <string name="st_rock_none">Neměřeno. V režimu kamene přiložte kámen k detektoru a získáte ustálenou, porovnatelnou hodnotu.</string>
@@ -203,10 +203,11 @@
     <string name="st_spectrum_hint_indicative">Orientační odhad, ne laboratorní analýza</string>
     <string name="st_location">Poloha</string>
     <string name="st_accuracy">±%1$s\u00A0m</string>
+    <string name="st_share_location">Sdílet polohu</string>
+    <string name="st_share_start">Sdílet začátek</string>
+    <string name="st_share_end">Sdílet konec</string>
     <string name="st_navigate">Navigovat sem</string>
     <string name="st_privacy">Soukromí</string>
-    <string name="st_privacy_private_body">Soukromé nálezy se nikde nezveřejňují. Sdílet je můžete jen sami; karty ve výchozím stavu skryjí místo a souřadnice se rozmažou podle volby níže.</string>
-    <string name="st_privacy_public_body">Tento nález lze sdílet. Souřadnice se rozmažou podle volby níže.</string>
     <string name="st_blur_title">Rozmazat souřadnice při sdílení</string>
     <string name="st_blur_exact">Bez</string>
     <string name="st_blur_m">%1$s\u00A0m</string>
@@ -217,7 +218,7 @@
     <string name="st_export_find">Exportovat nález</string>
     <string name="st_delete_find_title">Smazat tento nález?</string>
     <string name="st_delete_find_body">Smažou se i jeho fotky, měření kamene a spektrum.</string>
-    <string name="st_session_link">Ze záznamu</string>
+    <string name="st_session_link">Ze záznamu %1$s</string>
 
     <!-- Share card sheet -->
     <string name="st_card_title">Sdílet kartu s fotkou</string>
@@ -237,7 +238,9 @@
     <string name="st_rock_sort_ratio">× pozadí</string>
     <string name="st_rock_sort_newest">Nejnovější</string>
     <string name="st_rocks_empty_title">Žádná měření kamenů</string>
-    <string name="st_rocks_empty_body">Spusťte režim kamene na obrazovce Živě a držte vzorek u detektoru, dokud se výsledek neustálí.</string>
+    <string name="st_rocks_empty_body">Změřte kámen a uvidíte ho tady v žebříčku: držte vzorek u detektoru, dokud se výsledek neustálí.</string>
+    <string name="st_rocks_start">Zahájit měření kamene</string>
+    <string name="st_rocks_how_to">Jak změřit kámen</string>
     <string name="st_rock_unnamed">Kámen %1$s</string>
 
     <string name="st_sum_measured">Měřeno</string>
@@ -272,4 +275,148 @@
     <string name="st_published_no">Zatím ne</string>
     <string name="st_card_place_blur">Zaokrouhleno asi na %1$s (na kartě nikdy přesně).</string>
     <string name="st_placed_on_map">Umístěno na mapě (bez měření)</string>
+    <string name="st_zhava_needs_location">Žhavá místa vyžadují polohu. Tento nález byl uložen bez ní (poloha vypnutá nebo zatím bez GPS).</string>
+    <!-- Shared trips (*.fieldtick) -->
+    <string name="st_trip_share">Sdílet výlet…</string>
+    <string name="st_trip_title">Sdílet výlet</string>
+    <string name="st_trip_name">Název výletu</string>
+    <string name="st_trip_author">Vaše jméno (volitelné)</string>
+    <string name="st_trip_author_hint">Uvidí ho lidé, se kterými výlet sdílíte. Nechte prázdné, chcete-li zůstat anonymní.</string>
+    <string name="st_trip_photos">Zahrnout fotky</string>
+    <string name="st_trip_photos_hint">Zmenšené, bez údajů z fotoaparátu včetně GPS. Soubor bude větší.</string>
+    <string name="st_trip_voice">Zahrnout hlasové poznámky</string>
+    <string name="st_trip_voice_hint">Nahrávky, které jste u nálezů pořídili, beze změny. Soubor bude větší.</string>
+    <string name="st_trip_voice_rounded_hint">Se zaokrouhlenými polohami nejsou dostupné: hlasová poznámka může prozradit přesné místo.</string>
+    <string name="st_voice_title">Hlasové poznámky</string>
+    <string name="st_voice_empty">Zatím žádné hlasové poznámky. Nahrajte jednu a popište, co vidíte.</string>
+    <string name="st_voice_record">Nahrát hlasovou poznámku</string>
+    <string name="st_voice_idle_hint">Klepnutím nahrávání spustíte, dalším klepnutím ho ukončíte, nebo tlačítko podržte, dokud mluvíte. Nejdéle %1$s.</string>
+    <string name="st_voice_recording_hint">Nahrává se. Klepnutím nahrávání ukončíte, případně tlačítko pusťte, pokud ho držíte.</string>
+    <string name="st_voice_timer">%1$s z %2$s</string>
+    <string name="st_voice_saving">Ukládání…</string>
+    <string name="st_voice_mic_busy">Mikrofon právě počítá impulzy pro váš detektor. Chcete-li nahrát poznámku, ukončete toto měření.</string>
+    <string name="st_voice_elsewhere">Právě se nahrává hlasová poznámka k jinému nálezu.</string>
+    <string name="st_voice_start_cd">Nahrát hlasovou poznámku</string>
+    <string name="st_voice_stop_cd">Zastavit nahrávání</string>
+    <string name="st_voice_play_cd">Přehrát: %1$s</string>
+    <string name="st_voice_pause_cd">Pozastavit: %1$s</string>
+    <string name="st_voice_more_cd">Další akce: %1$s</string>
+    <string name="st_voice_seek_cd">Pozice přehrávání</string>
+    <string name="st_voice_rename">Přejmenovat</string>
+    <string name="st_voice_name">Název</string>
+    <string name="st_voice_transcribe">Přepsat do poznámky</string>
+    <string name="st_voice_transcribing">Přepisuje se v tomto telefonu…</string>
+    <string name="st_voice_delete_title">Smazat tuto hlasovou poznámku?</string>
+    <string name="st_voice_delete_body">Nahrávka se odstraní z tohoto telefonu. Tuto akci nelze vrátit.</string>
+    <string name="st_trip_areas">Zahrnout uložené oblasti</string>
+    <string name="st_trip_areas_hint">Oblasti měření, ve kterých jste chodili, aby je přátelé mohli přidat na svou mapu. Jejich obrysy se řídí nastavením poloh.</string>
+    <string name="st_trip_spectra">Zahrnout spektra</string>
+    <string name="st_trip_positions">Polohy</string>
+    <string name="st_trip_pos_exact">Přesné</string>
+    <string name="st_trip_pos_rounded">Asi 100 m</string>
+    <string name="st_trip_pos_exact_hint">Nejlepší pro přátele: najdou stejná místa. Zahrnuje vaše poznámky k nálezům.</string>
+    <string name="st_trip_pos_rounded_hint">Pro širší sdílení: polohy se zaokrouhlí na mřížku 100 m, poznámky, hlasové poznámky a nadmořská výška se vynechají. Zahrnou se jen sdílitelné nálezy a ze skupiny jen členové, kteří povolují veřejné sdílení.</string>
+    <string name="st_trip_privacy_note">Soubor nikdy neobsahuje sériové číslo vašeho detektoru ani žádný účet. Zůstává ve vašem telefonu, dokud ho někam neodešlete.</string>
+    <string name="st_trip_from">Od: %1$s</string>
+    <string name="st_trip_select">Vybrat</string>
+    <string name="st_trip_cancel_selection">Zrušit výběr</string>
+    <plurals name="st_trip_intro">
+        <item quantity="one">Jeden soubor .fieldtick s tímto záznamem a jeho nálezy pro přátele, kteří používají FieldTick. Nic se nenahrává – sami si vyberete, kam půjde.</item>
+        <item quantity="few">Jeden soubor .fieldtick s těmito %1$d záznamy a jejich nálezy pro přátele, kteří používají FieldTick. Nic se nenahrává – sami si vyberete, kam půjde.</item>
+        <item quantity="many">Jeden soubor .fieldtick s těmito %1$d záznamy a jejich nálezy pro přátele, kteří používají FieldTick. Nic se nenahrává – sami si vyberete, kam půjde.</item>
+        <item quantity="other">Jeden soubor .fieldtick s těmito %1$d záznamy a jejich nálezy pro přátele, kteří používají FieldTick. Nic se nenahrává – sami si vyberete, kam půjde.</item>
+    </plurals>
+    <plurals name="st_trip_selected">
+        <item quantity="one">Vybráno: %1$d</item>
+        <item quantity="few">Vybráno: %1$d</item>
+        <item quantity="many">Vybráno: %1$d</item>
+        <item quantity="other">Vybráno: %1$d</item>
+    </plurals>
+    <string name="st_trip_row_desc">Jeden soubor pro přátele: trasy, nálezy, volitelně fotky a spektra.</string>
+    <string name="st_trip_default_title">Výlet %1$s</string>
+    <string name="st_trip_group">Zahrnout stopy a nálezy skupiny</string>
+    <string name="st_trip_group_hint">Stopy a nálezy všech z této vycházky skupiny, označené jejich jmény. Jen pro vaše přátele.</string>
+    <string name="st_trip_group_rounded_hint">Zaokrouhlené polohy jsou pro širší sdílení: stopy zůstanou jen přátelům, kteří veřejné sdílení povolili, a z jejich nálezů jen ty označené jako sdílitelné.</string>
+    <!-- Group outings in Records -->
+    <plurals name="st_grp_chip">
+        <item quantity="one">Skupina: %1$s, %2$d člověk</item>
+        <item quantity="few">Skupina: %1$s, %2$d lidé</item>
+        <item quantity="many">Skupina: %1$s, %2$d lidí</item>
+        <item quantity="other">Skupina: %1$s, %2$d lidí</item>
+    </plurals>
+    <string name="st_grp_title">Vycházka skupiny: %1$s</string>
+    <string name="st_grp_me">%1$s (vy)</string>
+    <string name="st_grp_max">max. %1$s</string>
+    <string name="st_grp_incomplete">Neúplné</string>
+    <string name="st_grp_sync_complete">Všechny stopy jsou úplné.</string>
+    <string name="st_grp_sync_incomplete">Zatím neúplné stopy: %1$d.</string>
+    <string name="st_grp_sync_hint">Chybějící části dorazí, až budete zase v dosahu.</string>
+    <string name="st_grp_finds_title">Nálezy skupiny</string>
+    <string name="st_grp_find_unnamed">Nález</string>
+    <string name="st_grp_keep">Ponechat</string>
+    <string name="st_grp_kept">Ponecháno</string>
+    <string name="st_grp_keep_cd">Ponechat nález „%1$s“ mezi vašimi nálezy</string>
+
+    <!-- Elevation + dose profile -->
+    <string name="st_profile_title">Výškový profil</string>
+    <string name="st_profile_axis_distance">Vzdálenost</string>
+    <string name="st_profile_axis_time">Čas</string>
+    <string name="st_profile_elevation">Nadmořská výška</string>
+    <string name="st_profile_ascent">Stoupání</string>
+    <string name="st_profile_descent">Klesání</string>
+    <string name="st_profile_lowest">Nejnižší bod</string>
+    <string name="st_profile_highest">Nejvyšší bod</string>
+    <string name="st_profile_source_gnss">Výška podle GPS, vyhlazená</string>
+    <string name="st_profile_source_baro">Výška podle barometru, ukotvená k GPS</string>
+    <string name="st_profile_source_baro_relative">Výška podle barometru, relativně k začátku</string>
+    <string name="st_profile_max_dose">Maximum %1$s v %2$s, výška %3$s</string>
+    <string name="st_profile_hint">Tažením zobrazíte hodnoty, štípnutím přiblížíte</string>
+    <string name="st_profile_reset_zoom">Obnovit přiblížení</string>
+    <string name="st_profile_next_segment">Další úsek</string>
+    <string name="st_profile_previous_segment">Předchozí úsek</string>
+    <string name="st_profile_cd">Profil výšky a dávkového příkonu, %1$s. Stoupání %2$s, klesání %3$s, nejnižší bod %4$s, nejvyšší bod %5$s. Maximální dávkový příkon %6$s v %7$s.</string>
+    <string name="st_profile_scrub">%1$s · výška %2$s · %3$s</string>
+    <!-- Group outings: who is in a share (consent) -->
+    <string name="st_grp_you">vy</string>
+    <string name="st_grp_included">Zahrnuto: %1$s</string>
+    <plurals name="st_grp_left_out">
+        <item quantity="one">Vynecháno: %1$s (veřejné sdílení není povoleno)</item>
+        <item quantity="few">Vynecháno: %1$s (veřejné sdílení není povoleno)</item>
+        <item quantity="many">Vynecháno: %1$s (veřejné sdílení není povoleno)</item>
+        <item quantity="other">Vynecháno: %1$s (veřejné sdílení není povoleno)</item>
+    </plurals>
+    <string name="st_grp_line_join">%1$s · %2$s</string>
+    <string name="st_bulk_share_title">Sdílet se skupinou i starší nálezy?</string>
+    <plurals name="st_bulk_share_text">
+        <item quantity="one">%1$d nález z doby před touto vycházkou bude sdílen se skupinou, s přesnou polohou.</item>
+        <item quantity="few">%1$d nálezy z doby před touto vycházkou budou sdíleny se skupinou, s přesnými polohami.</item>
+        <item quantity="many">%1$d nálezu z doby před touto vycházkou bude sdíleno se skupinou, s přesnými polohami.</item>
+        <item quantity="other">%1$d nálezů z doby před touto vycházkou bude sdíleno se skupinou, s přesnými polohami.</item>
+    </plurals>
+    <string name="st_bulk_share_all">Sdílet</string>
+    <string name="st_bulk_share_only_new">Jen nové</string>
+    <string name="st_bulk_share_cancel">Zrušit</string>
+    <plurals name="st_grp_left_out_finds">
+        <item quantity="one">%1$d nález přátel vynechán (není označen jako sdílitelný)</item>
+        <item quantity="few">%1$d nálezy přátel vynechány (nejsou označeny jako sdílitelné)</item>
+        <item quantity="many">%1$d nálezu přátel vynecháno (nejsou označeny jako sdílitelné)</item>
+        <item quantity="other">%1$d nálezů přátel vynecháno (nejsou označeny jako sdílitelné)</item>
+    </plurals>
+    <string name="st_grp_find_blocked">Tento nález pochází od člena %1$s. Nelze jej zveřejnit: %1$s by musel povolit veřejné sdílení a označit nález jako sdílitelný.</string>
+    <string name="st_zhava_export_group">Exportovat trasy skupiny (.gpx)</string>
+    <string name="st_vis_group">Skupinové</string>
+    <string name="st_group_cd">Sdíleno s vaší skupinou</string>
+    <string name="st_vis_title">Kdo uvidí tento nález</string>
+    <string name="st_vis_set_action">Změnit, kdo uvidí vybrané nálezy</string>
+    <string name="st_privacy_group_body">Během vycházky se odesílá vaší skupině, nikde se nezveřejňuje. Sdílet ho můžete i sami; karty ve výchozím stavu skryjí místo a souřadnice se rozmažou podle volby níže.</string>
+    <string name="st_privacy_private_body">Tento nález vidíte jen vy: neodesílá se skupině ani se nezveřejňuje. Sdílet ho můžete jen sami; karty ve výchozím stavu skryjí místo a souřadnice se rozmažou podle volby níže.</string>
+    <string name="st_privacy_public_body">Tento nález lze sdílet se skupinou i zveřejnit. Souřadnice se rozmažou podle volby níže.</string>
+    <string name="st_trip_private_finds">Zahrnout soukromé nálezy</string>
+    <string name="st_trip_private_finds_hint">Nálezy nastavené jako soukromé se vynechají, pokud to nezapnete. Skupinové a sdílitelné nálezy jsou zahrnuty vždy.</string>
+    <string name="st_trip_private_finds_rounded_hint">Při zaokrouhlených polohách se zahrnou jen sdílitelné nálezy. Zapnutím přidáte i své skupinové a soukromé nálezy.</string>
+    <string name="st_analysis_line">Analýza: %1$s · %2$s</string>
+    <string name="st_analysis_conf_low">nízká spolehlivost</string>
+    <string name="st_analysis_conf_medium">střední spolehlivost</string>
+    <string name="st_analysis_conf_high">vysoká spolehlivost</string>
+    <string name="st_rock_net_explain">Čistý signál je měření po odečtení pozadí. „Celkem“ je vše, co detektor napočítal, včetně pozadí.</string>
 </resources>

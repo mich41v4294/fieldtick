@@ -132,7 +132,7 @@ internal fun RockMeasurementContent(rock: RockUiState, state: LiveUiState, actio
                 )
                 rock.doseRateMicroSvH?.let {
                     Text(
-                        "≈ " + LiveFormat.doseRate(it, unit) + " " + unit.label + " " + stringResource(R.string.live_rock_at_contact),
+                        "≈ " + LiveFormat.doseRateText(it, unit) + " " + stringResource(R.string.live_rock_at_contact),
                         style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
                     )
                 }

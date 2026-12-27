@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Share location -->
+    <string name="geo_filter_label">Open location in FieldTick</string>
+    <string name="geo_share_title">Share location</string>
+    <string name="geo_share_cd">Share location</string>
+    <string name="geo_share_exact">Exact location</string>
+    <string name="geo_share_approx">Approximate, about %1$d\u00A0m</string>
+    <string name="geo_share_private_hint">This find is private. The apps you send its location to will know where it is. Choose approximate to hide the exact spot.</string>
+    <string name="geo_share_public_hint">Public finds are shared approximately by default, with the blur from Settings.</string>
+    <string name="geo_open_google">Open in Google Maps</string>
+    <string name="geo_navigate">Start navigation</string>
+    <string name="geo_navigate_summary">In Google Maps, Mapy.cz or another navigation app</string>
+    <string name="geo_open_mapy">Open in Mapy.cz</string>
+    <string name="geo_open_any">Open in any map app</string>
+    <string name="geo_open_any_summary">GeoShare, OsmAnd, Organic Maps and others</string>
+    <string name="geo_share_text">Share as text</string>
+    <string name="geo_copy">Copy coordinates</string>
+    <string name="geo_copied">Coordinates copied</string>
+    <string name="geo_no_app">No app on this phone can open this</string>
+    <string name="geo_format_label">Coordinate format for copying and sharing</string>
+    <string name="geo_format_decimal">Decimal</string>
+    <string name="geo_format_dms">Degrees</string>
+    <string name="geo_format_both">Both</string>
+
+    <!-- Receiving a location -->
+    <string name="geo_from_google">Location from Google Maps</string>
+    <string name="geo_from_mapy">Location from Mapy.cz</string>
+    <string name="geo_from_osm">Location from OpenStreetMap</string>
+    <string name="geo_from_osmand">Location from OsmAnd</string>
+    <string name="geo_from_plus">Location from a Plus code</string>
+    <string name="geo_from_coordinates">Location from shared coordinates</string>
+    <string name="geo_from_geo">Location from a map app</string>
+    <string name="geo_from_other">Location from a map link</string>
+    <string name="geo_unnamed">Shared location</string>
+    <string name="geo_save_find">Save as find</string>
+    <string name="geo_saved">Saved as a find</string>
+    <string name="geo_save_failed">Could not save the find</string>
+    <string name="geo_plan_sweep">Plan sweep around here</string>
+    <string name="geo_none">No location found in what was shared.</string>
+    <string name="geo_search_only">This link has no coordinates, only a search for “%1$s”. Open it in a map app, or use the search on the map.</string>
+
+    <!-- Short links -->
+    <string name="geo_service_google">Google</string>
+    <string name="geo_service_mapy">Mapy.cz (Seznam)</string>
+    <string name="geo_service_osm">OpenStreetMap</string>
+    <string name="geo_short_title">Look up this short link?</string>
+    <string name="geo_short_body">This link holds only a short code, so the place is known only to %1$s. FieldTick can ask them once. They then see this phone’s internet address and which link it was. Nothing else is sent and the link is not saved. You can also share the link through GeoShare, which looks it up for you.</string>
+    <string name="geo_short_confirm">Look up</string>
+    <string name="geo_short_working">Looking up the place…</string>
+    <string name="geo_short_offline">There is no internet connection. Try again later.</string>
+    <string name="geo_short_failed">The link could not be looked up. Share it through GeoShare, or open it in a browser.</string>
+    <string name="geo_short_no_coordinates">This link leads to a search, not to a place with coordinates.</string>
+</resources>

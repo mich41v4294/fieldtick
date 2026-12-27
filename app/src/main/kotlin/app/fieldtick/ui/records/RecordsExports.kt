@@ -3,6 +3,7 @@ package app.fieldtick.ui.records
 import app.fieldtick.data.db.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SpectrumSnapshot
+import app.fieldtick.data.db.calibrationProvenance
 import app.fieldtick.data.storage.FileStore
 import app.fieldtick.export.CoordinateBlur
 import app.fieldtick.export.CsvWriter
@@ -111,20 +112,24 @@ object RecordsExports {
         publish: Boolean,
         /** The user confirmed "Exact location" for this one share (only meaningful with [publish] and blur 0). */
         exactConfirmed: Boolean = false,
+        /** The other members of the session's group outing; their tracks and finds go into GPX/KML/GeoJSON (consent applied here). */
+        group: GroupShareSnapshot? = null,
     ): File {
         val blur = if (publish) SharingConfig.publishBlur(blurMeters, exactConfirmed) else blurMeters.coerceAtLeast(0)
+        val others = GroupShare.export(group, publish, blur)
         val file = files.newExportFile(fileName(title, session.startWallMs, format.extension, if (publish) max(blur, 1) else 0, zone))
         // Published (blurred) files carry only the user's public finds, without private details.
         val exportFinds = finds.filter { !publish || !it.isPrivate }
             .map { exportFind(it, blur, publish) }
-            .filter { validPosition(it.lat, it.lon) }
+            .filter { validPosition(it.lat, it.lon) } + others.finds.filter { validPosition(it.lat, it.lon) }
+        val extraTracks = others.tracks.filter { t -> t.points.any { validPosition(it.lat, it.lon) } }
         file.outputStream().buffered().use { out ->
             when (format) {
                 SessionExportFormat.RCTRK -> RcTrackWriter.write(track(session, title, samples, blur, publish), out)
                 SessionExportFormat.CSV -> CsvWriter.write(csvSamples(session, samples, blur), out)
-                SessionExportFormat.GPX -> GpxWriter.write(track(session, title, samples, blur, publish), exportFinds, out, CREATOR)
-                SessionExportFormat.KML -> KmlWriter.write(track(session, title, samples, blur, publish), exportFinds, out, zone = zone)
-                SessionExportFormat.GEOJSON -> GeoJsonWriter.write(track(session, title, samples, blur, publish), exportFinds, out)
+                SessionExportFormat.GPX -> GpxWriter.write(track(session, title, samples, blur, publish), exportFinds, out, CREATOR, extraTracks = extraTracks)
+                SessionExportFormat.KML -> KmlWriter.write(track(session, title, samples, blur, publish), exportFinds, out, zone = zone, extraTracks = extraTracks)
+                SessionExportFormat.GEOJSON -> GeoJsonWriter.write(track(session, title, samples, blur, publish), exportFinds, out, extraTracks = extraTracks)
             }
         }
         return file
@@ -189,6 +194,8 @@ object RecordsExports {
         note = s.note,
         firmware = firmware?.trim()?.ifEmpty { null },
         background = background?.takeIf { it.counts.size == s.counts.size && it.id != s.id }?.let { exportSpectrum(it) },
+        a3 = s.a3,
+        calibration = s.calibrationProvenance,
     )
 
     /**
@@ -214,17 +221,36 @@ object RecordsExports {
         return file
     }
 
-    /** `channel,energy_kev,counts[,background_counts]` — one row per channel, dot decimals. */
+    /**
+     * `channel,energy_center_kev,counts[,background_counts]` — one row per channel, dot decimals. The energy is the
+     * channel's centre, `E(channel + 0.5)`; the header's `calibration=` coefficients are in the N42 convention (channel
+     * lower edge, first channel at 0.0), the same values the N42 and RadiaCode XML exports carry, followed by where
+     * they came from (`calibration_source=`, see [app.fieldtick.model.CalibrationProvenance.summary]). An uncalibrated
+     * spectrum (stored `[0, 1]`) has no energy column and `calibration=none`: its numbers are channels, never keV.
+     */
     fun writeSpectrumCsv(s: ExportSpectrum, w: Writer) {
         val bg = s.background
         w.write("# ${CsvWriter.quote(s.name.ifBlank { "spectrum" })}\r\n")
         w.write("# real_time_s=${ExportFormat.decimal(s.realTimeS, 3)}")
         s.liveTimeS?.let { w.write(",live_time_s=${ExportFormat.decimal(it, 3)}") }
-        w.write(",calibration=${ExportFormat.shortest(s.a0)};${ExportFormat.shortest(s.a1)};${ExportFormat.shortest(s.a2)}\r\n")
-        w.write(if (bg != null) "channel,energy_kev,counts,background_counts\r\n" else "channel,energy_kev,counts\r\n")
+        val uncal = s.isUncalibrated
+        if (uncal) {
+            // No energy scale: no keV column and no coefficients that could be read as one.
+            w.write(",calibration=none")
+        } else {
+            w.write(",calibration=${s.coefficients.joinToString(";") { ExportFormat.shortest(it) }}")
+            w.write(",calibration_convention=n42_lower_edge")
+        }
+        s.calibration?.takeIf { !uncal }?.let { w.write(",calibration_source=${CsvWriter.quote(it.summary(ExportFormat::isoUtcSeconds))}") }
+        w.write("\r\n")
+        // The note (the user's own, plus the indicative isotope analysis when there is one) rides along like in N42/XML.
+        if (uncal) w.write("# uncalibrated: the x axis is the channel number, not keV; run an energy calibration to get energies\r\n")
+        for (line in s.note.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }) w.write("# note: $line\r\n")
+        val energyColumn = if (uncal) "" else "energy_center_kev,"
+        w.write(if (bg != null) "channel,${energyColumn}counts,background_counts\r\n" else "channel,${energyColumn}counts\r\n")
         for (ch in s.counts.indices) {
             w.write(ch.toString()); w.write(",")
-            w.write(ExportFormat.fixed(s.energyKeV(ch.toDouble()), 2)); w.write(",")
+            if (!uncal) { w.write(ExportFormat.fixed(s.channelCentreKeV(ch), 2)); w.write(",") }
             w.write(s.counts[ch].toString())
             if (bg != null) { w.write(","); w.write(bg.counts.getOrElse(ch) { 0 }.toString()) }
             w.write("\r\n")

@@ -15,6 +15,8 @@ import app.fieldtick.map.DoseColorScale
 import app.fieldtick.map.GeoJsonBuilder
 import app.fieldtick.map.LatLon
 import app.fieldtick.map.ui.MapOverlayPlugin
+import app.fieldtick.community.data.CommunityArea
+import app.fieldtick.community.data.CommunityAreas
 import app.fieldtick.community.data.CommunityRouteDetail
 import app.fieldtick.community.data.CommunityColors
 import app.fieldtick.community.data.CommunityGeoJson
@@ -33,6 +35,7 @@ import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.expressions.Expression.has
 import org.maplibre.android.style.expressions.Expression.literal
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.HeatmapLayer
 import org.maplibre.android.style.layers.Layer
 import org.maplibre.android.style.layers.LineLayer
@@ -44,7 +47,7 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Point
 
 /** Theme colours the layer uses (from MaterialTheme; never hard-coded). */
-data class CommunityMapTheme(val outlineArgb: Int, val selectionArgb: Int, val labelArgb: Int)
+data class CommunityMapTheme(val outlineArgb: Int, val selectionArgb: Int, val labelArgb: Int, val areaArgb: Int = selectionArgb)
 
 /**
  * One community source's layer, drawn inside the Map tab's own map ([app.fieldtick.map.ui.SurveyMap])
@@ -62,6 +65,7 @@ class CommunityMapPlugin(val info: SourceInfo, private val density: Float) : Map
     var onPointClick: (Long) -> Unit = {}
     var onStationClick: (Long) -> Unit = {}
     var onRouteClick: (Long) -> Unit = {}
+    var onAreaClick: (Long) -> Unit = {}
 
     private var style: Style? = null
     private val payloads = HashMap<String, String>()
@@ -73,6 +77,7 @@ class CommunityMapPlugin(val info: SourceInfo, private val density: Float) : Map
     private var stations: List<CommunityStation> = emptyList()
     private var routes: List<CommunityRouteDetail> = emptyList()
     private var selectedRouteId: Long? = null
+    private var areas: List<CommunityArea> = emptyList()
     private var selected: LatLon? = null
 
     var visible: Boolean = true
@@ -82,6 +87,11 @@ class CommunityMapPlugin(val info: SourceInfo, private val density: Float) : Map
         set(v) { if (field != v) { field = v; applyVisibility() } }
 
     private var anchorId: String? = null
+
+    // The sample scrubbed on the open route's profile chart (position, colour), for the halo and
+    // the schematic renderer.
+    private var scrubAt: LatLon? = null
+    private var scrubArgb: Int = 0xFF888888.toInt()
 
     override fun install(map: MapLibreMap, style: Style, belowLayerId: String) {
         this.style = style
@@ -122,7 +132,7 @@ class CommunityMapPlugin(val info: SourceInfo, private val density: Float) : Map
                     .withClusterProperty(P_MAXV, literal("max"), get(CommunityGeoJson.P_VALUE)),
             ),
         )
-        for (id in listOf(SRC_STATIONS, SRC_ROUTE, SRC_SELECTED)) {
+        for (id in listOf(SRC_AREAS, SRC_AREA_LABELS, SRC_STATIONS, SRC_ROUTE, SRC_SELECTED, SRC_SCRUB)) {
             st.addSource(GeoJsonSource(id, payloads[id] ?: GeoJsonBuilder.EMPTY, GeoJsonOptions().withTolerance(0.3f)))
         }
         val hasGlyphs = runCatching { st.json.contains("\"glyphs\"") }.getOrDefault(false)
@@ -148,9 +158,26 @@ class CommunityMapPlugin(val info: SourceInfo, private val density: Float) : Map
         set(SRC_ROUTE, json)
     }
 
+    /** Community-drawn areas (already filtered: empty while hidden); [polygons] and [labels] are their GeoJSON. */
+    fun setAreas(list: List<CommunityArea>, polygons: String, labels: String) {
+        areas = list
+        set(SRC_AREAS, polygons)
+        set(SRC_AREA_LABELS, labels)
+    }
+
     fun setSelected(at: LatLon?) {
         selected = at
         set(SRC_SELECTED, if (at == null) GeoJsonBuilder.EMPTY else GeoJsonBuilder(128).point(at.lat, at.lon).build())
+    }
+
+    /**
+     * The sample scrubbed on the open route's dose-along-route chart: a halo on the route line,
+     * the community twin of the session chart's map marker. [doseMicroSvH] colours the dot.
+     */
+    fun setScrubbed(at: LatLon?, doseMicroSvH: Double?) {
+        scrubAt = at
+        scrubArgb = doseMicroSvH?.let { colors.argb(it) } ?: 0xFF888888.toInt()
+        set(SRC_SCRUB, if (at == null) GeoJsonBuilder.EMPTY else GeoJsonBuilder(128).point(at.lat, at.lon).build())
     }
 
     private fun set(src: String, json: String) {
@@ -189,9 +216,15 @@ class CommunityMapPlugin(val info: SourceInfo, private val density: Float) : Map
             return true
         }
         // Points keep priority; a route is a second, explicit way into the existing detail sheet.
-        val route = map.queryRenderedFeatures(bounds, L_ROUTE).firstOrNull() ?: return false
-        val routeId = runCatching { route.getNumberProperty(CommunityGeoJson.P_ROUTE_ID)?.toLong() }.getOrNull() ?: return false
-        onRouteClick(routeId)
+        val route = map.queryRenderedFeatures(bounds, L_ROUTE).firstOrNull()
+        val routeId = route?.let { runCatching { it.getNumberProperty(CommunityGeoJson.P_ROUTE_ID)?.toLong() }.getOrNull() }
+        if (routeId != null) {
+            onRouteClick(routeId)
+            return true
+        }
+        // An area is the last, widest target: the smallest area under the finger wins.
+        val area = CommunityAreas.hitTest(areas, LatLon(latLng.latitude, latLng.longitude)).firstOrNull() ?: return false
+        onAreaClick(area.id)
         return true
     }
 
@@ -211,7 +244,17 @@ class CommunityMapPlugin(val info: SourceInfo, private val density: Float) : Map
                 selected = r.id == selectedRouteId,
             )
         }
-        return MapOverlayPlugin.Schematic(marks, lines)
+        val areaLines = areas.flatMap { a ->
+            a.rings.map { ring ->
+                val closedRing = ring + ring.first()
+                MapOverlayPlugin.SchematicLine(closedRing, closedRing.map { theme?.areaArgb ?: 0xFF888888.toInt() }, dashed = true)
+            }
+        }
+        // The scrubbed route sample sits on the line: a selected mark draws the halo around it.
+        scrubAt?.let { at ->
+            marks += MapOverlayPlugin.SchematicMark(at, scrubArgb, MapOverlayPlugin.Shape.CIRCLE, selected = true)
+        }
+        return MapOverlayPlugin.Schematic(marks, areaLines + lines)
     }
 
     private fun applyVisibility() {
@@ -224,7 +267,7 @@ class CommunityMapPlugin(val info: SourceInfo, private val density: Float) : Map
         vis(L_CLUSTER, !heatmap)
         vis(L_CLUSTER_COUNT, !heatmap)
         vis(L_POINTS, !heatmap)
-        for (id in listOf(L_ROUTE_CASING, L_ROUTE, L_SELECTED, L_STATIONS)) vis(id, true)
+        for (id in listOf(L_AREA_FILL, L_AREA_LINE, L_AREA_LABEL, L_ROUTE_CASING, L_ROUTE, L_SCRUB, L_SELECTED, L_STATIONS)) vis(id, true)
     }
 
     private fun hex(argb: Int) = DoseColorScale.hex(argb)
@@ -238,6 +281,31 @@ class CommunityMapPlugin(val info: SourceInfo, private val density: Float) : Map
         val sel = hex(t.selectionArgb)
         val stops = c.stops().map { (v, h) -> Expression.stop(v, Expression.color(android.graphics.Color.parseColor(h))) }
         val out = ArrayList<Layer>()
+        // Community areas draw first, i.e. below everything else of this layer.
+        val areaColor = hex(t.areaArgb)
+        val areaSel = Expression.eq(get(CommunityAreas.P_SELECTED), literal(true))
+        out += FillLayer(L_AREA_FILL, SRC_AREAS).withProperties(
+            PropertyFactory.fillColor(areaColor),
+            PropertyFactory.fillOpacity(Expression.switchCase(areaSel, literal(0.30f), literal(0.14f))),
+        )
+        out += LineLayer(L_AREA_LINE, SRC_AREAS).withProperties(
+            PropertyFactory.lineColor(areaColor),
+            PropertyFactory.lineWidth(Expression.switchCase(areaSel, literal(3.5f), literal(2f))),
+            // Dashed, so the outline differs from routes and from the user's own coverage areas without relying on colour.
+            PropertyFactory.lineDasharray(arrayOf(3f, 2f)),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        )
+        if (hasGlyphs) {
+            out += SymbolLayer(L_AREA_LABEL, SRC_AREA_LABELS).withProperties(
+                PropertyFactory.textField(Expression.toString(get(CommunityAreas.P_NAME))),
+                PropertyFactory.textSize(12f),
+                PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
+                PropertyFactory.textColor(areaColor),
+                PropertyFactory.textHaloColor(outline),
+                PropertyFactory.textHaloWidth(1.6f),
+                PropertyFactory.textMaxWidth(8f),
+            ).also { it.minZoom = AREA_LABEL_MIN_ZOOM }
+        }
         out += HeatmapLayer(L_HEAT, SRC_HEAT).withProperties(
             PropertyFactory.heatmapWeight(get(CommunityGeoJson.P_WEIGHT)),
             PropertyFactory.heatmapIntensity(Expression.interpolate(Expression.linear(), zoom, Expression.stop(5, 0.6f), Expression.stop(13, 2.2f))),
@@ -257,10 +325,13 @@ class CommunityMapPlugin(val info: SourceInfo, private val density: Float) : Map
         )
         val selectedRoute = Expression.eq(get(CommunityGeoJson.P_SELECTED), literal(true))
         fun routeWidth(normalLow: Float, normalHigh: Float, selectedLow: Float, selectedHigh: Float) =
-            Expression.switchCase(
-                selectedRoute,
-                Expression.interpolate(Expression.linear(), zoom, Expression.stop(8, selectedLow), Expression.stop(17, selectedHigh)),
-                Expression.interpolate(Expression.linear(), zoom, Expression.stop(8, normalLow), Expression.stop(17, normalHigh)),
+            // MapLibre only allows ONE zoom interpolate, at the top level of the expression: the per-feature
+            // choice goes inside the stops (nesting two interpolates in a switchCase is rejected at runtime).
+            Expression.interpolate(
+                Expression.linear(),
+                zoom,
+                Expression.stop(8, Expression.switchCase(selectedRoute, literal(selectedLow), literal(normalLow))),
+                Expression.stop(17, Expression.switchCase(selectedRoute, literal(selectedHigh), literal(normalHigh))),
             )
         fun dashed(layer: LineLayer): LineLayer {
             if (info.routeLineDashed) layer.setProperties(PropertyFactory.lineDasharray(arrayOf(2.5f, 1.5f)))
@@ -279,6 +350,15 @@ class CommunityMapPlugin(val info: SourceInfo, private val density: Float) : Map
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         ))
+        // The scrubbed route sample: a halo on the route line, above the route but below the halo
+        // of a tapped point or station.
+        out += CircleLayer(L_SCRUB, SRC_SCRUB).withProperties(
+            PropertyFactory.circleRadius(15f),
+            PropertyFactory.circleColor(sel),
+            PropertyFactory.circleOpacity(0.30f),
+            PropertyFactory.circleStrokeColor(sel),
+            PropertyFactory.circleStrokeWidth(2.5f),
+        )
         out += CircleLayer(L_SELECTED, SRC_SELECTED).withProperties(
             PropertyFactory.circleRadius(22f),
             PropertyFactory.circleColor(sel),
@@ -380,19 +460,26 @@ class CommunityMapPlugin(val info: SourceInfo, private val density: Float) : Map
     val SRC_STATIONS = "$px-stations"
     val SRC_ROUTE = "$px-route"
     val SRC_SELECTED = "$px-selected"
+    val SRC_AREAS = "$px-areas"
+    val SRC_AREA_LABELS = "$px-area-labels"
+    val SRC_SCRUB = "$px-route-scrub"
 
     val L_HEAT = "$px-heat"
+    val L_AREA_FILL = "$px-area-fill"
+    val L_AREA_LINE = "$px-area-line"
+    val L_AREA_LABEL = "$px-area-label"
     val L_HEAT_POINTS = "$px-heat-points"
     val L_ROUTE_CASING = "$px-route-casing"
     val L_ROUTE = "$px-route-line"
+    val L_SCRUB = "$px-route-scrub-halo"
     val L_SELECTED = "$px-selected-halo"
     val L_CLUSTER = "$px-clusters"
     val L_CLUSTER_COUNT = "$px-cluster-count"
     val L_POINTS = "$px-points-${if (info.pointShape == MarkerShape.DIAMOND) "diamond" else "hexagon"}"
     val L_STATIONS = "$px-stations-square"
 
-    private val ALL_LAYERS = listOf(L_HEAT, L_ROUTE_CASING, L_ROUTE, L_SELECTED, L_CLUSTER, L_CLUSTER_COUNT, L_POINTS, L_HEAT_POINTS, L_STATIONS)
-    private val ALL_SOURCES = listOf(SRC_HEAT, SRC_POINTS, SRC_STATIONS, SRC_ROUTE, SRC_SELECTED)
+    private val ALL_LAYERS = listOf(L_AREA_FILL, L_AREA_LINE, L_AREA_LABEL, L_HEAT, L_ROUTE_CASING, L_ROUTE, L_SCRUB, L_SELECTED, L_CLUSTER, L_CLUSTER_COUNT, L_POINTS, L_HEAT_POINTS, L_STATIONS)
+    private val ALL_SOURCES = listOf(SRC_AREAS, SRC_AREA_LABELS, SRC_HEAT, SRC_POINTS, SRC_STATIONS, SRC_ROUTE, SRC_SELECTED, SRC_SCRUB)
 
     private val IMG_POINT = "$px-${if (info.pointShape == MarkerShape.DIAMOND) "diamond" else "hexagon"}"
     private val IMG_SQUARE = "$px-square"
@@ -400,6 +487,8 @@ class CommunityMapPlugin(val info: SourceInfo, private val density: Float) : Map
     companion object {
         const val P_MAXV = "maxv"
         const val CLUSTER_MAX_ZOOM = 13
+        /** Area names show from here on (below it they would crowd the overview). */
+        const val AREA_LABEL_MIN_ZOOM = 11f
     }
 }
 
@@ -416,18 +505,19 @@ fun rememberCommunityMapPlugins(
     onPointClick: (sourceId: String, id: Long) -> Unit,
     onStationClick: (sourceId: String, id: Long) -> Unit,
     onRouteClick: (sourceId: String, id: Long) -> Unit = { _, _ -> },
+    onAreaClick: (sourceId: String, id: Long) -> Unit = { _, _ -> },
 ): List<CommunityMapPlugin> {
     val density = LocalDensity.current.density
     val ids = state.layers.map { it.id }
     val plugins = remember(ids) { state.layers.map { CommunityMapPlugin(it.info, density) } }
     val scheme = MaterialTheme.colorScheme
     // Cluster numbers are white on the level colour, like the level glyphs of own finds.
-    val theme = CommunityMapTheme(scheme.surface.toArgb(), scheme.primary.toArgb(), androidx.compose.ui.graphics.Color.White.toArgb())
+    val theme = CommunityMapTheme(scheme.surface.toArgb(), scheme.primary.toArgb(), androidx.compose.ui.graphics.Color.White.toArgb(), scheme.tertiary.toArgb())
     val sel = selectedLatLon(state)
     for (plugin in plugins) {
         val layer = state.layer(plugin.info.id) ?: continue
         key(layer.id) {
-            FeedPlugin(plugin, layer, state, theme, colors, sel, onPointClick, onStationClick, onRouteClick)
+            FeedPlugin(plugin, layer, state, theme, colors, sel, onPointClick, onStationClick, onRouteClick, onAreaClick)
         }
     }
     return plugins
@@ -444,11 +534,13 @@ private fun FeedPlugin(
     onPointClick: (sourceId: String, id: Long) -> Unit,
     onStationClick: (sourceId: String, id: Long) -> Unit,
     onRouteClick: (sourceId: String, id: Long) -> Unit,
+    onAreaClick: (sourceId: String, id: Long) -> Unit,
 ) {
     val id = layer.id
     plugin.onPointClick = { onPointClick(id, it) }
     plugin.onStationClick = { onStationClick(id, it) }
     plugin.onRouteClick = { onRouteClick(id, it) }
+    plugin.onAreaClick = { onAreaClick(id, it) }
     // Synchronous so the schematic renderer and the first style install see the data immediately.
     plugin.setTheme(theme, colors)
     plugin.visible = layer.enabled
@@ -466,9 +558,16 @@ private fun FeedPlugin(
         route.id == selectedRouteId || (layer.filter.showRoutes && route.id in visibleRouteIds)
     }.toList()
     val points = layer.points
+    val scrub = state.routeScrub?.takeIf { it.sourceId == id && it.routeId == selectedRouteId }
     LaunchedEffect(plugin, points, colors) {
         val json = withContext(Dispatchers.Default) { CommunityGeoJson.points(points, colors) }
         plugin.setPoints(points, json)
+    }
+    val areas = layer.visibleAreas
+    val selectedAreaId = (state.selection as? Selection.Area)?.takeIf { it.sourceId == id }?.id
+    LaunchedEffect(plugin, areas, selectedAreaId) {
+        val polygons = if (areas.isEmpty()) GeoJsonBuilder.EMPTY else withContext(Dispatchers.Default) { CommunityAreas.polygonsGeoJson(areas, selectedAreaId) }
+        plugin.setAreas(areas, polygons, if (areas.isEmpty()) GeoJsonBuilder.EMPTY else CommunityAreas.labelsGeoJson(areas))
     }
     LaunchedEffect(plugin, stations, colors) { plugin.setStations(stations, CommunityGeoJson.stations(stations, colors)) }
     LaunchedEffect(plugin, routes, selectedRouteId, colors) {
@@ -477,6 +576,8 @@ private fun FeedPlugin(
         }
         plugin.setRoutes(routes, selectedRouteId, json)
     }
+    // The chart scrub of the open route: a halo on its line, like the session chart's map marker.
+    LaunchedEffect(plugin, scrub, colors) { plugin.setScrubbed(scrub?.at, scrub?.microSvH) }
     val mine = sel?.takeIf { state.selection?.sourceId == id }
     LaunchedEffect(plugin, mine) { plugin.setSelected(mine) }
 }
@@ -486,6 +587,7 @@ fun selectedLatLon(s: CommunityUiState): LatLon? = when (val sel = s.selection) 
     is Selection.Point -> sel.point?.let { LatLon(it.lat, it.lon) }
         ?: ((sel.detail as? Remote.Ready)?.value?.data?.let { d -> if (d.lat != null && d.lon != null) LatLon(d.lat, d.lon) else null })
     is Selection.Station -> sel.station?.let { LatLon(it.lat, it.lon) }
+    is Selection.Area -> null // drawn as an emphasised outline, not a halo
     is Selection.Spectrum -> (sel.detail as? Remote.Ready)?.value?.data?.let { d -> if (d.lat != null && d.lon != null) LatLon(d.lat, d.lon) else null }
         ?: sel.hit?.let { h -> if (h.lat != null && h.lon != null) LatLon(h.lat, h.lon) else null }
     else -> null

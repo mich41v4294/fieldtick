@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<RadInstrumentData xmlns="http://physics.nist.gov/N42/2011/N42" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://physics.nist.gov/N42/2011/N42 http://physics.nist.gov/N42/2011/n42.xsd" n42DocUUID="21a6db23-8c7a-4f2d-81e7-985683f17445">
+  <RadInstrumentDataCreatorName>FieldTick</RadInstrumentDataCreatorName>
+  <RadInstrumentInformation id="rii-1">
+    <RadInstrumentManufacturerName>Scan-Electronics</RadInstrumentManufacturerName>
+    <RadInstrumentIdentifier>RC-110-000001</RadInstrumentIdentifier>
+    <RadInstrumentModelName>RadiaCode-110</RadInstrumentModelName>
+    <RadInstrumentClassCode>Spectroscopic Personal Radiation Detector</RadInstrumentClassCode>
+    <RadInstrumentVersion>
+      <RadInstrumentComponentName>Firmware</RadInstrumentComponentName>
+      <RadInstrumentComponentVersion>unknown</RadInstrumentComponentVersion>
+    </RadInstrumentVersion>
+    <RadInstrumentVersion>
+      <RadInstrumentComponentName>Software</RadInstrumentComponentName>
+      <RadInstrumentComponentVersion>FieldTick</RadInstrumentComponentVersion>
+    </RadInstrumentVersion>
+  </RadInstrumentInformation>
+  <RadDetectorInformation id="det-1">
+    <RadDetectorCategoryCode>Gamma</RadDetectorCategoryCode>
+    <RadDetectorKindCode>CsI</RadDetectorKindCode>
+    <RadDetectorDescription>CsI(Tl) scintillator coupled to SiPM</RadDetectorDescription>
+  </RadDetectorInformation>
+  <EnergyCalibration id="ec-fg">
+    <CoefficientValues>0 3 0</CoefficientValues>
+  </EnergyCalibration>
+  <RadMeasurement id="rm-fg">
+    <Remark>Title: x</Remark>
+    <MeasurementClassCode>Foreground</MeasurementClassCode>
+    <StartDateTime>2023-11-14T22:13:20Z</StartDateTime>
+    <RealTimeDuration>PT10S</RealTimeDuration>
+    <Spectrum id="rm-fg-sp" radDetectorInformationReference="det-1" energyCalibrationReference="ec-fg">
+      <LiveTimeDuration>PT9S</LiveTimeDuration>
+      <ChannelData compressionCode="None">0 1 2 3 4 0 1 2 3 4 0 1 2 3 4 0 1 2 3 4 0 1 2 3 4 0 1 2 3 4 0 1</ChannelData>
+    </Spectrum>
+  </RadMeasurement>
+</RadInstrumentData>

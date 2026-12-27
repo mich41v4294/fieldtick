@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mp_t3d_title">Nakloněný 3D pohled</string>
+    <string name="mp_t3d_status_off">Nakloní mapu a vystínuje reliéf</string>
+    <string name="mp_t3d_status_on">Táhněte dvěma prsty nahoru nebo dolů, nebo použijte tlačítko náklonu</string>
+    <string name="mp_t3d_strength">Síla reliéfu: %1$s</string>
+    <string name="mp_t3d_less">Slabší reliéf</string>
+    <string name="mp_t3d_more">Silnější reliéf</string>
+    <string name="mp_t3d_tilt">Naklonit mapu</string>
+    <string name="mp_t3d_tilted">Náklon %1$d°</string>
+    <string name="mp_t3d_flat">Rovně</string>
+    <string name="mp_t3d_reset">Zpět na 2D</string>
+    <string name="mp_t3d_blocked_low_ram">Na tomto zařízení není dostupné (málo paměti)</string>
+    <string name="mp_t3d_blocked_battery">Vypnuto, dokud je zapnutý spořič baterie</string>
+    <string name="mp_t3d_blocked_slow">Vypnuto, protože mapa byla příliš pomalá. Opětovným zapnutím to zkusíte znovu.</string>
+    <string name="mp_t3d_blocked_engine">Nedostupné: mapový modul se nespustil</string>
+</resources>

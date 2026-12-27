@@ -21,6 +21,8 @@ import javax.xml.parsers.DocumentBuilderFactory
  *   otherwise InterSpec loses the instrument model.
  * - A background layer is written as a second `StartTime`/`EndTime` pair immediately followed by
  *   `BackgroundEnergySpectrum` (InterSpec looks at the *previous siblings* of each spectrum).
+ * - Calibration coefficients are written exactly as stored, in the same convention as the RadiaCode app's own files
+ *   (SpecUtils reads them as channel lower edges, like N42).
  */
 object SpectrumXmlWriter {
     const val FORMAT_VERSION: String = "120920"
@@ -74,14 +76,14 @@ object SpectrumXmlWriter {
         x.leaf("NumberOfChannels", s.counts.size.toString())
         x.leaf("ChannelPitch", "1")
         x.leafCdata("SpectrumName", name)
-        x.leaf("Comment", s.note)
+        x.leaf("Comment", if (s.isUncalibrated) listOf(CalibrationFormats.UNCALIBRATED_NOTE, s.note).filter { it.isNotBlank() }.joinToString(" ") else s.note)
         x.leaf("SerialNumber", s.serial?.trim().orEmpty())
+        // Coefficients unchanged (same convention as the RadiaCode app's own files; a cubic gets a fourth term, which
+        // SpecUtils reads: it takes every Coefficient element).
         x.start("EnergyCalibration")
-        x.leaf("PolynomialOrder", "2")
+        x.leaf("PolynomialOrder", if (s.a3 != 0.0) "3" else "2")
         x.start("Coefficients")
-        x.leaf("Coefficient", coef(s.a0))
-        x.leaf("Coefficient", coef(s.a1))
-        x.leaf("Coefficient", coef(s.a2))
+        for (c in s.coefficients) x.leaf("Coefficient", coef(c))
         x.end()
         x.end()
         x.leaf("MeasurementTime", Math.round(finite(s.realTimeS, "realTimeS")).toString())
@@ -191,6 +193,7 @@ object SpectrumXmlReader {
             name = name,
             note = note.ifEmpty { el.child("Comment")?.text().orEmpty() },
             background = bg,
+            a3 = coeffs.getOrElse(3) { 0.0 },
         )
     }
 

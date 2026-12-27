@@ -311,8 +311,8 @@ class DetectorApiTest {
             driver=radiacode
             vendor=RadiaCode
             model=RC-110
-            serial=RC-110-000001
-            storageKey=RC-110-000001
+            serial=RC-110-000042
+            storageKey=RC-110-000042
             firmware.application=4.14 (Mar 1 2025)
             takenAtWallMs=1700000000000
             restorable=reg.DR_LEV1_uR_h
@@ -322,7 +322,7 @@ class DetectorApiTest {
             raw:reg.DR_LEV1_uR_h=250
         """.trimIndent()
         val s = DeviceSettingsSnapshot.parse(text)!!
-        assertThat(s.identity.storageKey).isEqualTo("RC-110-000001")
+        assertThat(s.identity.storageKey).isEqualTo("RC-110-000042")
         assertThat(s.identity.applicationFirmware!!.version).isEqualTo("4.14")
         assertThat(s.identity.applicationFirmware!!.build).isEqualTo("Mar 1 2025")
         assertThat(s.values).containsExactly("reg.DR_LEV1_uR_h", "250 µR/h", "reg.CHN_TO_keV_A1", "2.4")

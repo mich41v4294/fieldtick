@@ -1,0 +1,390 @@
+package app.fieldtick.group
+
+import app.fieldtick.model.AlarmLevel
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.withLock
+import org.junit.Test
+import java.util.Random
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/**
+ * Seeded property tests: random topologies and schedules of walking, finds, edits, deletes, alarms, coverage, cuts,
+ * heals, crashes (with a lost tail), restarts, a late joiner, leaving and one removal; then everything heals and the
+ * invariants of section 9.2 must hold.
+ *
+ * A second random stream per seed (so the first one's schedule stays what it always was) adds: multi-way partitions held for
+ * minutes to hours, envelopes re-injected out of order and twice straight into the engine (below the link layer's replay window),
+ * finds withdrawn (Private) and shared again, clean restarts, and phone clocks jumping 13 h and back.
+ *
+ * Invariants on top of convergence: a global ledger (no committed event is lost unless every holder lost it in a crash, and no
+ * (stream, seq) ever carries two different envelopes anywhere), projections equal a rebuild from the stored events, nothing stays
+ * parked, and a converged network sends no event batch at all in a quiet period (no re-offer loops).
+ *
+ * `-Dgroup.sim.seeds=N` (count), `-Dgroup.sim.from=K` (first seed), `-Dgroup.sim.threads=T` (seeds in parallel), `-Dgroup.sim.only=S[,S2...]`.
+ * `-Dgroup.sim.mixedSeeds=N` sizes the mixed-version property.
+ */
+class RandomSimTest {
+    private val seeds = System.getProperty("group.sim.seeds")?.toIntOrNull() ?: 40
+    private val from = System.getProperty("group.sim.from")?.toIntOrNull() ?: 1
+    private val threads = System.getProperty("group.sim.threads")?.toIntOrNull() ?: 1
+    private val mixedSeeds = System.getProperty("group.sim.mixedSeeds")?.toIntOrNull() ?: 8
+    private companion object { const val LIVENESS_MS = 20L * 60 * 1000 }
+
+    @Test fun randomSchedulesConvergeAndKeepTheSafetyInvariants() {
+        val only = System.getProperty("group.sim.only")?.split(',')?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.isNotEmpty() }
+        runAll(only ?: (from until from + seeds).toList()) { runSeed(it.toLong()) }
+    }
+
+    @Test fun anOlderBuildInTheGroupLosesNothingItCanReadAndIsNotFlooded() {
+        runAll((from until from + mixedSeeds).toList()) { runMixedSeed(it.toLong()) }
+    }
+
+    /** Runs every seed (in parallel when asked), then fails once with every failing seed. */
+    private fun runAll(list: List<Int>, body: (Int) -> Unit) {
+        val failures = ConcurrentLinkedQueue<Pair<Int, Throwable>>()
+        val pool = Executors.newFixedThreadPool(maxOf(1, threads))
+        for (s in list) pool.execute { try { body(s) } catch (t: Throwable) { failures += s to t } }
+        pool.shutdown()
+        check(pool.awaitTermination(6, TimeUnit.HOURS)) { "seeds did not finish" }
+        if (failures.isNotEmpty()) {
+            val sorted = failures.sortedBy { it.first }
+            val first = sorted.first()
+            val each = sorted.joinToString("\n") { (s, t) -> "seed $s: " + (t.message ?: t.toString()).take(1_500) }
+            throw AssertionError("${sorted.size} of ${list.size} seeds failed: ${sorted.map { it.first }}\n$each", first.second)
+        }
+    }
+
+    private fun <T> List<T>.pick(r: Random): T? = if (isEmpty()) null else this[r.nextInt(size)]
+
+    private class FindRec(val node: SimNode, val uuid: String, var deleted: Boolean = false, var withdrawn: Boolean = false, val publishable: Boolean = false, var touched: Int = 0) {
+        val log = ArrayList<String>()
+    }
+
+    private fun uuid(seed: Long, i: Int) = "%08x-0000-0000-0000-%012d".format(seed, i)
+
+    /**
+     * Every (stream, seq) seen live on any node, with its content hash and the honest nodes that held it. A crash that loses a tail
+     * removes the node as a holder of what it lost; an entry no honest node holds any more was lost legitimately (a crash before the
+     * event left the phone).
+     */
+    private class Ledger {
+        val hash = HashMap<Pair<StreamId, Long>, String>()
+        val holders = HashMap<Pair<StreamId, Long>, HashSet<String>>()
+
+        fun observe(nodes: List<SimNode>, honest: (SimNode) -> Boolean) {
+            for (n in nodes) for ((k, h) in n.liveEvents()) {
+                val prev = hash.putIfAbsent(k, h)
+                if (prev != null && prev != h) throw AssertionError("two different envelopes for ${k.first} #${k.second}: seq reuse or a forged copy")
+                if (honest(n)) holders.getOrPut(k) { HashSet() } += n.name
+            }
+        }
+
+        fun lost(n: SimNode, before: Set<Pair<StreamId, Long>>) { for (k in before - n.liveEvents().keys) holders[k]?.remove(n.name) }
+    }
+
+    private fun crash(v: SimNode, loss: Int, ledger: Ledger) {
+        val before = v.liveEvents().keys
+        v.crash(loss)
+        ledger.lost(v, before)
+    }
+
+    private fun runSeed(seed: Long) {
+        val rnd = Random(seed * 7919 + 13)
+        val rnd2 = Random(seed * 104_729 + 71)
+        val net = SimNetwork(seed)
+        val n = 2 + rnd.nextInt(4)
+        val nodes = List(n) { net.node("N$it", skewMs = (rnd.nextInt(1_200_000) - 600_000).toLong()) }
+        val late = net.node("LATE")
+        val everyone = nodes + late
+        Scenario.linkAll(net, everyone)
+        val g = Scenario.formGroup(net, nodes[0], nodes.drop(1))
+        val o = Scenario.outing(net, nodes[0], g.id, nodes.drop(1))
+        // degrade links after the (loss-free) join
+        for (i in everyone.indices) for (j in i + 1 until everyone.size) {
+            val r = rnd.nextInt(100)
+            net.link(everyone[i], everyone[j], if (r < 60) LinkProfile.GOOD else if (r < 85) LinkProfile.BLE else LinkProfile.NASTY)
+        }
+        val finds = ArrayList<FindRec>()
+        var findCounter = 0
+        var crashed: SimNode? = null
+        var removed: SimNode? = null
+        var left: SimNode? = null
+        var lateJoined = false
+        var removalCutoffs: Map<StreamId, Long> = emptyMap()
+        val members = nodes.toMutableList()
+        val ledger = Ledger()
+        val isHonest = { x: SimNode -> x in members && x !== removed && x !== left }
+        val jumped = ArrayList<SimNode>()
+        // the last step at which a node crashed and lost the tail of its log (the user's last choices may be gone with it)
+        val lossAt = HashMap<SimNode, Int>()
+        // steps at which a node was killed (clean restart) right after the user acted: the feed call of that same step was still
+        // queued, never ran, and is lost with the process like any choice made a moment before an app kill
+        val killedAt = HashMap<SimNode, HashSet<Int>>()
+        // walks run on by themselves: the quiet-period check starts only after the last one has ended
+        var walksEndAt = 0L
+        val steps = 18 + rnd.nextInt(12)
+        repeat(steps) { step ->
+            // a clock jumped 13 h is set right again one step later
+            for (j in jumped) j.skewMs -= 13 * 3_600_000L
+            jumped.clear()
+            val live = members.filter { it.running && it !== removed && it !== left }
+            if (live.isNotEmpty()) when (rnd.nextInt(17)) {
+                0, 1 -> {
+                    val w = live[rnd.nextInt(live.size)]
+                    val lat = 50.0 + rnd.nextInt(100) * 0.0005; val lon = 14.0 + rnd.nextInt(100) * 0.0005   // draws in the original order
+                    val pts = 4 + rnd.nextInt(10); val every = 10_000L + rnd.nextInt(50_000)
+                    w.walk(Scenario.straight(net, lat, lon, pts), every)
+                    walksEndAt = maxOf(walksEndAt, net.sched.currentTime + pts * every)
+                }
+                // Public (publishable) and Group finds alternate; edits flip the level now and then (no extra random draws, so seeds keep their schedule)
+                2 -> { val w = live[rnd.nextInt(live.size)]; val u = uuid(seed, findCounter++); finds += FindRec(w, u, publishable = findCounter % 2 == 0, touched = step); w.feed.onFind(FindSnapshot(u, net.wallNow(), 50.0, 14.0, 5f, "F$findCounter", "n", 100, 20, null, 1, publishable = findCounter % 2 == 0)) }
+                3 -> finds.filter { it.node.running && !it.deleted }.pick(rnd)?.let { f ->
+                    val n = rnd.nextInt(99)
+                    f.node.feed.onFindEdited(FindSnapshot(f.uuid, net.wallNow(), 50.0, 14.0, 5f, "Edited$n", "n2", 100, 20, null, 1, publishable = n % 3 == 0))
+                }
+                4 -> finds.filter { it.node.running && !it.deleted }.pick(rnd)?.let { f -> f.deleted = true; f.touched = step; f.log += "delete@$step"; f.node.feed.onFindDeleted(f.uuid) }
+                5 -> live[rnd.nextInt(live.size)].feed.onAlarm(AlarmLevel.WARNING, "x", 3.0, null)
+                6 -> live[rnd.nextInt(live.size)].feed.onCoverage("wm-z21", LongArray(1 + rnd.nextInt(6)) { CellCodec.encode(21, rnd.nextInt(40), rnd.nextInt(40)) })
+                7 -> { val a = everyone[rnd.nextInt(everyone.size)]; val b = everyone[rnd.nextInt(everyone.size)]; if (a !== b) net.cut(a, b) }
+                8 -> { val a = everyone[rnd.nextInt(everyone.size)]; val b = everyone[rnd.nextInt(everyone.size)]; if (a !== b) net.heal(a, b) }
+                9 -> if (crashed == null && live.size > 1) { val v = live[rnd.nextInt(live.size)]; // a lost tail of key-material events (only the organizer writes them) can never be recovered; synchronous=FULL rules that out in production
+                    val loss = if (v === nodes[0]) 0 else rnd.nextInt(4); crash(v, loss, ledger); if (loss > 0) lossAt[v] = step; crashed = v }
+                10 -> crashed?.let { it.restart(); it.repo.setControlSyncWanted(true); crashed = null }
+                11 -> if (!lateJoined && removed == null && left == null && crashed == null) {
+                    lateJoined = true
+                    for (x in everyone) if (x !== late) net.link(late, x, LinkProfile.GOOD)
+                    Scenario.profile(late, "Late")
+                    if (Scenario.join(net, nodes[0], late, g.id)) { late.repo.setControlSyncWanted(true); late.exec { late.repo.joinOuting(o.id, null) }; members += late }
+                }
+                12 -> if (removed == null && left == null && !lateJoined && crashed == null && nodes.size > 2) {
+                    val victim = nodes[1 + rnd.nextInt(nodes.size - 1)]
+                    removalCutoffs = nodes[0].exec { nodes[0].store.versionVector(g.id) }.let { vv -> vv.streams.filter { it.member == victim.id }.associateWith { vv.maxSeq(it) } }
+                    nodes[0].exec { nodes[0].repo.removeMember(g.id, victim.id) }
+                    removed = victim
+                }
+                13 -> if (live.size > 1) { val l = live[rnd.nextInt(live.size)]; if (l !== nodes[0]) l.feed.onFind(FindSnapshot(uuid(seed, findCounter++), net.wallNow(), 50.1, 14.1, 5f, "P", "", 1, 1, null, 0).copy(isPrivate = true)) }
+                14 -> net.advance(1_000)
+                // a member leaves the group by itself (everyone must learn it and the organizer rotates the key once)
+                15 -> if (removed == null && left == null && !lateJoined && crashed == null && nodes.size > 2) {
+                    val l = nodes[1 + rnd.nextInt(nodes.size - 1)]
+                    if (l.running) { l.exec { l.repo.leaveGroup(g.id) }; left = l }
+                }
+                // the user (or a time sync) moves a phone clock by up to an hour either way
+                16 -> { val v = live[rnd.nextInt(live.size)]; v.skewMs += rnd.nextInt(7_200_000) - 3_600_000 }
+            }
+            // ---- faults from the second stream ----
+            val live2 = members.filter { it.running && it !== removed && it !== left }
+            when (rnd2.nextInt(100)) {
+                // a multi-way partition, held until random heals or the end
+                in 0..7 -> {
+                    val parts = 2 + rnd2.nextInt(2)
+                    val groups = List(parts) { HashSet<SimNode>() }
+                    for (x in everyone) groups[rnd2.nextInt(parts)] += x
+                    net.partition(*groups.filter { it.isNotEmpty() }.toTypedArray())
+                }
+                // envelopes of one store re-injected into another, out of order and some twice (duplication and reordering below
+                // the link layer, whose replay window would drop a duplicated frame)
+                in 8..17 -> {
+                    val src = (members + listOfNotNull(removed)).filter { it.running }.pick(rnd2); val dst = live2.pick(rnd2)
+                    if (src != null && dst != null && src !== dst) {
+                        val pool = src.store.allLive()
+                        val picked = List(minOf(pool.size, 1 + rnd2.nextInt(30))) { pool[rnd2.nextInt(pool.size)] }
+                        val batch = (picked + picked.filter { rnd2.nextBoolean() }).shuffled(rnd2)
+                        for (env in batch) dst.exec { dst.engine.ingestForTest(env.bytes) }
+                    }
+                }
+                // a find made Private (withdrawn), and later shared again by an explicit choice
+                in 18..25 -> {
+                    val back = finds.filter { it.withdrawn && it.node.running && it.node in live2 }.pick(rnd2)
+                    if (back != null) {
+                        back.withdrawn = false; back.deleted = false; back.touched = step; back.log += "reshare@$step"
+                        back.node.feed.onFindEdited(FindSnapshot(back.uuid, net.wallNow(), 50.0, 14.0, 5f, "Again", "n3", 100, 20, null, 1, publishable = back.publishable, shareExplicitly = true))
+                    } else finds.filter { !it.deleted && it.node.running && it.node in live2 }.pick(rnd2)?.let { f ->
+                        f.withdrawn = true; f.deleted = true; f.touched = step; f.log += "private@$step"
+                        f.node.feed.onFindEdited(FindSnapshot(f.uuid, net.wallNow(), 50.0, 14.0, 5f, "Private", "", 100, 20, null, 1, isPrivate = true, shareExplicitly = true))
+                    }
+                }
+                // a clean restart (app update, OS kill): seq blocks reserved by the previous run leave a hole
+                in 26..30 -> if (crashed == null) live2.filter { it !== nodes[0] || live2.size > 1 }.pick(rnd2)?.let { v -> killedAt.getOrPut(v) { HashSet() } += step; crash(v, 0, ledger); v.restart(); v.repo.setControlSyncWanted(true) }
+                // a phone clock set 13 h ahead (more than the idle auto-close), set right one step later
+                in 31..33 -> live2.pick(rnd2)?.let { v -> v.skewMs += 13 * 3_600_000L; jumped += v }
+            }
+            net.advance(5_000L + rnd.nextInt(295_000))
+            ledger.observe(net.nodes.filter { it.running }, isHonest)
+        }
+        for (j in jumped) j.skewMs -= 13 * 3_600_000L
+        // heal everything, bring the crashed node back, let the network settle
+        net.healAll()
+        crashed?.let { it.restart(); it.repo.setControlSyncWanted(true) }
+        for (x in members) x.repo.setControlSyncWanted(true)
+        // the removed member keeps trying to write after its removal
+        removed?.let { r -> r.walk(Scenario.straight(net, 51.0, 15.0, 4), 10_000); r.feed.onFind(FindSnapshot(uuid(seed, 9999), net.wallNow(), 51.0, 15.0, 5f, "ghost", "", 1, 1, null, 0)) }
+        net.advance(60_000 + maxOf(0L, walksEndAt - net.sched.currentTime))
+        val honest = members.filter { it !== removed && it !== left }
+        val healedAt = net.sched.currentTime
+        val settled = net.settle(g.id, maxMs = 7_200_000, nodesToCheck = honest)
+        val settleMs = net.sched.currentTime - healedAt
+        if (!settled) {
+            val dump = honest.joinToString("\n") { x -> "${x.name} running=${x.running} removed=${x === removed} vv=${x.exec { x.store.versionVector(g.id) }} links=${x.repo.syncStatus.value.links.map { it.state + ":" + it.peer?.hex?.take(4) }} keys=${x.exec { x.store.keyGens(g.id, g.id.hex) }} id=${x.id.hex.take(4)} log=${x.engine.linkLog.takeLast(4)}" }
+            throw AssertionError("did not settle (removed=${removed?.name} late=$lateJoined crashed=${crashed?.name})\n$dump")
+        }
+        assertThat(net.errors).isEmpty()
+        // 5. liveness (9.2 #5): once everything is healed, a few minutes of link setup and catch-up, not hours
+        if (settleMs > LIVENESS_MS) throw AssertionError("settled only ${settleMs / 1000} s after healing (bound ${LIVENESS_MS / 1000} s)")
+        ledger.observe(net.nodes.filter { it.running }, isHonest)
+
+        // 1. convergence of everything the nodes display
+        val views = honest.map { it.view(g.id, o.id) }
+        for ((i, v) in views.withIndex()) {
+            val r = views[0]
+            val d = buildString {
+                if (v.members != r.members) append(" members ${v.members} vs ${r.members};")
+                if (v.tracks != r.tracks) {
+                    append(" tracks ${v.tracks.mapValues { it.value.size }} vs ${r.tracks.mapValues { it.value.size }};")
+                    for (m in v.tracks.keys + r.tracks.keys) if (v.tracks[m] != r.tracks[m]) {
+                        val who = net.nodes.firstOrNull { it.id == m }?.name
+                        append(" $who: ${v.tracks[m]?.map { "${it.seq}@${it.tMs % 100_000}" }} vs ${r.tracks[m]?.map { "${it.seq}@${it.tMs % 100_000}" }}")
+                        val ev = honest[0].store.allLive().filter { it.writer == m && it.scope == o.id.hex }.map { "${it.seq}:${it.type}" }
+                        append(" events $ev; lossAt=${lossAt.mapKeys { it.key.name }} left=${left?.name} removed=${removed?.name}")
+                    }
+                }
+                if (v.finds != r.finds) append(" finds ${v.finds.map { it.findUuid.takeLast(2) + it.name + it.deleted + it.publishable }} vs ${r.finds.map { it.findUuid.takeLast(2) + it.name + it.deleted + it.publishable }};")
+                if (v.coverage != r.coverage) append(" coverage;")
+                if (v.sweep != r.sweep) append(" sweep ${v.sweep?.plan?.planId} vs ${r.sweep?.plan?.planId};")
+            }
+            if (d.isNotEmpty()) throw AssertionError("node $i differs from node 0:$d")
+        }
+        // the finds every node shows are what their owners last chose: withdrawn and deleted ones hidden, the rest visible
+        for (f in finds) if (f.node in honest && (lossAt[f.node] ?: -1) < f.touched && killedAt[f.node]?.contains(f.touched) != true) {
+            val shown = views[0].finds.firstOrNull { it.findUuid == f.uuid }
+            if (shown != null && !f.deleted && shown.deleted) throw AssertionError("find ${f.uuid} shared (again) by ${f.node.name} is shown as withdrawn")
+            if (shown != null && f.deleted && !shown.deleted) throw AssertionError("find ${f.uuid} withdrawn by ${f.node.name} is still shown; touched=${f.touched} withdrawn=${f.withdrawn} lossAt=${lossAt.mapKeys { it.key.name }} " +
+                "events=${honest[0].store.allLive().filter { it.writer == f.node.id && it.scope == o.id.hex && it.type in setOf(EventType.FIND, EventType.FIND_EDIT, EventType.FIND_DELETE) }.map { "${it.seq}:${it.type}" }} log=${f.log}")
+        }
+        // 2. no loss / 7. identical event sets
+        val ev0 = honest[0].liveEvents()
+        for (x in honest) assertThat(x.liveEvents()).isEqualTo(ev0)
+        // 2b. the ledger: anything an honest phone ever held is still on every honest phone that holds the scope's key, unless every
+        // holder lost it in a crash, or it was written after its writer's removal
+        val keyScopesOf = honest.associateWith { x -> x.exec { (listOf(g.id.hex) + x.store.outings(g.id).map { it.id.hex }).filter { s -> x.store.keyGens(g.id, s).isNotEmpty() }.toSet() } }
+        // what only a member who left or was removed held never had to reach the others
+        val gone = setOfNotNull(removed?.name, left?.name)
+        for ((k, hs) in ledger.holders) {
+            if ((hs - gone).isEmpty()) continue
+            val r = removed
+            if (r != null && k.first.member == r.id && k.second > (removalCutoffs[k.first] ?: 0L)) continue
+            for (x in honest) if (k.first.scope in keyScopesOf.getValue(x) && k !in x.liveEvents())
+                throw AssertionError("${x.name} lost ${k.first} #${k.second} that ${hs.sorted()} held")
+        }
+        // 4. safety: nothing of a scope without its key, nothing of the removed member beyond the cutoff, no phantom equivocation
+        for (x in honest) {
+            assertThat(x.scopesHeld() - keyScopesOf.getValue(x)).isEmpty()
+            assertThat(x.exec { x.store.equivocations(g.id) }).isEmpty()
+            assertThat(x.exec { x.engine.lock.withLock { x.engine.rts.getValue(g.id).parked.size } }).isEqualTo(0)
+        }
+        removed?.let { r ->
+            for (x in honest) for ((k, _) in x.liveEvents()) {
+                val (stream, seq) = k
+                if (stream.member == r.id) assertThat(seq).isAtMost(removalCutoffs[stream] ?: 0L)
+            }
+            val roster = honest[0].exec { honest[0].repo.members(g.id).first() }
+            assertThat(roster.first { it.id == r.id }.state).isEqualTo(MemberState.REVOKED)
+            assertThat(honest.all { x -> x.exec { x.store.keyGens(g.id, g.id.hex) }.contains(1) }).isTrue()
+            assertThat(r.exec { r.store.keyGens(g.id, g.id.hex) }).doesNotContain(1)
+        }
+        // a departure costs one key rotation, not a rotation per tick (a leaver's clock can run ahead of the organizer's)
+        left?.let { for (x in honest) assertThat(x.exec { x.store.keyGens(g.id, g.id.hex) }.max()).isAtMost(2) }
+        // 5. the projections are a pure fold of the stored events: rebuilding them from scratch changes nothing
+        for (x in honest) {
+            val before = x.view(g.id, o.id)
+            x.exec { x.engine.lock.withLock { x.engine.rebuildOutingProjections(x.engine.rts.getValue(g.id), o.id) } }
+            val after = x.view(g.id, o.id)
+            if (after != before) throw AssertionError("${x.name}: incremental projections differ from a rebuild: tracks ${before.tracks.mapValues { it.value.size }} vs ${after.tracks.mapValues { it.value.size }}, finds ${before.finds.map { it.name + it.deleted }} vs ${after.finds.map { it.name + it.deleted }}")
+        }
+        // 6. a converged network sends no event batch at all: nothing is offered again and again (after a grace period in which a
+        // batch whose acknowledgement was lost may be sent once more)
+        net.advance(3 * 60_000)
+        // 6a. after the grace period (a summary each way has been exchanged since convergence) every live link agrees nothing is
+        // left to send (the re-offer back-off must not be what keeps a quiet period quiet)
+        for (x in honest) {
+            val unsent = x.exec { x.engine.lock.withLock { x.engine.links?.unsentLive() ?: emptyList() } }
+            if (unsent.isNotEmpty()) throw AssertionError("${x.name} still has envelopes a converged peer lacks: ${unsent.take(10)}")
+        }
+        var batches = 0
+        val quietBefore = honest.associateWith { it.liveEvents().keys }
+        net.inspect = { f -> if (f.isNotEmpty() && (f[0].toInt() and 0xFF) == FrameType.BATCH) batches++ }
+        net.advance(10 * 60_000)
+        net.inspect = null
+        if (batches > 0) throw AssertionError("$batches event batches sent in a quiet period after convergence (a re-offer loop)\n" +
+            "written meanwhile: " + honest.joinToString { x -> x.name + "=" + (x.liveEvents().keys - quietBefore.getValue(x)).map { k -> val env = x.store.allLive().first { it.stream == k.first && it.seq == k.second }
+                "${k.first.scope.take(4)}/${net.nodes.firstOrNull { it.id == k.first.member }?.name}#${k.second} type=${env.type} gen=${env.gen} ${x.exec { x.engine.rts.values.first().let { rt -> rt.key(env.scope, env.gen)?.let { key -> EnvelopeCodec.parse(env.bytes)?.let { h -> EnvelopeCodec.open(x.engine.crypto, x.engine.kdf, h, key)?.let { pl -> EventCodec.decode(h.type, pl, h.writer, h.seq, h.hlcMs, h.version) } } } } }}" } } + "\n" +
+            "skews: " + net.nodes.joinToString { "${it.name}=${it.skewMs / 60_000}min" } + "\n" +
+            net.nodes.filter { it.running }.joinToString("\n") { x -> "${x.name}${if (x === removed) "(removed)" else if (x === left) "(left)" else ""}: " + x.exec { x.engine.lock.withLock { x.engine.links?.offerDiagnostics() ?: emptyList() } } })
+        // 3. idempotence: replaying a whole store into another node changes nothing
+        if (honest.size > 1) {
+            val before = honest[1].view(g.id, o.id); val vvBefore = honest[1].exec { honest[1].store.versionVector(g.id) }
+            for (env in honest[0].store.allLive()) honest[1].exec { honest[1].engine.ingestForTest(env.bytes) }
+            assertThat(honest[1].view(g.id, o.id)).isEqualTo(before)
+            assertThat(honest[1].exec { honest[1].store.versionVector(g.id) }).isEqualTo(vvBefore)
+        }
+        // seqs are never reused: the store refuses a second use and the nonce audit throws; both would be in net.errors
+        assertThat(net.errors).isEmpty()
+    }
+
+    /**
+     * One phone runs an older build (writes and reads envelope v2 only) and organises the group; the others write v3. The older build
+     * drops v3 envelopes (section 14.1), so it cannot see the newer ones' events; nothing it can read may be lost, the newer builds must
+     * converge among themselves, and the older one must not be sent the same unreadable backlog with every summary.
+     */
+    private fun runMixedSeed(seed: Long) {
+        val rnd = Random(seed * 31_337 + 5)
+        val net = SimNetwork(seed + 1_000_000)
+        val old = net.node("OLD", config = GroupConfig(writeVersion = 2, readMaxVersion = 2))
+        val news = List(2 + rnd.nextInt(2)) { net.node("V3_$it") }
+        val all = listOf(old) + news
+        Scenario.linkAll(net, all)
+        val g = Scenario.formGroup(net, old, news)
+        val o = Scenario.outing(net, old, g.id, news)
+        for (i in all.indices) for (j in i + 1 until all.size) net.link(all[i], all[j], if (rnd.nextInt(100) < 70) LinkProfile.GOOD else LinkProfile.NASTY)
+        var counter = 0
+        val finds = ArrayList<Pair<SimNode, String>>()
+        repeat(12 + rnd.nextInt(8)) {
+            val w = all[rnd.nextInt(all.size)]
+            when (rnd.nextInt(8)) {
+                0, 1 -> w.walk(Scenario.straight(net, 50.0 + rnd.nextInt(50) * 0.001, 14.0, 3 + rnd.nextInt(8)), 12_000)
+                2 -> { val u = uuid(seed, counter++); finds += w to u; w.feed.onFind(FindSnapshot(u, net.wallNow(), 50.0, 14.0, 5f, "F$counter", "", 100, 20, null, 1, publishable = counter % 2 == 0)) }
+                3 -> finds.pick(rnd)?.let { (n, u) -> n.feed.onFindEdited(FindSnapshot(u, net.wallNow(), 50.0, 14.0, 5f, "E${rnd.nextInt(9)}", "", 100, 20, null, 1)) }
+                4 -> { val a = all.pick(rnd)!!; val b = all.pick(rnd)!!; if (a !== b) net.cut(a, b) }
+                5 -> { val a = all.pick(rnd)!!; val b = all.pick(rnd)!!; if (a !== b) net.heal(a, b) }
+                6 -> news.pick(rnd)?.let { v -> if (v.running) { v.crash(0); v.restart(); v.repo.setControlSyncWanted(true) } }
+                7 -> w.feed.onCoverage("wm-z21", LongArray(1 + rnd.nextInt(4)) { CellCodec.encode(21, rnd.nextInt(30), rnd.nextInt(30)) })
+            }
+            net.advance(5_000L + rnd.nextInt(200_000))
+        }
+        net.healAll()
+        net.advance(60_000)
+        assertThat(net.settle(g.id, maxMs = 3_600_000, nodesToCheck = news)).isTrue()
+        assertThat(net.errors).isEmpty()
+        // the newer builds converge on everything, the older build's events included
+        val ev0 = news[0].liveEvents()
+        for (x in news) assertThat(x.liveEvents()).isEqualTo(ev0)
+        val views = news.map { it.view(g.id, o.id) }
+        for (v in views) { assertThat(v.tracks).isEqualTo(views[0].tracks); assertThat(v.finds).isEqualTo(views[0].finds); assertThat(v.coverage).isEqualTo(views[0].coverage) }
+        // nothing the older build can read is missing on it: every v2 envelope anywhere is on every phone
+        val v2 = all.flatMap { n -> n.store.allLive().filter { EnvelopeCodec.peekVersion(it.bytes) == 2 } }.map { it.stream to it.seq }.toSet()
+        for (x in all) assertThat(x.liveEvents().keys).containsAtLeastElementsIn(v2)
+        // the older build is not flooded: over 30 quiet minutes the newer ones offer it their unreadable backlog a few times at most
+        val oldHas = old.liveEvents().keys
+        val backlog = news[0].store.allLive().filter { (it.stream to it.seq) !in oldHas }.sumOf { it.bytes.size.toLong() }
+        var batchBytes = 0L
+        net.inspect = { f -> if (f.isNotEmpty() && (f[0].toInt() and 0xFF) == FrameType.BATCH) batchBytes += f.size }
+        net.advance(30 * 60_000)
+        net.inspect = null
+        val bound = 3 * news.size * (backlog + 4_096)
+        if (batchBytes > bound) throw AssertionError("older build re-offered its unreadable backlog: $batchBytes batch bytes in 30 min, backlog $backlog, bound $bound")
+        assertThat(net.errors).isEmpty()
+    }
+}

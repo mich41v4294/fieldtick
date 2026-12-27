@@ -12,3 +12,9 @@ captures/
 # Owner-supplied real-world GPX used for local verification; keep fixtures in test resources instead.
 CZ_dulni_dila_foto.gpx
 **/CZ_dulni_dila_foto.gpx
+
+# Private, large or personal test files (e.g. real GPX layers for opt-in benchmarks). Never commit.
+/local-test-data/
+
+# Play listing images are generated in CI (store-assets workflow); the texts under fastlane/ are tracked.
+fastlane/metadata/android/*/images/

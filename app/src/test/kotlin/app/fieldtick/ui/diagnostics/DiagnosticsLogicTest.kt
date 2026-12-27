@@ -127,7 +127,7 @@ class DiagnosticsViewModelTest {
         val dev = DeviceInfo("s", "RC-110", "4.15", "", 77.0, recordCounts = mapOf("RealTime" to 0))
         val survey = MutableStateFlow(SurveyState(phase = SurveyPhase.RUNNING, target = Target.Simulator, device = dev, log = listOf("10:00:00 poll failed (1): timeout")))
         val commands = FakeSurveyCommands()
-        val prefs = FakePrefs(UiPrefs(simulatorEnabled = true))
+        val prefs = FakePrefs(UiPrefs(simulatorEnabled = true, rawCapture = true))
         val files = FakeFiles()
         val memory = FakeMemory(Target.Simulator)
         var cleared = 0
@@ -145,6 +145,7 @@ class DiagnosticsViewModelTest {
         assertThat(s.captures.map { it.name }).containsExactly("databuf-2026-12-23.log", "config-x.txt").inOrder()
         assertThat(s.simulatorEnabled).isTrue()
         assertThat(s.capturing).isTrue()
+        assertThat(UiPrefs().rawCapture).isFalse() // privacy: raw capture is opt-in
 
         // 4 RealTime records per second.
         now = 2_000
@@ -164,6 +165,16 @@ class DiagnosticsViewModelTest {
         runCurrent()
         assertThat(vm.state.value.capturing).isFalse()
         assertThat(vm.state.value.developerMode).isTrue()
+
+        // Experimental detectors are on by default and independent of developer mode.
+        assertThat(s.experimentalDetectors).isTrue()
+        vm.setExperimentalDetectors(false)
+        runCurrent()
+        assertThat(vm.state.value.experimentalDetectors).isFalse()
+        assertThat(vm.state.value.developerMode).isTrue()
+        vm.setExperimentalDetectors(true)
+        runCurrent()
+        assertThat(vm.state.value.experimentalDetectors).isTrue()
 
         // Turning the simulator off stops the simulator survey and forgets it as the target.
         vm.setSimulator(false)

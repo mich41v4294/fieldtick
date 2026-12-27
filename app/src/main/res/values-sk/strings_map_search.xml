@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ms_open">Hľadať na mape</string>
+    <string name="ms_hint">Hľadať miesta a nálezy</string>
+    <string name="ms_close">Zavrieť hľadanie</string>
+    <string name="ms_clear">Vymazať text</string>
+    <string name="ms_section_coordinates">Súradnice</string>
+    <string name="ms_section_local">Moje dáta</string>
+    <string name="ms_section_places">Miesta</string>
+    <string name="ms_section_online">Výsledky z internetu</string>
+    <string name="ms_go_to_title">Prejsť na %1$s</string>
+    <string name="ms_go_to">Prejsť na súradnice</string>
+    <string name="ms_share">Zdieľať polohu</string>
+    <string name="ms_recent">Posledné hľadania</string>
+    <string name="ms_recent_clear">Vymazať</string>
+    <string name="ms_empty_title">Nájdite čokoľvek na mape</string>
+    <string name="ms_example_place">Obec, hora alebo baňa, napríklad „Jáchymov“</string>
+    <string name="ms_example_label">Nález alebo ID štítku, napríklad FT-7K3P-Q9XM</string>
+    <string name="ms_example_coords">Súradnice, napríklad 50,3729; 12,9186</string>
+    <string name="ms_example_plus">Plus kód, napríklad 9F2P8WQM+2R</string>
+    <string name="ms_offline_badge">Offline: zobrazujú sa len uložené miesta a vaše dáta</string>
+    <string name="ms_online_loading">Hľadám na internete…</string>
+    <string name="ms_online_failed">Hľadanie na internete zlyhalo. Zobrazujú sa len uložené miesta.</string>
+    <string name="ms_no_results">Nič sa nenašlo</string>
+    <string name="ms_no_results_online_off">Nič sa nenašlo. Hľadanie miest na internete je vypnuté.</string>
+    <string name="ms_try_again_nominatim">Hľadať na internete znova</string>
+    <string name="ms_online_switch">Hľadanie miest na internete</string>
+    <string name="ms_online_notice">Odosiela napísaný text službe Photon (OpenStreetMap), len keď je tento prepínač zapnutý. Nič iné sa neodosiela.</string>
+    <string name="ms_attribution">Miesta © prispievatelia OpenStreetMap · GeoNames (CC BY 4.0)</string>
+    <string name="ms_kind_coordinates">Súradnice</string>
+    <string name="ms_kind_find">Nález</string>
+    <string name="ms_kind_session">Meranie</string>
+    <string name="ms_kind_area">Plocha prehľadávania</string>
+    <string name="ms_kind_waypoint">Importovaný bod</string>
+    <string name="ms_kind_member">Člen skupiny</string>
+    <string name="ms_kind_community">Komunitná mapa</string>
+    <string name="ms_kind_city">Mesto</string>
+    <string name="ms_kind_town">Mestečko</string>
+    <string name="ms_kind_village">Obec</string>
+    <string name="ms_kind_mountain">Hora</string>
+    <string name="ms_kind_mine">Baňa</string>
+    <string name="ms_kind_place">Miesto</string>
+</resources>

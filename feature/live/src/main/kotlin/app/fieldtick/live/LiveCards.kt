@@ -16,12 +16,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.WifiFind
@@ -118,19 +120,37 @@ internal fun BackgroundCaptureCard(bg: BackgroundUiState, onCancel: () -> Unit, 
 @Composable
 internal fun NoBackgroundCard(onSet: () -> Unit, modifier: Modifier = Modifier) {
     val tokens = LocalLiveTokens.current
+    // From font scale 1.5 the text and the button no longer fit side by side (one letter per line at 2.0): stack.
+    val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
     LiveCard(modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(tokens.pad),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(Icons.Rounded.Landscape, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
-            Column(Modifier.weight(1f)) {
+        val text: @Composable (Modifier) -> Unit = { m ->
+            Column(m) {
                 Text(stringResource(R.string.live_bg_missing_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(stringResource(R.string.live_bg_missing_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+        val button: @Composable () -> Unit = {
             FilledTonalButton(onClick = onSet, modifier = Modifier.heightIn(min = tokens.touch)) {
                 Text(stringResource(R.string.live_set_background))
+            }
+        }
+        if (stacked) {
+            Column(Modifier.padding(tokens.pad), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(Icons.Rounded.Landscape, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+                    text(Modifier.weight(1f))
+                }
+                button()
+            }
+        } else {
+            Row(
+                Modifier.padding(tokens.pad),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(Icons.Rounded.Landscape, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+                text(Modifier.weight(1f))
+                button()
             }
         }
     }
@@ -286,12 +306,11 @@ internal fun SessionCard(state: LiveUiState, actions: LiveActions, modifier: Mod
     val tokens = LocalLiveTokens.current
     val rec = state.recording
     LiveCard(modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(start = tokens.pad, end = 12.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+        // From font scale 1.5 the status text and the split button no longer fit side by side (the text got a
+        // one-letter-wide column at 2.0): stack them.
+        val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+        val statusText: @Composable (Modifier) -> Unit = { textModifier ->
+            Column(textModifier.semantics(mergeDescendants = true) {}) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (rec.active) Icon(Icons.Rounded.FiberManualRecord, null, Modifier.size(14.dp), tint = LevelColors.danger)
                     Text(
@@ -308,21 +327,28 @@ internal fun SessionCard(state: LiveUiState, actions: LiveActions, modifier: Mod
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            RecordSplitButton(state, actions)
         }
-        // Ending the whole survey (distinct from stopping the recording) stays one tap away while
-        // a survey runs — the same action as Settings › Sound & speech › Stop survey.
-        if (state.surveying) {
-            Row(
-                Modifier.fillMaxWidth().padding(end = 12.dp, bottom = 10.dp),
-                horizontalArrangement = Arrangement.End,
+        if (stacked) {
+            Column(
+                Modifier.padding(start = tokens.pad, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedButton(onClick = actions.onStopSurvey, modifier = Modifier.heightIn(min = tokens.touch)) {
-                    Icon(Icons.Rounded.Stop, null, Modifier.size(ButtonDefaults.IconSize))
-                    Text(stringResource(R.string.live_stop_survey), Modifier.padding(start = 8.dp))
-                }
+                statusText(Modifier.fillMaxWidth())
+                RecordSplitButton(state, actions)
+            }
+        } else {
+            Row(
+                Modifier.padding(start = tokens.pad, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                statusText(Modifier.weight(1f))
+                RecordSplitButton(state, actions)
             }
         }
+        // Ending the whole survey (distinct from stopping the recording) lives in the floating
+        // toolbar stack next to the "Mark find" button while a survey runs (see LiveScreen),
+        // not in this card.
     }
 }
 
@@ -344,7 +370,7 @@ private fun RecordSplitButton(state: LiveUiState, actions: LiveActions) {
                 else ButtonDefaults.buttonColors(),
             ) {
                 Icon(if (recording) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord, null, Modifier.size(SplitButtonDefaults.LeadingIconSize))
-                Text(stringResource(if (recording) R.string.live_stop else R.string.live_record), Modifier.padding(start = 6.dp))
+                Text(stringResource(if (recording) R.string.live_stop_session else R.string.live_record), Modifier.padding(start = 6.dp))
             }
         },
         trailingButton = {
@@ -365,12 +391,17 @@ private fun RecordSplitButton(state: LiveUiState, actions: LiveActions) {
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
+                        text = { Text(stringResource(R.string.live_open_car_mode)) },
+                        leadingIcon = { Icon(Icons.Rounded.DirectionsCar, null) },
+                        onClick = { menu = false; actions.onOpenCarMode() },
+                    )
+                    DropdownMenuItem(
                         text = { Text(stringResource(if (recording) R.string.live_stop_session else R.string.live_start_session)) },
                         leadingIcon = { Icon(if (recording) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord, null) },
                         onClick = { menu = false; if (recording) actions.onStopRecording() else actions.onStartRecording() },
                     )
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.rw_title)) },
+                        text = { Text(stringResource(R.string.live_measure_rock_standard)) },
                         leadingIcon = { Icon(Icons.Rounded.Verified, null) },
                         onClick = { menu = false; actions.onStartStandardRockMeasurement() },
                     )
@@ -378,6 +409,11 @@ private fun RecordSplitButton(state: LiveUiState, actions: LiveActions) {
                         text = { Text(stringResource(R.string.live_measure_rock)) },
                         leadingIcon = { Icon(Icons.Rounded.Diamond, null) },
                         onClick = { menu = false; actions.onStartRockMeasurement() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.live_scan_label)) },
+                        leadingIcon = { Icon(Icons.Rounded.QrCodeScanner, null) },
+                        onClick = { menu = false; actions.onScanLabel() },
                     )
                 }
             }

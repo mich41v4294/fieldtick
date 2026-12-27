@@ -1,9 +1,11 @@
 package app.fieldtick.community.ui
 
+import app.fieldtick.community.data.CommunityArea
 import app.fieldtick.community.data.CommunityPoint
 import app.fieldtick.community.data.CommunityPointDetail
 import app.fieldtick.community.data.CommunityRoute
 import app.fieldtick.community.data.CommunityRouteDetail
+import app.fieldtick.community.data.RouteSample
 import app.fieldtick.community.data.CommunitySearchHit
 import app.fieldtick.community.data.CommunitySpectrum
 import app.fieldtick.community.data.CommunityStation
@@ -50,7 +52,12 @@ sealed interface Selection {
         override val kind get() = RecordKind.SPECTRUM
     }
 
-    /** Areas and items are not rendered in-app; the sheet links to the original. */
+    /** A community-drawn area (polygon); its places inside are computed from the loaded list. */
+    data class Area(override val sourceId: String, val area: CommunityArea, override val id: Long) : Selection {
+        override val kind get() = RecordKind.AREA
+    }
+
+    /** Items (and areas not in the loaded list) are not rendered in-app; the sheet links to the original. */
     data class Other(override val sourceId: String, override val kind: RecordKind, override val id: Long, val title: String) : Selection
 }
 
@@ -102,6 +109,22 @@ data class RoutesInView(
     val routeDetails: Map<Long, Remote<CommunityRouteDetail>> = emptyMap(),
 )
 
+/** One sample scrubbed on the open route's dose-along-route chart (emitted by `RouteProfileChart`). */
+data class RouteScrubHit(val index: Int, val sample: RouteSample)
+
+/**
+ * The scrubbed sample of the open route's profile chart, resolved to its source and route, shared
+ * with the map slot (the community analogue of the session chart's `SessionChartSelection`).
+ */
+data class RouteScrub(
+    val sourceId: String,
+    val routeId: Long,
+    /** Index of the scrubbed sample within the route's sample list. */
+    val index: Int,
+    val at: LatLon,
+    val microSvH: Double,
+)
+
 /** Persisted per-source layer preferences. */
 interface CommunityPrefs {
     fun enabled(sourceId: String, default: Boolean): Boolean
@@ -131,6 +154,12 @@ data class LayerState(
     /** After filters; what the map draws. */
     val points: List<CommunityPoint> = emptyList(),
     val stations: List<CommunityStation> = emptyList(),
+    /** Areas (polygons) of sources with [app.fieldtick.community.data.Capability.AREAS], loaded only while shown. */
+    val areas: List<CommunityArea> = emptyList(),
+    /** When [areas] was last fetched or revalidated ("Updated 3 h ago"). */
+    val areasFetchedAtMs: Long? = null,
+    /** A manual refresh was asked for again within the politeness window: the calm "Updated just now" note. */
+    val refreshedJustNow: Boolean = false,
     val filter: CommunityFilter = CommunityFilter(),
     val capabilities: FilterCapabilities = FilterCapabilities.NONE,
     val routes: RoutesInView = RoutesInView(),
@@ -146,6 +175,9 @@ data class LayerState(
 
     /** Stations as drawn (hidden by the filter). */
     val visibleStations: List<CommunityStation> get() = if (filter.showStations) stations else emptyList()
+
+    /** Areas as drawn (hidden by the filter or while the layer is off). */
+    val visibleAreas: List<CommunityArea> get() = if (enabled && filter.showAreas) areas else emptyList()
 
     /** Nothing could be loaded and the user has not closed the notice. */
     val showEmpty: Boolean get() = enabled && status.empty && allPoints.isEmpty() && !emptyDismissed
@@ -165,6 +197,8 @@ data class CommunityUiState(
     val ownFinds: List<OwnFind> = emptyList(),
     /** Selected route geometry bounds (for "fit"). */
     val routeBounds: GeoBounds? = null,
+    /** Sample scrubbed on the open route's profile chart (marker on the map, like a session chart scrub). */
+    val routeScrub: RouteScrub? = null,
     /** "Near" a place opened from elsewhere (a find, a session) instead of the phone position. */
     val nearAnchor: LatLon? = null,
 ) {

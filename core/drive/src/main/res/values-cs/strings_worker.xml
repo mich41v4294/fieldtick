@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drive_worker_not_connected">Nepřipojeno k Disku Google</string>
+    <string name="drive_worker_failed">Zálohování se nezdařilo</string>
+    <string name="drive_worker_channel">Záloha na Disk Google</string>
+    <string name="drive_worker_channel_desc">Průběh a potíže zálohování na Disk Google</string>
+    <string name="drive_worker_progress_title">Zálohování na Disk Google</string>
+    <string name="drive_worker_failed_title">Záloha na Disk Google se nezdařila</string>
+</resources>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android Auto screens (app.fieldtick.carapp). Level, link and survey wording is shared with the widget (strings_widget.xml). -->
+<resources>
+    <string name="auto_alerts_action">Alerts</string>
+    <string name="auto_alerts_title">Recent alerts</string>
+    <string name="auto_alerts_empty">No alerts yet</string>
+    <string name="auto_row_dose">Dose rate</string>
+    <string name="auto_row_detector">Detector</string>
+    <string name="auto_row_alert">Last alert</string>
+    <string name="auto_no_survey">No survey running</string>
+    <string name="auto_no_reading">No reading yet</string>
+    <string name="auto_no_alert">None</string>
+    <string name="auto_alert_cleared">Back to normal</string>
+    <string name="auto_pair" translatable="false">%1$s · %2$s</string>
+    <string name="auto_mark_spot">Mark spot</string>
+    <string name="auto_spot_marked">Spot marked</string>
+    <string name="auto_spot_failed">Could not mark the spot</string>
+    <string name="auto_starting">Starting survey…</string>
+    <string name="auto_stopped">Survey stopped</string>
+    <string name="auto_phone_needed_title">Use the phone</string>
+    <string name="auto_phone_needed">Connect a detector or start the survey in FieldTick on the phone. Look at the phone only when it is safe.</string>
+    <string name="auto_spot_no_position">No position yet</string>
+    <string name="auto_phone_needed_detector">Connect a detector in FieldTick on the phone first. Look at the phone only when it is safe.</string>
+    <string name="auto_phone_needed_recording">Stop the current recording in FieldTick on the phone first. Look at the phone only when it is safe.</string>
+    <string name="auto_phone_needed_location">Allow location in FieldTick on the phone first. Look at the phone only when it is safe.</string>
+</resources>

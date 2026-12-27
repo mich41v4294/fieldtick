@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Installing the watch app from the phone (sideload builds only; absent from Google Play builds). -->
+    <string name="ft_settings_watch_install_title">Install FieldTick on the watch</string>
+    <string name="ft_settings_watch_install_sending">Sending the watch app to the watch… %1$d / %2$d</string>
+    <string name="ft_settings_watch_install_confirming">Sent. Confirm the installation on the watch.</string>
+    <string name="ft_settings_watch_install_hint">FieldTick must already be running on the watch, and the APK must be signed with the same key as the installed build. Nothing installs without your confirmation on the watch.</string>
+    <string name="ft_settings_watch_install_cancel">Cancel</string>
+    <string name="ft_settings_watch_install_ok">FieldTick is installed on the watch.</string>
+    <string name="ft_settings_watch_install_cancelled">Installation cancelled.</string>
+    <string name="ft_settings_watch_install_no_watch">No watch is connected. Pair the watch and try again.</string>
+    <string name="ft_settings_watch_install_no_response">The watch did not answer. FieldTick must already be installed on the watch, or its watch app is too old for this method. Use “Wireless debugging” instead.</string>
+    <string name="ft_settings_watch_install_transfer_failed">The transfer to the watch failed. Keep both devices close and try again.</string>
+    <string name="ft_settings_watch_install_read_failed">Couldn\'t read the picked file.</string>
+    <string name="ft_settings_watch_install_invalid_apk">That file isn\'t an APK.</string>
+    <string name="ft_settings_watch_install_too_large">That file is too large to be a watch app.</string>
+    <string name="ft_settings_watch_install_no_permission">FieldTick isn\'t allowed to install apps on the watch yet. Allow it on the settings page that opened on the watch, then try again.</string>
+    <string name="ft_settings_watch_install_install_failed">The watch refused the installation — the APK is signed with a different key, or is older than the installed build.</string>
+    <string name="ft_settings_watch_install_confirm_timeout">The watch never confirmed the installation. Open FieldTick on the watch and try again.</string>
+
+    <!-- Choosing the method (the watch already runs FieldTick) -->
+    <string name="ft_adbinstall_method_body">Choose how to install:\n\n• Via the watch app — quick; the watch asks you to confirm. FieldTick must already be running on the watch.\n• Wireless debugging — also works when FieldTick isn\'t on the watch yet; the phone pairs with the watch once.</string>
+    <string name="ft_adbinstall_method_watch">Via the watch app</string>
+    <string name="ft_adbinstall_method_adb">Wireless debugging</string>
+
+    <!-- The Wireless debugging wizard -->
+    <string name="ft_adbinstall_prepare_body">FieldTick can install itself on the watch over Wi-Fi using Wireless debugging — no computer needed.\n\nOn the watch:\n1. Unlock Developer options: tap the build number seven times (Settings → System → About; on a Galaxy Watch: Settings → About watch → Software → Software version).\n2. In Developer options, turn on ADB debugging and Wireless debugging.\n3. Connect the watch to the same Wi-Fi network as this phone.\n\nNext you pair the phone with the watch once, using a code the watch shows.</string>
+    <string name="ft_adbinstall_already_paired">Already paired — skip</string>
+    <string name="ft_adbinstall_next">Next</string>
+    <string name="ft_adbinstall_pair_body">On the watch, open Wireless debugging → Pair new device and keep that screen open. Pick the watch below (or type the address it shows) and enter the 6-digit code.</string>
+    <string name="ft_adbinstall_nothing_found">No watch found yet. Keep the pairing screen open on the watch, or type its address below.</string>
+    <string name="ft_adbinstall_discovery_failed">This network or phone doesn\'t allow automatic discovery. Type the address shown on the watch.</string>
+    <string name="ft_adbinstall_address_label">Address (IP:port)</string>
+    <string name="ft_adbinstall_code_label">6-digit pairing code</string>
+    <string name="ft_adbinstall_pair">Pair</string>
+    <string name="ft_adbinstall_pairing">Pairing…</string>
+    <string name="ft_adbinstall_connect_body">On the watch, open Wireless debugging and pick the watch below, or type the address on that screen (the IP address and port at the top, not the pairing port).</string>
+    <string name="ft_adbinstall_paired">Paired with the watch.</string>
+    <string name="ft_adbinstall_install">Install</string>
+    <string name="ft_adbinstall_installing">Sending the watch app… %1$d%%</string>
+    <string name="ft_adbinstall_connecting">Connecting to the watch…</string>
+    <string name="ft_adbinstall_installing_hint">Keep the watch awake, close to the phone and on Wi-Fi. This can take a minute or two.</string>
+    <string name="ft_adbinstall_try_again">Try again</string>
+    <string name="ft_adbinstall_preparing">Checking the APK…</string>
+
+    <!-- Problems -->
+    <string name="ft_adbinstall_issue_not_paired">The watch doesn\'t know this phone yet. Pair again: on the watch open Wireless debugging → Pair new device.</string>
+    <string name="ft_adbinstall_issue_wrong_code">That code wasn\'t accepted. Open Pair new device on the watch again to get a fresh code, then enter it.</string>
+    <string name="ft_adbinstall_issue_pairing_unsupported">This phone can\'t complete wireless pairing (the secure key export isn\'t available). Pair the watch from a computer with “adb pair”, then use Install again.</string>
+    <string name="ft_adbinstall_issue_pairing_failed">Pairing failed. Keep the pairing screen open on the watch and try again.</string>
+    <string name="ft_adbinstall_issue_unreachable">Couldn\'t reach the watch. Check that Wireless debugging is on, the watch is on the same Wi-Fi network, and the address and port are the current ones.</string>
+    <string name="ft_adbinstall_issue_timeout">The watch didn\'t answer in time. Wake the watch and try again.</string>
+    <string name="ft_adbinstall_issue_connection_lost">The connection to the watch dropped. Keep the watch awake and on Wi-Fi, then try again.</string>
+    <string name="ft_adbinstall_issue_unreadable">That APK can\'t be read — it looks corrupt.</string>
+    <string name="ft_adbinstall_issue_wrong_package">That APK isn\'t FieldTick.</string>
+    <string name="ft_adbinstall_issue_not_signed">That APK isn\'t signed, so the watch would refuse it. Use a signed build (a debug build, or a release signed with your key).</string>
+    <string name="ft_adbinstall_issue_different_key">That APK is signed with a different key than this phone app. The phone and watch apps must share one signing key, or they can\'t talk to each other.</string>
+    <string name="ft_adbinstall_issue_update_incompatible">The watch already has FieldTick signed with a different key, so it can\'t be updated. Uninstall FieldTick from the watch first (its data on the watch is lost), then install again.</string>
+    <string name="ft_adbinstall_issue_version_downgrade">The watch already has a newer FieldTick than this APK. Pick a newer build, or uninstall FieldTick on the watch first.</string>
+    <string name="ft_adbinstall_issue_insufficient_storage">The watch is out of storage. Free some space and try again.</string>
+    <string name="ft_adbinstall_issue_invalid_package">The watch rejected the file as an invalid package.</string>
+    <string name="ft_adbinstall_issue_older_sdk">The watch app needs a newer Wear OS than this watch has.</string>
+    <string name="ft_adbinstall_issue_no_result">The watch didn\'t report a result. Check whether FieldTick is now on the watch; if not, try again.</string>
+    <string name="ft_adbinstall_issue_refused">The watch refused the installation. Try again; if it keeps failing, install from a computer with “adb install”.</string>
+    <string name="ft_adbinstall_issue_bad_address">That isn\'t a valid address. Use the form 192.168.1.57:37123.</string>
+</resources>

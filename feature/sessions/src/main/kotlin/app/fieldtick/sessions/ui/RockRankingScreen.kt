@@ -28,13 +28,13 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
@@ -80,6 +80,12 @@ interface RockRankingActions {
 
     /** Tapped a peer tab of the Records destination (Sessions / Rocks / Finds). */
     fun onTabSelected(tab: RecordsTab) {}
+
+    /** "Start rock measurement" in the empty state: opens the standard rock measurement wizard. */
+    fun onStartRockMeasurement() {}
+
+    /** "How to measure a rock" in the empty state. */
+    fun onOpenRockHelp() {}
 }
 
 /**
@@ -102,7 +108,8 @@ fun RockRankingScreen(state: RockRankingUiState, actions: RockRankingActions, mo
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             Column {
-                LargeFlexibleTopAppBar(
+                AdaptiveTopAppBar(
+                    large = true,
                     title = { Text(stringResource(R.string.st_rocks_title)) },
                     scrollBehavior = scroll,
                 )
@@ -131,7 +138,17 @@ fun RockRankingScreen(state: RockRankingUiState, actions: RockRankingActions, mo
                     )
                 }
                 rocks.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyState(Icons.Rounded.Diamond, stringResource(R.string.st_rocks_empty_title), stringResource(R.string.st_rocks_empty_body))
+                    EmptyState(
+                        Icons.Rounded.Diamond,
+                        stringResource(R.string.st_rocks_empty_title),
+                        stringResource(R.string.st_rocks_empty_body),
+                        action = {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Button(onClick = actions::onStartRockMeasurement) { Text(stringResource(R.string.st_rocks_start)) }
+                                TextButton(onClick = actions::onOpenRockHelp) { Text(stringResource(R.string.st_rocks_how_to)) }
+                            }
+                        },
+                    )
                 }
             }
             for (section in sections) {

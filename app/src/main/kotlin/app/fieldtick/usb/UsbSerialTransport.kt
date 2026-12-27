@@ -40,7 +40,11 @@ class UsbSerialTransport(
     private val log: (String) -> Unit = {},
 ) : DetectorTransport, SerialPortConfigurable, OpenableTransport {
 
-    override val peerAddress: String get() = device.deviceName
+    // `deviceName` ("/dev/bus/usb/001/002") changes on every replug, so prefer the device's stable
+    // serial number for identity (ScintiCore keys saved-detector memory on it). Fall back to deviceName
+    // for adapters without a serial number.
+    override val peerAddress: String
+        get() = runCatching { device.serialNumber }.getOrNull()?.takeIf { it.isNotBlank() } ?: device.deviceName
     override val peerName: String? get() = runCatching { device.productName }.getOrNull() ?: device.deviceName
 
     private val ioLock = Mutex()
@@ -121,7 +125,9 @@ class UsbSerialTransport(
                 break
             }
             if (n > 0) {
-                inbound(InboundPacket(Channel.Stream, buf.copyOf(n)))
+                // A throwing inbound handler must not kill the reader thread (or the app).
+                runCatching { inbound(InboundPacket(Channel.Stream, buf.copyOf(n))) }
+                    .onFailure { log("USB serial inbound handler failed: ${it.message}") }
             }
         }
     }

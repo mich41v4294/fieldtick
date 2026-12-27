@@ -24,6 +24,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -43,7 +44,7 @@ class DebugBundlePrivacyTest {
     @After fun tearDown() = Dispatchers.resetMain()
 
     private val mac = "C4:4F:33:12:AB:9E"
-    private val serial = "RC-110-000001"
+    private val serial = "RC-110-000042"
     private val note = "under the old shaft by the birch"
     private val email = "alex.tester@example.com"
     private val phone = "+420 123 456 789"
@@ -102,9 +103,84 @@ class DebugBundlePrivacyTest {
     }
 
     private fun assertNoPersonalData(name: String, text: String) {
-        for (secret in listOf(serial, "000001", mac, mac.lowercase(), "50.3729", "12.9186", "712.4", note, "birch", "Alex", "a1b2c3d4", email, phone)) {
+        for (secret in listOf(serial, "000042", mac, mac.lowercase(), "50.3729", "12.9186", "712.4", note, "birch", "Alex", "a1b2c3d4", email, phone)) {
             assertWithMessage("$name must not contain '$secret'").that(text).doesNotContain(secret)
         }
+    }
+
+    @Test fun `stored crash records are added to the bundle and redacted`() = runTest(main) {
+        val files = CapturingFiles(settingsSnapshot)
+        val crash = object : app.fieldtick.crash.CrashReportsAccess {
+            override suspend fun prepare() = Unit
+            override suspend fun list() = emptyList<app.fieldtick.model.crash.CrashRecord>()
+            override suspend fun unseenCount() = 0
+            override suspend fun markSeen() = Unit
+            override suspend fun deleteAll() = Unit
+            override suspend fun combinedText() = "java.lang.IllegalStateException at $serial device $mac $email"
+            override var promptShown = false
+        }
+        val vm = DiagnosticsViewModel(
+            MutableStateFlow(survey), FakeSurveyCommands(), Prefs(), files, FakeMemory(), clearSessionLog = {}, text = FakeText,
+            elapsedMs = { 0 }, wallMs = { 0 }, tickMs = 1_000, crash = crash,
+        )
+        vm.exportBundle()
+        runCurrent()
+        val text = files.texts.getValue("crashes.txt")
+        assertThat(text).contains("IllegalStateException")
+        assertNoPersonalData("crashes.txt", text)
+    }
+
+    private fun crashAccess(watch: suspend () -> app.fieldtick.crash.WatchCrashFetch) = object : app.fieldtick.crash.CrashReportsAccess {
+        override suspend fun prepare() = Unit
+        override suspend fun list() = emptyList<app.fieldtick.model.crash.CrashRecord>()
+        override suspend fun unseenCount() = 0
+        override suspend fun markSeen() = Unit
+        override suspend fun deleteAll() = Unit
+        override suspend fun combinedText() = ""
+        override var promptShown = false
+        override suspend fun watchCrashes() = watch()
+    }
+
+    private fun TestScope.exportWith(crash: app.fieldtick.crash.CrashReportsAccess): CapturingFiles {
+        val files = CapturingFiles(settingsSnapshot)
+        val vm = DiagnosticsViewModel(
+            MutableStateFlow(survey), FakeSurveyCommands(), Prefs(), files, FakeMemory(), clearSessionLog = {}, text = FakeText,
+            elapsedMs = { 0 }, wallMs = { 0 }, tickMs = 1_000, crash = crash,
+        )
+        vm.exportBundle()
+        runCurrent()
+        return files
+    }
+
+    @Test fun `watch crash records are added as watch-crashes txt, scrubbed again and redacted`() = runTest(main) {
+        val report = app.fieldtick.wearbridge.WatchCrashReport(
+            1, "1.0 (1)", "Wear OS 5", "Test Watch",
+            listOf(
+                app.fieldtick.wearbridge.WatchCrashEntry(
+                    "crash-1700000000000-CRASH.txt", 1_700_000_000_000L, app.fieldtick.model.crash.CrashKind.CRASH,
+                    "summary=boom\njava.lang.IllegalStateException at $serial device $mac $email lat=50.3729127",
+                ),
+            ),
+        )
+        val files = exportWith(crashAccess { app.fieldtick.crash.WatchCrashFetch.Reply(report) })
+        val text = files.texts.getValue("watch-crashes.txt")
+        assertThat(text).contains("IllegalStateException")
+        assertThat(text).contains("app=1.0 (1)")
+        assertNoPersonalData("watch-crashes.txt", text)
+        assertThat(text).doesNotContain("50.3729127")
+        assertThat(files.texts.getValue("README.txt")).contains("watch: 1 crash record(s)")
+    }
+
+    @Test fun `no watch reply still builds the bundle and says the watch was not reachable`() = runTest(main) {
+        val files = exportWith(crashAccess { app.fieldtick.crash.WatchCrashFetch.Unreachable })
+        assertThat(files.texts).doesNotContainKey("watch-crashes.txt")
+        assertThat(files.texts.getValue("README.txt")).contains("watch: not reachable")
+        assertThat(files.texts.keys).containsAtLeast("README.txt", "log.txt", "state.txt")
+    }
+
+    @Test fun `a failing watch lookup never breaks the bug report`() = runTest(main) {
+        val files = exportWith(crashAccess { error("data layer exploded") })
+        assertThat(files.texts.getValue("README.txt")).contains("watch: not reachable")
     }
 
     @Test fun `every bundle entry is free of locations, notes, names and raw identifiers`() = runTest(main) {

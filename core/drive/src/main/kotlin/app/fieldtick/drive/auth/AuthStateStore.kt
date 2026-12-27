@@ -1,5 +1,6 @@
 package app.fieldtick.drive.auth
 
+import app.fieldtick.data.secret.SecretCipher
 import android.util.Log
 import net.openid.appauth.AuthState
 import org.json.JSONException

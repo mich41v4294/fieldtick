@@ -1,10 +1,12 @@
 package app.fieldtick.data.settings
 
+import app.fieldtick.data.JsonGuard
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AnnounceItem
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.AudioConfig
 import app.fieldtick.model.DisplayConfig
+import app.fieldtick.model.DoseLogConfig
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.HeroValue
 import app.fieldtick.model.MapConfig
@@ -47,6 +49,9 @@ object AppSettingsJson {
     const val VERSION = 1
     const val FILE_EXTENSION = "fieldtick-app-settings.json"
     const val MAX_BYTES = 256 * 1024
+
+    /** The real file nests four levels (root, settings, section, list); more is hostile (StackOverflowError in org.json). */
+    private const val MAX_DEPTH = 12
 
     private val SECRET_KEY_TOKENS = listOf(
         "secret", "token", "password", "passwd", "oauth", "credential",
@@ -121,6 +126,14 @@ object AppSettingsJson {
             .put("blurMeters", settings.sharing.blurMeters)
             .put("observerName", settings.sharing.observerName)
 
+        val doseLog = JSONObject()
+            .put("startDate", settings.doseLog.startDate)
+            .put("includeImported", settings.doseLog.includeImported)
+            .put("backgroundMicroSvH", settings.doseLog.backgroundMicroSvH)
+            .put("dayLevelMicroSv", settings.doseLog.dayLevelMicroSv)
+            .put("monthLevelMicroSv", settings.doseLog.monthLevelMicroSv)
+            .put("yearLevelMicroSv", settings.doseLog.yearLevelMicroSv)
+
         val root = JSONObject()
             .put("schema", SCHEMA)
             .put("version", VERSION)
@@ -134,7 +147,8 @@ object AppSettingsJson {
                     .put("display", display)
                     .put("watch", watch)
                     .put("map", map)
-                    .put("sharing", sharing),
+                    .put("sharing", sharing)
+                    .put("doseLog", doseLog),
             )
         return root.toString(2)
     }
@@ -158,7 +172,7 @@ object AppSettingsJson {
         val bytes = text.toByteArray(Charsets.UTF_8)
         require(bytes.size <= MAX_BYTES) { "App settings file exceeds $MAX_BYTES bytes" }
         val root = try {
-            JSONObject(text.removePrefix("\uFEFF"))
+            JsonGuard.parseObject(text.removePrefix("\uFEFF"), MAX_DEPTH)
         } catch (e: Exception) {
             throw IllegalArgumentException("Not a valid JSON object", e)
         }
@@ -182,6 +196,7 @@ object AppSettingsJson {
         fun checkSection(sectionName: String, allowed: Set<String>): JSONObject? {
             val o = s.optJSONObject(sectionName) ?: return null
             o.keys().forEach { k ->
+                if ("$sectionName.$k" in RETIRED_KEYS) return@forEach
                 if (isSecretLikeKey(k) || k !in allowed) ignored += "$sectionName.$k"
                 else included += "$sectionName.$k"
             }
@@ -282,11 +297,23 @@ object AppSettingsJson {
             )
         }
 
+        val dlObj = checkSection("doseLog", DOSE_LOG_KEYS)
+        val doseLog = if (dlObj == null) base.doseLog else base.doseLog.let { d ->
+            DoseLogConfig(
+                startDate = dlObj.optString("startDate", d.startDate).takeIf { it.isBlank() || runCatching { java.time.LocalDate.parse(it) }.isSuccess } ?: d.startDate,
+                includeImported = dlObj.optBool("includeImported", d.includeImported),
+                backgroundMicroSvH = dlObj.posDouble("backgroundMicroSvH", d.backgroundMicroSvH),
+                dayLevelMicroSv = dlObj.nonNegDouble("dayLevelMicroSv", d.dayLevelMicroSv),
+                monthLevelMicroSv = dlObj.nonNegDouble("monthLevelMicroSv", d.monthLevelMicroSv),
+                yearLevelMicroSv = dlObj.nonNegDouble("yearLevelMicroSv", d.yearLevelMicroSv),
+            )
+        }
+
         return AppSettingsSnapshot(
             version = version,
             createdAtWallMs = root.optLong("createdAtWallMs", 0L),
             appVersion = root.optString("appVersion", ""),
-            settings = AppSettings(alarm, audio, display, watch, map, sharing),
+            settings = AppSettings(alarm, audio, display, watch, map, sharing, doseLog),
             includedKeys = included,
             ignoredKeys = ignored,
         )
@@ -354,6 +381,13 @@ object AppSettingsJson {
         cmp("sharing", "sharePrivateFindsViaMqtt", current.sharing.sharePrivateFindsViaMqtt, incoming.sharing.sharePrivateFindsViaMqtt)
         cmp("sharing", "blurMeters", current.sharing.blurMeters, incoming.sharing.blurMeters)
         cmp("sharing", "observerName", current.sharing.observerName, incoming.sharing.observerName)
+
+        cmp("doseLog", "startDate", current.doseLog.startDate, incoming.doseLog.startDate)
+        cmp("doseLog", "includeImported", current.doseLog.includeImported, incoming.doseLog.includeImported)
+        cmp("doseLog", "backgroundMicroSvH", current.doseLog.backgroundMicroSvH, incoming.doseLog.backgroundMicroSvH)
+        cmp("doseLog", "dayLevelMicroSv", current.doseLog.dayLevelMicroSv, incoming.doseLog.dayLevelMicroSv)
+        cmp("doseLog", "monthLevelMicroSv", current.doseLog.monthLevelMicroSv, incoming.doseLog.monthLevelMicroSv)
+        cmp("doseLog", "yearLevelMicroSv", current.doseLog.yearLevelMicroSv, incoming.doseLog.yearLevelMicroSv)
         return out
     }
 
@@ -367,6 +401,12 @@ object AppSettingsJson {
         if (!has(key)) return default
         val v = optLong(key, -1L)
         return if (v > 0L) v else default
+    }
+
+    private fun JSONObject.nonNegDouble(key: String, default: Double): Double {
+        if (!has(key)) return default
+        val v = optDouble(key, Double.NaN)
+        return if (v.isFinite() && v >= 0.0) v else default
     }
 
     private fun JSONObject.optBool(key: String, default: Boolean): Boolean =
@@ -400,7 +440,7 @@ object AppSettingsJson {
         return enumValues<E>().firstOrNull { it.name == name } ?: default
     }
 
-    private val ALLOWED_SECTIONS = setOf("alarm", "audio", "display", "watch", "map", "sharing")
+    private val ALLOWED_SECTIONS = setOf("alarm", "audio", "display", "watch", "map", "sharing", "doseLog")
     private val ALARM_KEYS = setOf(
         "doseRateNotice", "doseRateWarning", "doseRateDanger",
         "relativeEnabled", "relativeInteresting", "relativeHot",
@@ -417,4 +457,10 @@ object AppSettingsJson {
     private val WATCH_KEYS = setOf("hapticGeiger", "relayHz", "speaker")
     private val MAP_KEYS = setOf("style", "heatCellMeters", "recordTrack")
     private val SHARING_KEYS = setOf("privateByDefault", "sharePrivateFindsViaMqtt", "blurMeters", "observerName")
+    /** Keys of removed settings: old backups still carry them, so they are dropped without being reported as unknown. */
+    private val RETIRED_KEYS = setOf("doseLog.includeStation")
+    private val DOSE_LOG_KEYS = setOf(
+        "startDate", "includeImported", "backgroundMicroSvH",
+        "dayLevelMicroSv", "monthLevelMicroSv", "yearLevelMicroSv",
+    )
 }

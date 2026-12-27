@@ -25,16 +25,23 @@ class ResourceEngineTextsTest {
         ActiveAlarm(kind, level, value, threshold, 0, 0, false, device)
 
     @Test
+    fun doseRateAlarmFollowsTheChosenUnit() {
+        val t = ResourceEngineTexts(ApplicationProvider.getApplicationContext()) { app.fieldtick.model.DoseRateUnit.MICRO_R_H }
+        assertThat(t.alarmText(alarm(AlarmKind.DOSE_RATE, AlarmLevel.WARNING, 12.4, 10.0))).isEqualTo("Dose rate 1.24\u00A0mR/h (limit\u00A01.00\u00A0mR/h)")
+        assertThat(t.alarmTitle(AlarmLevel.CONNECTION_LOST)).isEqualTo("FieldTick: connection lost")
+    }
+
+    @Test
     fun english() {
         val t = texts
-        assertThat(t.alarmText(alarm(AlarmKind.DOSE_RATE, AlarmLevel.WARNING, 12.4, 10.0))).isEqualTo("Dose rate 12\u00A0µSv/h (limit\u00A010)")
+        assertThat(t.alarmText(alarm(AlarmKind.DOSE_RATE, AlarmLevel.WARNING, 12.4, 10.0))).isEqualTo("Dose rate 12.4\u00A0\u03BCSv/h (limit\u00A010.0\u00A0\u03BCSv/h)")
         assertThat(t.alarmText(alarm(AlarmKind.RELATIVE, AlarmLevel.NOTICE, 3.46))).isEqualTo("Interesting: ×3.5 background")
         // Values stay with their units on the watch's narrow alarm card (no-break spaces).
         assertThat(t.alarmText(alarm(AlarmKind.DOSE_RATE, AlarmLevel.WARNING, 12.4, 10.0))).doesNotContainMatch("\\d \\S|limit \\d")
         assertThat(t.alarmText(alarm(AlarmKind.CONNECTION, AlarmLevel.CONNECTION_LOST, 16.0))).isEqualTo("Detector connection lost")
         assertThat(t.alarmText(alarm(AlarmKind.DEVICE_DOSE_RATE, AlarmLevel.NOTICE, null, device = DeviceAlarmKind.DOSE_RATE_ALARM1)))
             .isEqualTo("Detector dose-rate alarm, level 1")
-        assertThat(t.alarmTitle(AlarmLevel.DANGER)).isEqualTo("FieldTick: DANGER")
+        assertThat(t.alarmTitle(AlarmLevel.DANGER)).isEqualTo("FieldTick: HIGH ALARM")
         assertThat(t.backToNormal()).isEqualTo("Back to normal")
         // The English rock note is what older builds stored (discard matching relies on it).
         assertThat(t.rockFindNote()).isEqualTo(EnglishEngineTexts.ROCK_FIND_NOTE)
@@ -44,7 +51,7 @@ class ResourceEngineTextsTest {
     @Config(qualifiers = "cs")
     fun czechUsesCommaDecimalsAndCzechWords() {
         val t = texts
-        assertThat(t.alarmText(alarm(AlarmKind.DOSE_RATE, AlarmLevel.NOTICE, 1.46, 1.0))).isEqualTo("Dávkový příkon 1,5\u00A0µSv/h (limit\u00A01)")
+        assertThat(t.alarmText(alarm(AlarmKind.DOSE_RATE, AlarmLevel.NOTICE, 1.46, 1.0))).isEqualTo("Dávkový příkon 1,46\u00A0\u03BCSv/h (limit\u00A01,00\u00A0\u03BCSv/h)")
         assertThat(t.alarmText(alarm(AlarmKind.HOTSPOT, AlarmLevel.NOTICE, 4.25))).isEqualTo("Anomálie 4,3\u00A0σ")
         assertThat(t.alarmTitle(AlarmLevel.WARNING)).isEqualTo("FieldTick: varování")
         assertThat(t.backToNormal()).isEqualTo("Opět v normě")
@@ -56,7 +63,7 @@ class ResourceEngineTextsTest {
     @Config(qualifiers = "sk")
     fun slovak() {
         val t = texts
-        assertThat(t.alarmText(alarm(AlarmKind.SESSION_DOSE, AlarmLevel.WARNING, 10.2))).isEqualTo("Dávka za meranie 10\u00A0µSv")
+        assertThat(t.alarmText(alarm(AlarmKind.SESSION_DOSE, AlarmLevel.WARNING, 10.2))).isEqualTo("Dávka za meranie 10,2\u00A0\u03BCSv")
         assertThat(t.backToNormal()).isEqualTo("Opäť v norme")
         assertThat(t.rockNotSaved("disk")).isEqualTo("Neuložené: disk")
     }

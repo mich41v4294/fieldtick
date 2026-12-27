@@ -2,6 +2,8 @@
   "displayName": "Atom Spectra (shproto)",
   "transports": ["USB serial (USB OTG)"],
   "status": "experimental",
+  "models": ["Atom Spectra"],
+  "modelsSource": "docs/drivers/USB_TRANSPORTS.md (shproto, Atom Spectra)",
   "capabilities": [
     "Live count rate",
     "Gamma spectra and spectrum reset",

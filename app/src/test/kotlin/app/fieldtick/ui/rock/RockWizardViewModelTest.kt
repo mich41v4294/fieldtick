@@ -179,6 +179,28 @@ class RockWizardViewModelTest {
     }
 
     @Test
+    fun peakHoldStartsFreshOnEverySearchEntry() = runTest(dispatcher) {
+        val vm = vm()
+        vm.onNext()
+        vm.onSkipBackground()
+        testScheduler.advanceUntilIdle()
+        // The reading on screen when the step opened is from before the step: no "maximum" before a new reading arrives.
+        survey.update { it.copy(rock = RockInfo()) }
+        testScheduler.advanceUntilIdle()
+        assertThat(vm.state.value.peakCps).isNull()
+        survey.update { it.copy(reading = it.reading!!.copy(cps = 301.0, ratio = 13.0)) }
+        testScheduler.advanceUntilIdle()
+        assertThat(vm.state.value.peakCps).isEqualTo(301.0)
+        // Back into the search after a cancelled count: the old maximum is gone.
+        vm.onStartCounting()
+        vm.onCancelMeasurement()
+        testScheduler.advanceUntilIdle()
+        assertThat(vm.state.value.step).isEqualTo(WizardStep.SEARCH)
+        assertThat(vm.state.value.peakCps).isNull()
+        assertThat(vm.state.value.peakRatio).isNull()
+    }
+
+    @Test
     fun skipBackgroundCancelAndDiscard() = runTest(dispatcher) {
         val vm = vm()
         vm.onNext()

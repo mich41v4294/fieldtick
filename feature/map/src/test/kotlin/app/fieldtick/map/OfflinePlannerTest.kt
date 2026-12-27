@@ -98,6 +98,25 @@ class OfflinePlannerTest {
     }
 
     @Test
+    fun `small vector region still counts the glyph and sprite overhead`() {
+        val area = GeoBounds(50.37, 12.90, 50.39, 12.93) // about 1.2 x 2.4 km
+        val e = OfflinePlanner.estimate(OfflineRequest("a", BaseMap.TOPO, area, 10, 16))
+        assertThat(e.bytes).isAtLeast(OfflinePlanner.VECTOR_STYLE_OVERHEAD_BYTES)
+        // The measured real size was 6.7 MB: it must lie inside the shown range.
+        assertThat(6_700_000L).isIn(com.google.common.collect.Range.closed(e.bytesRange.first, e.bytesRange.last))
+        assertThat(e.bytesRange.first).isLessThan(e.bytesRange.last)
+    }
+
+    @Test
+    fun `overhead is counted once per estimate and the range text has two ends`() {
+        val e = OfflinePlanner.estimate(OfflineRequest("a", BaseMap.TOPO, small, 10, 12))
+        val tilesOnly = e.perProvider.sumOf { it.tiles * it.provider.avgTileBytes }
+        assertThat(e.bytes - tilesOnly).isEqualTo(OfflinePlanner.VECTOR_STYLE_OVERHEAD_BYTES)
+        assertThat(OfflinePlanner.formatBytesRange(5_000_000L..9_000_000L)).isEqualTo("4.8\u00A0MB\u00A0–\u00A08.6\u00A0MB")
+        assertThat(OfflinePlanner.formatBytesRange(0L..0L)).isEqualTo("0\u00A0B")
+    }
+
+    @Test
     fun `bytes formatting`() {
         assertThat(OfflinePlanner.formatBytes(512)).isEqualTo("512\u00A0B")
         assertThat(OfflinePlanner.formatBytes(2048)).isEqualTo("2\u00A0kB")

@@ -34,7 +34,7 @@
     <string name="map_style_standard">Standard</string>
     <string name="map_style_satellite">Aerial</string>
     <string name="map_style_summary">Works offline in downloaded regions</string>
-    <string name="map_style_satellite_summary">Aerial imagery needs mobile data unless downloaded</string>
+    <string name="map_style_satellite_summary">National orthophotos where available, Sentinel-2 elsewhere. Needs mobile data unless downloaded</string>
     <string name="map_heat_cell">Heat grid cell</string>
     <string name="map_heat_cell_summary">Smaller cells show more detail but need slower, denser sweeps</string>
     <string name="map_record_track">Record GPS track</string>
@@ -48,7 +48,7 @@
     </plurals>
 
     <!-- Sharing -->
-    <string name="sharing_title">Sharing &amp; privacy</string>
+    <string name="sharing_title">Sharing</string>
     <string name="sharing_rules_title">Share responsibly</string>
     <string name="sharing_rules_body">Žhavá místa asks people not to publish small uranium or thorium occurrences, protected areas or open mine workings. Finds stay on this phone unless you share them.</string>
     <string name="sharing_privacy_header">Privacy</string>

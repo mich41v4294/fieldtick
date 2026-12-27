@@ -110,7 +110,7 @@
     <string name="st_fmt_rctrk">RadiaCode track (.rctrk)</string>
     <string name="st_fmt_rctrk_desc">Opens in the RadiaCode app; best route format for Žhavá místa</string>
     <string name="st_fmt_csv">CSV spreadsheet</string>
-    <string name="st_fmt_csv_desc">Every sample with time, position, µSv/h and cps</string>
+    <string name="st_fmt_csv_desc">Every sample with time, position, μSv/h and cps</string>
     <string name="st_fmt_gpx">GPX</string>
     <string name="st_fmt_gpx_desc">Track and finds as waypoints for GPS apps and OsmAnd</string>
     <string name="st_fmt_kml">KML</string>
@@ -167,8 +167,8 @@
     <string name="st_cmp_peak_higher">%1$s reads higher</string>
     <string name="st_cmp_equal">Both read the same</string>
     <string name="st_cmp_factor">%1$s× as strong</string>
-    <string name="st_cmp_net">Net at contact</string>
-    <string name="st_cmp_ratio">× background</string>
+    <string name="st_cmp_net">Signal above background at contact</string>
+    <string name="st_cmp_ratio">Relative to background</string>
     <string name="st_cmp_peak">Peak</string>
     <string name="st_cmp_sensitivity">%1$s · %2$s\u00A0cps per %3$s</string>
     <string name="st_cmp_fair_title">Fair across detectors</string>
@@ -188,12 +188,12 @@
     <string name="st_values">Readings</string>
     <string name="st_peak_dose_rate">Peak dose rate</string>
     <string name="st_peak_cps">Peak count rate</string>
-    <string name="st_ratio">× background</string>
+    <string name="st_ratio">Relative to background</string>
     <string name="st_rock_title">Rock measurement</string>
-    <string name="st_rock_net">Net at contact</string>
+    <string name="st_rock_net">Signal above background at contact</string>
     <string name="st_rock_contact_dose">Contact dose</string>
     <string name="st_rock_net_dose">Net dose</string>
-    <string name="st_rock_gross">Gross</string>
+    <string name="st_rock_gross">Total</string>
     <string name="st_rock_significance">Significance</string>
     <string name="st_rock_duration">Counted for</string>
     <string name="st_rock_none">Not measured. Hold the rock to the detector in rock mode to get a settled, comparable value.</string>
@@ -203,10 +203,11 @@
     <string name="st_spectrum_hint_indicative">Indicative hint, not a lab analysis</string>
     <string name="st_location">Location</string>
     <string name="st_accuracy">±%1$s\u00A0m</string>
+    <string name="st_share_location">Share location</string>
+    <string name="st_share_start">Share start</string>
+    <string name="st_share_end">Share end</string>
     <string name="st_navigate">Navigate here</string>
     <string name="st_privacy">Privacy</string>
-    <string name="st_privacy_private_body">Private finds are not published anywhere. You can still share them yourself; cards hide the place by default and coordinates are blurred as chosen below.</string>
-    <string name="st_privacy_public_body">This find may be shared. Coordinates are blurred as chosen below.</string>
     <string name="st_blur_title">Blur coordinates when sharing</string>
     <string name="st_blur_exact">Exact</string>
     <string name="st_blur_m">%1$s\u00A0m</string>
@@ -217,7 +218,7 @@
     <string name="st_export_find">Export find</string>
     <string name="st_delete_find_title">Delete this find?</string>
     <string name="st_delete_find_body">Its photos, rock measurements and spectrum are deleted too.</string>
-    <string name="st_session_link">From session</string>
+    <string name="st_session_link">From session %1$s</string>
 
     <!-- Share card sheet -->
     <string name="st_card_title">Share photo card</string>
@@ -237,7 +238,9 @@
     <string name="st_rock_sort_ratio">× background</string>
     <string name="st_rock_sort_newest">Newest</string>
     <string name="st_rocks_empty_title">No rock measurements</string>
-    <string name="st_rocks_empty_body">Start rock mode on the Live screen and hold a sample to the detector until the result settles.</string>
+    <string name="st_rocks_empty_body">Measure a rock to see it ranked here: hold a sample to the detector until the result settles.</string>
+    <string name="st_rocks_start">Start rock measurement</string>
+    <string name="st_rocks_how_to">How to measure a rock</string>
     <string name="st_rock_unnamed">Rock %1$s</string>
 
     <string name="st_sum_measured">Measured</string>
@@ -266,4 +269,136 @@
     <string name="st_published_no">Not yet</string>
     <string name="st_card_place_blur">Rounded to about %1$s (never exact on a card).</string>
     <string name="st_placed_on_map">Placed on map (no reading)</string>
+    <string name="st_zhava_needs_location">Žhavá místa needs a position. This find was saved without one (location off or no GPS fix yet).</string>
+    <!-- Shared trips (*.fieldtick) -->
+    <string name="st_trip_share">Share trip…</string>
+    <string name="st_trip_title">Share trip</string>
+    <string name="st_trip_name">Trip name</string>
+    <string name="st_trip_author">Your name (optional)</string>
+    <string name="st_trip_author_hint">Shown to the people you share with. Leave empty to stay anonymous.</string>
+    <string name="st_trip_photos">Include photos</string>
+    <string name="st_trip_photos_hint">Scaled down, with camera data such as GPS removed. Makes the file larger.</string>
+    <string name="st_trip_voice">Include voice notes</string>
+    <string name="st_trip_voice_hint">The recordings you made on the finds, unchanged. Makes the file larger.</string>
+    <string name="st_trip_voice_rounded_hint">Not available with rounded positions: a spoken note can give away the exact spot.</string>
+    <string name="st_voice_title">Voice notes</string>
+    <string name="st_voice_empty">No voice notes yet. Record one to describe what you see.</string>
+    <string name="st_voice_record">Record a voice note</string>
+    <string name="st_voice_idle_hint">Tap to start and tap again to stop, or hold the button while you speak. Up to %1$s.</string>
+    <string name="st_voice_recording_hint">Recording. Tap to stop, or let go if you are holding the button.</string>
+    <string name="st_voice_timer">%1$s of %2$s</string>
+    <string name="st_voice_saving">Saving…</string>
+    <string name="st_voice_mic_busy">The microphone is counting pulses for your detector. Stop that survey to record a note.</string>
+    <string name="st_voice_elsewhere">A voice note for another find is being recorded.</string>
+    <string name="st_voice_start_cd">Record voice note</string>
+    <string name="st_voice_stop_cd">Stop recording</string>
+    <string name="st_voice_play_cd">Play %1$s</string>
+    <string name="st_voice_pause_cd">Pause %1$s</string>
+    <string name="st_voice_more_cd">More actions for %1$s</string>
+    <string name="st_voice_seek_cd">Playback position</string>
+    <string name="st_voice_rename">Rename</string>
+    <string name="st_voice_name">Title</string>
+    <string name="st_voice_transcribe">Transcribe to note</string>
+    <string name="st_voice_transcribing">Transcribing on this phone…</string>
+    <string name="st_voice_delete_title">Delete this voice note?</string>
+    <string name="st_voice_delete_body">The recording is removed from this phone. This cannot be undone.</string>
+    <string name="st_trip_areas">Include saved areas</string>
+    <string name="st_trip_areas_hint">The survey areas your walks were made in, so friends can add them to their map. Their outlines follow the positions setting.</string>
+    <string name="st_trip_spectra">Include spectra</string>
+    <string name="st_trip_positions">Positions</string>
+    <string name="st_trip_pos_exact">Exact</string>
+    <string name="st_trip_pos_rounded">About 100 m</string>
+    <string name="st_trip_pos_exact_hint">Best for friends: they can find the same spots. Your notes on the finds are included.</string>
+    <string name="st_trip_pos_rounded_hint">For wider sharing: positions are rounded to a 100 m grid, and notes, voice notes and altitude are left out. Only shareable finds go in, and from the group only the members who allow public sharing.</string>
+    <string name="st_trip_privacy_note">The file never contains your detector’s serial number or any account. It stays on your phone until you send it.</string>
+    <string name="st_trip_from">From %1$s</string>
+    <string name="st_trip_select">Select</string>
+    <string name="st_trip_cancel_selection">Cancel selection</string>
+    <plurals name="st_trip_intro">
+        <item quantity="one">One .fieldtick file with this walk and its finds, for friends who use FieldTick. Nothing is uploaded – you choose where it goes.</item>
+        <item quantity="other">One .fieldtick file with these %1$d walks and their finds, for friends who use FieldTick. Nothing is uploaded – you choose where it goes.</item>
+    </plurals>
+    <plurals name="st_trip_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="st_trip_row_desc">One file for friends: tracks, finds, optional photos and spectra.</string>
+    <string name="st_trip_default_title">Trip %1$s</string>
+    <string name="st_trip_group">Include the group’s tracks and finds</string>
+    <string name="st_trip_group_hint">The tracks and finds of everyone in this group outing, labelled with their names. For your friends only.</string>
+    <string name="st_trip_group_rounded_hint">Rounded positions are for wider sharing: only friends who allow public sharing keep their tracks, and only finds they marked as shareable are included.</string>
+    <!-- Group outings in Records -->
+    <plurals name="st_grp_chip">
+        <item quantity="one">Group: %1$s, %2$d person</item>
+        <item quantity="other">Group: %1$s, %2$d people</item>
+    </plurals>
+    <string name="st_grp_title">Group outing: %1$s</string>
+    <string name="st_grp_me">%1$s (you)</string>
+    <string name="st_grp_max">max %1$s</string>
+    <string name="st_grp_incomplete">Incomplete</string>
+    <string name="st_grp_sync_complete">All tracks are complete.</string>
+    <string name="st_grp_sync_incomplete">Tracks still incomplete: %1$d.</string>
+    <string name="st_grp_sync_hint">The missing parts arrive when you are within range of each other again.</string>
+    <string name="st_grp_finds_title">Finds of the group</string>
+    <string name="st_grp_find_unnamed">Find</string>
+    <string name="st_grp_keep">Keep</string>
+    <string name="st_grp_kept">Kept</string>
+    <string name="st_grp_keep_cd">Keep the find “%1$s” in my finds</string>
+
+    <!-- Elevation + dose profile -->
+    <string name="st_profile_title">Elevation profile</string>
+    <string name="st_profile_axis_distance">Distance</string>
+    <string name="st_profile_axis_time">Time</string>
+    <string name="st_profile_elevation">Elevation</string>
+    <string name="st_profile_ascent">Ascent</string>
+    <string name="st_profile_descent">Descent</string>
+    <string name="st_profile_lowest">Lowest</string>
+    <string name="st_profile_highest">Highest</string>
+    <string name="st_profile_source_gnss">Elevation from GPS altitude, smoothed</string>
+    <string name="st_profile_source_baro">Elevation from the barometer, anchored to GPS</string>
+    <string name="st_profile_source_baro_relative">Elevation from the barometer, relative to the start</string>
+    <string name="st_profile_max_dose">Peak %1$s at %2$s, %3$s elevation</string>
+    <string name="st_profile_hint">Drag to read values, pinch to zoom</string>
+    <string name="st_profile_reset_zoom">Reset zoom</string>
+    <string name="st_profile_next_segment">Next segment</string>
+    <string name="st_profile_previous_segment">Previous segment</string>
+    <string name="st_profile_cd">Elevation and dose-rate profile, %1$s. Ascent %2$s, descent %3$s, lowest %4$s, highest %5$s. Peak dose rate %6$s at %7$s.</string>
+    <string name="st_profile_scrub">%1$s · elevation %2$s · %3$s</string>
+    <!-- Group outings: who is in a share (consent) -->
+    <string name="st_grp_you">you</string>
+    <string name="st_grp_included">Included: %1$s</string>
+    <plurals name="st_grp_left_out">
+        <item quantity="one">Left out: %1$s (hasn’t allowed public sharing)</item>
+        <item quantity="other">Left out: %1$s (haven’t allowed public sharing)</item>
+    </plurals>
+    <string name="st_grp_line_join">%1$s · %2$s</string>
+    <string name="st_bulk_share_title">Share older finds with the group?</string>
+    <plurals name="st_bulk_share_text">
+        <item quantity="one">%1$d find from before this outing will be shared with the group, with its exact position.</item>
+        <item quantity="other">%1$d finds from before this outing will be shared with the group, with exact positions.</item>
+    </plurals>
+    <string name="st_bulk_share_all">Share</string>
+    <string name="st_bulk_share_only_new">Only new</string>
+    <string name="st_bulk_share_cancel">Cancel</string>
+    <plurals name="st_grp_left_out_finds">
+        <item quantity="one">%1$d friend find left out (not marked as shareable)</item>
+        <item quantity="other">%1$d friend finds left out (not marked as shareable)</item>
+    </plurals>
+    <string name="st_grp_find_blocked">This find came from %1$s. It can’t be published: that needs %1$s to allow public sharing and to mark the find as shareable.</string>
+    <string name="st_zhava_export_group">Export the group’s tracks (.gpx)</string>
+    <string name="st_vis_group">Group</string>
+    <string name="st_group_cd">Shared with your group</string>
+    <string name="st_vis_title">Who can see this find</string>
+    <string name="st_vis_set_action">Change who can see these finds</string>
+    <string name="st_privacy_group_body">Sent to your group during an outing, not published anywhere. You can still share it yourself; cards hide the place by default and coordinates are blurred as chosen below.</string>
+    <string name="st_privacy_private_body">Only you see this find: it is never sent to your group and never published. You can still share it yourself; cards hide the place by default and coordinates are blurred as chosen below.</string>
+    <string name="st_privacy_public_body">This find may be shared with your group and published. Coordinates are blurred as chosen below.</string>
+    <string name="st_trip_private_finds">Include private finds</string>
+    <string name="st_trip_private_finds_hint">Finds set to Private are left out unless you turn this on. Group and shareable finds are always included.</string>
+    <string name="st_trip_private_finds_rounded_hint">With rounded positions only shareable finds are included. Turn this on to add your Group and Private finds too.</string>
+    <string name="st_analysis_line">Analysis: %1$s · %2$s</string>
+    <string name="st_analysis_conf_low">low confidence</string>
+    <string name="st_analysis_conf_medium">medium confidence</string>
+    <string name="st_analysis_conf_high">high confidence</string>
+    <string name="st_rock_net_explain">The signal is the measurement minus the background. “Total” is everything the detector counted, background included.</string>
 </resources>

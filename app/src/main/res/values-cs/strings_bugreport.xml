@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bugrep_title">Nahlásit problém</string>
+    <string name="bugrep_intro">Hlášení putují k projektu FieldTick na GitHubu, který vyžaduje bezplatný účet na GitHubu. Nemáte účet? Zkopírujte hlášení nebo je pošlete e-mailem či v aplikaci pro zprávy.</string>
+    <string name="bugrep_preview_title">Co bude obsaženo</string>
+    <string name="bugrep_privacy">Pouze technické údaje. Žádná poloha, jména, poznámky ani fotografie. Nic se neodešle, dokud to sami neodešlete.</string>
+    <string name="bugrep_open">Otevřít hlášení na GitHubu</string>
+    <string name="bugrep_copy">Kopírovat hlášení</string>
+    <string name="bugrep_share">Sdílet hlášení…</string>
+    <string name="bugrep_copied">Hlášení zkopírováno</string>
+    <string name="bugrep_share_subject">Hlášení problému FieldTick</string>
+</resources>

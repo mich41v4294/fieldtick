@@ -23,7 +23,6 @@
     <string name="ft_connect_bt_ble_header">Bluetooth LE</string>
     <string name="ft_connect_bt_spp_header">Klasický Bluetooth (SPP)</string>
     <string name="ft_connect_bt_spp_empty">Žiadne spárované sériové detektory cez klasický Bluetooth. Moduly HC-05/06 alebo ESP32 spárujte najprv v nastaveniach Bluetooth (zvyčajný PIN 1234 alebo 0000).</string>
-    <string name="ft_connect_bt_spp_note">Prenos cez klasické SPP pribudne v ďalšej aktualizácii. Spárované zariadenia sa tu už zobrazujú.</string>
     <string name="ft_connect_bt_spp_bonded">Spárované</string>
     <string name="ft_connect_bt_settings">Nastavenia Bluetooth</string>
 
@@ -38,8 +37,11 @@
     <string name="ft_connect_usb_generic_badge">Všeobecný čip</string>
     <string name="ft_connect_usb_disambig_title">Ktorý detektor je pripojený?</string>
     <string name="ft_connect_usb_disambig_body">Tento USB sériový čip (%1$s) používa veľa zariadení. Vyberte protokol:</string>
+    <string name="ft_connect_usb_choice_radpro_summary">FNIRSI GC-01/GC-03, Bosean FS, GMC-800 (115200 8N1)</string>
+    <string name="ft_connect_usb_choice_gqgmc_summary">GMC-300/320/500/600 s pôvodným firmvérom (57600/115200)</string>
+    <string name="ft_connect_usb_choice_line_geiger_label">Všeobecný Geigerov počítač s textovými riadkami</string>
+    <string name="ft_connect_usb_choice_line_geiger_summary">MightyOhm, textové riadky CPS=/CPM=, vlastný regulárny výraz</string>
     <string name="ft_connect_usb_cancel">Zrušiť</string>
-    <string name="ft_connect_usb_pending">Ovládače USB detektorov pribudnú v ďalšej aktualizácii. Zoznam zariadení a voľba typu sú pripravené.</string>
 
     <!-- Network tab -->
     <string name="ft_connect_net_header">Detektory v miestnej sieti</string>
@@ -54,7 +56,6 @@
     <string name="ft_connect_net_protocol">Protokol</string>
     <string name="ft_connect_net_invalid">Zadajte platného hostiteľa a port (1–65535).</string>
     <string name="ft_connect_net_connect">Pripojiť</string>
-    <string name="ft_connect_net_pending">Ovládače sieťových detektorov pribudnú v ďalšej aktualizácii.</string>
 
     <!-- Audio tab -->
     <string name="ft_connect_audio_header">Zvukové vstupy</string>
@@ -70,8 +71,10 @@
 
     <!-- Simulator tab -->
     <string name="ft_connect_sim_header">Simulátory</string>
-    <string name="ft_connect_sim_disabled">Režim simulátora je vypnutý. Zapnite ho v Nastavenia › Vývojár pre testovanie s vymyslenými hodnotami.</string>
+    <string name="ft_connect_sim_disabled">Režim simulátora je vypnutý. Zapnite Možnosti pre vývojárov v Nastavenia › Diagnostika pre testovanie s vymyslenými hodnotami.</string>
 
     <!-- Unavailable notice -->
     <string name="ft_connect_transport_unavailable">Tento prenos v tomto zostavení ešte nie je aktívny.</string>
+    <string name="ft_connect_ble_mac_label">Adresa BLE MAC</string>
+    <string name="ft_connect_lg_profile_first">Najprv uložte profil textových riadkov</string>
 </resources>

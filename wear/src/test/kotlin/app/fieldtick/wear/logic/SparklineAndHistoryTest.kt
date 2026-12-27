@@ -155,7 +155,7 @@ class FmtTest {
         assertThat(Fmt.sigma(4.25f, en)).isEqualTo("4.3σ")
         assertThat(Fmt.sigma(-1f, en)).isEqualTo("-1.0σ")
         assertThat(Fmt.sigma(Float.NaN, en)).isEqualTo("–σ")
-        assertThat(Fmt.dose(0.4219f, en)).isEqualTo("0.42")
+        assertThat(Fmt.dose(0.4219f, en)).isEqualTo("0.422")
         assertThat(Fmt.errPct(7.6f)).isEqualTo("±8%")
         assertThat(Fmt.errPct(Float.NaN)).isEqualTo("")
     }

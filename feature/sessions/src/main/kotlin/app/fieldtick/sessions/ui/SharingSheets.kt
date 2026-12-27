@@ -1,6 +1,7 @@
 package app.fieldtick.sessions.ui
 
 import android.content.ClipData
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,7 +16,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.GppMaybe
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.OpenInNew
@@ -55,12 +58,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.model.BlurChoices
 import app.fieldtick.sessions.model.ExportTarget
+import app.fieldtick.sessions.model.GroupShareLines
 import app.fieldtick.sessions.model.SessionExportFormat
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -72,6 +79,23 @@ internal fun rememberCopier(): (label: String, text: String) -> Unit {
     val scope = rememberCoroutineScope()
     // UNDISPATCHED: the clip is set before the caller continues (e.g. opens the browser and closes the sheet).
     return { label, text -> scope.launch(start = CoroutineStart.UNDISPATCHED) { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, text))) } }
+}
+
+/**
+ * "Included: you, Jana · Left out: Petr (hasn't allowed public sharing) · 2 friend finds left out (not marked as shareable)"
+ * for a share of a group outing's data.
+ */
+@Composable
+fun GroupShareLinesText(lines: GroupShareLines, modifier: Modifier = Modifier) {
+    if (lines.isEmpty) return
+    var text = stringResource(R.string.st_grp_included, (listOf(stringResource(R.string.st_grp_you)) + lines.includedOthers).joinToString(", "))
+    if (lines.leftOut.isNotEmpty()) {
+        text = stringResource(R.string.st_grp_line_join, text, pluralStringResource(R.plurals.st_grp_left_out, lines.leftOut.size, lines.leftOut.joinToString(", ")))
+    }
+    if (lines.leftOutFinds > 0) {
+        text = stringResource(R.string.st_grp_line_join, text, pluralStringResource(R.plurals.st_grp_left_out_finds, lines.leftOutFinds, lines.leftOutFinds))
+    }
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
 }
 
 private data class FormatInfo(val icon: ImageVector, val title: Int, val desc: Int)
@@ -95,16 +119,41 @@ fun ExportSheetContent(
     exporting: SessionExportFormat?,
     onExport: (SessionExportFormat, ExportTarget) -> Unit,
     modifier: Modifier = Modifier,
+    /** When set, a "Share trip…" row (one `.fieldtick` file with finds, photos and spectra) leads the list. */
+    onShareTrip: (() -> Unit)? = null,
+    /** Group outing with other members: private destinations include everyone, so the line lists them all. */
+    groupLines: GroupShareLines? = null,
 ) {
     Column(modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-        Text(stringResource(R.string.st_export_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 24.dp))
+        Text(stringResource(R.string.st_export_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() })
         Text(
             stringResource(R.string.st_export_subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
         )
+        groupLines?.let { GroupShareLinesText(it, Modifier.padding(horizontal = 24.dp)) }
         Spacer(Modifier.size(8.dp))
+        if (onShareTrip != null) {
+            Row(
+                Modifier.fillMaxWidth().clickable(enabled = exporting == null, onClick = onShareTrip).padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(44.dp)) {
+                    Icon(Icons.Rounded.Groups, null, Modifier.padding(10.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+                Spacer(Modifier.size(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.st_trip_share), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        stringResource(R.string.st_trip_row_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         for (f in SessionExportFormat.entries) {
             val i = info(f)
             val enabled = (hasTrack || !f.needsTrack()) && exporting == null
@@ -143,9 +192,11 @@ fun ExportSheet(
     exporting: SessionExportFormat?,
     onExport: (SessionExportFormat, ExportTarget) -> Unit,
     onDismiss: () -> Unit,
+    onShareTrip: (() -> Unit)? = null,
+    groupLines: GroupShareLines? = null,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        ExportSheetContent(hasTrack, exporting, onExport, Modifier.navigationBarsPadding())
+        ExportSheetContent(hasTrack, exporting, onExport, Modifier.navigationBarsPadding(), onShareTrip, groupLines)
     }
 }
 
@@ -207,7 +258,7 @@ fun BlurSelector(blurMeters: Int, onChange: (Int) -> Unit, modifier: Modifier = 
                 selected = blurMeters == m,
                 onClick = { onChange(m) },
                 shape = SegmentedButtonDefaults.itemShape(i, BlurChoices.size),
-                label = { Text(blurLabel(m), maxLines = 1) },
+                label = { Text(blurLabel(m), maxLines = 1, style = MaterialTheme.typography.labelMedium) },
             )
         }
     }
@@ -235,12 +286,23 @@ fun ZhavaMistaContent(
     onOpenMap: (exactConfirmed: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     onExportTrack: ((exactConfirmed: Boolean) -> Unit)? = null,
+    /** Group outing with other members: who is included in a public share (only those who allowed it). */
+    groupLines: GroupShareLines? = null,
+    /** A text instead of the actions when consent is missing (a kept friend's find): nothing can be published. */
+    blockedMessage: String? = null,
+    /** GPX with the tracks and finds of the members who allowed public sharing (shown only when there are any). */
+    onExportGroupTrack: ((exactConfirmed: Boolean) -> Unit)? = null,
 ) {
     var ack by rememberSaveable { mutableStateOf(false) }
     val copy = rememberCopier()
     val guard = rememberExactLocationGuard()
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.st_zhava_intro), style = MaterialTheme.typography.bodyMedium)
+        groupLines?.let { GroupShareLinesText(it) }
+        if (blockedMessage != null) {
+            Text(blockedMessage, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            return@Column
+        }
         Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.large) {
             Row(Modifier.padding(14.dp)) {
                 Icon(Icons.Rounded.GppMaybe, null, tint = MaterialTheme.colorScheme.onErrorContainer)
@@ -274,6 +336,12 @@ fun ZhavaMistaContent(
                 Text(stringResource(R.string.st_zhava_step_export))
             }
         }
+        if (onExportGroupTrack != null) {
+            OutlinedButton(onClick = { guard.run(blurMeters, onExportGroupTrack) }, enabled = ack, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.Groups, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
+                Text(stringResource(R.string.st_zhava_export_group))
+            }
+        }
         val copyLabel = stringResource(R.string.st_copy_summary)
         OutlinedButton(onClick = { guard.run(blurMeters) { exact -> copy(copyLabel, summary(exact)) } }, enabled = ack, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
@@ -300,11 +368,14 @@ fun ZhavaMistaSheet(
     onOpenMap: (exactConfirmed: Boolean) -> Unit,
     onDismiss: () -> Unit,
     onExportTrack: ((exactConfirmed: Boolean) -> Unit)? = null,
+    groupLines: GroupShareLines? = null,
+    blockedMessage: String? = null,
+    onExportGroupTrack: ((exactConfirmed: Boolean) -> Unit)? = null,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
             Text(stringResource(R.string.st_zhava_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 12.dp))
-            ZhavaMistaContent(blurMeters, onBlurChange, summary, isPrivate, onOpenMap, onExportTrack = onExportTrack)
+            ZhavaMistaContent(blurMeters, onBlurChange, summary, isPrivate, onOpenMap, onExportTrack = onExportTrack, groupLines = groupLines, blockedMessage = blockedMessage, onExportGroupTrack = onExportGroupTrack)
         }
     }
 }

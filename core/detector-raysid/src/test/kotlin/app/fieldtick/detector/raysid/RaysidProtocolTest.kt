@@ -315,6 +315,16 @@ class RaysidProtocolTest {
     // ---- calibration -------------------------------------------------------------------------------------
 
     @Test
+    fun calibrationAnchorsStayMonotonicForExtremeCh239() {
+        for (range in EnergyRange.entries) for (f in listOf(600.0, 700.0, 847.0, 950.0, 1000.0, 1100.0)) {
+            val a = RaysidCalibration.anchors(range, f)
+            for (i in 1 until a.channel.size) assertThat(a.channel[i]).isGreaterThan(a.channel[i - 1])
+        }
+        // 609 keV never lands before 583 keV
+        assertThat(RaysidCalibration.energyKeV(1500.0, EnergyRange.LOW, 1100.0)).isWithin(1e-9).of(661.7)
+    }
+
+    @Test
     fun calibrationPerRange() {
         // App axis (nullt3r anchors): Cs-137 at channel 1500 in the 1000 keV range; raysid-app found it near 1485.
         assertThat(RaysidCalibration.energyKeV(1500.0, EnergyRange.LOW)).isWithin(1e-9).of(661.7)

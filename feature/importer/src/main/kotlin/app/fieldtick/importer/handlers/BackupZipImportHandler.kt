@@ -1,5 +1,6 @@
 package app.fieldtick.importer.handlers
 
+import app.fieldtick.data.backup.BackupError
 import app.fieldtick.data.backup.BackupException
 import app.fieldtick.data.backup.BackupManifest
 import app.fieldtick.importer.FileSniff
@@ -12,8 +13,11 @@ import app.fieldtick.importer.ImportKind
 import app.fieldtick.importer.ImportOptions
 import app.fieldtick.importer.ImportPreview
 import app.fieldtick.importer.ImportResult
+import app.fieldtick.importer.ImportStrings
+import app.fieldtick.importer.R
 import app.fieldtick.importer.OpenTarget
 import app.fieldtick.importer.StagedImportFile
+import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 
 /**
@@ -24,6 +28,7 @@ import org.json.JSONObject
  */
 class BackupZipImportHandler(
     private val backend: ImportBackend,
+    private val strings: ImportStrings,
 ) : ImportHandler {
     override val id: String = "fieldtick.backup-zip"
     override val kind: ImportKind = ImportKind.BACKUP_ZIP
@@ -35,12 +40,12 @@ class BackupZipImportHandler(
     }
 
     override suspend fun preview(file: StagedImportFile): ImportPreview {
-        val sniff = app.fieldtick.importer.ContentSniffer.inspect(file.file)
-        val raw = sniff.zipManifestJson ?: throw ImportException(ImportErrorCode.CORRUPT_FILE, "Backup manifest missing")
+        val sniff = app.fieldtick.importer.ContentSniffer.inspect(file.file, strings)
+        val raw = sniff.zipManifestJson ?: throw ImportException(ImportErrorCode.CORRUPT_FILE, strings.get(R.string.imp_msg_backup_manifest_missing))
         val manifest = tryParseManifest(raw)
-            ?: throw ImportException(ImportErrorCode.CORRUPT_FILE, "Backup manifest is corrupt")
+            ?: throw ImportException(ImportErrorCode.CORRUPT_FILE, strings.get(R.string.imp_msg_backup_manifest_corrupt))
         return ImportPreview.Backup(
-            title = "FieldTick backup",
+            title = strings.get(R.string.imp_msg_backup_title),
             fileName = file.displayName,
             sizeBytes = file.sizeBytes,
             manifest = manifest,
@@ -51,17 +56,33 @@ class BackupZipImportHandler(
         val manifest = backend.stageBackupRestore(file.file)
         ImportResult.Success(
             kind = kind,
-            title = "Backup staged",
-            message = "Validated backup (${manifest.sessions} sessions, ${manifest.finds} finds). Confirm and restart in Backup to apply.",
+            title = strings.get(R.string.imp_msg_backup_staged_title),
+            message = strings.get(R.string.imp_msg_backup_staged_message, manifest.sessions, manifest.finds),
             openTarget = OpenTarget.BackupSettings,
             requiresRestartConfirm = true,
         )
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: BackupException) {
-        val msg = e.message ?: "Invalid backup archive"
-        val security = msg.contains("Unsafe path", ignoreCase = true) || msg.contains("too large", ignoreCase = true)
-        ImportResult.Failure(kind, msg, securityViolation = security)
+        ImportResult.Failure(kind, strings.get(messageRes(e.code)), securityViolation = e.code.isSecurityViolation)
     } catch (e: Exception) {
-        ImportResult.Failure(kind, e.message ?: "Failed to stage backup")
+        ImportResult.Failure(kind, strings.get(R.string.imp_msg_backup_failed))
+    }
+
+    private fun messageRes(code: BackupError): Int = when (code) {
+        BackupError.NO_MANIFEST -> R.string.imp_msg_backup_err_no_manifest
+        BackupError.CORRUPT_MANIFEST -> R.string.imp_msg_backup_err_manifest_corrupt
+        BackupError.FORMAT_TOO_NEW, BackupError.APP_TOO_OLD -> R.string.imp_msg_backup_err_format_new
+        BackupError.NO_DATABASE -> R.string.imp_msg_backup_err_no_db
+        BackupError.UNSAFE_PATH -> R.string.imp_msg_backup_err_unsafe
+        BackupError.TOO_LARGE -> R.string.imp_msg_backup_err_too_large
+        BackupError.DB_UNREADABLE -> R.string.imp_msg_backup_err_db_unreadable
+        BackupError.DB_VERSION_UNSUPPORTED -> R.string.imp_msg_backup_err_db_version
+        BackupError.NOT_FIELDTICK_DB -> R.string.imp_msg_backup_err_not_fieldtick
+        BackupError.DB_CORRUPT -> R.string.imp_msg_backup_err_db_corrupt
+        BackupError.DB_INCOMPATIBLE -> R.string.imp_msg_backup_err_db_incompatible
+        BackupError.RESTORE_FAILED -> R.string.imp_msg_backup_err_restore
+        BackupError.OTHER -> R.string.imp_msg_backup_invalid
     }
 
     internal fun tryParseManifest(json: String): BackupManifest? = runCatching {

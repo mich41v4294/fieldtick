@@ -45,6 +45,7 @@ import app.fieldtick.map.MapFind
 import app.fieldtick.map.MapLayerSelection
 import app.fieldtick.map.MapOrientation
 import app.fieldtick.map.MapPosition
+import app.fieldtick.map.MapStartFraming
 import app.fieldtick.map.MapTrackPoint
 import app.fieldtick.map.MapViewport
 import app.fieldtick.map.OverlayGeoJson
@@ -76,6 +77,10 @@ import kotlin.math.abs
  *   background quantised to the captured value): any change re-colours and re-sends the whole track.
  * @param onLongPress long-press on the map (add a find here). Haptic feedback is played.
  * @param onViewportChange camera idle; use it for "download visible area".
+ * @param onTrackClick a tap on the dose-rate track reports the recorded sample closest to the tap
+ *   (the full-screen session map); null keeps the track a pure drawing.
+ * @param gesturesEnabled false turns the map into a static preview (the session detail's inline
+ *   map): pan / zoom / rotate gestures are ignored, the camera still follows API moves.
  */
 @Composable
 fun SurveyMap(
@@ -103,6 +108,8 @@ fun SurveyMap(
     gloveMode: Boolean = false,
     initialCenter: LatLon? = null,
     initialZoom: Double = 16.0,
+    /** Camera bearing the map starts with (a restored camera keeps its rotation). */
+    initialBearing: Double = 0.0,
     showControls: Boolean = true,
     /** Off when the host lays out the attribution itself (with [AttributionBar]) around its own overlays. */
     showAttribution: Boolean = true,
@@ -110,6 +117,10 @@ fun SurveyMap(
     lidarEnabled: Boolean = false,
     plugins: List<MapOverlayPlugin> = emptyList(),
     onMapClick: (LatLon) -> Unit = {},
+    /** A tap on the dose-rate track reports the recorded sample closest to the tap; null = the track is not a tap target. */
+    onTrackClick: ((MapTrackPoint) -> Unit)? = null,
+    /** False = static preview: the map ignores pan / zoom / rotate gestures (the session detail's inline map). */
+    gesturesEnabled: Boolean = true,
     extraAttributions: List<Attribution> = emptyList(),
     nightMode: Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.4f,
     layerSelection: MapLayerSelection = MapLayerSelection(),
@@ -120,13 +131,14 @@ fun SurveyMap(
             SchematicMap(
                 track, heatCells, finds, position, selectedFindId, detectorLastKnown, colorScale, Modifier.fillMaxSize(),
                 plugins = plugins.map { it.schematic() },
+                onTrackClick = onTrackClick,
             )
         } else {
             MapLibreSurface(
                 baseMap, track, heatCells, finds, position, selectedFindId, detectorLastKnown, navigationTarget, colorScale,
                 showTrack, showHeat, followPosition, onFollowPositionChange, orientation, onLongPress, onFindClick,
-                onDetectorClick, onViewportChange, controller, initialCenter ?: position?.let { LatLon(it.lat, it.lon) }, initialZoom,
-                plugins, onMapClick, nightMode, selection,
+                onDetectorClick, onViewportChange, controller, initialCenter ?: position?.let { LatLon(it.lat, it.lon) }, initialZoom, initialBearing,
+                plugins, onMapClick, nightMode, selection, onTrackClick, gesturesEnabled,
             )
         }
         val band = attributionBand(gloveMode)
@@ -193,10 +205,13 @@ private fun MapLibreSurface(
     controller: SurveyMapController,
     initialCenter: LatLon?,
     initialZoom: Double,
+    initialBearing: Double,
     plugins: List<MapOverlayPlugin>,
     onEmptyClick: (LatLon) -> Unit,
     nightMode: Boolean,
     layerSelection: MapLayerSelection,
+    onTrackClick: ((MapTrackPoint) -> Unit)?,
+    gesturesEnabled: Boolean,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current.density
@@ -219,6 +234,8 @@ private fun MapLibreSurface(
     val ctrl by rememberUpdatedState(controller)
     val currentPlugins by rememberUpdatedState(plugins)
     val emptyClick by rememberUpdatedState(onEmptyClick)
+    val trackClick by rememberUpdatedState(onTrackClick)
+    val trackPoints by rememberUpdatedState(track)
 
     val mapView = remember(context, lifecycleOwner) {
         val start = initialCenter?.takeIf { it.isValid }
@@ -231,20 +248,21 @@ private fun MapLibreSurface(
                 CameraPosition.Builder()
                     .target(LatLng((start ?: DEFAULT_CENTER).lat, (start ?: DEFAULT_CENTER).lon))
                     .zoom(if (start != null) initialZoom else DEFAULT_ZOOM)
+                    .bearing(if (start != null) initialBearing else 0.0)
                     .build(),
             )
         MapView(context, options).apply { onCreate(null) }
     }
     MapViewLifecycle(mapView, lifecycleOwner.lifecycle, context)
     // Everything below is per-MapView: a new MapView starts with fresh overlays and builders.
-    val holder = remember(mapView) { MapHolder() }
+    // A camera that starts where the user left it (or on their position) is not a world view to zoom in from.
+    val holder = remember(mapView) { MapHolder().also { if (initialCenter?.isValid == true) it.lastFollow = true } }
     var mapReady by remember(mapView) { mutableStateOf<MapLibreMap?>(null) }
     val trackBuilder = remember(mapView) { TrackLineBuilder() }
 
     DisposableEffect(mapView) {
         mapView.getMapAsync { map ->
             holder.map = map
-            map.uiSettings.isRotateGesturesEnabled = true
             map.setMaxZoomPreference(20.0)
             map.addOnCameraMoveStartedListener { reason ->
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE && follow) onFollowChange(false)
@@ -271,14 +289,23 @@ private fun MapLibreSurface(
             map.addOnMapClickListener { latLng ->
                 val pt = map.projection.toScreenLocation(latLng)
                 val r = 24f * density
-                val hits = map.queryRenderedFeatures(RectF(pt.x - r, pt.y - r, pt.x + r, pt.y + r), *MapOverlays.TAPPABLE)
+                val box = RectF(pt.x - r, pt.y - r, pt.x + r, pt.y + r)
+                val hits = map.queryRenderedFeatures(box, *MapOverlays.TAPPABLE)
                 val find = hits.firstOrNull { it.hasProperty(OverlayGeoJson.P_ID) }
+                val at = LatLon(latLng.latitude, latLng.longitude)
                 when {
                     find != null -> { findClick(find.getStringProperty(OverlayGeoJson.P_ID)); true }
                     hits.any { it.hasProperty(OverlayGeoJson.P_KIND) } -> { detectorClick(); true }
+                    // The dose-rate track is a tap target where the host asked for one: report the
+                    // sample closest to the tap. Above the plugins' layers, below finds and detector.
+                    trackClick != null && trackPoints.isNotEmpty() &&
+                        map.queryRenderedFeatures(box, *MapOverlays.TRACK_LAYERS).isNotEmpty() -> {
+                        nearestTrackPoint(trackPoints, at)?.let { trackClick?.invoke(it) }
+                        true
+                    }
                     // Topmost plugin first: later plugins' layers are installed above earlier ones.
                     currentPlugins.asReversed().any { p -> runCatching { p.onMapClick(map, latLng, density) }.getOrDefault(false) } -> true
-                    else -> { emptyClick(LatLon(latLng.latitude, latLng.longitude)); false }
+                    else -> { emptyClick(at); false }
                 }
             }
             map.addOnMapLongClickListener { latLng ->
@@ -295,6 +322,14 @@ private fun MapLibreSurface(
             holder.style = null
             holder.map = null
         }
+    }
+    // Gesture policy (a static preview map ignores pan / zoom / rotate); re-applied when it changes.
+    val gestures by rememberUpdatedState(gesturesEnabled)
+    LaunchedEffect(mapReady, gestures) {
+        val map = mapReady ?: return@LaunchedEffect
+        map.uiSettings.isRotateGesturesEnabled = gestures
+        map.uiSettings.isScrollGesturesEnabled = gestures
+        map.uiSettings.isZoomGesturesEnabled = gestures
     }
     // Bind whichever controller is current to the map (survives a controller swap).
     DisposableEffect(controller, mapReady) {
@@ -379,7 +414,9 @@ private fun MapLibreSurface(
         val orientationChanged = holder.lastOrientation != orientation
         holder.lastOrientation = orientation
         val followJustEnabled = followPosition && holder.lastFollow != true
-        holder.lastFollow = followPosition
+        // Only count follow as "applied" once a fix exists, so the first fix after opening the
+        // map (follow is on by default) still zooms in from a world view.
+        holder.lastFollow = followPosition && position != null
         val bearing = when (orientation) {
             // North-up: snap to north while following or right after switching; otherwise respect
             // a manual rotation gesture.
@@ -392,13 +429,16 @@ private fun MapLibreSurface(
         if (!moveTarget && !rotate) return@LaunchedEffect
         // Keep the zoom the user chose (including a button zoom still animating); only when
         // follow is switched on from far out do we jump in to a walking-scale zoom.
+        // The jump is remembered as the pending zoom: position (and compass heading) updates arrive faster than the
+        // 600 ms glide, and each would otherwise restart it from the half-way zoom and strand the camera far out.
         val zoom = when {
-            followJustEnabled && target != null && cur.zoom < 14.0 -> 16.0
+            followJustEnabled && target != null && cur.zoom < 14.0 -> MapStartFraming.FIX_ZOOM.also { controller.targetZoom = it }
             else -> controller.targetZoom ?: cur.zoom
         }
-        val b = CameraPosition.Builder().bearing(bearing).zoom(zoom)
+        // Keep the tilt of the 3D view: a fresh builder would flatten the map on every follow update.
+        val b = CameraPosition.Builder().bearing(bearing).zoom(zoom).tilt(cur.tilt)
         if (target != null) b.target(LatLng(target.lat, target.lon)) else cur.target?.let { b.target(it) }
-        map.animateCamera(CameraUpdateFactory.newCameraPosition(b.build()), 600)
+        map.animateCameraOrJump(CameraUpdateFactory.newCameraPosition(b.build()), 600)
     }
 
     // A freshly created MapView must be (re)attached: key the AndroidView on it.
@@ -449,3 +489,7 @@ internal fun MapViewLifecycle(mapView: MapView, lifecycle: Lifecycle, context: C
         }
     }
 }
+
+/** The recorded sample closest to [at] (great-circle distance); null for an empty track. */
+internal fun nearestTrackPoint(track: List<MapTrackPoint>, at: LatLon): MapTrackPoint? =
+    track.minByOrNull { GeoMath.distanceMeters(it.lat, it.lon, at.lat, at.lon) }

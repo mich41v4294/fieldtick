@@ -87,6 +87,15 @@ class SessionRecorderTest {
         assertThat(rows[0].altitudeM).isEqualTo(300.0)
     }
 
+    @Test fun pressureIsStoredWhenGivenAndNullOtherwise() = runBlocking<Unit> {
+        val rec = start()
+        rec.append(sample(0.0), fix(0.0), pressureHpa = 975.5)
+        rec.append(sample(1.0), fix(1.0))
+        rec.append(sample(2.0), fix(2.0), pressureHpa = Double.NaN)
+        rec.finish()
+        assertThat(g.db.sampleDao().all(rec.sessionId).map { it.pressureHpa }).containsExactly(975.5, null, null).inOrder()
+    }
+
     @Test fun backgroundIsWritten() = runBlocking<Unit> {
         val rec = start()
         rec.setBackground(21.0, 0.27, T0)

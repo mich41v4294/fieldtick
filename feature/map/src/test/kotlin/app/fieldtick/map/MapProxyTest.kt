@@ -75,6 +75,57 @@ class MapProxyTest {
         assertThat(MapProxy.route("/sk/$z/$px/$py")).isInstanceOf(MapProxy.Route.NotFound::class.java)
     }
 
+    @Test
+    fun `sk source selection is identical on both online paths and pinned to the GKÚ WMS`() {
+        // Tile containing Bratislava (48.14, 17.10) at z14 — inside the SK pruning box.
+        val z = 14
+        val x = GeoMath.lonToTileX(17.10, z).toInt()
+        val y = GeoMath.latToTileY(48.14, z).toInt()
+
+        // The base Aerial style (/sk/…) and the optional satellite layer
+        // (/layers/satellite/sk/….png) must resolve to the same intended provider URL.
+        val viaStyle = MapProxy.route("/sk/$z/$x/$y") as MapProxy.Route.Upstream
+        val viaLayer = MapProxy.route("/layers/satellite/sk/$z/$x/$y.png") as MapProxy.Route.LayerTile
+        assertThat(viaLayer.provider).isEqualTo(MapLayerProvider.SATELLITE_SK)
+        assertThat(viaLayer.provider.upstreamUrl(z, x, y)).isEqualTo(MapProxy.skWmsUrl(z, x, y))
+        assertThat(viaStyle.url).isEqualTo(viaLayer.provider.upstreamUrl(z, x, y))
+
+        // The full request contract of the intended provider (GKÚ Bratislava / ÚGKK SR ZBGIS
+        // orthophoto WMS, layer 1, WMS 1.3.0, EPSG:3857, 256 px JPEG). Verified 2026-12-25
+        // against the endpoint the provider's geoportal still publishes.
+        assertThat(viaStyle.url).startsWith(MapProxy.SK_WMS)
+        assertThat(viaStyle.url).contains("SERVICE=WMS")
+        assertThat(viaStyle.url).contains("VERSION=1.3.0")
+        assertThat(viaStyle.url).contains("REQUEST=GetMap")
+        assertThat(viaStyle.url).contains("LAYERS=1")
+        assertThat(viaStyle.url).contains("CRS=EPSG:3857")
+        assertThat(viaStyle.url).contains("WIDTH=256&HEIGHT=256&FORMAT=image/jpeg")
+    }
+
+    @Test
+    fun `sk orthophoto zoom window matches the style and the west border falls through to the global source`() {
+        // The SK source declares z7–19 (style, TileSourceSpec and provider registry agree).
+        val zMin = 7
+        assertThat(MapProxy.route("/sk/$zMin/${GeoMath.lonToTileX(17.10, zMin).toInt()}/${GeoMath.latToTileY(48.14, zMin).toInt()}"))
+            .isInstanceOf(MapProxy.Route.Upstream::class.java)
+        val zMax = 19
+        assertThat(MapProxy.route("/sk/$zMax/${GeoMath.lonToTileX(17.10, zMax).toInt()}/${GeoMath.latToTileY(48.14, zMax).toInt()}"))
+            .isInstanceOf(MapProxy.Route.Upstream::class.java)
+        val z = 14
+        assertThat(MapProxy.route("/sk/6/${GeoMath.lonToTileX(17.10, 6).toInt()}/${GeoMath.latToTileY(48.14, 6).toInt()}"))
+            .isInstanceOf(MapProxy.Route.NotFound::class.java) // below the provider's zoom window
+        assertThat(MapProxy.route("/sk/20/${GeoMath.lonToTileX(17.10, 20).toInt()}/${GeoMath.latToTileY(48.14, 20).toInt()}"))
+            .isInstanceOf(MapProxy.Route.NotFound::class.java) // above it (Bratislava tile at z20)
+
+        // Vienna (16.37 E, 48.21 N) sits west of the SK pruning box (16.80 E) and south of the
+        // CZ box (48.50 N): both national sources answer 404 locally and the global fallback
+        // renders — the documented border behaviour, not a Slovak outage.
+        val vx = GeoMath.lonToTileX(16.37, z).toInt()
+        val vy = GeoMath.latToTileY(48.21, z).toInt()
+        assertThat(MapProxy.route("/sk/$z/$vx/$vy")).isInstanceOf(MapProxy.Route.NotFound::class.java)
+        assertThat(MapProxy.route("/cz/$z/$vx/$vy")).isInstanceOf(MapProxy.Route.NotFound::class.java)
+    }
+
     // --- Interceptor behaviour with a fake network (no real I/O) --------------------------------
 
     private class FakeNet : Interceptor {
@@ -110,7 +161,8 @@ class MapProxyTest {
         var now = 1_000_000L
         val net = FakeNet()
         private val upstream = OkHttpClient.Builder().addInterceptor(UserAgentInterceptor("FieldTick-test/1")).addInterceptor(net).build()
-        val proxy = MapProxy(upstream) { now }
+        val failover = LidarFailover({ now })
+        val proxy = MapProxy(upstream, failover = failover) { now }
         val client: OkHttpClient = upstream.newBuilder().apply {
             interceptors().clear()
             addInterceptor(UserAgentInterceptor("FieldTick-test/1"))
@@ -186,11 +238,60 @@ class MapProxyTest {
     }
 
     @Test
-    fun `Slovak LIDAR proxy preserves XYZ coordinates and JPEG upstream`() {
+    fun `Slovak tiles are fetched from the GKÚ WMS while Czech and global tiles keep their providers`() {
+        val env = Env()
+        val z = 14
+        val skX = GeoMath.lonToTileX(17.10, z).toInt() // Bratislava
+        val skY = GeoMath.latToTileY(48.14, z).toInt()
+        env.get("$base/sk/$z/$skX/$skY").use { r ->
+            assertThat(r.code).isEqualTo(200)
+            assertThat(r.body!!.string()).startsWith("tile:${MapProxy.SK_WMS}?SERVICE=WMS")
+        }
+        // Brno (49.19, 16.61) at z14: inside the CZ box, west of the SK box (ArcGIS row/col order).
+        val czX = GeoMath.lonToTileX(16.61, z).toInt()
+        val czY = GeoMath.latToTileY(49.19, z).toInt()
+        env.get("$base/cz/$z/$czX/$czY").use { r ->
+            assertThat(r.body!!.string()).startsWith("tile:${MapProxy.CZ_UPSTREAM}/$z/$czY/$czX")
+        }
+        // The optional satellite layer path uses the same GKÚ endpoint under its .png virtual name.
+        env.get("$base/layers/satellite/sk/$z/$skX/$skY.png").use { r ->
+            assertThat(r.body!!.string()).startsWith("tile:${MapProxy.SK_WMS}?SERVICE=WMS")
+        }
+        // The global fallback stays on EOX Sentinel-2.
+        env.get("$base/layers/satellite/global/$z/$skX/$skY.jpg").use { r ->
+            assertThat(r.body!!.string())
+                .startsWith("tile:https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/$z/$skY/$skX.jpg")
+        }
+    }
+
+    @Test
+    fun `Slovak LIDAR proxy asks the national WMS first`() {
         val env = Env()
         env.get("$base/lidar/sk/10/572/352.png").use { r ->
             assertThat(r.code).isEqualTo(200)
-            assertThat(r.body!!.string()).isEqualTo("tile:https://dmr5-shading.tiles.freemap.sk/10/572/352.jpg")
+            assertThat(r.body!!.string()).startsWith("tile:https://zbgisws.skgeodesy.sk/zbgis_dmr_wms/service.svc/get?")
+        }
+    }
+
+    @Test
+    fun `LIDAR tiles outside the national border never reach the network`() {
+        val env = Env()
+        // München: inside Austria's coverage box but outside the country — the gray-JPEG spill
+        // case from the bug report. Answered locally so nothing is drawn and nothing is fetched.
+        env.get("$base/lidar/at/10/544/355.png").use { r -> assertThat(r.code).isEqualTo(404) }
+        assertThat(env.net.requests).isEmpty()
+        // North of Slovenia inside its box (the black-rectangle case).
+        env.get("$base/lidar/si/10/553/360.png").use { r -> assertThat(r.code).isEqualTo(404) }
+        assertThat(env.net.requests).isEmpty()
+        // Real tiles do go upstream: Innsbruck (AT) and Ljubljana (SI).
+        env.get("$base/lidar/at/10/544/359.png").use { r ->
+            assertThat(r.code).isEqualTo(200)
+            assertThat(r.body!!.string())
+                .isEqualTo("tile:https://mapsneu.wien.gv.at/basemap/bmapgelaende/grau/google3857/10/359/544.jpeg")
+        }
+        env.get("$base/lidar/si/10/553/364.png").use { r ->
+            assertThat(r.code).isEqualTo(200)
+            assertThat(r.body!!.string()).startsWith("tile:https://ipi.eprostor.gov.si/wms-si-gurs-dts/ows?")
         }
     }
 

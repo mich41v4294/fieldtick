@@ -1,0 +1,480 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+
+package app.fieldtick.groupui.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BatteryStd
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtBanner
+import app.fieldtick.designsystem.FtOnContainerButton
+import app.fieldtick.designsystem.FtOnContainerOutlinedButton
+import app.fieldtick.designsystem.FtNavRow
+import app.fieldtick.designsystem.FtRowGroup
+import app.fieldtick.designsystem.FtStatusChip
+import app.fieldtick.designsystem.FtTone
+import androidx.compose.material3.ButtonDefaults
+import app.fieldtick.groupui.R
+import app.fieldtick.groupui.model.Freshness
+import app.fieldtick.groupui.model.GroupDetailUi
+import app.fieldtick.groupui.model.GroupFormat
+import app.fieldtick.groupui.model.MemberUi
+import app.fieldtick.groupui.model.OutingPhase
+import app.fieldtick.groupui.model.TransportKind
+import app.fieldtick.groupui.model.TransportProblem
+import app.fieldtick.groupui.vm.GroupDetailScreenState
+import app.fieldtick.groupui.vm.GroupMessage
+import kotlinx.coroutines.flow.Flow
+
+data class GroupDetailActions(
+    val onBack: () -> Unit = {},
+    val onInvite: () -> Unit = {},
+    val onShowOnMap: (memberId: String?) -> Unit = {},
+    val onStartOuting: (name: String, linkSession: Boolean) -> Unit = { _, _ -> },
+    val onJoinOuting: (outingId: String, linkSession: Boolean) -> Unit = { _, _ -> },
+    val onLeaveOuting: (outingId: String) -> Unit = {},
+    val onOpenSession: (sessionId: Long) -> Unit = {},
+    val onSharing: (Boolean) -> Unit = {},
+    val onConfirmMember: (memberId: String) -> Unit = {},
+    /** "Share my position" without a detector (a location foreground service); the route handles the permission. */
+    val onObserver: (Boolean) -> Unit = {},
+    val onRemoveMember: (memberId: String) -> Unit = {},
+    /** Leave; the argument is the answer to "Delete friends' data from this group?", asked before. */
+    val onLeaveGroup: (deleteFriendsData: Boolean) -> Unit = {},
+    val onDissolve: (deleteFriendsData: Boolean) -> Unit = {},
+    /** Opens the leaderboards of the group; with an outing id the running outing is shown first. */
+    val onOpenLeaderboard: (outingId: String?) -> Unit = {},
+    /** Opens the map with the list of sweep proposals I declined ("Not now"), where one can still be accepted. */
+    val onOpenProposals: () -> Unit = {},
+    /** "Try again" / close on the banner of a failed action. */
+    val onRetry: () -> Unit = {},
+    val onDismissFailure: () -> Unit = {},
+)
+
+/** Group detail: sync status, the outing (start / join / stop), members with their state, invite, leave. */
+@Composable
+fun GroupDetailScreen(
+    state: GroupDetailScreenState,
+    actions: GroupDetailActions,
+    messages: Flow<GroupMessage>,
+    modifier: Modifier = Modifier,
+    /** The name suggested for a new outing (e.g. today's date); the user can change it. */
+    suggestedOutingName: String = "",
+    /** True when a local survey session is running, so "link it to the outing" is meaningful. */
+    sessionRunning: Boolean = false,
+    /** True while the position-only foreground service runs. */
+    observerActive: Boolean = false,
+) {
+    val snackbar = remember { SnackbarHostState() }
+    val texts = mapOf(
+        GroupMessage.OUTING_STARTED to stringResource(R.string.ft_grp_msg_outing_started),
+        GroupMessage.OUTING_JOINED to stringResource(R.string.ft_grp_msg_outing_joined),
+        GroupMessage.OUTING_LEFT to stringResource(R.string.ft_grp_msg_outing_left),
+        GroupMessage.MEMBER_REMOVED to stringResource(R.string.ft_grp_msg_member_removed),
+        GroupMessage.MEMBER_CONFIRMED to stringResource(R.string.ft_grp_msg_confirmed),
+        GroupMessage.LEFT_GROUP to stringResource(R.string.ft_grp_msg_left_group),
+        GroupMessage.GROUP_DISSOLVED to stringResource(R.string.ft_grp_msg_dissolved),
+        GroupMessage.GROUP_FULL to stringResource(R.string.ft_grp_msg_full),
+        GroupMessage.NOT_ALLOWED to stringResource(R.string.ft_grp_msg_not_allowed),
+        GroupMessage.FAILED to stringResource(R.string.ft_grp_msg_failed),
+    )
+    LaunchedEffect(messages) { messages.collect { m -> texts[m]?.let { snackbar.showSnackbar(it) } } }
+
+    val detail = state.detail
+    GroupScaffold(detail?.name ?: stringResource(R.string.ft_grp_title), actions.onBack, modifier, snackbar) { pad ->
+        if (detail == null) {
+            Column(Modifier.padding(pad).fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (!state.loaded) LoadingIndicator(Modifier.size(48.dp)) else Text(stringResource(R.string.ft_grp_gone))
+            }
+            return@GroupScaffold
+        }
+        DetailList(detail, state.busy, actions, pad, suggestedOutingName, sessionRunning, observerActive, state.failed)
+    }
+}
+
+@Composable
+private fun DetailList(
+    d: GroupDetailUi, busy: Boolean, a: GroupDetailActions, pad: PaddingValues, suggestedOutingName: String, sessionRunning: Boolean, observerActive: Boolean,
+    failed: Boolean = false,
+) {
+    var removing by remember { mutableStateOf<MemberUi?>(null) }
+    var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    var confirmDissolve by rememberSaveable { mutableStateOf(false) }
+    var startDialog by rememberSaveable { mutableStateOf(false) }
+    // After "Leave" / "Dissolve" is confirmed: the question about friends' data, then the action (the screen closes right after it).
+    var askData by rememberSaveable { mutableStateOf<String?>(null) }
+    val now = nowMs()
+
+    LazyColumn(
+        modifier = Modifier.padding(pad).padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(bottom = 32.dp),
+    ) {
+        if (failed) item {
+            FtBanner(
+                message = stringResource(R.string.ft_grp_msg_failed), tone = FtTone.Error,
+                actionLabel = stringResource(R.string.ft_grp_try_again), onAction = a.onRetry, onDismiss = a.onDismissFailure,
+            )
+        }
+        item { SyncCard(d) }
+        if (d.rekeyNeeded && d.iAmOrganizer) item {
+            InfoCard(container = MaterialTheme.colorScheme.tertiaryContainer) {
+                Text(stringResource(R.string.ft_grp_rekey_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                Text(stringResource(R.string.ft_grp_rekey_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
+            }
+        }
+        if (d.iAmOrganizer) items(d.suspects, key = { "s" + it.id }) { m ->
+            FtBanner(
+                title = stringResource(R.string.ft_grp_suspect_title, m.name),
+                message = stringResource(R.string.ft_grp_suspect_body, m.name),
+                tone = FtTone.Warn,
+                actionLabel = stringResource(R.string.ft_grp_suspect_confirm),
+                onAction = { a.onConfirmMember(m.id) },
+            )
+        }
+        item { OutingCard(d, busy, a, sessionRunning, observerActive, onStart = { startDialog = true }) }
+        item {
+            FtRowGroup {
+                row { shapes ->
+                    FtNavRow(
+                        title = stringResource(R.string.ft_grp_lb_open), summary = stringResource(R.string.ft_grp_lb_summary),
+                        onClick = { a.onOpenLeaderboard(d.outing?.id) }, shapes = shapes,
+                    )
+                }
+                if (d.declinedProposals > 0) row { shapes ->
+                    FtNavRow(
+                        title = stringResource(R.string.ft_grp_proposals_row, d.declinedProposals),
+                        summary = stringResource(R.string.ft_grp_proposals_row_summary),
+                        onClick = a.onOpenProposals, shapes = shapes,
+                    )
+                }
+            }
+        }
+        item { SectionLabel(pluralStringResource(R.plurals.ft_grp_members_header, d.members.size, d.members.size, d.maxMembers)) }
+        items(d.members, key = { it.id }) { m ->
+            MemberRow(
+                m, now,
+                canRemove = d.iAmOrganizer && !m.isMe,
+                onClick = { a.onShowOnMap(m.id) },
+                onRemove = { removing = m },
+            )
+        }
+        item {
+            FilledTonalButton(onClick = a.onInvite, enabled = !d.full, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(if (d.full) R.string.ft_grp_invite_full else R.string.ft_grp_invite), modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+        if (d.formerMembers.isNotEmpty()) {
+            item { SectionLabel(stringResource(R.string.ft_grp_former_header)) }
+            items(d.formerMembers, key = { "f" + it.id }) { m -> MemberRow(m, now, canRemove = false, onClick = null, onRemove = {}) }
+        }
+        item {
+            Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (!d.iAmOrganizer) TextButton(onClick = { confirmLeave = true }) { Text(stringResource(R.string.ft_grp_leave_group)) }
+                else {
+                    TextButton(onClick = { confirmLeave = true }) { Text(stringResource(R.string.ft_grp_leave_group)) }
+                    TextButton(onClick = { confirmDissolve = true }) { Text(stringResource(R.string.ft_grp_dissolve), color = MaterialTheme.colorScheme.error) }
+                }
+            }
+        }
+    }
+
+    removing?.let { m ->
+        ConfirmDialog(
+            title = stringResource(R.string.ft_grp_remove_title, m.name),
+            body = stringResource(R.string.ft_grp_remove_body, m.name),
+            confirm = stringResource(R.string.ft_grp_remove_confirm),
+            onConfirm = { a.onRemoveMember(m.id); removing = null },
+            onDismiss = { removing = null },
+        )
+    }
+    if (confirmLeave) ConfirmDialog(
+        title = stringResource(R.string.ft_grp_leave_title, d.name),
+        body = stringResource(R.string.ft_grp_leave_body),
+        confirm = stringResource(R.string.ft_grp_leave_group),
+        onConfirm = { confirmLeave = false; askData = ASK_LEAVE },
+        onDismiss = { confirmLeave = false },
+    )
+    if (confirmDissolve) ConfirmDialog(
+        title = stringResource(R.string.ft_grp_dissolve_title, d.name),
+        body = stringResource(R.string.ft_grp_dissolve_body),
+        confirm = stringResource(R.string.ft_grp_dissolve),
+        onConfirm = { confirmDissolve = false; askData = ASK_DISSOLVE },
+        onDismiss = { confirmDissolve = false },
+    )
+    askData?.let { what ->
+        FriendsDataDialog(
+            onKeep = { askData = null; if (what == ASK_LEAVE) a.onLeaveGroup(false) else a.onDissolve(false) },
+            onDelete = { askData = null; if (what == ASK_LEAVE) a.onLeaveGroup(true) else a.onDissolve(true) },
+            onDismiss = { askData = null },
+        )
+    }
+    if (startDialog) StartOutingDialog(
+        suggested = suggestedOutingName, sessionRunning = sessionRunning,
+        onStart = { name, link -> startDialog = false; a.onStartOuting(name, link) },
+        onDismiss = { startDialog = false },
+    )
+}
+
+private const val ASK_LEAVE = "leave"
+private const val ASK_DISSOLVE = "dissolve"
+
+@Composable
+private fun SyncCard(d: GroupDetailUi) {
+    val now = nowMs()
+    InfoCard(container = MaterialTheme.colorScheme.surfaceContainer) {
+        val text = syncText(d.sync)
+        val synced = d.sync.otherMembers > 0 && d.sync.reachableMembers > 0 && d.sync.pendingEvents == 0
+        val catching = d.sync.pendingEvents > 0 && d.sync.reachableMembers > 0
+        val offline = d.sync.otherMembers > 0 && d.sync.reachableMembers == 0
+        // A polite live region: sync changes are announced calmly, never as an alarm.
+        FtStatusChip(
+            label = text,
+            tone = when { synced -> FtTone.Ok; catching -> FtTone.Syncing; offline -> FtTone.Offline; else -> FtTone.Neutral },
+            icon = when { synced -> Icons.Outlined.CloudDone; catching -> Icons.Outlined.CloudSync; offline -> Icons.Outlined.CloudOff; else -> Icons.Outlined.Cloud },
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        d.sync.lastSyncMs?.let { Text(stringResource(R.string.ft_grp_last_sync, ageText(it, now)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (d.sync.otherMembers > 0 && d.sync.reachableMembers == 0) {
+            Text(stringResource(R.string.ft_grp_sync_offline_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        d.sync.transports.filter { it.kind == TransportKind.NEARBY && it.problem == TransportProblem.NOT_AVAILABLE }.firstOrNull()?.let {
+            Text(stringResource(R.string.ft_grp_nearby_missing_short), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun OutingCard(d: GroupDetailUi, busy: Boolean, a: GroupDetailActions, sessionRunning: Boolean, observerActive: Boolean, onStart: () -> Unit) {
+    val o = d.outing?.takeIf { it.phase == OutingPhase.ACTIVE }
+    InfoCard(container = MaterialTheme.colorScheme.primaryContainer) {
+        val onC = MaterialTheme.colorScheme.onPrimaryContainer
+        if (o == null) {
+            Text(stringResource(R.string.ft_grp_no_outing_title), style = MaterialTheme.typography.titleMedium, color = onC)
+            Text(stringResource(R.string.ft_grp_no_outing_body), style = MaterialTheme.typography.bodyMedium, color = onC)
+            FtOnContainerButton(onClick = onStart, container = MaterialTheme.colorScheme.primaryContainer, onContainer = onC, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.ft_grp_start_outing), modifier = Modifier.padding(start = 8.dp))
+            }
+        } else {
+            Text(o.name, style = MaterialTheme.typography.titleMedium, color = onC)
+            Text(
+                stringResource(if (o.joined) R.string.ft_grp_outing_sharing else R.string.ft_grp_outing_started_by, o.startedByName),
+                style = MaterialTheme.typography.bodyMedium, color = onC,
+            )
+            if (!o.joined) {
+                FtOnContainerButton(onClick = { a.onJoinOuting(o.id, true) }, container = MaterialTheme.colorScheme.primaryContainer, onContainer = onC, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                    Text(stringResource(R.string.ft_grp_join_outing))
+                }
+            } else {
+                SharingRow(d.sharing, a.onSharing)
+                // No survey on this phone (no detector): offer to share just the position.
+                if (!sessionRunning) ObserverRow(observerActive, a.onObserver)
+                o.localSessionId?.let { sid ->
+                    TextButton(onClick = { a.onOpenSession(sid) }, colors = ButtonDefaults.textButtonColors(contentColor = onC)) { Text(stringResource(R.string.ft_grp_open_session)) }
+                }
+                // Destructive but secondary: an error-tinted outline that stays visible on the green card (also in dark mode).
+                FtOnContainerOutlinedButton(
+                    onClick = { a.onLeaveOuting(o.id) }, container = MaterialTheme.colorScheme.primaryContainer, onContainer = onC,
+                    enabled = !busy, destructive = true, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                ) {
+                    Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.ft_grp_stop_sharing), modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+        }
+    }
+}
+
+/** Opt-in position sharing without a detector: runs a location foreground service until switched off. */
+@Composable
+private fun ObserverRow(active: Boolean, onChange: (Boolean) -> Unit) {
+    val onC = MaterialTheme.colorScheme.onPrimaryContainer
+    val stateText = stringResource(if (active) R.string.ft_grp_observer_on else R.string.ft_grp_observer_off)
+    Row(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { role = Role.Switch; stateDescription = stateText }
+            .clickable { onChange(!active) }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.ft_grp_observer_title), style = MaterialTheme.typography.titleSmall, color = onC)
+            Text(stringResource(R.string.ft_grp_observer_body), style = MaterialTheme.typography.bodySmall, color = onC)
+        }
+        Switch(checked = active, onCheckedChange = null, colors = onContainerSwitchColors())
+    }
+}
+
+/** "Share my position" / Ghost: always visible while in an outing (acceptance criterion 10). */
+@Composable
+private fun SharingRow(sharing: Boolean, onChange: (Boolean) -> Unit) {
+    val onC = MaterialTheme.colorScheme.onPrimaryContainer
+    val stateText = stringResource(if (sharing) R.string.ft_grp_sharing_on else R.string.ft_grp_sharing_ghost)
+    Row(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { role = Role.Switch; stateDescription = stateText }
+            .clickable { onChange(!sharing) }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.ft_grp_share_position), style = MaterialTheme.typography.titleSmall, color = onC)
+            Text(stringResource(if (sharing) R.string.ft_grp_share_position_on else R.string.ft_grp_share_position_off), style = MaterialTheme.typography.bodySmall, color = onC)
+        }
+        if (!sharing) Icon(Icons.Outlined.VisibilityOff, contentDescription = null, tint = onC)
+        Switch(checked = sharing, onCheckedChange = null, colors = onContainerSwitchColors())
+    }
+}
+
+@Composable
+internal fun MemberRow(m: MemberUi, now: Long, canRemove: Boolean, onClick: (() -> Unit)?, onRemove: () -> Unit) {
+    val fresh = GroupFormat.freshness(m.lastHeardMs, now).let { if (m.isMe) Freshness.LIVE else it }
+    var menu by remember { mutableStateOf(false) }
+    val seen = lastSeenText(m, now)
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick).semantics { role = Role.Button } else it },
+    ) {
+        ListItem(
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            leadingContent = { MemberAvatar(m, if (m.active) fresh else Freshness.OFFLINE, describe = false) },
+            headlineContent = {
+                Text(if (m.isMe) stringResource(R.string.ft_grp_name_you, m.name) else m.name, maxLines = 1)
+            },
+            supportingContent = {
+                Column {
+                    Text(seen, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val detector = m.detectorModel ?: stringResource(if (m.hasDetector) R.string.ft_grp_detector_linked else R.string.ft_grp_no_detector)
+                    val extra = buildList {
+                        if (m.isOrganizer) add(stringResource(R.string.ft_grp_organizer))
+                        if (m.active) add(detector)
+                        distanceBearingText(m)?.let { add(it) }
+                        m.batteryPct?.let { add(stringResource(R.string.ft_grp_battery, it)) }
+                        if (m.ghost) add(stringResource(R.string.ft_grp_ghost))
+                    }
+                    if (extra.isNotEmpty()) Text(extra.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            trailingContent = if (canRemove && m.active) {
+                {
+                    Column {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.ft_grp_member_actions, m.name)) }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.ft_grp_remove_confirm)) }, onClick = { menu = false; onRemove() })
+                        }
+                    }
+                }
+            } else null,
+        )
+    }
+}
+
+@Composable
+internal fun ConfirmDialog(title: String, body: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(body) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(confirm, color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ft_grp_cancel)) } },
+    )
+}
+
+@Composable
+private fun StartOutingDialog(suggested: String, sessionRunning: Boolean, onStart: (String, Boolean) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(suggested) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.ft_grp_start_outing)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it.take(GroupFormat.NAME_MAX) }, singleLine = true,
+                    label = { Text(stringResource(R.string.ft_grp_outing_name)) }, modifier = Modifier.fillMaxWidth(),
+                )
+                StartOutingInfo(sessionRunning)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onStart(name, true) }, enabled = GroupFormat.cleanName(name).isNotEmpty()) { Text(stringResource(R.string.ft_grp_start_action)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ft_grp_cancel)) } },
+    )
+}
+
+/** What starting an outing does, under the name field of the start dialog. */
+@Composable
+internal fun StartOutingInfo(sessionRunning: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Not a choice: the app links every survey that runs on this phone during the outing (GroupRuntime), so say so.
+        Text(stringResource(if (sessionRunning) R.string.ft_grp_link_running else R.string.ft_grp_link_new), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.ft_grp_start_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** A switch on the primaryContainer outing card: track and border in the card's own "on" colour so both states stay visible. */
+@Composable
+private fun onContainerSwitchColors(): androidx.compose.material3.SwitchColors {
+    val cs = MaterialTheme.colorScheme
+    return androidx.compose.material3.SwitchDefaults.colors(
+        checkedTrackColor = cs.onPrimaryContainer, checkedThumbColor = cs.primaryContainer, checkedBorderColor = cs.onPrimaryContainer,
+        uncheckedTrackColor = cs.primaryContainer, uncheckedThumbColor = cs.onPrimaryContainer, uncheckedBorderColor = cs.onPrimaryContainer,
+    )
+}

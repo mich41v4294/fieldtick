@@ -130,6 +130,13 @@ interface SimulatedPeripheral {
     fun attach(link: PeripheralLink)
     suspend fun onWrite(characteristic: UUID, chunk: ByteArray)
     fun onRead(characteristic: UUID): ByteArray? = null
+
+    /**
+     * The link is gone for good ([LoopbackGattTransport.drop] or [LoopbackGattTransport.close]):
+     * stop anything started in [attach] (e.g. a push simulator's tick loop). Default: nothing to
+     * clean up. Called at most once per peripheral, before any further [onWrite]/[onRead].
+     */
+    fun detach() {}
 }
 
 /** The peripheral's side of a [LoopbackGattTransport]. */
@@ -163,6 +170,8 @@ class LoopbackGattTransport(
     private var linkListener: (TransportEvent) -> Unit = {}
     @Volatile var disconnectedReason: String? = null
         private set
+
+    @Volatile private var detached = false
     /** Every chunk written, for assertions. */
     val writes = ArrayList<Pair<UUID, ByteArray>>()
 
@@ -210,11 +219,26 @@ class LoopbackGattTransport(
 
     // ---- fault injection -------------------------------------------------------------------
 
-    /** Drops the link: the connection gets [TransportEvent.Disconnected]. */
+    /**
+     * Drops the link: the connection gets [TransportEvent.Disconnected] and the peripheral is
+     * [detached][SimulatedPeripheral.detach] (push simulators must stop their loops here).
+     */
     fun drop(reason: String = "simulated link loss") {
         if (disconnectedReason != null) return
         disconnectedReason = reason
+        if (!detached) {
+            detached = true
+            runCatching { peripheral.detach() }
+        }
         linkListener(TransportEvent.Disconnected(reason))
+    }
+
+    /**
+     * Ends the simulated link for good, like the session does when it tears the connection down:
+     * [drop]s it (if not already dropped) and detaches the peripheral. Idempotent.
+     */
+    fun close() {
+        drop("transport closed")
     }
 
     /** Delivers arbitrary bytes as if notified on [characteristic] (default: the first inbound one). */

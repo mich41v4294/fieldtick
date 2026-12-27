@@ -4,6 +4,10 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.util.Log
 import app.fieldtick.data.db.FieldTickDatabase
+import app.fieldtick.data.group.AndroidGroupIdentityWiper
+import app.fieldtick.data.group.GroupDataGuard
+import app.fieldtick.data.group.GroupDirs
+import app.fieldtick.data.group.GroupIdentityWiper
 import app.fieldtick.data.storage.FileStore
 import java.io.File
 import java.io.IOException
@@ -27,7 +31,7 @@ enum class PendingRestoreStatus {
  * Applies a restore staged by [BackupSource.stageRestore]. Must run **before** the Room database and
  * the settings DataStore are opened in this process ([app.fieldtick.data.FieldTickData] does this).
  *
- * The previous database, photos and device-settings snapshots are moved to `filesDir/restore_previous/` (one
+ * The previous database, photos, device-settings snapshots and map layers are moved to `filesDir/restore_previous/` (one
  * generation kept) so
  * a bad restore can be undone manually. Every step is idempotent, so a crash mid-way is resumed on
  * the next start.
@@ -156,6 +160,9 @@ object PendingRestore {
         photosDir: File = File(context.filesDir, FileStore.PHOTOS),
         newestLiveDataMs: (File) -> Long? = ::newestDataMs,
         snapshotsDir: File = File(context.filesDir, FileStore.DEVICE_SNAPSHOTS),
+        layersDir: File = File(context.filesDir, FileStore.MAP_LAYERS),
+        voiceDir: File = File(context.filesDir, FileStore.VOICE_NOTES),
+        groupWiper: GroupIdentityWiper = AndroidGroupIdentityWiper(context),
     ): Boolean {
         val pending = pendingDir(context)
         val ready = File(pending, BackupSource.READY)
@@ -176,7 +183,7 @@ object PendingRestore {
         val committed = File(pending, COMMITTED)
         if (File(pending, ROLLING_BACK).exists()) {
             // A rollback was interrupted: finish it (never re-run step 2 over the originals).
-            rollback(dbFile, photosDir, snapshotsDir, old, moved, pending)
+            rollback(dbFile, photosDir, snapshotsDir, layersDir, voiceDir, old, moved, pending)
             settingsImportFile(context).delete()
             finish(context, pending, old)
             return false
@@ -206,6 +213,8 @@ object PendingRestore {
                     val hadDb = dbFile.exists()
                     val hadPhotos = photosDir.exists()
                     val hadSnapshots = snapshotsDir.exists()
+                    val hadLayers = layersDir.exists()
+                    val hadVoice = voiceDir.exists()
                     for (suffix in DB_SUFFIXES) {
                         val f = File(dbFile.path + suffix)
                         if (f.exists() && !f.renameTo(File(old, f.name))) throw IOException("Cannot move ${f.name} aside")
@@ -216,8 +225,18 @@ object PendingRestore {
                     if (hadSnapshots && !snapshotsDir.renameTo(File(old, FileStore.DEVICE_SNAPSHOTS))) {
                         throw IOException("Cannot move current device snapshots aside")
                     }
+                    if (hadLayers && !layersDir.renameTo(File(old, FileStore.MAP_LAYERS))) {
+                        throw IOException("Cannot move current map layers aside")
+                    }
+                    if (hadVoice && !voiceDir.renameTo(File(old, FileStore.VOICE_NOTES))) {
+                        throw IOException("Cannot move current voice notes aside")
+                    }
                     moved.writeText(
-                        listOfNotNull(if (hadDb) "db" else null, if (hadPhotos) "photos" else null, if (hadSnapshots) "snapshots" else null)
+                        listOfNotNull(
+                            if (hadDb) "db" else null, if (hadPhotos) "photos" else null,
+                            if (hadSnapshots) "snapshots" else null, if (hadLayers) "layers" else null,
+                            if (hadVoice) "voice" else null,
+                        )
                             .joinToString(","),
                     )
                 }
@@ -243,21 +262,45 @@ object PendingRestore {
                     if (!newSnapshots.renameTo(snapshotsDir)) throw IOException("Cannot move restored device snapshots into place")
                 }
 
+                val newLayers = File(pending, BackupSource.MAP_LAYERS_PREFIX.trimEnd('/'))
+                if (newLayers.isDirectory) {
+                    if (layersDir.exists()) layersDir.deleteRecursively()
+                    if (!newLayers.renameTo(layersDir)) throw IOException("Cannot move restored map layers into place")
+                }
+
+                // An archive without voice notes (older backups) restores to none, like one without photos.
+                val newVoice = File(pending, BackupSource.VOICE_NOTES_PREFIX.trimEnd('/'))
+                if (newVoice.isDirectory) {
+                    if (voiceDir.exists()) voiceDir.deleteRecursively()
+                    if (!newVoice.renameTo(voiceDir)) throw IOException("Cannot move restored voice notes into place")
+                }
+
                 val settings = File(pending, BackupSource.SETTINGS)
                 if (settings.isFile) {
                     val target = settingsImportFile(context)
                     target.delete()
                     if (!settings.renameTo(target)) settings.copyTo(target, overwrite = true)
                 }
+
+                // In-app energy calibrations are merged into this device's file, never replaced (and a failure here must
+                // not fail the restore: the data is additive and the archive's copy is still in the backup file).
+                val calibration = File(pending, BackupSource.CALIBRATION)
+                if (calibration.isFile && readCalibrationFormat(pending) <= BackupSource.CALIBRATION_FORMAT) {
+                    val merged = EnergyCalibrationBackup.mergeInto(File(context.filesDir, EnergyCalibrationBackup.FILE_NAME), calibration)
+                    if (!merged) Log.w(TAG, "Energy calibrations of the backup could not be merged")
+                }
                 if (!committed.createNewFile() && !committed.exists()) throw IOException("Cannot write commit marker")
             } catch (e: Exception) {
                 Log.e(TAG, "Applying restore failed; rolling back to the original data", e)
-                rollback(dbFile, photosDir, snapshotsDir, old, moved, pending)
+                rollback(dbFile, photosDir, snapshotsDir, layersDir, voiceDir, old, moved, pending)
                 settingsImportFile(context).takeIf { moved.exists() }?.delete()
                 finish(context, pending, old)
                 return false
             }
         }
+        // A restored phone is a new group member: no group rows, keys or identity may survive (seq/nonce reuse). The replaced
+        // database (kept in old/ for a manual undo, with its WAL beside it) loses its group data too.
+        GroupDataGuard.purgeAfterRestore(dbFile, GroupDirs(context), groupWiper, previousDbFile = File(old, dbFile.name))
         // Step 3: commit.
         finish(context, pending, old)
         Log.i(TAG, "Backup restored")
@@ -284,11 +327,11 @@ object PendingRestore {
      * the originals back. The phase is recorded in [ROLLING_BACK], so a crash mid-rollback resumes the rollback
      * at the right phase — originals already moved back are never mistaken for the partial restore.
      */
-    private fun rollback(dbFile: File, photosDir: File, snapshotsDir: File, old: File, movedMarker: File, pending: File) {
+    private fun rollback(dbFile: File, photosDir: File, snapshotsDir: File, layersDir: File, voiceDir: File, old: File, movedMarker: File, pending: File) {
         File(dbFile.path + ".restoring").delete()
         val marker = File(pending, ROLLING_BACK)
         if (!movedMarker.exists() && !marker.exists()) {
-            restoreFromOld(dbFile, photosDir, snapshotsDir, old)
+            restoreFromOld(dbFile, photosDir, snapshotsDir, layersDir, voiceDir, old)
             return
         }
         if (readLong(marker) != 2L) {
@@ -300,12 +343,14 @@ object PendingRestore {
             }
             if (photosDir.exists() && !photosDir.renameTo(File(partial, FileStore.PHOTOS))) photosDir.deleteRecursively()
             if (snapshotsDir.exists() && !snapshotsDir.renameTo(File(partial, FileStore.DEVICE_SNAPSHOTS))) snapshotsDir.deleteRecursively()
+            if (layersDir.exists() && !layersDir.renameTo(File(partial, FileStore.MAP_LAYERS))) layersDir.deleteRecursively()
+            if (voiceDir.exists() && !voiceDir.renameTo(File(partial, FileStore.VOICE_NOTES))) voiceDir.deleteRecursively()
             marker.writeText("2")
         }
-        restoreFromOld(dbFile, photosDir, snapshotsDir, old)
+        restoreFromOld(dbFile, photosDir, snapshotsDir, layersDir, voiceDir, old)
     }
 
-    private fun restoreFromOld(dbFile: File, photosDir: File, snapshotsDir: File, old: File) {
+    private fun restoreFromOld(dbFile: File, photosDir: File, snapshotsDir: File, layersDir: File, voiceDir: File, old: File) {
         for (suffix in DB_SUFFIXES) {
             val saved = File(old, dbFile.name + suffix)
             if (saved.exists()) {
@@ -323,6 +368,16 @@ object PendingRestore {
             snapshotsDir.deleteRecursively()
             if (!savedSnapshots.renameTo(snapshotsDir)) Log.e(TAG, "Rollback could not restore device snapshots")
         }
+        val savedLayers = File(old, FileStore.MAP_LAYERS)
+        if (savedLayers.exists()) {
+            layersDir.deleteRecursively()
+            if (!savedLayers.renameTo(layersDir)) Log.e(TAG, "Rollback could not restore map layers")
+        }
+        val savedVoice = File(old, FileStore.VOICE_NOTES)
+        if (savedVoice.exists()) {
+            voiceDir.deleteRecursively()
+            if (!savedVoice.renameTo(voiceDir)) Log.e(TAG, "Rollback could not restore voice notes")
+        }
     }
 
     /** Keeps whatever is left in [old] as the single `restore_previous` generation. False if it could not. */
@@ -339,6 +394,10 @@ object PendingRestore {
         File(pending, BackupSource.READY).delete()
         pending.deleteRecursively()
     }
+
+    /** `calibrationFormat` of the staged manifest (READY holds it); 0 when unreadable, so an unknown future format is skipped only when it says so. */
+    private fun readCalibrationFormat(pending: File): Int =
+        runCatching { org.json.JSONObject(File(pending, BackupSource.READY).readText()).optInt("calibrationFormat") }.getOrDefault(0)
 
     private fun readLong(f: File): Long? = if (f.isFile) runCatching { f.readText().trim().toLong() }.getOrNull() else null
 
@@ -386,6 +445,8 @@ object PendingRestore {
         "SELECT MAX(wallMs) FROM rock_measurements",
         "SELECT MAX(endWallMs) FROM spectra",
         "SELECT MAX(createdAtWallMs) FROM custom_map_layers",
+        "SELECT MAX(wallMs) FROM check_runs",
+        "SELECT MAX(createdAtWallMs) FROM voice_notes",
     )
 
     private const val OLD = "old"

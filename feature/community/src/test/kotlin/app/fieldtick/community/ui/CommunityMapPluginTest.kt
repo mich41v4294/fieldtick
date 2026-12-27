@@ -10,6 +10,7 @@ import app.fieldtick.community.data.SourceInfo
 import app.fieldtick.community.data.SourceTexts
 import app.fieldtick.map.Attribution
 import app.fieldtick.map.GeoJsonBuilder
+import app.fieldtick.map.LatLon
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +30,21 @@ class CommunityMapPluginTest {
         assertThat(schematic.lines).hasSize(2)
         assertThat(schematic.lines.map { it.selected }).containsExactly(false, true).inOrder()
         assertThat(schematic.lines.all { it.dashed }).isTrue()
+    }
+
+    @Test
+    fun `scrubbed route sample becomes a selected halo mark in the schematic`() {
+        val plugin = CommunityMapPlugin(info(), density = 1f)
+        plugin.setRoutes(listOf(detail(1)), selectedId = 1, json = GeoJsonBuilder.EMPTY)
+        assertThat(plugin.schematic().marks).isEmpty()
+
+        plugin.setScrubbed(LatLon(50.001, 14.001), 0.3)
+        val mark = plugin.schematic().marks.single()
+        assertThat(mark.at).isEqualTo(LatLon(50.001, 14.001))
+        assertThat(mark.selected).isTrue()
+
+        plugin.setScrubbed(null, null)
+        assertThat(plugin.schematic().marks).isEmpty()
     }
 
     private fun detail(id: Long) = CommunityRouteDetail(

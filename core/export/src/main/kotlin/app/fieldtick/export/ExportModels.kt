@@ -44,7 +44,7 @@ data class ExportTrackPoint(
 /** A recorded route. */
 data class ExportTrack(
     val name: String,
-    /** Device serial, e.g. `RC-110-000001`. `null`/blank is written as `Unknown Device` in `.rctrk`. */
+    /** Device serial, e.g. `RC-110-000042`. `null`/blank is written as `Unknown Device` in `.rctrk`. */
     val deviceSerial: String? = null,
     /** Device model, e.g. `RadiaCode-110` or `RC-110`. */
     val deviceModel: String? = null,
@@ -55,7 +55,10 @@ data class ExportTrack(
 /**
  * One gamma spectrum (and optionally its background).
  *
- * Energy calibration: `E(keV) = a0 + a1·ch + a2·ch²`.
+ * Energy calibration: `E(keV) = a0 + a1·x + a2·x² + a3·x³` at channel position `x` in the ANSI N42.42 convention
+ * ("the first channel starts at 0.0"): channel `i` spans `[i, i+1)`, its lower edge is `E(i)` and its centre `E(i + ½)`.
+ * Detector coefficients are carried as reported (SpecUtils/InterSpec and radiacode-tools read RadiaCode coefficients
+ * this way too), so every format writes them unchanged.
  */
 class ExportSpectrum(
     val counts: LongArray,
@@ -68,7 +71,7 @@ class ExportSpectrum(
     val liveTimeS: Double? = null,
     val startWallMs: Long,
     val endWallMs: Long,
-    /** Device serial, e.g. `RC-110-000001`. */
+    /** Device serial, e.g. `RC-110-000042`. */
     val serial: String? = null,
     /** Device model, e.g. `RadiaCode-110` or `RC-110`. */
     val model: String? = null,
@@ -77,12 +80,34 @@ class ExportSpectrum(
     val note: String = "",
     /** Optional background spectrum shown/subtracted by viewers. */
     val background: ExportSpectrum? = null,
+    /** Cubic term (KC761); 0 for quadratic calibrations. */
+    val a3: Double = 0.0,
+    /** Where the calibration came from (device or in-app, version, stale); null = not recorded. */
+    val calibration: app.fieldtick.model.CalibrationProvenance? = null,
+    /** Instrument maker for N42; null = inferred from [model] (RadiaCode names), else written as unknown. */
+    val manufacturer: String? = null,
+    /** N42 `RadDetectorKindCode` (e.g. `CsI`, `NaI`, `GeigerMueller`); null = inferred, else `Other`. */
+    val detectorKind: String? = null,
+    /** Free-text crystal / tube description; null = inferred, else left out. */
+    val detectorDescription: String? = null,
 ) {
-    /** Energy in keV at the (fractional) channel [ch]. */
-    fun energyKeV(ch: Double): Double = a0 + a1 * ch + a2 * ch * ch
+    /** Energy in keV at the (fractional) channel position [ch]: the lower edge of channel `i` at `ch = i`. */
+    fun energyKeV(ch: Double): Double = a0 + ch * (a1 + ch * (a2 + ch * a3))
+
+    /** Energy in keV at the centre of channel [i] (`E(i + ½)`). */
+    fun channelCentreKeV(i: Int): Double = energyKeV(i + 0.5)
+
+    /** a0, a1, a2, plus a3 when it is non-zero. */
+    val coefficients: List<Double> get() = if (a3 != 0.0) listOf(a0, a1, a2, a3) else listOf(a0, a1, a2)
 
     /** Sum of all counts. */
     val totalCounts: Long get() = counts.sum()
+
+    /**
+     * The "energy = channel number" marker (stored coefficients `[0, 1]`, the audio-input detector before its two-peak
+     * calibration): the x axis is channels, not keV, and no export may present it as an energy scale.
+     */
+    val isUncalibrated: Boolean get() = a3 == 0.0 && a2 == 0.0 && a1 == 1.0 && a0 == 0.0
 
     fun copy(
         counts: LongArray = this.counts,
@@ -99,9 +124,11 @@ class ExportSpectrum(
         name: String = this.name,
         note: String = this.note,
         background: ExportSpectrum? = this.background,
+        a3: Double = this.a3,
+        calibration: app.fieldtick.model.CalibrationProvenance? = this.calibration,
     ): ExportSpectrum = ExportSpectrum(
         counts, a0, a1, a2, realTimeS, liveTimeS, startWallMs, endWallMs,
-        serial, model, firmware, name, note, background,
+        serial, model, firmware, name, note, background, a3, calibration,
     )
 
     override fun equals(other: Any?): Boolean = other is ExportSpectrum &&
@@ -109,7 +136,8 @@ class ExportSpectrum(
         realTimeS == other.realTimeS && liveTimeS == other.liveTimeS &&
         startWallMs == other.startWallMs && endWallMs == other.endWallMs &&
         serial == other.serial && model == other.model && firmware == other.firmware &&
-        name == other.name && note == other.note && background == other.background
+        name == other.name && note == other.note && background == other.background &&
+        a3 == other.a3 && calibration == other.calibration
 
     override fun hashCode(): Int {
         var h = counts.contentHashCode()
@@ -125,7 +153,7 @@ class ExportSpectrum(
     override fun toString(): String =
         "ExportSpectrum(name=$name, serial=$serial, model=$model, channels=${counts.size}, total=$totalCounts, " +
             "realTimeS=$realTimeS, liveTimeS=$liveTimeS, start=$startWallMs, end=$endWallMs, " +
-            "cal=[$a0, $a1, $a2], background=${background != null})"
+            "cal=$coefficients, background=${background != null})"
 }
 
 /** A find / waypoint: a spot or rock the user marked. */
@@ -192,7 +220,7 @@ object RadiaCodeNames {
     /**
      * The model name RadiaCode tools use (`RadiaCode-110`), derived from a model string
      * (`RC-110`, `RadiaCode-110`, `radiacode 103G`) or, failing that, from the serial
-     * (`RC-110-000001`). Returns `null` if neither is recognisable.
+     * (`RC-110-000042`). Returns `null` if neither is recognisable.
      */
     fun modelName(model: String?, serial: String?): String? {
         val m = model?.trim().orEmpty()
@@ -203,11 +231,11 @@ object RadiaCodeNames {
         return m.ifEmpty { null }
     }
 
-    /** True if [s] looks like a RadiaCode serial number (`RC-110-000001`). */
+    /** True if [s] looks like a RadiaCode serial number (`RC-110-000042`). */
     fun isSerial(s: String?): Boolean = s != null && SERIAL.matches(s.trim())
 
     /**
-     * What a device string may show in public text: a serial becomes its model (`RC-110-000001` →
+     * What a device string may show in public text: a serial becomes its model (`RC-110-000042` →
      * `RadiaCode-110`), a model is normalised (`RC-110` → `RadiaCode-110`), anything else is returned
      * trimmed. Null/blank → null.
      */

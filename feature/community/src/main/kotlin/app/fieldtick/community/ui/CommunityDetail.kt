@@ -30,8 +30,6 @@ import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -45,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -54,12 +53,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.fieldtick.designsystem.StaticChip
 import app.fieldtick.community.R
 import app.fieldtick.map.MapBand
 import app.fieldtick.model.AlarmLevel
@@ -68,6 +69,7 @@ import app.fieldtick.sessions.ui.common.LevelShape
 import app.fieldtick.sessions.ui.common.Stat
 import app.fieldtick.sessions.ui.common.SectionTitle
 import app.fieldtick.sessions.ui.common.levelContentColor
+import app.fieldtick.community.data.CommunityAreas
 import app.fieldtick.community.data.CompareFinds
 import app.fieldtick.community.data.Reading
 import app.fieldtick.community.data.CommunityColors
@@ -91,6 +93,7 @@ internal fun DetailContent(sel: Selection, state: CommunityUiState, colors: Comm
             is Selection.Station -> StationDetail(sel, info, badge, colors, nowMs, actions)
             is Selection.Route -> RouteDetail(sel, info, badge, colors, actions)
             is Selection.Spectrum -> SpectrumDetail(sel, info, badge, actions)
+            is Selection.Area -> AreaDetail(sel, info, badge, state, nowMs, actions)
             is Selection.Other -> {
                 KindHeader(sel.kind, badge = badge)
                 Text(sel.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
@@ -303,10 +306,10 @@ private fun PointDetail(sel: Selection.Point, info: SourceInfo, badge: SourceInf
 
 @Composable
 private fun LabelChip(text: String, colorArgb: Int?) {
-    AssistChip(
-        onClick = {},
-        label = { Text(text) },
-        colors = if (colorArgb != null) AssistChipDefaults.assistChipColors(containerColor = Color(colorArgb).copy(alpha = 0.18f)) else AssistChipDefaults.assistChipColors(),
+    StaticChip(
+        text = text,
+        containerColor = if (colorArgb != null) Color(colorArgb).copy(alpha = 0.18f) else Color.Transparent,
+        outlined = colorArgb == null,
     )
 }
 
@@ -388,7 +391,7 @@ private fun CompareWithMine(lat: Double, lon: Double, theirs: Double?, state: Co
                                 color = levelContentColor(level),
                             )
                             Spacer(Modifier.size(4.dp))
-                            Text("µSv/h", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
+                            Text("μSv/h", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
                             if (mine != null && theirs != null && theirs > 0) {
                                 Spacer(Modifier.size(10.dp))
                                 Text(
@@ -412,7 +415,7 @@ private fun StationDetail(sel: Selection.Station, info: SourceInfo, badge: Sourc
     KindHeader(RecordKind.STATION, st?.code, badge)
     val hist = (sel.history as? Remote.Ready)?.value?.data
     val latest = hist?.samples?.lastOrNull()
-    val reading = latest?.let { Reading(it.microSvH, "µSv/h", it.microSvH) } ?: st?.latest
+    val reading = latest?.let { Reading(it.microSvH, "μSv/h", it.microSvH) } ?: st?.latest
     reading?.let { BigValue(it, colors) }
     Text(st?.name ?: "#${sel.id}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
     (latest?.timeMs ?: st?.latestMs)?.let {
@@ -436,6 +439,61 @@ private fun StationDetail(sel: Selection.Station, info: SourceInfo, badge: Sourc
     }
     Actions(st?.lat, st?.lon, st?.name ?: "#${sel.id}", info.pageUrl(RecordKind.STATION, sel.id), info, actions)
 }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AreaDetail(sel: Selection.Area, info: SourceInfo, badge: SourceInfo?, state: CommunityUiState, nowMs: Long, actions: CommunityActions) {
+    val a = sel.area
+    KindHeader(RecordKind.AREA, "#${sel.id}", badge)
+    Text(a.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+    val meta = listOfNotNull(
+        a.createdMs?.let { CommunityFormat.date(it) },
+        a.authorNick?.let { stringResource(R.string.cm_by, it) },
+    ).joinToString(" · ")
+    if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+        a.description ?: stringResource(R.string.cm_area_no_description),
+        style = MaterialTheme.typography.bodyLarge,
+        color = if (a.description == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+    )
+    InfoRow(stringResource(R.string.cm_info_size), CommunityFormat.areaSize(CommunityAreas.areaM2(a)))
+    state.layer(sel.sourceId)?.areasFetchedAtMs?.let {
+        Text(stringResource(R.string.cm_updated, ago(it, nowMs)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    // Local only: the places of the already loaded list that lie inside the polygon.
+    val inside = remember(a, state.layer(sel.sourceId)?.allPoints) { CommunityAreas.placesInside(a, state.layer(sel.sourceId)?.allPoints.orEmpty()) }
+    SectionLabel(stringResource(R.string.cm_area_places_title), inset = false)
+    if (inside.isEmpty()) {
+        Text(stringResource(R.string.cm_area_no_places), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else {
+        Text(pluralStringResource(R.plurals.cm_area_places_count, inside.size, inside.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        for (p in inside.take(MAX_AREA_PLACES)) {
+            Row(
+                Modifier.fillMaxWidth().clickable { actions.onPointClick(sel.sourceId, p.id) }.padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(p.title ?: stringResource(R.string.cm_untitled_point), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                val (num, unit) = CommunityFormat.reading(p.reading)
+                Text("$num $unit", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+    val at = CommunityAreas.labelPoint(a)
+    Actions(
+        at.lat, at.lon, a.name, info.pageUrl(RecordKind.AREA, sel.id), info, actions,
+        extra = actions.onPlanSweep?.let { plan ->
+            {
+                OutlinedButton(onClick = { plan(a.name, a.rings, info.displayName) }) {
+                    Icon(Icons.Rounded.Route, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.cm_area_plan_sweep))
+                }
+            }
+        },
+    )
+}
+
+private const val MAX_AREA_PLACES = 8
 
 @Composable
 private fun RouteDetail(sel: Selection.Route, info: SourceInfo, badge: SourceInfo?, colors: CommunityColors, actions: CommunityActions) {
@@ -465,7 +523,12 @@ private fun RouteDetail(sel: Selection.Route, info: SourceInfo, badge: SourceInf
     if (d != null && d.samples.size >= 2) {
         SectionLabel(stringResource(R.string.cm_route_profile), inset = false)
         Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-            RouteProfileChart(d.samples, colors, Modifier.fillMaxWidth().height(110.dp).padding(8.dp))
+            // Scrubbing the profile points the map at that exact sample (like the session chart).
+            RouteProfileChart(
+                d.samples, colors,
+                Modifier.fillMaxWidth().height(110.dp).padding(8.dp),
+                onScrubChange = actions.onRouteScrub,
+            )
         }
         d.description?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -484,7 +547,7 @@ private fun RouteDetail(sel: Selection.Route, info: SourceInfo, badge: SourceInf
             Text(stringResource(R.string.cm_fit_route))
         }
         if (hottest != null) {
-            OutlinedButton(onClick = { actions.onNavigate(hottest.lat, hottest.lon, "$name · max ${CommunityFormat.dose(hottest.microSvH)} µSv/h") }) {
+            OutlinedButton(onClick = { actions.onNavigate(hottest.lat, hottest.lon, "$name · max ${CommunityFormat.dose(hottest.microSvH)} μSv/h") }) {
                 Icon(Icons.Rounded.LocalFireDepartment, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.cm_navigate_hottest))
@@ -504,7 +567,7 @@ private fun StatTile(label: String, v: Double, colors: CommunityColors, modifier
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(CommunityFormat.dose(v), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = levelContentColor(levelOf(v, colors)))
-            Text("µSv/h", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("μSv/h", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

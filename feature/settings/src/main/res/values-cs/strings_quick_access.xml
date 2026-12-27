@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_header">Rychlý přístup</string>
+    <string name="quick_widget">Widget na domovské obrazovce</string>
+    <string name="quick_widget_summary">Dávkový příkon, úroveň a tlačítka měření na domovské obrazovce</string>
+    <string name="quick_tile_survey">Dlaždice měření</string>
+    <string name="quick_tile_survey_summary">Spuštění a ukončení měření z rychlého nastavení</string>
+    <string name="quick_tile_find">Dlaždice označení nálezu</string>
+    <string name="quick_tile_find_summary">Označení nálezu z rychlého nastavení</string>
+    <string name="quick_tile_car">Dlaždice režimu do auta</string>
+    <string name="quick_tile_car_summary">Otevření obrazovky pro jízdu z rychlého nastavení</string>
+</resources>

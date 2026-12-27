@@ -8,7 +8,7 @@ import kotlin.math.abs
  * Default English texts for alarms. The engine itself only produces data ([AlarmEvent], [ActiveAlarm]); a
  * localized formatter can replace this one.
  *
- * - [spoken]: short, number-first phrases for TTS ("Danger. Dose rate 120 micro-sieverts per hour.").
+ * - [spoken]: short, number-first phrases for TTS ("High alarm. Dose rate 120 micro-sieverts per hour.").
  * - [display]: compact text for notifications / watch ("Dose rate 120 µSv/h ≥ 100").
  */
 object EnglishAlarmFormatter {
@@ -24,7 +24,7 @@ object EnglishAlarmFormatter {
             AlarmEventType.CLEARED -> clearedPhrase(event.kind, event.deviceAlarm)
             else -> {
                 val prefix = when (event.level) {
-                    AlarmLevel.DANGER -> "Danger. "
+                    AlarmLevel.DANGER -> "High alarm. "
                     AlarmLevel.CONNECTION_LOST -> ""
                     AlarmLevel.WARNING -> if (event.kind == AlarmKind.RELATIVE || event.kind == AlarmKind.CONNECTION) "" else "Warning. "
                     else -> ""
@@ -51,7 +51,7 @@ object EnglishAlarmFormatter {
         AlarmLevel.NONE -> "Normal"
         AlarmLevel.NOTICE -> "Notice"
         AlarmLevel.WARNING -> "Warning"
-        AlarmLevel.DANGER -> "Danger"
+        AlarmLevel.DANGER -> "High alarm"
         AlarmLevel.CONNECTION_LOST -> "Connection lost"
     }
 

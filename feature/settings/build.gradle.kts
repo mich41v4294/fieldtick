@@ -27,6 +27,26 @@ kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
+// Google Play build (-Pfieldtick.playBuild=true, see the root build file): no "Install on watch" button
+// or its label. Sideload (default) builds add src/sideload; Play builds add the empty twin in src/play.
+val playBuild = rootProject.extra["fieldtickPlayBuild"] as Boolean
+// Direct Google Drive sync (-Pfieldtick.driveSync=true): src/drive holds its Backup-screen section, strings and
+// the AppAuth notice; default builds compile the empty twins in src/nodrive.
+val driveSync = rootProject.extra["fieldtickDriveSync"] as Boolean
+androidComponents {
+    onVariants { variant ->
+        val flavour = if (playBuild) "play" else "sideload"
+        variant.sources.kotlin?.addStaticSourceDirectory("src/$flavour/kotlin")
+        if (!playBuild) variant.sources.res?.addStaticSourceDirectory("src/sideload/res")
+        if (driveSync) {
+            variant.sources.kotlin?.addStaticSourceDirectory("src/drive/kotlin")
+            variant.sources.res?.addStaticSourceDirectory("src/drive/res")
+        } else {
+            variant.sources.kotlin?.addStaticSourceDirectory("src/nodrive/kotlin")
+        }
+    }
+}
+
 dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:model"))
@@ -42,6 +62,8 @@ dependencies {
 
     // README screenshot suite (*ReadmeShots; run by ./gradlew readmeScreenshots).
     testImplementation(project(":tools:screenshot-kit"))
+    // AboutNoticesTest cross-checks OpenSourceNotices against the :feature:map source registries.
+    testImplementation(project(":feature:map"))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.robolectric)

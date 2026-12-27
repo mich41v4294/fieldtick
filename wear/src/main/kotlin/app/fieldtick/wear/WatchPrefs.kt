@@ -70,6 +70,11 @@ class WatchPrefs private constructor(private val sp: SharedPreferences) {
         }
     }
 
+    /** Wall-clock time until which the notification rationale is not shown again ("Not now"); 0 = not snoozed. */
+    var notificationRationaleSnoozedUntilMs: Long
+        get() = sp.getLong(KEY_NOTIF_RATIONALE_UNTIL, 0L)
+        set(v) = sp.edit { putLong(KEY_NOTIF_RATIONALE_UNTIL, v) }
+
     var alarmHistory: String?
         get() = sp.getString(KEY_ALARM_HISTORY, null)
         set(v) = sp.edit { putString(KEY_ALARM_HISTORY, v) }
@@ -79,6 +84,7 @@ class WatchPrefs private constructor(private val sp: SharedPreferences) {
         private const val KEY_HAPTIC_GEIGER = "haptic_geiger"
         private const val KEY_SPARK_WINDOW = "spark_window"
         private const val KEY_ALARM_HISTORY = "alarm_history"
+        private const val KEY_NOTIF_RATIONALE_UNTIL = "notif_rationale_until"
         private const val KEY_SPEAKER = "speaker_mode"
         private const val KEY_SPEAKER_AT = "speaker_changed_at"
         private const val KEY_ANN_INTERVAL = "announce_interval_s"

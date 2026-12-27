@@ -19,7 +19,7 @@ import app.fieldtick.wearbridge.HapticPatterns
  */
 object Haptics {
     /** Guard-stopped is an announcement, not an alarm that repeats until acknowledged. */
-    internal const val GUARD_STOPPED_REPEAT = 0
+    internal const val GUARD_STOPPED_REPEAT = -1 // VibrationEffect: -1 plays once; 0 would loop forever
 
     /** elapsedRealtime until which an alarm pattern is playing; Geiger pulses must not cut it off. */
     @Volatile var alarmPlayingUntil: Long = 0L

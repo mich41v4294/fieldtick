@@ -1,14 +1,16 @@
 {
   "displayName": "ScintiCore",
   "transports": ["Bluetooth LE (BLE GATT, WIM)", "USB serial (DPU UART, without the WIM)"],
-  "status": "experimental",
+  "status": "supported",
+  "models": ["ScintiCore"],
+  "modelsSource": "docs/drivers/SCINTICORE.md",
   "capabilities": [
     "Live count rate, device dose rate and exact one-second counts",
     "Battery and temperature; 4096-channel spectra, chunked transfer and spectrum reset",
     "Sound/vibration control (mode-dependent), settings backup, confirmed energy-calibration restore",
-    "BLE click stream, graceful power-off (WIM), diagnostics and firmware information"
+    "BLE click stream when enabled on the WIM, graceful power-off (WIM), diagnostics and firmware information"
   ],
-  "limitations": "Experimental: implemented from the upstream ScintiCore_V1 spec but not yet validated on physical hardware. Firmware version/serial are not reported by either link and firmware updates are USB-only (not implemented in-app); the DPU's USB-C port serves an ASCII debug CLI, so the binary serial protocol needs a UART adapter; generic serial adapters are never auto-claimed; $SBR baud switching and $SED raw EEPROM writes are deliberately not exposed.",
+  "limitations": "Hardware validation pending: verified against the published protocol documents and the firmware source (OK1GAL/ScintiCore_V1, WIM and DPU), but not yet tried on a physical unit. Over BLE the WIM serves spectra from a cache refreshed one 128-channel block per second (up to ~32 s old, and not cleared by a reset until it refreshes), reports no SiPM bias, and boots with its click stream off (click events are offered only when it has been switched on). Firmware version/serial are not reported by either link and firmware updates are USB-only (not implemented in-app); the DPU's USB-C port serves an ASCII debug CLI, so the binary serial protocol needs a UART adapter; generic serial adapters are never auto-claimed; $SBR baud switching and $SED raw EEPROM writes are deliberately not exposed.",
   "attribution": "FieldTick Kotlin code (Apache-2.0); protocol facts from OK1GAL/ScintiCore_V1 documentation and firmware (see repository LICENSE)",
   "documentation": "docs/drivers/SCINTICORE.md"
 }

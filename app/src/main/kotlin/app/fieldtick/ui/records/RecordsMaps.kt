@@ -1,18 +1,28 @@
 package app.fieldtick.ui.records
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -26,10 +36,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -37,6 +49,9 @@ import app.fieldtick.R
 import app.fieldtick.map.BaseMap
 import app.fieldtick.map.DoseColorScale
 import app.fieldtick.map.GeoBounds
+import app.fieldtick.map.GroupMapMember
+import app.fieldtick.map.GroupMapState
+import app.fieldtick.ui.map.rememberGroupPlugin
 import app.fieldtick.map.HeatCell
 import app.fieldtick.map.LatLon
 import app.fieldtick.map.MapFind
@@ -47,6 +62,7 @@ import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.MapStyle
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.ui.LocalSessionChartSelection
+import app.fieldtick.sessions.ui.LocalSessionChartSelectionSink
 import app.fieldtick.sessions.ui.SessionChartSelection
 import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
@@ -62,9 +78,10 @@ val LocalRecordsMapEnabled = staticCompositionLocalOf { true }
 private const val CHART_SELECTION_FIND_ID = "chart-selection"
 
 /**
- * A survey map used by records. Find previews stay touch-swallowing; session walks pass
- * [interactive] to get MapLibre gestures, zoom controls and a fullscreen view. The chart selection is
- * supplied by [SessionDetailScreen] through [LocalSessionChartSelection].
+ * A survey map used by records. Find previews stay touch-swallowing. Session walks pass [interactive]
+ * for a static inline preview — no map gestures, no controls — which opens the full-screen map (with
+ * zoom controls and a tappable track) on tap. The chart selection is supplied by [SessionDetailScreen]
+ * through [LocalSessionChartSelection].
  */
 @Composable
 internal fun RecordsMapPreview(
@@ -77,6 +94,8 @@ internal fun RecordsMapPreview(
     modifier: Modifier = Modifier,
     interactive: Boolean = false,
     doseUnit: DoseRateUnit = DoseRateUnit.MICRO_SV_H,
+    /** Other members' tracks of the group outing, drawn in their colours with their initial at the end. */
+    friendTracks: List<GroupMapMember> = emptyList(),
 ) {
     val selection = if (interactive) LocalSessionChartSelection.current else null
     val selectedPoint = selection?.let { nearestTrackPoint(track, it.timeMs) }
@@ -93,6 +112,7 @@ internal fun RecordsMapPreview(
         selection = selection,
         selectedPoint = selectedPoint,
         allowFullscreen = true,
+        friendTracks = friendTracks,
     )
 }
 
@@ -110,11 +130,22 @@ private fun RecordsMapPreviewContent(
     selection: SessionChartSelection?,
     selectedPoint: MapTrackPoint?,
     allowFullscreen: Boolean,
+    friendTracks: List<GroupMapMember> = emptyList(),
+    /** Full-screen only: a tap on the track reports the sample, shown in a bottom sheet. */
+    onTrackPointClick: (MapTrackPoint) -> Unit = {},
 ) {
-    val bounds = remember(track, finds) { boundsOf(track, finds) } ?: return
+    val bounds = remember(track, finds, friendTracks) { boundsOf(track, finds, friendTracks) } ?: return
+    // The friends' tracks of a group outing: the group overlay of the Map tab, with nobody "live" (faded end markers).
+    val friendPlugin = if (friendTracks.isNotEmpty()) {
+        rememberGroupPlugin(GroupMapState(members = friendTracks, hideAfterMin = 0), visible = true, onSelect = {})
+    } else {
+        null
+    }
     val controller = rememberSurveyMapController()
     val schematic = !LocalRecordsMapEnabled.current || LocalInspectionMode.current
     var fullscreenOpen by remember { mutableStateOf(false) }
+    var trackPoint by remember { mutableStateOf<MapTrackPoint?>(null) }
+    val chartSelectionSink = LocalSessionChartSelectionSink.current
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
     val mapDescription = if (selection != null && selectedPoint != null) {
@@ -148,6 +179,10 @@ private fun RecordsMapPreviewContent(
     } else {
         Modifier.clearAndSetSemantics { contentDescription = description }
     }
+    // The inline session map is a static preview: it handles no gestures, and a tap on it opens the
+    // full-screen map, where the controls and the tappable track live.
+    val inlinePreview = interactive && allowFullscreen
+    val openFullscreenLabel = stringResource(R.string.rec_map_fullscreen)
 
     Box(modifier.then(mapSemantics)) {
         CompositionLocalProvider(LocalInspectionMode provides (schematic || LocalInspectionMode.current)) {
@@ -161,34 +196,41 @@ private fun RecordsMapPreviewContent(
                 modifier = Modifier.matchParentSize(),
                 colorScale = colorScale,
                 followPosition = false,
-                showControls = interactive,
+                showControls = interactive && !allowFullscreen,
+                gesturesEnabled = !inlinePreview,
+                onTrackClick = if (interactive && !allowFullscreen) onTrackPointClick else null,
                 initialCenter = bounds.center,
                 initialZoom = if (finds.size == 1 && track.isEmpty()) 16.0 else 15.0,
                 controller = controller,
+                plugins = listOfNotNull(friendPlugin),
             )
         }
         // Keep the old preview behaviour for find details: the parent column keeps scrolling.
         if (!interactive) {
             Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
         }
-        if (interactive && allowFullscreen) {
-            IconButton(
-                onClick = { fullscreenOpen = true },
-                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).semantics { testTag = "session_map_fullscreen_button" },
-            ) {
-                Icon(
-                    Icons.Rounded.Fullscreen,
-                    contentDescription = stringResource(R.string.rec_map_fullscreen),
-                )
-            }
+        if (inlinePreview) {
+            // On top of the map (the Map tab's overlay pattern): takes the tap before the map below
+            // can handle it and opens the full-screen map.
+            Box(
+                Modifier.matchParentSize()
+                    .clickable(onClickLabel = openFullscreenLabel, role = Role.Button) { fullscreenOpen = true }
+                    .semantics { testTag = "session_map_open_fullscreen" },
+            )
         }
     }
 
-    if (!schematic && (track.isNotEmpty() || finds.size > 1)) {
-        LaunchedEffect(bounds) {
+    val density = LocalDensity.current
+    if (!schematic && (track.isNotEmpty() || finds.size > 1 || friendTracks.isNotEmpty())) {
+        // The attribution band (bottom) and the fullscreen map's close button / bars cover the map's edges:
+        // keep the track ends and find markers clear of them (a marker's pin extends above its point).
+        val side = with(density) { 48.dp.roundToPx() }
+        val top = with(density) { (if (allowFullscreen) 56.dp else 88.dp).roundToPx() }
+        val bottom = with(density) { (if (allowFullscreen) 72.dp else 128.dp).roundToPx() }
+        LaunchedEffect(bounds, side, top, bottom) {
             // The MapLibre map attaches asynchronously; retry until the camera can be moved.
             repeat(40) {
-                if (controller.fitBounds(bounds, paddingPx = 64)) return@LaunchedEffect
+                if (controller.fitBounds(bounds, side, top, side, bottom)) return@LaunchedEffect
                 delay(150)
             }
         }
@@ -204,7 +246,7 @@ private fun RecordsMapPreviewContent(
 
     if (fullscreenOpen) {
         Dialog(
-            onDismissRequest = { fullscreenOpen = false },
+            onDismissRequest = { fullscreenOpen = false; trackPoint = null },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim)) {
@@ -221,9 +263,16 @@ private fun RecordsMapPreviewContent(
                     selection = selection,
                     selectedPoint = selectedPoint,
                     allowFullscreen = false,
+                    friendTracks = friendTracks,
+                    onTrackPointClick = {
+                        trackPoint = it
+                        // Tapping the track also highlights that position on the session's profile and dose charts.
+                        it.wallMs?.let { t -> chartSelectionSink(SessionChartSelection(t, it.doseRateMicroSvH, it.doseRateMicroSvH)) }
+                    },
                 )
-                IconButton(
-                    onClick = { fullscreenOpen = false },
+                // Tonal container: a bare icon vanished over the map and the track.
+                FilledTonalIconButton(
+                    onClick = { fullscreenOpen = false; trackPoint = null },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -232,11 +281,54 @@ private fun RecordsMapPreviewContent(
                     Icon(
                         Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.rec_map_close_fullscreen),
-                        tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
+                // A tapped track sample: time, dose rate and position in a bottom sheet.
+                trackPoint?.let { p -> TrackPointSheet(point = p, doseUnit = doseUnit, onDismiss = { trackPoint = null }) }
             }
         }
+    }
+}
+
+/** Info about a tapped track sample of the full-screen session map (bottom sheet). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TrackPointSheet(point: MapTrackPoint, doseUnit: DoseRateUnit, onDismiss: () -> Unit) {
+    val locale = currentLocale()
+    val zone = LocalDisplayZone.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
+            Text(stringResource(R.string.rec_map_track_point_title), style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.size(12.dp))
+            TrackPointRow(
+                stringResource(R.string.rec_map_track_point_time),
+                point.wallMs?.let { SessionFormat.time(it, locale, zone) } ?: "—",
+            )
+            TrackPointRow(
+                stringResource(R.string.rec_map_track_point_dose),
+                SessionFormat.doseRateWithUnit(point.doseRateMicroSvH, locale, doseUnit),
+            )
+            TrackPointRow(stringResource(R.string.rec_map_track_point_location), SessionFormat.latLon(point.lat, point.lon))
+            if (point.wallMs == null && point.elapsedMs > 0) {
+                TrackPointRow(stringResource(R.string.rec_map_track_point_elapsed), SessionFormat.duration(point.elapsedMs))
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrackPointRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(96.dp),
+        )
+        Text(value, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
     }
 }
 
@@ -247,8 +339,9 @@ internal fun nearestTrackPoint(track: List<MapTrackPoint>, timeMs: Long): MapTra
         if (delta == Long.MIN_VALUE) Long.MAX_VALUE else abs(delta)
     }
 
-internal fun boundsOf(track: List<MapTrackPoint>, finds: List<MapFind>): GeoBounds? {
-    val pts = track.asSequence().map { LatLon(it.lat, it.lon) } + finds.asSequence().map { LatLon(it.lat, it.lon) }
+internal fun boundsOf(track: List<MapTrackPoint>, finds: List<MapFind>, friendTracks: List<GroupMapMember> = emptyList()): GeoBounds? {
+    val pts = track.asSequence().map { LatLon(it.lat, it.lon) } + finds.asSequence().map { LatLon(it.lat, it.lon) } +
+        friendTracks.asSequence().flatMap { it.track.asSequence() }
     var b: GeoBounds? = null
     for (p in pts) {
         if (!p.isValid) continue

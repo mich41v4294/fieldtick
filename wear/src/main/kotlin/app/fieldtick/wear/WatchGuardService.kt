@@ -158,7 +158,7 @@ class WatchGuardService : Service() {
         val f = LiveStore.frame ?: return getString(R.string.guard_status_monitoring)
         return when (FreshnessRules.classify(f.link, age, readingAgeMs = LiveStore.readingAgeMs())) {
             Freshness.LIVE, Freshness.LAGGING ->
-                getString(R.string.guard_status_value, Fmt.doseRate(f.doseRateMicroSvH), Fmt.cps(f.cps))
+                getString(R.string.guard_status_value, app.fieldtick.wear.logic.SurfaceFormat.rate(f.doseRateMicroSvH).toString().replace(' ', '\u00A0'), Fmt.cps(f.cps))
             Freshness.DETECTOR_OFFLINE -> getString(R.string.guard_status_detector_offline)
             else -> getString(R.string.guard_status_monitoring)
         }
@@ -275,7 +275,7 @@ class WatchGuardService : Service() {
 
         /**
          * Background FGS start refused: tell the wearer once (buzz + notification + STATUS page), or again
-         * with a full-screen prompt when the phone explicitly asked ([prompt]).
+         * with a heads-up prompt (no full-screen intent: it is not an alarm) when the phone explicitly asked ([prompt]).
          */
         private fun onRefused(context: Context, prompt: Boolean = false) {
             val first = LiveStore.guardState.value != GuardState.REFUSED

@@ -65,7 +65,7 @@
     <string name="cm_near_none">Nothing within 50\u00A0km.</string>
     <string name="cm_has_photo">Has a photo</string>
     <string name="cm_legend">Legend</string>
-    <string name="cm_legend_scale">µSv/h. Colours follow your FieldTick alarm levels and background, so community places and your own finds look alike.</string>
+    <string name="cm_legend_scale">μSv/h. Colours follow your FieldTick alarm levels and background, so community places and your own finds look alike.</string>
     <string name="cm_legend_photo">Community place with photos (thick outline)</string>
     <string name="cm_legend_cluster">Group of places: colour of the hottest, number of places</string>
     <string name="cm_legend_station">Monitoring station, latest value (square)</string>
@@ -93,8 +93,8 @@
     <string name="cm_untitled_point">Measurement</string>
     <string name="cm_other_not_shown">This kind of entry is not drawn in FieldTick; open it on %1$s.</string>
     <string name="cm_ratio_own_bg">≈\u00A0×%1$s your captured background</string>
-    <string name="cm_ratio_typical_bg">≈\u00A0×%1$s typical background (%2$s\u00A0µSv/h)</string>
-    <string name="cm_unit_not_convertible">Count rate depends on the detector, so it can\'t be converted to µSv/h.</string>
+    <string name="cm_ratio_typical_bg">≈\u00A0×%1$s typical background (%2$s\u00A0μSv/h)</string>
+    <string name="cm_unit_not_convertible">Count rate depends on the detector, so it can\'t be converted to μSv/h.</string>
     <string name="cm_flag_temporary">Temporary</string>
     <string name="cm_flag_obsolete">Outdated</string>
     <string name="cm_info_radiation">Radiation</string>
@@ -113,6 +113,8 @@
     <string name="cm_station_updated">Updated %1$s</string>
     <string name="cm_station_history">Last days</string>
     <string name="cm_route_profile">Dose rate along the route</string>
+    <string name="cm_route_profile_cd">Dose rate along the route chart. Tap or drag to point at a spot on the map.</string>
+    <string name="cm_route_scrub">%1$s at sample %2$d of %3$d</string>
     <string name="cm_stat_min">Min</string>
     <string name="cm_stat_avg">Average</string>
     <string name="cm_stat_max">Max</string>
@@ -155,4 +157,18 @@
     <string name="cm_route_partial">Only the first %1$d of %2$d readings are loaded; min, average and max cover those.</string>
     <string name="cm_fit_route">Fit route to map</string>
     <string name="cm_pull_down_sheet">Pull down to close</string>
+    <string name="cm_type_areas">Areas of interest</string>
+    <string name="cm_area_inside">Inside</string>
+    <string name="cm_info_size">Size</string>
+    <string name="cm_area_no_description">No description.</string>
+    <string name="cm_area_places_title">Places inside</string>
+    <string name="cm_area_no_places">No places of this source inside.</string>
+    <string name="cm_area_plan_sweep">Plan a sweep in this area</string>
+    <plurals name="cm_area_places_count">
+        <item quantity="one">%1$d place inside</item>
+        <item quantity="other">%1$d places inside</item>
+    </plurals>
+    <string name="cm_refresh">Refresh</string>
+    <string name="cm_updated">Updated %1$s</string>
+    <string name="cm_updated_just_now">Updated just now</string>
 </resources>

@@ -16,6 +16,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.sessions.fixtures.FakeData
 import app.fieldtick.sessions.model.ExportTarget
@@ -28,6 +30,7 @@ import app.fieldtick.sessions.model.RockOrder
 import app.fieldtick.sessions.model.RockRankingUiState
 import app.fieldtick.sessions.model.SessionsDisplay
 import app.fieldtick.sessions.model.SessionsUiState
+import app.fieldtick.sessions.model.TripShareOptions
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -164,7 +167,7 @@ class InteractionTest {
         }
         val find = FakeData.findQuarry.copy(sessionId = 42, sessionName = "")
         rule.setContent { ShotFrame { FindDetailScreen(FindDetailUiState(find = find), actions) } }
-        rule.onNodeWithText("From session: #42").performScrollTo().performClick()
+        rule.onNodeWithText("From session #42").performScrollTo().performClick()
         assertThat(opened).isEqualTo(42L)
     }
 
@@ -266,6 +269,95 @@ class InteractionTest {
         rule.onNodeWithContentDescription("Share CSV spreadsheet").performClick()
         rule.onNodeWithContentDescription("Share GPX").assertIsNotEnabled()
         assertThat(got).containsExactly(SessionExportFormat.CSV to ExportTarget.SHARE)
+    }
+
+    @Test fun bulkShareDialogNamesTheOlderFindsAndAnswersWithPills() {
+        val got = mutableListOf<app.fieldtick.sessions.model.BulkShareChoice>()
+        rule.setContent { ShotFrame { BulkShareDialog(app.fieldtick.sessions.model.BulkSharePrompt(olderCount = 3, total = 5)) { got += it } } }
+        rule.onNodeWithText("3 finds from before this outing will be shared with the group, with exact positions.").assertExists()
+        rule.onNodeWithText("Only new").performClick()
+        rule.onNodeWithText("Share").performClick()
+        rule.onNodeWithText("Cancel").performClick()
+        assertThat(got).containsExactly(
+            app.fieldtick.sessions.model.BulkShareChoice.ONLY_NEW, app.fieldtick.sessions.model.BulkShareChoice.SHARE_ALL, app.fieldtick.sessions.model.BulkShareChoice.CANCEL,
+        ).inOrder()
+    }
+
+    @Test fun shareLinesNameLeftOutFriendFinds() {
+        rule.setContent { ShotFrame { GroupShareLinesText(app.fieldtick.sessions.model.GroupShareLines(listOf("Jana"), listOf("Petr"), leftOutFinds = 2)) } }
+        rule.onNodeWithText("2 friend finds left out (not marked as shareable)", substring = true).assertExists()
+        rule.onNodeWithText("Left out: Petr", substring = true).assertExists()
+    }
+
+    @Test fun tripSheetDefaultsAreExactNoPhotosWithSpectra() {
+        val got = mutableListOf<TripShareOptions>()
+        rule.setContent { ShotFrame { TripShareContent(sessionCount = 1, defaultTitle = "Jáchymov", initialAuthor = "", onConfirm = { got += it }) } }
+        rule.onNodeWithText("Share", useUnmergedTree = true).performScrollTo().performClick()
+        assertThat(got).containsExactly(TripShareOptions(title = "Jáchymov", author = "", includePhotos = false, includeSpectra = true, roundMeters = 0, target = ExportTarget.SHARE))
+    }
+
+    @Test fun tripSheetPassesAuthorRoundingPhotosAndSaveTarget() {
+        val got = mutableListOf<TripShareOptions>()
+        rule.setContent { ShotFrame { TripShareContent(sessionCount = 3, defaultTitle = "Trip 19 Dec", initialAuthor = "Petr", onConfirm = { got += it }) } }
+        rule.onNodeWithText("Include photos").performScrollTo().performClick()
+        rule.onNodeWithText("Include spectra").performScrollTo().performClick()
+        rule.onNodeWithText("About 100\u00A0m").performScrollTo().performClick()
+        rule.onNodeWithText("Save to…").performScrollTo().performClick()
+        assertThat(got).containsExactly(
+            TripShareOptions(title = "Trip 19 Dec", author = "Petr", includePhotos = true, includeSpectra = false, roundMeters = 100, includeAreas = false, target = ExportTarget.SAVE),
+        )
+    }
+
+    @Test fun tripSheetSavedAreasFollowThePositionsUntilTheUserDecides() {
+        val got = mutableListOf<TripShareOptions>()
+        rule.setContent { ShotFrame { TripShareContent(sessionCount = 1, defaultTitle = "T", initialAuthor = "", onConfirm = { got += it }) } }
+        // For friends (exact positions) the areas are included; rounding for wider sharing drops them ...
+        rule.onNodeWithText("About 100\u00A0m").performScrollTo().performClick()
+        rule.onNodeWithText("Share", useUnmergedTree = true).performScrollTo().performClick()
+        // ... and an explicit choice sticks when the positions change again.
+        rule.onNodeWithText("Include saved areas").performScrollTo().performClick()
+        rule.onNodeWithText("Exact").performScrollTo().performClick()
+        rule.onNodeWithText("Share", useUnmergedTree = true).performScrollTo().performClick()
+        assertThat(got.map { it.includeAreas }).containsExactly(false, true).inOrder()
+        assertThat(got.map { it.roundMeters }).containsExactly(100, 0).inOrder()
+    }
+
+    @Test fun exportSheetOffersTheTripRowOnlyWhenWired() {
+        var opened = 0
+        rule.setContent { ShotFrame { ExportSheetContent(hasTrack = true, exporting = null, onExport = { _, _ -> }, onShareTrip = { opened++ }) } }
+        rule.onNodeWithText("Share trip…").performClick()
+        assertThat(opened).isEqualTo(1)
+    }
+
+    @Test fun exportSheetHasNoTripRowByDefault() {
+        rule.setContent { ShotFrame { ExportSheetContent(hasTrack = true, exporting = null, onExport = { _, _ -> }) } }
+        rule.onNodeWithText("Share trip…").assertDoesNotExist()
+    }
+
+    @Test fun longPressSelectsSessionsAndSharesThemAsOneTrip() {
+        val shared = mutableListOf<List<Long>>()
+        val a = object : SessionsActions {
+            override fun onShareTrip(ids: List<Long>) { shared += ids }
+        }
+        rule.setContent { ShotFrame { SessionsScreen(SessionsUiState(FakeData.sessions), a) } }
+        rule.onNodeWithText("Příbram – halda Vojna", substring = true).performTouchInput { longClick() }
+        rule.onNodeWithText("1 selected").assertExists()
+        // a tap now toggles instead of opening
+        rule.onNodeWithText("Smolník – odval Pech", substring = true).performClick()
+        rule.onNodeWithText("2 selected").assertExists()
+        rule.onNodeWithContentDescription("Share trip").performClick()
+        assertThat(shared).hasSize(1)
+        assertThat(shared.single()).containsExactly(2L, 4L)
+        rule.onNodeWithText("2 selected").assertDoesNotExist()
+    }
+
+    @Test fun cancelSelectionLeavesTheListUntouched() {
+        val a = RecordingSessions()
+        rule.setContent { ShotFrame { SessionsScreen(SessionsUiState(FakeData.sessions), a) } }
+        rule.onNodeWithText("Příbram – halda Vojna", substring = true).performTouchInput { longClick() }
+        rule.onNodeWithContentDescription("Cancel selection").performClick()
+        rule.onNodeWithText("1 selected").assertDoesNotExist()
+        rule.onAllNodesWithText("Příbram", substring = true).onFirst().assertExists()
     }
 
     @Test fun zhavaTrackExportGoesThroughBlurredCallback() {

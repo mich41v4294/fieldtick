@@ -67,6 +67,26 @@ class GpxReaderTest {
         assertThat(result.errors.joinToString("\n")).contains("trkseg[1]/trkpt[2]")
     }
 
+    /**
+     * A pathological file with far more invalid items than the retention window must stay cheap:
+     * the retained message list is capped while [GpxReader.Result.errorCount] stays exact, so the
+     * error list itself can never become the next whole-document-sized allocation.
+     */
+    @Test
+    fun invalidItemsAreCountedBeyondRetainedErrors() {
+        val badCount = GpxReader.MAX_RETAINED_ERRORS + 250
+        val xml = buildString {
+            append("<gpx version=\"1.1\" creator=\"probe\" xmlns=\"http://www.topografix.com/GPX/1/1\">")
+            append("<wpt lat=\"49\" lon=\"14\"><name>Valid</name></wpt>")
+            repeat(badCount) { append("<wpt lat=\"999\" lon=\"0\"/>") } // out of range => skipped
+            append("</gpx>")
+        }
+        val result = GpxReader.read(xml)
+        assertThat(result.layer.waypoints).hasSize(1)
+        assertThat(result.errors).hasSize(GpxReader.MAX_RETAINED_ERRORS)
+        assertThat(result.errorCount).isEqualTo(badCount)
+    }
+
     @Test
     fun doctypeAndMalformedXmlAreRejected() {
         val doctype = runCatching {
@@ -125,6 +145,48 @@ class GpxReaderTest {
         assertThat(track.segments.single().points).hasSize(200_000)
         assertThat(result.layer.totalPointCount).isEqualTo(200_000)
         assertThat(track.segments.single().points.last().timestampMs).isNotNull()
+    }
+
+    /**
+     * Constrained-heap regression (run by the `gpxMemoryTest` task): the reported failure shape —
+     * a multi-MiB prolog comment in front of a large track. The comment must be dropped by the
+     * streaming filter (never buffered document-sized) while the parsed track model is the only
+     * large retained structure.
+     */
+    @Test
+    fun largePrologCommentAndTrackCombinedStreamsInConstrainedHeap() {
+        val commentBytes = 12 * 1024 * 1024
+        val comment = object : InputStream() {
+            private var remaining = commentBytes
+            override fun read(): Int {
+                if (remaining == 0) return -1
+                remaining--
+                return 'x'.code
+            }
+
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (remaining == 0) return -1
+                val count = minOf(length, remaining)
+                buffer.fill('x'.code.toByte(), offset, offset + count)
+                remaining -= count
+                return count
+            }
+        }
+        val combined = SequenceInputStream(
+            Collections.enumeration(
+                listOf(
+                    "<!--".toByteArray(Charsets.US_ASCII).inputStream(),
+                    comment,
+                    "-->".toByteArray(Charsets.US_ASCII).inputStream(),
+                    largeTrack(120_000),
+                ),
+            ),
+        )
+        val result = GpxReader.read(combined)
+        val track = result.layer.tracks.single()
+        assertThat(result.errors).isEmpty()
+        assertThat(track.segments.single().points).hasSize(120_000)
+        assertThat(result.layer.totalPointCount).isEqualTo(120_000)
     }
 
     /** Streams a GPX with [points] track points without ever building the file in memory. */

@@ -1,0 +1,1 @@
+Prospekce s přáteli. {detector_models#model detektoru|modely detektorů|modelů detektorů}, mapa, spektrum. Není dozimetr.

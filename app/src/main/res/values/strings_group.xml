@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_channel_group">Group activity</string>
+    <string name="ft_channel_group_desc">A friend started an outing or left the group. Quiet, no sound.</string>
+    <string name="ft_group_notif_line">Group %1$s: %2$d of %3$d nearby</string>
+    <string name="ft_group_notif_outing_title">%1$s started an outing</string>
+    <string name="ft_group_notif_outing_text">%1$s in %2$s. Open FieldTick to join.</string>
+    <string name="ft_group_notif_join">Open group</string>
+    <string name="ft_group_notif_left">%1$s is no longer in the group</string>
+    <string name="ft_group_notif_alarm">High alarm reported</string>
+    <string name="ft_group_notif_alarm_near">High alarm near you (%1$s)</string>
+    <!-- A member's alarms beyond the per-minute budget update one silent notification: the latest text and how many more came. -->
+    <plurals name="ft_group_notif_alarm_more">
+        <item quantity="one">%1$s. %2$d more high alarm shortly after</item>
+        <item quantity="other">%1$s. %2$d more high alarms shortly after</item>
+    </plurals>
+    <string name="ft_group_notif_dist_m">%1$d m</string>
+    <string name="ft_group_notif_dist_km">%1$.1f km</string>
+    <string name="ft_grp_pos_notif_title">Sharing your position with the group</string>
+    <string name="ft_grp_pos_notif_text">Your group sees where you are. GPS stays on until you stop.</string>
+    <string name="ft_grp_pos_notif_stop">Stop sharing</string>
+</resources>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature android:name="android.hardware.type.watch" />
+
+    <!-- Resource-only Watch Face Format package: no code (hasCode=false), the watch face is
+         res/raw/watchface.xml of the flavour. Data arrives through complication slots. -->
+    <application
+        android:allowBackup="false"
+        android:hasCode="false"
+        android:label="@string/watch_face_name"
+        tools:ignore="MissingApplicationIcon"
+        xmlns:tools="http://schemas.android.com/tools">
+
+        <!-- Watch Face Format version 1 (Wear OS 4). Lowest version that has everything the faces
+             use, so they run on every WFF-capable watch. minSdk matches (API 33). -->
+        <property
+            android:name="com.google.wear.watchface.format.version"
+            android:value="1" />
+    </application>
+</manifest>

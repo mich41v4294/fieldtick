@@ -10,8 +10,10 @@ import app.fieldtick.data.db.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SessionEvent
 import app.fieldtick.data.db.SessionSummary
+import app.fieldtick.data.db.withVisibility
 import app.fieldtick.data.db.SpectrumSnapshot
 import app.fieldtick.data.db.SpectrumSummary
+import app.fieldtick.data.db.VoiceNote
 import app.fieldtick.data.storage.FileStore
 import app.fieldtick.engine.DeviceInfo
 import app.fieldtick.engine.LinkInfo
@@ -104,6 +106,20 @@ class FakeRecordsStore(private val files: FileStore) : RecordsStore {
 
     override suspend fun renameFind(id: Long, name: String, note: String) { modify(id) { it.copy(name = name, note = note) } }
     override suspend fun setFindPrivate(id: Long, isPrivate: Boolean) { modify(id) { it.copy(isPrivate = isPrivate) } }
+    override suspend fun setFindVisibility(ids: Collection<Long>, visibility: app.fieldtick.data.db.FindVisibility) {
+        ids.forEach { id -> modify(id) { it.withVisibility(visibility) } }
+        explicitShares += listOf(ids.toList())
+    }
+
+    /** Finds a running group outing would count as "from before the outing" (bulk-share confirmation). */
+    var olderThanOuting: Set<Long> = emptySet()
+    /** Per visibility change, the ids that went to group mode as an explicit choice. */
+    val explicitShares = mutableListOf<List<Long>>()
+    override suspend fun findsFromBeforeOuting(ids: Collection<Long>): List<Long> = ids.filter { it in olderThanOuting }
+    override suspend fun setFindVisibility(ids: Collection<Long>, visibility: app.fieldtick.data.db.FindVisibility, shareIds: Collection<Long>) {
+        ids.forEach { id -> modify(id) { it.withVisibility(visibility) } }
+        explicitShares += listOf(shareIds.toList())
+    }
     override suspend fun markFindShared(id: Long) { modify(id) { it.copy(sharedAt = T0 + 1) } }
 
     override suspend fun addPhoto(findId: Long, photo: File): Boolean {
@@ -117,9 +133,31 @@ class FakeRecordsStore(private val files: FileStore) : RecordsStore {
         return ok
     }
 
+    val voiceNotes = MutableStateFlow<Map<Long, VoiceNote>>(emptyMap())
+    override fun observeVoiceNotes(findId: Long): Flow<List<VoiceNote>> =
+        voiceNotes.map { m -> m.values.filter { it.findId == findId }.sortedBy { it.createdAtWallMs } }
+    override suspend fun voiceNotes(findId: Long): List<VoiceNote> = voiceNotes.value.values.filter { it.findId == findId }
+    override suspend fun addVoiceNote(findId: Long, audio: File, durationMs: Long): VoiceNote? {
+        if (findId !in finds.value) return null
+        val note = VoiceNote(id = nextId++, findId = findId, fileName = audio.name, durationMs = durationMs, createdAtWallMs = T0)
+        voiceNotes.update { it + (note.id to note) }
+        return note
+    }
+    override suspend fun renameVoiceNote(id: Long, label: String): Boolean {
+        val n = voiceNotes.value[id] ?: return false
+        voiceNotes.update { it + (id to n.copy(label = label)) }
+        return true
+    }
+    override suspend fun deleteVoiceNote(id: Long): Boolean {
+        if (id !in voiceNotes.value) return false
+        voiceNotes.update { it - id }
+        return true
+    }
+
     override suspend fun deleteFind(id: Long): Boolean {
         val f = finds.value[id] ?: return false
         finds.update { it - id }
+        voiceNotes.update { m -> m.filterValues { it.findId != id } }
         rocks.update { m -> m.filterValues { it.findId != id } }
         files.deletePhotos(f.photoPaths)
         return true

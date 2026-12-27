@@ -158,10 +158,25 @@ class IntegrationsViewModel(
             transient.update {
                 it.copy(
                     testingMqtt = false,
-                    mqttTest = TestResultUi(res.ok, res.detail),
+                    mqttTest = TestResultUi(res.ok, localizedValidationDetail(res.errorKind, res.detail)),
                 )
             }
         }
+    }
+
+    /** The core MQTT module reports validation problems in English; show them in the app language. */
+    private fun localizedValidationDetail(errorKind: String?, detail: String): String {
+        if (errorKind != "validation") return detail
+        val res = when (detail) {
+            "Broker host is empty" -> R.string.ft_mqtt_err_host_empty
+            "Port must be between 1 and 65535" -> R.string.ft_mqtt_err_port
+            "Base topic is empty" -> R.string.ft_mqtt_err_topic_empty
+            "Base topic cannot contain wildcards" -> R.string.ft_mqtt_err_topic_wildcard
+            "Custom CA PEM is empty" -> R.string.ft_mqtt_err_ca_empty
+            "Pinned SHA-256 fingerprint is empty" -> R.string.ft_mqtt_err_pin_empty
+            else -> return detail
+        }
+        return messageText(res)
     }
 
     fun forgetMqtt() {
@@ -202,7 +217,8 @@ internal fun IntegrationStatusSnapshot.toDiagnosticsUi(): IntegrationsDiagnostic
         MqttConnectionState.BACKING_OFF -> MqttStatusUi.BACKING_OFF
         MqttConnectionState.ERROR -> MqttStatusUi.ERROR
     },
-    mqttBrokerUri = mqtt.brokerUri,
+    // No host configured yet: the URI would read "mqtts://:8883".
+    mqttBrokerUri = mqtt.brokerUri.takeUnless { it.contains("://:") }.orEmpty(),
     mqttPublishedCount = mqtt.publishedCount,
     mqttQueuedCount = mqtt.queuedCount,
     mqttDroppedCount = mqtt.droppedCount,

@@ -39,6 +39,7 @@ import app.fieldtick.detector.Parity
 import app.fieldtick.detector.SimulatedDetectorDriver
 import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.UnsupportedCapabilityException
+import app.fieldtick.detector.hasUsbLink
 import app.fieldtick.detector.linegeiger.LineGeigerConfig
 import app.fieldtick.detector.linegeiger.LineGeigerDriver
 import app.fieldtick.detector.UnsupportedFirmwareException
@@ -148,7 +149,7 @@ sealed interface Target {
         override val driverId: String get() = SIMULATOR_DRIVER
     }
 
-    /** Another driver's built-in simulator (developer mode), e.g. the ScintiCore placeholder. */
+    /** Another driver's built-in simulator (developer mode), e.g. the ScintiCore WIM simulator. */
     data class DriverSimulator(override val driverId: String) : Target
 
     companion object {
@@ -163,6 +164,14 @@ sealed interface Target {
 
 /** True for any simulated target. */
 val Target.isSimulated: Boolean get() = this is Target.Simulator || this is Target.DriverSimulator
+
+/**
+ * Whether this target may auto-resume on cold start or service restart given [developerMode].
+ * Driver simulators are only offered by the UI while developer mode is on, so a remembered one
+ * must not resurrect after developer mode was turned off. Other targets are never gated this way
+ * (the built-in [Target.Simulator] has its own pref and a memory-clearing toggle path).
+ */
+fun Target.autoResumeAllowed(developerMode: Boolean): Boolean = this !is Target.DriverSimulator || developerMode
 
 /** Link + device telemetry of the current connection target. Readings flow through [DeviceUpdate]s. */
 data class SessionState(
@@ -431,10 +440,10 @@ class DeviceSession(
     }
 
     /** Write raw frames to [captureDir] (Diagnostics → raw capture; on by default for Phase 0). */
-    @Volatile var rawCapture: Boolean = true
+    @Volatile var rawCapture: Boolean = false
 
-    /** Developer opt-in for read-only protocol features with limited public documentation. */
-    @Volatile var experimentalFeatures: Boolean = false
+    /** Settings › Diagnostics › Experimental detectors (default on, matching UiPrefs); FieldTickApp keeps it in sync. */
+    @Volatile var experimentalFeatures: Boolean = true
 
     /** Folder of the raw captures (Diagnostics lists and shares them). */
     val capturesDir: File? get() = captureDir
@@ -467,7 +476,12 @@ class DeviceSession(
         lastSampleElapsed = null
         wake.tryReceive()
         shutdownGen = -1
-        _state.value = SessionState(target = target, link = LinkState.CONNECTING, armedElapsed = clock.elapsedMs())
+        // Phone-wide radio/network availability outlives a restart of the session.
+        val previous0 = _state.value
+        _state.value = SessionState(
+            target = target, link = LinkState.CONNECTING, armedElapsed = clock.elapsedMs(),
+            bluetoothOn = previous0.bluetoothOn, networkAvailable = previous0.networkAvailable,
+        )
         job = scope.launch {
             // The detector accepts one connection: make sure the previous GATT is fully closed first.
             // NonCancellable: if this run is itself replaced meanwhile, its successor still waits for the old GATT.
@@ -695,10 +709,25 @@ class DeviceSession(
         val managed: ManagedLink? = null,
     )
 
+    /** The simulator driver behind the current simulated link (null for real detectors). */
+    @Volatile private var simulatorDriver: SimulatedDetectorDriver? = null
+
+    /**
+     * Holds a simulated detector's field at background level (quiet) or releases it. Simulator-only: a no-op
+     * for every real driver (returns false), so a Rock wizard background capture is not contaminated by demo hotspots.
+     */
+    fun setSimulatorQuiet(quiet: Boolean): Boolean =
+        _state.value.target?.isSimulated == true && simulatorDriver?.setSimulatorQuiet(quiet) == true
+
+    /** Developer tool: the simulated detector stops (or resumes) sending readings while the link stays up. */
+    fun setSimulatorSilent(silent: Boolean): Boolean =
+        _state.value.target?.isSimulated == true && simulatorDriver?.setSimulatorSilent(silent) == true
+
     private suspend fun transportFor(target: Target, driver: app.fieldtick.detector.DetectorDriver, useAuto: Boolean, attempt: Int, gen: Int): TransportHandle =
         when (target) {
             is Target.Simulator, is Target.DriverSimulator -> {
                 val sim = driver as? SimulatedDetectorDriver ?: throw DetectorStateException("${driver.id} has no simulator")
+                simulatorDriver = sim
                 TransportHandle(simulatorTransport?.invoke(sim) ?: sim.newSimulatorTransport(scope))
             }
             is Target.Audio -> {
@@ -756,6 +785,10 @@ class DeviceSession(
                 TransportHandle(spp, spp = spp)
             }
             is Target.Usb -> {
+                // Fail fast for a misrouted target: a driver without any USB link (e.g. a BLE-only
+                // driver id on a persisted Target.Usb) must never claim a USB transport, even with
+                // an injected transport factory (tests).
+                if (!driver.hasUsbLink) throw DetectorStateException("${driver.id} has no USB link profile")
                 usbTransportFactory?.let { return@transportFor TransportHandle(it(target, driver)) }
                 val usbManager = context.getSystemService(UsbManager::class.java)
                     ?: throw UsbDetachedException("USB host not available on this device")
@@ -941,6 +974,7 @@ class DeviceSession(
             var poweredOff = false
             var terminalEvent: TransportEvent? = null
             var activeLink: LinkProfile? = null
+            var usbPermissionDenied = false
             val useAuto = target is Target.Ble && directFailures >= DIRECT_FAILURES_BEFORE_AUTOCONNECT
             activePolicy = reconnectPolicyFor(target, null)
             try {
@@ -1092,6 +1126,9 @@ class DeviceSession(
                             else -> null
                         }
                     }
+                    if (target is Target.Usb && (e is UsbPermissionDeniedException || terminalEvent is TransportEvent.PermissionLost)) {
+                        usbPermissionDenied = true
+                    }
                     updateIf(gen) { it.copy(lastError = msg, link = LinkState.RECONNECTING, problem = problem) }
                     if (handshakeDone) emit(gen, DeviceUpdate.LinkLost(e.message))
                 }
@@ -1117,7 +1154,14 @@ class DeviceSession(
                         terminalEvent is TransportEvent.PermissionLost) ->
                     // Audio adapters have their own attach/kick path; never wait on USB serial state.
                     waitOrKick(AUDIO_WAIT_RECHECK_MS)
-                activePolicy is LinkReconnectPolicy.UsbAttachWait ||
+                usbPermissionDenied ->
+                    // USB permission was denied for this device: re-requesting on a timer would pop the
+                    // system dialog again and again. Suspend until a kick — a fresh attach (replug) or
+                    // the user's "Reconnect" tap — and retry the connection exactly once.
+                    wake.receive()
+                // A USB detector that is still attached (handshake timeout, forced reconnect) retries on the normal
+                // backoff below instead of sleeping for a minute.
+                (activePolicy is LinkReconnectPolicy.UsbAttachWait && !_state.value.usbAttached) ||
                     (target !is Target.Audio &&
                         (terminalEvent is TransportEvent.Detached ||
                             terminalEvent is TransportEvent.BlockedWhileLocked ||

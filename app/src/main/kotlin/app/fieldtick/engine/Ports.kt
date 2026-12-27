@@ -60,6 +60,8 @@ interface AudioPort {
     fun setWatchCoverage(coverage: WatchCoverage) {}
     /** Speaks a step prompt of the standard rock measurement. */
     fun onRockPrompt(prompt: RockPrompt) {}
+    /** Speaks sweep-helper / navigate-to guidance (see `GuidancePhrases`); dropped when speech is not available. */
+    fun speakGuidance(speech: app.fieldtick.audio.speech.GuidanceSpeech) {}
 }
 
 /** Observable audio facts (see [AudioInfo]). */
@@ -160,6 +162,11 @@ interface SurveyStore {
         deviceKey: String = "",
         firmwareBuild: String? = null,
     ): RecorderPort
+    /**
+     * True while this phone takes part in a group outing: new finds then start at the Group level instead of the
+     * "new finds are private" default (a group outing shares finds automatically, except private ones).
+     */
+    suspend fun inGroupOuting(): Boolean = false
     suspend fun createFind(find: Find): Long
     suspend fun getFind(id: Long): Find? = null
     suspend fun deleteFind(id: Long): Boolean = false

@@ -1,0 +1,2963 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 19,
+    "identityHash": "2ee6e1b4b2cd6b454f38d3cd6a597548",
+    "entities": [
+      {
+        "tableName": "sessions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `uuid` TEXT NOT NULL, `startWallMs` INTEGER NOT NULL, `endWallMs` INTEGER, `deviceSerial` TEXT NOT NULL, `deviceModel` TEXT NOT NULL, `firmware` TEXT NOT NULL, `name` TEXT NOT NULL, `note` TEXT NOT NULL, `backgroundCps` REAL, `backgroundMicroSvH` REAL, `backgroundCapturedAt` INTEGER, `maxDoseRate` REAL NOT NULL, `maxCps` REAL NOT NULL, `sessionDoseMicroSv` REAL NOT NULL, `distanceM` REAL NOT NULL, `sampleCount` INTEGER NOT NULL, `isPrivate` INTEGER NOT NULL, `deviceDriver` TEXT NOT NULL DEFAULT 'radiacode', `deviceKey` TEXT NOT NULL DEFAULT '', `firmwareBuild` TEXT, `originTripUuid` TEXT, `originLabel` TEXT, `groupOutingId` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startWallMs",
+            "columnName": "startWallMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endWallMs",
+            "columnName": "endWallMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "deviceSerial",
+            "columnName": "deviceSerial",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deviceModel",
+            "columnName": "deviceModel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firmware",
+            "columnName": "firmware",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "backgroundCps",
+            "columnName": "backgroundCps",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "backgroundMicroSvH",
+            "columnName": "backgroundMicroSvH",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "backgroundCapturedAt",
+            "columnName": "backgroundCapturedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "maxDoseRate",
+            "columnName": "maxDoseRate",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "maxCps",
+            "columnName": "maxCps",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionDoseMicroSv",
+            "columnName": "sessionDoseMicroSv",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "distanceM",
+            "columnName": "distanceM",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sampleCount",
+            "columnName": "sampleCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isPrivate",
+            "columnName": "isPrivate",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deviceDriver",
+            "columnName": "deviceDriver",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'radiacode'"
+          },
+          {
+            "fieldPath": "deviceKey",
+            "columnName": "deviceKey",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "firmwareBuild",
+            "columnName": "firmwareBuild",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "originTripUuid",
+            "columnName": "originTripUuid",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "originLabel",
+            "columnName": "originLabel",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "groupOutingId",
+            "columnName": "groupOutingId",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_sessions_startWallMs",
+            "unique": false,
+            "columnNames": [
+              "startWallMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sessions_startWallMs` ON `${TABLE_NAME}` (`startWallMs`)"
+          },
+          {
+            "name": "index_sessions_uuid",
+            "unique": true,
+            "columnNames": [
+              "uuid"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_sessions_uuid` ON `${TABLE_NAME}` (`uuid`)"
+          },
+          {
+            "name": "index_sessions_groupOutingId",
+            "unique": false,
+            "columnNames": [
+              "groupOutingId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sessions_groupOutingId` ON `${TABLE_NAME}` (`groupOutingId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "samples",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`rowId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sessionId` INTEGER NOT NULL, `wallMs` INTEGER NOT NULL, `elapsedMs` INTEGER NOT NULL, `cps` REAL NOT NULL, `cpsErrPct` REAL NOT NULL, `doseRateMicroSvH` REAL NOT NULL, `doseRateErrPct` REAL NOT NULL DEFAULT 0, `lat` REAL, `lon` REAL, `accuracyM` REAL, `altitudeM` REAL, `pressureHpa` REAL, FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "rowId",
+            "columnName": "rowId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wallMs",
+            "columnName": "wallMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "elapsedMs",
+            "columnName": "elapsedMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cps",
+            "columnName": "cps",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cpsErrPct",
+            "columnName": "cpsErrPct",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "doseRateMicroSvH",
+            "columnName": "doseRateMicroSvH",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "doseRateErrPct",
+            "columnName": "doseRateErrPct",
+            "affinity": "REAL",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "lat",
+            "columnName": "lat",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "lon",
+            "columnName": "lon",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "accuracyM",
+            "columnName": "accuracyM",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "altitudeM",
+            "columnName": "altitudeM",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "pressureHpa",
+            "columnName": "pressureHpa",
+            "affinity": "REAL"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "rowId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_samples_sessionId_wallMs",
+            "unique": false,
+            "columnNames": [
+              "sessionId",
+              "wallMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_samples_sessionId_wallMs` ON `${TABLE_NAME}` (`sessionId`, `wallMs`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "sessions",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sessionId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "events",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sessionId` INTEGER NOT NULL, `wallMs` INTEGER NOT NULL, `kind` TEXT NOT NULL, `level` TEXT NOT NULL, `payload` TEXT NOT NULL, FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wallMs",
+            "columnName": "wallMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "level",
+            "columnName": "level",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "payload",
+            "columnName": "payload",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_events_sessionId_wallMs",
+            "unique": false,
+            "columnNames": [
+              "sessionId",
+              "wallMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_events_sessionId_wallMs` ON `${TABLE_NAME}` (`sessionId`, `wallMs`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "sessions",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sessionId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "finds",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `uuid` TEXT NOT NULL, `sessionId` INTEGER, `wallMs` INTEGER NOT NULL, `lat` REAL, `lon` REAL, `accuracyM` REAL, `name` TEXT NOT NULL, `note` TEXT NOT NULL, `photoPaths` TEXT NOT NULL, `peakDoseRate` REAL NOT NULL, `peakCps` REAL NOT NULL, `ratio` REAL, `rockMeasurementId` INTEGER, `spectrumId` INTEGER, `isPrivate` INTEGER NOT NULL, `shareWithGroup` INTEGER NOT NULL DEFAULT 0, `sharedAt` INTEGER, `originTripUuid` TEXT, `originLabel` TEXT, FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "wallMs",
+            "columnName": "wallMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lat",
+            "columnName": "lat",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "lon",
+            "columnName": "lon",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "accuracyM",
+            "columnName": "accuracyM",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "photoPaths",
+            "columnName": "photoPaths",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "peakDoseRate",
+            "columnName": "peakDoseRate",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "peakCps",
+            "columnName": "peakCps",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ratio",
+            "columnName": "ratio",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "rockMeasurementId",
+            "columnName": "rockMeasurementId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "spectrumId",
+            "columnName": "spectrumId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isPrivate",
+            "columnName": "isPrivate",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "shareWithGroup",
+            "columnName": "shareWithGroup",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "sharedAt",
+            "columnName": "sharedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "originTripUuid",
+            "columnName": "originTripUuid",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "originLabel",
+            "columnName": "originLabel",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_finds_sessionId",
+            "unique": false,
+            "columnNames": [
+              "sessionId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_finds_sessionId` ON `${TABLE_NAME}` (`sessionId`)"
+          },
+          {
+            "name": "index_finds_wallMs",
+            "unique": false,
+            "columnNames": [
+              "wallMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_finds_wallMs` ON `${TABLE_NAME}` (`wallMs`)"
+          },
+          {
+            "name": "index_finds_peakDoseRate",
+            "unique": false,
+            "columnNames": [
+              "peakDoseRate"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_finds_peakDoseRate` ON `${TABLE_NAME}` (`peakDoseRate`)"
+          },
+          {
+            "name": "index_finds_ratio",
+            "unique": false,
+            "columnNames": [
+              "ratio"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_finds_ratio` ON `${TABLE_NAME}` (`ratio`)"
+          },
+          {
+            "name": "index_finds_rockMeasurementId",
+            "unique": false,
+            "columnNames": [
+              "rockMeasurementId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_finds_rockMeasurementId` ON `${TABLE_NAME}` (`rockMeasurementId`)"
+          },
+          {
+            "name": "index_finds_spectrumId",
+            "unique": false,
+            "columnNames": [
+              "spectrumId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_finds_spectrumId` ON `${TABLE_NAME}` (`spectrumId`)"
+          },
+          {
+            "name": "index_finds_uuid",
+            "unique": true,
+            "columnNames": [
+              "uuid"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_finds_uuid` ON `${TABLE_NAME}` (`uuid`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "sessions",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sessionId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "rock_measurements",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `uuid` TEXT NOT NULL, `findId` INTEGER, `sessionId` INTEGER, `wallMs` INTEGER NOT NULL, `durationS` REAL NOT NULL, `netCps` REAL NOT NULL, `netCpsSigma` REAL NOT NULL, `grossCps` REAL NOT NULL, `backgroundCps` REAL NOT NULL, `ratio` REAL NOT NULL, `contactMicroSvH` REAL NOT NULL, `peakCps` REAL NOT NULL, `deviceSerial` TEXT NOT NULL, `deviceModel` TEXT NOT NULL, `cpsPerMicroSvH` REAL NOT NULL, `settled` INTEGER NOT NULL, `score` REAL NOT NULL, `backgroundKnown` INTEGER NOT NULL DEFAULT 0, `protocolVersion` INTEGER, `compliant` INTEGER NOT NULL DEFAULT 0, `protocolFlags` INTEGER NOT NULL DEFAULT 0, `geometry` TEXT, `caseOn` INTEGER, `bagged` INTEGER, `targetDurationS` REAL, `accumulatedS` REAL, `backgroundSource` TEXT, `backgroundAgeS` REAL, `searchPeakCps` REAL, `stabilityMaxDeviation` REAL, `spectrumId` INTEGER, `repeatOfRockId` INTEGER, `isotopeHint` TEXT, `hintConfidence` TEXT, `kWindowCps` REAL, `uWindowCps` REAL, `thWindowCps` REAL, `kShare` REAL, `uShare` REAL, `thShare` REAL, `deviceDriver` TEXT NOT NULL DEFAULT 'radiacode', `deviceKey` TEXT NOT NULL DEFAULT '', FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "findId",
+            "columnName": "findId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "wallMs",
+            "columnName": "wallMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationS",
+            "columnName": "durationS",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "netCps",
+            "columnName": "netCps",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "netCpsSigma",
+            "columnName": "netCpsSigma",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "grossCps",
+            "columnName": "grossCps",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "backgroundCps",
+            "columnName": "backgroundCps",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ratio",
+            "columnName": "ratio",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contactMicroSvH",
+            "columnName": "contactMicroSvH",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "peakCps",
+            "columnName": "peakCps",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deviceSerial",
+            "columnName": "deviceSerial",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deviceModel",
+            "columnName": "deviceModel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cpsPerMicroSvH",
+            "columnName": "cpsPerMicroSvH",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "settled",
+            "columnName": "settled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "score",
+            "columnName": "score",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "backgroundKnown",
+            "columnName": "backgroundKnown",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "protocolVersion",
+            "columnName": "protocolVersion",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "compliant",
+            "columnName": "compliant",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "protocolFlags",
+            "columnName": "protocolFlags",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "geometry",
+            "columnName": "geometry",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "caseOn",
+            "columnName": "caseOn",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "bagged",
+            "columnName": "bagged",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "targetDurationS",
+            "columnName": "targetDurationS",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "accumulatedS",
+            "columnName": "accumulatedS",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "backgroundSource",
+            "columnName": "backgroundSource",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "backgroundAgeS",
+            "columnName": "backgroundAgeS",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "searchPeakCps",
+            "columnName": "searchPeakCps",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "stabilityMaxDeviation",
+            "columnName": "stabilityMaxDeviation",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "spectrumId",
+            "columnName": "spectrumId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "repeatOfRockId",
+            "columnName": "repeatOfRockId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isotopeHint",
+            "columnName": "isotopeHint",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "hintConfidence",
+            "columnName": "hintConfidence",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "kWindowCps",
+            "columnName": "kWindowCps",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "uWindowCps",
+            "columnName": "uWindowCps",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "thWindowCps",
+            "columnName": "thWindowCps",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "kShare",
+            "columnName": "kShare",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "uShare",
+            "columnName": "uShare",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "thShare",
+            "columnName": "thShare",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "deviceDriver",
+            "columnName": "deviceDriver",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'radiacode'"
+          },
+          {
+            "fieldPath": "deviceKey",
+            "columnName": "deviceKey",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_rock_measurements_findId",
+            "unique": false,
+            "columnNames": [
+              "findId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_rock_measurements_findId` ON `${TABLE_NAME}` (`findId`)"
+          },
+          {
+            "name": "index_rock_measurements_sessionId",
+            "unique": false,
+            "columnNames": [
+              "sessionId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_rock_measurements_sessionId` ON `${TABLE_NAME}` (`sessionId`)"
+          },
+          {
+            "name": "index_rock_measurements_score",
+            "unique": false,
+            "columnNames": [
+              "score"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_rock_measurements_score` ON `${TABLE_NAME}` (`score`)"
+          },
+          {
+            "name": "index_rock_measurements_wallMs",
+            "unique": false,
+            "columnNames": [
+              "wallMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_rock_measurements_wallMs` ON `${TABLE_NAME}` (`wallMs`)"
+          },
+          {
+            "name": "index_rock_measurements_uuid",
+            "unique": true,
+            "columnNames": [
+              "uuid"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_rock_measurements_uuid` ON `${TABLE_NAME}` (`uuid`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "sessions",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sessionId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "spectra",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `uuid` TEXT NOT NULL, `sessionId` INTEGER, `findId` INTEGER, `startWallMs` INTEGER NOT NULL, `endWallMs` INTEGER NOT NULL, `realTimeS` REAL NOT NULL, `liveTimeS` REAL, `a0` REAL NOT NULL, `a1` REAL NOT NULL, `a2` REAL NOT NULL, `counts` BLOB NOT NULL, `channels` INTEGER NOT NULL, `totalCounts` INTEGER NOT NULL, `deviceSerial` TEXT NOT NULL, `deviceModel` TEXT NOT NULL, `name` TEXT NOT NULL, `note` TEXT NOT NULL, `isBackground` INTEGER NOT NULL, `deviceDriver` TEXT NOT NULL DEFAULT 'radiacode', `deviceKey` TEXT NOT NULL DEFAULT '', `a3` REAL NOT NULL DEFAULT 0, `calSource` TEXT, `calId` TEXT, `calVersion` INTEGER, `calCreatedWallMs` INTEGER, `calDeviceCoefficients` TEXT, `calStale` INTEGER NOT NULL DEFAULT 0, FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "findId",
+            "columnName": "findId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "startWallMs",
+            "columnName": "startWallMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endWallMs",
+            "columnName": "endWallMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "realTimeS",
+            "columnName": "realTimeS",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "liveTimeS",
+            "columnName": "liveTimeS",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "a0",
+            "columnName": "a0",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "a1",
+            "columnName": "a1",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "a2",
+            "columnName": "a2",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "counts",
+            "columnName": "counts",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "channels",
+            "columnName": "channels",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalCounts",
+            "columnName": "totalCounts",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deviceSerial",
+            "columnName": "deviceSerial",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deviceModel",
+            "columnName": "deviceModel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isBackground",
+            "columnName": "isBackground",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deviceDriver",
+            "columnName": "deviceDriver",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'radiacode'"
+          },
+          {
+            "fieldPath": "deviceKey",
+            "columnName": "deviceKey",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "a3",
+            "columnName": "a3",
+            "affinity": "REAL",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "calSource",
+            "columnName": "calSource",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "calId",
+            "columnName": "calId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "calVersion",
+            "columnName": "calVersion",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "calCreatedWallMs",
+            "columnName": "calCreatedWallMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "calDeviceCoefficients",
+            "columnName": "calDeviceCoefficients",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "calStale",
+            "columnName": "calStale",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_spectra_sessionId",
+            "unique": false,
+            "columnNames": [
+              "sessionId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_spectra_sessionId` ON `${TABLE_NAME}` (`sessionId`)"
+          },
+          {
+            "name": "index_spectra_findId",
+            "unique": false,
+            "columnNames": [
+              "findId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_spectra_findId` ON `${TABLE_NAME}` (`findId`)"
+          },
+          {
+            "name": "index_spectra_startWallMs",
+            "unique": false,
+            "columnNames": [
+              "startWallMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_spectra_startWallMs` ON `${TABLE_NAME}` (`startWallMs`)"
+          },
+          {
+            "name": "index_spectra_deviceSerial_isBackground",
+            "unique": false,
+            "columnNames": [
+              "deviceSerial",
+              "isBackground"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_spectra_deviceSerial_isBackground` ON `${TABLE_NAME}` (`deviceSerial`, `isBackground`)"
+          },
+          {
+            "name": "index_spectra_deviceKey_isBackground",
+            "unique": false,
+            "columnNames": [
+              "deviceKey",
+              "isBackground"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_spectra_deviceKey_isBackground` ON `${TABLE_NAME}` (`deviceKey`, `isBackground`)"
+          },
+          {
+            "name": "index_spectra_uuid",
+            "unique": true,
+            "columnNames": [
+              "uuid"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_spectra_uuid` ON `${TABLE_NAME}` (`uuid`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "sessions",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sessionId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "custom_map_layers",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `contentHash` TEXT NOT NULL, `name` TEXT NOT NULL, `sourceLabel` TEXT NOT NULL, `fileName` TEXT NOT NULL, `sizeBytes` INTEGER NOT NULL, `createdAtWallMs` INTEGER NOT NULL, `visible` INTEGER NOT NULL, `legacyXml` BLOB)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contentHash",
+            "columnName": "contentHash",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceLabel",
+            "columnName": "sourceLabel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fileName",
+            "columnName": "fileName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sizeBytes",
+            "columnName": "sizeBytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtWallMs",
+            "columnName": "createdAtWallMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "visible",
+            "columnName": "visible",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "legacyXml",
+            "columnName": "legacyXml",
+            "affinity": "BLOB"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_custom_map_layers_contentHash",
+            "unique": false,
+            "columnNames": [
+              "contentHash"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_custom_map_layers_contentHash` ON `${TABLE_NAME}` (`contentHash`)"
+          },
+          {
+            "name": "index_custom_map_layers_createdAtWallMs",
+            "unique": false,
+            "columnNames": [
+              "createdAtWallMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_custom_map_layers_createdAtWallMs` ON `${TABLE_NAME}` (`createdAtWallMs`)"
+          }
+        ]
+      },
+      {
+        "tableName": "heat_cells",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sessionId` INTEGER NOT NULL, `z` INTEGER NOT NULL, `x` INTEGER NOT NULL, `y` INTEGER NOT NULL, `n` INTEGER NOT NULL, `sumDose` REAL NOT NULL, `maxDose` REAL NOT NULL, PRIMARY KEY(`sessionId`, `z`, `x`, `y`), FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "z",
+            "columnName": "z",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "x",
+            "columnName": "x",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "y",
+            "columnName": "y",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "n",
+            "columnName": "n",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sumDose",
+            "columnName": "sumDose",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "maxDose",
+            "columnName": "maxDose",
+            "affinity": "REAL",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "sessionId",
+            "z",
+            "x",
+            "y"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_heat_cells_z_x_y",
+            "unique": false,
+            "columnNames": [
+              "z",
+              "x",
+              "y"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_heat_cells_z_x_y` ON `${TABLE_NAME}` (`z`, `x`, `y`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "sessions",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sessionId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "heat_state",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `lastRowId` INTEGER NOT NULL, `algo` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastRowId",
+            "columnName": "lastRowId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "algo",
+            "columnName": "algo",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "voice_notes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `uuid` TEXT NOT NULL, `findId` INTEGER NOT NULL, `fileName` TEXT NOT NULL, `durationMs` INTEGER NOT NULL, `createdAtWallMs` INTEGER NOT NULL, `label` TEXT NOT NULL, FOREIGN KEY(`findId`) REFERENCES `finds`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "findId",
+            "columnName": "findId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fileName",
+            "columnName": "fileName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationMs",
+            "columnName": "durationMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtWallMs",
+            "columnName": "createdAtWallMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "label",
+            "columnName": "label",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_voice_notes_findId",
+            "unique": false,
+            "columnNames": [
+              "findId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_voice_notes_findId` ON `${TABLE_NAME}` (`findId`)"
+          },
+          {
+            "name": "index_voice_notes_uuid",
+            "unique": true,
+            "columnNames": [
+              "uuid"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_voice_notes_uuid` ON `${TABLE_NAME}` (`uuid`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "finds",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "findId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "check_sources",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `uuid` TEXT NOT NULL, `name` TEXT NOT NULL, `note` TEXT NOT NULL, `halfLifeDays` REAL, `createdAtWallMs` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "halfLifeDays",
+            "columnName": "halfLifeDays",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "createdAtWallMs",
+            "columnName": "createdAtWallMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_check_sources_uuid",
+            "unique": true,
+            "columnNames": [
+              "uuid"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_check_sources_uuid` ON `${TABLE_NAME}` (`uuid`)"
+          }
+        ]
+      },
+      {
+        "tableName": "check_runs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `uuid` TEXT NOT NULL, `sourceId` INTEGER NOT NULL, `deviceDriver` TEXT NOT NULL, `deviceKey` TEXT NOT NULL, `deviceModel` TEXT NOT NULL, `simulated` INTEGER NOT NULL, `wallMs` INTEGER NOT NULL, `sourceCps` REAL NOT NULL, `sourceCpsSigma` REAL NOT NULL, `sourceDurationMs` INTEGER NOT NULL, `backgroundCps` REAL NOT NULL, `backgroundCpsSigma` REAL NOT NULL, `backgroundDurationMs` INTEGER NOT NULL, `backgroundWallMs` INTEGER NOT NULL, `backgroundReused` INTEGER NOT NULL, `netCps` REAL NOT NULL, `netCpsSigma` REAL NOT NULL, `netDoseMicroSvH` REAL, `netDoseSigma` REAL, `stopReason` TEXT NOT NULL, `targetRelativeUncertainty` REAL NOT NULL, `temperatureC` REAL, `batteryPct` INTEGER, FOREIGN KEY(`sourceId`) REFERENCES `check_sources`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uuid",
+            "columnName": "uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceId",
+            "columnName": "sourceId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deviceDriver",
+            "columnName": "deviceDriver",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deviceKey",
+            "columnName": "deviceKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deviceModel",
+            "columnName": "deviceModel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "simulated",
+            "columnName": "simulated",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wallMs",
+            "columnName": "wallMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceCps",
+            "columnName": "sourceCps",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceCpsSigma",
+            "columnName": "sourceCpsSigma",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceDurationMs",
+            "columnName": "sourceDurationMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "backgroundCps",
+            "columnName": "backgroundCps",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "backgroundCpsSigma",
+            "columnName": "backgroundCpsSigma",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "backgroundDurationMs",
+            "columnName": "backgroundDurationMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "backgroundWallMs",
+            "columnName": "backgroundWallMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "backgroundReused",
+            "columnName": "backgroundReused",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "netCps",
+            "columnName": "netCps",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "netCpsSigma",
+            "columnName": "netCpsSigma",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "netDoseMicroSvH",
+            "columnName": "netDoseMicroSvH",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "netDoseSigma",
+            "columnName": "netDoseSigma",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "stopReason",
+            "columnName": "stopReason",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetRelativeUncertainty",
+            "columnName": "targetRelativeUncertainty",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "temperatureC",
+            "columnName": "temperatureC",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "batteryPct",
+            "columnName": "batteryPct",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_check_runs_sourceId_deviceKey_wallMs",
+            "unique": false,
+            "columnNames": [
+              "sourceId",
+              "deviceKey",
+              "wallMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_check_runs_sourceId_deviceKey_wallMs` ON `${TABLE_NAME}` (`sourceId`, `deviceKey`, `wallMs`)"
+          },
+          {
+            "name": "index_check_runs_wallMs",
+            "unique": false,
+            "columnNames": [
+              "wallMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_check_runs_wallMs` ON `${TABLE_NAME}` (`wallMs`)"
+          },
+          {
+            "name": "index_check_runs_uuid",
+            "unique": true,
+            "columnNames": [
+              "uuid"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_check_runs_uuid` ON `${TABLE_NAME}` (`uuid`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "check_sources",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sourceId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "coverage_cells",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sessionId` INTEGER NOT NULL, `x` INTEGER NOT NULL, `y` INTEGER NOT NULL, PRIMARY KEY(`sessionId`, `x`, `y`), FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "x",
+            "columnName": "x",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "y",
+            "columnName": "y",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "sessionId",
+            "x",
+            "y"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_coverage_cells_x_y",
+            "unique": false,
+            "columnNames": [
+              "x",
+              "y"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_coverage_cells_x_y` ON `${TABLE_NAME}` (`x`, `y`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "sessions",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sessionId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "coverage_state",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `lastRowId` INTEGER NOT NULL, `algo` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastRowId",
+            "columnName": "lastRowId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "algo",
+            "columnName": "algo",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "coverage_remote_cells",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`memberHex` TEXT NOT NULL, `x` INTEGER NOT NULL, `y` INTEGER NOT NULL, PRIMARY KEY(`memberHex`, `x`, `y`))",
+        "fields": [
+          {
+            "fieldPath": "memberHex",
+            "columnName": "memberHex",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "x",
+            "columnName": "x",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "y",
+            "columnName": "y",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "memberHex",
+            "x",
+            "y"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_coverage_remote_cells_x_y",
+            "unique": false,
+            "columnNames": [
+              "x",
+              "y"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_coverage_remote_cells_x_y` ON `${TABLE_NAME}` (`x`, `y`)"
+          }
+        ]
+      },
+      {
+        "tableName": "survey_areas",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `polygon` TEXT NOT NULL, `createdWallMs` INTEGER NOT NULL, `sourceLabel` TEXT NOT NULL, `sweepActive` INTEGER NOT NULL DEFAULT 0, `sweepSpacingM` REAL, `sweepBearingDeg` REAL, `sweepStartLat` REAL, `sweepStartLon` REAL, `sweepStartedWallMs` INTEGER, `groupPlanId` TEXT, `kind` TEXT NOT NULL DEFAULT 'DRAWN', `circleLat` REAL, `circleLon` REAL, `circleRadiusM` REAL, `lastSweptWallMs` INTEGER, `elevationSamples` TEXT, `sweepPlan` TEXT, `groupProposerHex` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "polygon",
+            "columnName": "polygon",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdWallMs",
+            "columnName": "createdWallMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceLabel",
+            "columnName": "sourceLabel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sweepActive",
+            "columnName": "sweepActive",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "sweepSpacingM",
+            "columnName": "sweepSpacingM",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "sweepBearingDeg",
+            "columnName": "sweepBearingDeg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "sweepStartLat",
+            "columnName": "sweepStartLat",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "sweepStartLon",
+            "columnName": "sweepStartLon",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "sweepStartedWallMs",
+            "columnName": "sweepStartedWallMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "groupPlanId",
+            "columnName": "groupPlanId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'DRAWN'"
+          },
+          {
+            "fieldPath": "circleLat",
+            "columnName": "circleLat",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "circleLon",
+            "columnName": "circleLon",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "circleRadiusM",
+            "columnName": "circleRadiusM",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "lastSweptWallMs",
+            "columnName": "lastSweptWallMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "elevationSamples",
+            "columnName": "elevationSamples",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sweepPlan",
+            "columnName": "sweepPlan",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "groupProposerHex",
+            "columnName": "groupProposerHex",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "group_groups",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`groupId` TEXT NOT NULL, `name` TEXT NOT NULL, `meId` TEXT NOT NULL, `organizerId` TEXT NOT NULL, `controlGen` INTEGER NOT NULL, `createdAtMs` INTEGER NOT NULL, `dissolved` INTEGER NOT NULL, `lastActiveMs` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`groupId`))",
+        "fields": [
+          {
+            "fieldPath": "groupId",
+            "columnName": "groupId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meId",
+            "columnName": "meId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "organizerId",
+            "columnName": "organizerId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "controlGen",
+            "columnName": "controlGen",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtMs",
+            "columnName": "createdAtMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dissolved",
+            "columnName": "dissolved",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastActiveMs",
+            "columnName": "lastActiveMs",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "groupId"
+          ]
+        }
+      },
+      {
+        "tableName": "group_members",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`groupId` TEXT NOT NULL, `memberId` TEXT NOT NULL, `signPub` BLOB NOT NULL, `agreePub` BLOB NOT NULL, `name` TEXT NOT NULL, `colourArgb` INTEGER NOT NULL, `role` INTEGER NOT NULL, `state` INTEGER NOT NULL, `joinedAtMs` INTEGER NOT NULL DEFAULT 0, `revokedCutoffJson` TEXT, `clockOffsetMs` INTEGER NOT NULL DEFAULT 0, `lastHeardMs` INTEGER, PRIMARY KEY(`groupId`, `memberId`))",
+        "fields": [
+          {
+            "fieldPath": "groupId",
+            "columnName": "groupId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "memberId",
+            "columnName": "memberId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "signPub",
+            "columnName": "signPub",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "agreePub",
+            "columnName": "agreePub",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "colourArgb",
+            "columnName": "colourArgb",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "role",
+            "columnName": "role",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "state",
+            "columnName": "state",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "joinedAtMs",
+            "columnName": "joinedAtMs",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "revokedCutoffJson",
+            "columnName": "revokedCutoffJson",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "clockOffsetMs",
+            "columnName": "clockOffsetMs",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "lastHeardMs",
+            "columnName": "lastHeardMs",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "groupId",
+            "memberId"
+          ]
+        }
+      },
+      {
+        "tableName": "group_outings",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`outingId` TEXT NOT NULL, `groupId` TEXT NOT NULL, `name` TEXT NOT NULL, `startMs` INTEGER NOT NULL, `endMs` INTEGER, `startedBy` TEXT NOT NULL, `gen` INTEGER NOT NULL, `state` INTEGER NOT NULL, `mySessionUuid` TEXT, `participating` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`outingId`))",
+        "fields": [
+          {
+            "fieldPath": "outingId",
+            "columnName": "outingId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "groupId",
+            "columnName": "groupId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startMs",
+            "columnName": "startMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endMs",
+            "columnName": "endMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "startedBy",
+            "columnName": "startedBy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gen",
+            "columnName": "gen",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "state",
+            "columnName": "state",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mySessionUuid",
+            "columnName": "mySessionUuid",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "participating",
+            "columnName": "participating",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "outingId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_group_outings_groupId_startMs",
+            "unique": false,
+            "columnNames": [
+              "groupId",
+              "startMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_group_outings_groupId_startMs` ON `${TABLE_NAME}` (`groupId`, `startMs`)"
+          }
+        ]
+      },
+      {
+        "tableName": "group_events",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`groupId` TEXT NOT NULL, `scope` TEXT NOT NULL, `memberId` TEXT NOT NULL, `seq` INTEGER NOT NULL, `gen` INTEGER NOT NULL, `type` INTEGER NOT NULL, `hlcMs` INTEGER NOT NULL, `kind` INTEGER NOT NULL DEFAULT 0, `bytes` BLOB, `hash` BLOB NOT NULL, `compacted` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`scope`, `memberId`, `seq`))",
+        "fields": [
+          {
+            "fieldPath": "groupId",
+            "columnName": "groupId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scope",
+            "columnName": "scope",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "memberId",
+            "columnName": "memberId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seq",
+            "columnName": "seq",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gen",
+            "columnName": "gen",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hlcMs",
+            "columnName": "hlcMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "bytes",
+            "columnName": "bytes",
+            "affinity": "BLOB"
+          },
+          {
+            "fieldPath": "hash",
+            "columnName": "hash",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "compacted",
+            "columnName": "compacted",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "scope",
+            "memberId",
+            "seq"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_group_events_groupId_type_hlcMs",
+            "unique": false,
+            "columnNames": [
+              "groupId",
+              "type",
+              "hlcMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_group_events_groupId_type_hlcMs` ON `${TABLE_NAME}` (`groupId`, `type`, `hlcMs`)"
+          },
+          {
+            "name": "index_group_events_groupId_scope_memberId_seq",
+            "unique": false,
+            "columnNames": [
+              "groupId",
+              "scope",
+              "memberId",
+              "seq"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_group_events_groupId_scope_memberId_seq` ON `${TABLE_NAME}` (`groupId`, `scope`, `memberId`, `seq`)"
+          }
+        ]
+      },
+      {
+        "tableName": "group_seq",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`scope` TEXT NOT NULL, `memberId` TEXT NOT NULL, `reserved` INTEGER NOT NULL DEFAULT 0, `compactedBelow` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`scope`, `memberId`))",
+        "fields": [
+          {
+            "fieldPath": "scope",
+            "columnName": "scope",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "memberId",
+            "columnName": "memberId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reserved",
+            "columnName": "reserved",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "compactedBelow",
+            "columnName": "compactedBelow",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "scope",
+            "memberId"
+          ]
+        }
+      },
+      {
+        "tableName": "group_equivocations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`groupId` TEXT NOT NULL, `scope` TEXT NOT NULL, `memberId` TEXT NOT NULL, `seq` INTEGER NOT NULL, `hash` BLOB NOT NULL, `gen` INTEGER NOT NULL, `type` INTEGER NOT NULL, `hlcMs` INTEGER NOT NULL, `kind` INTEGER NOT NULL DEFAULT 0, `bytes` BLOB NOT NULL, PRIMARY KEY(`scope`, `memberId`, `seq`, `hash`))",
+        "fields": [
+          {
+            "fieldPath": "groupId",
+            "columnName": "groupId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scope",
+            "columnName": "scope",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "memberId",
+            "columnName": "memberId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seq",
+            "columnName": "seq",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hash",
+            "columnName": "hash",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gen",
+            "columnName": "gen",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hlcMs",
+            "columnName": "hlcMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "bytes",
+            "columnName": "bytes",
+            "affinity": "BLOB",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "scope",
+            "memberId",
+            "seq",
+            "hash"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_group_equivocations_groupId",
+            "unique": false,
+            "columnNames": [
+              "groupId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_group_equivocations_groupId` ON `${TABLE_NAME}` (`groupId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "group_track_points",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`outingId` TEXT NOT NULL, `memberId` TEXT NOT NULL, `seq` INTEGER NOT NULL, `tMs` INTEGER NOT NULL, `latE7` INTEGER NOT NULL, `lonE7` INTEGER NOT NULL, `accDm` INTEGER NOT NULL, `doseNSvH` INTEGER, `cps` INTEGER, PRIMARY KEY(`outingId`, `memberId`, `seq`))",
+        "fields": [
+          {
+            "fieldPath": "outingId",
+            "columnName": "outingId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "memberId",
+            "columnName": "memberId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seq",
+            "columnName": "seq",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tMs",
+            "columnName": "tMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "latE7",
+            "columnName": "latE7",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lonE7",
+            "columnName": "lonE7",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accDm",
+            "columnName": "accDm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "doseNSvH",
+            "columnName": "doseNSvH",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "cps",
+            "columnName": "cps",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "outingId",
+            "memberId",
+            "seq"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_group_track_points_outingId_memberId_tMs",
+            "unique": false,
+            "columnNames": [
+              "outingId",
+              "memberId",
+              "tMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_group_track_points_outingId_memberId_tMs` ON `${TABLE_NAME}` (`outingId`, `memberId`, `tMs`)"
+          }
+        ]
+      },
+      {
+        "tableName": "group_finds",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`findUuid` TEXT NOT NULL, `outingId` TEXT NOT NULL, `memberId` TEXT NOT NULL, `tMs` INTEGER NOT NULL, `latE7` INTEGER, `lonE7` INTEGER, `accDm` INTEGER NOT NULL, `name` TEXT NOT NULL, `note` TEXT NOT NULL, `peakDoseNSvH` INTEGER NOT NULL, `peakCps` INTEGER NOT NULL, `ratioMilli` INTEGER, `band` INTEGER NOT NULL, `photoBlobsJson` TEXT NOT NULL, `deleted` INTEGER NOT NULL, `savedFindId` INTEGER, PRIMARY KEY(`outingId`, `findUuid`))",
+        "fields": [
+          {
+            "fieldPath": "findUuid",
+            "columnName": "findUuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "outingId",
+            "columnName": "outingId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "memberId",
+            "columnName": "memberId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tMs",
+            "columnName": "tMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "latE7",
+            "columnName": "latE7",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lonE7",
+            "columnName": "lonE7",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "accDm",
+            "columnName": "accDm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "peakDoseNSvH",
+            "columnName": "peakDoseNSvH",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "peakCps",
+            "columnName": "peakCps",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ratioMilli",
+            "columnName": "ratioMilli",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "band",
+            "columnName": "band",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "photoBlobsJson",
+            "columnName": "photoBlobsJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deleted",
+            "columnName": "deleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "savedFindId",
+            "columnName": "savedFindId",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "outingId",
+            "findUuid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_group_finds_outingId",
+            "unique": false,
+            "columnNames": [
+              "outingId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_group_finds_outingId` ON `${TABLE_NAME}` (`outingId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "group_coverage",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`outingId` TEXT NOT NULL, `gridId` TEXT NOT NULL, `cell` INTEGER NOT NULL, `memberId` TEXT NOT NULL, `firstMs` INTEGER NOT NULL, PRIMARY KEY(`outingId`, `gridId`, `cell`))",
+        "fields": [
+          {
+            "fieldPath": "outingId",
+            "columnName": "outingId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gridId",
+            "columnName": "gridId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cell",
+            "columnName": "cell",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "memberId",
+            "columnName": "memberId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firstMs",
+            "columnName": "firstMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "outingId",
+            "gridId",
+            "cell"
+          ]
+        }
+      },
+      {
+        "tableName": "group_sweep",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`outingId` TEXT NOT NULL, `planId` TEXT NOT NULL, `planJson` TEXT NOT NULL, `claimsJson` TEXT NOT NULL, `hlcMs` INTEGER NOT NULL, `writer` TEXT NOT NULL, PRIMARY KEY(`outingId`, `planId`))",
+        "fields": [
+          {
+            "fieldPath": "outingId",
+            "columnName": "outingId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "planId",
+            "columnName": "planId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "planJson",
+            "columnName": "planJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "claimsJson",
+            "columnName": "claimsJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hlcMs",
+            "columnName": "hlcMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "writer",
+            "columnName": "writer",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "outingId",
+            "planId"
+          ]
+        }
+      },
+      {
+        "tableName": "group_blobs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`blobId` TEXT NOT NULL, `groupId` TEXT NOT NULL, `outingId` TEXT NOT NULL, `size` INTEGER NOT NULL, `sha256` BLOB NOT NULL, `state` INTEGER NOT NULL, `path` TEXT, `received` INTEGER NOT NULL DEFAULT 0, `own` INTEGER NOT NULL DEFAULT 0, `lastUsedMs` INTEGER NOT NULL DEFAULT 0, `kind` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`blobId`))",
+        "fields": [
+          {
+            "fieldPath": "blobId",
+            "columnName": "blobId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "groupId",
+            "columnName": "groupId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "outingId",
+            "columnName": "outingId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "size",
+            "columnName": "size",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sha256",
+            "columnName": "sha256",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "state",
+            "columnName": "state",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "path",
+            "columnName": "path",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "received",
+            "columnName": "received",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "own",
+            "columnName": "own",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "lastUsedMs",
+            "columnName": "lastUsedMs",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "blobId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_group_blobs_groupId",
+            "unique": false,
+            "columnNames": [
+              "groupId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_group_blobs_groupId` ON `${TABLE_NAME}` (`groupId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "group_kv",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`groupId` TEXT NOT NULL, `key` TEXT NOT NULL, `value` BLOB NOT NULL, PRIMARY KEY(`groupId`, `key`))",
+        "fields": [
+          {
+            "fieldPath": "groupId",
+            "columnName": "groupId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "key",
+            "columnName": "key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value",
+            "columnName": "value",
+            "affinity": "BLOB",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "groupId",
+            "key"
+          ]
+        }
+      },
+      {
+        "tableName": "group_meta",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `hlc` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hlc",
+            "columnName": "hlc",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "group_seed",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`groupId` TEXT NOT NULL, `position` INTEGER NOT NULL, `memberId` TEXT NOT NULL, `signPub` BLOB NOT NULL, `agreePub` BLOB NOT NULL, `name` TEXT NOT NULL, `colourArgb` INTEGER NOT NULL, `role` INTEGER NOT NULL, `state` INTEGER NOT NULL, PRIMARY KEY(`groupId`, `position`))",
+        "fields": [
+          {
+            "fieldPath": "groupId",
+            "columnName": "groupId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "memberId",
+            "columnName": "memberId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "signPub",
+            "columnName": "signPub",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "agreePub",
+            "columnName": "agreePub",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "colourArgb",
+            "columnName": "colourArgb",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "role",
+            "columnName": "role",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "state",
+            "columnName": "state",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "groupId",
+            "position"
+          ]
+        }
+      },
+      {
+        "tableName": "outing_archives",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`outingKey` TEXT NOT NULL, `groupKey` TEXT NOT NULL, `groupName` TEXT NOT NULL, `outingName` TEXT NOT NULL, `startMs` INTEGER NOT NULL, `endMs` INTEGER, `savedAtMs` INTEGER NOT NULL, `json` TEXT NOT NULL, PRIMARY KEY(`outingKey`))",
+        "fields": [
+          {
+            "fieldPath": "outingKey",
+            "columnName": "outingKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "groupKey",
+            "columnName": "groupKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "groupName",
+            "columnName": "groupName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "outingName",
+            "columnName": "outingName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startMs",
+            "columnName": "startMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endMs",
+            "columnName": "endMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "savedAtMs",
+            "columnName": "savedAtMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "json",
+            "columnName": "json",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "outingKey"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_outing_archives_groupKey_startMs",
+            "unique": false,
+            "columnNames": [
+              "groupKey",
+              "startMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_outing_archives_groupKey_startMs` ON `${TABLE_NAME}` (`groupKey`, `startMs`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2ee6e1b4b2cd6b454f38d3cd6a597548')"
+    ]
+  }
+}

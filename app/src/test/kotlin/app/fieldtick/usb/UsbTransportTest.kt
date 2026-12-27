@@ -4,8 +4,11 @@ import android.app.Application
 import android.content.Context
 import android.hardware.usb.UsbDevice
 import androidx.test.core.app.ApplicationProvider
+import app.fieldtick.AppGraph
 import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DriverRegistry
+import app.fieldtick.detector.LinkProfile
+import app.fieldtick.detector.UsbId
 import app.fieldtick.detector.framing.FramerOutput
 import app.fieldtick.detector.gqgmc.GqGmcDriver
 import app.fieldtick.detector.radiacode.RadiacodeDriver
@@ -64,6 +67,52 @@ class UsbTransportTest {
             if (vid == 0x0483 && pid == 0xF123 && cls == 0xFF) sawRadiacodeBulk = true
         }
         assertThat(sawRadiacodeBulk).isTrue()
+    }
+
+    /** Parses `device_filter.xml` into (vendorId, productId, interfaceClass) triples (decimal values). */
+    private fun filterEntries(): List<Triple<Int, Int, Int>> {
+        val candidates = listOf(
+            File("src/main/res/xml/device_filter.xml"),
+            File("app/src/main/res/xml/device_filter.xml"),
+        )
+        val xml = candidates.firstOrNull { it.isFile }
+        assertThat(xml).isNotNull()
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml!!)
+        val nodes = doc.getElementsByTagName("usb-device")
+        return (0 until nodes.length).mapNotNull { i ->
+            val attrs = nodes.item(i).attributes
+            val vid = attrs.getNamedItem("vendor-id")?.nodeValue?.toIntOrNull()
+            val pid = attrs.getNamedItem("product-id")?.nodeValue?.toIntOrNull()
+            val cls = attrs.getNamedItem("class")?.nodeValue?.toIntOrNull()
+            if (vid == null || pid == null || cls == null) null else Triple(vid, pid, cls)
+        }
+    }
+
+    @Test
+    fun deviceFilterCoversEveryUsbIdDeclaredByRegisteredDrivers() {
+        val entries = filterEntries()
+        for (driver in AppGraph.DRIVERS()) {
+            for (link in driver.links) {
+                val ids = when (link) {
+                    is LinkProfile.UsbSerial -> link.ids
+                    is LinkProfile.UsbBulk -> link.ids
+                    else -> emptyList()
+                }
+                for (id in ids) {
+                    val pair = id.vid to id.pid
+                    assertThat(pair).isNotIn(UsbProbeTables.EXCLUDED_BOOTLOADERS)
+                    val matching = entries.filter { it.first == id.vid && it.second == id.pid }
+                    assertThat(matching).isNotEmpty() // ${driver.id} / ${link.name}: $pair missing from device_filter.xml
+                    if (!UsbId.isAmbiguous(id.vid, id.pid) && id.interfaceClass != null) {
+                        // Auto-claimable ids must also enumerate with the interface class the driver
+                        // expects, or the ATTACHED broadcast never reaches the app for them.
+                        assertThat(matching.any { it.third == id.interfaceClass }).isTrue()
+                    }
+                }
+            }
+        }
+        // The ScintiCore DPU RS-485 adapter chip must stay covered (067B:2303 = 1659:8963, class 0xFF).
+        assertThat(entries).contains(Triple(0x067B, 0x2303, 0xFF))
     }
 
     @Test

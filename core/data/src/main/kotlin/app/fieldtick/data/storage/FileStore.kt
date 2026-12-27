@@ -20,7 +20,9 @@ class FieldTickFileProvider : FileProvider()
  * | dir | location | purpose |
  * |---|---|---|
  * | [photosDir] | `filesDir/photos` | find photos (persisted, backed up) |
+ * | [voiceNotesDir] | `filesDir/voice-notes` | spoken notes on finds, AAC `.m4a` (persisted, backed up, never shared unless asked) |
  * | [deviceSnapshotsDir] | `filesDir/device-snapshots` | detector settings snapshots, plain text (persisted, backed up) |
+ * | [mapLayersDir] | `filesDir/map-layers` | original GPX bytes of imported custom map layers (persisted; included in backups) |
  * | [exportsDir] | `cacheDir/exports` | transient export files for sharing (cleaned up) |
  * | [backupsDir] | `cacheDir/backups` | backup zips before upload/share |
  * | [capturesDir] | `getExternalFilesDir()/captures` | raw BLE captures (debug) |
@@ -45,6 +47,8 @@ class FileStore(
      * and restored together with the database and photos (see [app.fieldtick.data.backup.BackupSource]).
      */
     val deviceSnapshotsDir: File = File(filesDir, DEVICE_SNAPSHOTS)
+    val voiceNotesDir: File = File(filesDir, VOICE_NOTES)
+    val mapLayersDir: File = File(filesDir, MAP_LAYERS)
     val exportsDir: File = File(cacheDir, EXPORTS)
     val backupsDir: File = File(cacheDir, BACKUPS)
     val capturesDir: File? = externalFilesDir?.let { File(it, CAPTURES) }
@@ -65,6 +69,33 @@ class FileStore(
     fun photoFile(name: String): File {
         require(isSafeName(name)) { "Illegal photo name: $name" }
         return File(photosDir, name)
+    }
+
+    /**
+     * Allocates a new, not-yet-existing voice note file (`.m4a`) in [voiceNotesDir]. A recording is written to
+     * `<name>.part` next to it and renamed when it is complete, so a crash never leaves a half file under a real name.
+     */
+    fun newVoiceNoteFile(nowMs: Long = System.currentTimeMillis()): File {
+        ensureDir(voiceNotesDir)
+        return File(voiceNotesDir, "note_${stampFormat().format(Date(nowMs))}_${UUID.randomUUID().toString().take(8)}.m4a")
+    }
+
+    /** Resolves a stored voice note name. Rejects names that would escape [voiceNotesDir]. */
+    fun voiceNoteFile(name: String): File {
+        require(isSafeName(name)) { "Illegal voice note name: $name" }
+        return File(voiceNotesDir, name)
+    }
+
+    /** Deletes the given voice note files; returns how many were removed. Missing files are ignored. */
+    fun deleteVoiceNotes(names: Collection<String>): Int =
+        names.count { name -> isSafeName(name) && File(voiceNotesDir, name).let { it.exists() && it.delete() } }
+
+    /** Deletes voice files not in [referenced] and older than [minAgeMs] (protects a recording in progress). */
+    fun deleteOrphanVoiceNotes(referenced: Set<String>, minAgeMs: Long = 60 * 60_000L, nowMs: Long = System.currentTimeMillis()): Int {
+        val files = voiceNotesDir.listFiles() ?: return 0
+        return files.count { f ->
+            f.isFile && f.name !in referenced && nowMs - f.lastModified() >= minAgeMs && f.delete()
+        }
     }
 
     /** Writes a device-settings snapshot text file into [deviceSnapshotsDir] with a sanitized unique name. */
@@ -135,6 +166,8 @@ class FileStore(
     companion object {
         const val PHOTOS = "photos"
         const val DEVICE_SNAPSHOTS = "device-snapshots"
+        const val VOICE_NOTES = "voice-notes"
+        const val MAP_LAYERS = "map-layers"
         const val EXPORTS = "exports"
         const val BACKUPS = "backups"
         const val CAPTURES = "captures"
@@ -148,8 +181,17 @@ class FileStore(
         fun sanitizeFileName(name: String): String {
             val cleaned = name.map { c -> if (c.isLetterOrDigit() || c in "._-() ") c else '_' }
                 .joinToString("").trim().trimStart('.')
-            return cleaned.ifEmpty { "file" }.take(120)
+            val result = cleaned.ifEmpty { "file" }
+            if (result.length <= MAX_NAME_LENGTH) return result
+            // Truncate the stem, not the extension (a cut-off ".gpx" would no longer open in other apps).
+            val dot = result.lastIndexOf('.')
+            val ext = if (dot > 0 && result.length - dot <= 12) result.substring(dot) else ""
+            var stem = result.substring(0, MAX_NAME_LENGTH - ext.length)
+            if (stem.isNotEmpty() && Character.isHighSurrogate(stem.last())) stem = stem.dropLast(1)
+            return stem + ext
         }
+
+        private const val MAX_NAME_LENGTH = 120
 
         private fun stampFormat() = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).apply {
             timeZone = TimeZone.getTimeZone("UTC")

@@ -2,9 +2,9 @@ package app.fieldtick.integrations
 
 import android.content.Context
 import android.util.Log
-import app.fieldtick.drive.auth.AesGcmCipher
-import app.fieldtick.drive.auth.AndroidKeystoreKeyProvider
-import app.fieldtick.drive.auth.SecretCipher
+import app.fieldtick.data.secret.AesGcmCipher
+import app.fieldtick.data.secret.AndroidKeystoreKeyProvider
+import app.fieldtick.data.secret.SecretCipher
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -22,10 +22,15 @@ import javax.crypto.AEADBadTagException
  * device-to-device transfer, and FieldTick's own backup ZIPs.
  */
 class MqttCredentialStore(
-    private val file: File,
+    fileProvider: () -> File,
     private val cipher: SecretCipher,
     private val onKeyLost: () -> Unit = {},
 ) {
+    constructor(file: File, cipher: SecretCipher, onKeyLost: () -> Unit = {}) : this({ file }, cipher, onKeyLost)
+
+    /** Resolved on first use (always from a background thread) so constructing the store never touches the disk. */
+    private val file: File by lazy(fileProvider)
+
     @Synchronized
     fun load(): MqttSecrets {
         if (!file.isFile) return MqttSecrets()
@@ -99,10 +104,10 @@ class MqttCredentialStore(
         private val AAD = "fieldtick-mqtt-credentials-v1".toByteArray(StandardCharsets.UTF_8)
 
         fun create(context: Context): MqttCredentialStore {
-            val dir = File(context.applicationContext.noBackupFilesDir, "integrations")
+            val appContext = context.applicationContext
             val keys = AndroidKeystoreKeyProvider(alias = KEY_ALIAS)
             return MqttCredentialStore(
-                file = File(dir, "mqtt_credentials.bin"),
+                fileProvider = { File(File(appContext.noBackupFilesDir, "integrations"), "mqtt_credentials.bin") },
                 cipher = AesGcmCipher(keys = keys, aad = AAD),
                 onKeyLost = { keys.delete() },
             )

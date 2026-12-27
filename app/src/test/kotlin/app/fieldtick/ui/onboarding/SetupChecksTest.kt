@@ -81,7 +81,7 @@ class SetupChecksTest {
     }
 
     @Test fun battery() {
-        assertThat(check(allGood.copy(ignoringBatteryOptimisations = false), SetupItem.BATTERY_OPTIMISATION).status).isEqualTo(SetupStatus.NEEDS_ACTION)
+        assertThat(check(allGood.copy(ignoringBatteryOptimisations = false), SetupItem.BATTERY_OPTIMISATION).status).isEqualTo(SetupStatus.RECOMMENDED)
     }
 
     @Test fun `live updates need API 36`() {
@@ -122,7 +122,9 @@ class SetupChecksTest {
             SetupChecks.compute(allGood.copy(bluetoothGranted = false, ignoringBatteryOptimisations = false, ttsGuidance = download)),
             FakeText,
         )
-        assertThat(ui.pending).isEqualTo(2)
+        // Only the missing Bluetooth permission needs action; battery optimisation is a recommendation now (the app no longer
+        // asks for the exemption permission) and so is the TTS voice.
+        assertThat(ui.pending).isEqualTo(1)
         assertThat(ui.items.first { it.item == SetupItem.BLUETOOTH }.detail).isEqualTo(fakeText(R.string.ft_setup_detail_bt_missing))
         assertThat(ui.items.first { it.item == SetupItem.TTS_LANGUAGE }.tts).isEqualTo(download)
     }

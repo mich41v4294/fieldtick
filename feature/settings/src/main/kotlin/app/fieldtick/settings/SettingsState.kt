@@ -8,7 +8,7 @@ import app.fieldtick.settings.logic.DeviceSignal
 
 /** Destinations inside the settings area. The host app owns the back stack. */
 enum class SettingsDestination {
-    ROOT, ALARMS, SOUND, DISPLAY, WATCH, MAP, SHARING, BACKUP, DEVICE, INTEGRATIONS, DIAGNOSTICS, PERMISSIONS, ABOUT,
+    ROOT, ALARMS, SOUND, DISPLAY, WATCH, MAP, SHARING, PRIVACY, BACKUP, DEVICE, INTEGRATIONS, GROUP, PRINTERS, NOTIFICATIONS, DIAGNOSTICS, PERMISSIONS, ABOUT,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -20,6 +20,8 @@ data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
     /** True while the foreground survey is running; Sound settings uses it to offer a clear stop flow. */
     val surveyRunning: Boolean = false,
+    /** The sound sample currently being previewed (Sound screen); null when nothing plays. */
+    val audition: AuditionUiState? = null,
     val tts: TtsUiState = TtsUiState(),
     val watch: WatchLinkUiState = WatchLinkUiState(),
     val backup: BackupUiState = BackupUiState(),
@@ -38,6 +40,47 @@ data class SettingsUiState(
     val detector: DetectorContextUi = DetectorContextUi(),
     /** One-line integrations summary for the "Integrations" row (null = Off). */
     val integrationsSummary: String? = null,
+    /** Show the one-time "Found a problem? Report it on GitHub" tip card at the top of the root list. */
+    val showFeedbackTip: Boolean = false,
+    /** The online / privacy switches gathered on the Privacy screen (each is stored where it always was). */
+    val privacy: PrivacyUiState = PrivacyUiState(),
+)
+
+/**
+ * The privacy switches. They are not new settings: [onlinePlaceSearch] is `mapOnlineSearch`, [rawCapture] is
+ * `rawCapture`, [crashPrompt] is `crashPrompt` and [groupLan] is `group.transportLan`; the screen only gathers them.
+ */
+@Immutable
+data class PrivacyUiState(
+    /** Map search may ask an online geocoder (sends the typed text and the rough map centre). */
+    val onlinePlaceSearch: Boolean = true,
+    /** Detector frames are written to a file on the phone (debugging); nothing is sent anywhere. */
+    val rawCapture: Boolean = false,
+    /** After a crash, ask whether to report it (nothing is sent unless the user chooses to). */
+    val crashPrompt: Boolean = true,
+    /** Group mode may look for friends on the local network. */
+    val groupLan: Boolean = true,
+)
+
+/** What a sound preview ("audition") on the Sound screen is. */
+enum class AuditionKind {
+    /** A few seconds of a [AuditionUiState.mode] sound mode. */
+    SOUND_MODE,
+}
+
+/** Whether the running preview sounds right now or waits for the user. */
+enum class AuditionPhase { PLAYING, PAUSED }
+
+/**
+ * A sound sample being previewed from the Sound screen. The play button of the [mode] row shows
+ * the [phase]; null [SettingsUiState.audition] means nothing is previewing.
+ */
+@Immutable
+data class AuditionUiState(
+    val kind: AuditionKind,
+    /** The sound mode being previewed ([AuditionKind.SOUND_MODE] only). */
+    val mode: SoundMode? = null,
+    val phase: AuditionPhase = AuditionPhase.PLAYING,
 )
 
 /**
@@ -441,9 +484,20 @@ data class DeviceFeatures(
     }
 }
 
+/** Transport of the detector shown on the Detector page. */
+enum class DeviceTransport { BLUETOOTH, USB, NETWORK, AUDIO, SIMULATOR }
+
 /** [vendorLabel]: the driver's display name, shown as a chip (several detector families can be in range). */
 @Immutable
-data class FoundDetector(val address: String, val name: String, val rssiDbm: Int?, val vendorLabel: String? = null, val driverId: String? = null)
+data class FoundDetector(
+    val address: String,
+    val name: String,
+    val rssiDbm: Int?,
+    val vendorLabel: String? = null,
+    val driverId: String? = null,
+    /** The driver that claimed this detector is still experimental (badge in the pickers). */
+    val experimental: Boolean = false,
+)
 
 @Immutable
 data class ScanUiState(
@@ -464,6 +518,8 @@ data class DeviceUiState(
     val link: LinkState = LinkState.DISCONNECTED,
     /** True for the built-in simulator. */
     val simulated: Boolean = false,
+    /** How the remembered/connected detector is reached; picks the transport icon. */
+    val transport: DeviceTransport = DeviceTransport.BLUETOOTH,
     val identity: DetectorIdentityUi? = null,
     val batteryPct: Int? = null,
     val charging: Boolean? = null,
@@ -522,6 +578,18 @@ data class LogLine(val wallMs: Long, val level: LogLevel, val tag: String, val m
 @Immutable
 data class CaptureFile(val name: String, val sizeBytes: Long, val modifiedWallMs: Long)
 
+/** One stored crash or ANR record (a local text file; never uploaded). */
+@Immutable
+data class CrashReportUi(
+    val name: String,
+    val timeMs: Long,
+    val kind: app.fieldtick.model.crash.CrashKind,
+    /** First line of the exception or exit description. */
+    val summary: String,
+    /** The record is stored on the paired watch (fetched on demand), not on this phone. */
+    val fromWatch: Boolean = false,
+)
+
 @Immutable
 data class DiagnosticsUiState(
     val log: List<LogLine> = emptyList(),
@@ -531,10 +599,18 @@ data class DiagnosticsUiState(
     val capturing: Boolean = false,
     val simulatorEnabled: Boolean = false,
     val developerMode: Boolean = false,
+    /** Offer detectors whose support is still experimental (on by default). */
+    val experimentalDetectors: Boolean = true,
     val exportingBundle: Boolean = false,
     val packetsPerSecond: Double? = null,
     /** Live status of local broadcasts and MQTT publisher (null when not wired). */
     val integrationStatus: IntegrationsDiagnosticsUi? = null,
+    /** Crash and ANR records stored on this phone, newest first. */
+    val crashReports: List<CrashReportUi> = emptyList(),
+    /** Offer a bug report on the next launch after a crash. */
+    val crashPromptEnabled: Boolean = true,
+    /** A crash report is being built for sharing. */
+    val sharingCrashReports: Boolean = false,
 )
 
 // ---------------------------------------------------------------------------------------------

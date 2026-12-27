@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
@@ -57,6 +58,8 @@ import app.fieldtick.wear.LiveStore
 import app.fieldtick.wear.R
 import app.fieldtick.wear.WatchPrefs
 import app.fieldtick.wear.logic.Fmt
+import app.fieldtick.wear.logic.Quantity
+import app.fieldtick.wear.logic.SurfaceFormat
 import app.fieldtick.wear.logic.Freshness
 import app.fieldtick.wear.logic.FreshnessRules
 import app.fieldtick.wear.logic.LogScale
@@ -151,7 +154,7 @@ fun LiveScreen(prefs: WatchPrefs) {
                     R.drawable.ic_check,
                     stringResource(R.string.live_session_ended),
                     if (f.sessionDoseMicroSv.isFinite()) {
-                        stringResource(R.string.status_session_dose) + "\n${Fmt.dose(f.sessionDoseMicroSv)} ${stringResource(R.string.unit_usv)}"
+                        stringResource(R.string.status_session_dose) + "\n${app.fieldtick.wear.logic.SurfaceFormat.dose(f.sessionDoseMicroSv)}"
                     } else {
                         null
                     },
@@ -169,7 +172,7 @@ fun LiveScreen(prefs: WatchPrefs) {
                     )
                     Text(stringResource(R.string.live_phone_silent, Fmt.age(age)), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                     Text(
-                        stringResource(R.string.live_last_value, "${Fmt.doseRate(f.doseRateMicroSvH)} ${stringResource(R.string.unit_usvh)}"),
+                        stringResource(R.string.live_last_value, "${SurfaceFormat.rate(f.doseRateMicroSvH)}"),
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.Gray,
                     )
@@ -184,7 +187,7 @@ fun LiveScreen(prefs: WatchPrefs) {
                         textAlign = TextAlign.Center,
                     )
                     Text(
-                        stringResource(R.string.live_last_value, "${Fmt.doseRate(f.doseRateMicroSvH)} ${stringResource(R.string.unit_usvh)}"),
+                        stringResource(R.string.live_last_value, "${SurfaceFormat.rate(f.doseRateMicroSvH)}"),
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.Gray,
                     )
@@ -202,7 +205,10 @@ fun LiveScreen(prefs: WatchPrefs) {
                         haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
                     },
                     sparkline = {
-                        if (!amb.ambient) {
+                        // At large font scales the enlarged hero/labels leave no room inside the circle and the
+                        // sparkline is squeezed and clipped; the readable value matters more, so drop it there.
+                        val roomy = androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.2f
+                        if (!amb.ambient && roomy) {
                             // Recompose on every new sample (interactive mode only).
                             LiveStore.sparkVersion.collectAsStateWithLifecycle().value
                             SparkBlock(now, window, heroCps, color, f)
@@ -255,8 +261,9 @@ private fun LiveValues(
 ) {
     val color = levelColor(level)
     val dim = freshness == Freshness.LAGGING
-    val heroText = if (heroCps) Fmt.cps(f.cps) else Fmt.doseRate(f.doseRateMicroSvH)
-    val unit = stringResource(if (heroCps) R.string.unit_cps else R.string.unit_usvh)
+    val heroQty = if (heroCps) Quantity(Fmt.cps(f.cps), SurfaceFormat.UNIT_CPS) else SurfaceFormat.rate(f.doseRateMicroSvH)
+    val heroText = heroQty.value
+    val unit = heroQty.unit
     val trendCd = stringResource(
         when (f.trend) {
             Trend.RISING -> R.string.cd_trend_rising
@@ -264,7 +271,7 @@ private fun LiveValues(
             Trend.STEADY -> R.string.cd_trend_steady
         },
     )
-    val heroCd = stringResource(if (heroCps) R.string.cd_hero_cps else R.string.cd_hero_dose, heroText) +
+    val heroCd = stringResource(if (heroCps) R.string.cd_hero_cps else R.string.cd_surf_rate, if (heroCps) heroText else heroQty.toString()) +
         ", " + trendCd + ". " + stringResource(R.string.cd_level, levelName(level))
     val switchLabel = stringResource(R.string.cd_switch_units)
 
@@ -314,33 +321,36 @@ private fun LiveValues(
     Spacer(Modifier.height(2.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         val ratioCd = stringResource(R.string.cd_ratio, Fmt.ratio(f.backgroundRatio).removePrefix("×"))
+        // The chips are evidence for the alarm state: each is filled only while its own measure is elevated
+        // (ratio >= 3x background, excess >= 4 sigma), and the fill is always the hero's current level colour
+        // (yellow heads-up when no alarm is up), so the two chips and the ring never disagree.
+        val evidence = if (level == AlarmLevel.WARNING || level == AlarmLevel.DANGER) levelColor(level) else levelColor(AlarmLevel.NOTICE)
         Chip(
             text = Fmt.ratio(f.backgroundRatio),
-            highlight = when {
-                !f.backgroundRatio.isFinite() -> null
-                f.backgroundRatio >= 10f -> levelColor(AlarmLevel.WARNING)
-                f.backgroundRatio >= 3f -> levelColor(AlarmLevel.NOTICE)
-                else -> null
-            },
+            highlight = if (f.backgroundRatio.isFinite() && f.backgroundRatio >= 3f) evidence else null,
             ambient = ambient,
             cd = ratioCd,
         )
         Chip(
             text = Fmt.sigma(f.sigma),
-            highlight = if (f.sigma.isFinite() && f.sigma >= 4f) levelColor(AlarmLevel.NOTICE) else null,
+            highlight = if (f.sigma.isFinite() && f.sigma >= 4f) evidence else null,
             ambient = ambient,
             cd = stringResource(R.string.cd_sigma, Fmt.sigma(f.sigma).removeSuffix("σ")),
         )
     }
     Spacer(Modifier.height(2.dp))
     val secondary = if (heroCps) {
-        "${Fmt.doseRate(f.doseRateMicroSvH)} ${stringResource(R.string.unit_usvh)}"
+        SurfaceFormat.rate(f.doseRateMicroSvH).toString()
     } else {
         "${Fmt.cps(f.cps)} ${stringResource(R.string.unit_cps)} ${Fmt.errPct(f.cpsErrPct)}".trim()
     }
     Text(secondary, style = MaterialTheme.typography.bodySmall, color = if (ambient) Color.LightGray else MaterialTheme.colorScheme.onSurfaceVariant)
     sparkline()
 }
+
+/** Black or white, whichever reads better on [fill] (the level colours are fixed, see [onLevelColor]). */
+private fun onColorFor(fill: Color): Color =
+    if ((fill.luminance() + 0.05f) / 0.05f >= 1.05f / (fill.luminance() + 0.05f)) Color.Black else Color.White
 
 @Composable
 private fun Chip(text: String, highlight: Color?, ambient: Boolean, cd: String) {
@@ -354,7 +364,7 @@ private fun Chip(text: String, highlight: Color?, ambient: Boolean, cd: String) 
         Text(
             text,
             style = MaterialTheme.typography.labelMedium,
-            color = if (highlight != null && !ambient) Color.Black else MaterialTheme.colorScheme.onSurface,
+            color = if (highlight != null && !ambient) onColorFor(highlight) else MaterialTheme.colorScheme.onSurface,
         )
     }
 }

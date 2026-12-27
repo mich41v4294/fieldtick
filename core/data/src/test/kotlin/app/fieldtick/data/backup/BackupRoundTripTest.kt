@@ -7,11 +7,15 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import app.fieldtick.data.T0
+import app.fieldtick.data.CheckSourceRepository
+import app.fieldtick.data.CheckSourceRepositoryTest
 import app.fieldtick.data.TestGraph
+import app.fieldtick.data.db.CheckSourceRecord
 import app.fieldtick.data.db.CustomMapLayerRecord
 import app.fieldtick.data.db.DaoTest
 import app.fieldtick.data.db.FieldTickDatabase
 import app.fieldtick.data.db.Find
+import app.fieldtick.data.db.calibrationProvenance
 import app.fieldtick.data.fix
 import app.fieldtick.data.sample
 import app.fieldtick.data.settings.DeviceBackground
@@ -68,7 +72,12 @@ class BackupRoundTripTest {
         val findId = g.finds.create(Find(sessionId = rec.sessionId, wallMs = T0, name = "Hot rock", photoPaths = listOf(photo.name)))
         g.rocks.save(DaoTest.rock(findId = findId, score = 42.0))
         val counts = LongArray(1024) { it.toLong() % 13 }
-        g.spectra.save(DaoTest.spectrum(counts).copy(findId = findId))
+        val provenance = app.fieldtick.model.CalibrationProvenance(
+            app.fieldtick.model.CalibrationSourceKind.IN_APP, "rec-7", 2, T0 - 1000, listOf(-6.0, 2.95, 2.0e-5, 0.0), stale = true,
+        )
+        g.spectra.save(DaoTest.spectrum(counts).copy(findId = findId, a3 = 1.0e-10, calibration = provenance))
+        val checkSourceId = CheckSourceRepository(g.db, Dispatchers.IO) { T0 }.addSource("Reference salt", halfLifeDays = null)!!
+        g.db.checkSourceDao().insertRun(CheckSourceRepositoryTest.record(checkSourceId, wallMs = T0 + 7))
 
         val archive = source(g, settingsA).createBackup()
         assertThat(archive.file.exists()).isTrue()
@@ -116,7 +125,13 @@ class BackupRoundTripTest {
             assertThat(finds.single().rock!!.score).isEqualTo(42.0)
             assertThat(g2.db.sampleDao().count(rec.sessionId)).isEqualTo(500)
             assertThat(g2.db.sessionDao().get(rec.sessionId)!!.name).isEqualTo("Jáchymov")
-            assertThat(g2.spectra.get(finds.single().find.spectrumId!!)!!.counts).isEqualTo(counts)
+            assertThat(g2.db.checkSourceDao().sources().map { it.name }).containsExactly("Reference salt")
+            assertThat(g2.db.checkSourceDao().runsOfSource(checkSourceId).single().netCps).isEqualTo(90.0)
+            val spectrum = g2.spectra.get(finds.single().find.spectrumId!!)!!
+            assertThat(spectrum.counts).isEqualTo(counts)
+            // The calibration provenance (schema v18) and the cubic term survive the round trip.
+            assertThat(spectrum.a3).isEqualTo(1.0e-10)
+            assertThat(spectrum.calibrationProvenance).isEqualTo(provenance)
             assertThat(g2.files.photoFile(photo.name).readBytes()).isEqualTo(ByteArray(5000) { it.toByte() })
             assertThat(g2.files.photoFile(laterPhoto.name).exists()).isFalse()
             assertThat(File(g2.files.deviceSnapshotsDir, snapshot.name).readText()).isEqualTo("alarm1=0.5\n")
@@ -235,7 +250,8 @@ class BackupRoundTripTest {
     @Test fun zipSlipRejected() = withGraph { src ->
         val f = File(ctx.cacheDir, "evil.zip")
         zip(f, mapOf("manifest.json" to manifestJson(), "photos/../../evil.txt" to byteArrayOf(1)))
-        assertThrows(BackupException::class.java) { runBlocking { src.stageRestore(f) } }
+        val e = assertThrows(BackupException::class.java) { runBlocking { src.stageRestore(f) } }
+        assertThat(e.code).isEqualTo(BackupError.UNSAFE_PATH)
         assertThat(File(ctx.filesDir, "evil.txt").exists()).isFalse()
         assertThat(PendingRestore.isPending(ctx)).isFalse()
     }
@@ -245,6 +261,7 @@ class BackupRoundTripTest {
         zip(f, mapOf("manifest.json" to manifestJson(dbVersion = 99), "database/fieldtick.db" to byteArrayOf(1)))
         val e = assertThrows(BackupException::class.java) { runBlocking { src.stageRestore(f) } }
         assertThat(e).hasMessageThat().contains("newer")
+        assertThat(e.code).isEqualTo(BackupError.APP_TOO_OLD)
         assertThat(PendingRestore.isPending(ctx)).isFalse()
     }
 
@@ -271,6 +288,7 @@ class BackupRoundTripTest {
         zip(f, mapOf("manifest.json" to manifestJson(dbVersion = FieldTickDatabase.VERSION), "database/fieldtick.db" to foreign.readBytes()))
         val e = assertThrows(BackupException::class.java) { runBlocking { src.stageRestore(f) } }
         assertThat(e).hasMessageThat().contains("incompatible")
+        assertThat(e.code).isEqualTo(BackupError.DB_INCOMPATIBLE)
         assertThat(PendingRestore.isPending(ctx)).isFalse()
     }
 
@@ -394,12 +412,149 @@ class BackupRoundTripTest {
         val g = TestGraph(db = FieldTickDatabase.build(ctx))
         try {
             g.db.customMapLayerDao().insert(
-                CustomMapLayerRecord(contentHash = "map", name = "Map", xml = byteArrayOf(1), createdAtWallMs = 9_000),
+                CustomMapLayerRecord(contentHash = "map", name = "Map", fileName = "layer.gpx", createdAtWallMs = 9_000),
             )
         } finally {
             g.close()
         }
         assertThat(PendingRestore.newestDataMs(ctx.getDatabasePath(FieldTickDatabase.NAME))).isEqualTo(9_000)
+    }
+
+    @Test fun checkRunIsIncludedInRestoreSafetyTimestamp() = runBlocking {
+        val g = TestGraph(db = FieldTickDatabase.build(ctx))
+        try {
+            val id = g.db.checkSourceDao().insertSource(CheckSourceRecord(name = "Salt", createdAtWallMs = 100))
+            g.db.checkSourceDao().insertRun(CheckSourceRepositoryTest.record(id, wallMs = 12_345))
+        } finally {
+            g.close()
+        }
+        assertThat(PendingRestore.newestDataMs(ctx.getDatabasePath(FieldTickDatabase.NAME))).isEqualTo(12_345)
+    }
+
+    @Test fun mapLayerRowAndFileSurviveBackupAndRestore() = runBlocking<Unit> {
+        val g = TestGraph(db = FieldTickDatabase.build(ctx))
+        val gpx = "<gpx><trk/></gpx>".toByteArray()
+        val layerId = app.fieldtick.data.db.CustomMapLayerRepository(g.db, Dispatchers.IO, g.files.mapLayersDir).import(CustomMapLayerRecord(contentHash = "h1", name = "Trail", createdAtWallMs = T0), gpx)
+        val layer = g.db.customMapLayerDao().get(layerId)!!
+        val archive = source(g, settings("ml")).createBackup()
+        assertThat(archive.manifest.mapLayers).isEqualTo(1)
+        ZipFile(archive.file).use { z -> assertThat(z.entries().toList().map { it.name }).contains("map-layers/${layer.fileName}") }
+
+        // Live state diverges after the backup: the file is removed and another appears.
+        File(g.files.mapLayersDir, layer.fileName).delete()
+        File(g.files.mapLayersDir, "later.gpx").writeText("later")
+        val later = source(g, settings("ml2"), now = T0 + 3_600_000)
+        later.stageRestore(archive.file)
+        g.close()
+        PendingRestore.confirm(ctx, T0 + 3_600_000)
+        assertThat(PendingRestore.applyIfPresent(ctx, photosDir = g.files.photosDir, layersDir = g.files.mapLayersDir)).isTrue()
+
+        val g2 = TestGraph(db = FieldTickDatabase.build(ctx))
+        try {
+            val restored = g2.db.customMapLayerDao().all().single()
+            assertThat(restored.name).isEqualTo("Trail")
+            assertThat(File(g2.files.mapLayersDir, restored.fileName).readBytes()).isEqualTo(gpx)
+            assertThat(File(g2.files.mapLayersDir, "later.gpx").exists()).isFalse()
+            assertThat(File(PendingRestore.previousDir(ctx), "map-layers/later.gpx").exists()).isTrue()
+        } finally {
+            g2.close()
+        }
+    }
+
+    @Test fun voiceNotesSurviveBackupAndRestoreAndHostilePathsAreRejected() = runBlocking<Unit> {
+        val g = TestGraph(db = FieldTickDatabase.build(ctx))
+        val voice = app.fieldtick.data.VoiceNoteRepository(g.db, g.files, Dispatchers.IO) { T0 }
+        val findId = g.finds.create(Find(wallMs = T0, name = "Hot rock"))
+        val bytes = ByteArray(3000) { (it * 7).toByte() }
+        val file = g.files.newVoiceNoteFile().apply { writeBytes(bytes) }
+        val note = voice.add(findId, file, 9_000, createdAtMs = T0 + 5, label = "By the dump")!!
+        // A recording in progress is never part of a backup.
+        File(g.files.voiceNotesDir, "running.m4a.part").writeBytes(byteArrayOf(1, 2, 3))
+        val archive = source(g, settings("vn")).createBackup()
+        assertThat(archive.manifest.voiceNotes).isEqualTo(1)
+        ZipFile(archive.file).use { z ->
+            val names = z.entries().toList().map { it.name }
+            assertThat(names).contains("voice-notes/${file.name}")
+            assertThat(names.filter { it.startsWith("voice-notes/") }).hasSize(1)
+        }
+
+        // Live state diverges after the backup: the note is deleted and another file appears.
+        voice.delete(note.id)
+        val later = File(g.files.voiceNotesDir, "later.m4a").apply { writeBytes(byteArrayOf(9)) }
+        val stager = source(g, settings("vn2"), now = T0 + 3_600_000)
+        stager.stageRestore(archive.file)
+        g.close()
+        PendingRestore.confirm(ctx, T0 + 3_600_000)
+        assertThat(PendingRestore.applyIfPresent(ctx, photosDir = g.files.photosDir, voiceDir = g.files.voiceNotesDir)).isTrue()
+
+        val g2 = TestGraph(db = FieldTickDatabase.build(ctx))
+        try {
+            val restored = g2.db.voiceNoteDao().forFind(findId).single()
+            assertThat(restored.label).isEqualTo("By the dump")
+            assertThat(restored.durationMs).isEqualTo(9_000)
+            assertThat(File(g2.files.voiceNotesDir, restored.fileName).readBytes()).isEqualTo(bytes)
+            assertThat(File(g2.files.voiceNotesDir, later.name).exists()).isFalse()
+            assertThat(File(PendingRestore.previousDir(ctx), "voice-notes/${later.name}").exists()).isTrue()
+        } finally {
+            g2.close()
+        }
+
+        val evil = File(ctx.cacheDir, "evil-voice.zip")
+        zip(evil, mapOf("manifest.json" to manifestJson(), "voice-notes/../../evil.m4a" to byteArrayOf(1)))
+        val e = assertThrows(BackupException::class.java) { runBlocking { stager.stageRestore(evil) } }
+        assertThat(e.code).isEqualTo(BackupError.UNSAFE_PATH)
+        assertThat(File(ctx.filesDir, "evil.m4a").exists()).isFalse()
+    }
+
+    @Test fun voiceNoteIsIncludedInRestoreSafetyTimestamp() = runBlocking {
+        val g = TestGraph(db = FieldTickDatabase.build(ctx))
+        try {
+            val findId = g.finds.create(Find(wallMs = 5))
+            g.db.voiceNoteDao().insert(app.fieldtick.data.db.VoiceNote(findId = findId, fileName = "n.m4a", durationMs = 1, createdAtWallMs = 20_000))
+        } finally {
+            g.close()
+        }
+        assertThat(PendingRestore.newestDataMs(ctx.getDatabasePath(FieldTickDatabase.NAME))).isEqualTo(20_000)
+    }
+
+    @Test fun backupWithoutMapLayersRestoresAndHostileLayerPathsAreRejected() = withGraph { src ->
+        val ok = File(ctx.cacheDir, "nolayers.zip")
+        val g = TestGraph(db = FieldTickDatabase.build(ctx, "nolayers.db"))
+        val built = source(g, settings("nl")).createBackup(ok)
+        g.close()
+        assertThat(built.manifest.mapLayers).isEqualTo(0)
+        // Archives written before map layers were backed up have no mapLayers key.
+        assertThat(BackupSource.parseManifest(String(manifestJson(dbVersion = 5))).mapLayers).isEqualTo(0)
+        src.stageRestore(ok)
+        assertThat(src.cancelPendingRestore()).isTrue()
+
+        val evil = File(ctx.cacheDir, "evil-layer.zip")
+        zip(evil, mapOf("manifest.json" to manifestJson(), "map-layers/../../evil.gpx" to byteArrayOf(1)))
+        val e = assertThrows(BackupException::class.java) { runBlocking { src.stageRestore(evil) } }
+        assertThat(e.code).isEqualTo(BackupError.UNSAFE_PATH)
+        assertThat(File(ctx.filesDir, "evil.gpx").exists()).isFalse()
+    }
+
+    /** Validating a v5 backup migrates a copy; its layer files must not appear in the live layers dir. */
+    @Test fun validatingV5BackupDoesNotWriteIntoTheLiveLayersDir() = runBlocking<Unit> {
+        val v5Name = "v5-backup-source.db"
+        migrationHelper.createDatabase(v5Name, 5).use { db ->
+            db.execSQL(
+                "INSERT INTO custom_map_layers (contentHash, name, sourceLabel, xml, createdAtWallMs, visible) VALUES ('h', 'Old', '', ?, 1, 1)",
+                arrayOf<Any>("<gpx/>".toByteArray()),
+            )
+        }
+        val f = File(ctx.cacheDir, "v5.zip")
+        zip(f, mapOf("manifest.json" to manifestJson(dbVersion = 5), "database/fieldtick.db" to ctx.getDatabasePath(v5Name).readBytes()))
+        val g = TestGraph(db = FieldTickDatabase.build(ctx))
+        try {
+            assertThat(g.files.mapLayersDir.list().orEmpty().toList()).isEmpty()
+            assertThat(source(g, settings("v5")).stageRestore(f).dbVersion).isEqualTo(5)
+            assertThat(g.files.mapLayersDir.list().orEmpty().toList()).isEmpty()
+            assertThat(ctx.cacheDir.listFiles().orEmpty().filter { it.name.startsWith("restore-validation") }).isEmpty()
+        } finally {
+            g.close()
+        }
     }
 
     @Test fun discardKeepsTheLiveDataAndRemovesTheStage() = runBlocking<Unit> {

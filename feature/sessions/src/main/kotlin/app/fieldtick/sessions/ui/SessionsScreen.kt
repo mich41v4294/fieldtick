@@ -1,7 +1,11 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.animation.animateContentSize
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import app.fieldtick.designsystem.onSecondaryClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,12 +23,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Diamond
@@ -54,7 +60,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
@@ -67,6 +72,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -78,6 +84,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -87,6 +94,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -100,6 +109,7 @@ import app.fieldtick.sessions.model.SessionsDisplay
 import app.fieldtick.sessions.model.SessionsUiState
 import app.fieldtick.sessions.ui.common.EmptyState
 import app.fieldtick.sessions.ui.common.LevelShape
+import app.fieldtick.sessions.ui.common.OriginBadge
 import app.fieldtick.sessions.ui.common.PrivacyIcon
 import app.fieldtick.sessions.ui.common.RecordingPill
 import app.fieldtick.sessions.ui.common.currentLocale
@@ -121,8 +131,14 @@ interface SessionsActions {
     fun onDelete(id: Long, deleteFinds: Boolean) {}
     fun onExport(id: Long) {}
 
+    /** "Share trip…" for one or several sessions (multi-select, or the export sheet). Opens the trip options sheet. */
+    fun onShareTrip(ids: List<Long>) {}
+
     /** Tapped a peer tab of the Records destination (Sessions / Rocks / Finds). */
     fun onTabSelected(tab: RecordsTab) {}
+
+    /** Opens the personal dose log (totals per day, month and year). */
+    fun onOpenDoseLog() {}
 }
 
 /** Display title of a session: its name or "Walk Wed 23 Dec". */
@@ -181,25 +197,53 @@ fun SessionsScreen(
         Lists.filterSessions(state.items, state.query, state.filter, locale, zone)
     }
     val visible = filtered.filter { it.id !in pending }
+    // Sessions waiting in the undo window already count as gone: header and empty states follow what is shown.
+    val remainingCount = state.items.count { it.id !in pending }
     val sections = remember(visible, locale, zone) { Lists.groupByMonth(visible, locale, zone) }
 
     var renaming by remember { mutableStateOf<SessionListItem?>(null) }
     var deleting by remember { mutableStateOf<SessionListItem?>(null) }
 
+    // Multi-select (long press) → "Share trip…". Ids of sessions that vanished (deleted) drop out by themselves.
+    var selection by rememberSaveable { mutableStateOf<Set<Long>>(emptySet()) }
+    val selected = remember(selection, state.items, pending) { selection.filter { id -> state.items.any { it.id == id } && id !in pending } }
+    val selectionMode = selected.isNotEmpty()
+    BackHandler(enabled = selectionMode) { selection = emptySet() }
+
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { FtSnackbarHost(snackbar) },
         topBar = {
             Column {
-                LargeFlexibleTopAppBar(
-                    title = { Text(stringResource(R.string.st_sessions_title)) },
-                    subtitle = {
-                        if (state.items.isNotEmpty()) Text(pluralStringResource(R.plurals.st_sessions_count, state.items.size, state.items.size))
-                    },
-                    actions = {},
-                    scrollBehavior = scroll,
-                )
+                if (selectionMode) {
+                    AdaptiveTopAppBar(
+                        title = { Text(pluralStringResource(R.plurals.st_trip_selected, selected.size, selected.size)) },
+                        navigationIcon = {
+                            IconButton(onClick = { selection = emptySet() }) {
+                                Icon(Icons.Rounded.Close, stringResource(R.string.st_trip_cancel_selection))
+                            }
+                        },
+                        actions = {
+                            IconButton(onClick = { actions.onShareTrip(selected); selection = emptySet() }) {
+                                Icon(Icons.Rounded.IosShare, stringResource(R.string.st_trip_title))
+                            }
+                        },
+                        scrollBehavior = scroll,
+                    )
+                } else {
+                    AdaptiveTopAppBar(
+                        large = true,
+                        title = { Text(stringResource(R.string.st_sessions_title), modifier = Modifier.semantics { heading() }) },
+                        subtitle = {
+                            if (remainingCount > 0) Text(pluralStringResource(R.plurals.st_sessions_count, remainingCount, remainingCount))
+                        },
+                        actions = {
+                            IconButton(onClick = actions::onOpenDoseLog) { Icon(Icons.Rounded.BarChart, stringResource(R.string.st_dose_log)) }
+                        },
+                        scrollBehavior = scroll,
+                    )
+                }
                 RecordsTabRow(RecordsTab.SESSIONS, actions::onTabSelected)
             }
         },
@@ -218,7 +262,7 @@ fun SessionsScreen(
                 state.loading && state.items.isEmpty() -> item(key = "loading") {
                     Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
                 }
-                state.items.isEmpty() -> item(key = "empty") {
+                remainingCount == 0 -> item(key = "empty") {
                     EmptyState(Icons.Rounded.Hiking, stringResource(R.string.st_sessions_empty_title), stringResource(R.string.st_sessions_empty_body))
                 }
                 visible.isEmpty() -> item(key = "nomatch") {
@@ -247,6 +291,9 @@ fun SessionsScreen(
                         onTogglePrivate = { actions.onSetPrivate(item.id, !item.isPrivate) },
                         onDelete = { if (item.isActive) requestDelete(item, false) else deleting = item },
                         onExport = { actions.onExport(item.id) },
+                        selectionMode = selectionMode,
+                        selected = item.id in selected,
+                        onToggleSelect = { selection = if (item.id in selected) selected.toSet() - item.id else selected.toSet() + item.id },
                         modifier = Modifier.animateItem(),
                     )
                 }
@@ -277,7 +324,7 @@ fun SessionsScreen(
                             Modifier.fillMaxWidth().padding(top = 12.dp).toggleable(alsoFinds, role = Role.Checkbox, onValueChange = { alsoFinds = it }),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Checkbox(alsoFinds, null)
+                            Checkbox(alsoFinds, null, modifier = Modifier.padding(end = 12.dp))
                             Text(stringResource(R.string.st_delete_session_finds))
                         }
                     }
@@ -299,15 +346,16 @@ fun SessionsScreen(
 @Composable
 internal fun AdaptiveTopAppBar(
     title: @Composable () -> Unit,
-    subtitle: @Composable () -> Unit,
-    navigationIcon: @Composable () -> Unit,
-    actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+    subtitle: @Composable () -> Unit = {},
+    navigationIcon: @Composable () -> Unit = {},
+    actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
     scrollBehavior: androidx.compose.material3.TopAppBarScrollBehavior,
+    large: Boolean = false,
 ) {
     val heightDp = with(androidx.compose.ui.platform.LocalDensity.current) {
         androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp()
     }
-    if (heightDp < 480.dp) {
+    if (heightDp < 600.dp) {
         androidx.compose.material3.TopAppBar(
             title = {
                 Column {
@@ -315,6 +363,14 @@ internal fun AdaptiveTopAppBar(
                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.labelMedium) { subtitle() }
                 }
             },
+            navigationIcon = navigationIcon,
+            actions = actions,
+            scrollBehavior = scrollBehavior,
+        )
+    } else if (large) {
+        LargeFlexibleTopAppBar(
+            title = title,
+            subtitle = subtitle,
             navigationIcon = navigationIcon,
             actions = actions,
             scrollBehavior = scrollBehavior,
@@ -363,7 +419,10 @@ private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Mod
 
 @Composable
 private fun FilterRow(selected: SessionFilter, onChange: (SessionFilter) -> Unit) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(selected) { listState.animateScrollToItem(SessionFilter.entries.indexOf(selected)) }
     LazyRow(
+        state = listState,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -401,6 +460,9 @@ private fun SwipeableSessionRow(
     onTogglePrivate: () -> Unit,
     onDelete: () -> Unit,
     onExport: () -> Unit,
+    selectionMode: Boolean,
+    selected: Boolean,
+    onToggleSelect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val swipe = rememberSwipeToDismissBoxState()
@@ -409,7 +471,7 @@ private fun SwipeableSessionRow(
         state = swipe,
         modifier = modifier.padding(horizontal = 16.dp, vertical = 5.dp),
         enableDismissFromStartToEnd = false,
-        enableDismissFromEndToStart = !item.isActive,
+        enableDismissFromEndToStart = !item.isActive && !selectionMode,
         onDismiss = { value ->
             if (value == SwipeToDismissBoxValue.EndToStart) onSwipeDelete()
             scope.launch { swipe.reset() }
@@ -423,7 +485,10 @@ private fun SwipeableSessionRow(
             }
         },
     ) {
-        SessionRow(item, display, onOpen, onRename, onTogglePrivate, onDelete, onExport)
+        SessionRow(
+            item, display, onOpen, onRename, onTogglePrivate, onDelete, onExport,
+            selectionMode = selectionMode, selected = selected, onToggleSelect = onToggleSelect,
+        )
     }
 }
 
@@ -438,6 +503,11 @@ fun SessionRow(
     onDelete: () -> Unit,
     onExport: () -> Unit,
     modifier: Modifier = Modifier,
+    /** True while any row is selected: a tap toggles the selection instead of opening the session. */
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    /** Long press starts the selection (null = no selection support, e.g. previews). */
+    onToggleSelect: (() -> Unit)? = null,
 ) {
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
@@ -445,21 +515,34 @@ fun SessionRow(
     val renameLabel = stringResource(R.string.st_rename)
     val privacyLabel = stringResource(if (item.isPrivate) R.string.st_make_public else R.string.st_make_private)
     val deleteLabel = stringResource(R.string.st_delete)
+    val selectLabel = stringResource(R.string.st_trip_select)
     Surface(
-        onClick = onOpen,
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier
             .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .combinedClickable(
+                role = Role.Button,
+                onClick = { if (selectionMode && onToggleSelect != null) onToggleSelect() else onOpen() },
+                onLongClick = onToggleSelect,
+                onLongClickLabel = selectLabel,
+            )
+            .onSecondaryClick(enabled = onToggleSelect != null) { onToggleSelect?.invoke() }
             .semantics {
-                customActions = listOf(
+                this.selected = selected
+                customActions = listOfNotNull(
                     CustomAccessibilityAction(renameLabel) { onRename(); true },
                     CustomAccessibilityAction(privacyLabel) { onTogglePrivate(); true },
                     CustomAccessibilityAction(deleteLabel) { onDelete(); true },
+                    onToggleSelect?.let { toggle -> CustomAccessibilityAction(selectLabel) { toggle(); true } },
                 )
             },
     ) {
         Row(Modifier.padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
+            if (selectionMode) {
+                Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(end = 10.dp, top = 10.dp))
+            }
             LevelShape(item.level, size = 44.dp)
             Spacer(Modifier.size(14.dp))
             Column(Modifier.weight(1f).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
@@ -491,9 +574,11 @@ fun SessionRow(
                         color = levelContentColor(item.level),
                     )
                     Metric(Icons.Rounded.DirectionsWalk, SessionFormat.distance(item.distanceM, locale))
-                    Metric(null, "Σ " + SessionFormat.dose(item.sessionDoseMicroSv, locale) + " µSv")
+                    Metric(null, "Σ " + SessionFormat.doseMeasure(item.sessionDoseMicroSv, locale))
                     if (item.findCount > 0) Metric(Icons.Rounded.Place, pluralStringResource(R.plurals.st_finds_count, item.findCount, item.findCount))
                     if (item.deviceModel.isNotBlank()) Metric(null, item.deviceModel)
+                    item.originLabel?.let { OriginBadge(it) }
+                    item.group?.let { app.fieldtick.sessions.ui.common.GroupChip(it) }
                 }
             }
             Box {

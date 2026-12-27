@@ -1,11 +1,11 @@
 package app.fieldtick.ui.integrations
 
+import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,6 +69,6 @@ fun IntegrationsRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
     Box(modifier.fillMaxSize()) {
         IntegrationsScreen(state = state, actions = actions)
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+        FtSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
 }

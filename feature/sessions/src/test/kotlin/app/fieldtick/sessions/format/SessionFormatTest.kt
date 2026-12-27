@@ -24,7 +24,7 @@ class SessionFormatTest {
         assertThat(SessionFormat.doseRate(234.6, cs)).isEqualTo("235")
         assertThat(SessionFormat.doseRate(Double.NaN, cs)).isEqualTo("—")
         assertThat(SessionFormat.doseRateWithUnit(0.5, cs, DoseRateUnit.NANO_SV_H)).isEqualTo("500${nb}nSv/h")
-        assertThat(SessionFormat.doseRateWithUnit(0.12, en, DoseRateUnit.MICRO_R_H)).isEqualTo("12${nb}µR/h")
+        assertThat(SessionFormat.doseRateWithUnit(0.12, en, DoseRateUnit.MICRO_R_H)).isEqualTo("12.0${nb}\u03BCR/h")
     }
 
     @Test fun ratioCpsAndSigma() {

@@ -24,7 +24,15 @@ import kotlinx.coroutines.flow.flow
  * [SurveyStore] over the process-wide `core:data` graph. The graph is obtained lazily through [data]
  * (off the main thread), so building the engine from UI code never opens the database on the main thread.
  */
-class FieldTickStore(private val data: suspend () -> FieldTickData) : SurveyStore {
+class FieldTickStore(
+    private val data: suspend () -> FieldTickData,
+    /** Barometer attached to every recorded sample (null: no pressure is recorded). */
+    private val pressure: PressureSource? = null,
+    /** True while this phone takes part in a group outing (new finds then default to the Group level). */
+    private val inGroupOuting: suspend () -> Boolean = { false },
+    /** Called with the uuid of a find that was deleted (undo): a find already sent to the group is withdrawn there. */
+    private val findDeleted: (String) -> Unit = {},
+) : SurveyStore {
     constructor(data: FieldTickData) : this({ data })
 
     override val settings: Flow<AppSettings> = flow { emitAll(data().settings.settings) }
@@ -60,12 +68,18 @@ class FieldTickStore(private val data: suspend () -> FieldTickData) : SurveyStor
             resumeWithinMs = resumeWithinMs,
         )
         val start = if (r.resumed) runCatching { sessions.getSession(r.sessionId)?.startWallMs }.getOrNull() else null
-        return Recorder(r, start)
+        pressure?.start()
+        return Recorder(r, start, pressure)
     }
+
+    override suspend fun inGroupOuting(): Boolean = inGroupOuting.invoke()
 
     override suspend fun createFind(find: Find): Long = data().finds.create(find)
     override suspend fun getFind(id: Long): Find? = data().finds.get(id)
-    override suspend fun deleteFind(id: Long): Boolean = data().finds.delete(id)
+    override suspend fun deleteFind(id: Long): Boolean {
+        val uuid = data().finds.get(id)?.uuid
+        return data().finds.delete(id).also { if (it && uuid != null) findDeleted(uuid) }
+    }
     override suspend fun saveRock(rock: RockMeasurement): Long = data().rocks.save(rock)
     override suspend fun updateRock(rock: RockMeasurement) = data().rocks.update(rock)
     override suspend fun saveSpectrum(spectrum: SpectrumSnapshot): Long = data().spectra.save(spectrum)
@@ -76,13 +90,23 @@ class FieldTickStore(private val data: suspend () -> FieldTickData) : SurveyStor
         .map { list -> list.filter { it.isBackground }.map { Triple(it.id, it.deviceKey, it.endWallMs) }.toSet() }
         .distinctUntilChanged()
 
-    private class Recorder(private val r: SessionRecorder, override val startWallMs: Long?) : RecorderPort {
+    private class Recorder(
+        private val r: SessionRecorder,
+        override val startWallMs: Long?,
+        private val pressure: PressureSource?,
+    ) : RecorderPort {
         override val sessionId: Long get() = r.sessionId
         override val resumed: Boolean get() = r.resumed
         override val stats: StateFlow<SessionStats> get() = r.stats
-        override fun append(sample: Sample, fix: GeoFix?) = r.append(sample, fix)
+        override fun append(sample: Sample, fix: GeoFix?) = r.append(sample, fix, pressure?.latestHpa())
         override fun event(kind: String, level: AlarmLevel, payload: String, wallMs: Long) = r.event(kind, level, payload, wallMs)
         override fun setBackground(cps: Double?, microSvH: Double?, capturedAt: Long?) = r.setBackground(cps, microSvH, capturedAt)
-        override suspend fun finish() = r.finish()
+        override suspend fun finish() {
+            try {
+                r.finish()
+            } finally {
+                pressure?.stop()
+            }
+        }
     }
 }

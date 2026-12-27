@@ -1,6 +1,7 @@
 package app.fieldtick.zhava.data
 
 import app.fieldtick.community.data.*
+import app.fieldtick.map.LatLon
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -274,6 +275,74 @@ object ZhavaJson {
             energiesKeV = chart.map { it.first }.toDoubleArray(),
             counts = chart.map { it.second }.toDoubleArray(),
         )
+    }
+
+    /**
+     * `/areas` ("zájmové oblasti"): a bulk list of `{id, name, description, polygon:[{lat,lng}…], created, user,
+     * public, status}`. Only approved, public areas with a usable outer ring are kept; the polygon is normally one
+     * flat ring, but nested rings (outer first, then holes) are understood too. The server sends no type field.
+     */
+    fun areas(text: String): List<CommunityArea> {
+        val root = parse(text)
+        val items: List<JsonElement> = when (root) {
+            is JsonArray -> root
+            is JsonObject -> (root["areas"] as? JsonArray)
+                ?: (root["items"] as? JsonArray)
+                ?: (root["data"] as? JsonArray)
+                ?: root.values.filterIsInstance<JsonObject>()
+            else -> emptyList()
+        }
+        return items.mapNotNull { (it as? JsonObject)?.let(::area) }.distinctBy { it.id }
+    }
+
+    internal fun area(o: JsonObject): CommunityArea? {
+        if (o.isPrivate()) return null
+        o.string("status")?.let { if (!it.equals("approved", ignoreCase = true)) return null }
+        val id = o.long("id") ?: return null
+        val rings = rings(o["polygon"] ?: o["points"] ?: o["coordinates"]) ?: return null
+        return CommunityArea(
+            id = id,
+            name = o.string("name", "title")?.takeIf { it.isNotBlank() } ?: "#$id",
+            description = o.string("description", "text"),
+            rings = rings,
+            createdMs = time(o["created"]),
+            authorNick = o.string("user", "author"),
+        )
+    }
+
+    /** Normalised rings (open, ≥ 3 distinct valid vertices); null when there is no usable outer ring. */
+    internal fun rings(el: JsonElement?): List<List<LatLon>>? {
+        var e = el
+        // Some PHP backends send the polygon as an encoded JSON string.
+        if (e is JsonPrimitive && e !is JsonNull && e.content.trimStart().startsWith("[")) e = runCatching { parse(e.content) }.getOrNull()
+        val arr = e as? JsonArray ?: return null
+        if (arr.isEmpty()) return null
+        // [{lat,lng}…] or [[lat,lng]…] is one ring; an array of such arrays is a list of rings.
+        val first = arr.first()
+        val nested = first is JsonArray && first.firstOrNull().let { it is JsonObject || it is JsonArray }
+        val rawRings: List<JsonArray> = if (nested) arr.filterIsInstance<JsonArray>() else listOf(arr)
+        val rings = rawRings.map { ring(it) }
+        val outer = rings.firstOrNull() ?: return null
+        if (outer.isEmpty()) return null
+        return listOf(outer) + rings.drop(1).filter { it.isNotEmpty() }
+    }
+
+    private fun ring(arr: JsonArray): List<LatLon> {
+        val pts = ArrayList<LatLon>(arr.size)
+        for (v in arr) {
+            val lat: Double?
+            val lon: Double?
+            when (v) {
+                is JsonObject -> { lat = v.double("lat", "latitude"); lon = v.double("lng", "lon", "longitude") }
+                is JsonArray -> { lat = v.getOrNull(0)?.doubleOrNull(); lon = v.getOrNull(1)?.doubleOrNull() }
+                else -> continue
+            }
+            if (lat == null || lon == null || !validLatLon(lat, lon)) continue
+            val p = LatLon(lat, lon)
+            if (pts.lastOrNull() != p) pts += p
+        }
+        if (pts.size >= 2 && pts.first() == pts.last()) pts.removeAt(pts.size - 1)
+        return if (pts.size >= 3) pts else emptyList()
     }
 
     fun search(text: String): List<CommunitySearchHit> {

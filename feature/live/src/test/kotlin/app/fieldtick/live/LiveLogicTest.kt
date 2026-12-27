@@ -16,7 +16,7 @@ class LiveFormatTest {
         assertThat(LiveFormat.doseRate(1.234, locale = L)).isEqualTo("1.23")
         assertThat(LiveFormat.doseRate(15.24, locale = L)).isEqualTo("15.2")
         assertThat(LiveFormat.doseRate(152.4, locale = L)).isEqualTo("152")
-        assertThat(LiveFormat.doseRate(12_345.0, locale = L)).isEqualTo("12\u202F345")
+        assertThat(LiveFormat.doseRate(12_345.0, locale = L)).isEqualTo("12.3") // mSv/h
     }
 
     @Test fun doseRateConvertsUnits() {
@@ -39,10 +39,21 @@ class LiveFormatTest {
         assertThat("12\u202F000".trimZeros()).isEqualTo("12\u202F000")
     }
 
+    @Test fun doseRateScalesTheUnitAndNeverShowsFourDigits() {
+        assertThat(LiveFormat.doseRateText(999.4, locale = L)).isEqualTo("999\u00A0\u03BCSv/h")
+        assertThat(LiveFormat.doseRateText(999.5, locale = L)).isEqualTo("1.00\u00A0mSv/h")
+        assertThat(LiveFormat.doseRate(999.5, locale = L)).isEqualTo("1.00")
+        assertThat(LiveFormat.doseRateUnit(999.5)).isEqualTo("mSv/h")
+        assertThat(LiveFormat.doseRateText(1_500_000.0, locale = L)).isEqualTo("1.50\u00A0Sv/h")
+        assertThat(LiveFormat.doseText(999.5, L)).isEqualTo("1.00\u00A0mSv")
+        assertThat(LiveFormat.doseUnit(0.5)).isEqualTo("\u03BCSv")
+        assertThat(LiveFormat.doseRateLike(40.0, 1234.0, locale = L)).isEqualTo("0.040")
+    }
+
     @Test fun cpsRatioSigma() {
         assertThat(LiveFormat.cps(18.44, L)).isEqualTo("18.4")
-        assertThat(LiveFormat.cps(2280.0, L)).isEqualTo("2280")
-        assertThat(LiveFormat.cps(12_280.0, L)).isEqualTo("12\u202F280")
+        assertThat(LiveFormat.cps(2280.0, L)).isEqualTo("2.28k")
+        assertThat(LiveFormat.cps(12_280.0, L)).isEqualTo("12.3k")
         assertThat(LiveFormat.ratio(4.11, L)).isEqualTo("×4.1")
         assertThat(LiveFormat.ratio(126.7, L)).isEqualTo("×127")
         assertThat(LiveFormat.sigma(4.24, L)).isEqualTo("+4.2σ")

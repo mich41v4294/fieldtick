@@ -1,6 +1,8 @@
 package app.fieldtick
 
 import android.Manifest
+import app.fieldtick.ui.map.NavKind
+import app.fieldtick.ui.map.MapFocus
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -8,6 +10,10 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.KeyboardShortcutInfo
+import android.view.Menu
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -15,9 +21,14 @@ import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
 import app.fieldtick.engine.AudioProblem
 import app.fieldtick.importer.IntentUriExtractor
+import app.fieldtick.qr.FindLink
 import app.fieldtick.lan.LocalNetworkPermission
 import app.fieldtick.service.RadiacodeService
 import app.fieldtick.session.Target
+import app.fieldtick.session.autoResumeAllowed
+import app.fieldtick.ui.group.GroupFindIntents
+import app.fieldtick.ui.group.GroupIntents
+import app.fieldtick.ui.location.LocationIntents
 import app.fieldtick.ui.shell.AppRequest
 import app.fieldtick.ui.shell.FieldTickAppRoot
 import app.fieldtick.ui.shell.ShellViewModel
@@ -51,6 +62,7 @@ class MainActivity : ComponentActivity() {
         if (!app.resumeAttempted) {
             app.resumeAttempted = true
             resumeRememberedDetector()
+            countAppStart()
         }
     }
 
@@ -65,6 +77,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Hardware-keyboard shortcuts for the system's shortcut helper (Meta + /): tab switching and back (see `shellKeyboardShortcuts`). */
+    override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>, menu: Menu?, deviceId: Int) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        val tabs = listOf(R.string.ft_tab_live, R.string.ft_tab_map, R.string.ft_tab_records, R.string.ft_tab_spectrum, R.string.ft_tab_settings)
+        val shortcuts = tabs.mapIndexed { i, label -> KeyboardShortcutInfo(getString(label), KeyEvent.KEYCODE_1 + i, KeyEvent.META_CTRL_ON) } +
+            KeyboardShortcutInfo(getString(R.string.ft_shortcut_back), KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.META_ALT_ON)
+        data += KeyboardShortcutGroup(getString(R.string.ft_shortcuts_group), shortcuts)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIntent(intent)
@@ -72,10 +93,48 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         intent ?: return
+        // A friend's find (group notification): the find is looked up in the group state, extras are only an id.
+        GroupFindIntents.parse(intent)?.let { (uuid, navigate) ->
+            requests.trySend(AppRequest.OpenGroupFind(uuid, navigate))
+            return
+        }
+        // "A friend started an outing" (group notification): open that group.
+        GroupIntents.parseOpenGroup(intent)?.let { id ->
+            requests.trySend(AppRequest.OpenGroup(id))
+            return
+        }
         // "Enable audio" from the survey notification: the activity is visible now, so audio may start.
         if (intent.action == RadiacodeService.ACTION_ENABLE_AUDIO) app.graph.commands.enableAudio()
         if (intent.action == RadiacodeService.ACTION_ENABLE_AUDIO || intent.getStringExtra(EXTRA_OPEN) == OPEN_LIVE) {
             requests.trySend(AppRequest.OpenLive)
+            return
+        }
+        // "Navigate to" a spot of a drive (from the car screen's summary).
+        if (intent.action == ACTION_NAVIGATE_SPOT) {
+            val lat = intent.getDoubleExtra(EXTRA_LAT, Double.NaN)
+            val lon = intent.getDoubleExtra(EXTRA_LON, Double.NaN)
+            if (lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0) {
+                val name = intent.getStringExtra(EXTRA_NAME).orEmpty().take(60)
+                requests.trySend(AppRequest.NavigateTo(MapFocus.Target(
+                    lat, lon, name, kind = NavKind.REVISIT_SPOT,
+                    spotWallMs = intent.getLongExtra(EXTRA_WALL_MS, 0L).takeIf { it > 0L },
+                )))
+            }
+            return
+        }
+        // Launcher quick action "Scan label".
+        if (intent.action == ACTION_SCAN_LABEL) {
+            requests.trySend(AppRequest.OpenScanLabel)
+            return
+        }
+        // A scanned/tapped sample-label link: never an import. Validated strictly; anything else is dropped.
+        if (intent.action == Intent.ACTION_VIEW && intent.data?.scheme.equals(FindLink.SCHEME, ignoreCase = true)) {
+            FindLink.parse(intent.dataString)?.let { requests.trySend(AppRequest.OpenFindLink(it)) }
+            return
+        }
+        // A location from another app (geo: link, GeoShare, shared Google Maps / Mapy.cz text): never an import.
+        LocationIntents.resultOf(intent)?.let {
+            requests.trySend(AppRequest.OpenLocation(it))
             return
         }
         val incoming = IntentUriExtractor.extract(intent)
@@ -96,10 +155,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Counts a launch for the one-time "Found a problem? Report it on GitHub" tip (shown from the third start). */
+    private fun countAppStart() {
+        lifecycleScope.launch {
+            runCatching { app.graph.uiPrefs.update { it.copy(appStarts = minOf(it.appStarts + 1, 99)) } }
+        }
+    }
+
     /** Cold start: reconnect to the remembered detector (not after "Release detector"), reading prefs off the main thread. */
     private fun resumeRememberedDetector() {
         lifecycleScope.launch {
             val target = withContext(Dispatchers.IO) { if (app.autoResume) app.savedTarget() else null } ?: return@launch
+            // A remembered driver simulator is only offered while developer mode is on: never
+            // resurrect it after developer mode was turned off (read the pref authoritatively).
+            val developerMode = if (target is Target.DriverSimulator) {
+                runCatching { app.graph.uiPrefs.current().developerMode }.getOrDefault(false)
+            } else {
+                true
+            }
+            if (!target.autoResumeAllowed(developerMode)) {
+                app.graph.session.log("auto-resume skipped: remembered driver simulator, developer mode is off")
+                return@launch
+            }
             // Each target declares the permissions its own transport needs. In particular, audio
             // auto-resume must not be blocked by Bluetooth and LAN must not require it either.
             if (requiredPermissionsForTarget(target).any { !granted(it) }) return@launch
@@ -114,7 +191,18 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Extra on activity intents: which screen to show. */
         const val EXTRA_OPEN = "app.fieldtick.OPEN"
+
+        /** Static launcher shortcut (res/xml/shortcuts.xml): open the QR label scanner. */
+        const val ACTION_SCAN_LABEL = "app.fieldtick.action.SCAN_LABEL"
         const val OPEN_LIVE = "live"
+
+        /** Car screen's summary: guide to a spot of the drive (extras [EXTRA_LAT], [EXTRA_LON], [EXTRA_NAME]). */
+        const val ACTION_NAVIGATE_SPOT = "app.fieldtick.action.NAVIGATE_SPOT"
+        const val EXTRA_LAT = "app.fieldtick.LAT"
+        const val EXTRA_LON = "app.fieldtick.LON"
+        const val EXTRA_NAME = "app.fieldtick.NAME"
+        /** When the spot was marked (epoch ms); shown as "Spot marked while driving · 14:32". */
+        const val EXTRA_WALL_MS = "app.fieldtick.WALL_MS"
 
         /** Intent that opens the app on the Live tab (notification taps). */
         fun openLiveIntent(context: Context): Intent =

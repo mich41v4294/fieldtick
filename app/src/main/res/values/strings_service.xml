@@ -10,7 +10,7 @@
     <string name="ft_notif_chip_lost">LOST</string>
     <string name="ft_notif_chip_no_data">NO DATA</string>
     <string name="ft_notif_chip_off">OFF</string>
-    <string name="ft_notif_recording">recording</string>
+    <string name="ft_notif_recording">Recording survey</string>
     <string name="ft_notif_stop">Stop</string>
     <string name="ft_notif_mute">Mute sounds</string>
     <string name="ft_notif_unmute">Unmute sounds</string>
@@ -19,8 +19,8 @@
     <string name="ft_notif_stopped">FieldTick stopped. Tap to resume monitoring</string>
     <!-- Alarm notification -->
     <string name="ft_notif_acknowledge">Acknowledge</string>
-    <string name="ft_notif_alarm_lost">Detector connection lost</string>
-    <string name="ft_notif_alarm_danger">FieldTick: DANGER</string>
+    <string name="ft_notif_alarm_lost">FieldTick: connection lost</string>
+    <string name="ft_notif_alarm_danger">FieldTick: HIGH ALARM</string>
     <string name="ft_notif_alarm_warning">FieldTick: warning</string>
     <string name="ft_notif_alarm_notice">FieldTick: notice</string>
     <string name="ft_notif_alarm_normal">FieldTick: back to normal</string>

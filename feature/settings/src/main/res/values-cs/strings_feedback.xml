@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feedback_header">Nápověda a zpětná vazba</string>
+    <string name="feedback_report">Nahlásit problém</string>
+    <string name="feedback_report_summary">Otevře na GitHubu hlášení chyby už vyplněné verzí aplikace a telefonu</string>
+    <string name="feedback_feature">Navrhnout funkci</string>
+    <string name="feedback_feature_summary">Navrhněte vylepšení na GitHubu</string>
+    <string name="feedback_detector">Požádat o podporu detektoru</string>
+    <string name="feedback_detector_summary">Požádejte o detektor, který FieldTick zatím nepodporuje</string>
+    <string name="feedback_known">Zobrazit známé problémy</string>
+    <string name="feedback_known_summary">Podívejte se, co už bylo na GitHubu nahlášeno</string>
+    <string name="feedback_footer">GitHub je služba třetí strany a vyžaduje účet na GitHubu. FieldTick sám nic neodesílá: stránka se otevře ve vašem prohlížeči a je předvyplněná neosobními údaji, například verzí aplikace, modelem telefonu a modelem detektoru. Bezpečnostní problémy nezveřejňujte veřejně; viz SECURITY.md v repozitáři.</string>
+    <string name="feedback_tip_title">Našli jste problém?</string>
+    <string name="feedback_tip_body">Nahlaste ho na GitHubu, je to nejlepší cesta k opravě. Formulář za vás vyplníme.</string>
+    <string name="feedback_tip_dismiss">Zavřít</string>
+    <string name="diag_github">Nahlásit na GitHubu</string>
+    <string name="diag_github_hint">Nejlepší cesta k opravě problému. FieldTick uloží níže popsaný ZIP bez osobních údajů do složky Stažené soubory a otevře předvyplněný formulář na GitHubu. Potřebujete účet na GitHubu a nic se neodešle, dokud formulář sami neodešlete.</string>
+</resources>

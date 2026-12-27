@@ -26,7 +26,7 @@
     <string name="live_level_none">normal</string>
     <string name="live_level_notice">elevated</string>
     <string name="live_level_warning">high</string>
-    <string name="live_level_danger">danger</string>
+    <string name="live_level_danger">very high</string>
     <string name="live_level_lost">no data</string>
     <string name="live_unit_spoken_usvh">microsieverts per hour</string>
     <string name="live_unit_spoken_nsvh">nanosieverts per hour</string>
@@ -39,11 +39,11 @@
     <string name="live_unit_spoken_cps_fraction">counts per second</string>
 
     <!-- Metric tiles -->
-    <string name="live_tile_background">bg ratio</string>
-    <string name="live_tile_sigma">signif.</string>
-    <string name="live_tile_session_dose">dose µSv</string>
-    <string name="live_tile_no_bg">set bg</string>
-    <string name="live_usv" translatable="false">µSv</string>
+    <string name="live_tile_background">× background</string>
+    <string name="live_tile_sigma">Certainty (σ)</string>
+    <string name="live_tile_session_dose">dose %1$s</string>
+    <string name="live_tile_no_bg">no bg yet</string>
+    <string name="live_usv" translatable="false">μSv</string>
 
     <!-- Status row -->
     <string name="live_status_battery" tools:ignore="PluralsCandidate">Detector battery %1$d percent</string>
@@ -93,8 +93,14 @@
     <string name="live_record_options">Recording options</string>
     <string name="live_start_session">Start session</string>
     <string name="live_stop_session">Stop session</string>
-    <string name="live_stop_survey">Stop survey</string>
-    <string name="live_measure_rock">Measure a rock</string>
+    <string name="live_stop_survey">Disconnect and stop survey</string>
+    <string name="live_stop_survey_confirm_title">Stop survey?</string>
+    <string name="live_stop_survey_confirm_body">This disconnects the detector and ends the survey. What was recorded so far is kept.</string>
+    <string name="live_stop_survey_confirm">Stop survey</string>
+    <string name="live_measure_rock">Quick rock reading</string>
+    <string name="live_measure_rock_standard">Standard rock measurement (guided)</string>
+    <string name="live_scan_label">Scan sample label</string>
+    <string name="live_open_car_mode">Car mode</string>
     <string name="live_not_recording">Not recording</string>
     <string name="live_session_hint">Track, dose and finds are saved</string>
     <string name="live_recording">Recording</string>
@@ -110,7 +116,7 @@
     <string name="live_bg_remaining" translatable="false">%1$d\u00A0s</string>
     <string name="live_cancel">Cancel</string>
     <string name="live_bg_missing_title">No background yet</string>
-    <string name="live_bg_missing_hint">Capture 60\u00A0s on plain ground to see × background and σ.</string>
+    <string name="live_bg_missing_hint">Capture 60\u00A0s on plain ground to compare readings with the background (× background) and see how certain a rise is (σ).</string>
     <string name="live_bg_unsteady_title">Background unsteady – recapture?</string>
     <string name="live_bg_unsteady_hint">Readings varied more than counting noise during the capture (a hotspot or changing ground). Outliers were left out, but a new capture on plain ground is more reliable.</string>
     <string name="live_bg_unsteady_recapture">Recapture</string>

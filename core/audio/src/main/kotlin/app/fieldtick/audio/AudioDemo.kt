@@ -27,6 +27,10 @@ import kotlin.random.Random
  * switches the engine to the requested mode and restores [restoreMode] at the end; call
  * `outputs.applyConfig(...)` afterwards if settings changed meanwhile.
  *
+ * A running scenario can be suspended with [pause] and continued with [resume]: the loop waits
+ * between steps, so at most one interval of already-scheduled ticks still sounds. Speech and
+ * single earcons can't be paused (the Android TTS engine and a sounding earcon have no pause).
+ *
  * Not thread-safe; use from the UI thread. Cancel the returned [Job] to stop.
  */
 class AudioDemo(
@@ -39,16 +43,33 @@ class AudioDemo(
 ) {
     private var job: Job? = null
     private val random = Random(SystemClock.elapsedRealtime())
+    private val gate = PauseGate()
+
+    /** Suspends the running scenario between steps; the next [resume] continues where it left off. */
+    fun pause() {
+        gate.pause()
+    }
+
+    /** Continues a scenario suspended by [pause]. */
+    fun resume() {
+        gate.resume()
+    }
+
+    /** True while [pause] holds the running scenario between steps. */
+    val isPaused: Boolean get() = gate.isPaused
 
     /** Plays a ~[durationS] s walk over a hot spot in [mode]. Cancels a running demo first. */
     fun playScenario(mode: SoundMode, durationS: Int = 14, announce: Boolean = false): Job {
         job?.cancel()
+        gate.resume()
         outputs.start()
         outputs.engine.setMode(mode)
         return scope.launch {
             try {
                 val steps = durationS * 2
                 for (i in 0 until steps) {
+                    if (!isActive) break
+                    gate.await()
                     if (!isActive) break
                     val x = (i - steps / 2.0) / (steps / 6.0)
                     val cps = backgroundCps * (1 + (peakFactor - 1) * exp(-x * x))
@@ -87,9 +108,12 @@ class AudioDemo(
     /** Plays all earcons in sequence with a pause, so they can be compared. */
     fun playAllEarcons(gapMs: Long = 900): Job {
         job?.cancel()
+        gate.resume()
         outputs.start()
         return scope.launch {
             for (e in Earcon.entries) {
+                gate.await()
+                if (!isActive) break
                 outputs.engine.playEarcon(e)
                 delay(outputs.engine.earconDurationMs(e) + gapMs)
             }
@@ -111,6 +135,7 @@ class AudioDemo(
     /** Plays a representative alert of each kind (earcon + phrase), spaced out. */
     fun playAllAlerts(gapMs: Long = 4_500): Job {
         job?.cancel()
+        gate.resume()
         outputs.start()
         val alerts = listOf(
             AudioAlert(AlertKind.DOSE_RATE, AlarmLevel.NOTICE, doseRateMicroSvH = 1.2),
@@ -128,6 +153,8 @@ class AudioDemo(
         )
         return scope.launch {
             for (a in alerts) {
+                gate.await()
+                if (!isActive) break
                 outputs.onAlert(a)
                 delay(gapMs)
             }

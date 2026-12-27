@@ -200,6 +200,219 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test fun migrate6To7AddsEmptyHeatCacheAndKeepsSamples() {
+        helper.createDatabase(DB, 6).use { db ->
+            db.execSQL("INSERT INTO sessions (id, uuid, startWallMs, deviceSerial, deviceModel, firmware, name, note, maxDoseRate, maxCps, sessionDoseMicroSv, distanceM, sampleCount, isPrivate, deviceDriver, deviceKey) VALUES (1, 'u', 1, 's', 'm', 'f', 'n', '', 0, 0, 0, 0, 1, 1, 'radiacode', 's')")
+            db.execSQL("INSERT INTO samples (sessionId, wallMs, elapsedMs, cps, cpsErrPct, doseRateMicroSvH, doseRateErrPct, lat, lon, accuracyM) VALUES (1, 1, 1, 20, 5, 0.2, 0, 49.0, 17.0, 4)")
+        }
+        val db = helper.runMigrationsAndValidate(DB, 7, true, *FieldTickDatabase.MIGRATIONS)
+        db.query("SELECT COUNT(*) FROM heat_cells").use { c -> c.moveToFirst(); assertThat(c.getInt(0)).isEqualTo(0) }
+        db.query("SELECT COUNT(*) FROM heat_state").use { c -> c.moveToFirst(); assertThat(c.getInt(0)).isEqualTo(0) }
+        db.query("SELECT COUNT(*) FROM samples").use { c -> c.moveToFirst(); assertThat(c.getInt(0)).isEqualTo(1) }
+        db.close()
+        // The lazily built cache picks up the pre-existing samples.
+        val room = openRoom()
+        try {
+            kotlinx.coroutines.runBlocking {
+                val repo = app.fieldtick.data.HeatHistoryRepository(room, kotlinx.coroutines.Dispatchers.IO)
+                assertThat(repo.catchUp()).isEqualTo(1)
+                val box = app.fieldtick.data.HeatBox(48.9, 16.9, 49.1, 17.1)
+                assertThat(repo.queryLevel(box, 21).cells.single().n).isEqualTo(1)
+            }
+        } finally {
+            room.close()
+        }
+    }
+
+    /** v8 adds the shared-trip origin columns: old rows read as the user's own (NULL) and stay intact. */
+    @Test fun migrate7To8AddsNullableOriginColumnsToSessionsAndFinds() {
+        helper.createDatabase(DB, 7).use { db ->
+            db.execSQL("INSERT INTO sessions (id, uuid, startWallMs, deviceSerial, deviceModel, firmware, name, note, maxDoseRate, maxCps, sessionDoseMicroSv, distanceM, sampleCount, isPrivate, deviceDriver, deviceKey) VALUES (1, 'su', 1, 's', 'm', 'f', 'n', '', 0, 0, 0, 0, 0, 1, 'radiacode', 's')")
+            db.execSQL("INSERT INTO finds (id, uuid, sessionId, wallMs, name, note, photoPaths, peakDoseRate, peakCps, isPrivate) VALUES (1, 'fu', 1, 5, 'rock', '', '', 1.5, 20, 1)")
+        }
+        val db = helper.runMigrationsAndValidate(DB, 8, true, *FieldTickDatabase.MIGRATIONS)
+        db.query("SELECT originTripUuid, originLabel, name FROM sessions").use { c ->
+            assertThat(c.moveToFirst()).isTrue()
+            assertThat(c.isNull(0)).isTrue()
+            assertThat(c.isNull(1)).isTrue()
+            assertThat(c.getString(2)).isEqualTo("n")
+        }
+        db.query("SELECT originTripUuid, originLabel, name FROM finds").use { c ->
+            assertThat(c.moveToFirst()).isTrue()
+            assertThat(c.isNull(0)).isTrue()
+            assertThat(c.isNull(1)).isTrue()
+            assertThat(c.getString(2)).isEqualTo("rock")
+        }
+        db.close()
+        // Room reads the migrated rows and can write an origin.
+        val room = openRoom()
+        try {
+            kotlinx.coroutines.runBlocking {
+                val s = room.sessionDao().get(1)!!
+                assertThat(s.originTripUuid).isNull()
+                room.sessionDao().update(s.copy(originTripUuid = "t", originLabel = "Trip"))
+                assertThat(room.sessionDao().get(1)!!.originLabel).isEqualTo("Trip")
+            }
+        } finally {
+            room.close()
+        }
+    }
+
+    /** v9 adds the voice notes table: existing finds simply have none, and a note is removed with its find. */
+    @Test fun migrate8To9AddsVoiceNotesTableThatCascadesWithFinds() {
+        helper.createDatabase(DB, 8).use { db ->
+            db.execSQL("INSERT INTO finds (id, uuid, wallMs, name, note, photoPaths, peakDoseRate, peakCps, isPrivate) VALUES (1, 'fu', 5, 'rock', '', '', 1.5, 20, 1)")
+        }
+        val db = helper.runMigrationsAndValidate(DB, 9, true, *FieldTickDatabase.MIGRATIONS)
+        db.query("SELECT COUNT(*) FROM voice_notes").use { c ->
+            assertThat(c.moveToFirst()).isTrue()
+            assertThat(c.getInt(0)).isEqualTo(0)
+        }
+        db.close()
+        val room = openRoom()
+        try {
+            kotlinx.coroutines.runBlocking {
+                val id = room.voiceNoteDao().insert(app.fieldtick.data.db.VoiceNote(findId = 1, fileName = "a.m4a", durationMs = 4_000, createdAtWallMs = 9, label = "Spot"))
+                assertThat(room.voiceNoteDao().forFind(1).map { it.fileName }).containsExactly("a.m4a")
+                assertThat(room.voiceNoteDao().get(id)!!.label).isEqualTo("Spot")
+                room.findDao().delete(1)
+                assertThat(room.voiceNoteDao().count()).isEqualTo(0)
+            }
+        } finally {
+            room.close()
+        }
+    }
+
+    /** v10 adds the nullable barometer reading to samples: old rows read NULL and stay intact; new rows keep a value. */
+    @Test fun migrate9To10AddsNullablePressureToSamples() {
+        helper.createDatabase(DB, 9).use { db ->
+            db.execSQL("INSERT INTO sessions (id, uuid, startWallMs, deviceSerial, deviceModel, firmware, name, note, maxDoseRate, maxCps, sessionDoseMicroSv, distanceM, sampleCount, isPrivate, deviceDriver, deviceKey) VALUES (1, 'u', 1, 's', 'm', 'f', 'n', '', 0, 0, 0, 0, 1, 1, 'radiacode', 's')")
+            db.execSQL("INSERT INTO samples (sessionId, wallMs, elapsedMs, cps, cpsErrPct, doseRateMicroSvH, doseRateErrPct, lat, lon, accuracyM, altitudeM) VALUES (1, 1, 1, 20, 5, 0.2, 0, 49.0, 17.0, 4, 312.5)")
+        }
+        val db = helper.runMigrationsAndValidate(DB, 10, true, *FieldTickDatabase.MIGRATIONS)
+        db.query("SELECT pressureHpa, altitudeM FROM samples").use { c ->
+            assertThat(c.moveToFirst()).isTrue()
+            assertThat(c.isNull(0)).isTrue()
+            assertThat(c.getDouble(1)).isEqualTo(312.5)
+        }
+        db.close()
+        val room = openRoom()
+        try {
+            kotlinx.coroutines.runBlocking {
+                val dao = room.sampleDao()
+                assertThat(dao.all(1).single().pressureHpa).isNull()
+                dao.insertAll(listOf(SamplePoint(sessionId = 1, wallMs = 2, elapsedMs = 2, cps = 1.0, cpsErrPct = 1.0, doseRateMicroSvH = 0.1, pressureHpa = 975.25)))
+                assertThat(dao.all(1).map { it.pressureHpa }).containsExactly(null, 975.25).inOrder()
+            }
+        } finally {
+            room.close()
+        }
+    }
+
+    /** v11 adds the check-source tables: nothing else changes, and runs cascade-delete with their source. */
+    @Test fun migrate10To11AddsCheckSourceTables() {
+        helper.createDatabase(DB, 10).use { db ->
+            db.execSQL("INSERT INTO sessions (id, uuid, startWallMs, deviceSerial, deviceModel, firmware, name, note, maxDoseRate, maxCps, sessionDoseMicroSv, distanceM, sampleCount, isPrivate, deviceDriver, deviceKey) VALUES (1, 'u', 1, 's', 'm', 'f', 'n', '', 0, 0, 0, 0, 0, 1, 'radiacode', 's')")
+        }
+        val db = helper.runMigrationsAndValidate(DB, 11, true, *FieldTickDatabase.MIGRATIONS)
+        db.query("SELECT COUNT(*) FROM sessions").use { c -> c.moveToFirst(); assertThat(c.getInt(0)).isEqualTo(1) }
+        db.query("SELECT COUNT(*) FROM check_sources").use { c -> c.moveToFirst(); assertThat(c.getInt(0)).isEqualTo(0) }
+        db.close()
+        val room = openRoom()
+        try {
+            kotlinx.coroutines.runBlocking {
+                val dao = room.checkSourceDao()
+                val id = dao.insertSource(CheckSourceRecord(name = "Salt", createdAtWallMs = 1))
+                dao.insertRun(app.fieldtick.data.CheckSourceRepositoryTest.record(id, wallMs = 5))
+                assertThat(dao.runsOfSource(id)).hasSize(1)
+                dao.deleteSource(id)
+                assertThat(dao.allRuns()).isEmpty()
+            }
+        } finally {
+            room.close()
+        }
+    }
+
+    /** v12 adds the coverage cache and the survey areas: nothing else changes; cells cascade with their session. */
+    @Test fun migrate11To12AddsCoverageTablesThatCascadeWithSessions() {
+        helper.createDatabase(DB, 11).use { db ->
+            db.execSQL("INSERT INTO sessions (id, uuid, startWallMs, deviceSerial, deviceModel, firmware, name, note, maxDoseRate, maxCps, sessionDoseMicroSv, distanceM, sampleCount, isPrivate, deviceDriver, deviceKey) VALUES (1, 'u', 1, 's', 'm', 'f', 'n', '', 0, 0, 0, 0, 1, 1, 'radiacode', 's')")
+            db.execSQL("INSERT INTO samples (sessionId, wallMs, elapsedMs, cps, cpsErrPct, doseRateMicroSvH, doseRateErrPct, lat, lon, accuracyM) VALUES (1, 1, 1, 20, 5, 0.2, 0, 49.0, 17.0, 4)")
+        }
+        val db = helper.runMigrationsAndValidate(DB, 12, true, *FieldTickDatabase.MIGRATIONS)
+        db.query("SELECT COUNT(*) FROM samples").use { c -> c.moveToFirst(); assertThat(c.getInt(0)).isEqualTo(1) }
+        db.query("SELECT COUNT(*) FROM coverage_cells").use { c -> c.moveToFirst(); assertThat(c.getInt(0)).isEqualTo(0) }
+        db.query("SELECT COUNT(*) FROM survey_areas").use { c -> c.moveToFirst(); assertThat(c.getInt(0)).isEqualTo(0) }
+        db.close()
+        val room = openRoom()
+        try {
+            kotlinx.coroutines.runBlocking {
+                val dao = room.coverageDao()
+                dao.insertCells(listOf(CoverageCellRow(1, 100, 200), CoverageCellRow(1, 100, 200), CoverageCellRow(1, 101, 200)))
+                assertThat(dao.cellCount(1)).isEqualTo(2)
+                val id = dao.insertArea(SurveyArea(name = "A", polygon = "1.0,1.0;1.0,2.0;2.0,2.0", createdWallMs = 5))
+                assertThat(dao.area(id)!!.sweepActive).isFalse()
+                // The pre-existing sample is marked lazily, from the watermark.
+                assertThat(dao.state()).isNull()
+                assertThat(dao.samples(0, dao.maxSampleRowId()!!, 10)).hasSize(1)
+                room.sessionDao().delete(1)
+                assertThat(dao.cellCount(1)).isEqualTo(0)
+            }
+        } finally {
+            room.close()
+        }
+    }
+
+    /** v13 adds the group tables and `sessions.groupOutingId`: existing sessions survive and stay unlinked. */
+    @Test fun migrate12To13AddsGroupTablesAndSessionLink() {
+        helper.createDatabase(DB, 12).use { db ->
+            db.execSQL("INSERT INTO sessions (id, uuid, startWallMs, deviceSerial, deviceModel, firmware, name, note, maxDoseRate, maxCps, sessionDoseMicroSv, distanceM, sampleCount, isPrivate, deviceDriver, deviceKey) VALUES (1, 'u', 1, 's', 'm', 'f', 'n', '', 0, 0, 0, 0, 1, 1, 'radiacode', 's')")
+        }
+        val db = helper.runMigrationsAndValidate(DB, 13, true, *FieldTickDatabase.MIGRATIONS)
+        db.query("SELECT COUNT(*), COUNT(groupOutingId) FROM sessions").use { c ->
+            c.moveToFirst(); assertThat(c.getInt(0)).isEqualTo(1); assertThat(c.getInt(1)).isEqualTo(0)
+        }
+        for (t in app.fieldtick.data.group.GroupDataGuard.GROUP_TABLES - "group_kv") { // group_kv arrives with v16
+            db.query("SELECT COUNT(*) FROM $t").use { c -> c.moveToFirst(); assertThat(c.getInt(0)).isEqualTo(0) }
+        }
+        db.close()
+    }
+
+    /** v14 adds the area-management columns: existing areas (also a running group sweep) keep everything and read as drawn. */
+    @Test fun migrate13To14KeepsAreasAndDefaultsTheNewColumns() {
+        helper.createDatabase(DB, 13).use { db ->
+            db.execSQL("INSERT INTO survey_areas (id, name, polygon, createdWallMs, sourceLabel, sweepActive, sweepSpacingM, sweepBearingDeg, sweepStartedWallMs, groupPlanId) VALUES (1, 'Halda', '50.0,14.0;50.0,14.001;50.001,14.001', 5, 'layer', 1, 4.0, 90.0, 6, 'plan-1')")
+        }
+        val db = helper.runMigrationsAndValidate(DB, 14, true, *FieldTickDatabase.MIGRATIONS)
+        db.query("SELECT name, sourceLabel, sweepActive, groupPlanId, kind, circleLat, circleRadiusM, lastSweptWallMs, elevationSamples, sweepPlan, groupProposerHex FROM survey_areas").use { c ->
+            assertThat(c.moveToFirst()).isTrue()
+            assertThat(c.getString(0)).isEqualTo("Halda")
+            assertThat(c.getString(1)).isEqualTo("layer")
+            assertThat(c.getInt(2)).isEqualTo(1)
+            assertThat(c.getString(3)).isEqualTo("plan-1")
+            assertThat(c.getString(4)).isEqualTo("DRAWN")
+            for (i in 5..10) assertThat(c.isNull(i)).isTrue()
+        }
+        db.close()
+    }
+
+    /** v15 adds `finds.shareWithGroup`: private finds stay Private, public finds stay Public, nothing becomes Group by itself. */
+    @Test fun migrate14To15KeepsFindVisibility() {
+        helper.createDatabase(DB, 14).use { db ->
+            for ((id, priv) in listOf(1 to 1, 2 to 0)) {
+                db.execSQL("INSERT INTO finds (id, uuid, wallMs, name, note, photoPaths, peakDoseRate, peakCps, isPrivate) VALUES ($id, 'f$id', 5, 'n', '', '', 1.0, 2.0, $priv)")
+            }
+        }
+        val db = helper.runMigrationsAndValidate(DB, 15, true, *FieldTickDatabase.MIGRATIONS)
+        db.query("SELECT id, isPrivate, shareWithGroup FROM finds ORDER BY id").use { c ->
+            assertThat(c.moveToFirst()).isTrue()
+            assertThat(c.getInt(1)).isEqualTo(1); assertThat(c.getInt(2)).isEqualTo(0)
+            assertThat(c.moveToNext()).isTrue()
+            assertThat(c.getInt(1)).isEqualTo(0); assertThat(c.getInt(2)).isEqualTo(0)
+        }
+        db.close()
+    }
+
     private fun openRoom(): FieldTickDatabase {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         return androidx.room.Room.databaseBuilder(ctx, FieldTickDatabase::class.java, DB)
@@ -225,5 +438,92 @@ class DatabaseMigrationTest {
 
     private companion object {
         const val DB = "migration-test.db"
+    }
+
+    /** v16 adds `group_kv` and the blob bookkeeping columns: existing blob rows read as received/not own/thumbnail. */
+    @Test fun migrate15To16AddsGroupKvAndTheBlobColumns() {
+        helper.createDatabase(DB, 15).use { db ->
+            db.execSQL("INSERT INTO group_blobs (blobId, groupId, outingId, size, sha256, state, path) VALUES ('ab', 'g', 'o', 10, x'01', 1, NULL)")
+        }
+        val db = helper.runMigrationsAndValidate(DB, 16, true, *FieldTickDatabase.MIGRATIONS)
+        db.query("SELECT blobId, received, own, lastUsedMs, kind FROM group_blobs").use { c ->
+            assertThat(c.moveToFirst()).isTrue()
+            assertThat(c.getString(0)).isEqualTo("ab")
+            for (i in 1..4) assertThat(c.getLong(i)).isEqualTo(0L)
+        }
+        db.execSQL("INSERT INTO group_kv (groupId, `key`, value) VALUES ('g', 'k', x'0102')")
+        db.query("SELECT COUNT(*) FROM group_kv").use { c -> c.moveToFirst(); assertThat(c.getInt(0)).isEqualTo(1) }
+        db.close()
+    }
+
+    /** v17 adds `outing_archives` (a normal, backed-up table): nothing existing changes and the group tables stay out of it. */
+    @Test fun migrate16To17AddsTheOutingArchiveTable() {
+        helper.createDatabase(DB, 16).use { db ->
+            db.execSQL("INSERT INTO sessions (id, uuid, startWallMs, deviceSerial, deviceModel, firmware, name, note, maxDoseRate, maxCps, sessionDoseMicroSv, distanceM, sampleCount, isPrivate, deviceDriver, deviceKey) VALUES (1, 'u', 1, 's', 'm', 'f', 'n', '', 0, 0, 0, 0, 1, 1, 'radiacode', 's')")
+        }
+        val db = helper.runMigrationsAndValidate(DB, 17, true, *FieldTickDatabase.MIGRATIONS)
+        db.query("SELECT COUNT(*) FROM sessions").use { c -> c.moveToFirst(); assertThat(c.getInt(0)).isEqualTo(1) }
+        db.query("SELECT COUNT(*) FROM outing_archives").use { c -> c.moveToFirst(); assertThat(c.getInt(0)).isEqualTo(0) }
+        db.execSQL("INSERT INTO outing_archives (outingKey, groupKey, groupName, outingName, startMs, endMs, savedAtMs, json) VALUES ('o', 'g', 'G', 'O', 1, NULL, 2, '{}')")
+        assertThat(app.fieldtick.data.group.GroupDataGuard.GROUP_TABLES).doesNotContain("outing_archives")
+        db.close()
+    }
+
+    /**
+     * v18 adds the cubic term and the calibration provenance to `spectra`: an existing row keeps its coefficients and
+     * reads a3 = 0 and "not recorded"; Room then reads and writes the new columns.
+     */
+    /** v19 keys `group_finds` by (outing, find): rows keep every column, and the same find can then live in two outings. */
+    @Test fun migrate18To19KeysGroupFindsPerOuting() {
+        helper.createDatabase(DB, 18).use { db ->
+            db.execSQL("INSERT INTO group_finds VALUES ('f1', 'o1', 'm1', 5, 1, 2, 30, 'Rock', 'n', 10, 20, 1500, 2, '{\"publishable\":true,\"photos\":[]}', 0, 42)")
+        }
+        helper.runMigrationsAndValidate(DB, 19, true, *FieldTickDatabase.MIGRATIONS).use { db ->
+            db.query("SELECT outingId, name, photoBlobsJson, savedFindId FROM group_finds WHERE findUuid = 'f1'").use { c ->
+                assertThat(c.moveToFirst()).isTrue()
+                assertThat(c.getString(0)).isEqualTo("o1"); assertThat(c.getString(1)).isEqualTo("Rock")
+                assertThat(c.getString(2)).isEqualTo("{\"publishable\":true,\"photos\":[]}"); assertThat(c.getLong(3)).isEqualTo(42L)
+            }
+            db.execSQL("INSERT INTO group_finds VALUES ('f1', 'o2', 'm1', 5, 1, 2, 30, 'Rock', 'n', 10, 20, 1500, 2, '[]', 0, NULL)")
+            db.query("SELECT COUNT(*) FROM group_finds WHERE findUuid = 'f1'").use { c -> c.moveToFirst(); assertThat(c.getInt(0)).isEqualTo(2) }
+        }
+    }
+
+    @Test fun migrate17To18AddsCalibrationProvenanceToSpectra() {
+        helper.createDatabase(DB, 17).use { db ->
+            db.execSQL(
+                "INSERT INTO spectra (uuid, startWallMs, endWallMs, realTimeS, liveTimeS, a0, a1, a2, counts, channels, totalCounts, " +
+                    "deviceSerial, deviceModel, name, note, isBackground, deviceDriver, deviceKey) VALUES ('p17', 1, 600000, 600, 598, -5, 2.9, 0.0004, ?, 4, 10, " +
+                    "'RC-110-000001', 'RC-110', 'old', '', 0, 'radiacode', 'RC-110-000001')",
+                arrayOf<Any>(SpectrumCodec.encode(longArrayOf(1, 2, 3, 4))),
+            )
+        }
+        helper.runMigrationsAndValidate(DB, 18, true, *FieldTickDatabase.MIGRATIONS).use { db ->
+            db.query("SELECT a0, a1, a2, a3, calSource, calId, calVersion, calCreatedWallMs, calDeviceCoefficients, calStale FROM spectra").use { c ->
+                assertThat(c.moveToFirst()).isTrue()
+                assertThat(c.getDouble(0)).isEqualTo(-5.0)
+                assertThat(c.getDouble(2)).isEqualTo(0.0004)
+                assertThat(c.getDouble(3)).isEqualTo(0.0)
+                for (i in 4..8) assertThat(c.isNull(i)).isTrue()
+                assertThat(c.getInt(9)).isEqualTo(0)
+            }
+        }
+        val room = openRoom()
+        try {
+            kotlinx.coroutines.runBlocking {
+                val old = room.spectrumDao().get(1L)!!
+                assertThat(old.calibrationProvenance).isNull()
+                assertThat(old.a3).isEqualTo(0.0)
+                val p = app.fieldtick.model.CalibrationProvenance(
+                    app.fieldtick.model.CalibrationSourceKind.IN_APP, "rec-1", 3, 1_700_000_000_000L, listOf(-6.0, 2.95, 2.0e-5), stale = true,
+                )
+                val id = room.spectrumDao().insert(old.copy(id = 0, uuid = "p18", a3 = -1.5e-9, calibration = p))
+                val back = room.spectrumDao().get(id)!!
+                assertThat(back.a3).isEqualTo(-1.5e-9)
+                assertThat(back.calibrationProvenance).isEqualTo(p)
+            }
+        } finally {
+            room.close()
+        }
     }
 }

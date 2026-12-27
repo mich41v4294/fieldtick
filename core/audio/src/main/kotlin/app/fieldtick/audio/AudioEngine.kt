@@ -118,6 +118,7 @@ class AudioEngine(
     @Volatile private var userMuted = false
     @Volatile private var headsetLost = false
     @Volatile private var ticksDeferred = false
+    @Volatile private var voiceHold = false
     private var callbackThread: HandlerThread? = null
     private var callbackHandler: Handler? = null
     private var alarmTrack: AudioTrack? = null
@@ -202,6 +203,16 @@ class AudioEngine(
         applyMute()
     }
 
+    /**
+     * Silences ticks/tones while the app records or plays a voice note (the microphone would pick them up). Not the
+     * user's mute: [AudioEngineState.muted] is unaffected. Alarms use their own track and still sound.
+     */
+    fun setVoiceNoteHold(hold: Boolean) {
+        if (hold == voiceHold) return
+        voiceHold = hold
+        applyMute()
+    }
+
     /** Mutes ticks and tones (earcons still play). */
     fun mute() { userMuted = true; applyMute() }
 
@@ -230,7 +241,7 @@ class AudioEngine(
     private fun applyMute() = synchronized(muteLock) {
         // Locked so that concurrent callers can't enqueue mute commands out of order.
         val suspended = headsetLost && suspendTicksWhenHeadsetLost
-        synth.setMuted(userMuted || suspended || ticksDeferred)
+        synth.setMuted(userMuted || suspended || ticksDeferred || voiceHold)
         _state.update { it.copy(muted = userMuted, ticksSuspended = suspended) }
     }
 

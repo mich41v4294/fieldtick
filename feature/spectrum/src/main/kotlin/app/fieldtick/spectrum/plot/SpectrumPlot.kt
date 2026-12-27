@@ -92,6 +92,10 @@ internal class PlotStrings(
     val net: String = "net %1\$s ± %2\$s",
     val seriesU238: String = "U-238 series",
     val seriesTh232: String = "Th-232 series",
+    /** x-axis unit of an uncalibrated spectrum (channel numbers). */
+    val channelUnit: String = "ch",
+    /** %1$s channel, for the readout of an uncalibrated spectrum. */
+    val channelCross: String = "ch %1\$s",
 ) {
     fun series(s: Series): String = when (s) {
         Series.U238 -> seriesU238
@@ -113,8 +117,10 @@ private fun rememberPlotStrings(): PlotStrings {
     val net = stringResource(R.string.sp_cross_net)
     val u = stringResource(R.string.sp_series_u238)
     val th = stringResource(R.string.sp_series_th232)
-    return remember(axisCounts, axisNetCounts, axisCps, axisNetCps, energyChannel, counts, net, u, th) {
-        PlotStrings(axisCounts, axisNetCounts, axisCps, axisNetCps, energyChannel, counts, net, u, th)
+    val channelUnit = stringResource(R.string.sp_axis_channel_unit)
+    val channelCross = stringResource(R.string.sp_cross_channel)
+    return remember(axisCounts, axisNetCounts, axisCps, axisNetCps, energyChannel, counts, net, u, th, channelUnit, channelCross) {
+        PlotStrings(axisCounts, axisNetCounts, axisCps, axisNetCps, energyChannel, counts, net, u, th, channelUnit, channelCross)
     }
 }
 
@@ -477,7 +483,8 @@ internal class PlotPainter {
             ticks to ticks.map { if (it.major) measurer.measure(PlotMath.energyLabel(it.value, step), tickStyle) else null }
         }
         var lastLabelRight = -Float.MAX_VALUE
-        val unitLay = unitLay!!
+        // keV, or channel numbers when the spectrum has no energy scale.
+        val unitLay = if (m.uncalibrated) measurer.measure(strings.channelUnit, tickStyle) else unitLay!!
         for ((ti, t) in xTicks.first.withIndex()) {
             val x = xOf(t.value)
             if (x < plotLeft - 0.5f || x > plotRight + 0.5f) continue
@@ -748,7 +755,8 @@ internal class PlotPainter {
 
         val ch = m.calibration.channel(cur)?.roundToInt()?.coerceIn(0, m.rawCounts.size - 1)
         val e = m.main.energies[idx].toDouble()
-        val line1 = if (ch != null) strings.format(strings.energyChannel, PlotMath.energyLabel(e, if (abs(e) < 100) 0.5 else 1.0), ch.toString()) else "${e.roundToInt()} keV"
+        val line1 = if (m.uncalibrated) strings.format(strings.channelCross, (ch ?: e.roundToInt()).toString())
+        else if (ch != null) strings.format(strings.energyChannel, PlotMath.energyLabel(e, if (abs(e) < 100) 0.5 else 1.0), ch.toString()) else "${e.roundToInt()} keV"
         val line2 = if (ch != null) {
             val raw = m.rawCounts[ch]
             val sig = m.rawSigma[ch]
@@ -756,7 +764,7 @@ internal class PlotPainter {
                 else strings.format(strings.counts, app.fieldtick.spectrum.Fmt.groupThousands(raw.roundToInt().toString()))
             if (m.unit == YUnit.CPS_PER_KEV) "$cnt · ${PlotMath.compactNumber(m.main.values[idx].toDouble())} cps/keV" else cnt
         } else PlotMath.compactNumber(m.main.values[idx].toDouble())
-        val near = nearestLine(cur, c.resolution)
+        val near = if (m.uncalibrated) null else nearestLine(cur, c.resolution) // library lines are keV: meaningless on a channel axis
         val bubbleStyle = tickStyle.copy(color = colors.bubbleText)
         val l1 = measurer.measure(line1, bubbleStyle.copy(fontWeight = FontWeight.SemiBold))
         val l2 = measurer.measure(line2, bubbleStyle)

@@ -1,0 +1,4 @@
+# SHA-256 of the GeoNames dumps the committed places.ftgz was built from (see core/geosearch/build.gradle.kts). Checked when -Pgazetteer.dumps is used.
+9be3db65ef9769ac7cf0369db5f9b91643a0ff6a5ecf4560612a49a5960557ce  CZ.zip
+63c502422d4c5f176de1356f9eb3018fbdf4a482a6287c5138716f9c772ba2be  SK.zip
+c2831766a247e0defa0430e3f2e2d369aca77f71484b61df2a2a656863d3c775  cities1000.zip

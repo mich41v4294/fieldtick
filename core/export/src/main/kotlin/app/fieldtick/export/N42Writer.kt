@@ -16,11 +16,38 @@ import java.util.UUID
  * Verified: output validates against NIST `n42.xsd` (xmllint and the JDK validator) and loads in
  * SpecUtils with the same model, serial, start time, real/live time, channel sum and calibration
  * as the source RadiaCode XML.
+ *
+ * Energy calibration: the stored coefficients are written unchanged. They already follow the N42 convention
+ * (`E(C)` at channel position `C`, "the first channel starts at 0.0", i.e. channel lower edges; see
+ * [ExportSpectrum]), which is how SpecUtils/InterSpec read `CoefficientValues`. The 2011 schema allows exactly three
+ * coefficients, so a cubic calibration (KC761) is written as `EnergyBoundaryValues` (the n + 1 channel edges, exact)
+ * when those are non-negative and increasing as the schema requires; otherwise as the best quadratic, with the exact
+ * cubic in a `Remark` that [N42Reader] uses again. The calibration's provenance (detector or in-app, version, stale)
+ * goes into a measurement `Remark` (`Calibration source: …`).
  */
 object N42Writer {
     const val NAMESPACE: String = "http://physics.nist.gov/N42/2011/N42"
     const val MANUFACTURER: String = "Scan-Electronics"
     const val CLASS_CODE: String = "Spectroscopic Personal Radiation Detector"
+
+    /** Instrument and detector identity as written; the schema requires all but the description. */
+    internal class Identity(val manufacturer: String, val model: String, val kind: String, val description: String?) {
+        companion object {
+            fun of(s: ExportSpectrum): Identity {
+                val radiaCode = s.model?.trim()?.let { it.startsWith("RC-", true) || it.contains("radiacode", true) } == true ||
+                    s.serial?.trim()?.startsWith("RC-", true) == true
+                val model = if (radiaCode) RadiaCodeNames.modelName(s.model, s.serial).nonBlank("RadiaCode")
+                else s.model.nonBlank("Unknown")
+                return Identity(
+                    manufacturer = s.manufacturer?.trim()?.takeIf { it.isNotEmpty() } ?: if (radiaCode) MANUFACTURER else "Unknown",
+                    model = model,
+                    kind = s.detectorKind?.trim()?.takeIf { it.isNotEmpty() } ?: if (radiaCode) "CsI" else "Other",
+                    description = s.detectorDescription?.trim()?.takeIf { it.isNotEmpty() }
+                        ?: if (radiaCode) "CsI(Tl) scintillator coupled to SiPM" else null,
+                )
+            }
+        }
+    }
 
     /** The schema requires a strictly positive real time; a zero-length spectrum is written with 1 ms. */
     const val MIN_REAL_TIME_S: Double = 0.001
@@ -37,6 +64,7 @@ object N42Writer {
         creatorName: String = "FieldTick",
         docUuid: UUID = UUID.randomUUID(),
     ) {
+        val identity = Identity.of(spectrum)
         val x = XmlWriter(out)
         x.declaration("UTF-8")
         x.start(
@@ -49,9 +77,9 @@ object N42Writer {
         x.leaf("RadInstrumentDataCreatorName", creatorName.nonBlank("FieldTick"))
 
         x.start("RadInstrumentInformation", "id" to "rii-1")
-        x.leaf("RadInstrumentManufacturerName", MANUFACTURER)
+        x.leaf("RadInstrumentManufacturerName", identity.manufacturer)
         spectrum.serial?.trim()?.takeIf { it.isNotEmpty() }?.let { x.leaf("RadInstrumentIdentifier", it) }
-        x.leaf("RadInstrumentModelName", RadiaCodeNames.modelName(spectrum.model, spectrum.serial).nonBlank("RadiaCode"))
+        x.leaf("RadInstrumentModelName", identity.model)
         x.leaf("RadInstrumentClassCode", CLASS_CODE)
         x.start("RadInstrumentVersion")
         x.leaf("RadInstrumentComponentName", "Firmware")
@@ -65,12 +93,12 @@ object N42Writer {
 
         x.start("RadDetectorInformation", "id" to "det-1")
         x.leaf("RadDetectorCategoryCode", "Gamma")
-        x.leaf("RadDetectorKindCode", "CsI")
-        x.leaf("RadDetectorDescription", "CsI(Tl) scintillator coupled to SiPM")
+        x.leaf("RadDetectorKindCode", identity.kind)
+        identity.description?.let { x.leaf("RadDetectorDescription", it) }
         x.end()
 
         val bg = spectrum.background
-        val bgSharesCal = bg != null && bg.a0 == spectrum.a0 && bg.a1 == spectrum.a1 && bg.a2 == spectrum.a2
+        val bgSharesCal = bg != null && bg.coefficients == spectrum.coefficients && bg.counts.size == spectrum.counts.size
         calibration(x, "ec-fg", spectrum)
         if (bg != null && !bgSharesCal) calibration(x, "ec-bg", bg)
 
@@ -94,10 +122,21 @@ object N42Writer {
 
     private fun calibration(x: XmlWriter, id: String, s: ExportSpectrum) {
         x.start("EnergyCalibration", "id" to id)
-        x.leaf("CoefficientValues", listOf(s.a0, s.a1, s.a2).joinToString(" ") { c ->
-            require(c.isFinite()) { "Calibration coefficient must be finite" }
-            ExportFormat.shortest(c)
-        })
+        // N42 needs a calibration reference for every spectrum: an uncalibrated one gets the identity and says so.
+        if (s.isUncalibrated) x.leaf("Remark", CalibrationFormats.UNCALIBRATED_NOTE)
+        val c = s.coefficients
+        if (c.size <= 3) {
+            x.leaf("CoefficientValues", CalibrationFormats.coefficientsText(c))
+        } else {
+            x.leaf("Remark", CalibrationFormats.COEFFICIENTS_REMARK + CalibrationFormats.coefficientsText(c))
+            val edges = CalibrationFormats.boundaries(c, s.counts.size)
+            val valid = edges.all { it.isFinite() && it >= 0.0 } && (1 until edges.size).all { edges[it] > edges[it - 1] }
+            if (valid) {
+                x.leaf("EnergyBoundaryValues", edges.joinToString(" ") { ExportFormat.shortest(it) })
+            } else {
+                x.leaf("CoefficientValues", CalibrationFormats.coefficientsText(CalibrationFormats.quadraticApproximation(c, s.counts.size)))
+            }
+        }
         x.end()
     }
 
@@ -106,6 +145,7 @@ object N42Writer {
         x.start("RadMeasurement", "id" to id)
         if (s.name.isNotBlank()) x.leaf("Remark", "Title: " + s.name.singleLineCell())
         if (s.note.isNotBlank()) x.leaf("Remark", "Note: " + s.note)
+        s.calibration?.let { x.leaf("Remark", CalibrationFormats.SOURCE_REMARK + CalibrationFormats.provenanceText(it)) }
         x.leaf("MeasurementClassCode", cls)
         x.leaf("StartDateTime", ExportFormat.isoUtcSeconds(s.startWallMs))
         // N42 requires RealTimeDuration > 0 and LiveTimeDuration <= RealTimeDuration.

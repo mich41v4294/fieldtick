@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings › Printers (Brother label printers) -->
+    <string name="pr_title">Tlačiarne</string>
+    <string name="pr_intro">Tlačte štítky na vzorky priamo na tlačiarni Brother cez Wi-Fi alebo Bluetooth. Štítky putujú iba z tohto telefónu do vašej tlačiarne.</string>
+    <string name="pr_beta">Vychádza z verejne dostupnej dokumentácie príkazov Brother a testované bolo iba so simulovanými tlačiarňami. Ak sa štítok na vašom modeli vytlačí zle, nahláste to prosím.</string>
+    <string name="pr_empty">Zatiaľ žiadna tlačiareň.</string>
+    <string name="pr_add_wifi">Nájsť na Wi-Fi</string>
+    <string name="pr_add_manual">Zadať adresu</string>
+    <string name="pr_add_bt">Tlačiareň cez Bluetooth</string>
+    <string name="pr_default_chip">Predvolená</string>
+    <string name="pr_make_default">Nastaviť ako predvolenú</string>
+    <string name="pr_test_print">Skúšobná tlač</string>
+    <string name="pr_check_again">Skontrolovať znova</string>
+    <string name="pr_remove">Odstrániť</string>
+    <string name="pr_remove_title">Odstrániť %1$s?</string>
+    <string name="pr_remove_body">Tlačiareň sa iba zabudne v aplikácii. Na tlačiarni sa nič nezmení.</string>
+    <string name="pr_cancel">Zrušiť</string>
+    <string name="pr_stock">Obvyklý typ štítkov</string>
+    <string name="pr_stock_auto">Čo je práve vložené</string>
+    <string name="pr_rotate">Otočiť štítky o 180°</string>
+    <string name="pr_rotate_summary">Zapnite, ak text vychádza hore nohami.</string>
+    <string name="pr_details_title">Údaje na štítkoch</string>
+    <string name="pr_details_summary">Ktoré údaje sa na štítku zobrazia. Môžete ich zmeniť aj pri každej tlači.</string>
+    <string name="pr_wifi_title">Tlačiarne na Wi-Fi</string>
+    <string name="pr_wifi_searching">Hľadám tlačiarne Brother v tejto sieti…</string>
+    <string name="pr_wifi_none">Zatiaľ sa nenašla žiadna tlačiareň Brother. Skontrolujte, že je zapnutá a pripojená k tejto sieti Wi-Fi. Môžete aj zadať jej adresu.</string>
+    <string name="pr_wifi_picker_hint">Android sa opýta, ktoré zariadenia smie FieldTick vidieť. Vyberte svoju tlačiareň.</string>
+    <string name="pr_model">Model tlačiarne</string>
+    <string name="pr_name">Názov (nepovinný)</string>
+    <string name="pr_address">Adresa</string>
+    <string name="pr_address_hint">Napríklad 192.168.1.50 alebo printer.local</string>
+    <string name="pr_address_invalid">Zadajte IP adresu alebo názov hostiteľa, prípadne s portom.</string>
+    <string name="pr_add">Pridať</string>
+    <string name="pr_bt_title">Spárované zariadenia Bluetooth</string>
+    <string name="pr_bt_none">Nenašlo sa žiadne spárované zariadenie. Najprv spárujte tlačiareň v nastaveniach Bluetooth v Androide a potom sa vráťte.</string>
+    <string name="pr_bt_open_settings">Otvoriť nastavenia Bluetooth</string>
+    <string name="pr_bt_permission">Povoľte prístup k Bluetooth (Zariadenia v okolí), aby sa zobrazili vaše spárované tlačiarne.</string>
+    <string name="pr_bt_other_header">Ďalšie spárované zariadenia</string>
+    <string name="pr_grant">Povoliť</string>
+    <string name="pr_addr_wifi">Wi-Fi · %1$s</string>
+    <string name="pr_addr_bt">Cez Bluetooth · %1$s</string>
+    <string name="pr_supported_title">Podporované modely</string>
+    <string name="pr_supported_body">QL-810W, QL-820NWB, QL-1110NWB, QL-1115NWB (štítky na rolkách DK), PT-E550W, PT-P750W, PT-P900W, PT-P950NW, PT-P910BT a PT-P710BT (pásky TZe). Modely len s USB a PT-P300BT, ktorý používa iba Bluetooth LE, nie sú podporované.</string>
+    <string name="pr_back_cd">Späť</string>
+    <string name="pr_status_cd">Stav tlačiarne</string>
+</resources>

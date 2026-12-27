@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ms_open">Hledat na mapě</string>
+    <string name="ms_hint">Hledat místa a nálezy</string>
+    <string name="ms_close">Zavřít hledání</string>
+    <string name="ms_clear">Smazat text</string>
+    <string name="ms_section_coordinates">Souřadnice</string>
+    <string name="ms_section_local">Moje data</string>
+    <string name="ms_section_places">Místa</string>
+    <string name="ms_section_online">Výsledky z internetu</string>
+    <string name="ms_go_to_title">Přejít na %1$s</string>
+    <string name="ms_go_to">Přejít na souřadnice</string>
+    <string name="ms_share">Sdílet polohu</string>
+    <string name="ms_recent">Poslední hledání</string>
+    <string name="ms_recent_clear">Smazat</string>
+    <string name="ms_empty_title">Najděte cokoli na mapě</string>
+    <string name="ms_example_place">Obec, hora nebo důl, například „Jáchymov“</string>
+    <string name="ms_example_label">Nález nebo ID štítku, například FT-7K3P-Q9XM</string>
+    <string name="ms_example_coords">Souřadnice, například 50,3729; 12,9186</string>
+    <string name="ms_example_plus">Plus kód, například 9F2P8WQM+2R</string>
+    <string name="ms_offline_badge">Offline: zobrazují se jen uložená místa a vaše data</string>
+    <string name="ms_online_loading">Hledám na internetu…</string>
+    <string name="ms_online_failed">Hledání na internetu se nezdařilo. Zobrazují se jen uložená místa.</string>
+    <string name="ms_no_results">Nic nenalezeno</string>
+    <string name="ms_no_results_online_off">Nic nenalezeno. Hledání míst na internetu je vypnuté.</string>
+    <string name="ms_try_again_nominatim">Hledat na internetu znovu</string>
+    <string name="ms_online_switch">Hledání míst na internetu</string>
+    <string name="ms_online_notice">Odesílá napsaný text službě Photon (OpenStreetMap), jen když je tento přepínač zapnutý. Nic dalšího se neodesílá.</string>
+    <string name="ms_attribution">Místa © přispěvatelé OpenStreetMap · GeoNames (CC BY 4.0)</string>
+    <string name="ms_kind_coordinates">Souřadnice</string>
+    <string name="ms_kind_find">Nález</string>
+    <string name="ms_kind_session">Měření</string>
+    <string name="ms_kind_area">Plocha prohledávání</string>
+    <string name="ms_kind_waypoint">Importovaný bod</string>
+    <string name="ms_kind_member">Člen skupiny</string>
+    <string name="ms_kind_community">Komunitní mapa</string>
+    <string name="ms_kind_city">Město</string>
+    <string name="ms_kind_town">Městečko</string>
+    <string name="ms_kind_village">Obec</string>
+    <string name="ms_kind_mountain">Hora</string>
+    <string name="ms_kind_mine">Důl</string>
+    <string name="ms_kind_place">Místo</string>
+</resources>

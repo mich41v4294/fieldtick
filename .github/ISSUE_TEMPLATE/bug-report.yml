@@ -30,16 +30,66 @@ body:
     id: version
     attributes:
       label: FieldTick version
-      description: The release version or a development build.
-      placeholder: e.g. 0.2.0 or development build
+      description: Settings › About, or the release version. State "development build" if you built it yourself.
+      placeholder: e.g. 0.2.0
     validations:
       required: true
   - type: input
-    id: environment
+    id: detector
     attributes:
-      label: Device and Android version (optional)
-      description: Include the detector and connection if they are relevant.
-      placeholder: Pixel 8, Android 15, RadiaCode over Bluetooth LE
+      label: Detector model and firmware
+      description: Model and firmware version as shown under Detector details, or "none / simulator".
+      placeholder: e.g. RadiaCode RC-110, firmware 4.14
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: How is the detector connected?
+      options:
+        - Bluetooth LE
+        - Bluetooth Classic (SPP)
+        - USB OTG
+        - LAN / Wi-Fi
+        - Audio input
+        - Simulator
+        - Not connected / not relevant
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: e.g. Pixel 8, Android 15
+    validations:
+      required: true
+  - type: input
+    id: watch
+    attributes:
+      label: Watch and Wear OS version (if the watch is involved)
+      placeholder: e.g. Galaxy Watch 5 Pro, Wear OS 5
+    validations:
+      required: false
+  - type: dropdown
+    id: zip
+    attributes:
+      label: Is a bug report ZIP attached?
+      description: >-
+        The app's "Report on GitHub" button saves the ZIP to your Downloads folder first; attach it in the box below.
+      options:
+        - Yes, attached below
+        - "No"
+    validations:
+      required: false
+  - type: textarea
+    id: bugreport
+    attributes:
+      label: Bug report ZIP (optional)
+      description: >-
+        If you are comfortable, attach the ZIP from Settings › Diagnostics › Export bug report (ZIP) by dragging it
+        into this box (or tap "Paste, drop, or click to add files"). It holds the connection log, counters and versions; locations, notes, names, photos and
+        contact data are left out and device identifiers are replaced by codes. Look inside before attaching if you
+        want to be sure.
     validations:
       required: false
   - type: textarea

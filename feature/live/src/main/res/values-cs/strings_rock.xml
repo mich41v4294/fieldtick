@@ -117,7 +117,7 @@
     <string name="rh_s6_title">6 · Opakujte (doporučeno)</string>
     <string name="rh_s6_body">Zvedněte detektor, přiložte ho znovu na stejné místo a změřte znovu. Obě hodnoty by se měly lišit nejvýš asi o 20\u00A0%.</string>
     <string name="rh_s7_title">7 · Uložte a porovnejte</string>
-    <string name="rh_s7_body">Přidejte fotku a poznámku. Žebříček používá čistý příkon v µSv/h při kontaktu ze standardních měření. Různé modely detektorů se od sebe liší zhruba o 15\u00A0%. Vzorky a výchozy se spolu neporovnávají.</string>
+    <string name="rh_s7_body">Přidejte fotku a poznámku. Žebříček používá čistý příkon v μSv/h při kontaktu ze standardních měření. Různé modely detektorů se od sebe liší zhruba o 15\u00A0%. Vzorky a výchozy se spolu neporovnávají.</string>
     <string name="rh_limits_title">Co kapesní detektor neumí</string>
     <string name="rh_limits_body">Neurčí ppm uranu ani thoria — to vyžaduje kalibrační bloky a velký výchoz. Odhad izotopů je orientační. Malý vzorek vždy ukáže méně než velký kámen stejné kvality.</string>
     <string name="rh_safety_title">Bezpečnost</string>

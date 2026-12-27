@@ -49,6 +49,10 @@ data class SettingsMessage(
     @param:StringRes val actionRes: Int? = null,
 )
 
+/** A [SettingsMessage] argument that is itself a string resource, resolved by the route (so VM code stays Context-free). */
+@JvmInline
+value class StringArg(@param:StringRes val res: Int)
+
 /** The speech engine as Settings sees it (engines, languages, readiness). */
 interface TtsPort {
     val state: StateFlow<AnnouncerState>
@@ -64,9 +68,22 @@ interface TtsPort {
 
 /** Sound previews ("auditions") through the audio outputs. */
 interface AuditionPort {
+    /**
+     * The sound mode being previewed, null when nothing (or a preview without a mode, e.g. a voice
+     * sample) plays. Cleared when the preview ends, is replaced or is cancelled; the Sound screen's
+     * play/pause button follows it.
+     */
+    val playingMode: StateFlow<SoundMode?>
+
     fun playSoundMode(mode: SoundMode)
     fun speakSample()
     fun playAlert(alert: AudioAlert)
+
+    /** Suspends the running sound-mode preview; speech and earcons can't pause (no effect). */
+    fun pause()
+
+    /** Continues a preview suspended by [pause]. */
+    fun resume()
     fun cancel()
 }
 
@@ -162,6 +179,9 @@ class SettingsDeps(
     /** One-line summary for the Settings › Integrations row (null = Off). */
     val integrationsSummary: Flow<String?> = emptyFlow(),
     val appVersion: String = "",
+    /** The privacy switches (stored in the UI preferences); empty = the screen shows defaults and edits go nowhere. */
+    val privacy: Flow<app.fieldtick.settings.PrivacyUiState> = kotlinx.coroutines.flow.flowOf(app.fieldtick.settings.PrivacyUiState()),
+    val savePrivacy: suspend (app.fieldtick.settings.PrivacyUiState) -> Unit = {},
     /** The last connected detector and its capabilities (Settings availability while disconnected). */
     val knownDetector: Flow<app.fieldtick.prefs.KnownDetector?> = kotlinx.coroutines.flow.flowOf(null),
     /** UI name of a connected detector (driver name + model). */
@@ -189,7 +209,9 @@ internal class AnnouncerTtsPort(
 }
 
 internal class AudioAuditions(private val audio: AndroidAudioPort) : AuditionPort {
-    override fun playSoundMode(mode: SoundMode) = audio.audition { demo, _ -> demo.playScenario(mode) }
+    override val playingMode: StateFlow<SoundMode?> get() = audio.auditionMode
+
+    override fun playSoundMode(mode: SoundMode) = audio.audition(mode = mode) { demo, _ -> demo.playScenario(mode) }
 
     override fun speakSample() = audio.audition { demo, _ -> demo.speakSampleReading(); null }
 
@@ -199,6 +221,10 @@ internal class AudioAuditions(private val audio: AndroidAudioPort) : AuditionPor
         outputs.onAlert(alert)
         null
     }
+
+    override fun pause() = audio.pauseAudition()
+
+    override fun resume() = audio.resumeAudition()
 
     override fun cancel() = audio.cancelAudition()
 }
@@ -258,6 +284,10 @@ internal class SafLocalBackup(
     private suspend fun providerLabel(uri: Uri): String? = withContext(Dispatchers.IO) {
         runCatching {
             val pm = appContext.packageManager
+            // The system provider's own label is the technical "Download Manager"; say what the user picked.
+            if (uri.authority == "com.android.providers.downloads.documents") {
+                return@runCatching appContext.getString(app.fieldtick.R.string.ft_backup_downloads_folder)
+            }
             pm.resolveContentProvider(uri.authority ?: return@runCatching null, 0)?.applicationInfo?.loadLabel(pm)?.toString()
         }.getOrNull()
     }

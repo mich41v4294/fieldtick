@@ -5,7 +5,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.wear.watchface.complications.data.ComplicationData
 import androidx.wear.watchface.complications.data.ComplicationText
 import androidx.wear.watchface.complications.data.ComplicationType
+import androidx.wear.watchface.complications.data.GoalProgressComplicationData
 import androidx.wear.watchface.complications.data.LongTextComplicationData
+import androidx.wear.watchface.complications.data.MonochromaticImageComplicationData
 import androidx.wear.watchface.complications.data.RangedValueComplicationData
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
@@ -36,7 +38,10 @@ import org.robolectric.annotation.Config
 class ComplicationFactoryTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val factory = ComplicationFactory(context, tapAction = null, locale = Locale.US)
-    private val types = listOf(ComplicationType.SHORT_TEXT, ComplicationType.LONG_TEXT, ComplicationType.RANGED_VALUE)
+    private val types = listOf(
+        ComplicationType.SHORT_TEXT, ComplicationType.LONG_TEXT, ComplicationType.RANGED_VALUE,
+        ComplicationType.MONOCHROMATIC_IMAGE, ComplicationType.SMALL_IMAGE, ComplicationType.GOAL_PROGRESS,
+    )
 
     private val wall0 = 1_766_000_000_000L
     private val el0 = 50_000_000L
@@ -84,23 +89,37 @@ class ComplicationFactoryTest {
     }
 
     @Test fun unsupportedTypesReturnNull() {
-        assertThat(factory.data(ComplicationKind.DOSE_RATE, ComplicationType.SMALL_IMAGE, model())).isNull()
-        assertThat(factory.supports(ComplicationKind.DOSE_RATE, ComplicationType.SMALL_IMAGE)).isFalse()
+        assertThat(factory.data(ComplicationKind.DOSE_RATE, ComplicationType.PHOTO_IMAGE, model())).isNull()
+        assertThat(factory.supports(ComplicationKind.DOSE_RATE, ComplicationType.GOAL_PROGRESS)).isFalse()
         assertThat(factory.supports(ComplicationKind.DOSE_RATE, ComplicationType.PHOTO_IMAGE)).isFalse()
-        // The status complication has no gauge or icon, only texts.
-        assertThat(factory.supports(ComplicationKind.STATUS, ComplicationType.RANGED_VALUE)).isFalse()
-        assertThat(factory.data(ComplicationKind.STATUS, ComplicationType.RANGED_VALUE, model())).isNull()
+        assertThat(factory.supports(ComplicationKind.STATUS, ComplicationType.GOAL_PROGRESS)).isFalse()
+        assertThat(factory.data(ComplicationKind.STATUS, ComplicationType.GOAL_PROGRESS, model())).isNull()
+    }
+
+    /** The Watch Face Format faces read the alarm level from the status gauge value (0..5). */
+    @Test fun statusGaugeCarriesTheAlarmLevelCode() {
+        fun code(m: SurfaceModel) = (factory.data(ComplicationKind.STATUS, ComplicationType.RANGED_VALUE, m) as RangedValueComplicationData).value
+        assertThat(factory.supports(ComplicationKind.STATUS, ComplicationType.RANGED_VALUE)).isTrue()
+        assertThat(code(model())).isEqualTo(0f)
+        assertThat(code(model(frame.copy(alarm = AlarmLevel.NOTICE)))).isEqualTo(1f)
+        assertThat(code(model(frame.copy(alarm = AlarmLevel.WARNING)))).isEqualTo(2f)
+        assertThat(code(model(frame.copy(alarm = AlarmLevel.DANGER)))).isEqualTo(3f)
+        assertThat(code(model(frame.copy(alarm = AlarmLevel.CONNECTION_LOST)))).isEqualTo(4f)
+        // A silent phone raises the connection-lost level itself.
+        assertThat(code(model(ageMs = 120_000))).isEqualTo(4f)
+        assertThat(code(model(f = null))).isEqualTo(5f)
     }
 
     @Test fun statusPrefersTheAlarmLevel() {
         for ((level, name) in listOf(
             AlarmLevel.NOTICE to "Notice",
             AlarmLevel.WARNING to "Warning",
-            AlarmLevel.DANGER to "DANGER",
+            AlarmLevel.DANGER to "ALARM",
             AlarmLevel.CONNECTION_LOST to "Connection lost",
         )) {
             val d = factory.data(ComplicationKind.STATUS, ComplicationType.SHORT_TEXT, model(frame.copy(alarm = level))) as ShortTextComplicationData
-            assertWithMessage(level.name).that(d.text.at(wall0)).isEqualTo(name)
+            // SHORT_TEXT stays within Samsung's ~7 characters: "Connection lost" becomes "offline".
+            assertWithMessage(level.name).that(d.text.at(wall0)).isEqualTo(if (level == AlarmLevel.CONNECTION_LOST) "offline" else name)
             // With an alarm the level *is* the title; no extra label.
             assertThat(d.title).isNull()
             val l = factory.data(ComplicationKind.STATUS, ComplicationType.LONG_TEXT, model(frame.copy(alarm = level))) as LongTextComplicationData
@@ -131,7 +150,7 @@ class ComplicationFactoryTest {
         assertThat(o.text.at(wall0)).isEqualTo("offline")
         // Stale data carries the CONNECTION_LOST level, which the status slot shows as the alarm.
         val stale = factory.data(ComplicationKind.STATUS, ComplicationType.SHORT_TEXT, model(ageMs = 120_000)) as ShortTextComplicationData
-        assertThat(stale.text.at(wall0 + 120_000)).isEqualTo("Connection lost")
+        assertThat(stale.text.at(wall0 + 120_000)).isEqualTo("offline")
         assertThat(stale.title).isNull()
         val ended = factory.data(ComplicationKind.STATUS, ComplicationType.LONG_TEXT, model(frame.copy(link = LinkState.DISCONNECTED))) as LongTextComplicationData
         assertThat(ended.text.at(wall0)).isEqualTo("Session ended")
@@ -142,7 +161,7 @@ class ComplicationFactoryTest {
     @Test fun liveDoseRateShortText() {
         val d = factory.data(ComplicationKind.DOSE_RATE, ComplicationType.SHORT_TEXT, model()) as ShortTextComplicationData
         assertThat(d.text.at(wall0)).isEqualTo("0.124")
-        assertThat(d.title.at(wall0)).isEqualTo("µSv/h")
+        assertThat(d.title.at(wall0)).isEqualTo("μSv/h")
         assertThat(d.monochromaticImage).isNotNull()
         val c = factory.data(ComplicationKind.DOSE_RATE, ComplicationType.SHORT_TEXT, model(heroCps = true)) as ShortTextComplicationData
         assertThat(c.text.at(wall0)).isEqualTo("21.3")
@@ -151,7 +170,7 @@ class ComplicationFactoryTest {
 
     @Test fun liveDoseRateLongTextAndGauge() {
         val l = factory.data(ComplicationKind.DOSE_RATE, ComplicationType.LONG_TEXT, model()) as LongTextComplicationData
-        assertThat(l.text.at(wall0)).isEqualTo("0.124 µSv/h · 21.3 cps")
+        assertThat(l.text.at(wall0)).isEqualTo("0.124 μSv/h · Normal")
         assertThat(l.title.at(wall0)).isEqualTo("×1.4 background")
         val w = factory.data(ComplicationKind.DOSE_RATE, ComplicationType.LONG_TEXT, model(frame.copy(alarm = AlarmLevel.WARNING))) as LongTextComplicationData
         assertThat(w.title.at(wall0)).isEqualTo("Warning")
@@ -160,6 +179,23 @@ class ComplicationFactoryTest {
         assertThat(r.max).isEqualTo(1f)
         assertThat(r.value).isWithin(1e-6f).of(SurfaceRules.gaugeFraction(0.124f))
         assertThat(r.colorRamp).isNotNull()
+        assertThat(r.title.at(wall0)).isEqualTo("μSv/h")
+    }
+
+    /** The two dose complications must never be confusable: name, unit and accessibility text differ. */
+    @Test fun rateAndDoseAreLabelledDistinctly() {
+        val rate = factory.data(ComplicationKind.DOSE_RATE, ComplicationType.SHORT_TEXT, model()) as ShortTextComplicationData
+        val dose = factory.data(ComplicationKind.CUMULATIVE_DOSE, ComplicationType.SHORT_TEXT, model()) as ShortTextComplicationData
+        assertThat(rate.title!!.at(wall0)).isEqualTo("μSv/h")
+        assertThat(dose.title!!.at(wall0)).isEqualTo("μSv")
+        // TalkBack hears which quantity is which, with its unit.
+        assertThat(rate.contentDescription!!.at(wall0)).isEqualTo("Current dose rate 0.124 μSv/h")
+        assertThat(dose.contentDescription!!.at(wall0)).isEqualTo("Accumulated dose 0.420 μSv")
+        // The gauge forms carry the same short unit titles; the two stay apart by icon, ramp and TalkBack text.
+        val rateGauge = factory.data(ComplicationKind.DOSE_RATE, ComplicationType.RANGED_VALUE, model()) as RangedValueComplicationData
+        val doseGauge = factory.data(ComplicationKind.CUMULATIVE_DOSE, ComplicationType.RANGED_VALUE, model()) as RangedValueComplicationData
+        assertThat(rateGauge.title!!.at(wall0)).isEqualTo("μSv/h")
+        assertThat(doseGauge.title!!.at(wall0)).isEqualTo("μSv")
     }
 
     @Test fun staleNeverShowsTheOldRate() {
@@ -198,20 +234,21 @@ class ComplicationFactoryTest {
 
     @Test fun cumulativeDoseTexts() {
         val s = factory.data(ComplicationKind.CUMULATIVE_DOSE, ComplicationType.SHORT_TEXT, model()) as ShortTextComplicationData
-        assertThat(s.text.at(wall0)).isEqualTo("0.42")
-        assertThat(s.title.at(wall0)).isEqualTo("µSv")
+        assertThat(s.text.at(wall0)).isEqualTo("0.420")
+        assertThat(s.title.at(wall0)).isEqualTo("μSv")
         val l = factory.data(ComplicationKind.CUMULATIVE_DOSE, ComplicationType.LONG_TEXT, model()) as LongTextComplicationData
-        assertThat(l.text.at(wall0)).isEqualTo("Session 0.42 µSv · detector 118 µSv")
-        assertThat(l.title.at(wall0)).isEqualTo("Alarm at 10.0 µSv")
+        assertThat(l.text.at(wall0)).isEqualTo("Session 0.420 μSv · detector 118 μSv")
+        assertThat(l.title.at(wall0)).isEqualTo("Alarm at 10.0 μSv")
         val r = factory.data(ComplicationKind.CUMULATIVE_DOSE, ComplicationType.RANGED_VALUE, model()) as RangedValueComplicationData
         assertThat(r.max).isEqualTo(10f)
         assertThat(r.value).isEqualTo(0.42f)
         assertThat(r.colorRamp).isNotNull()
+        assertThat(r.title.at(wall0)).isEqualTo("μSv")
     }
 
     @Test fun oldDoseIsShownWithItsAge() {
         val s = factory.data(ComplicationKind.CUMULATIVE_DOSE, ComplicationType.SHORT_TEXT, model(ageMs = 300_000)) as ShortTextComplicationData
-        assertThat(s.text.at(wall0 + 300_000)).isEqualTo("0.42")
+        assertThat(s.text.at(wall0 + 300_000)).isEqualTo("0.420")
         assertThat(s.title.at(wall0 + 300_000)).contains("5")
         val l = factory.data(ComplicationKind.CUMULATIVE_DOSE, ComplicationType.LONG_TEXT, model(frame.copy(link = LinkState.DISCONNECTED), ageMs = 300_000)) as LongTextComplicationData
         assertThat(l.title.at(wall0 + 300_000)).endsWith("ago")
@@ -229,6 +266,56 @@ class ComplicationFactoryTest {
         assertThat(big.title.at(wall0)).isEqualTo("mSv")
     }
 
+    /** Every kind answers every type stock watch faces (Samsung's included) ask for, with a description for TalkBack. */
+    @Test fun everyKindSupportsEveryStockType() {
+        for (kind in ComplicationKind.entries) {
+            for (type in listOf(
+                ComplicationType.SHORT_TEXT, ComplicationType.LONG_TEXT, ComplicationType.RANGED_VALUE,
+                ComplicationType.MONOCHROMATIC_IMAGE, ComplicationType.SMALL_IMAGE,
+            )) {
+                for ((name, m) in states) {
+                    val d = factory.data(kind, type, m)
+                    assertWithMessage("$kind $type $name").that(d).isNotNull()
+                    assertThat(d!!.type).isEqualTo(type)
+                }
+            }
+        }
+        assertThat(factory.supports(ComplicationKind.CUMULATIVE_DOSE, ComplicationType.GOAL_PROGRESS)).isTrue()
+        assertThat(factory.supports(ComplicationKind.DOSE_RATE, ComplicationType.GOAL_PROGRESS)).isFalse()
+        assertThat(factory.supports(ComplicationKind.STATUS, ComplicationType.PHOTO_IMAGE)).isFalse()
+    }
+
+    @Test fun shortTextAndGaugeTextAreAtMostThreeSignificantDigits() {
+        for (dose in listOf(0.0123f, 0.999f, 9.995f, 99.95f, 999.5f, 1234f, 12_345f, 1_234_567f)) {
+            for (cps in listOf(false, true)) {
+                val m = model(frame.copy(doseRateMicroSvH = dose, cps = dose * 5, sessionDoseMicroSv = dose, deviceDoseMicroSv = dose), heroCps = cps)
+                for (kind in listOf(ComplicationKind.DOSE_RATE, ComplicationKind.CUMULATIVE_DOSE)) {
+                    val short = factory.data(kind, ComplicationType.SHORT_TEXT, m) as ShortTextComplicationData
+                    val gauge = factory.data(kind, ComplicationType.RANGED_VALUE, m) as RangedValueComplicationData
+                    for (t in listOf(short.text.at(wall0), gauge.text!!.at(wall0))) {
+                        assertWithMessage("$kind $dose '$t'").that(t.length).isAtMost(5)
+                        assertWithMessage("$kind $dose '$t'").that(t.filter { it.isDigit() }.trimStart('0').length).isAtMost(3)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun goalProgressIsTheSessionDoseAgainstItsAlarm() {
+        val g = factory.data(ComplicationKind.CUMULATIVE_DOSE, ComplicationType.GOAL_PROGRESS, model()) as GoalProgressComplicationData
+        assertThat(g.value).isEqualTo(0.42f)
+        assertThat(g.targetValue).isEqualTo(10f)
+        assertThat(g.text!!.at(wall0)).isEqualTo("0.420")
+        assertThat(g.title!!.at(wall0)).isEqualTo("μSv")
+    }
+
+    @Test fun statusIconFormsFollowTheLevel() {
+        val calm = factory.data(ComplicationKind.STATUS, ComplicationType.MONOCHROMATIC_IMAGE, model()) as MonochromaticImageComplicationData
+        val warn = factory.data(ComplicationKind.STATUS, ComplicationType.MONOCHROMATIC_IMAGE, model(frame.copy(alarm = AlarmLevel.WARNING))) as MonochromaticImageComplicationData
+        assertThat(calm.contentDescription!!.at(wall0)).isEqualTo("FieldTick status")
+        assertThat(warn.contentDescription!!.at(wall0)).contains("Warning")
+    }
+
     @Test fun previewDataExistsForEveryType() {
         for (kind in ComplicationKind.entries) for (type in types.filter { factory.supports(kind, it) }) {
             assertThat(factory.preview(kind, type)!!.check().type).isEqualTo(type)
@@ -241,7 +328,7 @@ class ComplicationFactoryTest {
         val csContext = context.createConfigurationContext(config)
         val f = ComplicationFactory(csContext, tapAction = null, locale = cs)
         val l = f.data(ComplicationKind.CUMULATIVE_DOSE, ComplicationType.LONG_TEXT, model()) as LongTextComplicationData
-        assertThat(l.text.getTextAt(csContext.resources, Instant.ofEpochMilli(wall0)).toString()).isEqualTo("Dávka 0,42 µSv · detektor 118 µSv")
+        assertThat(l.text.getTextAt(csContext.resources, Instant.ofEpochMilli(wall0)).toString()).isEqualTo("Dávka 0,420 μSv · detektor 118 μSv")
     }
 
     /** Persistence round trip through the real services: a frame survives the process (in-memory state reset). */
@@ -259,7 +346,7 @@ class ComplicationFactoryTest {
         val st = status.onComplicationRequest(ComplicationRequest(9, ComplicationType.SHORT_TEXT, false))!!
         // The demo frame is not recording: the short status is the detector battery.
         assertThat((st.defaultComplicationData as ShortTextComplicationData).text.at(System.currentTimeMillis())).isEqualTo("80%")
-        assertThat(rate.onComplicationRequest(ComplicationRequest(7, ComplicationType.SMALL_IMAGE, false))).isNull()
+        assertThat(rate.onComplicationRequest(ComplicationRequest(7, ComplicationType.PHOTO_IMAGE, false))).isNull()
     }
 
     /** Frames keep coming but repeat one reading (same timestamp): the surfaces stop calling it live. */

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.Earbuds
@@ -22,12 +23,13 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
@@ -42,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.model.AnnounceItem
 import app.fieldtick.model.AudioConfig
 import app.fieldtick.model.SoundMode
+import app.fieldtick.settings.AuditionKind
+import app.fieldtick.settings.AuditionPhase
 import app.fieldtick.settings.R
 import app.fieldtick.settings.SettingsActions
 import app.fieldtick.settings.SettingsUiState
@@ -51,6 +55,7 @@ import app.fieldtick.settings.components.ChoiceDialog
 import app.fieldtick.settings.components.ChoiceRow
 import app.fieldtick.settings.components.ContentRow
 import app.fieldtick.settings.components.NavRow
+import app.fieldtick.settings.components.NoticeButton
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.RowIcon
@@ -85,7 +90,7 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                     title = stringResource(R.string.sound_survey_running_title),
                     body = stringResource(R.string.sound_survey_running_body),
                     actions = {
-                        Button(onClick = actions::onStopSurvey) {
+                        NoticeButton(onClick = actions::onStopSurvey) {
                             Text(stringResource(R.string.sound_stop_survey))
                         }
                     },
@@ -94,6 +99,8 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
         }
         group("mode", header = { stringResource(R.string.sound_mode_header) }, footer = { stringResource(R.string.sound_mode_footer) }) {
             SoundModeOrder.forEach { mode ->
+                // What this row's button shows: play (idle), pause (its sample playing) or resume (paused).
+                val audition = state.audition?.takeIf { it.kind == AuditionKind.SOUND_MODE && it.mode == mode }
                 row { shapes ->
                     SegmentedListItem(
                         selected = au.soundMode == mode,
@@ -102,9 +109,13 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                         leadingContent = { RadioButton(selected = au.soundMode == mode, onClick = null) },
                         trailingContent = if (mode != SoundMode.OFF) {
                             {
-                                FilledTonalIconButton(onClick = { actions.onAuditionSound(mode) }) {
-                                    Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.sound_audition, soundModeName(mode)))
-                                }
+                                AuditionButton(
+                                    phase = audition?.phase,
+                                    modeName = soundModeName(mode),
+                                    onPlay = { actions.onAuditionSound(mode) },
+                                    onPause = actions::onPauseAudition,
+                                    onResume = actions::onResumeAudition,
+                                )
                             }
                         } else null,
                         supportingContent = { Text(soundModeDescription(mode)) },
@@ -308,6 +319,34 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
 
 internal fun displayNameOf(tag: String, locale: Locale): String =
     Locale.forLanguageTag(tag).getDisplayName(locale).replaceFirstChar { it.titlecase(locale) }
+
+/**
+ * The play/pause button of a sound-mode row. Idle it is outlined, so it never looks like the
+ * selected row's tonal fill; while its sample plays (or waits paused) it is filled with a
+ * pause/resume icon, making the running state obvious and pausable with the same button.
+ *
+ * @param phase null = nothing of this mode is playing.
+ */
+@Composable
+internal fun AuditionButton(
+    phase: AuditionPhase?,
+    modeName: String,
+    onPlay: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+) {
+    when (phase) {
+        AuditionPhase.PLAYING -> FilledIconButton(onClick = onPause) {
+            Icon(Icons.Filled.Pause, contentDescription = stringResource(R.string.sound_audition_pause, modeName))
+        }
+        AuditionPhase.PAUSED -> FilledIconButton(onClick = onResume) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.sound_audition_resume, modeName))
+        }
+        null -> OutlinedIconButton(onClick = onPlay) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.sound_audition, modeName))
+        }
+    }
+}
 
 @Composable
 internal fun intervalLabel(seconds: Int): String =

@@ -1,9 +1,10 @@
 package app.fieldtick
 
+import app.fieldtick.widget.FieldTickWidgetReceiver
 import app.fieldtick.prefs.KnownDetector
 import android.app.Application
-import android.app.NotificationChannel
 import android.app.NotificationManager
+import app.fieldtick.notify.NotificationChannels
 import android.bluetooth.BluetoothAdapter
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -15,17 +16,31 @@ import android.content.res.Configuration
 import android.os.StrictMode
 import androidx.annotation.VisibleForTesting
 import app.fieldtick.backup.BackupPrefsStore
+import app.fieldtick.capture.AndroidDetectorCapturePort
+import app.fieldtick.ui.connect.SurveyPermissions
+import app.fieldtick.ui.detectoradd.DetectorCaptureEngine
+import app.fieldtick.crash.AppCrashReports
+import app.fieldtick.crash.CrashReporting
+import app.fieldtick.crash.CrashReportsAccess
 import app.fieldtick.backup.FolderBackupWorker
-import app.fieldtick.drive.DriveBackupManager
+import app.fieldtick.ui.checksource.CheckSourceReminderWorker
 import app.fieldtick.detector.linegeiger.LineGeigerDriver
 import kotlinx.coroutines.Dispatchers
 import app.fieldtick.session.Target
 import app.fieldtick.ui.records.SharedRecordsPrefs
+import app.fieldtick.ui.doselog.DoseLevelNotifier
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Application: notification channels, process-wide [graph], data start-up housekeeping. */
 class FieldTickApp : Application() {
-    private val realGraph by lazy { AppGraph(this) }
+    private val realGraphLazy = lazy { AppGraph(this) }
+    private val realGraph get() = realGraphLazy.value
+
+    /** Crash records and exit history (local only, see [CrashReporting]). */
+    val crashReports: CrashReportsAccess by lazy { AppCrashReports(this, watch = { graph.wear }) }
 
     /** Tests may replace the graph (fake survey state/commands) before any screen is composed. */
     @VisibleForTesting
@@ -43,18 +58,53 @@ class FieldTickApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        SurveyPermissions.init(this)
+        // First thing: record uncaught exceptions of every thread (UI, service, workers) in app-private storage.
+        // The graph is only read when it already exists, so a crash during start-up is not made worse by building it.
+        runCatching {
+            CrashReporting.install(this) {
+                if (realGraphLazy.isInitialized()) realGraphLazy.value.sessionIfCreated?.log?.value.orEmpty() else emptyList()
+            }
+        }
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) enableStrictMode()
-        createChannels()
+        runCatching { createChannels() }.onFailure { Log.w(TAG, "notification channels", it) }
+        // Detector request flow: the real (read-only) capture engine.
+        DetectorCaptureEngine.factory = { AndroidDetectorCapturePort(it) }
+        graph.appScope.launch(Dispatchers.IO) {
+            // Group mode builds its engine (database, Keystore) off the main thread.
+            if (graph.groupCore != null) graph.groupRuntime.start()
+            graph.groupNotifier?.start(graph.appScope)
+        }
+        graph.appScope.launch(Dispatchers.IO) {
+            // Personal dose log: one notice per period when a reference level the user set is reached (idle while none is set).
+            val d = graph.data
+            DoseLevelNotifier(
+                this@FieldTickApp, d.settings.settings.map { it.doseLog }, { d.doseLog.changes() }, { zone -> d.doseLog.inputs(zone) },
+            ).start(graph.appScope)
+        }
         graph.appScope.launch(Dispatchers.IO) {
             // Warm the SharedPreferences the UI reads (remembered detector), so the main thread never waits on disk.
             getSharedPreferences("device", Context.MODE_PRIVATE).all
             getSharedPreferences(SharedRecordsPrefs.FILE, Context.MODE_PRIVATE).all
+            // Apply the stored experimental-detectors switch before the first (auto-resume) connect builds its driver
+            // environment; the long-lived collector further down only keeps it in sync afterwards.
+            runCatching {
+                val p = graph.uiPrefs.prefs.first()
+                graph.session.experimentalFeatures = p.experimentalDetectors
+                graph.experimentalDetectors = p.experimentalDetectors
+                graph.developerMode = p.developerMode
+            }.onFailure { Log.w(TAG, "initial ui prefs", it) }
             // Close sessions left open by a crash, clean transient files — before any survey records.
             runCatching { graph.data.onAppStart() }.onFailure { Log.e(TAG, "data start-up failed", it) }
             // A staged restore was held back (data recorded since it was prepared): say so, don't apply silently.
             runCatching { if (graph.data.restoreBlockedOnStart) notifyRestoreBlocked() }.onFailure { Log.w(TAG, "restore notice", it) }
             // Drive backup: registers itself as the data layer's backup transport and re-applies the schedule.
-            runCatching { DriveBackupManager.install(this@FieldTickApp) }.onFailure { Log.w(TAG, "Drive backup unavailable", it) }
+            runCatching { DriveSupport.install(this@FieldTickApp) }.onFailure { Log.w(TAG, "Drive backup unavailable", it) }
+            // Widget picker preview drawn by the real layout (Android 15+; older versions use the static preview layout).
+            if (android.os.Build.VERSION.SDK_INT >= 35) {
+                runCatching { androidx.glance.appwidget.GlanceAppWidgetManager(this@FieldTickApp).setWidgetPreviews(FieldTickWidgetReceiver::class) }
+                    .onFailure { Log.w(TAG, "widget preview", it) }
+            }
             // Build the survey engine (and its DeviceSession/bridges) here rather than on the main thread.
             runCatching {
                 graph.engine
@@ -66,13 +116,20 @@ class FieldTickApp : Application() {
             runCatching { graph.handOff.load() }.onFailure { Log.w(TAG, "hand-off state", it) }
             // Backup bookkeeping: start the "never backed up" reminder clock once.
             runCatching { BackupPrefsStore.get(this@FieldTickApp).ensureFirstSeen(System.currentTimeMillis()) }
+            // Check-source reminder (opt-in): schedule or cancel the daily check whenever the switch changes.
+            launch {
+                graph.uiPrefs.prefs.map { it.checkSourceReminder }.distinctUntilChanged().collect { on ->
+                    runCatching { CheckSourceReminderWorker.apply(this@FieldTickApp, on) }
+                        .onFailure { Log.w(TAG, "check-source reminder schedule", it) }
+                }
+            }
             // After-session backups (Drive sync, automatic folder), whichever way the recording ended
             // (button, watch, notification, release).
             launch {
                 var wasRecording = false
                 graph.state.collect { s ->
                     if (wasRecording && !s.recording.active) {
-                        runCatching { graph.drive.onSessionEnded() }
+                        runCatching { graph.drive?.onSessionEnded() }
                         runCatching {
                             val folder = BackupPrefsStore.get(this@FieldTickApp).current().folder
                             FolderBackupWorker.onSessionEnded(this@FieldTickApp, folder)
@@ -93,7 +150,8 @@ class FieldTickApp : Application() {
             runCatching {
                 graph.uiPrefs.prefs.collect { p ->
                     graph.session.rawCapture = p.rawCapture
-                    graph.session.experimentalFeatures = p.developerMode
+                    graph.session.experimentalFeatures = p.experimentalDetectors
+                    graph.experimentalDetectors = p.experimentalDetectors
                     graph.developerMode = p.developerMode
                     graph.audio.setTtsEngine(p.ttsEngine)
                 }
@@ -116,22 +174,8 @@ class FieldTickApp : Application() {
         )
     }
 
-    /** Channels (names follow the locale; re-created on locale change by [onConfigurationChanged]). */
-    private fun createChannels() {
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_LIVE, getString(R.string.ft_channel_live), NotificationManager.IMPORTANCE_LOW).apply {
-                description = getString(R.string.ft_channel_live_desc)
-                setShowBadge(false)
-            },
-        )
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ALARM, getString(R.string.ft_channel_alarm), NotificationManager.IMPORTANCE_HIGH).apply {
-                description = getString(R.string.ft_channel_alarm_desc)
-                enableVibration(true)
-            },
-        )
-    }
+    /** Channels and channel groups (names follow the locale; re-run on locale change by [onConfigurationChanged]). */
+    private fun createChannels() = NotificationChannels.ensure(this)
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -140,16 +184,14 @@ class FieldTickApp : Application() {
 
     /** "Backup restore held back" → opens the app (Settings › Backup shows the banner with Apply / Discard). */
     private fun notifyRestoreBlocked() {
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) return
+        if (!NotificationChannels.canPost(this, NotificationChannels.BACKUP)) return
         val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
         val pi = android.app.PendingIntent.getActivity(
             this, RESTORE_BLOCKED_NOTIFICATION_ID, launch,
             android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val text = getString(R.string.ft_restore_blocked_text)
-        val n = androidx.core.app.NotificationCompat.Builder(this, CHANNEL_LIVE)
+        val n = androidx.core.app.NotificationCompat.Builder(this, NotificationChannels.BACKUP)
             .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
             .setContentTitle(getString(R.string.ft_restore_blocked_title))
             .setContentText(text)
@@ -356,8 +398,8 @@ class FieldTickApp : Application() {
 
     companion object {
         private const val TAG = "FieldTick"
-        const val CHANNEL_LIVE = "live"
-        const val CHANNEL_ALARM = "alarm"
+        const val CHANNEL_LIVE = NotificationChannels.LIVE
+        const val CHANNEL_ALARM = NotificationChannels.ALARM
         private const val RESTORE_BLOCKED_NOTIFICATION_ID = 0x5E57
     }
 }

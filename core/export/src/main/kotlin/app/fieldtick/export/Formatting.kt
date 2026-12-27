@@ -20,6 +20,13 @@ import java.util.Locale
  * corrupts `.rctrk`, CSV, XML and JSON files.
  */
 object ExportFormat {
+    /**
+     * An elevation worth writing: finite and not exactly 0.0. Android reports 0.0 for "no altitude" on some fixes
+     * (emulators, fixes without a vertical component), and an exact 0.0 m is not a real measurement; writing it would
+     * put every point at sea level. Unknown elevations are omitted instead.
+     */
+    fun knownAltitude(altitudeM: Double?): Double? = altitudeM?.takeIf { it.isFinite() && it != 0.0 }
+
 
     /**
      * Formats [value] with at most [maxDecimals] fractional digits, rounding half-up on the

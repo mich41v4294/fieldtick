@@ -52,7 +52,7 @@ between a number and its unit. It does not check wording, so check new strings a
 | English | Czech | Slovak | Notes |
 |---|---|---|---|
 | alarm | alarm | alarm | "Poplach" only in *falešný poplach* / *falošný poplach* (false alarm). |
-| Notice / Warning / Danger | Upozornění / Varování / Nebezpečí | Upozornenie / Varovanie / Nebezpečenstvo | |
+| Notice / Warning / High alarm | Upozornění / Varování / Vysoký alarm | Upozornenie / Varovanie / Vysoký alarm | Top level is a threshold label, not a danger or safety statement (Play policy): never "Danger" / "Nebezpečí" / "Nebezpečenstvo". Watch shows just "ALARM". |
 | Interesting / Hot (× background levels) | Zajímavé / Horké | Zaujímavé / Horúce | |
 | hotspot (statistical, σ) | anomálie | anomália | Not "horké místo": that clashes with the "Hot" level. |
 | hottest spot (on a rock) | nejaktivnější místo | najaktívnejšie miesto | Not "nejžhavější"/"najžiarivejší" ("žiarivý" means shining). |
@@ -88,6 +88,10 @@ between a number and its unit. It does not check wording, so check new strings a
 | terrain relief / hillshade | stínovaný reliéf | tieňovaný reliéf | |
 | Terrain & LIDAR | Terén a LIDAR | Terén a LIDAR | Hungary's contour-derived 25 m DEM derivative is credited as Terrain, not LIDAR; PL and DE products are LIDAR-derived. |
 | tourist map | turistická mapa | turistická mapa | |
+| Prospecting layers (Map tab: what I measured, plan and others share) | Prospekční vrstvy | Prospekčné vrstvy | Adjective form ("prospekční práce"), not "Vrstvy prospekce". The page switch says Prospekce / Prospekcia. |
+| Base map (Map tab: Topo, Standard, Satellite, Tourist) | Podkladová mapa | Podkladová mapa | Tiles: Topografická / Standardní / Satelitní / Turistická (sk: Topografická / Štandardná / Satelitná / Turistická). |
+| quick switches (chips under the Map top bar) | rychlé přepínače | rýchle prepínače | |
+| legend (Map tab) | legenda | legenda | |
 | layer loading / ready | načítání / připraveno | načítavanie / pripravené | |
 | layer unavailable / no data | není k dispozici / žádná data | nie je k dispozícii / žiadne dáta | |
 | share / shareable / private | sdílet / sdílitelné / soukromé | zdieľať / zdieľateľné / súkromné | |
@@ -107,3 +111,10 @@ between a number and its unit. It does not check wording, so check new strings a
 | buffer | buffer (buffery) | buffer (buffery) | |
 | speech engine / voice | hlasový modul / hlas | hlasový modul / hlas | |
 | watch app | aplikace pro hodinky | aplikácia pre hodinky | |
+| Experimental (badge) / Experimental detectors (setting) | Experimentální / Experimentální detektory | Experimentálny / Experimentálne detektory | Settings › Diagnostics › Detectors. Developer mode (simulators, debug tools) is a separate switch. |
+| custom map layer (imported GPX) | vlastní vrstvy mapy (Vlastní vrstvy mapy) | vlastné vrstvy mapy (Vlastné vrstvy mapy) | |
+| Install on watch (watch app from the phone) | Instalace FieldTicku do hodinek | Inštalácia FieldTicku do hodiniek | Sideload builds only. |
+| group (friends who share positions and finds) | skupina | skupina | Group mode. Always "skupina", never "tým" or "parta". |
+| outing (a shared survey of a group) | vycházka | vychádzka | Same word as the default session name "walk". |
+| member (of a group) | člen | člen | Plural: členové / členovia; "o členech" / "o členoch". |
+| organizer (member who created the group) | organizátor | organizátor | Not "admin". Only the organizer can remove members or dissolve the group. |

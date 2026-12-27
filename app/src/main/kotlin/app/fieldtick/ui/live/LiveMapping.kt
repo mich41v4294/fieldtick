@@ -109,22 +109,27 @@ object LiveMapping {
         }
         val staleAfter = settings.alarm.noDataWarnMs.coerceIn(1_000L, MAX_STALE_MS)
         val dataStale = readingUi == null || x.nowWallMs - readingUi.wallMs > staleAfter
+        // The engine keeps the session's target, device and chart history after a survey stops (the Detector
+        // and Settings screens still read them to offer the released detector), but a stopped survey must not
+        // leak into the Live screen: without a running survey it shows the standard disconnected look — no
+        // simulator badge, no device label, no chart from the dead session — exactly like a fresh start.
+        val chartHistory = if (running) historyCache?.map(s.history) ?: s.history.map(::historyPoint) else emptyList()
         return LiveUiState(
             nowWallMs = x.nowWallMs,
             link = LinkUiState(
                 state = linkState,
-                deviceName = deviceName(s, strings),
-                deviceShortName = s.device?.takeIf { it.serial.isNotBlank() }?.let { LiveFormat.shortDeviceName(it.model, it.serial) },
-                simulator = s.target?.isSimulated == true,
+                deviceName = if (running) deviceName(s, strings) else null,
+                deviceShortName = if (running) s.device?.takeIf { it.serial.isNotBlank() }?.let { LiveFormat.shortDeviceName(it.model, it.serial) } else null,
+                simulator = running && s.target?.isSimulated == true,
                 reconnectAttempt = if (linkState == LinkState.RECONNECTING) s.link.attempt.coerceAtLeast(1) else 0,
                 nextRetryInS = null,
                 lastDataWallMs = readingUi?.wallMs,
-                transport = s.link.transport,
+                transport = s.link.transport.takeIf { running },
             ),
             reading = readingUi,
             level = if (running) s.alarms.level else AlarmLevel.NONE,
             alarms = if (running) alarms(s, x, strings) else AlarmsUiState(),
-            background = background(s, x),
+            background = if (running) background(s, x) else BackgroundUiState(),
             detector = if (running) {
                 DetectorUiState(
                     batteryPct = s.device?.batteryPct,
@@ -174,7 +179,7 @@ object LiveMapping {
             },
             findDetector = findDetector(s, x, linkState, dataStale, readingUi?.wallMs),
             chart = ChartUiState(
-                history = historyCache?.map(s.history) ?: s.history.map(::historyPoint),
+                history = chartHistory,
                 range = x.chartRange,
                 logScale = x.chartLog,
                 doseRateThresholds = listOf(
@@ -213,7 +218,12 @@ object LiveMapping {
     }
 
     private fun alarms(s: SurveyState, x: LiveExtras, strings: LiveStrings): AlarmsUiState {
-        val active = s.alarms.active.filter { it.level != AlarmLevel.NONE }
+        // The engine holds a level for a short clear delay after the value dropped; "above background" must not
+        // be claimed while the reading is already at or below the background.
+        val ratio = s.reading?.let { it.smoothedRatio ?: it.ratio }?.takeIf { it.isFinite() }
+        val active = s.alarms.active.filter {
+            it.level != AlarmLevel.NONE && !(it.kind == AlarmKind.RELATIVE && ratio != null && ratio < 1.0)
+        }
         return AlarmsUiState(
             active = active.map { a ->
                 AlarmUi(

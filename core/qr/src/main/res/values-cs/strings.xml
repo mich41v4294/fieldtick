@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qr_close">Zavřít skener</string>
+    <string name="qr_torch_on">Zapnout svítilnu</string>
+    <string name="qr_torch_off">Vypnout svítilnu</string>
+    <string name="qr_permission_title">Je potřeba přístup k fotoaparátu</string>
+    <string name="qr_permission_body">FieldTick používá fotoaparát jen ke čtení QR kódů. Nic se nenahrává ani neodesílá.</string>
+    <string name="qr_permission_blocked_body">Přístup k fotoaparátu je pro FieldTick vypnutý. Zapněte ho v nastavení aplikace, abyste mohli skenovat QR kódy.</string>
+    <string name="qr_allow_camera">Povolit fotoaparát</string>
+    <string name="qr_open_settings">Otevřít nastavení aplikace</string>
+    <string name="qr_no_camera_title">Fotoaparát nenalezen</string>
+    <string name="qr_no_camera_body">Toto zařízení nemá použitelný fotoaparát, QR kódy proto nelze skenovat.</string>
+</resources>

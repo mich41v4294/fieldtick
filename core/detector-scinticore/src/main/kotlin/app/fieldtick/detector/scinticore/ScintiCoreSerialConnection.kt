@@ -50,6 +50,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
+/** A well-framed DPU reply whose payload the driver refuses (non-finite/absurd value); the link itself is fine. */
+class ScintiCoreInvalidPayloadException(val command: String) :
+    DetectorException("ScintiCore DPU: \$$command reply carried an invalid payload")
+
 /**
  * ScintiCore DPU (RP2040) connected directly over USB serial — without the WIM — speaking the
  * binary `$CMD` protocol on its UART0 (115200 8N1, little-endian; see [ScintiCoreProtocol]).
@@ -60,8 +64,9 @@ import kotlinx.coroutines.withTimeoutOrNull
  * (`$RID`/`$SID`) and linear energy calibration (`$REO`/`$SEO`, `$REM`/`$SEM`).
  *
  * The DPU answers every command with a matching header, so replies are matched by header, not by
- * sequence. Standard-frame checksums are *not* enforced (firmware v0.1 computes them over stale
- * bytes); mismatches are counted for diagnostics. `$RHB` checksums are correct and enforced.
+ * sequence. Standard-frame and bulk checksums are *not* enforced (firmware v0.1 computes them over
+ * stale bytes); mismatches are counted for diagnostics. Framing and payload validation still reject
+ * malformed frames.
  * Not implemented on purpose: `$SBR` (a baud switch would desynchronise the open transport),
  * `$SED` (raw EEPROM writes are a provisioning tool; calibration goes through the verified
  * `$SEO`/`$SEM` path) and the ASCII USB-C debug CLI (a different interface entirely).
@@ -87,6 +92,7 @@ class ScintiCoreSerialConnection(
     @Volatile private var checksumMismatches = 0
     @Volatile private var checksumRejected = 0
     @Volatile private var polls = 0
+    private var consecutiveInvalidDose = 0
     @Volatile private var lastCps: Int? = null
     @Volatile private var lastDoseMicroSvH: Double? = null
     @Volatile private var lastTemperatureC: Double? = null
@@ -101,6 +107,9 @@ class ScintiCoreSerialConnection(
     @Volatile private var interruptLevel: Int? = null
     @Volatile private var energyRate: Long? = null
     private var accumulationStartMs = 0L
+
+    /** Informational handshake reads that failed (degraded, surfaced in diagnostics). */
+    private val degradedReads = mutableListOf<String>()
 
     init {
         transport.setInboundHandler { p ->
@@ -135,12 +144,16 @@ class ScintiCoreSerialConnection(
         if (!chkOk) checksumMismatches++
         val resp = ScintiCoreProtocol.parseResponse(frame)
         when {
-            resp == null -> data.trySend(SerialInbound.Bad("bad \$$cmd payload"))
-            // $RHB checksums are computed correctly by the firmware; a mismatch means corrupt data.
-            resp is ScintiCoreProtocol.HistogramBlock && !chkOk -> {
-                checksumRejected++
-                data.trySend(SerialInbound.Bad("\$$cmd checksum mismatch — block discarded"))
+            resp == null -> {
+                if (cmd == ScintiCoreProtocol.CMD_RHB) checksumRejected++
+                data.trySend(SerialInbound.Bad("bad \$$cmd payload"))
+                // Wake the request waiting for this header now (it fails with a typed rejection) instead of
+                // letting it sit out its whole timeout.
+                replies.trySend(ScintiCoreProtocol.InvalidPayload(cmd))
             }
+            // Firmware v0.1 can emit an unreliable checksum for bulk frames too. The framer has
+            // already validated the header and terminator; retain the payload and expose the
+            // mismatch in diagnostics instead of timing out every serial spectrum read.
             else -> replies.trySend(resp)
         }
     }
@@ -186,6 +199,7 @@ class ScintiCoreSerialConnection(
         if (r.command == ScintiCoreProtocol.CMD_ERR) {
             throw DetectorProtocolException("ScintiCore DPU: \$ERR — \$$cmd is not supported by this firmware")
         }
+        if (r is ScintiCoreProtocol.InvalidPayload) throw ScintiCoreInvalidPayloadException(cmd)
         return r
     }
 
@@ -194,6 +208,22 @@ class ScintiCoreSerialConnection(
         payload: ByteArray = ByteArray(0),
         timeoutMs: Long = ScintiCoreCommon.REPLY_TIMEOUT_MS,
     ): ScintiCoreProtocol.Response = commandLock.withLock { requestLocked(cmd, payload, timeoutMs) }
+
+    /**
+     * Informational handshake read: a failure degrades the session (the field stays null and the
+     * command is recorded in [degradedReads], surfaced in diagnostics) instead of failing the
+     * whole connection — the protocol has already been proven by the `$RUS` ping. Only for reads
+     * nothing else depends on; [DetectorLinkLostException] still propagates.
+     */
+    private suspend inline fun <reified T : ScintiCoreProtocol.Response> bestEffort(cmd: String): T? =
+        try {
+            request(cmd).expect<T>(cmd)
+        } catch (e: DetectorLinkLostException) {
+            throw e
+        } catch (e: DetectorException) {
+            degradedReads += cmd
+            null
+        }
 
     private inline fun <reified T : ScintiCoreProtocol.Response> ScintiCoreProtocol.Response.expect(cmd: String): T {
         if (this !is T) throw DetectorProtocolException("ScintiCore DPU: unexpected \$$cmd reply ${this::class.simpleName}")
@@ -213,22 +243,35 @@ class ScintiCoreSerialConnection(
                 break
             } catch (e: DetectorTimeoutException) {
                 lastError = e
+            } catch (e: DetectorProtocolException) {
+                // $ERR or garbage: the DPU's RX ISR blocks until 15 bytes follow a '$', so a partial frame
+                // left by an earlier session swallows the start of our ping and mis-parses it. The next
+                // attempt is aligned again — retry instead of failing the connection.
+                lastError = e
             }
         }
         if (!alive) {
+            if (lastError is DetectorProtocolException) {
+                throw DetectorProtocolException(
+                    "ScintiCore DPU: answered \$ERR to \$RUS three times — this is not a ScintiCore DPU, or its firmware is too old", lastError
+                )
+            }
             throw DetectorTimeoutException(
                 "ScintiCore DPU: no \$RUS reply after 3 attempts — check the wiring: the binary protocol lives " +
                     "on the DPU's UART0 (FPC2 / RS-485 board), not on its USB-C port (ASCII debug CLI)", lastError
             )
         }
 
-        val head = request(ScintiCoreProtocol.CMD_RST).expect<ScintiCoreProtocol.DetectorHead>(ScintiCoreProtocol.CMD_RST)
-        detectorHead = head
+        // $RST (detector head), $RCE (click output) and $RID (indicator divider) are informational:
+        // a firmware that does not answer them degrades the session, it does not break it. $REO/$REM
+        // (calibration) and $RPS (peripherals) stay strict — spectrum reporting, settings read-back
+        // and verified writes depend on them.
+        detectorHead = bestEffort(ScintiCoreProtocol.CMD_RST)
         energyOffset = request(ScintiCoreProtocol.CMD_REO).expect<ScintiCoreProtocol.EnergyOffset>(ScintiCoreProtocol.CMD_REO)
         energyMult = request(ScintiCoreProtocol.CMD_REM).expect<ScintiCoreProtocol.EnergyMultiplier>(ScintiCoreProtocol.CMD_REM)
         peripherals = request(ScintiCoreProtocol.CMD_RPS).expect<ScintiCoreProtocol.PeripheralState>(ScintiCoreProtocol.CMD_RPS)
-        clickOutput = request(ScintiCoreProtocol.CMD_RCE).expect<ScintiCoreProtocol.ClickOutput>(ScintiCoreProtocol.CMD_RCE)
-        divider = request(ScintiCoreProtocol.CMD_RID).expect<ScintiCoreProtocol.IndicatorDivider>(ScintiCoreProtocol.CMD_RID)
+        clickOutput = bestEffort(ScintiCoreProtocol.CMD_RCE)
+        divider = bestEffort(ScintiCoreProtocol.CMD_RID)
         accumulationStartMs = env.clock.elapsedMs()
 
         val serial = transport.peerAddress?.trim()?.ifEmpty { null } ?: "DPU-UART"
@@ -240,7 +283,10 @@ class ScintiCoreSerialConnection(
             firmware = listOf(FirmwareComponent(DetectorIdentity.FW_APPLICATION, ScintiCoreCommon.FIRMWARE_UNREPORTED)),
             hardwareRevision = null,
             storageKey = storageKey(serial),
-            extra = mapOf("link" to "USB serial (DPU UART)", "detector_head" to head.name),
+            extra = buildMap {
+                put("link", "USB serial (DPU UART)")
+                detectorHead?.let { put("detector_head", it.name) }
+            },
         )
         val caps = Capabilities(
             supported = setOf(
@@ -255,7 +301,7 @@ class ScintiCoreSerialConnection(
         )
         val profile = DetectorProfile(
             cpsPerMicroSvH = ScintiCoreCommon.CPS_PER_MICRO_SV_H,
-            sensor = head.name,
+            sensor = detectorHead?.name,
             channels = ScintiCoreProtocol.CHANNELS,
             source = "Detector head from the SiPM carrier EEPROM (\$RST); placeholder sensitivity — the DPU applies its own EEPROM coefficients to report µSv/h",
         )
@@ -303,9 +349,23 @@ class ScintiCoreSerialConnection(
             if (cps != null) {
                 try {
                     dose = request(ScintiCoreProtocol.CMD_RDS).expect<ScintiCoreProtocol.EquivalentDoseRate>(ScintiCoreProtocol.CMD_RDS).microSvPerHour
+                    consecutiveInvalidDose = 0
                 } catch (e: DetectorException) {
                     if (e is DetectorLinkLostException) throw e
-                    emit(DetectorEvent.LinkDiagnostic(pollAt, wall, LinkDiagnosticKind.POLL_FAILED, "\$RDS failed: ${e.message}"))
+                    if (e is ScintiCoreInvalidPayloadException) {
+                        // The firmware has no rejection signal; a NaN/absurd $RDS (blank or corrupt EEPROM dose
+                        // coefficient) just means no dose this second. Report it once per streak, not every second.
+                        if (++consecutiveInvalidDose == INVALID_DOSE_DIAGNOSTIC_AFTER) {
+                            emit(
+                                DetectorEvent.LinkDiagnostic(
+                                    pollAt, wall, LinkDiagnosticKind.POLL_FAILED,
+                                    "\$RDS: the detector keeps reporting an invalid dose rate — its dose coefficient may be unprogrammed",
+                                )
+                            )
+                        }
+                    } else {
+                        emit(DetectorEvent.LinkDiagnostic(pollAt, wall, LinkDiagnosticKind.POLL_FAILED, "\$RDS failed: ${e.message}"))
+                    }
                 }
             }
             if (cps != null) {
@@ -471,7 +531,20 @@ class ScintiCoreSerialConnection(
                         want == null -> skip(p, "malformed value")
                         idx > 1 -> skip(p, "only the linear calibration (a0, a1) is supported")
                         now != null && SettingsRestore.sameValue(p.key, SettingKeys.fmt(now), p.target) -> unchanged(p)
-                        else -> if (idx == 0) calOffset = want.toInt().coerceIn(0, 65535) else calMult = want
+                        idx == 0 -> {
+                            val keV = want.toInt()
+                            if (keV !in 0..65535) {
+                                // $SEO is an unsigned 16-bit keV offset: a negative (or absurdly
+                                // large) calibrated offset cannot be stored. Report it instead of
+                                // silently clamping into a different calibration.
+                                skip(p, "offset outside the device's storable range (0..65535 keV)")
+                            } else {
+                                calOffset = keV
+                            }
+                        }
+                        // $SEM is an unsigned 32-bit keV/channel × 1000: zero, negative or absurd slopes are refused.
+                        want <= 0.0 || want * 1000 > 0xFFFF_FFFFL.toDouble() -> skip(p, "slope outside the device's storable range")
+                        else -> calMult = want
                     }
                 }
                 else -> skip(p, "not supported by this detector")
@@ -481,17 +554,17 @@ class ScintiCoreSerialConnection(
         commandLock.withLock {
             if (soundTarget != null || vibrationTarget != null) {
                 val cur = peripherals ?: throw DetectorProtocolException("ScintiCore DPU: peripheral state unknown")
-                setPeripheralLocked(soundTarget, vibrationTarget, cur)
+                setPeripheralLocked(vibrator = vibrationTarget, buzzer = soundTarget, cur = cur)
             }
             if (calOffset != null || calMult != null) {
-                val off = calOffset ?: energyOffset?.kev
-                val mult = calMult ?: energyMult?.kevPerChannel
+                val off = calOffset
+                val mult = calMult
                 if (off != null) {
                     val ack = requestLocked(ScintiCoreProtocol.CMD_SEO, ScintiCoreProtocol.payloadU16(off)).expect<ScintiCoreProtocol.Ack>(ScintiCoreProtocol.CMD_SEO)
                     if (!ack.ok) throw DetectorRejectedException("ScintiCore DPU: \$SEO rejected")
                 }
                 if (mult != null) {
-                    val ack = requestLocked(ScintiCoreProtocol.CMD_SEM, ScintiCoreProtocol.payloadU32((mult * 1000).toLong())).expect<ScintiCoreProtocol.Ack>(ScintiCoreProtocol.CMD_SEM)
+                    val ack = requestLocked(ScintiCoreProtocol.CMD_SEM, ScintiCoreProtocol.payloadU32(ScintiCoreProtocol.multiplierMilliForKeVPerChannel(mult))).expect<ScintiCoreProtocol.Ack>(ScintiCoreProtocol.CMD_SEM)
                     if (!ack.ok) throw DetectorRejectedException("ScintiCore DPU: \$SEM rejected")
                 }
                 energyOffset = requestLocked(ScintiCoreProtocol.CMD_REO).expect<ScintiCoreProtocol.EnergyOffset>(ScintiCoreProtocol.CMD_REO)
@@ -514,7 +587,16 @@ class ScintiCoreSerialConnection(
                 finish(it.key, SettingKeys.fmt(energyOffset!!.kev.toDouble()), it)
             }
             plan.firstOrNull { it.key == SettingKeys.calibration(1) && calMult != null }?.let {
-                finish(it.key, SettingKeys.fmt(energyMult!!.kevPerChannel), it)
+                val after = energyMult!!.kevPerChannel
+                val target = SettingKeys.double(it.target)
+                if (target != null && kotlin.math.abs(after - target) <= MULTIPLIER_RESOLUTION + 1e-9) {
+                    // $SEM carries keV/channel x 1000: the device cannot hold a finer slope, so a read-back
+                    // within one resolution step (0.001) of the request is a successful write.
+                    results[it.key] = RestoreFieldResult(
+                        it.key, it.group, it.current, it.target, SettingKeys.fmt(after), RestoreStatus.WRITTEN,
+                        if (after != target && kotlin.math.abs(after - target) > 1e-4) "stored with the device's 0.001 keV/channel resolution" else null,
+                    )
+                } else finish(it.key, SettingKeys.fmt(after), it)
             }
         }
         return RestoreReport(plan.mapNotNull { results[it.key] })
@@ -582,7 +664,14 @@ class ScintiCoreSerialConnection(
             lastDoseMicroSvH?.let { add(DiagnosticEntry("live.dose", "Dose rate", SettingKeys.fmt(it), unit = "µSv/h")) }
             lastTemperatureC?.let { add(DiagnosticEntry(DiagnosticKeys.LIVE_TEMPERATURE, "Detector temperature", SettingKeys.fmt(it), unit = "°C")) }
             biasSetpointUv?.let { add(DiagnosticEntry(DiagnosticKeys.LIVE_SIPM_BIAS, "SiPM bias (setpoint)", SettingKeys.fmt(it / 1_000_000.0), unit = "V")) }
-            biasMeasuredUv?.let { add(DiagnosticEntry("live.sipm_bias_measured", "SiPM bias (measured)", SettingKeys.fmt(it / 1_000_000.0), unit = "V")) }
+            biasMeasuredUv?.let {
+                add(
+                    DiagnosticEntry(
+                        "live.sipm_bias_measured", "SiPM bias (measured)", SettingKeys.fmt(it / 1_000_000.0), unit = "V",
+                        note = "the DPU multiplies the ADC reading by 13 instead of 13.2093, so it reads about 1.6 % low",
+                    )
+                )
+            }
             interruptLevel?.let { add(DiagnosticEntry("live.int_level", "Comparator threshold (raw ADC)", "$it")) }
             energyRate?.let { add(DiagnosticEntry("live.energy_rate", "Deposited energy rate", SettingKeys.fmt(it.toDouble()), unit = "keV/s")) }
             detectorHead?.let { add(DiagnosticEntry(DiagnosticKeys.HW_SENSOR, "Detector head", it.name)) }
@@ -610,14 +699,23 @@ class ScintiCoreSerialConnection(
                     DiagnosticEntry(DiagnosticKeys.FW_OTA_POSSIBLE, "In-app firmware update", "no"),
                 )),
                 DiagnosticSection(DiagnosticSectionId.LIVE, live),
-                DiagnosticSection(DiagnosticSectionId.LINK, listOf(
-                    DiagnosticEntry("link.baud", "Baud rate", "${ScintiCoreProtocol.DEFAULT_BAUD}"),
-                    DiagnosticEntry("link.peer", "Peer", transport.peerAddress ?: "?"),
-                    DiagnosticEntry("link.polls", "Poll cycles", "$polls"),
-                    DiagnosticEntry("link.checksum_mismatches", "Checksum mismatches (tolerated)", "$checksumMismatches"),
-                    DiagnosticEntry("link.checksum_rejected", "RHB blocks rejected (bad checksum)", "$checksumRejected"),
-                    DiagnosticEntry("link.discarded_bytes", "Discarded bytes", "$discardedBytes"),
-                )),
+                DiagnosticSection(DiagnosticSectionId.LINK, buildList {
+                    add(DiagnosticEntry("link.baud", "Baud rate", "${ScintiCoreProtocol.DEFAULT_BAUD}"))
+                    add(DiagnosticEntry("link.peer", "Peer", transport.peerAddress ?: "?"))
+                    add(DiagnosticEntry("link.polls", "Poll cycles", "$polls"))
+                    add(DiagnosticEntry("link.checksum_mismatches", "Checksum mismatches (tolerated)", "$checksumMismatches"))
+                    add(DiagnosticEntry("link.checksum_rejected", "RHB blocks rejected (invalid)", "$checksumRejected"))
+                    add(DiagnosticEntry("link.discarded_bytes", "Discarded bytes", "$discardedBytes"))
+                    if (degradedReads.isNotEmpty()) {
+                        add(
+                            DiagnosticEntry(
+                                "link.degraded_reads", "Informational handshake reads that failed",
+                                degradedReads.joinToString(", ") { "\$$it" },
+                                note = "the session continues without these optional fields",
+                            )
+                        )
+                    }
+                }),
             ),
             firmware = firmwareInfo(),
             registers = null,
@@ -626,4 +724,13 @@ class ScintiCoreSerialConnection(
             errors = errors,
         )
     }
+
+    private companion object {
+        /** Report one diagnostic after this many consecutive rejected `$RDS` replies (≈ 30 s at 1 Hz). */
+        const val INVALID_DOSE_DIAGNOSTIC_AFTER = 30
+
+        /** `$SEM`/`$REM` carry keV/channel × 1000. */
+        const val MULTIPLIER_RESOLUTION = 0.001
+    }
+
 }

@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.fieldtick.DriveSupport
 import app.fieldtick.FieldTickApp
 import app.fieldtick.R
 import app.fieldtick.settings.R as SettingsR
@@ -25,6 +26,8 @@ import app.fieldtick.audio.speech.SpeechLanguage
 import app.fieldtick.audio.speech.StoreAvailability
 import app.fieldtick.audio.speech.VoiceGuide
 import app.fieldtick.audio.speech.VoiceSupport
+import app.fieldtick.data.backup.BackupError
+import app.fieldtick.data.backup.BackupException
 import app.fieldtick.data.backup.PendingRestoreStatus
 import app.fieldtick.drive.DriveBackup
 import app.fieldtick.drive.DriveBackupInfo
@@ -48,8 +51,9 @@ import app.fieldtick.backup.FolderBackupConfig
 import app.fieldtick.backup.FolderCheck
 import app.fieldtick.backup.FolderProblem
 import app.fieldtick.backup.ShareableBackup
-import app.fieldtick.drive.DriveClientConfig
-import app.fieldtick.drive.DriveConfig
+import app.fieldtick.settings.AuditionKind
+import app.fieldtick.settings.AuditionPhase
+import app.fieldtick.settings.AuditionUiState
 import app.fieldtick.settings.BackupEntry
 import app.fieldtick.settings.BackupProgressUi
 import app.fieldtick.settings.BackupTargetKind
@@ -62,6 +66,7 @@ import app.fieldtick.settings.BackupUiState
 import app.fieldtick.settings.DetectorSummary
 import app.fieldtick.settings.OfflineMapsSummary
 import app.fieldtick.settings.PendingRestoreUi
+import app.fieldtick.settings.PrivacyUiState
 import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.settings.SettingsUiState
 import app.fieldtick.settings.SetupStatus
@@ -141,6 +146,8 @@ class SettingsViewModel(
         val stores: StoreAvailability = StoreAvailability(play = true, fdroid = true),
         val pendingRestore: PendingRestoreUi = PendingRestoreUi.NONE,
         val pendingRestoreBlockedAt: Long? = null,
+        /** The user paused the running sound-mode audition (Sound screen button). */
+        val auditionPaused: Boolean = false,
     )
 
     private val local = MutableStateFlow(Local())
@@ -238,7 +245,17 @@ class SettingsViewModel(
 
     private val integrationsSummary: Flow<String?> = deps.integrationsSummary.onStart { emit(null) }.catch { emit(null) }
 
+    /** The sound mode being previewed (null = nothing); the Sound screen's play/pause button follows it. */
+    private val auditionMode: Flow<SoundMode?> = deps.audition?.playingMode ?: flowOf(null)
+
     private val ttsEngineSelected: Flow<String?> = deps.ttsEngine.onStart { emit(null) }.distinctUntilChanged()
+
+    private val privacyView: Flow<app.fieldtick.settings.PrivacyUiState> = deps.privacy.catch { emit(app.fieldtick.settings.PrivacyUiState()) }
+
+    /** A privacy switch changed: written to the UI preferences where the switch has always lived. */
+    fun onPrivacyChange(next: app.fieldtick.settings.PrivacyUiState) {
+        viewModelScope.launch { runCatching { deps.savePrivacy(next) } }
+    }
 
     /** Null until the settings were read (editing defaults would overwrite the stored settings). */
     val state: StateFlow<SettingsUiState?> = combine(
@@ -246,7 +263,8 @@ class SettingsViewModel(
         combine(announcerState, ttsEngineSelected) { a, e -> a to e },
         combine(backupView, backupPrefsView) { v, p -> v to p },
         combine(offline, known, integrationsSummary) { m, k, i -> Triple(m, k, i) },
-    ) { (settings, bits, l), (announcer, engine), (backup, backupPrefs), (maps, knownDetector, integ) ->
+        combine(auditionMode, privacyView) { a, p -> a to p },
+    ) { (settings, bits, l), (announcer, engine), (backup, backupPrefs), (maps, knownDetector, integ), (audition, privacy) ->
         val wanted = wantedSpeechLanguage(settings.audio.ttsLanguageTag)
         val guidance = VoiceGuide.resolve(
             language = wanted,
@@ -258,6 +276,13 @@ class SettingsViewModel(
         SettingsUiState(
             settings = settings,
             surveyRunning = bits.running,
+            audition = audition?.let { m ->
+                AuditionUiState(
+                    kind = AuditionKind.SOUND_MODE,
+                    mode = m,
+                    phase = if (l.auditionPaused) AuditionPhase.PAUSED else AuditionPhase.PLAYING,
+                )
+            },
             tts = mapTts(
                 announcer = announcer,
                 engines = l.engines,
@@ -282,6 +307,7 @@ class SettingsViewModel(
             pendingRestoreBlockedAtMs = l.pendingRestoreBlockedAt,
             detector = detectorContext(bits.connected, knownDetector, settings.alarm),
             integrationsSummary = integ,
+            privacy = privacy,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -376,7 +402,25 @@ class SettingsViewModel(
         val a = deps.audition ?: return
         if (refuseDuringSurvey()) return
         auditionStarted = true
+        // A fresh preview always starts playing, even if the previous one was left paused.
+        local.update { it.copy(auditionPaused = false) }
         a.playSoundMode(mode)
+    }
+
+    /** Pauses the running sound-mode audition; the Sound screen's button turns into a resume. */
+    fun pauseAudition() {
+        val a = deps.audition ?: return
+        if (a.playingMode.value == null || local.value.auditionPaused) return
+        local.update { it.copy(auditionPaused = true) }
+        runCatching { a.pause() }
+    }
+
+    /** Continues the sound-mode audition paused by [pauseAudition]. */
+    fun resumeAudition() {
+        val a = deps.audition ?: return
+        if (a.playingMode.value == null || !local.value.auditionPaused) return
+        local.update { it.copy(auditionPaused = false) }
+        runCatching { a.resume() }
     }
 
     fun testVoice() {
@@ -466,13 +510,13 @@ class SettingsViewModel(
     fun driveSignInIntent(): Intent? {
         val d = driveInstance
         if (d == null) {
-            _messages.trySend(SettingsMessage(if (deps.drive == null) R.string.ft_settings_msg_drive_not_configured else R.string.ft_settings_msg_drive_loading))
+            _messages.trySend(SettingsMessage(if (deps.drive == null) DriveSupport.Msg.NOT_CONFIGURED else DriveSupport.Msg.LOADING))
             return null
         }
         return try {
             d.createSignInIntent()
         } catch (e: IllegalStateException) {
-            _messages.trySend(SettingsMessage(R.string.ft_settings_msg_drive_not_configured))
+            _messages.trySend(SettingsMessage(DriveSupport.Msg.NOT_CONFIGURED))
             null
         }
     }
@@ -487,12 +531,12 @@ class SettingsViewModel(
                 Result.failure(e)
             }
             r.onSuccess {
-                _messages.trySend(SettingsMessage(R.string.ft_settings_msg_drive_connected))
+                _messages.trySend(SettingsMessage(DriveSupport.Msg.CONNECTED))
                 refreshBackups()
             }.onFailure { e ->
                 _messages.trySend(
-                    if (data == null) SettingsMessage(R.string.ft_settings_msg_drive_cancelled)
-                    else SettingsMessage(R.string.ft_settings_msg_drive_connect_failed, listOf(e.message ?: e.javaClass.simpleName)),
+                    if (data == null) SettingsMessage(DriveSupport.Msg.CANCELLED)
+                    else SettingsMessage(DriveSupport.Msg.CONNECT_FAILED, listOf(e.message ?: e.javaClass.simpleName)),
                 )
             }
         }
@@ -501,7 +545,7 @@ class SettingsViewModel(
     fun disconnectDrive() = withDrive { d ->
         runCatching { withContext(deps.io) { d.disconnect() } }
         local.update { it.copy(backups = emptyList()) }
-        _messages.trySend(SettingsMessage(R.string.ft_settings_msg_drive_disconnected))
+        _messages.trySend(SettingsMessage(DriveSupport.Msg.DISCONNECTED))
     }
 
     fun backupNow() = withDrive { d ->
@@ -534,7 +578,7 @@ class SettingsViewModel(
             Result.failure(e)
         }
         r.onSuccess { _restartPending.value = true; refreshPendingRestore() }
-            .onFailure { e -> _messages.trySend(SettingsMessage(R.string.ft_settings_msg_restore_failed, listOf(e.message ?: "?"))) }
+            .onFailure { e -> _messages.trySend(SettingsMessage(R.string.ft_settings_msg_restore_failed, listOf(backupFailureDetail(e)))) }
     }
 
     fun setAutoBackup(enabled: Boolean) = withDrive { d ->
@@ -546,7 +590,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             val d = driveInstance ?: deps.drive?.let { get -> runCatching { withContext(deps.io) { get() } }.getOrNull() }
             if (d == null) {
-                _messages.trySend(SettingsMessage(R.string.ft_settings_msg_drive_not_configured))
+                _messages.trySend(SettingsMessage(DriveSupport.Msg.NOT_CONFIGURED))
                 return@launch
             }
             driveInstance = d
@@ -601,6 +645,16 @@ class SettingsViewModel(
         job.cancel()
     }
 
+    /** Localised reason for a failed restore: the [BackupError] code of a [BackupException], else the raw message. */
+    private fun backupFailureDetail(e: Throwable): Any {
+        var t: Throwable? = e
+        while (t != null) {
+            if (t is BackupException) return StringArg(backupErrorRes(t.code))
+            t = t.cause?.takeIf { it !== t }
+        }
+        return e.message ?: e.javaClass.simpleName
+    }
+
     private fun setProgress(task: LocalBackupTask, p: Float?) {
         local.update { l -> if (l.progress?.task == task) l.copy(progress = BackupProgressUi(task, p)) else l }
     }
@@ -617,7 +671,7 @@ class SettingsViewModel(
                 if (localTaskCancelled) _messages.trySend(SettingsMessage(R.string.ft_settings_msg_backup_cancelled))
                 throw e
             } catch (e: Exception) {
-                val detail = e.message ?: e.javaClass.simpleName
+                val detail = if (task == LocalBackupTask.RESTORE) backupFailureDetail(e) else (e.message ?: e.javaClass.simpleName)
                 _messages.trySend(
                     when (task) {
                         LocalBackupTask.SHARE -> SettingsMessage(R.string.ft_settings_msg_share_failed, listOf(detail))
@@ -785,9 +839,24 @@ class SettingsViewModel(
                 detectorName = g::detectorName,
                 ttsEngine = g.uiPrefs.prefs.map { it.ttsEngine },
                 saveTtsEngine = { pkg -> g.uiPrefs.update { it.copy(ttsEngine = pkg) } },
+                privacy = if (destination == SettingsDestination.PRIVACY || destination == SettingsDestination.ROOT) {
+                    g.uiPrefs.prefs.map { p ->
+                        PrivacyUiState(
+                            onlinePlaceSearch = p.mapOnlineSearch, rawCapture = p.rawCapture,
+                            crashPrompt = p.crashPrompt, groupLan = p.groupTransportLan,
+                        )
+                    }
+                } else {
+                    kotlinx.coroutines.flow.flowOf(PrivacyUiState())
+                },
+                savePrivacy = { n ->
+                    g.uiPrefs.update {
+                        it.copy(mapOnlineSearch = n.onlinePlaceSearch, rawCapture = n.rawCapture, crashPrompt = n.crashPrompt, groupTransportLan = n.groupLan)
+                    }
+                },
                 tts = if (destination == SettingsDestination.SOUND) ({ AnnouncerTtsPort(g.audio.announcer(), TtsVoiceProbe(app)) }) else null,
                 // The direct Drive sync (OAuth) only exists in builds with a client ID; everyone else uses share / save / folder.
-                drive = if ((destination == SettingsDestination.ROOT || destination == SettingsDestination.BACKUP) && driveClientConfigured(app)) ({ g.drive }) else null,
+                drive = if ((destination == SettingsDestination.ROOT || destination == SettingsDestination.BACKUP) && driveClientConfigured(app)) ({ g.drive!! }) else null,
                 pingWatch = { g.commands.pingWatch() },
                 watchProbe = if (destination == SettingsDestination.ROOT || destination == SettingsDestination.WATCH) DataLayerWatchProbe(app) else null,
                 audition = if (destination == SettingsDestination.SOUND || destination == SettingsDestination.ALARMS) AudioAuditions(g.audio) else null,
@@ -834,10 +903,8 @@ class SettingsViewModel(
             )
         }
 
-        /** True when this build carries a valid Google OAuth client ID (advanced Drive sync). */
-        internal fun driveClientConfigured(context: Context): Boolean = runCatching {
-            DriveClientConfig.parse(DriveConfig.clientIdFromResources(context)) is DriveClientConfig.ParseResult.Valid
-        }.getOrDefault(false)
+        /** True when this build has the optional Drive sync (-Pfieldtick.driveSync=true) and a valid Google OAuth client ID. */
+        internal fun driveClientConfigured(context: Context): Boolean = DriveSupport.clientConfigured(context)
     }
 }
 
@@ -1124,4 +1191,21 @@ internal fun PendingRestoreStatus.toUi(): PendingRestoreUi = when (this) {
     PendingRestoreStatus.NONE -> PendingRestoreUi.NONE
     PendingRestoreStatus.PENDING -> PendingRestoreUi.PENDING
     PendingRestoreStatus.BLOCKED -> PendingRestoreUi.BLOCKED
+}
+
+@androidx.annotation.StringRes
+internal fun backupErrorRes(code: BackupError): Int = when (code) {
+    BackupError.NO_MANIFEST -> R.string.ft_settings_backup_err_no_manifest
+    BackupError.CORRUPT_MANIFEST -> R.string.ft_settings_backup_err_manifest_corrupt
+    BackupError.FORMAT_TOO_NEW, BackupError.APP_TOO_OLD -> R.string.ft_settings_backup_err_format_new
+    BackupError.NO_DATABASE -> R.string.ft_settings_backup_err_no_db
+    BackupError.UNSAFE_PATH -> R.string.ft_settings_backup_err_unsafe
+    BackupError.TOO_LARGE -> R.string.ft_settings_backup_err_too_large
+    BackupError.DB_UNREADABLE -> R.string.ft_settings_backup_err_db_unreadable
+    BackupError.DB_VERSION_UNSUPPORTED -> R.string.ft_settings_backup_err_db_version
+    BackupError.NOT_FIELDTICK_DB -> R.string.ft_settings_backup_err_not_fieldtick
+    BackupError.DB_CORRUPT -> R.string.ft_settings_backup_err_db_corrupt
+    BackupError.DB_INCOMPATIBLE -> R.string.ft_settings_backup_err_db_incompatible
+    BackupError.RESTORE_FAILED -> R.string.ft_settings_backup_err_restore
+    BackupError.OTHER -> R.string.ft_settings_backup_err_other
 }

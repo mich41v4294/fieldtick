@@ -27,11 +27,13 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -106,7 +108,11 @@ fun AudioPulseSetupScreen(state: AudioPulseSetupUiState, actions: AudioPulseSetu
         feedbackNotice(state)?.let { (kind, title, body) ->
             block("feedback") {
                 NoticeCard(kind, stringResource(title), body = stringResource(body), actions = {
-                    TextButton(onClick = actions::openTickSettings) { Text(stringResource(R.string.ap_tick_settings)) }
+                    TextButton(
+                        onClick = actions::openTickSettings,
+                        // Default primary text is unreadable on the tonal notice container in dark mode.
+                        colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
+                    ) { Text(stringResource(R.string.ap_tick_settings)) }
                 })
             }
         }

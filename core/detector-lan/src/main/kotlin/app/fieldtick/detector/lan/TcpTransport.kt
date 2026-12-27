@@ -93,6 +93,7 @@ class TcpTransport(
                 val s = socketFactory.createSocket().also { pendingSocket = it }
                 try {
                     s.tcpNoDelay = true
+                    s.keepAlive = true // detect half-open links (Wi-Fi dropped) when no read timeout is set
                     if (readTimeoutMs > 0) s.soTimeout = readTimeoutMs
                     s.connect(InetSocketAddress(host, port), connectTimeoutMs)
                     s

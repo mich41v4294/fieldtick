@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Dangerous
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Public
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.fieldtick.data.db.FindVisibility
 import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.sessions.R
@@ -188,6 +190,38 @@ fun PrivacyIcon(isPrivate: Boolean, modifier: Modifier = Modifier, tint: Color =
         tint = tint,
     )
 }
+
+/** Lock (Private), people (Group) or globe (Shareable) for a find. */
+@Composable
+fun VisibilityIcon(visibility: FindVisibility, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Icon(
+        visibilityIcon(visibility),
+        stringResource(
+            when (visibility) {
+                FindVisibility.PRIVATE -> R.string.st_private_cd
+                FindVisibility.GROUP -> R.string.st_group_cd
+                FindVisibility.PUBLIC -> R.string.st_public_cd
+            },
+        ),
+        modifier.size(18.dp),
+        tint = tint,
+    )
+}
+
+fun visibilityIcon(visibility: FindVisibility): ImageVector = when (visibility) {
+    FindVisibility.PRIVATE -> Icons.Rounded.Lock
+    FindVisibility.GROUP -> Icons.Rounded.Groups
+    FindVisibility.PUBLIC -> Icons.Rounded.Public
+}
+
+@Composable
+fun visibilityLabel(visibility: FindVisibility): String = stringResource(
+    when (visibility) {
+        FindVisibility.PRIVATE -> R.string.st_private
+        FindVisibility.GROUP -> R.string.st_vis_group
+        FindVisibility.PUBLIC -> R.string.st_public
+    },
+)
 
 /** Small "label over value" stat; [value] uses tabular digits. Announced as one phrase. */
 @Composable

@@ -28,6 +28,7 @@ import app.fieldtick.engine.SurveyState
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DisplayConfig
 import app.fieldtick.settings.SettingsDestination
+import app.fieldtick.ui.adaptive.ProvideAdaptiveInfo
 import app.fieldtick.ui.live.LiveFixtures
 import app.fieldtick.ui.map.LocalMapSurface
 import app.fieldtick.ui.map.MapFocus
@@ -78,7 +79,7 @@ class AppShellTest {
                 FieldTickTheme(display = display, darkTheme = dark, colorScheme = if (display.sunlightMode) null else if (dark) FieldTickPalettes.dark else FieldTickPalettes.light) {
                     ProvideTickingNow {
                         navigator = rememberAppNavigator()
-                        AppShell(ShellState(loaded = true, display = display, alarm = alarm), navigator = navigator)
+                        ProvideAdaptiveInfo { AppShell(ShellState(loaded = true, display = display, alarm = alarm), navigator = navigator) }
                     }
                 }
             }
@@ -109,7 +110,16 @@ class AppShellTest {
         graph()
         setShell(alarm = AlarmLevel.DANGER)
         compose.onNodeWithTag("tab_settings").performClick()
-        compose.onNodeWithContentDescription("FieldTick: DANGER").assertExists()
+        compose.onNodeWithContentDescription("FieldTick: HIGH ALARM").assertExists()
+    }
+
+    @Test
+    fun `a find that does not exist leaves the detail page instead of spinning`() {
+        graph()
+        setShell()
+        compose.runOnIdle { navigator.navigateIn(Tab.RECORDS, Route.FindDetail(1)) }
+        compose.waitForIdle()
+        compose.runOnIdle { assertThat(navigator.current).isNotEqualTo(Route.FindDetail(1)) }
     }
 
     @Test
@@ -117,7 +127,7 @@ class AppShellTest {
         graph()
         setShell()
         val pages = listOf(
-            Tab.RECORDS to Route.FindDetail(1), Tab.RECORDS to Route.SessionDetail(1),
+            Tab.RECORDS to Route.SessionDetail(1),
             Tab.SPECTRUM to Route.SpectrumList, Tab.SPECTRUM to Route.SpectrumSnapshot(1),
             Tab.MAP to Route.OfflineMaps,
         ) + SettingsDestination.entries.filter { it != SettingsDestination.ROOT }.map { Tab.SETTINGS to it.toRoute() } +
@@ -156,12 +166,14 @@ class AppShellTest {
             CompositionLocalProvider(LocalMapSurface provides { _, m -> FakeMap(m) }) {
                 FieldTickTheme(colorScheme = FieldTickPalettes.light) {
                     navigator = rememberAppNavigator()
-                    AppShell(
-                        ShellState(loaded = true),
-                        requests = requests.receiveAsFlow(),
-                        onMapFocus = { g.mapFocus.value = it },
-                        navigator = navigator,
-                    )
+                    ProvideAdaptiveInfo {
+                        AppShell(
+                            ShellState(loaded = true),
+                            requests = requests.receiveAsFlow(),
+                            onMapFocus = { g.mapFocus.value = it },
+                            navigator = navigator,
+                        )
+                    }
                 }
             }
         }

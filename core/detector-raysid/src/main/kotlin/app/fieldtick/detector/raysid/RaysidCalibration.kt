@@ -20,13 +20,29 @@ import app.fieldtick.detector.raysid.RaysidProtocol.EnergyRange
 object RaysidCalibration {
     const val NOMINAL_CH239 = 847.0
     /** Status values outside this window are treated as garbage. */
-    val PLAUSIBLE_CH239 = 600.0..1100.0
+    val PLAUSIBLE_CH239 = 600.0..1000.0
     /** Channels below this are under the hardware threshold. */
     const val THRESHOLD_CHANNEL = 40.0
 
     class Anchors(val keV: DoubleArray, val channel: DoubleArray)
 
+    /**
+     * Anchors for [range] scaled by [ch239]. If the scaling would make the anchor channels non-monotonic
+     * (a 239 keV channel far from nominal pushes the high anchors past the fixed end points), the nominal
+     * calibration is used instead.
+     */
     fun anchors(range: EnergyRange, ch239: Double = NOMINAL_CH239): Anchors {
+        val a = rawAnchors(range, ch239)
+        if (ch239 == NOMINAL_CH239 || isStrictlyIncreasing(a.channel)) return a
+        return rawAnchors(range, NOMINAL_CH239)
+    }
+
+    private fun isStrictlyIncreasing(v: DoubleArray): Boolean {
+        for (i in 1 until v.size) if (!(v[i] > v[i - 1])) return false
+        return true
+    }
+
+    private fun rawAnchors(range: EnergyRange, ch239: Double): Anchors {
         val f = ch239
         return when (range) {
             EnergyRange.MID -> Anchors(

@@ -34,10 +34,10 @@ class FormattingTest {
     }
 
     @Test fun doseRateInEveryUnit() {
-        assertThat(Fmt.doseRate(0.25, DoseRateUnit.MICRO_SV_H, en)).isEqualTo("0.25 µSv/h")
+        assertThat(Fmt.doseRate(0.25, DoseRateUnit.MICRO_SV_H, en)).isEqualTo("0.25 \u03BCSv/h")
         assertThat(Fmt.doseRate(0.25, DoseRateUnit.NANO_SV_H, en)).isEqualTo("250 nSv/h")
-        assertThat(Fmt.doseRate(0.25, DoseRateUnit.MICRO_R_H, en)).isEqualTo("25 µR/h")
-        assertThat(Fmt.doseRate(0.25, DoseRateUnit.MICRO_SV_H, cs)).isEqualTo("0,25 µSv/h")
+        assertThat(Fmt.doseRate(0.25, DoseRateUnit.MICRO_R_H, en)).isEqualTo("25 \u03BCR/h")
+        assertThat(Fmt.doseRate(0.25, DoseRateUnit.MICRO_SV_H, cs)).isEqualTo("0,25 \u03BCSv/h")
     }
 
     @Test fun unitInverseRoundTrips() {

@@ -9,7 +9,16 @@ import app.fieldtick.map.HeatCell
 import app.fieldtick.map.HeatGridAggregator
 import app.fieldtick.map.MapFind
 import app.fieldtick.map.MapTrackPoint
+import app.fieldtick.location.TrackBuilder
+import app.fieldtick.location.TrackConfig
+import app.fieldtick.location.TrackStep
 import app.fieldtick.model.AppSettings
+import app.fieldtick.model.GeoFix
+import app.fieldtick.model.profile.ElevationProfiles
+import app.fieldtick.model.profile.ProfileInput
+import app.fieldtick.model.profile.TrackProfile
+import app.fieldtick.model.TransportKind
+import app.fieldtick.sessions.model.ElevationProfileUi
 import app.fieldtick.sessions.model.ExportTarget
 import app.fieldtick.sessions.model.FindItem
 import app.fieldtick.sessions.model.SessionDetailUiState
@@ -30,6 +39,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
@@ -52,15 +64,24 @@ class SessionsViewModel(
     private val clock: () -> Long = System::currentTimeMillis,
     /** The in-app title of an unnamed session ("Walk Wed 23 Dec"), by start time: exports are named like the list. */
     private val untitled: (Long) -> String = SessionExportJob.defaultUntitled(zone),
+    private val appVersion: String = "",
+    /** Group outings: the "Group: …" chip of walks that were shared in one, and the other members' data for trip files. */
+    private val groupRecords: GroupRecordsSource = NoGroupRecords,
 ) : RecordsViewModel(appScope, dispatchers), SessionsActions {
     private val query = MutableStateFlow("")
     private val filter = MutableStateFlow(SessionFilter.ALL)
     private val _exportFor = MutableStateFlow<Long?>(null)
     private val _exporting = MutableStateFlow<SessionExportFormat?>(null)
 
+    private val _tripFor = MutableStateFlow<List<Long>?>(null)
+    private val tripBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+
     /** Session whose export sheet is open (list overflow → Export). */
     val exportFor: StateFlow<Long?> = _exportFor
     val exporting: StateFlow<SessionExportFormat?> = _exporting
+
+    /** Sessions whose "Share trip" options sheet is open (multi-select, or the export sheet's trip row). */
+    val tripFor: StateFlow<List<Long>?> = _tripFor
 
     val state: StateFlow<SessionsUiState> = combine(
         store.observeSessions(), store.settings, query, filter,
@@ -72,6 +93,8 @@ class SessionsViewModel(
             filter = f,
             display = display(settings),
         )
+    }.combine(groupRecords.chips().catch { emit(emptyMap()) }) { st, chips ->
+        if (chips.isEmpty()) st else st.copy(items = st.items.map { i -> i.groupOutingId?.let { chips[it] }?.let { c -> i.copy(group = c) } ?: i })
     }.flowOn(dispatchers.compute)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SessionsUiState(loading = true))
 
@@ -95,6 +118,29 @@ class SessionsViewModel(
 
     override fun onExport(id: Long) { _exportFor.value = id }
     fun dismissExport() { if (_exporting.value == null) _exportFor.value = null }
+
+    override fun onShareTrip(ids: List<Long>) { if (ids.isNotEmpty()) _tripFor.value = ids }
+
+    /** The export sheet's "Share trip…" row: swap it for the trip options sheet. */
+    fun openTripFromExport() {
+        val id = _exportFor.value ?: return
+        _exportFor.value = null
+        _tripFor.value = listOf(id)
+    }
+
+    fun dismissTrip() { _tripFor.value = null }
+
+    fun shareTrip(ids: List<Long>, options: app.fieldtick.sessions.model.TripShareOptions) {
+        _tripFor.value = null
+        if (!tripBusy.compareAndSet(false, true)) return
+        launchApp(R.string.rec_error_export) {
+            try {
+                emit(TripExportJob(store, files, dispatchers, zone, clock, untitled, appVersion, groupRecords).export(ids, options))
+            } finally {
+                tripBusy.set(false)
+            }
+        }
+    }
 
     fun export(format: SessionExportFormat, target: ExportTarget) {
         val id = _exportFor.value ?: return
@@ -120,6 +166,8 @@ internal class SessionExportJob(
     private val zone: ZoneId,
     private val clock: () -> Long,
     private val untitled: (Long) -> String = defaultUntitled(zone),
+    /** The other members of a group outing: their tracks and finds join GPX/KML/GeoJSON exports (consent per destination). */
+    private val groupShare: GroupShareSource = NoGroupShare,
 ) {
     suspend fun export(
         id: Long,
@@ -132,10 +180,11 @@ internal class SessionExportJob(
         val session = store.observeSession(id).first() ?: error("Session $id not found")
         val settings = store.settings.first()
         val finds = store.observeSessionFinds(id).first().map { SessionsMapper.find(RecordsViewModel.withRockScore(it), { n -> RecordsViewModel.photoPath(files, n) }, session, settings.alarm) }
+        val group = session.groupOutingId?.let { groupShare.snapshot(it) }
         val file = withContext(dispatchers.io) {
             val samples = store.samples(id)
             if (format != SessionExportFormat.CSV && RecordsExports.trackPoints(samples).isEmpty()) return@withContext null
-            RecordsExports.writeSession(files, format, session, title(session, untitled), samples, finds, blurMeters, zone, publish, exactConfirmed)
+            RecordsExports.writeSession(files, format, session, title(session, untitled), samples, finds, blurMeters, zone, publish, exactConfirmed, group)
         } ?: return RecordsEffect.Message(R.string.rec_export_no_gps)
         return when (target) {
             ExportTarget.SHARE -> RecordsEffect.ShareFile(file, format.mime, subject = title(session, untitled))
@@ -167,6 +216,8 @@ data class SessionMapData(
     val heat: List<HeatCell> = emptyList(),
     val finds: List<MapFind> = emptyList(),
     val colorScale: DoseColorScale = DoseColorScale(),
+    /** The other members' tracks of the group outing, each in the member's colour. */
+    val friendTracks: List<app.fieldtick.map.GroupMapMember> = emptyList(),
 )
 
 /** Derived from the samples (needs a full read, so it is recomputed only on a slow tick while recording). */
@@ -175,6 +226,8 @@ internal data class TrackSummary(
     val hottestLat: Double?,
     val hottestLon: Double?,
     val track: List<MapTrackPoint>,
+    /** Elevation + dose profile of the whole track; null without usable altitude. */
+    val profile: TrackProfile? = null,
 )
 
 class SessionDetailViewModel(
@@ -189,9 +242,14 @@ class SessionDetailViewModel(
     private val activeRefreshMs: Long = 15_000,
     /** See [SessionsViewModel]: the in-app title of an unnamed session. */
     private val untitled: (Long) -> String = SessionExportJob.defaultUntitled(zone),
+    private val appVersion: String = "",
+    private val groupShare: GroupShareSource = NoGroupShare,
+    /** The people, tracks and finds of the group outing this walk belongs to; keeps and trip files. */
+    private val groupRecords: GroupRecordsSource = NoGroupRecords,
 ) : RecordsViewModel(appScope, dispatchers), SessionDetailActions {
     private val exporting = MutableStateFlow<SessionExportFormat?>(null)
     private val blurOverride = MutableStateFlow<Int?>(null)
+    private val tripBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     private val sessionFlow = store.observeSession(sessionId)
 
     /** Changes when the stored data changes enough to re-read samples. */
@@ -221,8 +279,12 @@ class SessionDetailViewModel(
         finds.map { SessionsMapper.find(RecordsViewModel.withRockScore(it), { n -> photoPath(files, n) }, s, settings.alarm) }
     }
 
+    /** The group outing of this walk (null for solo walks); a broken group layer never breaks the detail screen. */
+    private val groupOuting = sessionFlow.map { it?.groupOutingId }.distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(null) else groupRecords.outing(id).catch { emit(null) } }
+
     private val detail = combine(sessionFlow, store.settings, findItems, store.observeEvents(sessionId), blurOverride) { s, settings, finds, events, blur ->
-        Detail(s, settings, finds, events.map(SessionsMapper::event), blur)
+        Detail(s, settings, finds, events.map(SessionsMapper::event), blur, SessionsMapper.transportFromEvents(events))
     }
 
     private data class Detail(
@@ -231,6 +293,8 @@ class SessionDetailViewModel(
         val finds: List<FindItem>,
         val events: List<app.fieldtick.sessions.model.TimelineEvent>,
         val blur: Int?,
+        /** Transport recorded in the CONNECTED event (null → [SessionsMapper.inferTransport]). */
+        val transport: TransportKind?,
     )
 
     val state: StateFlow<SessionDetailUiState> = combine(
@@ -238,33 +302,52 @@ class SessionDetailViewModel(
         chart.onStart { emit(emptyList()) },
         trackSummary.map<TrackSummary, TrackSummary?> { it }.onStart { emit(null) },
         exporting,
-    ) { d, chartPoints, track, exp ->
+        groupOuting.onStart { emit(null) },
+    ) { d, chartPoints, track, exp, group ->
         val s = d.session
         val display = display(d.settings).let { disp -> d.blur?.let { disp.copy(defaultBlurMeters = it) } ?: disp }
         SessionDetailUiState(
-            header = s?.let { SessionsMapper.header(it, d.settings.alarm) },
+            header = s?.let { SessionsMapper.header(it, d.settings.alarm, d.transport) },
             chart = chartPoints,
-            finds = d.finds,
+            // The recorded CONNECTED transport wins over the driver-id inference (dual-transport
+            // drivers such as ScintiCore: WIM BLE vs DPU UART).
+            finds = d.finds.map { it.copy(transport = d.transport ?: it.transport) },
             events = d.events,
             hasTrack = track?.hasTrack ?: false,
             hottestLat = track?.hottestLat,
             hottestLon = track?.hottestLon,
+            startLat = track?.track?.firstOrNull()?.lat,
+            startLon = track?.track?.firstOrNull()?.lon,
+            endLat = track?.track?.lastOrNull()?.lat,
+            endLon = track?.track?.lastOrNull()?.lon,
             exporting = exp,
             loading = s == null || track == null,
             display = display,
+            group = group,
+            profile = track?.profile?.let { p ->
+                val scale = DoseColorScale(alarm = d.settings.alarm, backgroundMicroSvH = s?.backgroundMicroSvH)
+                ElevationProfileUi(p, p.points.map { scale.colorArgb(scale.band(it.doseRateMicroSvH)) })
+            },
         )
     }.flowOn(dispatchers.compute)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SessionDetailUiState(loading = true))
 
     /** Map preview content: dose-coloured track, heat cells and the session's finds. */
-    val map: StateFlow<SessionMapData> = combine(trackSummary, sessionFlow, findItems, store.settings) { t, s, finds, settings ->
+    val map: StateFlow<SessionMapData> = combine(trackSummary, sessionFlow, findItems, store.settings, groupOuting.onStart { emit(null) }) { t, s, finds, settings, group ->
         val scale = DoseColorScale(alarm = settings.alarm, backgroundMicroSvH = s?.backgroundMicroSvH)
         val heat = HeatGridAggregator(settings.map.heatCellMeters.coerceAtLeast(1).toDouble()).apply { t.track.forEach { add(it) } }.snapshot()
         SessionMapData(
             track = t.track,
             heat = heat,
-            finds = finds.filter { it.hasLocation }.map { mapFind(it) },
+            // The friends' finds of the outing (mine are among the session's own).
+            finds = finds.filter { it.hasLocation }.mapNotNull { mapFind(it) } + group?.finds.orEmpty().filter { !it.isMe }.mapNotNull { groupMapFind(it) },
             colorScale = scale,
+            friendTracks = group?.members.orEmpty().filter { !it.isMe && it.track.size >= 2 }.map { m ->
+                val pts = m.track.map { app.fieldtick.map.LatLon(it.first, it.second) }
+                app.fieldtick.map.GroupMapMember(
+                    id = m.key, name = m.name, colourArgb = m.colourArgb, lat = pts.last().lat, lon = pts.last().lon, track = pts,
+                )
+            },
         )
     }.flowOn(dispatchers.compute)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SessionMapData())
@@ -295,10 +378,28 @@ class SessionDetailViewModel(
         if (!exporting.compareAndSet(null, format)) return
         launchApp(R.string.rec_error_export) {
             try {
-                emit(SessionExportJob(store, files, dispatchers, zone, clock, untitled).export(sessionId, format, target, blurMeters, publish, exactConfirmed))
+                emit(SessionExportJob(store, files, dispatchers, zone, clock, untitled, groupShare).export(sessionId, format, target, blurMeters, publish, exactConfirmed))
             } finally {
                 exporting.value = null
             }
+        }
+    }
+
+    override fun onShareTrip(options: app.fieldtick.sessions.model.TripShareOptions) {
+        if (!tripBusy.compareAndSet(false, true)) return
+        launchApp(R.string.rec_error_export) {
+            try {
+                emit(TripExportJob(store, files, dispatchers, zone, clock, untitled, appVersion, groupRecords).export(listOf(sessionId), options))
+            } finally {
+                tripBusy.set(false)
+            }
+        }
+    }
+
+    override fun onKeepGroupFind(findUuid: String) {
+        launchApp {
+            val ok = groupRecords.keepFind(findUuid)
+            message(if (ok) R.string.rec_grp_kept else R.string.rec_grp_keep_failed)
         }
     }
 
@@ -315,10 +416,36 @@ class SessionDetailViewModel(
         const val MAX_CHART_POINTS = 600
         const val MAX_MAP_POINTS = 2_000
 
-        fun mapFind(f: FindItem) = MapFind(
-            id = f.id.toString(), lat = f.lat!!, lon = f.lon!!, title = f.name.ifBlank { "#${f.id}" },
+        fun groupMapFind(f: app.fieldtick.sessions.model.GroupFindRecordUi): MapFind? = MapFind(
+            id = "group:${f.uuid}", lat = f.lat ?: return null, lon = f.lon ?: return null,
+            title = f.memberName + (f.name.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ""),
+            doseRateMicroSvH = f.doseRateMicroSvH, wallMs = f.timeMs,
+        )
+
+        fun mapFind(f: FindItem): MapFind? = MapFind(
+            id = f.id.toString(), lat = f.lat ?: return null, lon = f.lon ?: return null, title = f.name.ifBlank { "#${f.id}" },
             doseRateMicroSvH = f.peakDoseRate, level = f.level,
         )
+
+        /**
+         * Elevation profile of [geo] (samples with a valid position, in order). The distance runs through the same
+         * gated [TrackBuilder] as the session's header distance, so the profile's end matches the Distance tile; samples
+         * the builder rejects (poor accuracy, outliers) are left out. Fixes without a recorded accuracy (imports such as
+         * bGeigie logs) count as 10 m.
+         */
+        internal fun profileOf(geo: List<app.fieldtick.data.db.SamplePoint>): TrackProfile? {
+            if (geo.none { it.altitudeM != null || it.pressureHpa != null }) return null
+            val builder = TrackBuilder(TrackConfig())
+            val inputs = ArrayList<ProfileInput>(geo.size)
+            for (s in geo) {
+                val lat = s.lat ?: continue
+                val lon = s.lon ?: continue
+                val step = builder.add(GeoFix(s.wallMs, s.elapsedMs, lat, lon, s.accuracyM ?: 10f, s.altitudeM))
+                if (step is TrackStep.Duplicate || step is TrackStep.PoorAccuracy || step is TrackStep.Outlier) continue
+                inputs += ProfileInput(s.wallMs, builder.distanceM, lat, lon, s.altitudeM, s.pressureHpa, s.doseRateMicroSvH)
+            }
+            return ElevationProfiles.build(inputs)
+        }
 
         /** Track preview (≤ [MAX_MAP_POINTS], hottest point always kept), hottest valid position, "has GPS". */
         fun summarize(samples: List<app.fieldtick.data.db.SamplePoint>): TrackSummary {
@@ -327,6 +454,7 @@ class SessionDetailViewModel(
                 lat != null && lon != null && RecordsExports.validPosition(lat, lon)
             }
             if (geo.isEmpty()) return TrackSummary(false, null, null, emptyList())
+            val profile = profileOf(geo)
             val hottest = geo.maxBy { if (it.doseRateMicroSvH.isFinite()) it.doseRateMicroSvH else Double.NEGATIVE_INFINITY }
             val stride = max(1, (geo.size + MAX_MAP_POINTS - 1) / MAX_MAP_POINTS)
             val kept = geo.filterIndexed { i, s -> i % stride == 0 || i == geo.lastIndex || s === hottest }
@@ -334,9 +462,12 @@ class SessionDetailViewModel(
                 hasTrack = true,
                 hottestLat = hottest.lat,
                 hottestLon = hottest.lon,
-                track = kept.map {
+                profile = profile,
+                track = kept.mapNotNull {
+                    val lat = it.lat ?: return@mapNotNull null
+                    val lon = it.lon ?: return@mapNotNull null
                     MapTrackPoint(
-                        it.lat!!, it.lon!!, it.doseRateMicroSvH,
+                        lat, lon, it.doseRateMicroSvH,
                         elapsedMs = it.elapsedMs, wallMs = it.wallMs,
                     )
                 },

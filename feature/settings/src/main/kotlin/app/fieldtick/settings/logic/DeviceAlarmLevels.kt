@@ -21,8 +21,8 @@ object DeviceAlarmLevels {
     }
 
     fun unit(q: DeviceAlarmQuantity, dose: DeviceDoseUnitUi?, count: DeviceCountUnitUi?): String = when (q) {
-        DeviceAlarmQuantity.DOSE_RATE -> if (dose == DeviceDoseUnitUi.ROENTGEN) "µR/h" else "µSv/h"
-        DeviceAlarmQuantity.DOSE -> if (dose == DeviceDoseUnitUi.ROENTGEN) "µR" else "µSv"
+        DeviceAlarmQuantity.DOSE_RATE -> if (dose == DeviceDoseUnitUi.ROENTGEN) "\u03BCR/h" else "\u03BCSv/h"
+        DeviceAlarmQuantity.DOSE -> if (dose == DeviceDoseUnitUi.ROENTGEN) "\u03BCR" else "\u03BCSv"
         DeviceAlarmQuantity.COUNT_RATE -> if (count == DeviceCountUnitUi.CPM) "cpm" else "cps"
     }
 
@@ -37,7 +37,7 @@ object DeviceAlarmLevels {
         val shown = toShown(q, appValue, dose, count)
         val unit = unit(q, dose, count)
         if (q == DeviceAlarmQuantity.COUNT_RATE) return "${Fmt.significant(shown, locale)} $unit"
-        val base = unit.removePrefix("µ")
+        val base = unit.removePrefix("\u03BC")
         return when {
             abs(shown) >= 1e6 -> "${Fmt.significant(shown / 1e6, locale)} $base"
             abs(shown) >= 1e3 -> "${Fmt.significant(shown / 1e3, locale)} m$base"

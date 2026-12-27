@@ -294,7 +294,8 @@ abstract class DetectorConformanceSuite {
                 req(e.temperatureC != null, Capability.TEMPERATURE, "temperature")
                 req(e.accumulatedDoseMicroSv != null, Capability.ACCUMULATED_DOSE, "accumulated dose")
                 e.batteryPct?.let { assertThat(it).isIn(0..100) }
-                e.temperatureC?.let { assertThat(it).isIn(com.google.common.collect.Range.closed(-60.0, 120.0)) }
+                // 125 °C: the TMP102 (ScintiCore) and similar consumer sensors top out there.
+                e.temperatureC?.let { assertThat(it).isIn(com.google.common.collect.Range.closed(-60.0, 125.0)) }
                 finite(e.accumulatedDoseMicroSv, "accumulated dose")
             }
             is DetectorEvent.DeviceAlarm -> req(true, Capability.DEVICE_ALARM_EVENTS, "device alarm")

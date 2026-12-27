@@ -1,0 +1,14 @@
+#!/bin/sh
+# Opt-in hook (./gradlew installGitHooks): keeps the generated documentation regions current.
+# Fast generators only -- screenshots and the manifest-based permissions table are CI-only.
+# Skip once with `git commit --no-verify`; CI (checkDocs) is the authority.
+root=$(git rev-parse --show-toplevel) || exit 0
+cd "$root" || exit 0
+[ -x ./gradlew ] || exit 0
+command -v java >/dev/null 2>&1 || exit 0
+if ! ./gradlew -q checkDocs >/dev/null 2>&1; then
+    echo "pre-commit: generated docs are stale; running ./gradlew generateDocs" >&2
+    ./gradlew -q generateDocs || exit 1
+    echo "pre-commit: docs regenerated. Review 'git diff', stage the changes and commit again." >&2
+    exit 1
+fi

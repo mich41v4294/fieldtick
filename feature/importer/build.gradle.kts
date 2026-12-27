@@ -49,6 +49,8 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 
+    // Plain-JVM tests (e.g. SpectrumImportTest) need a real XmlPull parser; android.jar only has stubs.
+    testImplementation(libs.kxml2)
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinx.coroutines.test)

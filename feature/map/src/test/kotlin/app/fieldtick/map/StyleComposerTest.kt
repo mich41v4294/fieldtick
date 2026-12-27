@@ -77,6 +77,55 @@ class StyleComposerTest {
     }
 
     @Test
+    fun `satellite style selects the Slovak orthophoto source with the provider's window`() {
+        val s = Json.parseToJsonElement(StyleComposer.composeSatellite(base)).jsonObject
+        val sk = s["sources"]!!.jsonObject[StyleComposer.SK_SOURCE_ID]!!.jsonObject
+        assertThat(sk["tiles"]!!.jsonArray.single().jsonPrimitive.content).isEqualTo("$base/sk/{z}/{x}/{y}")
+        // The bounds array is west, south, east, north; the window matches the GKÚ WMS usage.
+        assertThat(sk["bounds"]!!.jsonArray.map { it.jsonPrimitive.content.toDouble() })
+            .containsExactly(16.80, 47.70, 22.60, 49.65).inOrder()
+        assertThat(sk["minzoom"]!!.jsonPrimitive.int).isEqualTo(7)
+        assertThat(sk["maxzoom"]!!.jsonPrimitive.int).isEqualTo(19)
+        assertThat(sk["attribution"]!!.jsonPrimitive.content).contains("GKÚ")
+        // The offline planner sizes downloads from BaseMap.sources; it must describe the same source.
+        val spec = BaseMap.SATELLITE.sources.single { it.id == StyleComposer.SK_SOURCE_ID }
+        assertThat(spec.provider).isEqualTo(TileProvider.GKU_SK)
+        assertThat(spec.type).isEqualTo(TileSourceType.RASTER)
+        assertThat(spec.tileSize).isEqualTo(256)
+        assertThat(spec.minZoom).isEqualTo(sk["minzoom"]!!.jsonPrimitive.int)
+        assertThat(spec.maxZoom).isEqualTo(sk["maxzoom"]!!.jsonPrimitive.int)
+        assertThat(spec.coverage).isEqualTo(StyleComposer.SK_COVERAGE)
+        assertThat(spec.offlineAllowed).isTrue()
+    }
+
+    @Test
+    fun `optional satellite layer style keeps the Slovak source on the layer route above the global fallback`() {
+        val s = Json.parseToJsonElement(
+            StyleComposer.composeOpenFreeMap(
+                StyleFixtures.LIBERTY, "liberty", base,
+                hillshade = false, name = "FT",
+                layerSelection = MapLayerSelection(satellite = true),
+            ),
+        ).jsonObject
+        val sk = s["sources"]!!.jsonObject[StyleComposer.SK_SOURCE_ID]!!.jsonObject
+        assertThat(sk["tiles"]!!.jsonArray.single().jsonPrimitive.content)
+            .isEqualTo("$base/layers/satellite/sk/{z}/{x}/{y}.png")
+        // Painted bottom-to-top: global fallback, then SK, then CZ (national imagery wins).
+        val ids = s["layers"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content }
+        assertThat(ids.indexOf(MapLayerProvider.SATELLITE_GLOBAL.layerId))
+            .isLessThan(ids.indexOf(MapLayerProvider.SATELLITE_SK.layerId))
+        assertThat(ids.indexOf(MapLayerProvider.SATELLITE_SK.layerId))
+            .isLessThan(ids.indexOf(MapLayerProvider.SATELLITE_CZ.layerId))
+        // The layer route resolves to the same intended provider URL as the base Aerial style.
+        val z = 14
+        val x = GeoMath.lonToTileX(17.10, z).toInt()
+        val y = GeoMath.latToTileY(48.14, z).toInt()
+        val route = MapProxy.route("/layers/satellite/sk/$z/$x/$y.png") as MapProxy.Route.LayerTile
+        assertThat(route.provider).isEqualTo(MapLayerProvider.SATELLITE_SK)
+        assertThat(route.provider.upstreamUrl(z, x, y)).isEqualTo(MapProxy.skWmsUrl(z, x, y))
+    }
+
+    @Test
     fun `tile template validation`() {
         assertThat(StyleComposer.tileTemplateFromTileJson(StyleFixtures.TILEJSON))
             .isEqualTo("https://tiles.openfreemap.org/planet/20261220_080001_pt/{z}/{x}/{y}.pbf")
@@ -96,5 +145,53 @@ class StyleComposerTest {
         val spec = BaseMap.TOPO.sources.single { it.id == StyleComposer.DEM_SOURCE_ID }
         assertThat(dem["tileSize"]!!.jsonPrimitive.int).isEqualTo(spec.tileSize)
         assertThat(dem["maxzoom"]!!.jsonPrimitive.int).isEqualTo(spec.maxZoom)
+    }
+
+    @Test
+    fun `lidar adds the seamless terrain fallback below the national layers in every base style`() {
+        val standard = Json.parseToJsonElement(
+            StyleComposer.composeOpenFreeMap(
+                StyleFixtures.LIBERTY, "liberty", base, hillshade = false, name = "FT",
+                layerSelection = MapLayerSelection(lidar = true),
+            ),
+        ).jsonObject
+        val aerial = Json.parseToJsonElement(StyleComposer.composeSatellite(base, lidar = true)).jsonObject
+        for (style in listOf(standard, aerial)) {
+            val dem = style["sources"]!!.jsonObject[StyleComposer.DEM_SOURCE_ID]!!.jsonObject
+            assertThat(dem["type"]!!.jsonPrimitive.content).isEqualTo("raster-dem")
+            assertThat(dem["encoding"]!!.jsonPrimitive.content).isEqualTo("terrarium")
+            assertThat(dem["attribution"]!!.jsonPrimitive.content).contains("not LiDAR")
+            val layers = style["layers"]!!.jsonArray.map { it.jsonObject }
+            val ids = layers.map { it["id"]!!.jsonPrimitive.content }
+            val hs = layers.single { it["id"]!!.jsonPrimitive.content == StyleComposer.HILLSHADE_LAYER_ID }
+            assertThat(hs["minzoom"]!!.jsonPrimitive.int).isEqualTo(StyleComposer.FALLBACK_MIN_ZOOM)
+            for (p in LidarSources.ALL) {
+                assertThat(ids.indexOf(StyleComposer.HILLSHADE_LAYER_ID)).isLessThan(ids.indexOf(p.layerId))
+            }
+        }
+        // Topo keeps exactly one hillshade layer, now with the lower fallback zoom.
+        val topo = Json.parseToJsonElement(
+            StyleComposer.composeOpenFreeMap(
+                StyleFixtures.LIBERTY, "liberty", base, hillshade = true, name = "FT",
+                layerSelection = MapLayerSelection(lidar = true),
+            ),
+        ).jsonObject
+        val topoIds = topo["layers"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content }
+        assertThat(topoIds.count { it == StyleComposer.HILLSHADE_LAYER_ID }).isEqualTo(1)
+        // Without LiDAR the standard style has no terrain layer.
+        assertThat(compose(false)["sources"]!!.jsonObject.containsKey(StyleComposer.DEM_SOURCE_ID)).isFalse()
+    }
+
+    @Test
+    fun `lidar sources start at the gated minimum zoom`() {
+        val s = Json.parseToJsonElement(
+            StyleComposer.composeOpenFreeMap(
+                StyleFixtures.LIBERTY, "liberty", base, hillshade = false, name = "FT",
+                layerSelection = MapLayerSelection(lidar = true),
+            ),
+        ).jsonObject
+        for (p in LidarSources.ALL) {
+            assertThat(s["sources"]!!.jsonObject[p.sourceId]!!.jsonObject["minzoom"]!!.jsonPrimitive.int).isEqualTo(LIDAR_MIN_ZOOM)
+        }
     }
 }

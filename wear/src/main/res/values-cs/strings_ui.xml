@@ -5,4 +5,8 @@
     <string name="status_notifications_off">Oznámení vypnuta</string>
     <string name="status_fsi_off">Alarmy přes celou obrazovku vypnuty</string>
     <string name="status_tap_to_allow">Klepnutím povolíte</string>
+    <string name="notif_rationale_title">Alarmy na zápěstí</string>
+    <string name="notif_rationale_body">Povolte oznámení, aby se alarmy z telefonu dostaly na vaše zápěstí.</string>
+    <string name="notif_rationale_continue">Pokračovat</string>
+    <string name="notif_rationale_not_now">Teď ne</string>
 </resources>

@@ -6,8 +6,12 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.AppGraph
+import app.fieldtick.detector.DiscoveredEndpoint
 import app.fieldtick.detector.DriverRegistry
+import app.fieldtick.detector.LinkProfile
+import app.fieldtick.detector.MatchConfidence
 import app.fieldtick.detector.UsbId
+import app.fieldtick.detector.UsbInterfaceInfo
 import app.fieldtick.detector.lan.GenericJsonHttpDriver
 import app.fieldtick.detector.lan.URadMonitorDriver
 import app.fieldtick.lan.NsdDiscoveryBackend
@@ -37,6 +41,67 @@ class TransportReviewTest {
         assertThat(choices.map { it.driverId }).containsAtLeast("gqgmc", "opengamma", "shproto")
         assertThat(UsbId.isAmbiguous(0x2E8A, 0x000A)).isTrue()
         assertThat(UsbId.isAmbiguous(0x2E8A, 0xF00A)).isTrue()
+    }
+
+    @Test
+    fun bleOnlyDriversNeverClaimUsbEndpointsOrAppearInUsbChoices() {
+        val registry = DriverRegistry(AppGraph.DRIVERS())
+        fun hasUsbLink(d: app.fieldtick.detector.DetectorDriver) =
+            d.links.any { it is LinkProfile.UsbSerial || it is LinkProfile.UsbBulk }
+
+        // The disambiguation dialog offers exactly the registered drivers with a USB link.
+        val choices = usbDisambiguationChoices(registry)
+        assertThat(choices.map { it.driverId }.toSet())
+            .isEqualTo(registry.scannable.filter(::hasUsbLink).map { it.id }.toSet())
+        // BLE-only drivers (Raysid, Atom, BGeigie, MultiGeiger, …) are never offered for USB.
+        val ids = choices.map { it.driverId }
+        assertThat(ids.filter { it in setOf("raysid", "atom", "bgeigie", "multigeiger", "kc761") }).isEmpty()
+
+        // Experimental drivers stay behind the "Experimental detectors" switch (ConnectFlowViewModel passes
+        // graph.visibleDrivers()); with it off they are not offered. ScintiCore is stable and always offered.
+        val nonExperimental = usbDisambiguationChoices(registry.withoutExperimental()).map { it.driverId }
+        assertThat(nonExperimental.filter { it in setOf("opengamma", "shproto") }).isEmpty()
+        assertThat(nonExperimental).contains("scinticore")
+
+        // No driver without a USB link may claim any USB endpoint, and registry matching of a USB
+        // endpoint may only ever return a USB-capable driver.
+        val endpoints = listOf(
+            DiscoveredEndpoint.Usb(
+                deviceId = "ch340", vendorId = 0x1A86, productId = 0x7523,
+                interfaceClasses = setOf(UsbId.CLASS_VENDOR),
+                interfaces = listOf(UsbInterfaceInfo(0, UsbId.CLASS_VENDOR)),
+            ),
+            DiscoveredEndpoint.Usb(
+                deviceId = "rc-bulk", vendorId = 0x0483, productId = 0xF123,
+                interfaceClasses = setOf(UsbId.CLASS_VENDOR),
+                interfaces = listOf(UsbInterfaceInfo(0, UsbId.CLASS_VENDOR)),
+            ),
+            DiscoveredEndpoint.Usb(
+                deviceId = "stm32-cdc", vendorId = 0x0483, productId = 0x5740,
+                interfaceClasses = setOf(UsbId.CLASS_CDC_COMM, UsbId.CLASS_CDC_DATA),
+                interfaces = listOf(UsbInterfaceInfo(0, UsbId.CLASS_CDC_COMM), UsbInterfaceInfo(1, UsbId.CLASS_CDC_DATA)),
+            ),
+            DiscoveredEndpoint.Usb(
+                deviceId = "pico-cdc", vendorId = 0x2E8A, productId = 0x000A,
+                interfaceClasses = setOf(UsbId.CLASS_CDC_COMM, UsbId.CLASS_CDC_DATA),
+                interfaces = listOf(UsbInterfaceInfo(0, UsbId.CLASS_CDC_COMM)),
+            ),
+        )
+        for (driver in AppGraph.DRIVERS()) {
+            if (hasUsbLink(driver)) continue
+            for (ep in endpoints) {
+                assertThat(driver.usbMatcher.match(ep)).isEqualTo(MatchConfidence.NONE) // ${driver.id}
+            }
+        }
+        for (ep in endpoints) {
+            val match = registry.match(ep)
+            if (match != null) {
+                assertThat(hasUsbLink(match.driver)).isTrue()
+            }
+        }
+        // Ambiguous chips are never auto-claimed even by their (USB-capable) drivers.
+        assertThat(registry.match(endpoints[0])).isNull() // CH340
+        assertThat(registry.match(endpoints[3])).isNull() // Pico CDC
     }
 
     @Test

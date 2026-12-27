@@ -1,0 +1,29 @@
+package app.fieldtick.sessions.model
+
+import androidx.compose.runtime.Immutable
+
+/** What the user chose in the "Share trip" sheet. */
+@Immutable
+data class TripShareOptions(
+    val title: String,
+    /** Optional display name shown to the people the trip is shared with; blank = anonymous. */
+    val author: String = "",
+    /** Off by default: photos make the file much larger (they are downscaled and their camera data removed). */
+    val includePhotos: Boolean = false,
+    val includeSpectra: Boolean = true,
+    /** Off by default: a spoken note can say more than the written one. Ignored with rounded positions. */
+    val includeVoiceNotes: Boolean = false,
+    /** 0 = exact positions (default, for friends); [TripShareOptions.ROUNDED_METERS] = rounded grid for wider sharing. */
+    val roundMeters: Int = 0,
+    /** Add the other members' tracks and finds of the group outing the session belongs to (friends only, by display name). */
+    val includeGroup: Boolean = false,
+    /** Add the saved survey areas the walks were made in (positions follow [roundMeters]); the file says how many. */
+    val includeAreas: Boolean = true,
+    /** Off by default: finds set to Private (only me) stay out of the file; Group and Shareable finds are included. */
+    val includePrivateFinds: Boolean = false,
+    val target: ExportTarget = ExportTarget.SHARE,
+) {
+    companion object {
+        const val ROUNDED_METERS = 100
+    }
+}

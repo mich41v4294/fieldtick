@@ -84,6 +84,7 @@ class IntegrationHub(
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     /** Initializes preferences, encrypted credentials, and network listener off the main thread. */
+    @Synchronized
     fun start() {
         if (started) return
         started = true

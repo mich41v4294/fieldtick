@@ -37,6 +37,7 @@
     <string name="ft_setup_dev_reconnecting">Connecting to %1$s…</string>
     <string name="ft_setup_dev_no_saved">No remembered detector. Search for one first.</string>
     <string name="ft_setup_dev_forgotten">Detector forgotten</string>
+    <string name="ft_setup_survey_start_failed">Couldn\'t start the survey. Keep FieldTick open on screen and try again.</string>
     <string name="ft_setup_dev_simulator_started">Simulator started</string>
     <string name="ft_setup_dev_busy">Wait for the previous command to finish</string>
     <string name="ft_setup_dev_associated">Paired with Android: the detector reconnects automatically when in range</string>
@@ -57,6 +58,7 @@
     <string name="ft_setup_connect_search_again">Search again</string>
     <string name="ft_setup_connect_stop">Stop</string>
     <string name="ft_setup_connect_simulator">Simulator</string>
+    <string name="ft_setup_connect_driver_simulator_summary">A simulated detector with made-up readings</string>
     <string name="ft_setup_connect_simulator_summary">A simulated RC-110 with made-up readings</string>
     <string name="ft_setup_connect_rssi">%1$d\u00A0dBm</string>
     <string name="ft_setup_connect_permission_title">Allow Nearby devices</string>
@@ -74,6 +76,8 @@
     <string name="ft_setup_diag_share_capture">Share capture</string>
     <string name="ft_setup_diag_debug_screen">Debug screen</string>
     <string name="ft_setup_diag_sim_stopped">Simulator stopped</string>
+    <string name="ft_setup_diag_link_loss_started">Simulator silent for 20 seconds</string>
+    <string name="ft_setup_diag_link_loss_none">Start the simulator first</string>
     <string name="ft_setup_debug_title">Debug</string>
     <string name="ft_setup_debug_ping_ok">Watch answered in %1$d\u00A0ms</string>
     <string name="ft_setup_debug_ping_fail">The watch didn\'t answer. Is FieldTick installed on the watch?</string>
@@ -111,5 +115,5 @@
     <string name="ft_setup_ready_body">Connect your detector from the Live tab. No detector at hand? Try FieldTick with a simulated RC-110 first.</string>
     <string name="ft_setup_ready_finish">Start using FieldTick</string>
     <string name="ft_setup_ready_simulator">Try with simulator</string>
-    <string name="ft_setup_ready_sim_note">The simulator shows made-up readings. You can turn it off in Diagnostics.</string>
+    <string name="ft_setup_ready_sim_note">The simulator shows made-up readings. You can turn it off in Settings › Diagnostics.</string>
 </resources>

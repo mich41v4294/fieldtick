@@ -4,4 +4,10 @@
     <string name="ft_perm_receive_data_desc">Umožňuje této aplikaci přijímat živá měření, alarmy a záznamy z FieldTick.</string>
     <string name="ft_integrations_cleared">Entity Home Assistantu a MQTT údaje vymazány</string>
     <string name="ft_integrations_clear_failed">Nepodařilo se smazat vzdálené entity HA; místní údaje odstraněny</string>
+    <string name="ft_mqtt_err_host_empty">Hostitel brokeru není vyplněn</string>
+    <string name="ft_mqtt_err_port">Port musí být od 1 do 65535</string>
+    <string name="ft_mqtt_err_topic_empty">Základní téma není vyplněno</string>
+    <string name="ft_mqtt_err_topic_wildcard">Základní téma nesmí obsahovat zástupné znaky</string>
+    <string name="ft_mqtt_err_ca_empty">Vlastní CA certifikát (PEM) není vyplněn</string>
+    <string name="ft_mqtt_err_pin_empty">Otisk SHA-256 pro připnutí není vyplněn</string>
 </resources>

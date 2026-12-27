@@ -20,6 +20,8 @@ data class CommunityFilter(
     val showRoutes: Boolean = true,
     val showStations: Boolean = true,
     val showSpectra: Boolean = true,
+    /** Community-drawn areas (polygons) of sources that have them. */
+    val showAreas: Boolean = true,
     val date: DatePreset = DatePreset.ALL,
     val device: String? = null,
     val onlyPhotos: Boolean = false,
@@ -29,7 +31,7 @@ data class CommunityFilter(
 
     /** Number of non-default criteria (badge on the filter button). */
     val activeCount: Int
-        get() = listOf(doseActive, !showPoints, !showRoutes, !showStations, !showSpectra, date != DatePreset.ALL, device != null, onlyPhotos).count { it }
+        get() = listOf(doseActive, !showPoints, !showRoutes, !showStations, !showSpectra, !showAreas, date != DatePreset.ALL, device != null, onlyPhotos).count { it }
 
     companion object {
         const val DOSE_SLIDER_MIN = 0.01
@@ -153,7 +155,12 @@ data class NearbyItem(
 )
 
 /** One source's records offered to [NearMe.nearestAcross]. */
-data class NearbyCandidates(val sourceId: String, val points: List<CommunityPoint>, val stations: List<CommunityStation>)
+data class NearbyCandidates(
+    val sourceId: String,
+    val points: List<CommunityPoint>,
+    val stations: List<CommunityStation>,
+    val areas: List<CommunityArea> = emptyList(),
+)
 
 object NearMe {
     /** Nearest places and stations to [from] (local computation over the cached lists, no request). */
@@ -164,6 +171,7 @@ object NearMe {
         limit: Int = 25,
         maxDistanceM: Double = 50_000.0,
         sourceId: String = "",
+        areas: List<CommunityArea> = emptyList(),
     ): List<NearbyItem> {
         if (!from.isValid) return emptyList()
         val out = ArrayList<NearbyItem>(points.size / 8 + stations.size)
@@ -181,6 +189,13 @@ object NearMe {
             if (d > maxDistanceM) continue
             out += NearbyItem(RecordKind.STATION, s.id, s.name, s.lat, s.lon, s.latest, d, GeoMath.bearingDeg(from.lat, from.lon, s.lat, s.lon), false, sourceId)
         }
+        for (a in areas) {
+            // 0 m inside the area, else the distance to its nearest edge; the pin is the label point.
+            val d = CommunityAreas.distanceM(a, from)
+            if (d > maxDistanceM) continue
+            val at = CommunityAreas.labelPoint(a)
+            out += NearbyItem(RecordKind.AREA, a.id, a.name, at.lat, at.lon, null, d, GeoMath.bearingDeg(from.lat, from.lon, at.lat, at.lon), false, sourceId)
+        }
         return out.sortedBy { it.distanceM }.take(limit)
     }
 
@@ -191,7 +206,7 @@ object NearMe {
         limit: Int = 25,
         maxDistanceM: Double = 50_000.0,
     ): List<NearbyItem> = sources
-        .flatMap { nearest(from, it.points, it.stations, limit, maxDistanceM, it.sourceId) }
+        .flatMap { nearest(from, it.points, it.stations, limit, maxDistanceM, it.sourceId, it.areas) }
         .sortedBy { it.distanceM }
         .take(limit)
 }

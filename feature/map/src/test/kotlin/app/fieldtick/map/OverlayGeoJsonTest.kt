@@ -46,7 +46,11 @@ class OverlayGeoJsonTest {
         val f = features(OverlayGeoJson.finds(finds, "a", DoseColorScale()))
         assertThat(f.map { props(it)["id"]!!.jsonPrimitive.content }).containsExactly("b", "a").inOrder()
         assertThat(props(f.last())["selected"]!!.jsonPrimitive.content).isEqualTo("true")
-        assertThat(props(f.first())["color"]!!.jsonPrimitive.content).isEqualTo(DoseColorScale.hex(DoseColorScale.BAND_ARGB[MapBand.WARNING.ordinal]))
+        val warningFind = finds[1]
+        assertThat(props(f.first())["color"]!!.jsonPrimitive.content).isEqualTo(DoseColorScale.hex(FindStyle.colorArgb(warningFind, DoseColorScale())))
+        // Colour is never the only cue: the band also picks the marker shape.
+        assertThat(props(f.first())["shape"]!!.jsonPrimitive.content).isEqualTo("triangle")
+        assertThat(props(f.last())["shape"]!!.jsonPrimitive.content).isEqualTo("circle")
     }
 
     @Test

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only in builds made with -Pfieldtick.driveSync=true (feature/settings src/drive). -->
+<resources>
+    <string name="backup_via_drive">Google Drive sync</string>
+    <string name="backup_advanced_title">Advanced: direct Google Drive sync</string>
+    <string name="backup_advanced_summary">Background uploads through this build\'s Google Cloud OAuth client</string>
+    <string name="backup_drive_header">Google Drive</string>
+    <string name="backup_drive_footer">Settings, sessions, finds and photos go to a private FieldTick folder. The app can only see files it created, nothing else in your Drive.</string>
+    <string name="backup_not_connected">Not connected</string>
+    <string name="backup_connect_summary">Sign in once; backups then run in the background.</string>
+    <string name="backup_connect">Connect Google account</string>
+    <string name="backup_connected_as">Backing up to this account</string>
+    <string name="backup_disconnect">Disconnect</string>
+    <string name="backup_disconnect_title">Disconnect Google Drive?</string>
+    <string name="backup_disconnect_text">Backups already on Drive stay there. Automatic backups stop until you connect again.</string>
+    <string name="backup_status">Status</string>
+    <string name="backup_failed">Last backup failed: %1$s</string>
+    <string name="backup_auto">Automatic backup</string>
+    <string name="backup_auto_summary">Once a day when on Wi-Fi and charging</string>
+    <string name="backup_list_header">Backups on Drive</string>
+    <string name="backup_list_title">Available backups</string>
+    <string name="backup_list_loading">Loading…</string>
+    <string name="backup_list_empty">None yet</string>
+    <string name="backup_list_summary">Restoring replaces the data on this phone</string>
+    <string name="backup_refresh">Refresh list</string>
+    <string name="backup_restore_title">Restore this backup?</string>
+    <string name="backup_restore_text">Settings, sessions and finds on this phone will be replaced by the backup from %1$s. This can\'t be undone.</string>
+</resources>

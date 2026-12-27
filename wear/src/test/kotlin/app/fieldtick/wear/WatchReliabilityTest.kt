@@ -50,6 +50,6 @@ class WatchReliabilityTest {
     }
 
     @Test fun guardStoppedPatternIsOneShot() {
-        assertThat(Haptics.GUARD_STOPPED_REPEAT).isEqualTo(0)
+        assertThat(Haptics.GUARD_STOPPED_REPEAT).isEqualTo(-1) // -1 = no repeat; 0 would repeat forever
     }
 }

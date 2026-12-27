@@ -202,4 +202,39 @@ class BackgroundTest {
         est.onSample(s, 20.0, false)
         assertThat(est.captureProgress!!.samples).isEqualTo(0)
     }
+
+    @Test
+    fun captureProgressMeanIgnoresInitialBurst() {
+        val est = BackgroundEstimator(rc110, cfg)
+        est.startCapture(0)
+        // Two burst readings followed by steady ~23 cps: the live value must settle near 23, not the mean (~50).
+        val rates = listOf(180.0, 200.0, 23.0, 22.0, 24.0, 23.0, 21.0, 25.0, 23.0)
+        rates.forEachIndexed { i, r ->
+            est.onSample(Sample((i + 1) * 1_000L, 0, r, 5.0, r / 77.0, 5.0), 20.0, false)
+        }
+        assertThat(est.captureProgress!!.meanCps).isWithin(1.5).of(23.0)
+    }
+
+    /**
+     * Root cause of the "162-201 cps at the start of a capture" seen with the built-in simulator: its default
+     * scenario has a 400 cps hotspot at t = 60-75 s of every 90 s cycle, and its device-style filter
+     * (alpha 0.5 per 500 ms frame on large changes) leaves a decaying tail of 200, 160, 100, 60, 40 ... cps after
+     * the hotspot. A capture that starts inside that tail is honest data, not an engine artefact; the final
+     * background must still be the steady ~22 cps (outliers clipped) and the live estimate must settle.
+     */
+    @Test
+    fun captureStartedInsideHotspotTailYieldsSteadyBackground() {
+        val est = BackgroundEstimator(rc110, cfg)
+        est.startCapture(0)
+        val tail = listOf(201.0, 162.0, 100.0, 61.0, 41.0, 31.0)
+        var result: BackgroundState? = null
+        val steady = doubleArrayOf(22.0, 23.0, 21.0, 24.0, 22.0)
+        for (i in 0 until 130) {
+            val r = if (i < tail.size) tail[i] else steady[i % steady.size]
+            val s = Sample((i + 1) * 500L, 0, r, 5.0, r / 77.0, 5.0)
+            est.onSample(s, 5.0, false)?.let { result = it }
+        }
+        val bg = result!!
+        assertThat(bg.cps).isWithin(1.5).of(22.5)
+    }
 }

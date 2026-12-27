@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_pack_open">Offline balíčky</string>
+    <string name="offline_pack_open_desc">Připravte si doma mapu, terén, výšky a komunitní data pro jednu oblast najednou</string>
+    <string name="offline_pack_title">Offline balíčky</string>
+    <string name="offline_pack_region_name">Balíček: %1$s</string>
+
+    <string name="offline_pack_err_paused">Stahování mapy bylo pozastaveno v Offline mapách.</string>
+    <string name="offline_pack_err_network">Bez připojení. Zkuste to znovu, až budete mít signál.</string>
+    <string name="offline_pack_err_limit">Stahování mapy narazilo na limit poskytovatele. Zvolte menší oblast nebo nižší detail.</string>
+
+    <string name="offline_pack_new">Nový balíček</string>
+    <string name="offline_pack_area">Oblast</string>
+    <string name="offline_pack_area_view">Aktuální výřez mapy</string>
+    <string name="offline_pack_area_saved">Uložená oblast</string>
+    <string name="offline_pack_area_find">Okolí nálezu</string>
+    <string name="offline_pack_area_none_saved">Zatím nemáte uložené oblasti. Nakreslete oblast v pomocníku pro prohledávání na mapě a objeví se zde.</string>
+    <string name="offline_pack_area_none_finds">Zatím nemáte nálezy s polohou.</string>
+    <string name="offline_pack_area_no_view">Nejprve otevřete mapu, abyste mohli použít její aktuální výřez.</string>
+    <string name="offline_pack_radius">Poloměr</string>
+    <string name="offline_pack_name">Název balíčku</string>
+    <string name="offline_pack_detail">Detail mapy</string>
+    <string name="offline_pack_detail_value">Do přiblížení %1$d</string>
+    <string name="offline_pack_inc_lidar">Překryv terénu z LiDARu</string>
+    <string name="offline_pack_inc_lidar_desc">Jen ze služeb, které povolují offline uložení</string>
+    <string name="offline_pack_inc_dem">Výšky pro plánování prohledávání</string>
+    <string name="offline_pack_inc_community">Snímek komunitních vrstev</string>
+    <string name="offline_pack_inc_community_desc">Seznamy ke čtení z vrstev, které jste zapnuli</string>
+
+    <string name="offline_pack_plan">Co je obsaženo</string>
+    <string name="offline_pack_plan_map">Dlaždice mapy: %1$s dlaždic, asi %2$s, přiblížení %3$d až %4$d</string>
+    <string name="offline_pack_plan_map_none">Dlaždice mapy: pro tuto oblast nemá data žádný poskytovatel</string>
+    <string name="offline_pack_plan_excluded">Není zahrnuto: %1$s, protože %2$s</string>
+    <string name="offline_pack_why_prohibit">jeho podmínky používání stahování dlaždic zakazují</string>
+    <string name="offline_pack_why_unverified">nebylo možné potvrdit podmínky, které offline uložení povolují</string>
+    <string name="offline_pack_plan_dem">Výšky: asi %1$s. Plánování prohledávání v této oblasti je najde samo.</string>
+    <string name="offline_pack_plan_dem_large">Výšky: vynecháno, oblast je širší než jeden stupeň zeměpisné délky.</string>
+    <string name="offline_pack_plan_dem_off">Výšky: nezahrnuto.</string>
+    <string name="offline_pack_plan_places">Hledání míst: je zabudované a funguje offline.</string>
+    <string name="offline_pack_plan_places_far">Hledání míst: názvy mimo střední Evropu potřebují signál.</string>
+    <string name="offline_pack_plan_community">Komunitní vrstvy: %1$s, asi %2$s</string>
+    <string name="offline_pack_plan_community_none">Komunitní vrstvy: žádná není zapnutá.</string>
+    <string name="offline_pack_plan_user">Vaše vlastní vrstvy, nálezy a trasy už jsou v tomto zařízení.</string>
+    <string name="offline_pack_total">Celkem: asi %1$s</string>
+    <string name="offline_pack_start">Stáhnout balíček</string>
+    <string name="offline_pack_privacy">Spuštěním se poskytovatelům map uvedeným výše odešle jen rámec oblasti. Nic jiného zařízení neopouští.</string>
+    <string name="offline_pack_storage">Balíčky zabírají v tomto zařízení %1$s</string>
+
+    <string name="offline_pack_list">Vaše balíčky</string>
+    <string name="offline_pack_empty_title">Zatím žádné balíčky</string>
+    <string name="offline_pack_empty_message">Vyberte oblast výše a stáhněte vše potřebné do terénu najednou.</string>
+    <string name="offline_pack_state_ready">Připraveno offline</string>
+    <string name="offline_pack_state_downloading">Stahuje se</string>
+    <string name="offline_pack_state_paused">Pozastaveno</string>
+    <string name="offline_pack_state_failed">Neúplné</string>
+    <string name="offline_pack_due_soon">Aktualizace do %1$s</string>
+    <string name="offline_pack_due">Čeká na aktualizaci</string>
+    <string name="offline_pack_due_banner">Některé balíčky čekají na aktualizaci. Aktualizujte je, dokud máte signál.</string>
+    <string name="offline_pack_meta">%1$s, přiblížení %2$d až %3$d</string>
+    <string name="offline_pack_updated">Aktualizováno %1$s</string>
+    <string name="offline_pack_step_map">Dlaždice mapy</string>
+    <string name="offline_pack_step_dem">Výšky</string>
+    <string name="offline_pack_step_community">Komunitní vrstvy</string>
+    <string name="offline_pack_step_done">%1$s: hotovo, %2$s</string>
+    <string name="offline_pack_step_pending">%1$s: čeká</string>
+    <string name="offline_pack_step_running">%1$s: stahuje se</string>
+    <string name="offline_pack_step_failed">%1$s: %2$s</string>
+    <string name="offline_pack_step_skipped">%1$s: vynecháno</string>
+    <string name="offline_pack_pause">Pozastavit</string>
+    <string name="offline_pack_resume">Pokračovat</string>
+    <string name="offline_pack_update">Aktualizovat</string>
+    <string name="offline_pack_show">Zobrazit na mapě</string>
+    <string name="offline_pack_delete">Smazat</string>
+    <string name="offline_pack_delete_title">Smazat %1$s?</string>
+    <string name="offline_pack_delete_text">Uvolní se asi %1$s. Uložené dlaždice mapy a výšky tohoto balíčku se odstraní; názvy míst a vaše vlastní data zůstanou beze změny.</string>
+    <string name="offline_pack_cancel">Zrušit</string>
+</resources>

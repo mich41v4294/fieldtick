@@ -14,9 +14,12 @@ import app.fieldtick.importer.ImportKind
 import app.fieldtick.importer.ImportOptions
 import app.fieldtick.importer.ImportPreview
 import app.fieldtick.importer.ImportResult
+import app.fieldtick.importer.ImportStrings
+import app.fieldtick.importer.R
 import app.fieldtick.importer.ImportSizeCaps
 import app.fieldtick.importer.OpenTarget
 import app.fieldtick.importer.StagedImportFile
+import kotlinx.coroutines.CancellationException
 
 /**
  * Handles RadiaCode track files (`.rctrk` Android TSV or iOS JSON with `markers`).
@@ -25,6 +28,7 @@ import app.fieldtick.importer.StagedImportFile
  */
 class TrackImportHandler(
     private val backend: ImportBackend,
+    private val strings: ImportStrings,
 ) : ImportHandler {
     override val id: String = "radiacode.track"
     override val kind: ImportKind = ImportKind.TRACK
@@ -43,8 +47,8 @@ class TrackImportHandler(
         val maxDose = pts.maxOfOrNull { it.doseRateMicroSvH } ?: 0.0
         val dupId = backend.findImportedSessionByHash(file.sha256)
         val formatLabel = when (parsed.format) {
-            RcTrackReader.Format.ANDROID_TSV -> "RadiaCode track (TSV)"
-            RcTrackReader.Format.IOS_JSON -> "RadiaCode track (JSON)"
+            RcTrackReader.Format.ANDROID_TSV -> strings.get(R.string.imp_msg_track_format_tsv)
+            RcTrackReader.Format.IOS_JSON -> strings.get(R.string.imp_msg_track_format_json)
         }
         return ImportPreview.Track(
             title = parsed.track.name.ifBlank { file.displayName },
@@ -66,12 +70,12 @@ class TrackImportHandler(
     override suspend fun import(file: StagedImportFile, options: ImportOptions): ImportResult = try {
         val existingId = backend.findImportedSessionByHash(file.sha256)
         if (existingId != null && !options.allowDuplicateTrack) {
-            ImportResult.Failure(kind, "This track was already imported (session #$existingId).")
+            ImportResult.Failure(kind, strings.get(R.string.imp_msg_track_duplicate, existingId))
         } else {
             val parsed = parseTrack(file)
             val pts = parsed.track.points.sortedBy { it.wallMs }
             if (pts.isEmpty()) {
-                ImportResult.Failure(kind, "Track contains no valid data points.")
+                ImportResult.Failure(kind, strings.get(R.string.imp_msg_track_no_points))
             } else {
                 val startMs = pts.first().wallMs
                 val endMs = pts.last().wallMs
@@ -83,7 +87,7 @@ class TrackImportHandler(
                         append(parsed.track.comment.trim())
                         append('\n')
                     }
-                    append("Imported from ${file.displayName}")
+                    append(strings.get(R.string.imp_msg_track_note, file.displayName))
                 }
                 val session = Session(
                     startWallMs = startMs,
@@ -125,16 +129,18 @@ class TrackImportHandler(
                 )
                 ImportResult.Success(
                     kind = kind,
-                    title = "Track imported",
-                    message = "Imported ${samples.size} points into session “${session.name}”.",
+                    title = strings.get(R.string.imp_msg_track_imported_title),
+                    message = strings.get(R.string.imp_msg_track_imported_message, samples.size, session.name),
                     openTarget = OpenTarget.Session(sessionId),
                 )
             }
         }
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: ImportException) {
         ImportResult.Failure(kind, e.message)
     } catch (e: Exception) {
-        ImportResult.Failure(kind, e.message ?: "Failed to import track")
+        ImportResult.Failure(kind, (e as? ImportException)?.message ?: strings.get(R.string.imp_msg_track_failed))
     }
 
     private fun parseTrack(file: StagedImportFile): RcTrackReader.Result {
@@ -153,7 +159,7 @@ class TrackImportHandler(
         }
         val cap = ImportSizeCaps.capFor(ImportKind.TRACK, isJsonTrack = isJson)
         if (file.sizeBytes > cap) {
-            throw ImportException(ImportErrorCode.TOO_LARGE, "Track file exceeds allowed size limit")
+            throw ImportException(ImportErrorCode.TOO_LARGE, strings.get(R.string.imp_msg_track_too_large))
         }
         return try {
             file.file.inputStream().buffered().use { input ->
@@ -161,8 +167,14 @@ class TrackImportHandler(
                 if (isJson) RcTrackReader.read(input.bufferedReader(Charsets.UTF_8).readText())
                 else RcTrackReader.read(input.reader(Charsets.UTF_8))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            throw ImportException(ImportErrorCode.CORRUPT_FILE, "Invalid RadiaCode track: ${e.message}", e)
+            throw ImportException(
+                ImportErrorCode.CORRUPT_FILE,
+                strings.get(R.string.imp_msg_track_invalid, e.message.orEmpty()),
+                e,
+            )
         }
     }
 }

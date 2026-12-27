@@ -26,7 +26,7 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -54,9 +54,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.StaticChip
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.detector.linegeiger.GeigerTube
 import app.fieldtick.detector.linegeiger.LineGeigerConfig
+import app.fieldtick.detector.linegeiger.LineGeigerConfigIssue
 import app.fieldtick.detector.linegeiger.LineGeigerPreset
 import app.fieldtick.detector.linegeiger.ParsedLine
 import app.fieldtick.settings.components.ContentRow
@@ -89,6 +91,7 @@ fun LineGeigerConfigScreen(
     var editCustomFactor by rememberSaveable { mutableStateOf(false) }
     var editBaud by rememberSaveable { mutableStateOf(false) }
     var editPollInterval by rememberSaveable { mutableStateOf(false) }
+    var pendingDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
 
     SettingsScaffold(
         title = stringResource(R.string.lg_title),
@@ -112,6 +115,12 @@ fun LineGeigerConfigScreen(
                         value = state.displayName,
                         onValueChange = actions::setDisplayName,
                         label = { Text(stringResource(R.string.lg_name_label)) },
+                        isError = state.displayName.isBlank(),
+                        supportingText = if (state.displayName.isBlank()) {
+                            { Text(stringResource(R.string.lg_name_required)) }
+                        } else {
+                            null
+                        },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -152,14 +161,19 @@ fun LineGeigerConfigScreen(
                                 onValueChange = actions::setCustomRegex,
                                 label = { Text(stringResource(R.string.lg_regex_label)) },
                                 supportingText = {
-                                    Text(
-                                        state.regexError ?: stringResource(R.string.lg_regex_hint),
-                                        color = if (state.regexError != null) {
-                                            MaterialTheme.colorScheme.error
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                    )
+                                    val regexDetail = state.regexError
+                                    if (regexDetail != null) {
+                                        Column {
+                                            Text(stringResource(R.string.lg_regex_invalid), color = MaterialTheme.colorScheme.error)
+                                            Text(
+                                                stringResource(R.string.lg_regex_detail, regexDetail),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                style = MaterialTheme.typography.labelSmall,
+                                            )
+                                        }
+                                    } else {
+                                        Text(stringResource(R.string.lg_regex_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 },
                                 isError = state.regexError != null,
                                 minLines = 2,
@@ -308,6 +322,14 @@ fun LineGeigerConfigScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // Explain why Save / Export are disabled instead of leaving them silently dead.
+                state.config.issues().forEach { issue ->
+                    Text(
+                        text = issueMessage(issue),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 Button(
                     onClick = actions::save,
                     enabled = state.canSave,
@@ -367,7 +389,7 @@ fun LineGeigerConfigScreen(
                             },
                             trailing = {
                                 IconButton(
-                                    onClick = { actions.deleteSaved(entry.id) },
+                                    onClick = { pendingDeleteId = entry.id },
                                     modifier = Modifier.semantics { contentDescription = deleteDesc },
                                 ) {
                                     Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
@@ -385,7 +407,7 @@ fun LineGeigerConfigScreen(
         NumberInputDialog(
             title = stringResource(R.string.lg_tube_factor_title),
             initial = state.config.customCpmPerMicroSvH.toString(),
-            unit = "cpm/µSv/h",
+            unit = "cpm/μSv/h",
             parse = { it.replace(',', '.').toDoubleOrNull() },
             validate = { value ->
                 if (!value.isFinite() || value <= 0.0) positiveNumberError else null
@@ -442,6 +464,27 @@ fun LineGeigerConfigScreen(
             decimal = false,
         )
     }
+
+    pendingDeleteId?.let { id ->
+        val name = state.savedConfigs.firstOrNull { it.id == id }?.displayName
+        if (name == null) {
+            pendingDeleteId = null
+        } else {
+            AlertDialog(
+                onDismissRequest = { pendingDeleteId = null },
+                title = { Text(stringResource(R.string.lg_delete_title)) },
+                text = { Text(stringResource(R.string.lg_delete_body, name)) },
+                confirmButton = {
+                    TextButton(onClick = { pendingDeleteId = null; actions.deleteSaved(id) }) {
+                        Text(stringResource(R.string.lg_delete_confirm))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingDeleteId = null }) { Text(stringResource(R.string.lg_delete_cancel)) }
+                },
+            )
+        }
+    }
 }
 
 @Composable
@@ -496,35 +539,20 @@ private fun LiveTesterCard(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         r.effectiveCps?.let {
-                            AssistChip(
-                                onClick = {},
-                                label = { Text(stringResource(R.string.lg_chip_cps, formatNumber(it, 2))) },
-                            )
+                            StaticChip(stringResource(R.string.lg_chip_cps, formatNumber(it, 2)))
                         }
                         r.cpm?.let {
-                            AssistChip(
-                                onClick = {},
-                                label = { Text(stringResource(R.string.lg_chip_cpm, formatNumber(it, 1))) },
-                            )
+                            StaticChip(stringResource(R.string.lg_chip_cpm, formatNumber(it, 1)))
                         }
                         r.effectiveDoseRate(state.config.effectiveCpmPerMicroSvH)?.let { (rate, derived) ->
                             val res = if (derived) R.string.lg_chip_usvh_est else R.string.lg_chip_usvh
-                            AssistChip(
-                                onClick = {},
-                                label = { Text(stringResource(res, formatNumber(rate, 3))) },
-                            )
+                            StaticChip(stringResource(res, formatNumber(rate, 3)))
                         }
                         r.batteryVolts?.let {
-                            AssistChip(
-                                onClick = {},
-                                label = { Text(stringResource(R.string.lg_chip_vbat, formatNumber(it, 2))) },
-                            )
+                            StaticChip(stringResource(R.string.lg_chip_vbat, formatNumber(it, 2)))
                         }
                         r.deviceLabel?.let {
-                            AssistChip(
-                                onClick = {},
-                                label = { Text(it) },
-                            )
+                            StaticChip(it)
                         }
                     }
                 }
@@ -569,3 +597,21 @@ private fun formatNumber(value: Double, fractionDigits: Int): String =
         minimumFractionDigits = 0
         maximumFractionDigits = fractionDigits
     }.format(value)
+
+@Composable
+private fun issueMessage(issue: LineGeigerConfigIssue): String {
+    val limit = issue.limit ?: 0L
+    return when (issue.code) {
+        LineGeigerConfigIssue.Code.TUBE_FACTOR_INVALID -> stringResource(R.string.lg_issue_tube_factor)
+        LineGeigerConfigIssue.Code.BAUD_TOO_LOW -> stringResource(R.string.lg_issue_baud_low)
+        LineGeigerConfigIssue.Code.BAUD_TOO_HIGH -> stringResource(R.string.lg_issue_baud_high, limit)
+        LineGeigerConfigIssue.Code.INTERVAL_TOO_SHORT -> stringResource(R.string.lg_issue_interval_short, limit)
+        LineGeigerConfigIssue.Code.INTERVAL_TOO_LONG -> stringResource(R.string.lg_issue_interval_long, limit)
+        LineGeigerConfigIssue.Code.INIT_COMMAND_TOO_LONG -> stringResource(R.string.lg_issue_init_long, limit)
+        LineGeigerConfigIssue.Code.POLL_COMMAND_TOO_LONG -> stringResource(R.string.lg_issue_poll_long, limit)
+        LineGeigerConfigIssue.Code.INIT_COMMAND_CHARSET -> stringResource(R.string.lg_issue_init_charset)
+        LineGeigerConfigIssue.Code.POLL_COMMAND_CHARSET -> stringResource(R.string.lg_issue_poll_charset)
+        LineGeigerConfigIssue.Code.POLL_INTERVAL_TOO_SHORT -> stringResource(R.string.lg_issue_poll_interval, limit)
+        LineGeigerConfigIssue.Code.REGEX_INVALID -> stringResource(R.string.lg_regex_invalid)
+    }
+}

@@ -13,9 +13,13 @@ import java.util.Locale
 
 /**
  * [EngineTexts] from app resources (en/cs/sk). Resolved on every call, so a locale change applies to the next
- * alarm. Values: dose rates in µSv/h, numbers with the locale's decimal separator (cs/sk: comma).
+ * alarm. Dose rates in the user's unit, numbers with the locale's decimal separator (cs/sk: comma).
  */
-class ResourceEngineTexts(private val context: Context) : EngineTexts {
+class ResourceEngineTexts(
+    private val context: Context,
+    /** The user's dose-rate unit (alarm texts use the same one as the in-app banner). */
+    private val doseRateUnit: () -> app.fieldtick.model.DoseRateUnit = { app.fieldtick.model.DoseRateUnit.MICRO_SV_H },
+) : EngineTexts {
     private val res get() = context.resources
     private val locale: Locale get() = res.configuration.locales[0] ?: Locale.getDefault()
 
@@ -33,13 +37,15 @@ class ResourceEngineTexts(private val context: Context) : EngineTexts {
         val v = alarm.value?.takeIf { it.isFinite() }
         val t = alarm.threshold?.takeIf { it.isFinite() }
         fun n(x: Double) = number(x, locale)
+        fun doseRate(x: Double) = app.fieldtick.live.LiveFormat.doseRateText(x, doseRateUnit(), locale)
         return when (alarm.kind) {
             AlarmKind.CONNECTION -> res.getString(
                 if (alarm.level == AlarmLevel.CONNECTION_LOST) R.string.ft_alarm_connection_lost else R.string.ft_alarm_no_data,
             )
             AlarmKind.DOSE_RATE -> when {
-                v != null && t != null -> res.getString(R.string.eng_alarm_dose_rate_limit, n(v), n(t))
-                v != null -> res.getString(R.string.eng_alarm_dose_rate, n(v))
+                // Same formatter as the in-app alarm banner (LiveFormat.doseRate) so value and limit read identically.
+                v != null && t != null -> res.getString(R.string.eng_alarm_dose_rate_limit, doseRate(v), doseRate(t))
+                v != null -> res.getString(R.string.eng_alarm_dose_rate, doseRate(v))
                 else -> res.getString(doseRateTitle(alarm.level))
             }
             AlarmKind.RELATIVE -> {
@@ -48,7 +54,7 @@ class ResourceEngineTexts(private val context: Context) : EngineTexts {
                 else res.getString(if (hot) R.string.eng_alarm_relative_hot else R.string.eng_alarm_relative_interesting, n(v))
             }
             AlarmKind.HOTSPOT -> v?.let { res.getString(R.string.eng_alarm_hotspot, n(it)) } ?: res.getString(R.string.ft_alarm_hotspot)
-            AlarmKind.SESSION_DOSE -> v?.let { res.getString(R.string.eng_alarm_session_dose, n(it)) } ?: res.getString(R.string.ft_alarm_session_dose)
+            AlarmKind.SESSION_DOSE -> v?.let { res.getString(R.string.eng_alarm_session_dose, app.fieldtick.live.LiveFormat.doseText(it, locale)) } ?: res.getString(R.string.ft_alarm_session_dose)
             AlarmKind.DETECTOR_BATTERY -> v?.let { res.getString(R.string.eng_alarm_detector_battery, it.toInt()) }
                 ?: res.getString(R.string.ft_alarm_detector_battery)
             AlarmKind.PHONE_BATTERY -> v?.let { res.getString(R.string.eng_alarm_phone_battery, it.toInt()) }

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label" translatable="false">FieldTick</string>
+    <string name="widget_description">Live dose rate, alarm level and survey buttons.</string>
+    <string name="widget_not_connected">Not connected</string>
+    <string name="widget_connecting">Connecting…</string>
+    <string name="widget_no_data">No data</string>
+    <string name="widget_connection_lost">Connection lost</string>
+    <string name="widget_survey_running">Survey running</string>
+    <string name="widget_survey_elapsed_min">Survey %1$d\u00A0min</string>
+    <string name="widget_survey_elapsed_hours">Survey %1$d:%2$02d\u00A0h</string>
+    <string name="widget_last_reading">Last reading %1$s</string>
+    <string name="widget_level_none">Normal</string>
+    <string name="widget_level_notice">Notice</string>
+    <string name="widget_level_warning">Warning</string>
+    <string name="widget_level_danger">High alarm</string>
+    <string name="widget_level_lost">Link lost</string>
+    <string name="widget_trend_rising">Rising</string>
+    <string name="widget_trend_falling">Falling</string>
+    <string name="widget_start_survey">Start survey</string>
+    <string name="widget_stop_survey">Stop survey</string>
+    <string name="widget_mark_find">Mark find</string>
+    <string name="widget_open_app">Open FieldTick</string>
+    <string name="widget_find_marked">Find marked</string>
+    <string name="widget_find_failed">Could not mark the find</string>
+    <string name="widget_start_failed">Open FieldTick to start the survey</string>
+    <string name="widget_summary" translatable="false">%1$s, %2$s, %3$s</string>
+    <string name="tile_survey_label">Survey</string>
+    <string name="tile_survey_idle">Tap to start</string>
+    <string name="tile_survey_open_app">Open the app first</string>
+    <string name="tile_survey_unavailable">Unavailable</string>
+    <string name="tile_find_label">Mark find</string>
+    <string name="tile_find_need_survey">Start a survey first</string>
+    <string name="tile_find_ready">Tap to mark here</string>
+    <string name="tile_car_label">Car mode</string>
+    <string name="tile_car_idle">Tap to open</string>
+    <string name="tile_car_open">Open</string>
+    <string name="tile_find_done">Marked</string>
+    <string name="widget_tile_added">Tile added</string>
+    <string name="widget_tile_already">Tile already added</string>
+    <string name="widget_tile_failed">Could not add the tile. Edit Quick Settings and add it from the list.</string>
+    <string name="widget_pin_unsupported">Your launcher cannot add widgets from here. Touch and hold the home screen, then choose Widgets.</string>
+    <string name="widget_tile_old_android">Quick Settings tiles need Android 13 or newer. Edit Quick Settings to add them.</string>
+</resources>

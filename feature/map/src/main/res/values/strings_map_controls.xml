@@ -15,4 +15,5 @@
     <string name="mp_map_data">Map data</string>
     <string name="mp_map_data_show">Show map data sources</string>
     <string name="mp_close">Close</string>
+    <string name="mp_track_action">Show the whole track</string>
 </resources>

@@ -1,0 +1,28 @@
+[
+  {"id": 12, "name": "Sample dump", "description": "Invented test area: a rectangular spoil heap.", "polygon": [
+    {"lat": 50.100, "lng": 13.100}, {"lat": 50.100, "lng": 13.110}, {"lat": 50.110, "lng": 13.110}, {"lat": 50.110, "lng": 13.100}],
+   "created": "2024-05-01 12:30:00", "user": "tester", "public": true, "status": "approved", "es_user": 7},
+  {"id": 11, "name": "Closed ring", "description": "", "polygon": [
+    {"lat": 49.0, "lng": 16.0}, {"lat": 49.0, "lng": 16.01}, {"lat": 49.01, "lng": 16.01}, {"lat": 49.0, "lng": 16.0}],
+   "created": "0000-00-00 00:00:00", "user": "tester", "public": true, "status": "approved", "es_user": 7},
+  {"id": 10, "name": "Not public", "description": "x", "polygon": [
+    {"lat": 50.0, "lng": 14.0}, {"lat": 50.0, "lng": 14.01}, {"lat": 50.01, "lng": 14.01}],
+   "public": false, "status": "approved"},
+  {"id": 9, "name": "Pending", "description": "x", "polygon": [
+    {"lat": 50.0, "lng": 14.0}, {"lat": 50.0, "lng": 14.01}, {"lat": 50.01, "lng": 14.01}],
+   "public": true, "status": "pending"},
+  {"id": 8, "name": "Two vertices", "description": "x", "polygon": [
+    {"lat": 50.0, "lng": 14.0}, {"lat": 50.0, "lng": 14.01}], "public": true, "status": "approved"},
+  {"id": 7, "name": "Bad coordinates", "description": "x", "polygon": [
+    {"lat": 500.0, "lng": 14.0}, {"lat": 50.0, "lng": 140.01}, {"lat": "x", "lng": 1}, {"lat": 50.0, "lng": 14.0}],
+   "public": true, "status": "approved"},
+  {"id": 6, "description": "No name: falls back to the id.", "polygon": [
+    {"lat": "48.5", "lng": "17,0"}, {"lat": "48,5", "lng": "17.02"}, {"lat": "48.52", "lng": "17.02"}],
+   "public": 1, "status": "approved"},
+  {"id": 5, "name": "With a hole", "description": "Nested rings: outer first, then a hole.", "polygon": [
+    [{"lat": 50.0, "lng": 15.0}, {"lat": 50.0, "lng": 15.04}, {"lat": 50.04, "lng": 15.04}, {"lat": 50.04, "lng": 15.0}],
+    [{"lat": 50.01, "lng": 15.01}, {"lat": 50.01, "lng": 15.03}, {"lat": 50.03, "lng": 15.03}, {"lat": 50.03, "lng": 15.01}]],
+   "public": true, "status": "approved"},
+  {"id": 12, "name": "Duplicate id", "polygon": [
+    {"lat": 50.2, "lng": 13.1}, {"lat": 50.2, "lng": 13.11}, {"lat": 50.21, "lng": 13.11}], "public": true, "status": "approved"}
+]

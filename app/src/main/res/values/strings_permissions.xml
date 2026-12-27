@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jit_sheet_title">Why FieldTick is asking</string>
+    <string name="jit_sheet_intro">Android will ask next. You can change your answer any time in the system settings.</string>
+    <string name="jit_continue">Continue</string>
+    <string name="jit_not_now">Not now</string>
+    <string name="jit_open_settings">Open settings</string>
+    <string name="jit_blocked_title">Turned off in settings</string>
+    <string name="jit_blocked_intro">Android will not ask again. Turn it on in the app settings to use this.</string>
+    <string name="jit_bluetooth_title">Bluetooth</string>
+    <string name="jit_bluetooth_why">To find and connect to your detector. Without it, FieldTick cannot reach a Bluetooth detector; the simulator and other detector types still work.</string>
+    <string name="jit_bluetooth_blocked">Nearby devices is off for FieldTick, so it cannot find or connect to a Bluetooth detector. Turn it on in the app settings.</string>
+    <string name="jit_location_title">Location</string>
+    <string name="jit_location_why">To place your survey track and finds on the map. Without it, surveys still run but have no track or find positions.</string>
+    <string name="jit_location_blocked">Location is off for FieldTick, so surveys have no track or find positions. Turn it on in the app settings.</string>
+    <string name="jit_notifications_title">Notifications</string>
+    <string name="jit_notifications_why">To show alarms and the running survey while the app is in the background.</string>
+    <string name="jit_notifications_blocked">Notifications are off for FieldTick, so you will not see alarms or the survey status in the background. Turn them on in the app settings.</string>
+    <string name="jit_nearby_title">Nearby devices</string>
+    <string name="jit_nearby_why">To find friends\u2019 phones in a group outing. Without it, group members cannot find each other nearby.</string>
+    <string name="jit_nearby_blocked">Nearby devices is off for FieldTick, so the group cannot find friends\u2019 phones. Turn it on in the app settings.</string>
+    <string name="jit_microphone_title">Microphone</string>
+    <string name="jit_microphone_why">Only for detectors that click through the audio input, and for voice notes.</string>
+    <string name="jit_microphone_blocked">The microphone is off for FieldTick, so audio-input detectors and voice notes do not work. Turn it on in the app settings.</string>
+    <string name="jit_camera_title">Camera</string>
+    <string name="jit_camera_why">To scan sample labels and take find photos.</string>
+    <string name="jit_camera_blocked">The camera is off for FieldTick, so you cannot scan labels or take find photos. Turn it on in the app settings.</string>
+    <string name="jit_optional">Optional</string>
+    <string name="jit_explainer_title">What FieldTick may ask for, and why</string>
+    <string name="jit_explainer_intro">FieldTick asks for nothing now. Each permission is requested only when you first use the feature that needs it, with a short explanation first. If you say no, the rest of the app keeps working.</string>
+    <string name="jit_explainer_battery_title">Battery</string>
+    <string name="jit_explainer_battery_why">During a long survey FieldTick may suggest allowing unrestricted battery use. It never changes this by itself.</string>
+    <string name="jit_explainer_continue">Continue</string>
+    <string name="jit_battery_title">Long survey running</string>
+    <string name="jit_battery_body">Android may pause FieldTick when the screen is off. Allow unrestricted battery use so the survey keeps recording.</string>
+    <string name="jit_battery_action">Battery settings</string>
+    <string name="jit_explainer_bar">Permissions</string>
+</resources>

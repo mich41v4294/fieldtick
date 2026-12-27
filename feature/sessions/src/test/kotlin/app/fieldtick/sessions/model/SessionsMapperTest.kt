@@ -9,6 +9,7 @@ import app.fieldtick.data.db.SessionEvent
 import app.fieldtick.data.db.SessionSummary
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
+import app.fieldtick.model.TransportKind
 import app.fieldtick.sessions.card.FindCardSharing
 import app.fieldtick.sessions.fixtures.FakeData
 import app.fieldtick.sessions.format.ShareText
@@ -21,7 +22,7 @@ import org.robolectric.RobolectricTestRunner
 class SessionsMapperTest {
 
     private val session = Session(
-        id = 1, startWallMs = 1000, endWallMs = 5000, deviceSerial = "RC-110-000001", deviceModel = "RadiaCode-110",
+        id = 1, startWallMs = 1000, endWallMs = 5000, deviceSerial = "RC-110-000042", deviceModel = "RadiaCode-110",
         name = "Halda", backgroundMicroSvH = 0.1, maxDoseRate = 1.2, isPrivate = false,
     )
 
@@ -100,7 +101,7 @@ class SessionsMapperTest {
         assertThat(noRock.hasLocation).isFalse()
         val exp = SessionsMapper.exportFind(noRock)
         assertThat(exp.lat.isNaN()).isTrue()
-        assertThat(exp.device).isEqualTo("RC-110-000001")
+        assertThat(exp.device).isEqualTo("RC-110-000042")
         // Out-of-range coordinates (e.g. a corrupt import) count as "no location" and never reach CoordinateBlur.
         val bad = noRock.copy(lat = 123.0, lon = 14.0)
         assertThat(bad.hasLocation).isFalse()
@@ -124,6 +125,34 @@ class SessionsMapperTest {
         assertThat(ev(EventKinds.BACKGROUND_CAPTURED, """{"microSvH":0.14}""").doseRate).isEqualTo(0.14)
         assertThat(ev(EventKinds.RECOVERED).kind).isEqualTo(TimelineKind.RECOVERED)
         assertThat(ev(EventKinds.RESUMED).kind).isEqualTo(TimelineKind.RESUMED)
+    }
+
+    @Test fun recordedTransportComesFromTheConnectedEvent() {
+        fun ev(kind: String, payload: String) =
+            SessionEvent(id = 1, sessionId = 1, wallMs = 0, kind = kind, level = AlarmLevel.NONE, payload = payload)
+        val scinticore = session.copy(deviceDriver = "scinticore")
+        // A ScintiCore session on the DPU UART: the CONNECTED payload records USB, which must beat
+        // the driver-id inference (scinticore → BLE) that cannot tell the two links apart.
+        val events = listOf(
+            ev(EventKinds.CONNECTED, """{"serial":"DPU-UART","transport":"USB"}"""),
+            ev(EventKinds.DISCONNECTED, """{"reason":"unplug"}"""),
+        )
+        assertThat(SessionsMapper.transportFromEvents(events)).isEqualTo(TransportKind.USB)
+        assertThat(SessionsMapper.inferTransport("scinticore")).isEqualTo(TransportKind.BLE)
+        assertThat(SessionsMapper.header(scinticore, transport = SessionsMapper.transportFromEvents(events)).transport).isEqualTo(TransportKind.USB)
+        assertThat(SessionsMapper.header(scinticore).transport).isEqualTo(TransportKind.BLE) // no recorded transport → inference
+        // The newest CONNECTED event wins: a reconnect may switch transports.
+        val reconnect = events + ev(EventKinds.CONNECTED, """{"serial":"D0:00:00:00:00:42","transport":"BLE"}""")
+        assertThat(SessionsMapper.transportFromEvents(reconnect)).isEqualTo(TransportKind.BLE)
+        // No event / no field / malformed → null; callers fall back to inference.
+        assertThat(SessionsMapper.transportFromEvents(emptyList())).isNull()
+        assertThat(SessionsMapper.transportFromEvents(listOf(ev(EventKinds.CONNECTED, """{"serial":"X"}""")))).isNull()
+        assertThat(SessionsMapper.transportFromEvents(listOf(ev(EventKinds.NOTE, "not json")))).isNull()
+        assertThat(SessionsMapper.transportFromEvents(listOf(ev(EventKinds.CONNECTED, """{"transport":"WARP"}""")))).isNull()
+        // find() takes the recorded transport and falls back to inference when absent.
+        val f = Find(id = 9, wallMs = 0, name = "A", photoPaths = emptyList(), peakDoseRate = 2.0, ratio = 12.0, sessionId = 1)
+        assertThat(SessionsMapper.find(FindWithRock(f, null), { it }, scinticore, transport = TransportKind.USB).transport).isEqualTo(TransportKind.USB)
+        assertThat(SessionsMapper.find(FindWithRock(f, null), { it }, scinticore).transport).isEqualTo(TransportKind.BLE)
     }
 
     @Test fun shareTextBlursAndHandlesMissingPositions() {
@@ -168,12 +197,12 @@ class SessionsMapperTest {
         val j = FakeData.findJachymov
         for (exact in listOf(false, true)) {
             val f = ShareText.findSummary(j, 0, FakeData.zone, exactConfirmed = exact)
-            assertThat(f).doesNotContain("RC-110-000001")
+            assertThat(f).doesNotContain("RC-110-000042")
             assertThat(f).doesNotContain(j.note.take(12))
             assertThat(f).contains("Device: RadiaCode-110")
         }
         val s = ShareText.sessionSummary(FakeData.jachymovHeader, "Halda", 50.372912, 12.91864, 0, FakeData.zone)
-        assertThat(s).doesNotContain("RC-110-000001")
+        assertThat(s).doesNotContain("RC-110-000042")
         assertThat(s).contains("Device: RadiaCode-110")
         assertThat(s).doesNotContain("50.372912")
         assertThat(s).contains("approx. ±100 m")

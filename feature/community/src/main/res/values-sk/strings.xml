@@ -53,7 +53,7 @@
     <string name="cm_status_offline">Offline · zatiaľ nič uložené</string>
     <string name="cm_routes_zoom_in">Trasy: priblížte</string>
     <string name="cm_routes_title">Trasy v tejto oblasti</string>
-    <string name="cm_routes_need_zoom">Priblížte mapu, nech sa ukážu tu nahrané trasy.</string>
+    <string name="cm_routes_need_zoom">Priblížte mapu, aby sa tu zobrazili nahrané trasy.</string>
     <string name="cm_routes_none">Žiadne verejné trasy v okolí.</string>
     <string name="cm_routes_limit">Zobrazených prvých 30 trás; pre ďalšie priblížte.</string>
     <string name="cm_zoom_in">Priblížiť</string>
@@ -65,7 +65,7 @@
     <string name="cm_near_none">Nič do 50\u00A0km.</string>
     <string name="cm_has_photo">Má fotku</string>
     <string name="cm_legend">Legenda</string>
-    <string name="cm_legend_scale">µSv/h. Farby zodpovedajú vašim úrovniam alarmu a pozadiu vo FieldTicku, takže komunitné miesta aj vaše nálezy vyzerajú rovnako.</string>
+    <string name="cm_legend_scale">μSv/h. Farby zodpovedajú vašim úrovniam alarmu a pozadiu vo FieldTicku, takže komunitné miesta aj vaše nálezy vyzerajú rovnako.</string>
     <string name="cm_legend_photo">Komunitné miesto s fotkami (hrubý okraj)</string>
     <string name="cm_legend_cluster">Skupina miest: farba najaktívnejšieho, počet miest</string>
     <string name="cm_legend_station">Monitorovacia stanica, posledná hodnota (štvorec)</string>
@@ -77,7 +77,7 @@
     <string name="cm_retry">Skúsiť znova</string>
     <string name="cm_err_offline">Bez pripojenia.</string>
     <string name="cm_err_server">Server %1$s teraz neodpovedá.</string>
-    <string name="cm_err_throttled">Chvíľu čakám, nech ich server nepreťažujeme.</string>
+    <string name="cm_err_throttled">Chvíľu čakám, aby sme server nepreťažovali.</string>
     <string name="cm_err_not_found">Nie je dostupné (zmazané alebo súkromné).</string>
     <string name="cm_err_parse">Neočakávaná odpoveď zo servera %1$s.</string>
     <string name="cm_empty_title">Nepodarilo sa načítať: %1$s</string>
@@ -93,8 +93,8 @@
     <string name="cm_untitled_point">Meranie</string>
     <string name="cm_other_not_shown">Tento typ záznamu FieldTick nekreslí; otvorte ho na webe %1$s.</string>
     <string name="cm_ratio_own_bg">≈\u00A0×%1$s vášho zmeraného pozadia</string>
-    <string name="cm_ratio_typical_bg">≈\u00A0×%1$s bežného pozadia (%2$s\u00A0µSv/h)</string>
-    <string name="cm_unit_not_convertible">Početnosť impulzov závisí od detektora, nedá sa previesť na µSv/h.</string>
+    <string name="cm_ratio_typical_bg">≈\u00A0×%1$s bežného pozadia (%2$s\u00A0μSv/h)</string>
+    <string name="cm_unit_not_convertible">Početnosť impulzov závisí od detektora, nedá sa previesť na μSv/h.</string>
     <string name="cm_flag_temporary">Dočasné</string>
     <string name="cm_flag_obsolete">Zastarané</string>
     <string name="cm_info_radiation">Žiarenie</string>
@@ -113,6 +113,8 @@
     <string name="cm_station_updated">Aktualizované %1$s</string>
     <string name="cm_station_history">Posledné dni</string>
     <string name="cm_route_profile">Dávkový príkon pozdĺž trasy</string>
+    <string name="cm_route_profile_cd">Graf dávkového príkonu pozdĺž trasy. Ťuknutím alebo ťahom ukažete miesto na mape.</string>
+    <string name="cm_route_scrub">%1$s vo vzorke %2$d z %3$d</string>
     <string name="cm_stat_min">Min</string>
     <string name="cm_stat_avg">Priemer</string>
     <string name="cm_stat_max">Max</string>
@@ -167,4 +169,20 @@
     <string name="cm_route_partial">Načítaných je len prvých %1$d z %2$d meraní; minimum, priemer a maximum platia len pre ne.</string>
     <string name="cm_fit_route">Prispôsobiť trasu mape</string>
     <string name="cm_pull_down_sheet">Potiahnutím nadol zavrieť</string>
+    <string name="cm_type_areas">Záujmové oblasti</string>
+    <string name="cm_area_inside">Vnútri</string>
+    <string name="cm_info_size">Rozloha</string>
+    <string name="cm_area_no_description">Bez popisu.</string>
+    <string name="cm_area_places_title">Miesta vnútri</string>
+    <string name="cm_area_no_places">Vnútri nie sú žiadne miesta z tohto zdroja.</string>
+    <string name="cm_area_plan_sweep">Naplánovať prehľadávanie oblasti</string>
+    <plurals name="cm_area_places_count">
+        <item quantity="one">%1$d miesto vnútri</item>
+        <item quantity="few">%1$d miesta vnútri</item>
+        <item quantity="many">%1$d miesta vnútri</item>
+        <item quantity="other">%1$d miest vnútri</item>
+    </plurals>
+    <string name="cm_refresh">Obnoviť</string>
+    <string name="cm_updated">Aktualizované %1$s</string>
+    <string name="cm_updated_just_now">Práve aktualizované</string>
 </resources>

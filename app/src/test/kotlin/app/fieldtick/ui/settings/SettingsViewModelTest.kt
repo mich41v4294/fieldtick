@@ -37,6 +37,9 @@ import app.fieldtick.settings.FolderIssue
 import app.fieldtick.settings.LocalBackupTask
 import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.settings.SettingsUiState
+import app.fieldtick.settings.AuditionKind
+import app.fieldtick.settings.AuditionPhase
+import app.fieldtick.settings.AuditionUiState
 import app.fieldtick.settings.TtsGuidanceUi
 import app.fieldtick.settings.TtsInstallOptionUi
 import app.fieldtick.settings.TtsStore
@@ -311,14 +314,14 @@ class SettingsViewModelTest {
 
         assertThat(vm.driveSignInIntent()?.action).isEqualTo("test.SIGN_IN")
         vm.onDriveSignInResult(android.content.Intent())
-        assertThat(messages.last().res).isEqualTo(R.string.ft_settings_msg_drive_connected)
+        assertThat(messages.last().res).isEqualTo(app.fieldtick.DriveSupport.Msg.CONNECTED)
         drive.signInResult = Result.failure(Exception("x"))
         vm.onDriveSignInResult(null)
-        assertThat(messages.last().res).isEqualTo(R.string.ft_settings_msg_drive_cancelled)
+        assertThat(messages.last().res).isEqualTo(app.fieldtick.DriveSupport.Msg.CANCELLED)
 
         drive.configured = false
         assertThat(vm.driveSignInIntent()).isNull()
-        assertThat(messages.last().res).isEqualTo(R.string.ft_settings_msg_drive_not_configured)
+        assertThat(messages.last().res).isEqualTo(app.fieldtick.DriveSupport.Msg.NOT_CONFIGURED)
 
         vm.disconnectDrive()
         assertThat(drive.disconnected).isEqualTo(1)
@@ -340,11 +343,14 @@ class SettingsViewModelTest {
         assertThat(vm.restartPending.value).isTrue()
 
         vm.dismissRestart()
-        local.failure = app.fieldtick.data.backup.BackupException("Not a FieldTick backup (no manifest)")
+        local.failure = app.fieldtick.data.backup.BackupException(
+            "Not a FieldTick backup (no manifest)", code = app.fieldtick.data.backup.BackupError.NO_MANIFEST,
+        )
         vm.importLocal(uri)
         assertThat(vm.restartPending.value).isFalse()
         assertThat(messages.last().res).isEqualTo(R.string.ft_settings_msg_import_failed)
-        assertThat(messages.last().args).containsExactly("Not a FieldTick backup (no manifest)")
+        // The BackupError code is shown as localised text, not the English exception message.
+        assertThat(messages.last().args).containsExactly(StringArg(R.string.ft_settings_backup_err_no_manifest))
     }
 
     @Test fun shareBuildsTheZipThenAsksTheRouteToShare() = runTest(dispatcher) {
@@ -545,6 +551,52 @@ class SettingsViewModelTest {
         assertThat(audition.alerts).isEmpty()
         assertThat(messages.map { it.res }.distinct()).containsExactly(R.string.ft_settings_msg_stop_survey_to_audition)
         assertThat(messages.map { it.actionRes }.distinct()).containsExactly(R.string.ft_settings_action_stop_survey)
+    }
+
+    @Test fun auditionStateFollowsPlayingPausedAndEnd() = runTest(dispatcher) {
+        val audition = FakeAudition()
+        val vm = vm(destination = SettingsDestination.SOUND, audition = audition)
+        assertThat(vm.ui.audition).isNull()
+
+        vm.auditionSound(SoundMode.GEIGER)
+        assertThat(vm.ui.audition).isEqualTo(AuditionUiState(AuditionKind.SOUND_MODE, SoundMode.GEIGER, AuditionPhase.PLAYING))
+
+        vm.pauseAudition()
+        assertThat(vm.ui.audition?.phase).isEqualTo(AuditionPhase.PAUSED)
+        assertThat(audition.pauses).isEqualTo(1)
+        // Pausing again changes nothing.
+        vm.pauseAudition()
+        assertThat(audition.pauses).isEqualTo(1)
+
+        vm.resumeAudition()
+        assertThat(vm.ui.audition?.phase).isEqualTo(AuditionPhase.PLAYING)
+        assertThat(audition.resumes).isEqualTo(1)
+
+        // The preview ends by itself (or is replaced): the button goes back to idle.
+        audition.playingMode.value = null
+        assertThat(vm.ui.audition).isNull()
+    }
+
+    @Test fun startingAnotherAuditionClearsThePausedPhase() = runTest(dispatcher) {
+        val audition = FakeAudition()
+        val vm = vm(destination = SettingsDestination.SOUND, audition = audition)
+        vm.auditionSound(SoundMode.GEIGER)
+        vm.pauseAudition()
+        assertThat(vm.ui.audition?.phase).isEqualTo(AuditionPhase.PAUSED)
+
+        vm.auditionSound(SoundMode.VARIO)
+        assertThat(vm.ui.audition).isEqualTo(AuditionUiState(AuditionKind.SOUND_MODE, SoundMode.VARIO, AuditionPhase.PLAYING))
+        assertThat(audition.played).containsExactly(SoundMode.GEIGER, SoundMode.VARIO).inOrder()
+    }
+
+    @Test fun pauseAndResumeAreIgnoredWhenNothingPlays() = runTest(dispatcher) {
+        val audition = FakeAudition()
+        val vm = vm(destination = SettingsDestination.SOUND, audition = audition)
+        vm.pauseAudition()
+        vm.resumeAudition()
+        assertThat(audition.pauses).isEqualTo(0)
+        assertThat(audition.resumes).isEqualTo(0)
+        assertThat(vm.ui.audition).isNull()
     }
 
     @Test fun stopSurveyActionDelegatesToTheSurveyController() = runTest(dispatcher) {

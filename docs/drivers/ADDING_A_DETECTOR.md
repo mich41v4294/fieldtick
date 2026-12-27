@@ -29,9 +29,27 @@ Useful core helpers: `NordicUart.profile(serviceUuid = …, minimumMtu = …)` w
 `AdvertisementMatcher.nameRequiresService` for generic names, and `Reading.position` +
 `Capability.DEVICE_POSITION` for detectors with their own GPS.
 
+## 0. Start from a capture (recommended)
+
+Users of an unsupported detector can send a **capture ZIP** from the app (Settings > Help and feedback > Request support for a detector): advertisement, GATT table or USB descriptors, Device Information strings and timestamped raw frames, collected read-only and redacted on the phone ([format](CAPTURE_FORMAT.md)). When an issue has one, generate a module skeleton from it:
+
+```
+./gradlew :tools:capture-to-driver:generateDriver -Pcapture=/path/to/capture.zip -Pname=ExampleEx100
+```
+
+`-Pname` is the driver name in PascalCase; `-Poutput=<dir>` overrides the default `core/detector-example-ex100`, and an existing non-empty directory is never overwritten. The task writes:
+
+- `build.gradle.kts` like the other driver modules;
+- `<Name>Driver.kt` with the `AdvertisementMatcher` (name prefix, vendor and generic service UUIDs, manufacturer ids), the `GattProfile` from `gatt.json` (write, notify/indicate and read characteristics, MTU) or the USB link and `UsbMatcher` from `usb.json`; `create()` is a `TODO`, the driver is marked experimental;
+- `<Name>Protocol.kt` with frame-boundary guesses from `frames.jsonl`: common sync bytes, a delimiter (text protocols), fixed length, a length field (offset, size, endianness, adjustment) and checksum candidates (sum8, xor8, CRC-8, CRC-16 variants) with hit ratios, as a `framer()` and as comments;
+- `src/test/resources/capture/*` fixtures, `<Name>ReplayTest` (feeds the captured frames through the framer) and a `<Name>ConformanceTest` stub for `DetectorConformanceSuite`;
+- a `*-driver-metadata.json` (experimental) and `GENERATED.md` with the next steps (add the module to `settings.gradle.kts` and `app/build.gradle.kts`, run `generateDocs checkDocs`).
+
+The output is a starting point, not a driver. The statistics are guesses over the captured notifications (a notification is not necessarily a frame); verify each against the vendor documentation or another capture, and use the `markers.jsonl` timeline ("button pressed at 12.4 s") to find which frames carry which meaning. If the capture came from a user without the device at hand, ask in the issue for a second capture with the detector in a known state (a source nearby, a mode change) and a tester for the first driver build.
+
 ## 1. Collect the facts first
 
-Fill in [`SCINTICORE_SPEC_TEMPLATE.md`](SCINTICORE_SPEC_TEMPLATE.md), or a copy of it for any other device. You need:
+Collect the facts for the device first (a filled-in sheet per area pays off when the protocol turns out odd). You need:
 
 | Area | Exactly what | Lands in |
 |---|---|---|
@@ -46,7 +64,7 @@ Fill in [`SCINTICORE_SPEC_TEMPLATE.md`](SCINTICORE_SPEC_TEMPLATE.md), or a copy 
 | Commands | Beep/locate, time sync (format, time zone), dose reset, spectrum reset/read, alarm thresholds, sound/vibration/display settings | `DetectorCommand` mapping |
 | Device info | Serial, model, firmware/hardware versions (from which message or the Device Information Service 0x180A), battery, temperature | `DetectorIdentity`, `Status` events, `diagnostics()` |
 | Firmware | How is it updated? Is the protocol documented (Nordic DFU, mcumgr/SMP, custom)? Signed images? Recovery? | `FirmwareUpdatePath`, optional `FirmwareManager` |
-| Samples | Captured raw notifications (hex, with timestamps) for each message type, ideally an nRF Connect log | Test fixtures |
+| Samples | Captured raw notifications (hex, with timestamps) for each message type: the app's capture ZIP (see section 0) or an nRF Connect log | Test fixtures |
 
 ## 2. Implement
 
@@ -152,6 +170,33 @@ Configurable drivers (generic text-line serial/SPP counters, audio click counter
 }
 ```
 
+## Maturity and promotion criteria
+
+Maturity is modelled at three levels:
+
+1. **Driver**: `*-driver-metadata.json` `status` (`supported` / `experimental`, rendered in the README) and, for
+   drivers that must stay out of normal use, `DetectorDriver.experimental = true` (listed with an "Experimental" badge in every picker; hidden when the user switches off
+   Settings › Diagnostics › Detectors › *Experimental detectors*, which is on by default; app policy in `DriverRegistry.visibleTo`). A driver may be `experimental` in the README but still selectable
+   (generic/user-configured drivers); the code flag is only for drivers whose identification is still a guess.
+2. **Capability**: `Capabilities.experimental` (subset of `supported`), offered only with
+   `DriverEnvironment.experimentalFeatures` (the same *Experimental detectors* switch); the conformance suite enforces this.
+   Developer mode is separate: it only unlocks simulators and debug tools.
+3. **Command**: `DetectorCommand.requires` containing an experimental capability.
+
+A driver is promoted to `supported` only when **all** of these hold (conservative; physical hardware is not
+required because few contributors own every device, but it is recorded as pending):
+
+- The wire protocol is published by the vendor/firmware author, or confirmed by at least two independent sources.
+- The parser and framer are tested with vendor examples or captured frames, and the driver passes
+  `DetectorConformanceSuite` (including fault injection and reconnect).
+- The driver is read-only (no device-setting writes unless documented and intended).
+- Identification does not rely on a guess (advertised name/UUID confirmed, or the user picks the driver explicitly).
+- Dose/sensitivity values come from the device or a documented tube profile, not an uncalibrated placeholder.
+- No open known defects.
+
+Otherwise it stays experimental and the reason is kept in the metadata `limitations`. A capability is promoted only
+when two sources agree on its layout and scale (see the Raysid accumulated-dose rule in [RAYSID.md](RAYSID.md)).
+
 ## 7. Generate the README support list
 
 Each production driver keeps a JSON file next to its `*Driver.kt`, named `*-driver-metadata.json`.
@@ -167,17 +212,17 @@ file must exist. `simulator: true` identifies a simulator. Keep attribution alig
 After changing a driver or its metadata, regenerate and commit the marked README section:
 
 ```sh
-./gradlew generateSupportedDetectors
-./gradlew checkSupportedDetectors   # verifies without changing the file
+./gradlew generateDocs
+./gradlew checkDocs   # verifies without changing any file
 ```
 
 CI runs the generator tests and the check task. The release workflow regenerates the section and
 includes it in the same conditional README pull request as the screenshots. Do not edit the text
-between `supported-detectors:begin` and `supported-detectors:end` by hand.
+between the BEGIN GENERATED and END GENERATED comments (`supported-detectors`) by hand.
 
 ## Checklist
 
-- [ ] Spec template filled; raw captures for every message type saved as fixtures
+- [ ] Protocol spec written up in `docs/drivers/<NAME>.md` (see SCINTICORE.md for the level of detail expected); raw captures for every message type saved as fixtures
 - [ ] `GattProfile.validate()` is empty; MTU, chunking and pacing confirmed on hardware
 - [ ] Shared services (NUS) only in `genericServiceUuids`; the device is matched by name or manufacturer data
 - [ ] Capabilities list only what is implemented and verified

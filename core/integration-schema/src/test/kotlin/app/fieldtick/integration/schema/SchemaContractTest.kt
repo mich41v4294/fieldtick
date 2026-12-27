@@ -42,7 +42,7 @@ class SchemaContractTest {
         model = "RC-110",
         sensorKind = SensorKind.SCINTILLATOR,
         firmware = "4.15",
-        serial = "RC-110-000001",
+        serial = "RC-110-000042",
         simulated = false,
     )
 
@@ -83,7 +83,7 @@ class SchemaContractTest {
         assertGolden("reading.minimal.json", json)
 
         // Byte-level privacy assertions: neither raw serial nor coordinates nor location object may appear.
-        assertThat(json).doesNotContain("RC-110-000001")
+        assertThat(json).doesNotContain("RC-110-000042")
         assertThat(json).doesNotContain("\"serial\"")
         assertThat(json).doesNotContain("\"location\"")
         assertThat(json).doesNotContain("50.087451")
@@ -141,7 +141,7 @@ class SchemaContractTest {
         val json = IntegrationJson.encode(ev, PrivacyOptions.STRICT, pretty = true)
         assertValid("alarm", json)
         assertGolden("alarm.warning.json", json)
-        assertThat(json).doesNotContain("RC-110-000001")
+        assertThat(json).doesNotContain("RC-110-000042")
         assertThat(json).doesNotContain("\"location\"")
     }
 
@@ -163,7 +163,7 @@ class SchemaContractTest {
         val json = IntegrationJson.encode(ev, PrivacyOptions.STRICT, pretty = true)
         assertValid("session", json)
         assertGolden("session.stopped.json", json)
-        assertThat(json).doesNotContain("RC-110-000001")
+        assertThat(json).doesNotContain("RC-110-000042")
         assertThat(json).doesNotContain("\"location\"")
     }
 
@@ -183,12 +183,12 @@ class SchemaContractTest {
         val json = IntegrationJson.encode(ev, PrivacyOptions.STRICT, pretty = true)
         assertValid("find", json)
         assertGolden("find.minimal.json", json)
-        assertThat(json).doesNotContain("RC-110-000001")
+        assertThat(json).doesNotContain("RC-110-000042")
         assertThat(json).doesNotContain("\"location\"")
 
         val withLoc = IntegrationJson.encode(ev, PrivacyOptions(includeSerial = false, includeLocation = true, locationCoarsenMeters = 0))
         assertValid("find", withLoc)
-        assertThat(withLoc).doesNotContain("RC-110-000001")
+        assertThat(withLoc).doesNotContain("RC-110-000042")
         assertThat(withLoc).contains("50.087451")
         assertThat(withLoc).contains("235.6")
     }
@@ -243,12 +243,12 @@ class SchemaContractTest {
 
     @Test
     fun stableIdsDoNotLeakRawSerial() {
-        val id1 = IntegrationIds.detectorId("radiacode", "RC-110", "RC-110-000001", "salt-a")
-        val id2 = IntegrationIds.detectorId("radiacode", "RC-110", "RC-110-000001", "salt-a")
-        val id3 = IntegrationIds.detectorId("radiacode", "RC-110", "RC-110-000001", "salt-b")
+        val id1 = IntegrationIds.detectorId("radiacode", "RC-110", "RC-110-000042", "salt-a")
+        val id2 = IntegrationIds.detectorId("radiacode", "RC-110", "RC-110-000042", "salt-a")
+        val id3 = IntegrationIds.detectorId("radiacode", "RC-110", "RC-110-000042", "salt-b")
         assertThat(id1).isEqualTo(id2)
         assertThat(id1).isNotEqualTo(id3)
-        assertThat(id1).doesNotContain("000001")
+        assertThat(id1).doesNotContain("000042")
         assertThat(id1).matches("^[a-z0-9_-]+$")
     }
 

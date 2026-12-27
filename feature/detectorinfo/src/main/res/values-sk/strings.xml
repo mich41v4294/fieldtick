@@ -110,7 +110,7 @@
     <string name="dinfo_note_meaning_unverified">význam neoverený</string>
     <string name="dinfo_note_manufacturer_spec">špecifikácia výrobcu (približne)</string>
     <string name="dinfo_note_raw_index">surový index</string>
-    <string name="dinfo_unit_cps_per_usvh">cps na µSv/h</string>
+    <string name="dinfo_unit_cps_per_usvh">cps na μSv/h</string>
     <string name="dinfo_return_title">Späť z aplikácie výrobcu</string>
     <string name="dinfo_return_waiting_title">Detektor odovzdaný aplikácii výrobcu</string>
     <string name="dinfo_return_waiting_body">FieldTick uložil vaše nastavenia a uvoľnil detektor. Aktualizujte ho v aplikácii výrobcu, potom sa vráťte a ťuknite na tlačidlo nižšie: FieldTick sa znova pripojí a porovná.</string>

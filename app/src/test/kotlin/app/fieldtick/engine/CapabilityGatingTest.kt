@@ -146,7 +146,18 @@ class CapabilityGatingTest {
         assertThat(ui.features.deviceAlarms).isFalse()
         assertThat(ui.features.spectrumReset).isFalse()
         assertThat(ui.features.doseReset).isFalse()
-        assertThat(ui.features.locator).isTrue()
+        // The harness target is a driver simulator: DeviceViewModel deliberately disables the hardware-only controls
+        // (locator beep, clock sync, power-off, register write) there, so nothing pretends to act on a real detector.
+        assertThat(ui.simulated).isTrue()
+        assertThat(ui.features.locator).isFalse()
+        assertThat(ui.features.timeSync).isFalse()
+        assertThat(ui.features.powerOff).isFalse()
+        assertThat(ui.features.registerWrite).isFalse()
+        // The same detector state without the simulated target shows the capability-derived controls (count-only
+        // driver: locator offered).
+        val real = mapDeviceUiState(h.state.copy(target = null), null, app.fieldtick.ui.device.DeviceLocal(), ScanUiState(), null, true, TextResolver { _, _ -> "" })
+        assertThat(real.simulated).isFalse()
+        assertThat(real.features.locator).isTrue()
         assertThat(ui.features.details).isTrue()
         assertThat(ui.doseRateDerived).isTrue()
         assertThat(ui.controls.brightness).isNull()

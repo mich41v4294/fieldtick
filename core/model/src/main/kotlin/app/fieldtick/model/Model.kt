@@ -70,10 +70,14 @@ enum class SoundMode {
     MIXED,
 }
 
+/** [label] is display text (upright Greek mu U+03BC, see [DoseFormat]); nothing stores or exports it. */
 enum class DoseRateUnit(val label: String, private val perMicroSvH: Double) {
-    MICRO_SV_H("µSv/h", 1.0),
+    MICRO_SV_H("\u03BCSv/h", 1.0),
     NANO_SV_H("nSv/h", 1000.0),
-    MICRO_R_H("µR/h", 100.0);
+    MICRO_R_H("\u03BCR/h", 100.0);
+
+    /** Plain-text label for files and shared text: keeps the micro sign U+00B5 that exports always used. */
+    val exportLabel: String get() = label.replace('\u03BC', '\u00B5')
 
     fun fromMicroSvH(v: Double): Double = v * perMicroSvH
 }
@@ -216,6 +220,26 @@ data class SharingConfig(
     }
 }
 
+/**
+ * Personal dose log options. Levels are µSv per period and 0 = not set. The reference background is the outdoor
+ * natural-background gamma dose rate (µSv/h) the log compares totals with; the default is [DEFAULT_BACKGROUND_MICRO_SV_H].
+ */
+data class DoseLogConfig(
+    /** First day counted, ISO `yyyy-MM-dd`; blank = all time. */
+    val startDate: String = "",
+    /** Count imported sessions and the ones merged from shared trips. */
+    val includeImported: Boolean = false,
+    val backgroundMicroSvH: Double = DEFAULT_BACKGROUND_MICRO_SV_H,
+    val dayLevelMicroSv: Double = 0.0,
+    val monthLevelMicroSv: Double = 0.0,
+    val yearLevelMicroSv: Double = 0.0,
+) {
+    companion object {
+        /** A round figure inside the 0.05-0.3 µSv/h range the Czech SÚJB gives for outdoor natural gamma background. */
+        const val DEFAULT_BACKGROUND_MICRO_SV_H: Double = 0.10
+    }
+}
+
 data class AppSettings(
     val alarm: AlarmConfig = AlarmConfig(),
     val audio: AudioConfig = AudioConfig(),
@@ -223,4 +247,5 @@ data class AppSettings(
     val watch: WatchConfig = WatchConfig(),
     val map: MapConfig = MapConfig(),
     val sharing: SharingConfig = SharingConfig(),
+    val doseLog: DoseLogConfig = DoseLogConfig(),
 )

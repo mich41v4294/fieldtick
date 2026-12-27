@@ -7,6 +7,11 @@ import app.fieldtick.audio.AlertKind
 import app.fieldtick.audio.media.HeadsetGesture
 import app.fieldtick.data.db.Find
 import app.fieldtick.data.settings.DeviceBackground
+import app.fieldtick.detector.radiacode.RadiacodeDriver
+import app.fieldtick.detector.radiacode.RadiacodeUsbBulkProfile
+import app.fieldtick.detector.testkit.LoopbackStreamTransport
+import app.fieldtick.detector.testkit.SimulatedStreamPeer
+import app.fieldtick.detector.testkit.StreamPeerLink
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.GeoFix
@@ -15,6 +20,7 @@ import app.fieldtick.model.MapConfig
 import app.fieldtick.model.Sample
 import app.fieldtick.protocol.CtrlBits
 import app.fieldtick.protocol.Vsfr
+import app.fieldtick.detector.radiacode.SimulatorDriver
 import app.fieldtick.protocol.sim.SimulatedRadiacode
 import app.fieldtick.session.DeviceSession
 import app.fieldtick.session.DeviceUpdate
@@ -22,8 +28,12 @@ import app.fieldtick.session.Target
 import app.fieldtick.signal.BackgroundSource
 import app.fieldtick.wearbridge.WatchAction
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -54,7 +64,26 @@ class SurveyEngineTest {
         override fun invoke(t: Double) = cps
     }
 
-    private inner class Harness(val ts: TestScope, settings: AppSettings = AppSettings(), texts: EngineTexts = EnglishEngineTexts) {
+    private inner class Harness(
+        val ts: TestScope,
+        settings: AppSettings = AppSettings(),
+        texts: EngineTexts = EnglishEngineTexts,
+        /**
+         * True: every connect gets a fresh simulator over a fresh loopback link — what the app's
+         * [app.fieldtick.detector.radiacode.SimulatorDriver] does for [Target.Simulator] in production
+         * (`newSimulatorTransport`). [freshSims] collects them in connect order; the fixed [sim]/[transport]
+         * above stays untouched.
+         */
+        freshSimulatorPerConnect: Boolean = false,
+        /**
+         * True: every [Target.Usb] connect gets a fresh simulated RC-110 behind a loopback USB bulk
+         * transport — a stand-in for a *real* (non-simulated) detector, so the manual-stop test can
+         * assert the power-off judgment stays off for hardware.
+         */
+        realUsbDetectorStandIn: Boolean = false,
+        /** True: the shared [sim] is registered with the [SimulatorDriver] (as in production), so quiet mode reaches it. */
+        quietCapableSimulator: Boolean = false,
+    ) {
         val clock = object : SurveyClock {
             override fun elapsedMs() = 5_000_000L + ts.testScheduler.currentTime
             override fun wallMs() = 1_766_000_000_000L + ts.testScheduler.currentTime
@@ -62,9 +91,31 @@ class SurveyEngineTest {
         val field = Field()
         val sim = SimulatedRadiacode(field, clockMs = { clock.wallMs() }, random = Random(7))
         val transport = PausableTransport(sim)
+        /** Simulators handed out by the fresh-per-connect factory (empty with the fixed default transport). */
+        val freshSims = mutableListOf<SimulatedRadiacode>()
         val session = DeviceSession(
             ApplicationProvider.getApplicationContext(), ts.backgroundScope, clock,
-            drivers = testDrivers(), simulatorTransport = { transport }, captureDir = { null },
+            drivers = testDrivers(),
+            simulatorTransport = if (freshSimulatorPerConnect) {
+                {
+                    SimulatedRadiacode(field, clockMs = { clock.wallMs() }, random = Random(7))
+                        .also { freshSims += it }
+                        .let { PausableTransport(it) }
+                }
+            } else if (quietCapableSimulator) {
+                { driver -> (driver as SimulatorDriver).newTransport(sim) }
+            } else {
+                { transport }
+            },
+            usbTransportFactory = if (realUsbDetectorStandIn) {
+                { _, _ ->
+                    SimulatedRadiacode(field, clockMs = { clock.wallMs() }, random = Random(7))
+                        .let { LoopbackStreamTransport(RadiacodeUsbBulkProfile, UsbRadiacodePeer(it)) }
+                }
+            } else {
+                null
+            },
+            captureDir = { null },
         )
         val store = FakeStore(settings)
         val audio = FakeAudio()
@@ -78,8 +129,8 @@ class SurveyEngineTest {
         )
         val state get() = engine.state.value
 
-        fun start(userVisible: Boolean = true) {
-            engine.startSurvey(Target.Simulator, userVisible)
+        fun start(target: Target = Target.Simulator, userVisible: Boolean = true) {
+            engine.startSurvey(target, userVisible)
             ts.runCurrent()
         }
 
@@ -96,6 +147,69 @@ class SurveyEngineTest {
             advance(65_000)
             assertThat(state.background.source).isEqualTo(BackgroundSource.CAPTURED)
         }
+    }
+
+    /** [SimulatedRadiacode] adapted to a [LoopbackStreamTransport] mimicking USB vendor bulk (0483:F123). */
+    private class UsbRadiacodePeer(val sim: SimulatedRadiacode) : SimulatedStreamPeer {
+        override fun attach(link: StreamPeerLink) {
+            sim.setNotificationHandler { link.send(it) }
+            sim.onPowerOff = { link.disconnect("detector switched off") }
+        }
+
+        override suspend fun onWrite(data: ByteArray) = sim.write(data)
+    }
+
+    /**
+     * Regression: the engine's pipelines start in its `init` block. With an immediate dispatcher the first settings item
+     * is handled during construction and reads the audio status; it used to be declared after `init` and still null
+     * then ("AudioStatus.getMuted" NullPointerException logged at app start).
+     */
+    @Test
+    fun constructionWithAnImmediateScopeDoesNotFailOnTheAudioStatus() = runTest {
+        val clock = object : SurveyClock {
+            override fun elapsedMs() = 5_000_000L
+            override fun wallMs() = 1_766_000_000_000L
+        }
+        val immediate = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val sim = SimulatedRadiacode(Field(), clockMs = { clock.wallMs() }, random = Random(7))
+            val session = DeviceSession(
+                ApplicationProvider.getApplicationContext(), immediate, clock, drivers = testDrivers(),
+                simulatorTransport = { PausableTransport(sim) }, usbTransportFactory = null, captureDir = { null },
+            )
+            val engine = SurveyEngine(
+                session, FakeStore(AppSettings()), FakeAudio(), FakeWatch(), FakeNotifier(), FakeLocation(), FakeBattery(), clock, immediate,
+                dispatcher = Dispatchers.Unconfined, computeDispatcher = Dispatchers.Unconfined, texts = EnglishEngineTexts,
+            )
+            assertThat(engine.state.value.log.filter { "failed" in it && "NullPointer" in it }).isEmpty()
+        } finally {
+            immediate.cancel()
+        }
+    }
+
+    @Test
+    fun simulatorFieldIsHeldQuietAroundABackgroundCapture() = runTest {
+        val h = Harness(this, quietCapableSimulator = true)
+        h.start()
+        h.advance(5_000)
+        assertThat(h.sim.quiet).isFalse()
+        h.engine.captureBackground()
+        h.advance(1_000)
+        // Settling lead: quiet is on, the wizard already sees the capture as started, the 60 s capture has not begun.
+        assertThat(h.sim.quiet).isTrue()
+        assertThat(h.state.background.captureProgress).isEqualTo(0f)
+        h.advance(70_000)
+        assertThat(h.state.background.source).isEqualTo(BackgroundSource.CAPTURED)
+        assertThat(h.sim.quiet).isFalse()
+
+        // Cancelling during the lead releases the field and never starts the capture.
+        h.engine.captureBackground()
+        h.advance(1_000)
+        assertThat(h.sim.quiet).isTrue()
+        h.engine.cancelBackgroundCapture()
+        h.advance(1_000)
+        assertThat(h.sim.quiet).isFalse()
+        assertThat(h.state.background.captureProgress).isNull()
     }
 
     @Test
@@ -320,6 +434,169 @@ class SurveyEngineTest {
         h.advance(17_000)
         assertThat(h.state.alarms.level).isEqualTo(AlarmLevel.CONNECTION_LOST)
         h.engine.stopSurvey(); runCurrent()
+    }
+
+    /**
+     * The reported sequence on the simulated RC-110: Turn off → Reconnect → Turn off. Every connect gets a
+     * fresh simulator (as the app's [app.fieldtick.detector.radiacode.SimulatorDriver] does), and the
+     * controller's service stop can land before the session's PoweredOff update — the "Detector turned off"
+     * notice ([SurveyState.detectorPoweredOff] with the survey stopped) must survive both power-offs.
+     */
+    @Test
+    fun powerOffAfterReconnectShowsTheNoticeAgain() = runTest {
+        val h = Harness(this, freshSimulatorPerConnect = true)
+        h.start()
+        h.advance(5_000)
+        assertThat(h.state.link.state).isEqualTo(LinkState.CONNECTED)
+        assertThat(h.state.detectorPoweredOff).isFalse()
+        assertThat(h.freshSims).hasSize(1)
+
+        // 1st power-off from the device menu.
+        val off1 = async { h.engine.powerOffDetector() }
+        while (!off1.isCompleted) h.advance(100)
+        assertThat(off1.await().isSuccess).isTrue()
+        // SurveyController stops the service as soon as the command returns, possibly before the session's
+        // PoweredOff update arrives: the notice must still be shown.
+        h.engine.stopSurvey()
+        h.advance(30_000)
+        assertThat(h.state.detectorPoweredOff).isTrue()
+        assertThat(h.state.isRunning).isFalse()
+
+        // Reconnect from the same menu.
+        h.engine.startSurvey(Target.Simulator, userVisible = true)
+        h.advance(5_000)
+        assertThat(h.state.isRunning).isTrue()
+        assertThat(h.state.link.state).isEqualTo(LinkState.CONNECTED)
+        assertThat(h.state.detectorPoweredOff).isFalse()
+        assertThat(h.freshSims).hasSize(2)
+
+        // 2nd power-off: the notice must appear again.
+        val off2 = async { h.engine.powerOffDetector() }
+        while (!off2.isCompleted) h.advance(100)
+        assertThat(off2.await().isSuccess).isTrue()
+        h.engine.stopSurvey()
+        h.advance(30_000)
+        assertThat(h.state.detectorPoweredOff).isTrue()
+        assertThat(h.state.isRunning).isFalse()
+    }
+
+    /** Same sequence, but neither power-off is followed by an explicit stop: the session's own
+     *  [DeviceUpdate.PoweredOff] ends the survey (the ordering the service stop does not always win). */
+    @Test
+    fun powerOffAfterReconnectShowsTheNoticeAgainWithoutExplicitStop() = runTest {
+        val h = Harness(this, freshSimulatorPerConnect = true)
+        h.start()
+        h.advance(5_000)
+        assertThat(h.state.link.state).isEqualTo(LinkState.CONNECTED)
+
+        val off1 = async { h.engine.powerOffDetector() }
+        while (!off1.isCompleted) h.advance(100)
+        assertThat(off1.await().isSuccess).isTrue()
+        h.advance(30_000)
+        assertThat(h.state.detectorPoweredOff).isTrue()
+        assertThat(h.state.isRunning).isFalse()
+
+        h.engine.startSurvey(Target.Simulator, userVisible = true)
+        h.advance(5_000)
+        assertThat(h.state.isRunning).isTrue()
+        assertThat(h.state.link.state).isEqualTo(LinkState.CONNECTED)
+        assertThat(h.state.detectorPoweredOff).isFalse()
+        assertThat(h.freshSims).hasSize(2)
+
+        val off2 = async { h.engine.powerOffDetector() }
+        while (!off2.isCompleted) h.advance(100)
+        assertThat(off2.await().isSuccess).isTrue()
+        h.advance(30_000)
+        assertThat(h.state.detectorPoweredOff).isTrue()
+        assertThat(h.state.isRunning).isFalse()
+    }
+
+    /**
+     * The reconnect can be tapped while the previous power-off's session update is still in flight:
+     * the stale [DeviceUpdate.PoweredOff] must not stop (or mark) the new survey.
+     */
+    @Test
+    fun stalePoweredOffUpdateDoesNotKillAReconnectedSurvey() = runTest {
+        val h = Harness(this, freshSimulatorPerConnect = true)
+        h.start()
+        h.advance(5_000)
+        assertThat(h.state.link.state).isEqualTo(LinkState.CONNECTED)
+
+        val off1 = async { h.engine.powerOffDetector() }
+        while (!off1.isCompleted) h.advance(100)
+        assertThat(off1.await().isSuccess).isTrue()
+        // Reconnect immediately: the session's PoweredOff update may still be queued for the engine.
+        h.engine.startSurvey(Target.Simulator, userVisible = true)
+        h.advance(5_000)
+        assertThat(h.state.isRunning).isTrue()
+        assertThat(h.state.link.state).isEqualTo(LinkState.CONNECTED)
+        assertThat(h.state.detectorPoweredOff).isFalse()
+
+        // Power off the reconnected survey: the notice must appear and stay.
+        val off2 = async { h.engine.powerOffDetector() }
+        while (!off2.isCompleted) h.advance(100)
+        assertThat(off2.await().isSuccess).isTrue()
+        h.engine.stopSurvey()
+        h.advance(30_000)
+        assertThat(h.state.detectorPoweredOff).isTrue()
+        assertThat(h.state.isRunning).isFalse()
+    }
+
+    /**
+     * Manually stopping a simulated session (the Live screen's Stop, a notification action, the service
+     * teardown): the detector must be judged off. The session owns the simulator instance, so stopping
+     * the session drops it — nothing is "still on" to reconnect to — and the "Detector turned off"
+     * notice with its Connect action is the way back in.
+     */
+    @Test
+    fun manualStopOfASimulatorSessionJudgesTheDetectorOff() = runTest {
+        val h = Harness(this, freshSimulatorPerConnect = true)
+        h.start()
+        h.advance(5_000)
+        assertThat(h.state.link.state).isEqualTo(LinkState.CONNECTED)
+        assertThat(h.state.detectorPoweredOff).isFalse()
+
+        // A manual stop: no power-off command, just stopSurvey() — what commands::stop calls.
+        h.engine.stopSurvey()
+        h.advance(30_000)
+        assertThat(h.state.detectorPoweredOff).isTrue()
+        assertThat(h.state.isRunning).isFalse()
+        assertThat(h.state.link.state).isEqualTo(LinkState.DISCONNECTED)
+        assertThat(h.session.isActive).isFalse()
+        // Ended on purpose: no connection alarm, no no-data/connection-lost alert afterwards.
+        assertThat(h.state.alarms.of(AlarmKind.CONNECTION)).isNull()
+
+        // Reconnecting clears the notice; a real power-off still shows the banner afterwards.
+        h.start()
+        h.advance(5_000)
+        assertThat(h.state.isRunning).isTrue()
+        assertThat(h.state.link.state).isEqualTo(LinkState.CONNECTED)
+        assertThat(h.state.detectorPoweredOff).isFalse()
+        val off = async { h.engine.powerOffDetector() }
+        while (!off.isCompleted) h.advance(100)
+        assertThat(off.await().isSuccess).isTrue()
+        h.advance(30_000)
+        assertThat(h.state.detectorPoweredOff).isTrue()
+        assertThat(h.state.isRunning).isFalse()
+    }
+
+    /**
+     * A real detector keeps running after the app stops the survey: only the power-off flow judges it
+     * off. A manual stop of a real (USB) session must not claim it is off — no notice, no "turn it on"
+     * advice for hardware that is still on.
+     */
+    @Test
+    fun manualStopOfARealDetectorKeepsItJudgedOn() = runTest {
+        val h = Harness(this, realUsbDetectorStandIn = true)
+        h.start(Target.Usb("usb-rc110", "RadiaCode", 0x0483, 0xF123, RadiacodeDriver.ID))
+        h.advance(5_000)
+        assertThat(h.state.link.state).isEqualTo(LinkState.CONNECTED)
+        assertThat(h.state.detectorPoweredOff).isFalse()
+
+        h.engine.stopSurvey()
+        h.advance(30_000)
+        assertThat(h.state.detectorPoweredOff).isFalse()
+        assertThat(h.state.isRunning).isFalse()
     }
 
     @Test

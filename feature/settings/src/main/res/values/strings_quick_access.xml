@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_header">Quick access</string>
+    <string name="quick_widget">Home screen widget</string>
+    <string name="quick_widget_summary">Dose rate, level and survey buttons on your home screen</string>
+    <string name="quick_tile_survey">Survey tile</string>
+    <string name="quick_tile_survey_summary">Start and stop a survey from Quick Settings</string>
+    <string name="quick_tile_find">Mark find tile</string>
+    <string name="quick_tile_find_summary">Log a find from Quick Settings</string>
+    <string name="quick_tile_car">Car mode tile</string>
+    <string name="quick_tile_car_summary">Open the driving screen from Quick Settings</string>
+</resources>

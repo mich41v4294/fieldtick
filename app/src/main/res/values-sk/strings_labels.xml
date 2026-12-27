@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- QR sample labels: scanner, deep link, printing -->
+    <string name="lbl_scan_title">Skenovať štítok vzorky</string>
+    <string name="lbl_scan_hint">Zamerajte fotoaparát na QR kód na štítku.</string>
+    <string name="lbl_not_a_label">Toto nie je štítok FieldTick.</string>
+    <string name="lbl_not_here_title">Tento nález v telefóne nie je</string>
+    <string name="lbl_not_here_body">Štítok %1$s vo vašich záznamoch nie je. Môže ísť o vzorku priateľa, alebo bol tu zmazaný. Ak vám priateľ zdieľal výlet, najprv ho importujte a potom štítok naskenujte znova.</string>
+    <string name="lbl_scan_again">Skenovať znova</string>
+    <string name="lbl_close">Zavrieť</string>
+    <string name="lbl_ok">OK</string>
+    <string name="lbl_cancel">Zrušiť</string>
+    <string name="lbl_type_id">Zadať ID</string>
+    <string name="lbl_type_title">Zadajte ID štítka</string>
+    <string name="lbl_type_label">ID štítka</string>
+    <string name="lbl_type_hint">Je vytlačené vedľa QR kódu, napríklad FT-7K3P-Q9XM.</string>
+    <string name="lbl_type_invalid">Toto nie je ID štítka.</string>
+    <string name="lbl_type_open">Otvoriť nález</string>
+    <string name="lbl_ambiguous">Toto ID štítka má viac nálezov. Pozrite si zoznam nálezov.</string>
+    <string name="lbl_print_job">Štítky vzoriek FieldTick</string>
+    <string name="lbl_camera_off_photo">Prístup k fotoaparátu je vypnutý, preto odtiaľto nemožno spustiť aplikáciu Fotoaparát. Povoľte ho v nastaveniach aplikácie, alebo vyberte fotku z galérie.</string>
+    <string name="shortcut_scan_label_short">Sken štítka</string>
+    <string name="shortcut_scan_label_long">Skenovať štítok vzorky</string>
+</resources>

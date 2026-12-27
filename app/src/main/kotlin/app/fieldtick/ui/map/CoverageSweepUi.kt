@@ -1,0 +1,317 @@
+package app.fieldtick.ui.map
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Texture
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.fieldtick.R
+import app.fieldtick.map.GeoMath
+import app.fieldtick.model.coverage.Geo
+import app.fieldtick.model.coverage.GeoPoint
+import app.fieldtick.model.coverage.GeoPolygon
+import java.util.Locale
+import kotlin.math.roundToInt
+
+private const val NBSP = '\u00A0'
+
+/** "123 m²" / "1.2 ha" for an area in square metres. */
+@Composable
+internal fun areaText(m2: Double): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return if (m2 >= 10_000) stringResource(R.string.ft_cov_size_ha, String.format(locale, "%.1f", m2 / 10_000.0))
+    else stringResource(R.string.ft_cov_size_m2, String.format(locale, "%d", m2.roundToInt()))
+}
+
+/**
+ * The layers sheet's entry (the one composable MapLayers.kt calls): the coverage switch and, for the saved areas, a button
+ * that opens the areas list of the sweep flow. Area management lives in [SavedAreasCard], not in the sheet.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CoverageLayerSection(
+    c: CoverageSweepController,
+    onDrawArea: () -> Unit,
+    onPickImported: () -> Unit,
+) {
+    CoverageSection(c)
+    HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+    SweepAreasRows(c, onDrawArea, onPickImported)
+}
+
+/** The areas block of the Prospecting page's "Sweep areas" section: new-area buttons, the saved-areas list entry. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SweepAreasRows(
+    c: CoverageSweepController,
+    onDrawArea: () -> Unit,
+    onPickImported: () -> Unit,
+    /** False under a section header that already says "Sweep areas". */
+    showTitle: Boolean = true,
+) {
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (showTitle) Text(stringResource(R.string.ft_cov_areas_title), style = MaterialTheme.typography.titleMedium)
+        if (c.ui.areas.isEmpty()) {
+            Text(stringResource(R.string.ft_cov_areas_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            NewAreaButtons(c, onDrawArea, onPickImported)
+            if (c.ui.areas.isNotEmpty()) OutlinedButton(onClick = c::openAreas, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_areas_title)) }
+        }
+    }
+}
+
+/** The four ways to make an area. */
+@Composable
+internal fun NewAreaButtons(c: CoverageSweepController, onDrawArea: () -> Unit = c::startDrawing, onPickImported: () -> Unit = { c.startPicking() }) {
+    FilledTonalButton(onClick = onDrawArea, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_draw)) }
+    FilledTonalButton(onClick = c::startWalking, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_walk)) }
+    FilledTonalButton(onClick = c::startCircle, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_circle)) }
+    OutlinedButton(onClick = onPickImported, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_pick)) }
+}
+
+/** The coverage layer's switch and options. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CoverageSection(c: CoverageSweepController) {
+    LayerSwitch(Icons.Rounded.Texture, stringResource(R.string.ft_cov_layer_title), stringResource(R.string.ft_cov_layer_summary), c.ui.enabled) { c.setEnabled(it) }
+    CoverageOptions(c)
+}
+
+/** The coverage layer's options (scope, footprint, status lines); the Prospecting page shows them behind "Adjust". */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CoverageOptions(c: CoverageSweepController) {
+    val ui = c.ui
+    Column(Modifier.padding(start = 74.dp, end = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (ui.enabled) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(ui.allSurveys, { c.setAllSurveys(true) }, { Text(stringResource(R.string.ft_cov_scope_all)) })
+                FilterChip(!ui.allSurveys, { c.setAllSurveys(false) }, { Text(stringResource(R.string.ft_cov_scope_session)) })
+            }
+            Stepper(
+                title = stringResource(R.string.ft_cov_footprint_title),
+                valueText = stringResource(R.string.ft_cov_meters, formatMeters(ui.footprintM.toDouble())),
+                onMinus = { c.setFootprint(ui.footprintM - 0.5f) },
+                onPlus = { c.setFootprint(ui.footprintM + 0.5f) },
+            )
+            Text(stringResource(R.string.ft_cov_footprint_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (ui.zoomIn) StatusLine(stringResource(R.string.ft_cov_zoom_in))
+            if (ui.tooMany) StatusLine(stringResource(R.string.ft_cov_too_many))
+            if (ui.groupMembers > 1) StatusLine(stringResource(R.string.ft_cov_group_legend, ui.groupMembers))
+        }
+    }
+}
+
+@Composable
+internal fun StatusLine(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+}
+
+@Composable
+internal fun Stepper(title: String, valueText: String, onMinus: () -> Unit, onPlus: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        IconButton(onClick = onMinus) { Icon(Icons.Rounded.Remove, stringResource(R.string.ft_cov_decrease, title)) }
+        Text(valueText, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"))
+        IconButton(onClick = onPlus) { Icon(Icons.Rounded.Add, stringResource(R.string.ft_cov_increase, title)) }
+    }
+}
+
+internal fun formatMeters(v: Double): String = String.format(Locale.getDefault(), "%.1f", v).let { if (it.endsWith(".0") || it.endsWith(",0")) it.dropLast(2) else it }
+
+/**
+ * The cards above the bottom edge: the area tool in use, a saved area's panel, the plan preview, the saved-areas list, or (idle)
+ * a proposal, a tapped line and the running sweep.
+ */
+@Composable
+internal fun CoverageBottomCard(c: CoverageSweepController, modifier: Modifier = Modifier) {
+    val ui = c.ui
+    val full = Modifier.fillMaxWidth()
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when (val m = ui.mode) {
+            is CoverageMode.Editing -> EditorCard(c, m, full)
+            is CoverageMode.Walking -> WalkCard(c, m, full)
+            is CoverageMode.CircleTool -> CircleCard(c, m, full)
+            is CoverageMode.Picking -> PickingCard(c, m, full)
+            is CoverageMode.AreaPanel -> {
+                val area = ui.areas.firstOrNull { it.id == m.id }
+                if (area != null) AreaPanelCard(c, area, full) else androidx.compose.runtime.LaunchedEffect(m.id) { c.closeArea() }
+            }
+            is CoverageMode.Planning -> ui.plan?.let { PlanCard(c, it, full) }
+            CoverageMode.Idle -> {
+                if (ui.areasOpen) SavedAreasCard(c, full)
+                ui.proposal?.let { ProposalCard(c, it, full) }
+                ui.undoPlanId?.let { UndoDeclineBar(c, it, full) }
+                // The way back from a mistaken "Not now", during an outing (also reached from the Group screen).
+                if (DeclinedProposalsEntry.showOnMap(ui)) DeclinedProposalsCard(c, ui, full)
+                ui.line?.let { if (ui.sweep != null) LineCard(c, it, full) }
+                ui.sweep?.let { SweepCard(c, it, full) }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ToolCard(modifier: Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Card(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    }
+}
+
+@Composable
+internal fun NameDialog(defaultName: String, onDismiss: () -> Unit, title: String = stringResource(R.string.ft_cov_name_title), onConfirm: (String) -> Unit) {
+    var name by remember { mutableStateOf(defaultName) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { OutlinedTextField(value = name, onValueChange = { name = it.take(60) }, label = { Text(stringResource(R.string.ft_cov_name_label)) }, singleLine = true) },
+        confirmButton = { TextButton(onClick = { onConfirm(name.trim().ifEmpty { defaultName }) }) { Text(stringResource(R.string.ft_cov_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+    )
+}
+
+/** A saved area's panel: how much is covered, when it was last swept, and what can be done with it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AreaPanelCard(c: CoverageSweepController, area: AreaRow, modifier: Modifier) {
+    val ui = c.ui
+    var confirmDelete by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    val copyName = stringResource(R.string.ft_cov_copy_name, area.name)
+    ToolCard(modifier.heightIn(max = 520.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(area.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val cov = ui.panelCoverage
+            Text(areaSubtitle(area), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (cov == null) {
+                Text(stringResource(R.string.ft_cov_panel_measuring), style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Text(
+                    stringResource(R.string.ft_cov_percent_covered, cov.percent.roundToInt()) + if (cov.sampled) " · " + stringResource(R.string.ft_cov_estimate) else "",
+                    style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                )
+                LinearProgressIndicator(progress = { (cov.percent / 100.0).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+            }
+            if (ui.sweepFailed) Warning(stringResource(R.string.ft_cov_failed))
+            Button(onClick = { c.openPlan(area.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.ft_cov_plan_sweep)) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                OutlinedButton(onClick = { c.startEditing(area.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_act_edit)) }
+                OutlinedButton(onClick = { renaming = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_act_rename)) }
+                OutlinedButton(onClick = { c.duplicateArea(area.id, copyName) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_act_duplicate)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = { confirmDelete = true }, modifier = Modifier.heightIn(min = 48.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text(stringResource(R.string.ft_cov_delete)) }
+                Spacer(Modifier.weight(1f))
+                OutlinedButton(onClick = c::closeArea, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_close)) }
+            }
+        }
+    }
+    if (renaming) NameDialog(defaultName = area.name, title = stringResource(R.string.ft_cov_rename_title), onDismiss = { renaming = false }) { c.renameArea(area.id, it); renaming = false }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.ft_cov_delete_title)) },
+            text = { Text(stringResource(R.string.ft_cov_delete_body, area.name)) },
+            confirmButton = { TextButton(onClick = { c.deleteArea(area.id); confirmDelete = false }) { Text(stringResource(R.string.ft_cov_delete)) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(android.R.string.cancel)) } },
+        )
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun SweepCard(c: CoverageSweepController, s: SweepStatus, modifier: Modifier) {
+    val locale = LocalConfiguration.current.locales[0]
+    ToolCard(modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        Text(stringResource(R.string.ft_cov_sweep_title, s.areaName), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (s.finished) {
+            Text(stringResource(R.string.ft_cov_sweep_done_all), style = MaterialTheme.typography.headlineSmall)
+        } else {
+            Text(
+                stringResource(R.string.ft_cov_sweep_next, s.nextOrdinal ?: s.doneMine + 1, s.myLines),
+                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+            )
+            val sub = buildList {
+                s.toNextM?.let { add(stringResource(R.string.ft_cov_sweep_to_start, GeoMath.formatDistance(it, locale))) }
+                add(stringResource(R.string.ft_cov_sweep_left, GeoMath.formatDistance(s.lengthLeftM, locale)))
+            }
+            Text(sub.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (s.proposerName != null) {
+            Text(
+                if (s.proposedByMe) stringResource(R.string.ft_cov_sweep_proposed_by_me) else stringResource(R.string.ft_cov_sweep_proposed_by, s.proposerName.ifBlank { stringResource(R.string.ft_cov_prop_someone) }),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        LinearProgressIndicator(progress = { s.overallPercent / 100f }, modifier = Modifier.fillMaxWidth())
+        Text(
+            stringResource(R.string.ft_cov_sweep_progress, s.overallPercent) + if (s.members > 1) " · " + stringResource(R.string.ft_cov_sweep_group, s.members) else "",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.ft_cov_audio), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Switch(checked = c.ui.audioCues, onCheckedChange = { c.setAudioCues(it) })
+        }
+        // Actions wrap under each other at large font sizes instead of squeezing the labels onto two lines.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = c::openAreas, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_areas_title)) }
+            OutlinedButton(onClick = c::stopSweep, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_sweep_stop)) }
+        }
+    }
+}
+
+/** A polygon's centroid-free anchor for "fly to": the first vertex (areas are small). */
+internal fun GeoPolygon.anchor(): GeoPoint = outer.first()

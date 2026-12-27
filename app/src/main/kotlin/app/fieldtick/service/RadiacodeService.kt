@@ -17,6 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import app.fieldtick.FieldTickApp
 import app.fieldtick.MainActivity
 import app.fieldtick.R
+import app.fieldtick.notify.NotificationChannels
 import app.fieldtick.app
 import app.fieldtick.engine.AudioProblem
 import app.fieldtick.engine.SurveyState
@@ -27,6 +28,8 @@ import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DisplayConfig
 import app.fieldtick.model.HeroValue
 import app.fieldtick.model.LinkState
+import app.fieldtick.session.autoResumeAllowed
+import app.fieldtick.widget.WidgetUpdater
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -50,6 +53,8 @@ class RadiacodeService : LifecycleService() {
     private var inForeground = false
     private var locationTypeHeld = false
     private val stopGate = StopGate()
+    /** Publishes the survey picture for the home-screen widget and Quick Settings tiles (throttled; see WidgetPushPolicy). */
+    private val widgetUpdater by lazy { WidgetUpdater(this) }
     /** The newest start id delivered (every command, whatever its action). */
     private var latestStartId = 0
 
@@ -73,15 +78,18 @@ class RadiacodeService : LifecycleService() {
                 stopGate.onStartRequested()
                 val userVisible = intent?.getBooleanExtra(EXTRA_USER_VISIBLE, false) == true
                 val target = app.savedTarget()
-                if (target == null) {
+                // A remembered driver simulator must not resurrect after developer mode was turned
+                // off (developer mode is the only UI that exposes simulator drivers). On a sticky
+                // restart the synced flag can briefly lag the pref; the safe failure is to skip.
+                if (target == null || !target.autoResumeAllowed(app.graph.developerMode)) {
                     engine.stopSurvey()
-                    stopSelf()
+                    abortStart()
                     return START_NOT_STICKY
                 }
                 app.graph.integrations.start()
                 val isAudio = target is app.fieldtick.session.Target.Audio
                 if (!goForeground(userVisible, isAudio)) {
-                    stopSelf()
+                    abortStart()
                     return START_NOT_STICKY
                 }
                 engine.startSurvey(target, userVisible)
@@ -93,6 +101,24 @@ class RadiacodeService : LifecycleService() {
         maybeFinishStop()
         if (!inForeground) stopSelf()
         return if (inForeground) START_STICKY else START_NOT_STICKY
+    }
+
+    /**
+     * A start that was issued with startForegroundService() must call startForeground() within seconds even when the
+     * service then decides not to run, or the system kills the app (ForegroundServiceDidNotStartInTimeException).
+     * Enters a brief foreground state with the plain notification, then stops.
+     */
+    private fun abortStart() {
+        if (!inForeground) {
+            runCatching {
+                ServiceCompat.startForeground(
+                    this, NOTIF_ID, buildNotification(app.graph.state.value),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
+                )
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            }
+        }
+        stopSelf()
     }
 
     /** Enters (or updates) the foreground state with the types this start is allowed to use. */
@@ -130,7 +156,7 @@ class RadiacodeService : LifecycleService() {
                 val tap = AndroidAlarmNotifier.openApp(this)
                 AndroidAlarmNotifier.notifySafely(
                     this, AndroidAlarmNotifier.ALARM_NOTIF_ID,
-                    NotificationCompat.Builder(this, FieldTickApp.CHANNEL_ALARM)
+                    NotificationCompat.Builder(this, NotificationChannels.CONNECTION)
                         .setSmallIcon(R.drawable.ic_stat_radiation)
                         .setContentTitle(getString(R.string.ft_notif_stopped))
                         .setCategory(NotificationCompat.CATEGORY_ERROR)
@@ -159,6 +185,7 @@ class RadiacodeService : LifecycleService() {
             while (isActive) {
                 val s = app.graph.state.value
                 AndroidAlarmNotifier.notifySafely(this@RadiacodeService, NOTIF_ID, buildNotification(s))
+                runCatching { widgetUpdater.onState(s, display, resources.configuration.locales[0] ?: Locale.getDefault()) }
                 // The wake lock's timeout is only a leak cap: renew it while a survey runs.
                 if (renewal.due(android.os.SystemClock.elapsedRealtime(), s.isRunning)) {
                     runCatching { wakeLock?.acquire(MAX_SESSION_MS) }
@@ -200,6 +227,7 @@ class RadiacodeService : LifecycleService() {
         if (stopSelfResult(latestStartId)) {
             stopGate.onFinished()
             notifJob?.cancel()
+            app.graph.appScope.launch { runCatching { widgetUpdater.onStopped() } }
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             inForeground = false
         }
@@ -213,6 +241,8 @@ class RadiacodeService : LifecycleService() {
         // start a fresh service when auto-resume is still enabled.
         if (app.graph.engine.isRunning) app.graph.engine.stopSurvey()
         notifJob?.cancel()
+        // The service is going away: the widget and tiles must not keep showing a running survey.
+        app.graph.appScope.launch { runCatching { widgetUpdater.onStopped() } }
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
         NotificationManagerCompat.from(this).cancel(NOTIF_ID)
@@ -255,6 +285,8 @@ class RadiacodeService : LifecycleService() {
             .setSmallIcon(R.drawable.ic_stat_radiation)
             .setContentTitle(title)
             .setContentText(sub.ifBlank { getString(R.string.app_name) })
+            // Group mode: calm sync line under the reading while an outing runs ("Group X: 3 of 4 nearby").
+            .apply { app.graph.groupNotificationLine.value?.let { setSubText(it) } }
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -345,7 +377,7 @@ internal fun notificationReading(
     display: DisplayConfig,
     locale: Locale,
 ): Pair<String, String> {
-    val dose = LiveFormat.doseRate(doseRateMicroSvH, display.doseRateUnit, locale) + " " + display.doseRateUnit.label
+    val dose = LiveFormat.doseRateText(doseRateMicroSvH, display.doseRateUnit, locale)
     val rate = LiveFormat.cps(cps, locale) + " cps"
     val ratioText = ratio?.let { " · " + LiveFormat.ratio(it, locale) } ?: ""
     return if (display.hero == HeroValue.CPS) {
@@ -355,13 +387,8 @@ internal fun notificationReading(
     }
 }
 
-fun formatDose(uSvH: Double): String = when {
-    uSvH.isNaN() -> "–"
-    uSvH < 1 -> String.format(Locale.ROOT, "%.3f", uSvH)
-    uSvH < 10 -> String.format(Locale.ROOT, "%.2f", uSvH)
-    uSvH < 100 -> String.format(Locale.ROOT, "%.1f", uSvH)
-    else -> String.format(Locale.ROOT, "%.0f", uSvH)
-}
+/** A dose-rate number (µSv/h, no unit) for the developer screens: the shared three-significant-digit rule. */
+fun formatDose(uSvH: Double): String = app.fieldtick.model.DoseFormat.significant(uSvH, Locale.ROOT)
 
 fun formatRatio(r: Double): String = when {
     !r.isFinite() -> "–"

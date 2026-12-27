@@ -31,12 +31,12 @@ object FakeData {
     val sessions: List<SessionListItem> = listOf(
         SessionListItem(
             id = 3, name = "", startWallMs = at(2026, 12, 23, 8, 30), endWallMs = null,
-            deviceModel = "RC-110", deviceSerial = "RC-110-000001", maxDoseRate = 0.19, backgroundMicroSvH = 0.12,
+            deviceModel = "RC-110", deviceSerial = "RC-110-000042", maxDoseRate = 0.19, backgroundMicroSvH = 0.12,
             sessionDoseMicroSv = 0.21, distanceM = 640.0, findCount = 0, isPrivate = true, level = AlarmLevel.NONE,
         ),
         SessionListItem(
             id = 1, name = "Halda Jáchymov – šachta Svornost", note = "S Petrem a Janou, odval pod šachtou",
-            startWallMs = jachymovStart, endWallMs = jachymovEnd, deviceModel = "RC-110", deviceSerial = "RC-110-000001",
+            startWallMs = jachymovStart, endWallMs = jachymovEnd, deviceModel = "RC-110", deviceSerial = "RC-110-000042",
             maxDoseRate = 2.35, maxCps = 182.0, backgroundMicroSvH = 0.14, sessionDoseMicroSv = 3.24, distanceM = 4230.0,
             findCount = 5, eventCount = 11, isPrivate = true, level = AlarmLevel.WARNING,
         ),
@@ -64,7 +64,7 @@ object FakeData {
 
     val jachymovHeader = SessionHeader(
         id = 1, name = "Halda Jáchymov – šachta Svornost", note = "S Petrem a Janou, odval pod šachtou",
-        startWallMs = jachymovStart, endWallMs = jachymovEnd, deviceModel = "RC-110", deviceSerial = "RC-110-000001",
+        startWallMs = jachymovStart, endWallMs = jachymovEnd, deviceModel = "RC-110", deviceSerial = "RC-110-000042",
         firmware = "4.15", backgroundMicroSvH = 0.14, backgroundCps = 11.2, maxDoseRate = 2.35, maxCps = 182.0,
         sessionDoseMicroSv = 3.24, distanceM = 4230.0, sampleCount = 16_080, isPrivate = true, level = AlarmLevel.WARNING,
     )
@@ -133,17 +133,17 @@ object FakeData {
         protocolVersion = if (standard) 1 else null, compliant = standard, geometry = if (standard) "SPECIMEN" else null,
     )
 
-    val rockJachymov = rock(11, 101, at(2026, 12, 19, 11, 59), 1.84, 0.06, 14.1, 77.0, "RC-110", "RC-110-000001", findName = "Smolinec s autunitem", photo = photoJachymov, standard = true)
-    val rockVojna = rock(12, 102, at(2026, 12, 13, 11, 2), 0.62, 0.04, 6.6, 77.0, "RC-110", "RC-110-000001", findName = "Uranová ruda – Vojna", photo = photoVojna)
+    val rockJachymov = rock(11, 101, at(2026, 12, 19, 11, 59), 1.84, 0.06, 14.1, 77.0, "RC-110", "RC-110-000042", findName = "Smolinec s autunitem", photo = photoJachymov, standard = true)
+    val rockVojna = rock(12, 102, at(2026, 12, 13, 11, 2), 0.62, 0.04, 6.6, 77.0, "RC-110", "RC-110-000042", findName = "Uranová ruda – Vojna", photo = photoVojna)
     val rockPetr = rock(13, 103, at(2026, 12, 19, 12, 40), 1.79, 0.09, 13.8, 30.0, "RC-103", "RC-103-011208", durationS = 180.0, findName = "Petrův vzorek – Krásno", photo = photoPetr, standard = true)
-    val rockShort = rock(14, null, at(2026, 11, 7, 14, 30), 0.95, 0.21, 7.1, 77.0, "RC-110", "RC-110-000001", settled = false, durationS = 22.0)
-    val rockNoBg = rock(15, null, at(2026, 11, 7, 15, 10), 0.40, 0.05, null, 77.0, "RC-110", "RC-110-000001", bgCps = 0.0)
+    val rockShort = rock(14, null, at(2026, 11, 7, 14, 30), 0.95, 0.21, 7.1, 77.0, "RC-110", "RC-110-000042", settled = false, durationS = 22.0)
+    val rockNoBg = rock(15, null, at(2026, 11, 7, 15, 10), 0.40, 0.05, null, 77.0, "RC-110", "RC-110-000042", bgCps = 0.0)
 
     val findJachymov = FindItem(
         id = 101, name = "Smolinec s autunitem", note = "Kus z odvalu pod šachtou Svornost, žlutozelené povlaky, černá žilka.",
         wallMs = at(2026, 12, 19, 11, 57), lat = 50.372912, lon = 12.918640, accuracyM = 4f, altitudeM = 712.0,
         peakDoseRate = 2.35, peakCps = 182.0, ratio = 16.8, photos = listOf(photoJachymov, photoJachymov2), rock = rockJachymov,
-        isPrivate = true, deviceModel = "RC-110", deviceSerial = "RC-110-000001", deviceFirmware = "4.15", sessionId = 1,
+        isPrivate = true, deviceModel = "RC-110", deviceSerial = "RC-110-000042", deviceFirmware = "4.15", sessionId = 1,
         sessionName = "Halda Jáchymov – šachta Svornost", spectrumId = 7, level = AlarmLevel.WARNING,
     )
     val findVojna = FindItem(
@@ -169,7 +169,7 @@ object FakeData {
     val rocks = listOf(rockJachymov, rockVojna, rockPetr, rockShort, rockNoBg)
 
     val events: List<TimelineEvent> = listOf(
-        TimelineEvent(1, at(2026, 12, 19, 9, 12), TimelineKind.CONNECTED, AlarmLevel.NONE, "RC-110-000001"),
+        TimelineEvent(1, at(2026, 12, 19, 9, 12), TimelineKind.CONNECTED, AlarmLevel.NONE, "RC-110-000042"),
         TimelineEvent(2, at(2026, 12, 19, 9, 15), TimelineKind.BACKGROUND, AlarmLevel.NONE, doseRate = 0.14),
         TimelineEvent(3, at(2026, 12, 19, 10, 40), TimelineKind.ALARM, AlarmLevel.NOTICE, "×8 background", doseRate = 1.1),
         TimelineEvent(4, at(2026, 12, 19, 10, 42), TimelineKind.FIND, AlarmLevel.NONE, "Žíla v lomu", doseRate = 0.42, findId = 104),

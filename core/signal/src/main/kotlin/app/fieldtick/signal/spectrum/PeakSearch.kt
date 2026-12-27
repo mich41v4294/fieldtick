@@ -41,6 +41,7 @@ object PeakSearch {
         minPeakToContinuum: Double = 0.05,
         maxPeaks: Int = 25,
     ): List<Peak> {
+        if (spectrum.isUncalibrated) return emptyList() // channel numbers, not energies
         val n = spectrum.channels
         val cal = spectrum.calibration
         val startCh = max(0, (cal.channel(minEnergyKeV) ?: 0.0).toInt())

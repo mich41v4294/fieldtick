@@ -26,7 +26,7 @@
     <string name="integrations_state_backoff">Reconnecting (retry %1$d)</string>
     <string name="integrations_state_error">Error</string>
 
-    <string name="integrations_bc_header">Local Broadcast API</string>
+    <string name="integrations_bc_header">Local broadcast API</string>
     <string name="integrations_bc_footer">Broadcasts carry versioned v1 JSON plus typed extras. Alarms are always delivered immediately without rate limiting.</string>
     <string name="integrations_bc_enable">Enable local broadcasts</string>
     <string name="integrations_bc_enable_summary">Send reading, alarm and session intents to automation apps</string>
@@ -55,6 +55,8 @@
     <string name="integrations_mqtt_host">Broker host</string>
     <string name="integrations_mqtt_host_none">Not configured</string>
     <string name="integrations_mqtt_port">Port</string>
+    <string name="integrations_mqtt_host_invalid">Enter only a host name or IP address, without mqtt://, a port or spaces.</string>
+    <string name="integrations_mqtt_port_range">Enter a port from 1 to 65535</string>
     <string name="integrations_mqtt_protocol">Protocol version</string>
     <string name="integrations_mqtt_tls">TLS security</string>
     <string name="integrations_mqtt_tls_system">System CA (TLS)</string>
@@ -97,7 +99,7 @@
     <string name="integrations_priv_exact">Exact coordinates</string>
     <string name="integrations_priv_grid">%1$d\u00A0m grid</string>
 
-    <string name="integrations_ha_header">Home Assistant Auto-Discovery</string>
+    <string name="integrations_ha_header">Home Assistant auto-discovery</string>
     <string name="integrations_ha_enable">Enable auto-discovery</string>
     <string name="integrations_ha_enable_summary">Creates one device per detector under the phone bridge</string>
     <string name="integrations_ha_prefix">Discovery prefix</string>

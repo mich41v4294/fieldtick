@@ -1,6 +1,8 @@
 package app.fieldtick.live
 
+import app.fieldtick.model.DoseFormat
 import app.fieldtick.model.DoseRateUnit
+import app.fieldtick.model.Measure
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.floor
@@ -16,16 +18,30 @@ import kotlin.math.roundToLong
 object LiveFormat {
     const val DASH = "–"
 
-    /** Dose rate in [unit], given µSv/h. 0.085 · 0.12 · 1.23 · 12.3 · 123 · 1 234. */
+    /**
+     * Dose rate number for [unit], given µSv/h, scaled up while it would need four digits (the matching unit is
+     * [doseRateUnit]; use [doseRateText] when both go into one string): 0.085 · 0.12 · 1.23 · 12.3 · 123 · 1.00 (mSv/h).
+     */
     fun doseRate(microSvH: Double, unit: DoseRateUnit = DoseRateUnit.MICRO_SV_H, locale: Locale = Locale.getDefault()): String =
-        significant(unit.fromMicroSvH(microSvH), locale)
+        DoseFormat.doseRate(microSvH, unit, locale).value
 
-    /** Count rate: 8.4 · 23.6 · 412 · 12 345. */
-    fun cps(cps: Double, locale: Locale = Locale.getDefault()): String = when {
-        !cps.isFinite() -> DASH
-        abs(cps) < 99.95 -> fixed(cps, 1, locale) // 99.96 must not print as "100.0"
-        else -> grouped(cps)
-    }
+    /** The unit that goes with [doseRate] for the same reading: µSv/h, mSv/h or Sv/h (upright mu). */
+    fun doseRateUnit(microSvH: Double, unit: DoseRateUnit = DoseRateUnit.MICRO_SV_H): String =
+        DoseFormat.doseRate(microSvH, unit, Locale.ROOT).unit
+
+    /** Number and unit together, "1.00 mSv/h" with a no-break space. */
+    fun doseRateText(microSvH: Double, unit: DoseRateUnit = DoseRateUnit.MICRO_SV_H, locale: Locale = Locale.getDefault()): String =
+        DoseFormat.doseRate(microSvH, unit, locale).toString()
+
+    fun doseRateMeasure(microSvH: Double, unit: DoseRateUnit = DoseRateUnit.MICRO_SV_H, locale: Locale = Locale.getDefault()): Measure =
+        DoseFormat.doseRate(microSvH, unit, locale)
+
+    /** [microSvH] as a number scaled like [scaleLike] (the unit is [doseRateUnit] of [scaleLike]): a value and its "±" share one unit. */
+    fun doseRateLike(microSvH: Double, scaleLike: Double, unit: DoseRateUnit = DoseRateUnit.MICRO_SV_H, locale: Locale = Locale.getDefault()): String =
+        DoseFormat.doseRate(microSvH, unit, locale, scaleLike).value
+
+    /** Count rate: 8.4 · 23.6 · 412 · 1.23k · 12.3k (only counts per second use "k"). */
+    fun cps(cps: Double, locale: Locale = Locale.getDefault()): String = DoseFormat.cps(cps, locale).value
 
     /** "×1.4", "×12", "×240". */
     fun ratio(ratio: Double, locale: Locale = Locale.getDefault()): String = when {
@@ -59,8 +75,14 @@ object LiveFormat {
     fun relErr(pct: Double): String =
         if (!pct.isFinite()) "±?" else "±" + pct.coerceIn(1.0, 999.0).roundToLong() + "%"
 
-    /** Session dose in µSv: 0.42 · 3.18 · 12.4. */
-    fun dose(microSv: Double, locale: Locale = Locale.getDefault()): String = significant(microSv, locale)
+    /** Session dose number: 0.42 · 3.18 · 12.4 · 123 · 1.23 (mSv); the unit is [doseUnit]. */
+    fun dose(microSv: Double, locale: Locale = Locale.getDefault()): String = DoseFormat.dose(microSv, locale).value
+
+    /** The unit that goes with [dose]: µSv, mSv or Sv. */
+    fun doseUnit(microSv: Double): String = DoseFormat.dose(microSv, Locale.ROOT).unit
+
+    /** Number and unit together, "1.23 mSv". */
+    fun doseText(microSv: Double, locale: Locale = Locale.getDefault()): String = DoseFormat.dose(microSv, locale).toString()
 
     /** Elapsed or remaining time as m:ss or h:mm:ss. */
     fun duration(ms: Long): String {
@@ -97,21 +119,8 @@ object LiveFormat {
         return String.format(Locale.ROOT, "%.4f° %s, %.4f° %s", abs(lat), ns, abs(lon), ew)
     }
 
-    /**
-     * ~3 significant digits with sensible bounds: < 0.1 → 3 decimals, < 10 → 2, < 100 → 1,
-     * else integer with grouping.
-     */
-    fun significant(v: Double, locale: Locale = Locale.getDefault()): String {
-        if (!v.isFinite()) return DASH
-        val a = abs(v)
-        // Pick the bracket on the value as it will be rounded, so 9.996 prints "10.0", not "10.00".
-        return when {
-            a < 0.0995 -> fixed(v, 3, locale)
-            a < 9.995 -> fixed(v, 2, locale)
-            a < 99.95 -> fixed(v, 1, locale)
-            else -> grouped(v)
-        }
-    }
+    /** ~3 significant digits, see [DoseFormat.significant]. */
+    fun significant(v: Double, locale: Locale = Locale.getDefault()): String = DoseFormat.significant(v, locale)
 
     /**
      * Coarse value for screen-reader announcements: 2 significant digits, so a polite live
@@ -136,19 +145,7 @@ object LiveFormat {
         return if (decimals == 0) grouped(rounded) else fixed(rounded, decimals, locale)
     }
 
-    private fun fixed(v: Double, decimals: Int, locale: Locale) = String.format(locale, "%.${decimals}f", v)
+    private fun fixed(v: Double, decimals: Int, locale: Locale) = DoseFormat.fixed(v, decimals, locale)
 
-    /** Integer with a thin no-break space as the thousands separator (locale independent). */
-    private fun grouped(v: Double): String {
-        if (!v.isFinite() || abs(v) >= 1e15) return DASH
-        val n = v.roundToLong()
-        val digits = abs(n).toString()
-        if (digits.length <= 4) return (if (n < 0) "-" else "") + digits
-        val sb = StringBuilder()
-        digits.forEachIndexed { i, c ->
-            if (i > 0 && (digits.length - i) % 3 == 0) sb.append('\u202F')
-            sb.append(c)
-        }
-        return (if (n < 0) "-" else "") + sb
-    }
+    private fun grouped(v: Double): String = DoseFormat.grouped(v)
 }

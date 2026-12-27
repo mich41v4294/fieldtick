@@ -82,7 +82,9 @@ class MapZhavaScreenshotTest {
         display: DisplayConfig = DisplayConfig(dynamicColor = false),
         layersOpen: Boolean = false,
         state: MapUiState = mapState(),
+        fontScale: Float = 1f,
     ) {
+        RuntimeEnvironment.setFontScale(fontScale)
         qualifiers?.let { RuntimeEnvironment.setQualifiers(it) }
         if (dark) RuntimeEnvironment.setQualifiers("+night")
         compose.mainClock.autoAdvance = false
@@ -189,4 +191,27 @@ class MapZhavaScreenshotTest {
     /** A landscape phone minus its navigation rail: narrower than the wide layout's 700 dp. */
     @Test fun shortLandscape() = shoot("short_landscape", ZhavaSamples.overview(), state = live(), qualifiers = "w680dp-h360dp-land-xxhdpi")
     @Test fun landscape() = shoot("landscape", ZhavaSamples.pointSelected(), qualifiers = "w891dp-h411dp-land-xxhdpi")
+
+    // --- Polish matrix: the Zhava zones, info sheets and states at font 1.5 (cs / sk) and on a tablet, plus dark -------------------------
+    private val tablet = "w1000dp-h700dp-xhdpi"
+    @Test fun polishOverviewCsFont() = shoot("p_overview_cs_font15", ZhavaSamples.overview(), qualifiers = "+cs", fontScale = 1.5f)
+    @Test fun polishOverviewTablet() = shoot("p_overview_tablet", ZhavaSamples.overview(), qualifiers = tablet)
+    @Test fun polishPointCsFont() = shoot("p_point_cs_font15", ZhavaSamples.pointSelected(), qualifiers = "+cs", fontScale = 1.5f)
+    @Test fun polishPointTablet() = shoot("p_point_tablet", ZhavaSamples.pointSelected(), qualifiers = tablet)
+    @Test fun polishNearMeCsFont() = shoot("p_nearme_cs_font15", ZhavaSamples.nearMe(), qualifiers = "+cs", fontScale = 1.5f)
+    @Test fun polishNearMeDark() = shoot("p_nearme_dark", ZhavaSamples.nearMe(), dark = true)
+    @Test fun polishSearchCsFont() = shoot("p_search_cs_font15", ZhavaSamples.search(), qualifiers = "+cs", fontScale = 1.5f)
+    @Test fun polishSearchDark() = shoot("p_search_dark", ZhavaSamples.search(), dark = true)
+    @Test fun polishSearchTablet() = shoot("p_search_tablet", ZhavaSamples.search(), qualifiers = tablet)
+    @Test fun polishEmptyCsFont() = shoot("p_empty_cs_font15", ZhavaSamples.empty(), qualifiers = "+cs", fontScale = 1.5f)
+    @Test fun polishEmptyDark() = shoot("p_empty_dark", ZhavaSamples.empty(), dark = true)
+    @Test fun polishOfflineCachedDark() = shoot("p_offline_cached_dark", ZhavaSamples.offlineCached(), dark = true)
+    @Test fun polishOfflineCachedCsFont() = shoot("p_offline_cached_cs_font15", ZhavaSamples.offlineCached(), qualifiers = "+cs", fontScale = 1.5f)
+    @Test fun polishIntroCsFont() = shoot("p_intro_cs_font15", ZhavaSamples.intro(), qualifiers = "+cs", fontScale = 1.5f)
+    @Test fun polishIntroDark() = shoot("p_intro_dark", ZhavaSamples.intro(), dark = true)
+    @Test fun polishNavigateCsFont() = shoot("p_navigate_cs_font15", ZhavaSamples.overview(), state = navigating(), qualifiers = "+cs", fontScale = 1.5f)
+    @Test fun polishNavigateDark() = shoot("p_navigate_dark", ZhavaSamples.overview(), state = navigating(), dark = true)
+    @Test fun polishNavigateTablet() = shoot("p_navigate_tablet", ZhavaSamples.overview(), state = navigating(), qualifiers = tablet)
+    @Test fun polishLegendCsFont() = shoot("p_legend_cs_font15", ZhavaSamples.legend(), qualifiers = "+cs", fontScale = 1.5f)
+    @Test fun polishLegendDark() = shoot("p_legend_dark", ZhavaSamples.legend(), dark = true)
 }

@@ -17,7 +17,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +24,7 @@ import androidx.compose.material3.OutlinedToggleButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -61,10 +61,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.fieldtick.designsystem.LevelColors
-import app.fieldtick.designsystem.connectedToggleButtonShapes
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.HeroValue
@@ -140,16 +141,15 @@ private fun RangeRow(chart: ChartUiState, onRange: (ChartRange) -> Unit) {
         ChartRange.SESSION to R.string.live_range_session,
     )
     val minHeight = if (tokens.glove) tokens.touch else 40.dp
-    val selectedIndex = labels.indexOfFirst { it.first == chart.range }
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Expressive connected button group: single-select time range.
+        // Single-select time range: equal pills with equal gaps (a connected group made the seams uneven around the selection).
         Row(
             Modifier.weight(1f).selectableGroup().semantics { testTag = "live_chart_ranges" },
-            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             labels.forEachIndexed { i, (range, label) ->
                 val checked = chart.range == range
@@ -160,10 +160,15 @@ private fun RangeRow(chart: ChartUiState, onRange: (ChartRange) -> Unit) {
                         role = Role.RadioButton
                         selected = checked
                     },
-                    shapes = connectedToggleButtonShapes(index = i, count = labels.size, selectedIndex = selectedIndex),
+                    shapes = ToggleButtonDefaults.shapesFor(minHeight),
                     contentPadding = PaddingValues(horizontal = 4.dp),
                 ) {
-                    Text(stringResource(label), maxLines = 1, style = MaterialTheme.typography.labelLarge)
+                    // Shrinks instead of clipping ("30 mi") at large font scales on a 360 dp screen.
+                    val rangeStyle = MaterialTheme.typography.labelLarge
+                    Text(
+                        stringResource(label), maxLines = 1, softWrap = false, style = rangeStyle,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = rangeStyle.fontSize, stepSize = 0.5.sp),
+                    )
                 }
             }
         }

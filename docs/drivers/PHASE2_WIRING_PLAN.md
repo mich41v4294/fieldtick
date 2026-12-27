@@ -12,7 +12,7 @@ The first driver-layer wiring was completed on branch `worktree-agent-acef8ed3b0
 
 - **Transport:** `GattTransport(context, device, profile, log)` implements `DetectorTransport`; the connection is created *before* `open()` so push devices' first notifications and early drops reach it. `GattException` is a `DetectorException`; the RadiaCode poll loop tolerates transport write failures like protocol failures (3 in a row).
 - **Targets:** `Target.Ble(address, name, driverId = "radiacode")`, `Target.Simulator` (the RadiaCode simulator, kept as an object) and `Target.DriverSimulator(driverId)` for other drivers' simulators (developer mode). Prefs keys `driver` / `simDriver`; missing = RadiaCode.
-- **Simulators:** `SimulatedDetectorDriver.newSimulatorTransport(scope)`; `ScintiCoreSimulatorDriver` (`scinticore-sim`) exercises the count-only paths. `DetectorDriver.experimental` hides drivers marked experimental outside developer mode (`DriverRegistry.withoutExperimental()`).
+- **Simulators:** `SimulatedDetectorDriver.newSimulatorTransport(scope)`; `ScintiCoreSimulatorDriver` (`scinticore-sim`) exercises the count-only paths. `DetectorDriver.experimental` drivers are badged and hidden only when the user switches off *Experimental detectors* (`DriverRegistry.visibleTo`); experimental simulators need developer mode.
 - **Raw capture:** `DriverEnvironment.rawFrames` (`RawFrame(stream, bytes, note, whole)`) instead of a RadiaCode-specific callback; the configuration text the client already read is emitted once per handshake (no extra `ReadConfigurationText`). `identity.extra["layouts"]` carries the record-layout source.
 - **Session events:** one `DeviceUpdate.Samples` per reading; `DeviceUpdate.DeviceEvents` carries `DetectorEvent.DeviceAlarm`/`DeviceNotice`; record counts are per event type (`Reading`, `Status` …).
 - **Readings:** the RadiaCode driver maps negative or non-finite values to null (never 0). Dose rate is derived only without `DOSE_RATE`; with it a missing value stays NaN (alarm rules freeze).
@@ -187,7 +187,7 @@ Files: `engine/SurveyEngine.kt`, `engine/SurveyState.kt`, `engine/SurveyCommands
 | `core/alarms` `AlarmTypes.DeviceAlarmKind(code)` | RadiaCode `DeviceEventCode` numbers | Map from `DetectorEvent.DeviceAlarm(kind, level)`. |
 | `core/alarms` / `AlarmConfig.writeDeviceAlarms` | The device has two dose-rate levels in µR/h | `Capabilities.deviceAlarmLevels`; units handled in the driver. |
 | `core/export` `RadiaCodeNames`, `RcTrack` (`.rctrk`), `SpectrumXml` (`RadiaCode-110` names), `N42Writer` (`RadInstrumentModelName` fallback "RadiaCode") | Exports assume RadiaCode naming | `.rctrk` / RadiaCode XML offered only for `driverId == radiacode` (their consumers expect RadiaCode). N42 / CSV / GPX / GeoJSON use `vendor` + `model` (fallback "FieldTick detector"). `FindCard` shows model + firmware, no serial. |
-| `core/export` `ExportModels.deviceSerial` docs (`RC-110-000001`) | Docs | Wording. |
+| `core/export` `ExportModels.deviceSerial` docs (`RC-110-000042`) | Docs | Wording. |
 | `app` `engine/DeviceControls.kt` | VSFR register writes | Deleted; commands (§4). |
 | `app` `ui/live/LiveMapping.simulatorName()` = "RC-110 (simulator)" | Simulator is an RC-110 | From the identity. |
 | `app` `prefs/UiPrefs` simulator comment, `strings_diag.xml` "A fake RC-110" | Copy | Generic. |

@@ -71,9 +71,19 @@ class FakeAudition : AuditionPort {
     var samples = 0
     val alerts = mutableListOf<AudioAlert>()
     var cancels = 0
-    override fun playSoundMode(mode: SoundMode) { played += mode }
+    var pauses = 0
+    var resumes = 0
+
+    /** Mirrors [AndroidAudioPort.auditionMode]: the test sets it to null when the preview ends. */
+    override val playingMode = MutableStateFlow<SoundMode?>(null)
+    override fun playSoundMode(mode: SoundMode) {
+        played += mode
+        playingMode.value = mode
+    }
     override fun speakSample() { samples++ }
     override fun playAlert(alert: AudioAlert) { alerts += alert }
+    override fun pause() { pauses++ }
+    override fun resume() { resumes++ }
     override fun cancel() { cancels++ }
 }
 

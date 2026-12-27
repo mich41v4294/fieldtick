@@ -2,18 +2,18 @@
 <resources>
     <string name="alarms_title">Alarms</string>
     <string name="alarms_restore_defaults">Restore default alarms</string>
-    <string name="alarms_restore_defaults_text">Thresholds go back to 1 / 10 / 100\u00A0µSv/h, ×3 / ×10 background, 4\u00A0σ, 10\u00A0µSv per session and a 5\u00A0s / 15\u00A0s connection watchdog.</string>
+    <string name="alarms_restore_defaults_text">Thresholds go back to 1 / 10 / 100\u00A0μSv/h, ×3 / ×10 background, 4\u00A0σ, 10\u00A0μSv per session and a 5\u00A0s / 15\u00A0s connection watchdog.</string>
     <string name="alarms_invalid_title">Some alarm settings don\'t make sense</string>
     <string name="alarms_edit_value">Edit %1$s</string>
 
-    <string name="alarms_ladder_header">Dose-rate safety ladder</string>
+    <string name="alarms_ladder_header">Dose-rate alarm levels</string>
     <string name="alarms_ladder_footer">Absolute limits in %1$s, independent of background. Each level must be higher than the one before. Tap a value to type it exactly.</string>
     <string name="alarms_level_notice">Notice</string>
     <string name="alarms_level_warning">Warning</string>
-    <string name="alarms_level_danger">Danger</string>
+    <string name="alarms_level_danger">High alarm</string>
 
     <string name="alarms_relative_header">Relative to background</string>
-    <string name="alarms_relative_footer">Uses the background you measured with “Set background”. Compare finds with friends in × background or µSv/h; raw cps differ between detector models.</string>
+    <string name="alarms_relative_footer">Uses the background you measured with “Set background”. Compare finds with friends in × background or μSv/h; raw cps differ between detector models.</string>
     <string name="alarms_relative_enabled">Background-relative alerts</string>
     <string name="alarms_relative_interesting">Interesting</string>
     <string name="alarms_relative_interesting_summary">Worth a closer look</string>
@@ -25,7 +25,7 @@
     <string name="alarms_hotspot_enabled_summary">Chirps when counts in a 2\u00A0s window rise significantly above background, even at low levels</string>
     <string name="alarms_hotspot_sigma">Threshold</string>
     <string name="alarms_sigma_tradeoff">%1$s at steady background · %2$s</string>
-    <string name="alarms_sigma_explainer">Lower values catch weaker anomalies sooner but raise more false alarms. Higher values only fire on strong, certain anomalies. Estimate is approximate.</string>
+    <string name="alarms_sigma_explainer">σ (sigma) tells how far the count rate rises above normal random fluctuation: the higher, the more certain the rise is real. Lower values catch weaker anomalies sooner but raise more false alarms. Higher values only fire on strong, certain anomalies. Estimate is approximate.</string>
     <plurals name="false_alarms_per_hour">
         <item quantity="one">≈ %d false alarm per hour</item>
         <item quantity="other">≈ %d false alarms per hour</item>
@@ -69,7 +69,7 @@
 
     <string name="issue_dose_positive">The notice level must be above zero.</string>
     <string name="issue_warning_above_notice">Warning must be higher than notice.</string>
-    <string name="issue_danger_above_warning">Danger must be higher than warning.</string>
+    <string name="issue_danger_above_warning">High alarm must be higher than warning.</string>
     <string name="issue_interesting_above_one">“Interesting” must be above ×1 background.</string>
     <string name="issue_hot_above_interesting">“Hot” must be higher than “interesting”.</string>
     <string name="issue_sigma_noisy">Below 3\u00A0σ expect several false alarms per hour.</string>

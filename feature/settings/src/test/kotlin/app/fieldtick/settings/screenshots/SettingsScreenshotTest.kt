@@ -39,6 +39,8 @@ import app.fieldtick.settings.ui.PermissionsScreen
 import app.fieldtick.settings.ui.SafetyScreen
 import app.fieldtick.settings.ui.SettingsScreen
 import app.fieldtick.settings.ui.SharingSettingsScreen
+import app.fieldtick.settings.ui.PrivacySettingsScreen
+import app.fieldtick.settings.PrivacyUiState
 import app.fieldtick.settings.ui.SoundSettingsScreen
 import app.fieldtick.settings.ui.WatchSettingsScreen
 import app.fieldtick.settings.ui.WelcomeScreen
@@ -163,6 +165,19 @@ class SettingsScreenshotTest {
     @Test fun sharing_cs() = rule.shoot("sharing_cs") { SharingSettingsScreen(Samples.settings, NoSettingsActions) }
 
     @Test fun sharing_en() = rule.shoot("sharing_en") { SharingSettingsScreen(Samples.settings, NoSettingsActions) }
+
+    // --- Privacy ------------------------------------------------------------------------------
+    @Test fun privacy_en() = rule.shoot("privacy_en") { PrivacySettingsScreen(Samples.settings, NoSettingsActions) }
+
+    @Test fun privacy_dark_font13() = rule.shoot("privacy_dark_font13", dark = true, fontScale = 1.3f) {
+        PrivacySettingsScreen(Samples.settings.copy(privacy = PrivacyUiState(onlinePlaceSearch = false, rawCapture = true)), NoSettingsActions)
+    }
+
+    @Config(qualifiers = "cs-$TALL")
+    @Test fun privacy_cs() = rule.shoot("privacy_cs") { PrivacySettingsScreen(Samples.settings, NoSettingsActions) }
+
+    @Config(qualifiers = "sk-$TALL")
+    @Test fun privacy_sk() = rule.shoot("privacy_sk") { PrivacySettingsScreen(Samples.settings, NoSettingsActions) }
 
     // --- Watch ------------------------------------------------------------------------------
     @Test fun watch_en() = rule.shoot("watch_en", curated = true) { WatchSettingsScreen(Samples.settings, NoSettingsActions) }

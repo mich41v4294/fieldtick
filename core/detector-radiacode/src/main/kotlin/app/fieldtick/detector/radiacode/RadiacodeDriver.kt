@@ -100,8 +100,25 @@ class SimulatorDriver(
     override fun newSimulatorTransport(scope: kotlinx.coroutines.CoroutineScope): DetectorTransport = newTransport()
 
     /** A fresh loopback transport around a new simulator (Phase 2: what `Target.Simulator` connects to). */
-    fun newTransport(sim: SimulatedRadiacode = newSimulator()): LoopbackGattTransport =
-        LoopbackGattTransport(RadiacodeGattProfile, SimulatedRadiacodePeripheral(sim), enforceNotificationSize = true)
+    fun newTransport(sim: SimulatedRadiacode = newSimulator()): LoopbackGattTransport {
+        current = sim
+        return LoopbackGattTransport(RadiacodeGattProfile, SimulatedRadiacodePeripheral(sim), enforceNotificationSize = true)
+    }
+
+    /** The simulator behind the latest transport (the session owns one at a time). */
+    @Volatile private var current: SimulatedRadiacode? = null
+
+    override fun setSimulatorQuiet(quiet: Boolean): Boolean {
+        val sim = current ?: return false
+        sim.quiet = quiet
+        return true
+    }
+
+    override fun setSimulatorSilent(silent: Boolean): Boolean {
+        val sim = current ?: return false
+        sim.muted = silent
+        return true
+    }
 
     override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection =
         RadiacodeConnection(ID, transport, env, simulated = true, storageKey = ::storageKey)
@@ -153,7 +170,7 @@ object RadiacodeModels {
 
     val fallback = DetectorProfile(30.0, null, null, CH, RANGE, null, "unknown model: conservative default")
 
-    /** Model from a serial like `RC-110-000001` (longest prefix first, so RC-103G wins over RC-103). */
+    /** Model from a serial like `RC-110-000042` (longest prefix first, so RC-103G wins over RC-103). */
     fun modelOf(serial: String): String =
         Regex("^(RC-\\d{3}G?)").find(serial.trim().uppercase())?.value ?: "RadiaCode"
 

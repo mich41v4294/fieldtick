@@ -1,5 +1,6 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -28,6 +29,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingDown
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.VerticalAlignBottom
+import androidx.compose.material.icons.rounded.VerticalAlignTop
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import app.fieldtick.model.profile.ElevationSource
+import app.fieldtick.sessions.chart.ProfileAxis
+import app.fieldtick.sessions.ui.chart.ElevationProfileChart
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BluetoothDisabled
@@ -45,6 +54,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Radar
@@ -67,7 +77,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -104,6 +113,7 @@ import app.fieldtick.sessions.model.ExportTarget
 import app.fieldtick.sessions.model.FindItem
 import app.fieldtick.sessions.model.SessionDetailUiState
 import app.fieldtick.sessions.model.SessionExportFormat
+import app.fieldtick.sessions.model.TripShareOptions
 import app.fieldtick.sessions.model.SessionHeader
 import app.fieldtick.sessions.model.SessionsDisplay
 import app.fieldtick.sessions.model.TimelineEvent
@@ -112,6 +122,7 @@ import app.fieldtick.sessions.photo.PhotoImage
 import app.fieldtick.sessions.ui.chart.DoseRateChart
 import app.fieldtick.sessions.ui.common.LevelBadge
 import app.fieldtick.sessions.ui.common.LevelShape
+import app.fieldtick.sessions.ui.common.OriginBadge
 import app.fieldtick.sessions.ui.common.RecordingPill
 import app.fieldtick.sessions.ui.common.SectionTitle
 import app.fieldtick.sessions.ui.common.StatTile
@@ -140,6 +151,21 @@ interface SessionDetailActions {
     fun onExportForSharing(format: SessionExportFormat, blurMeters: Int, exactConfirmed: Boolean = false) {}
     fun onOpenFind(id: Long) {}
 
+    /** "Share location" for the walk's first or last position; the app's sheet offers Google Maps, Mapy.cz, any map app, copy and text. */
+    fun onShareLocation(lat: Double, lon: Double, name: String) {}
+
+    /** "Keep" on a friend's find of the group outing: copies it into the user's own finds. */
+    fun onKeepGroupFind(findUuid: String) {}
+
+    /** Opens the leaderboards of the group outing this walk belongs to ([outingId] is the outing's hex id). */
+    fun onOpenGroupLeaderboard(outingId: String) {}
+
+    /** "Share trip…" for this session: one `.fieldtick` file with its finds (and optionally photos, spectra). */
+    fun onShareTrip(options: TripShareOptions) {}
+
+    /** The author name last used for a trip (remembered on the device); blank when none. */
+    fun savedTripAuthor(): String = ""
+
     /** Open [url] (Žhavá místa map) in the browser; the summary is already on the clipboard. */
     fun onOpenUrl(url: String) {}
     fun onBlurChange(meters: Int) {}
@@ -160,6 +186,7 @@ fun SessionDetailScreen(
     val h = state.header
     var menu by remember { mutableStateOf(false) }
     var showExport by rememberSaveable { mutableStateOf(false) }
+    var showTrip by rememberSaveable { mutableStateOf(false) }
     var showZhava by rememberSaveable { mutableStateOf(false) }
     var askPublished by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
@@ -172,7 +199,7 @@ fun SessionDetailScreen(
 
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { FtSnackbarHost(snackbar) },
         topBar = {
             AdaptiveTopAppBar(
                 title = { Text(h?.let { sessionTitle(it.name, it.startWallMs) } ?: "", maxLines = 2, overflow = TextOverflow.Ellipsis) },
@@ -224,7 +251,10 @@ fun SessionDetailScreen(
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { LoadingIndicator() }
             return@Scaffold
         }
-        CompositionLocalProvider(LocalSessionChartSelection provides chartSelection) {
+        CompositionLocalProvider(
+            LocalSessionChartSelection provides chartSelection,
+            LocalSessionChartSelectionSink provides { chartSelection = it },
+        ) {
             BoxWithConstraints(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
                 val wide = maxWidth >= 600.dp
                 val content = PaddingValues(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 24.dp)
@@ -233,10 +263,12 @@ fun SessionDetailScreen(
                         Column(Modifier.weight(1.15f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(content)) {
                             HeaderBlock(h, state, true)
                             ChartBlock(state, onSelectionChange = { chartSelection = it })
-                            MapBlock(state, mapSlot, height = 220)
+                            ProfileBlock(state, chartSelection, onSelectionChange = { chartSelection = it })
+                            MapBlock(state, mapSlot, height = 220, actions = actions)
                         }
                         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(content)) {
                             FindsBlock(state.finds, state.display, actions::onOpenFind)
+                            state.group?.let { g -> GroupRecordsBlock(g, state.display.doseUnit, actions::onKeepGroupFind, onLeaderboard = { actions.onOpenGroupLeaderboard(g.outingId) }) }
                             TimelineBlock(state.events, state.display, actions::onOpenFind)
                             NoteAndActions(h, onExport = { showExport = true }, onZhava = { showZhava = true })
                         }
@@ -245,8 +277,10 @@ fun SessionDetailScreen(
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(content)) {
                         HeaderBlock(h, state, false)
                         ChartBlock(state, onSelectionChange = { chartSelection = it })
-                        MapBlock(state, mapSlot, height = 240)
+                        ProfileBlock(state, chartSelection, onSelectionChange = { chartSelection = it })
+                        MapBlock(state, mapSlot, height = 240, actions = actions)
                         FindsBlock(state.finds, state.display, actions::onOpenFind)
+                        state.group?.let { g -> GroupRecordsBlock(g, state.display.doseUnit, actions::onKeepGroupFind, onLeaderboard = { actions.onOpenGroupLeaderboard(g.outingId) }) }
                         TimelineBlock(state.events, state.display, actions::onOpenFind)
                         NoteAndActions(h, onExport = { showExport = true }, onZhava = { showZhava = true })
                     }
@@ -256,7 +290,27 @@ fun SessionDetailScreen(
     }
 
     if (h != null) {
-        if (showExport) ExportSheet(state.hasTrack, state.exporting, actions::onExport) { showExport = false }
+        // Close the sheet on choosing: the "Saved" / error snackbar would otherwise stay hidden under its scrim.
+        if (showExport) {
+            ExportSheet(
+                state.hasTrack, state.exporting,
+                { format, target -> showExport = false; actions.onExport(format, target) },
+                onDismiss = { showExport = false },
+                onShareTrip = { showExport = false; showTrip = true },
+                groupLines = state.groupShare?.privateLines,
+            )
+        }
+        if (showTrip) {
+            TripShareSheet(
+                sessionCount = 1,
+                defaultTitle = sessionTitle(h.name, h.startWallMs),
+                initialAuthor = actions.savedTripAuthor(),
+                onConfirm = { options -> showTrip = false; actions.onShareTrip(options) },
+                onDismiss = { showTrip = false },
+                groupPeople = state.group?.members?.size ?: 0,
+                groupPublicLines = state.groupShare?.publicLines,
+            )
+        }
         if (showZhava) {
             val title = sessionTitle(h.name, h.startWallMs)
             val labels = sessionLabels()
@@ -274,6 +328,10 @@ fun SessionDetailScreen(
                 },
                 onDismiss = { showZhava = false },
                 onExportTrack = if (state.hasTrack) ({ exact -> actions.onExportForSharing(SessionExportFormat.RCTRK, blur, exact) }) else null,
+                groupLines = state.groupShare?.publicLines,
+                onExportGroupTrack = if (state.hasTrack && state.groupShare?.publicLines?.includedOthers?.isNotEmpty() == true) {
+                    { exact -> actions.onExportForSharing(SessionExportFormat.GPX, blur, exact) }
+                } else null,
             )
         }
         if (askPublished) {
@@ -298,7 +356,7 @@ fun SessionDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(top = 12.dp).toggleable(alsoFinds, role = Role.Checkbox, onValueChange = { alsoFinds = it }),
                             ) {
-                                Checkbox(alsoFinds, null)
+                                Checkbox(alsoFinds, null, modifier = Modifier.padding(end = 12.dp))
                                 Text(stringResource(R.string.st_delete_session_finds))
                             }
                         }
@@ -341,16 +399,19 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
                 Text(stringResource(R.string.st_max), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.Bottom) {
+                    val headline = SessionFormat.doseRateMeasure(h.maxDoseRate, locale, unit)
                     Text(
-                        SessionFormat.doseRate(h.maxDoseRate, locale, unit),
+                        headline.value,
                         style = MaterialTheme.typography.displaySmall.tabular().copy(fontWeight = FontWeight.Bold),
                         color = levelContentColor(h.level),
                     )
                     Spacer(Modifier.size(6.dp))
-                    Text(unit.label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+                    Text(headline.unit, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     LevelBadge(h.level)
+                    h.originLabel?.let { OriginBadge(it) }
+                    state.group?.let { g -> app.fieldtick.sessions.ui.common.GroupChip(app.fieldtick.sessions.model.GroupChipUi(g.outingName.ifBlank { g.groupName }, g.members.size)) }
                     h.transport?.let { transport ->
                         Surface(
                             shape = CircleShape,
@@ -380,9 +441,19 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
     }
     Spacer(Modifier.height(10.dp))
     val tiles: List<@Composable (Modifier) -> Unit> = listOf(
-        { m -> StatTile(Icons.Rounded.Schedule, stringResource(R.string.st_duration), h.endWallMs?.let { SessionFormat.duration(it - h.startWallMs) } ?: "—", m) },
+        { m ->
+            // A running session has no end yet: show the elapsed time and keep it ticking.
+            val nowMs by androidx.compose.runtime.produceState(System.currentTimeMillis(), h.endWallMs) {
+                while (h.endWallMs == null) {
+                    value = System.currentTimeMillis()
+                    kotlinx.coroutines.delay(1_000)
+                }
+            }
+            val shown = h.endWallMs ?: nowMs
+            StatTile(Icons.Rounded.Schedule, stringResource(R.string.st_duration), SessionFormat.duration((shown - h.startWallMs).coerceAtLeast(0)), m)
+        },
         { m -> StatTile(Icons.Rounded.DirectionsWalk, stringResource(R.string.st_distance), SessionFormat.distance(h.distanceM, locale), m) },
-        { m -> StatTile(Icons.Rounded.Functions, stringResource(R.string.st_session_dose), SessionFormat.dose(h.sessionDoseMicroSv, locale), m, unit = "µSv") },
+        { m -> StatTile(Icons.Rounded.Functions, stringResource(R.string.st_session_dose), SessionFormat.doseMeasure(h.sessionDoseMicroSv, locale).value, m, unit = SessionFormat.doseMeasure(h.sessionDoseMicroSv, locale).unit) },
         { m ->
             StatTile(
                 Icons.Rounded.WbTwilight, stringResource(R.string.st_background),
@@ -449,12 +520,125 @@ private fun ChartBlock(state: SessionDetailUiState, onSelectionChange: (SessionC
     }
 }
 
+/** Elevation + dose profile: axis toggle, chart, totals. Absent when the session has no usable altitude. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MapBlock(state: SessionDetailUiState, mapSlot: (@Composable (Modifier) -> Unit)?, height: Int) {
+private fun ProfileBlock(state: SessionDetailUiState, selection: SessionChartSelection?, onSelectionChange: (SessionChartSelection?) -> Unit) {
+    val ui = state.profile ?: return
+    val profile = ui.profile
+    val locale = currentLocale()
+    val zone = LocalDisplayZone.current
+    val unit = state.display.doseUnit
+    var axis by rememberSaveable { mutableStateOf(ProfileAxis.DISTANCE) }
+    SectionTitle(stringResource(R.string.st_profile_title), trailing = {
+        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+            ToggleButton(
+                checked = axis == ProfileAxis.DISTANCE,
+                onCheckedChange = { axis = ProfileAxis.DISTANCE },
+                shapes = connectedToggleButtonShapes(index = 0, count = 2, selectedIndex = if (axis == ProfileAxis.DISTANCE) 0 else 1),
+                modifier = Modifier.heightIn(min = 40.dp),
+            ) { Text(stringResource(R.string.st_profile_axis_distance), style = MaterialTheme.typography.labelLarge) }
+            ToggleButton(
+                checked = axis == ProfileAxis.TIME,
+                onCheckedChange = { axis = ProfileAxis.TIME },
+                shapes = connectedToggleButtonShapes(index = 1, count = 2, selectedIndex = if (axis == ProfileAxis.DISTANCE) 0 else 1),
+                modifier = Modifier.heightIn(min = 40.dp),
+            ) { Text(stringResource(R.string.st_profile_axis_time), style = MaterialTheme.typography.labelLarge) }
+        }
+    })
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 8.dp, end = 12.dp, top = 12.dp, bottom = 10.dp)) {
+            Row(Modifier.padding(start = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                LegendSwatch(listOf(MaterialTheme.colorScheme.secondary), line = false, stringResource(R.string.st_profile_elevation) + " (m)")
+                LegendSwatch(listOf(LevelColors.of(AlarmLevel.NONE), LevelColors.of(AlarmLevel.NOTICE), LevelColors.of(AlarmLevel.WARNING)), line = true, stringResource(R.string.st_chart_title) + " (" + unit.label + ")")
+            }
+            ElevationProfileChart(
+                ui = ui,
+                axis = axis,
+                selection = selection,
+                onSelect = onSelectionChange,
+                doseUnit = unit,
+                findTimes = state.finds.map { it.wallMs },
+            )
+            Text(
+                stringResource(R.string.st_profile_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp, top = 2.dp).clearAndSetSemantics { },
+            )
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    val sourceText = when {
+        profile.source == ElevationSource.GNSS -> R.string.st_profile_source_gnss
+        profile.absolute -> R.string.st_profile_source_baro
+        else -> R.string.st_profile_source_baro_relative
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatTile(Icons.AutoMirrored.Rounded.TrendingUp, stringResource(R.string.st_profile_ascent), SessionFormat.elevation(profile.ascentM, locale, withUnit = false), Modifier.weight(1f).fillMaxHeight(), unit = "m")
+            StatTile(Icons.AutoMirrored.Rounded.TrendingDown, stringResource(R.string.st_profile_descent), SessionFormat.elevation(profile.descentM, locale, withUnit = false), Modifier.weight(1f).fillMaxHeight(), unit = "m")
+        }
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatTile(Icons.Rounded.VerticalAlignBottom, stringResource(R.string.st_profile_lowest), SessionFormat.elevation(profile.minElevationM, locale, withUnit = false), Modifier.weight(1f).fillMaxHeight(), unit = "m")
+            StatTile(Icons.Rounded.VerticalAlignTop, stringResource(R.string.st_profile_highest), SessionFormat.elevation(profile.maxElevationM, locale, withUnit = false), Modifier.weight(1f).fillMaxHeight(), unit = "m")
+        }
+    }
+    val peak = profile.maxDosePoint
+    Text(
+        stringResource(
+            R.string.st_profile_max_dose,
+            SessionFormat.doseRateWithUnit(peak.doseRateMicroSvH, locale, unit),
+            when (axis) {
+                ProfileAxis.DISTANCE -> SessionFormat.distance(peak.distanceM, locale)
+                ProfileAxis.TIME -> SessionFormat.time(peak.wallMs, locale, zone)
+            },
+            SessionFormat.elevation(peak.elevationM, locale),
+        ),
+        style = MaterialTheme.typography.bodyMedium.tabular(),
+        modifier = Modifier.padding(top = 10.dp),
+    )
+    Text(
+        stringResource(sourceText),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 2.dp),
+    )
+}
+
+@Composable
+private fun LegendSwatch(colors: List<Color>, line: Boolean, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        // The dose line takes the map's band colours, so its swatch is a short ramp; elevation is one colour.
+        val brush = if (colors.size > 1) androidx.compose.ui.graphics.Brush.horizontalGradient(colors) else androidx.compose.ui.graphics.SolidColor(colors.first())
+        Box(Modifier.size(if (line) 20.dp else 10.dp, if (line) 4.dp else 10.dp).clip(if (line) MaterialTheme.shapes.extraSmall else CircleShape).background(brush))
+        Spacer(Modifier.size(6.dp))
+        Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun MapBlock(state: SessionDetailUiState, mapSlot: (@Composable (Modifier) -> Unit)?, height: Int, actions: SessionDetailActions) {
     SectionTitle(stringResource(R.string.st_map_title))
     val shape = MaterialTheme.shapes.extraLarge
     if (state.hasTrack && mapSlot != null) {
         mapSlot(Modifier.fillMaxWidth().height(height.dp).clip(shape))
+        val startName = stringResource(R.string.st_share_start)
+        val endName = stringResource(R.string.st_share_end)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val sLat = state.startLat; val sLon = state.startLon
+            if (sLat != null && sLon != null) {
+                TextButton(onClick = { actions.onShareLocation(sLat, sLon, startName) }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(startName, maxLines = 1)
+                }
+            }
+            val eLat = state.endLat; val eLon = state.endLon
+            if (eLat != null && eLon != null) {
+                TextButton(onClick = { actions.onShareLocation(eLat, eLon, endName) }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(endName, maxLines = 1)
+                }
+            }
+        }
     } else {
         Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = shape, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -573,7 +757,12 @@ private fun TimelineBlock(events: List<TimelineEvent>, display: SessionsDisplay,
                             Text(timelineLabel(e.kind), style = MaterialTheme.typography.bodyLarge)
                             val detail = listOfNotNull(
                                 e.doseRate?.let { SessionFormat.doseRateWithUnit(it, locale, display.doseUnit) },
-                                e.detail?.takeIf { it.isNotBlank() },
+                                e.detail?.takeIf { it.isNotBlank() }?.let { d ->
+                                    // Unknown device events carry their raw id (DOSE_RATE_ALARM1): show it as plain words.
+                                    if (e.kind == TimelineKind.OTHER && d.all { it.isUpperCase() || it.isDigit() || it == '_' }) {
+                                        d.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
+                                    } else d
+                                },
                             ).joinToString(" · ")
                             if (detail.isNotEmpty()) {
                                 Text(detail, style = MaterialTheme.typography.bodySmall.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_crash_prompt">FieldTick sa minule neočakávane ukončil. Nahláste to na GitHube, aby sa chyba dala opraviť.</string>
+    <string name="ft_crash_share">Zdieľať</string>
+    <string name="ft_crash_not_now">Teraz nie</string>
+    <string name="ft_crash_dont_ask">Už sa nepýtať</string>
+    <string name="ft_crash_share_title">Zdieľať hlásenie chyby s podrobnosťami o páde</string>
+    <string name="ft_crash_deleted">Hlásenia o pádoch odstránené</string>
+    <string name="ft_crash_failed">Hlásenie chyby sa nepodarilo vytvoriť. Skúsiť znova?</string>
+    <string name="ft_crash_deleted_watch_failed">Odstránené v telefóne. Hodinky sa nepodarilo zastihnúť, ich hlásenia o pádoch tam zostávajú.</string>
+</resources>

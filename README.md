@@ -14,6 +14,18 @@ I don't like AI slop content in apps and websites, and I believe AI should be us
   </picture>
 </p>
 
+## Feedback and bug reports
+
+Found a bug, missing a feature, or own a detector FieldTick does not support yet? **[Open an issue on GitHub](https://github.com/mich41v4294/fieldtick/issues/new/choose)**. It is the best way to get a problem fixed and the easiest for me to keep track of.
+
+[![Report a bug](https://img.shields.io/badge/GitHub-report_a_bug-d73a4a?logo=github)](https://github.com/mich41v4294/fieldtick/issues/new?template=bug-report.yml)
+[![Request a feature](https://img.shields.io/badge/GitHub-request_a_feature-0e8a16?logo=github)](https://github.com/mich41v4294/fieldtick/issues/new?template=feature-request.yml)
+[![Request a detector](https://img.shields.io/badge/GitHub-request_a_detector-1d76db?logo=github)](https://github.com/mich41v4294/fieldtick/issues/new?template=detector-request.yml)
+
+- **In the app:** Settings › Help and feedback (also under About) opens the right form with your app version, phone model and detector model already filled in. After a crash, or under Settings › Diagnostics, **Report on GitHub** first saves a redacted bug-report ZIP to your Downloads folder, then opens the form; attach the ZIP by dragging it into the comment box or tapping "Paste, drop, or click to add files". The ZIP holds the connection log, counters and versions, but no locations, notes, names, photos or contact data; detector serials and Bluetooth addresses are replaced by codes.
+- **Privacy:** reporting is optional and always started by you. The app sends nothing by itself; the form opens in your browser and needs a GitHub account. GitHub's own [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) applies to what you post there, and issues are public, so look at the ZIP before attaching it.
+- **Security problems:** do **not** post them in a public issue. Use the [private security advisory form](https://github.com/mich41v4294/fieldtick/security/advisories/new) described in [SECURITY.md](SECURITY.md).
+
 ## Screenshots
 
 | | | |
@@ -31,14 +43,33 @@ I don't like AI slop content in apps and websites, and I believe AI should be us
 |:---:|:---:|:---:|:---:|
 | <img src="docs/screenshots/readme/watch-live.png" alt="Watch: live dose rate" width="190"> | <img src="docs/screenshots/readme/watch-actions.png" alt="Watch: actions" width="190"> | <img src="docs/screenshots/readme/watch-alarm.png" alt="Watch: warning alarm" width="190"> | <img src="docs/screenshots/readme/watch-tile.png" alt="Watch tile" width="190"> |
 | **Watch**: live value and gauge | **Actions**: mark find, mute, measure | **Alarm**: own vibration per level | **Tile** |
-| <img src="docs/screenshots/readme/watch-face.png" alt="Watch face: analog dial with a dose-rate gauge, a session-dose gauge and a status slot" width="190"> | <img src="docs/screenshots/readme/watch-face-alarm.png" alt="Watch face during a warning alarm" width="190"> | | |
-| **Watch face**: minimal dial, three live complications — rate gauge, dose gauge, status | **Watch face**: an alarm colors the gauge and says so | | |
+| <img src="docs/screenshots/readme/watch-face.png" alt="Watch face: analog dial with a labelled rate gauge, a labelled dose gauge and a status slot" width="190"> | <img src="docs/screenshots/readme/watch-face-alarm.png" alt="Watch face during a warning alarm: the dial rim rings orange with a warning badge" width="190"> | <img src="docs/screenshots/readme/watch-face-digital.png" alt="Watch face: digital dial with bar rings for dose rate and accumulated dose around the time" width="190"> | <img src="docs/screenshots/readme/watch-face-digital-alarm.png" alt="Digital watch face during a warning alarm: orange rim and a warning badge" width="190"> |
+| **Watch face**: minimal dial — a *Rate* gauge (µSv/h), a *Dose* gauge (µSv, accumulated) and status | **Watch face**: an alarm rings the dial in its level colour and says so | **Digital face**: bar rings around HH:MM — dose rate (level colour) and dose (blue) | **Digital face**: the same alarm rim and warning badge |
 
 <sub>Rendered from the app's own UI code with demo data (`./gradlew readmeScreenshots`, refreshed on every release). The map background in these images is a stand-in drawing: the app shows real OpenFreeMap / ČÚZK map tiles.</sub>
 
+## Google Play listing
+
+<!-- BEGIN GENERATED: store-gallery -->
+<p align="center"><img src="https://github.com/mich41v4294/fieldtick/blob/store-assets/en-US/featureGraphic.png?raw=true" alt="FieldTick Google Play feature graphic" width="720"></p>
+
+<p align="center">
+  <img src="https://github.com/mich41v4294/fieldtick/blob/store-assets/en-US/phone/1.png?raw=true" alt="Google Play screenshot 1" width="150">
+  <img src="https://github.com/mich41v4294/fieldtick/blob/store-assets/en-US/phone/2.png?raw=true" alt="Google Play screenshot 2" width="150">
+  <img src="https://github.com/mich41v4294/fieldtick/blob/store-assets/en-US/phone/3.png?raw=true" alt="Google Play screenshot 3" width="150">
+  <img src="https://github.com/mich41v4294/fieldtick/blob/store-assets/en-US/phone/4.png?raw=true" alt="Google Play screenshot 4" width="150">
+  <img src="https://github.com/mich41v4294/fieldtick/blob/store-assets/en-US/phone/5.png?raw=true" alt="Google Play screenshot 5" width="150">
+  <img src="https://github.com/mich41v4294/fieldtick/blob/store-assets/en-US/phone/6.png?raw=true" alt="Google Play screenshot 6" width="150">
+</p>
+
+<sub>Generated in CI from the app's real screens (`store-assets` workflow) and kept on the `store-assets` branch, not in the history of `main`. All images: [English](https://github.com/mich41v4294/fieldtick/tree/store-assets/en-US), [Čeština](https://github.com/mich41v4294/fieldtick/tree/store-assets/cs-CZ), [Slovenčina](https://github.com/mich41v4294/fieldtick/tree/store-assets/sk).</sub>
+<!-- END GENERATED: store-gallery -->
+
 ## Features
 
-- **Connection** to a supported detector over Bluetooth LE, Classic Bluetooth SPP, USB OTG serial/bulk, LAN/Wi-Fi TCP or HTTP, or audio input. Transports use their appropriate reconnect and permission behavior. If data stops, a watchdog alarms after 5 s (warning) and 15 s (connection lost), so a silent link never looks like "all clear". A foreground service keeps it running with the screen off.
+- **Group mode, no server, no signal needed:** walk with friends and see each other on the map. Each phone shows the others' live positions, tracks, finds and high-alarm markers, a members strip on the Live screen, and one shared record of the outing in Records. Everything is end-to-end encrypted between your phones and goes directly between them: over Bluetooth and Wi-Fi (Google Play services *Nearby*, which needs no mobile signal) or over a shared Wi-Fi or a phone hotspot (works without Play services, for example on GrapheneOS). There is no server and no account; you invite friends with a QR code (or a typed code) and approve each one on your phone, and nothing is sent unless you start or join an outing. Data a phone missed while out of range is caught up automatically when you meet again, and a friend's find can be kept in your own finds. Every find has a visibility: Private (only you), Group (your group, the default during an outing) or Shareable (may also be published); Private finds are never sent. Find photos travel as small thumbnails, and a friend can fetch the full photo on Wi-Fi or a hotspot. A member without a detector can share just their position. Leaderboards for each outing (during and after it) and for the whole group (with a date range) rank members on a fair comparison (the best find as a multiple of the finder's own background, never counts per second, which differ between detectors) plus most finds, hottest find, ground covered and longest walk; only shared finds count for others, results are saved on your phone and included in your backup, and a board can be shared as CSV or an image. Range is phone radio range, roughly 30 to 100 m in the open, not a long-range radio. See [PRIVACY.md](PRIVACY.md).
+- **Connection** to a supported detector over Bluetooth LE, Classic Bluetooth SPP, USB OTG serial/bulk, LAN/Wi-Fi TCP or HTTP, or audio input. Transports use their appropriate reconnect and permission behavior. If data stops, a watchdog alarms after 5 s (warning) and 15 s (connection lost), so a silent link never looks like "all clear". A foreground service keeps it running with the screen off. Drivers that are still experimental are labelled "Experimental" in every detector picker; the *Experimental detectors* switch (Settings › Diagnostics › Detectors, on by default) hides them.
+- **Request support for your detector:** Settings › Detector (also Help and feedback, About, Diagnostics, and the Connect sheet when a scan finds nothing) opens one six-step flow. It first checks whether your detector is already supported (or experimental), then finds it with an unfiltered, read-only scan, listens to it for about 30 seconds (it sends no commands), lets you mark what you did on the detector, shows exactly what will be shared (with a per-group opt-out), and saves a redacted capture ZIP to Downloads before opening a prefilled GitHub request. Serial numbers and addresses are replaced by codes; location, photos and contacts are never included. Offline? *Save for later* keeps the file for 30 days and reminds you before it is deleted. Technical users can also open an issue on GitHub directly.
 - **Live screen** in Material 3 Expressive style:
   - dose rate (µSv/h) or count rate (cps);
   - × background and σ above background;
@@ -58,18 +89,28 @@ I don't like AI slop content in apps and websites, and I believe AI should be us
   - relative-to-background and hotspot alarms;
   - session dose, battery and connection alarms;
   - mirrors the detector's own alarms when the driver provides them.
-  - Hysteresis stops alarms flapping near thresholds. DANGER and CONNECTION LOST always come back after you acknowledge them.
+  - Hysteresis stops alarms flapping near thresholds. High alarm and CONNECTION LOST always come back after you acknowledge them.
 - **Wear OS app:**
   - live value and gauge;
   - a distinct vibration pattern per alarm;
   - a guard that alarms when the phone goes silent;
   - watch actions: announce, mute, mark find, set background, find my detector;
-  - a custom watch face: a minimal analog dial whose three slots are live complications — a dose-rate gauge, a session-dose gauge and an alarm/status readout. The face ships with the app and uses the same complication providers that stock watch faces (including Samsung's) can be configured with, so a stock face and the custom face never disagree about a value.
+  - install or update the watch app from the phone (sideload builds only; see [docs/RELEASING.md](docs/RELEASING.md)): an APK transfer over the Wear Data Layer when FieldTick is already on the watch, or ADB over Wi-Fi with the pairing code when it is not, both after a package and signing-key check;
+  - two custom watch faces (Watch Face Format packages for Wear OS 4+, `wear-watchface/`, the code-based faces were removed, so Wear OS 3 watches have no FieldTick face) in a polished OEM (One UI Watch–inspired) visual language — a subtle radial AMOLED surface, thick rounded gauges and bars with soft glows — both selectable in the watch-face picker (analog: hand style and background colour) and both fed by the same complication providers that stock watch faces (including Samsung's) can be configured with, so a stock face and the custom faces never disagree about a value:
+    - an analog dial — a *Rate* gauge (current µSv/h) and a *Dose* gauge (accumulated µSv) with distinct icons, labels and accessibility descriptions, plus an alarm/status readout; an active alarm rings the dial in its level colour, tints the hour markers and adds a warning badge; hand style and background colour are adjustable through the face's *Customise* screen;
+    - a digital dial — big HH:MM with the date in a pill chip, the same three complications as rounded text chips, and bar rings around the display: 60 minute bars light up with the dose-rate fraction in the level colour, 12 hour bars with the accumulated-dose fraction in a distinct blue; an alarm dresses it like the analog one.
 - **Map:**
   - GPS track and heat grid;
-  - finds with photos;
+  - a survey history heat map built from every survey you have recorded (hottest or average reading per cell, cells matched to the zoom level from about 12 m up to 3 km; optional filters by date range, detector or chosen surveys; adjustable opacity), drawn in a colour-blind-safe ramp that follows your own alarm levels, with a legend in your dose-rate unit;
+  - finds with photos, marked on the map in the same ramp with a different shape per alarm band (so colour is never the only cue); tap one for its dose rate, unit and date;
   - offline map regions;
-  - navigate back to a find;
+  - two layer buttons instead of one long list: **Base map** (bottom-right: Topo, Standard, Satellite, Tourist, relief shading and LiDAR terrain with its own opacity slider and the source picked for your area, offline maps, and a "Map not loading? Report it" link) and **Prospecting layers** (top bar, with a count of what is on: your track, finds, heat, coverage, sweep areas, the group during an outing, imported layers and community sources, with tuning behind "Adjust"). Satellite is one tile: the national orthophoto where there is one, Sentinel-2 elsewhere. Quick switches under the top bar (Finds, Track, Survey heat and Coverage by default; pin up to four with the pin icon) show only layers that have something on the map, and a small Legend pill explains what is switched on. Your layer choices are kept across restarts;
+  - your own GPX / OsmAnd layers (imported through the Import Hub, up to 200 MiB per file, stored as files and included in backups; layers of any size draw smoothly: big ones are indexed once, on first display, and only the visible part is drawn);
+  - **Search the map** in one field: your finds (name, note or label ID), imported GPX waypoints, sweep areas and group members, an offline gazetteer of places, mountains and mines (GeoNames, works without signal), online place search (Photon/OpenStreetMap, can be switched off) and coordinates in any common format or Plus codes;
+  - **Works with other map apps:** FieldTick opens `geo:` links and takes shared text or links, so [GeoShare](https://github.com/jakubvalenta/geoshare), Google Maps, Mapy.cz / Mapy.com, OpenStreetMap, OsmAnd and Organic Maps can hand it a place (long Google Maps, Mapy.cz and OpenStreetMap links, `geo:` links with a name and zoom, plain or degree coordinates and Plus codes are read on the phone; short links such as `maps.app.goo.gl` or `mapy.cz/s/…` are looked up only after you confirm, or via GeoShare). The place opens as a pin with *Navigate to*, *Save as find*, *Plan sweep around here* and *Copy coordinates*. Every place has *Share location* (find, map point, waypoint, search result, walk start and end, group member): *Open in Google Maps*, *Start navigation*, *Open in Mapy.cz*, *Open in any map app* (the `geo:` chooser), *Copy coordinates* (decimal or degrees) and *Share as text*; for a Private or Group find you choose exact or approximate first.
+  - **Navigate to** any point: a find, a waypoint of an imported GPX layer, a spot you long-press on the map (or, in a group, a friend), with one bearing arrow, distance and GPS-accuracy card that works offline, optional spoken guidance (distance and "to the left / straight ahead") and a stop button;
+  - **Coverage and sweep helper** for combing a mine dump or a field: a Coverage layer shades the ground your detector's footprint has swept (about 3 m on each side, narrower when you walk too fast), and the percentage of an area you have covered is shown for any area you draw on the map or pick from an imported GPX layer. Define an area four ways (draw it with big draggable corners, walk its boundary, drop a circle, or pick an imported polygon), keep a named list of saved areas (percent covered, last swept, rename, duplicate, edit later) and preview the plan before you start: line style, spacing, direction, number of lines, walking time. The sweep helper then lays parallel lines over that area (spacing and direction up to you, or along its long side), shows the next line and your progress, marks lines done from what you actually walked, and can speak "line 4 of 12" and "off the line, 6 metres". In a group the lines are split among everyone's phones without any setup, and everybody's coverage is shown together, so one outing covers the area once. Any member can propose a sweep (the others accept or say "not now"), and a tap on a line takes or releases it (needs group mode on every phone);
+  - an elevation and dose profile on every track that has altitude (also imported `.rctrk` / bGeigie tracks): elevation as an area, dose rate as a line in the map's dose-band colours, finds as markers, with ascent, descent, lowest and highest point and the peak dose rate; distance or time on the x axis, pinch to zoom, and scrubbing the chart highlights the point on the map (tap the full-screen track to highlight it on the chart). Elevation is smoothed GPS altitude, or the phone barometer anchored to GPS when it has one; it is never downloaded from a terrain model;
   - read-only community layers on the same map: [Žhavá místa](https://www.zhavamista.cz) places, routes and stations, and [Safecast](https://safecast.org) volunteer readings (bGeigie drives), with one near-me list, search and detail sheet across both.
 - **Spectrum:**
   - live and saved spectra;
@@ -79,12 +120,20 @@ I don't like AI slop content in apps and websites, and I believe AI should be us
   - RadiaCode `.rctrk` track and spectrum XML, N42, CSV, GPX, KML, GeoJSON;
   - shareable "find cards";
   - coordinate blurring for public sharing.
-- **Backup, no account setup:** one ZIP with sessions, finds, photos and settings.
-  - *Share backup…* hands it to any app: Google Drive, Nextcloud, e-mail.
+- **Android Auto (IoT category):** the connected detector on the car screen: dose rate with the alarm level in words (and colour), link state, last alert, *Start/Stop survey* and *Mark spot to revisit*; warnings and worse can also appear as car notifications (rate-limited). It uses only Android Auto's own templates, so it stays within driver-distraction rules: connecting a detector, settings and exports stay on the phone. Needs a Play-distributed build (or "Unknown sources" in Android Auto's developer settings for sideloaded ones). Not a navigation or driving aid; see [docs/design/CAR_MODE.md](docs/design/CAR_MODE.md).
+- **Home-screen widget and Quick Settings tiles:** a Material You widget (2×1, 2×2 and 3×2) shows the dose rate in your unit, the alarm level (colour, shape and word, never colour alone), the trend arrow, the connection state and the survey time, with *Start/Stop survey* and *Mark find* buttons. Two Quick Settings tiles do the same from the notification shade: *Survey* (a toggle that shows the current dose) and *Mark find* (greyed out unless a survey is running); Settings › Display › Quick access adds them in one tap on Android 13+. The survey service refreshes them every few seconds only while a survey runs, and a widget that has lost its data says "No data" with the time of the last reading instead of showing an old value as live. When Android does not allow a start from the home screen, the button opens the app instead.
+- **Backup, no account setup:** one ZIP with sessions, finds, photos, voice notes, imported custom map layers, settings and the results of your group outings (leaderboards; display names and shared finds only, never group keys, identities or friends' positions).
+  - *Share backup…* hands it to any app through the Android share sheet (cloud storage, e-mail, messenger).
   - *Save to…* writes it to a file you pick (local storage or a cloud provider's folder).
   - *Automatic backup* drops a new ZIP into a folder you pick, daily and/or after each session, and keeps the newest ones.
-  - A reminder appears when the last backup is getting old. *Restore from file…* works with files in Google Drive too.
-- **Share / Open-With Import Hub:** share or open FieldTick backup ZIPs, RadiaCode tracks (`.rctrk` TSV/JSON), spectrum XML (RadiaCode/BecqMoni and ANSI N42.42), detector settings snapshots (`.fieldtick-settings.json`), app settings (`.fieldtick-app-settings.json`), detector configs (`fieldtick.detector-config`), and photos directly into FieldTick with safe content sniffing and previews. See [docs/IMPORT_FORMATS.md](docs/IMPORT_FORMATS.md).
+  - Cloud sync is the same manual route: share or save the ZIP to Google Drive or any cloud app, and restore it from there; there is no account or background upload.
+  - A reminder appears when the last backup is getting old. *Restore from file…* opens any backup file you pick with the Android file picker, including files kept in a cloud storage app.
+- **QR sample labels:** every find has a short label ID (like `FT-7K3P-Q9XM`) shown on its page. *Make label* lays out a QR label for a Brother 62 mm roll, 50 × 30 mm stock or an A4 sheet of 3 × 8 (with a start position, for sheets already part used) and prints it through Android printing, saves a PDF or shares PNG images; select several finds in the list (long press) for a batch. The QR code holds only the find's random ID, no location, name or readings, so a label can travel with the sample. *Scan label* (Finds top bar and the Live record menu) reads it with the camera, with a torch toggle and big buttons for gloves, and opens the find, or says plainly that it is not on this phone; the label ID can also be typed. `fieldtick://find/<id>` links open the same way. Scanning is on-device (zxing, no Google services), the camera is used for nothing else.
+- **Brother label printers (Wi-Fi and Bluetooth):** add a printer in Settings › Printers (find it on Wi-Fi, type its address, or pick a paired Bluetooth printer) and *Print on Brother* sends sample labels straight to it, one cut label after another, with progress and a clear retry / skip / use-the-loaded-roll choice when something is wrong (cover open, wrong roll, out of paper). The printer is asked what roll or tape is loaded and the label is laid out for it: on a wide roll (62 mm and up) a small QR code on the left and the details to its right, on narrow tape the code and a few lines along the tape. Choose what the label shows: label ID, name, person, date and time, location (off by default, because labels travel with the samples), main radiation chain (indicative) and dose rate. Implemented clean-room from Brother's published raster command references (QL-810W, QL-820NWB, QL-1110NWB, QL-1115NWB; PT-E550W, PT-P750W, PT-P900W, PT-P950NW, PT-P910BT; PT-P710BT as community-reported) and **tested with simulated printers only** until it has run on real hardware; details and how to verify on a printer are in [docs/printing/BROTHER.md](docs/printing/BROTHER.md). Printing stays between your phone and your printer.
+- **Voice notes on finds:** record a spoken note on a find, right after you mark it or later on its page: tap to start and stop, or hold the button like a walkie-talkie (up to 2 minutes each, several per find). The app pauses its ticks and routine speech while you talk, plays notes back with a seek bar, and can optionally turn one into text with Android's on-device speech recognition, so nothing leaves the phone. Notes are stored privately, are part of backups, and go into a shared trip only if you tick "Include voice notes".
+- **Share a trip with friends, no server:** *Share trip…* packs one or several walks with their finds (and optionally photos without GPS metadata, and spectra) into a single `.fieldtick` file you send with any app. Positions are exact by default for friends, or rounded to about 100 m for wider sharing; the file never contains a detector serial or any account. A friend opens it in FieldTick, sees a preview and either merges it into their records (private, marked "From …", deduplicated by UUID) or only shows it as a layer on the map. See [docs/IMPORT_FORMATS.md](docs/IMPORT_FORMATS.md#shared-trips-fieldtick).
+- **Check-source log:** Settings › Detector › Check source tracks whether a detector still reads the same on a reference source of your choice (a thoriated welding rod, a uraninite sample, potassium salt). *Run check* is guided: a background, then the source in the same place, counted until the net rate reaches your target uncertainty (3 % by default) or a time cap, with the live uncertainty on screen. Each detector and source gets a history chart with ±2σ error bars and its reference (the mean of the first runs, optionally corrected for the source's half-life), and a run that is off the reference is flagged in plain, factual words ("Reading 14 % below this source's reference (beyond expected statistical spread)"), never as a verdict on the detector's health. An opt-in reminder (every 30 days by default) notifies you when a check is due, the log is exported as CSV and is part of backups. See [docs/measurement/CHECK_SOURCE.md](docs/measurement/CHECK_SOURCE.md).
+- **Share / Open-With Import Hub:** share or open FieldTick backup ZIPs, RadiaCode tracks (`.rctrk` TSV/JSON), Safecast bGeigie logs (`.LOG`, checksum-validated), spectrum XML (RadiaCode/BecqMoni and ANSI N42.42), detector settings snapshots (`.fieldtick-settings.json`), app settings (`.fieldtick-app-settings.json`), detector configs (`fieldtick.detector-config`), and photos directly into FieldTick with safe content sniffing and previews. See [docs/IMPORT_FORMATS.md](docs/IMPORT_FORMATS.md).
 - **Integrations (opt-in):** stable **v1** JSON contract for automation and dashboards.
   - Local Android Broadcast API for Tasker, MacroDroid, Automate, and Home Assistant Companion ([`docs/integrations/BROADCAST_API.md`](docs/integrations/BROADCAST_API.md)).
   - MQTT (3.1.1 / 5.0, TLS / custom CA / SHA-256 pinning, Keystore-encrypted credentials) with Home Assistant auto-discovery ([`docs/integrations/MQTT.md`](docs/integrations/MQTT.md)).
@@ -92,15 +141,16 @@ I don't like AI slop content in apps and websites, and I believe AI should be us
 
 > **Detector scope:** FieldTick adds only field measurement detectors. GamaOko stationary monitors are not included as detector drivers; their public readings remain available through the read-only Žhavá místa community layer.
 
-<!-- supported-detectors:begin -->
+<!-- BEGIN GENERATED: supported-detectors -->
 ## Supported detectors
 
-Generated from metadata beside the production drivers; do not edit this section manually. Run `./gradlew generateSupportedDetectors` after changing a driver or its metadata. Simulator entries are identified separately and are not hardware validation. Status describes driver maturity; developer-mode visibility is controlled separately by the app. Every entry has a documentation link or an explicit note explaining the missing link. Drivers sharing a transport and guide are grouped so the transport is shown once.
+Generated from metadata beside the production drivers; do not edit this section manually. Run `./gradlew generateDocs` after changing a driver or its metadata. Simulator entries are identified separately and are not hardware validation. Status describes driver maturity; detectors still marked experimental are labelled as such in the app and can be switched off in Settings › Diagnostics › Detectors › Experimental detectors. Every entry has a documentation link or an explicit note explaining the missing link. Drivers sharing a transport and guide are grouped so the transport is shown once.
 
 ### [Atom (AtomFast / AtomSwift / AtomTag)](docs/drivers/ATOM.md)
 
 - **Transport:** Bluetooth LE (BLE GATT)
 - **Status:** Supported; read-only
+- **Models:** AtomFast, AtomSwift, AtomTag
 - **Implemented:** Live count rate and device dose rate; Accumulated dose, battery and temperature; Diagnostics and firmware information
 - **Limitations:** Read-only: no spectrum, alarms, time sync or settings writes. The pulse count rate is indicative and hardware testing is still pending.
 - **Attribution:** OpenRadiation (Apache-2.0), ble2mqtt and atomfast-esp32 (MIT). See [NOTICE](NOTICE).
@@ -110,22 +160,25 @@ Generated from metadata beside the production drivers; do not edit this section 
 #### Atom Spectra (shproto)
 
 - **Status:** Experimental
+- **Models:** Atom Spectra
 - **Implemented:** Live count rate; Gamma spectra and spectrum reset; Optional temperature, diagnostics and firmware information
 - **Limitations:** Experimental: FTDI FT232R is a shared USB bridge and is never auto-claimed; sensitivity is an uncalibrated placeholder and physical hardware validation is pending.
 - **Attribution:** FieldTick Kotlin code (Apache-2.0); VibeEngineering-LLC/atomspectra-esp32 protocol facts (MIT). See [NOTICE](NOTICE).
 
 #### GQ GMC
 
-- **Status:** Experimental; read-only
+- **Status:** Supported; read-only
+- **Models:** GQ GMC-280, GQ GMC-300, GQ GMC-320, GQ GMC-500, GQ GMC-500+, GQ GMC-600, GQ GMC-600+, GQ GMC-800
 - **Implemented:** Live count rate and interval counts; Diagnostics and firmware information
-- **Limitations:** Experimental and read-only: CH340 is a shared USB bridge and is never auto-claimed; dose rate is derived from the device tube profile and physical hardware validation is pending.
+- **Limitations:** Read-only: CH340 is a shared USB bridge and is never auto-claimed; dose rate is derived from the device tube profile and physical hardware validation is pending.
 - **Attribution:** FieldTick Kotlin code (Apache-2.0), mik3y/usb-serial-for-android (MIT), and GQ Electronics LLC protocol facts. See [NOTICE](NOTICE).
 
 #### Rad Pro
 
-- **Status:** Experimental; read-only
+- **Status:** Supported; read-only
+- **Models:** FNIRSI GC-01, FNIRSI GC-03, Bosean FS-600, Bosean FS-1000, Bosean FS-5000, Bosean FS2011, GQ GMC-800, UNI-T UT334A
 - **Implemented:** Live count rate and interval counts; Diagnostics and firmware information
-- **Limitations:** Experimental and read-only: generic USB bridges are never auto-claimed; dose rate is derived from the reported tube sensitivity and physical hardware validation is pending.
+- **Limitations:** Read-only: generic USB bridges are never auto-claimed; dose rate is derived from the reported tube sensitivity and physical hardware validation is pending.
 - **Attribution:** FieldTick Kotlin code (Apache-2.0), mik3y/usb-serial-for-android (MIT), and Gissio/radpro protocol facts (MIT). See [NOTICE](NOTICE).
 
 ### [Audio input](docs/drivers/AUDIO_INPUT.md)
@@ -148,6 +201,7 @@ Generated from metadata beside the production drivers; do not edit this section 
 #### uRADMonitor
 
 - **Status:** Experimental; read-only
+- **Models:** uRADMonitor A3, uRADMonitor KIT1, uRADMonitor D
 - **Implemented:** Live count rate; Temperature, diagnostics and firmware information
 - **Limitations:** Experimental and read-only: HTTP polling has a 20 second minimum period, dose rate is estimated from CPM, and physical hardware validation is pending.
 - **Attribution:** FieldTick Kotlin code (Apache-2.0); uRADMonitor protocol facts. See [NOTICE](NOTICE).
@@ -156,6 +210,7 @@ Generated from metadata beside the production drivers; do not edit this section 
 
 - **Transport:** Bluetooth LE (BLE GATT), LAN / Wi-Fi (TCP)
 - **Status:** Experimental; read-only
+- **Models:** KC761A, KC761B, KC761C, KC761CN
 - **Implemented:** Live count rate and device dose rate; Battery, temperature, diagnostics and firmware information; On-demand gamma spectra when calibration is available
 - **Limitations:** Experimental and read-only: BLE requires MTU 185 or greater; LAN requires network access; the advertised name, service UUID and hardware behavior need confirmation; no writes, resets, alarms or time sync.
 - **Attribution:** GImDX/kc761-ha (MIT) and vendor manual facts. See [NOTICE](NOTICE).
@@ -164,6 +219,7 @@ Generated from metadata beside the production drivers; do not edit this section 
 
 - **Transport:** Bluetooth LE (BLE Heart Rate service)
 - **Status:** Supported; read-only
+- **Models:** MultiGeiger
 - **Implemented:** Live CPM-derived count rate; Tube-specific estimated dose conversion; Diagnostics and firmware information
 - **Limitations:** Read-only BLE Heart Rate service; no device dose rate, spectrum, alarms or writes. BLE must be enabled in the MultiGeiger firmware and hardware testing is pending.
 - **Attribution:** ecocurious2/MultiGeiger (GPL-3.0, facts only). See [NOTICE](NOTICE).
@@ -172,6 +228,7 @@ Generated from metadata beside the production drivers; do not edit this section 
 
 - **Transport:** USB serial (USB CDC)
 - **Status:** Experimental
+- **Models:** Open Gamma Detector
 - **Implemented:** Live count rate and interval counts; Gamma spectra and spectrum reset; Diagnostics and firmware information
 - **Limitations:** Experimental: generic RP2040 CDC devices are never auto-claimed; sensitivity is an uncalibrated placeholder and physical hardware validation is pending.
 - **Attribution:** FieldTick Kotlin code (Apache-2.0); OpenGammaProject/Open-Gamma-Detector protocol facts (GPL-3.0). See [NOTICE](NOTICE).
@@ -180,6 +237,7 @@ Generated from metadata beside the production drivers; do not edit this section 
 
 - **Transport:** Bluetooth LE (BLE GATT), USB bulk (vendor interface)
 - **Status:** Supported
+- **Models:** RadiaCode RC-101, RadiaCode RC-102, RadiaCode RC-103, RadiaCode RC-103G, RadiaCode RC-110
 - **Implemented:** Live count rate, dose rate and accumulated dose; Spectra, resets, alarms, sound, vibration, display and locator controls; Time sync, diagnostics, firmware information, registers and settings backup
 - **Limitations:** BLE GATT and USB bulk; some model sensitivity data are assumptions, physical hardware verification remains pending, and firmware updates remain with the vendor app.
 - **Attribution:** cdump/radiacode and 303Bryan/ha-radiacode (MIT). See [NOTICE](NOTICE).
@@ -196,14 +254,16 @@ Generated from metadata beside the production drivers; do not edit this section 
 
 - **Transport:** Bluetooth LE (BLE GATT)
 - **Status:** Supported
+- **Models:** Raysid
 - **Implemented:** Live count rate and device dose rate; battery, charging and temperature; Compressed spectra, spectrum and dose resets, device alarms, sound and vibration; Diagnostics, firmware information and RSSI; optional experimental reads
-- **Limitations:** BLE GATT only; accumulated dose and some raw/version reads require experimental opt-in, and hardware verification items remain in RAYSID.md.
+- **Limitations:** BLE GATT only; accumulated dose and some raw/version reads are experimental (badged in the picker) and available while Settings › Diagnostics › Detectors › Experimental detectors is on (the default), and hardware verification items remain in RAYSID.md.
 - **Attribution:** LuRaCs RaysidClient (BSD-3-Clause), nullt3r/raysid-client (Apache-2.0), and manufacturer, GPL and unlicensed protocol facts. See [NOTICE](NOTICE).
 
 ### [Safecast bGeigie](docs/drivers/BGEIGIE.md)
 
 - **Transport:** Bluetooth LE (BLE GATT)
 - **Status:** Supported; read-only
+- **Models:** Safecast bGeigie Nano, Safecast bGeigie Mini, Safecast bGeigie NX
 - **Implemented:** Live CPM-derived count rate and exact five-second counts; Device GPS position, diagnostics and firmware information
 - **Limitations:** Read-only BLE; dose rate is derived and labelled estimated, void counts are skipped, current bGeigieCast firmware disables BLE, and hardware testing is pending.
 - **Attribution:** OpenRadiation (Apache-2.0) and Safecast protocol facts (no licence file). See [NOTICE](NOTICE).
@@ -211,9 +271,10 @@ Generated from metadata beside the production drivers; do not edit this section 
 ### [ScintiCore](docs/drivers/SCINTICORE.md)
 
 - **Transport:** Bluetooth LE (BLE GATT, WIM), USB serial (DPU UART, without the WIM)
-- **Status:** Experimental
-- **Implemented:** Live count rate, device dose rate and exact one-second counts; Battery and temperature; 4096-channel spectra, chunked transfer and spectrum reset; Sound/vibration control (mode-dependent), settings backup, confirmed energy-calibration restore; BLE click stream, graceful power-off (WIM), diagnostics and firmware information
-- **Limitations:** Experimental: implemented from the upstream ScintiCore_V1 spec but not yet validated on physical hardware. Firmware version/serial are not reported by either link and firmware updates are USB-only (not implemented in-app); the DPU's USB-C port serves an ASCII debug CLI, so the binary serial protocol needs a UART adapter; generic serial adapters are never auto-claimed; $SBR baud switching and $SED raw EEPROM writes are deliberately not exposed.
+- **Status:** Supported
+- **Models:** ScintiCore
+- **Implemented:** Live count rate, device dose rate and exact one-second counts; Battery and temperature; 4096-channel spectra, chunked transfer and spectrum reset; Sound/vibration control (mode-dependent), settings backup, confirmed energy-calibration restore; BLE click stream when enabled on the WIM, graceful power-off (WIM), diagnostics and firmware information
+- **Limitations:** Hardware validation pending: verified against the published protocol documents and the firmware source (OK1GAL/ScintiCore_V1, WIM and DPU), but not yet tried on a physical unit. Over BLE the WIM serves spectra from a cache refreshed one 128-channel block per second (up to ~32 s old, and not cleared by a reset until it refreshes), reports no SiPM bias, and boots with its click stream off (click events are offered only when it has been switched on). Firmware version/serial are not reported by either link and firmware updates are USB-only (not implemented in-app); the DPU's USB-C port serves an ASCII debug CLI, so the binary serial protocol needs a UART adapter; generic serial adapters are never auto-claimed; $SBR baud switching and $SED raw EEPROM writes are deliberately not exposed.
 - **Attribution:** FieldTick Kotlin code (Apache-2.0); protocol facts from OK1GAL/ScintiCore_V1 documentation and firmware (see repository LICENSE). See [NOTICE](NOTICE).
 
 ### [ScintiCore simulator](docs/drivers/SCINTICORE.md)
@@ -231,8 +292,7 @@ Generated from metadata beside the production drivers; do not edit this section 
 - **Implemented:** Live count rate; Optional dose rate and interval counts from the configured profile; Diagnostics
 - **Limitations:** Experimental and read-only: the user must select a preset or custom text protocol; unknown devices are never auto-claimed and behavior depends on the attached detector.
 - **Attribution:** FieldTick Kotlin code (Apache-2.0); protocol facts from the configured detector vendor. See [NOTICE](NOTICE).
-
-<!-- supported-detectors:end -->
+<!-- END GENERATED: supported-detectors -->
 
 ## Safety notice
 
@@ -252,8 +312,12 @@ Generated from metadata beside the production drivers; do not edit this section 
 ## Building
 
 Requirements:
-- JDK 21
-- Android SDK with platform `android-37.2` and build tools 37
+<!-- BEGIN GENERATED: build-requirements -->
+- JDK 21 (Temurin in CI)
+- Android SDK with platform `android-37.2` and build tools 37.0.0
+- Gradle 9.9.4 (use the wrapper), Android Gradle Plugin 9.5.3, Kotlin 2.5.0
+- compileSdk 37.2; phone minSdk 31, targetSdk 37; watch minSdk 30, targetSdk 36
+<!-- END GENERATED: build-requirements -->
 
 Steps:
 1. Put your SDK path in `local.properties`, which is not committed:
@@ -264,29 +328,22 @@ Steps:
    ```sh
    ./gradlew build                 # everything: unit, Robolectric and screenshot tests, lint
    ./gradlew readmeScreenshots     # re-render the README screenshots (docs/screenshots/readme/)
-   ./gradlew generateSupportedDetectors  # regenerate the Supported detectors section
-   ./gradlew checkSupportedDetectors     # fail if that section is stale
+   ./gradlew generateDocs          # regenerate every generated doc region (detectors, import caps, DB schema, versions, ...)
+   ./gradlew checkDocs             # fail if one is stale
    ./gradlew :app:assembleDebug    # phone app
    ./gradlew :wear:assembleDebug   # watch app (same applicationId, same signing key as the phone)
+   # Google Play flavour: no "install/update the watch app from the phone" (see docs/RELEASING.md)
+   ./gradlew :app:assembleRelease :wear:assembleRelease -Pfieldtick.playBuild=true
    ```
 
-The **Supported detectors** section is generated from `driver-metadata.json` files kept beside the
-production drivers. After adding or changing a driver, run `./gradlew generateSupportedDetectors` and
-commit the README together with its metadata. CI runs the generator tests and `checkSupportedDetectors`,
-so a stale section fails the build. See [Adding a detector](docs/drivers/ADDING_A_DETECTOR.md) for the
-metadata format.
+Parts of the documentation are generated from the code (the **Supported detectors** section from the
+`*-driver-metadata.json` files beside the drivers, the build requirements, size limits, database schema,
+module graph and permissions table). After changing the source of such a fact, run `./gradlew generateDocs`
+and commit the result; CI runs `checkDocs`, so a stale region fails the build. See
+[Contributing](CONTRIBUTING.md#generated-documentation) and
+[Adding a detector](docs/drivers/ADDING_A_DETECTOR.md) for the metadata format.
 
-The app includes **detector simulators**: during onboarding choose "Try with simulator", or enable them in Settings › Diagnostics. They work without hardware and are not hardware-validation claims.
-
-### Optional: direct Google Drive sync (advanced)
-
-Backup works out of the box: Settings › Backup › *Share backup…* or *Save to…* lets you pick the Google Drive app (or any other), with no Google Cloud project or API setup.
-
-If you want FieldTick to upload to Drive by itself in the background, you can build it with your own OAuth client. Create an OAuth client of type *Android* in your own Google Cloud project. Then add its client ID to `local.properties`:
-```properties
-fieldtick.drive.clientId=1234567890-abc123.apps.googleusercontent.com
-```
-[`core/drive/src/main/res/raw/drive_setup_guide.md`](core/drive/src/main/res/raw/drive_setup_guide.md) has the step-by-step guide. Only builds with a client ID show the *Advanced: direct Google Drive sync* section in Settings › Backup; without one it is hidden and nothing else changes.
+The app includes **detector simulators**: during onboarding choose "Try with simulator", or enable them with Settings › Diagnostics › Developer options (the RadiaCode simulator is also offered from the onboarding). They work without hardware and are not hardware-validation claims.
 
 ## Project layout
 
@@ -296,7 +353,9 @@ fieldtick.drive.clientId=1234567890-abc123.apps.googleusercontent.com
 | `core/detector-*`, `core/audiopulse-android` | Registered detector drivers and audio-input driver; see the generated list above |
 | `core/protocol` | RadiaCode protocol, data decoding and simulator; an implementation detail of the RadiaCode driver |
 | `core/signal`, `core/alarms` | Statistics (background, σ, hotspots, rock measurement, isotope hints) and the alarm engine |
-| `core/audio`, `core/data`, `core/location`, `core/export`, `core/drive` | Audio and speech, database and settings, GNSS, file formats, optional Drive sync |
+| `core/audio`, `core/data`, `core/location`, `core/export` | Audio and speech, database and settings, GNSS, file formats |
+| `core/brother` | Brother QL/PT raster protocol, model and media tables, label layout in printer dots, print-job runner (pure Kotlin) |
+| `core/qr` | QR codec (zxing-core), sample label IDs and `fieldtick://` links, label layout, PDF output and Brother label rendering, CameraX scanner |
 | `core/model`, `core/designsystem`, `core/wearbridge` | Shared models, theme, and the phone↔watch protocol |
 | `feature/community` | Community-data layer shared by every source: `CommunitySource` interface, polite HTTP, cache, map layer, filters, near me, detail sheet |
 | `feature/zhava`, `feature/safecast` | The Žhavá místa and Safecast sources (one interface each, registered in `app/ui/map/CommunitySources.kt`) |
@@ -305,7 +364,7 @@ fieldtick.drive.clientId=1234567890-abc123.apps.googleusercontent.com
 | `tools/screenshot-kit`, `tools/readme-composer` | README screenshot suite: test helpers and the image composer |
 | `tools/readme-detectors` | Generates and checks the README's Supported detectors section from driver metadata |
 
-[PLAN.md](PLAN.md) has the full design notes and implementation status. [docs/RELEASING.md](docs/RELEASING.md) explains releases, signing and the screenshots.
+[PLAN.md](PLAN.md) has the full design notes and implementation status. [docs/RELEASING.md](docs/RELEASING.md) explains releases, signing, the screenshots and the Google Play listing assets (`./gradlew storeAssets`).
 
 ## Not affiliated
 
@@ -316,7 +375,7 @@ fieldtick.drive.clientId=1234567890-abc123.apps.googleusercontent.com
 
 ## Community data sources
 
-Both layers are off until you switch them on in **Map → Layers**, and only the sources that are switched on are credited in the map's attribution bar. Data is fetched read-only, without an account or API key. The app caches it, sends at most one request per second per server, and backs off on errors. Test fixtures are hand-made; no data from either service is stored in this repository.
+Both layers are off until you switch them on in **Map → Prospecting layers → Community**, and only the sources that are switched on are credited in the map's attribution bar. Data is fetched read-only, without an account or API key. The app caches it, sends at most one request per second per server, and backs off on errors. Test fixtures are hand-made; no data from either service is stored in this repository.
 
 | Source | Data | Licence and credit shown |
 |---|---|---|
@@ -325,6 +384,10 @@ Both layers are off until you switch them on in **Map → Layers**, and only the
 
 Safecast counts per minute are converted to µSv/h only with the factors Safecast's own map export uses. That is 334 CPM per µSv/h for bGeigie drives, plus the listed legacy devices. Any other count rate is shown raw in cpm. The Safecast interpolated map tiles are **not** used: no policy for third-party apps could be found.
 
+## Privacy
+
+FieldTick collects no data: no accounts, analytics, ads or crash reporting. Everything stays on your device unless you export or share it. Reporting a problem on GitHub is optional and always started by you. See the [privacy policy](PRIVACY.md) ([česky](PRIVACY.cs.md), [slovensky](PRIVACY.sk.md)); it is also in the app under Settings › About.
+
 ## Licence
 
 FieldTick is licensed under the [Apache License 2.0](LICENSE).
@@ -332,7 +395,7 @@ FieldTick is licensed under the [Apache License 2.0](LICENSE).
 The RadiaCode protocol implementation builds on [cdump/radiacode](https://github.com/cdump/radiacode) and [303Bryan/ha-radiacode](https://github.com/303Bryan/ha-radiacode), both MIT. [NOTICE](NOTICE) has the attributions for all supported drivers.
 
 Map data and tiles are credited in the app:
-- © OpenStreetMap contributors, OpenFreeMap / OpenMapTiles;
+- © OpenStreetMap contributors, OpenFreeMap / OpenMapTiles; place search: Photon/Nominatim (OpenStreetMap) and GeoNames (CC BY 4.0);
 - ČÚZK and GKÚ orthophotos (CC BY 4.0);
 - optional national terrain/LIDAR hillshade from ČÚZK, ÚGKK SR/Freemap, GUGiK, GeoBasis-DE/BKG, basemap.at
   and Lechner DEM25 (licences and coverage: `docs/LIDAR_SOURCES.md`);

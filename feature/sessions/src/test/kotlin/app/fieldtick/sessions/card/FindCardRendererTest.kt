@@ -35,7 +35,7 @@ class FindCardRendererTest {
     ) = FindCard.build(
         ExportFind(
             name = name, wallMs = 1_798_100_000_000, lat = 50.37291, lon = 12.91864,
-            doseRateMicroSvH = dose, cps = 182.0, ratio = ratio, device = "RC-110-000001",
+            doseRateMicroSvH = dose, cps = 182.0, ratio = ratio, device = "RC-110-000042",
         ),
         locale = locale, zone = prague, placeName = "Jáchymov", blurMeters = 500,
         labels = FindCard.Labels(ratioPattern = "×%s pozadí"),

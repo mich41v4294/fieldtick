@@ -15,7 +15,11 @@ import app.fieldtick.audio.WatchCoverage
 import app.fieldtick.audio.media.HeadsetGesture
 import app.fieldtick.data.SessionStats
 import app.fieldtick.data.db.EventKinds
+import app.fieldtick.data.doselog.DeviceDoseTracker
+import app.fieldtick.data.doselog.DoseMath
 import app.fieldtick.data.db.Find
+import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.data.db.withVisibility
 import app.fieldtick.data.db.RockMeasurement
 import app.fieldtick.data.db.SpectrumSnapshot
 import app.fieldtick.data.settings.DeviceBackground
@@ -23,6 +27,8 @@ import app.fieldtick.location.Geo
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
+import app.fieldtick.model.CalibrationProvenance
+import app.fieldtick.model.CalibrationSourceKind
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.Sample
@@ -39,6 +45,7 @@ import app.fieldtick.session.DeviceSession
 import app.fieldtick.session.DeviceUpdate
 import app.fieldtick.session.SessionState
 import app.fieldtick.session.Target
+import app.fieldtick.session.isSimulated
 import app.fieldtick.signal.BackgroundState
 import app.fieldtick.signal.RockPhase
 import app.fieldtick.signal.RockResult
@@ -55,6 +62,7 @@ import app.fieldtick.signal.HotspotEventType
 import app.fieldtick.signal.spectrum.IsotopeClassifier
 import app.fieldtick.signal.spectrum.IsotopeHint
 import app.fieldtick.signal.spectrum.SpectrumData
+import app.fieldtick.signal.spectrum.EnergyCalibration
 import app.fieldtick.wearbridge.AlarmMessage
 import app.fieldtick.wearbridge.LiveFrame
 import app.fieldtick.wearbridge.WatchAction
@@ -69,6 +77,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -120,6 +129,11 @@ data class EngineTuning(
      */
     val restoredBackgroundCaptureMs: Long = 60_000,
     /**
+     * Simulated detectors only: how long the field is held at plain background before a background capture
+     * starts (the simulated device's own filter needs a few seconds to settle). 0 = start immediately.
+     */
+    val simulatorQuietLeadMs: Long = 5_000,
+    /**
      * A recording cut off (process death, reboot) at most this long ago, with the same detector, is continued
      * when recording starts again, instead of starting a new session.
      */
@@ -164,6 +178,9 @@ class SurveyEngine(
     private val texts: EngineTexts = EnglishEngineTexts,
     /** Single non-blocking hook for external integrations (broadcasts, MQTT / HA). */
     private val integrations: IntegrationSink = NoIntegrationSink,
+    /** The user's in-app energy calibration per detector (calibration wizard); the detector's own when it returns null. */
+    private val spectrumCalibration: app.fieldtick.detector.calibration.SpectrumCalibrationSource =
+        app.fieldtick.detector.calibration.SpectrumCalibrationSource.None,
 ) : EngineCommands {
 
     private val scope = CoroutineScope(
@@ -203,6 +220,8 @@ class SurveyEngine(
     private val pendingDeviceAlarms = mutableListOf<DeviceAlarmEvent>()
     private var sessionDose = 0.0
     private var prevDoseSample: Sample? = null
+    /** Picks the detector dose-counter readings written to the session (the personal dose log prefers them). */
+    private var deviceDoseTracker = DeviceDoseTracker()
     private val history = HistoryBuffer()
     private val recent = ArrayDeque<SignalSnapshot>()
     private var recorder: RecorderPort? = null
@@ -224,6 +243,9 @@ class SurveyEngine(
     private var rockTargetFindId: Long? = null
     /** Capture time of the background frozen at the start of a standard measurement (null = automatic/unknown). */
     private var rockBackgroundCapturedAt: Long? = null
+    /** The command that is holding a simulated detector quiet before a background capture starts. */
+    private var backgroundLeadJob: Job? = null
+    @Volatile private var backgroundSettling = false
     /** Armed by the open wizard: the watch's rock button then starts a standard measurement. */
     private var armedRockProtocol: RockProtocolSetup? = null
     private var armedRockFindId: Long? = null
@@ -266,6 +288,13 @@ class SurveyEngine(
     private val watchOutput = Channel<WatchOutput>(Channel.UNLIMITED)
 
     private data class FindRecord(val id: Long, val elapsedMs: Long, val fix: GeoFix?)
+
+    /**
+     * Latest audio facts. Declared before the `init` block on purpose: the pipelines started there may run their first
+     * item immediately (an immediate dispatcher, or the first settings emission), and [publishAudio] reads this. A
+     * declaration after `init` is still null at that moment ("AudioStatus.getMuted" NPE at app start).
+     */
+    private var lastAudioStatus = AudioStatus()
 
     init {
         device.sink = { updates.trySend(it) }
@@ -397,7 +426,12 @@ class SurveyEngine(
     fun startSurvey(target: Target, userVisible: Boolean): Job = postLifecycle { lifecycle.withLock { startLocked(target, userVisible) } }
 
     private suspend fun startLocked(target: Target, userVisible: Boolean) {
-        if (running && this.target == target) {
+        // A start for the running target is a duplicate of this survey — unless a power-off is expected
+        // (or finishing): then it is a real reconnect request and must restart from scratch. The early
+        // return below would otherwise swallow it (or restart only the session): the armed shutdown stays
+        // armed, the power-off notice stays set, and the dying session's queued DeviceUpdate.PoweredOff —
+        // which the full path below drops — would then stop the "reconnected" survey.
+        if (running && this.target == target && !expectedShutdown) {
             if (userVisible) enableAudioInternal()
             if (!device.isActive) device.start(target)
             return
@@ -423,6 +457,7 @@ class SurveyEngine(
         lastAlarmUpdate = Long.MIN_VALUE
         sessionDose = 0.0
         prevDoseSample = null
+        deviceDoseTracker = DeviceDoseTracker()
         pendingDeviceAlarms.clear()
         history.clear()
         recent.clear()
@@ -536,6 +571,9 @@ class SurveyEngine(
         device.stop()
         processor?.cancelRockMeasurement()
         processor?.cancelBackgroundCapture()
+        backgroundLeadJob = null
+        backgroundSettling = false
+        device.setSimulatorQuiet(false)
         processor = null
         currentSnap = null
         identity = null
@@ -558,7 +596,11 @@ class SurveyEngine(
         _state.update {
             it.copy(
                 phase = SurveyPhase.IDLE, alarms = AlarmInfo(), rock = RockInfo(), recording = RecordingInfo(), health = HealthInfo(),
-                detectorPoweredOff = it.detectorPoweredOff || expectedShutdown,
+                // A stopped simulated detector is off: the session owns the simulator instance, so stopping
+                // the session (manually or through a power-off) drops it — nothing is "still on" to reconnect
+                // to, and the notice with its Connect action is the way back in. A real detector keeps
+                // running after the app disconnects: only the power-off flow (expectedShutdown) judges it off.
+                detectorPoweredOff = it.detectorPoweredOff || expectedShutdown || target?.isSimulated == true,
                 link = it.link.copy(state = LinkState.DISCONNECTED, dataAgeMs = null, readingStale = false),
             )
         }
@@ -567,6 +609,7 @@ class SurveyEngine(
         if (r != null) {
             val chosen = chosenFix(clock.elapsedMs())
             integrations.onSessionEvent(_state.value, "stopped", r.sessionId, r.startWallMs, clock.wallMs(), chosen?.fix, chosen?.fromDetector == true)
+            deviceDoseTracker.last()?.let { (v, wall) -> r.event(DoseMath.DEVICE_DOSE_EVENT, AlarmLevel.NONE, DoseMath.counterPayload(v), wall) }
             r.event(EventKinds.DISCONNECTED, payload = "{\"reason\":\"survey stopped\"}", wallMs = clock.wallMs())
             withContext(NonCancellable) {
                 try {
@@ -718,6 +761,9 @@ class SurveyEngine(
         val snap = last ?: return
         lastDataElapsed = now
         currentSnap = snap
+        deviceDoseTracker.offer(_state.value.device?.deviceDoseMicroSv, clock.wallMs())?.let {
+            recorder?.event(DoseMath.DEVICE_DOSE_EVENT, AlarmLevel.NONE, DoseMath.counterPayload(it), clock.wallMs())
+        }
         // Publish the reading first: whatever fails below must not freeze the value shown (UI, notification, watch)
         // while the freshness stamp above says data is flowing. A stop/start may have changed the epoch while
         // alarm routing suspended; never let this batch write into the next survey.
@@ -784,6 +830,7 @@ class SurveyEngine(
     }
 
     private fun onBackgroundCaptured(b: BackgroundState) {
+        device.setSimulatorQuiet(false)
         log("background captured: ${fmt(b.cps)} ± ${fmt(b.cpsSigma)} cps, ${fmt(b.doseRateMicroSvH)} µSv/h, χ²/dof ${fmt(b.chi2PerDof)}${if (b.unsteady) " (unsteady)" else ""}")
         val serial = b.detectorSerial
         post {
@@ -1220,15 +1267,13 @@ class SurveyEngine(
                     cps = est.cps.takeIf { est.isKnown },
                     doseRateMicroSvH = est.doseRateMicroSvH.takeIf { est.isKnown },
                     capturedAtWallMs = cap?.capturedWallMs,
-                    captureProgress = prog?.progress,
+                    captureProgress = prog?.progress ?: if (backgroundSettling) 0f else null,
                     captureMeanCps = prog?.meanCps,
                     unsteady = cap?.unsteady == true,
                 ),
             )
         }
     }
-
-    private var lastAudioStatus = AudioStatus()
 
     private fun onAudioStatus(a: AudioStatus) {
         lastAudioStatus = a
@@ -1278,6 +1323,19 @@ class SurveyEngine(
     override fun captureBackground() {
         post {
             val p = processor ?: return@post log("set background: no detector data yet")
+            backgroundLeadJob?.cancel()
+            if (target?.isSimulated == true && tuning.simulatorQuietLeadMs > 0 && device.setSimulatorQuiet(true)) {
+                // Simulator only: no demo hotspots in the background capture.
+                backgroundSettling = true
+                backgroundLeadJob = currentCoroutineContext()[Job]
+                log("simulator: holding the field at background level before the capture")
+                _state.update { it.copy(background = it.background.copy(captureProgress = 0f, captureMeanCps = null)) }
+                try {
+                    delay(tuning.simulatorQuietLeadMs)
+                } finally {
+                    backgroundSettling = false
+                }
+            }
             p.startBackgroundCapture(clock.elapsedMs())
             log("background capture started (60 s; keep the detector away from finds)")
             _state.update { it.copy(background = it.background.copy(captureProgress = 0f, captureMeanCps = null)) }
@@ -1300,6 +1358,9 @@ class SurveyEngine(
 
     override fun cancelBackgroundCapture() {
         post {
+            backgroundLeadJob?.cancel()
+            backgroundLeadJob = null
+            device.setSimulatorQuiet(false)
             processor?.cancelBackgroundCapture()
             _state.update { it.copy(background = it.background.copy(captureProgress = null, captureMeanCps = null)) }
             publishBackground()
@@ -1452,8 +1513,7 @@ class SurveyEngine(
             peakDoseRate = finite(window.mapNotNull { it.doseRateMicroSvH.knownOrNull() }.maxOrNull() ?: 0.0),
             peakCps = finite(peak?.cps ?: 0.0),
             ratio = if (bg != null && peak != null) (peak.cps / bg.cps).takeIf { it.isFinite() } else null,
-            isPrivate = settings.sharing.privateByDefault,
-        )
+        ).withDefaultVisibility()
         if (!running || epoch != commandEpoch) return null
         val id = try {
             store.createFind(find)
@@ -1776,8 +1836,7 @@ class SurveyEngine(
             peakDoseRate = finite(r.peakMicroSvH),
             peakCps = finite(r.peakCps),
             ratio = r.ratio?.takeIf { it.isFinite() },
-            isPrivate = settings.sharing.privateByDefault,
-        )
+        ).withDefaultVisibility()
         val id = store.createFind(find)
         ensureCurrent()
         findsCount++
@@ -1792,6 +1851,10 @@ class SurveyEngine(
         }
         return id to true
     }
+
+    /** Group level during a group outing, otherwise the "new finds are private" setting (Private or Public). */
+    private suspend fun Find.withDefaultVisibility(): Find =
+        if (store.inGroupOuting()) withVisibility(FindVisibility.GROUP) else copy(isPrivate = settings.sharing.privateByDefault)
 
     /** A rock spectrum as stored ([id] null when saving failed); [rockOnly] = baseline-subtracted. */
     private class RockSpectrum(val id: Long?, val spectrum: Spectrum, val rockOnly: Boolean)
@@ -1815,7 +1878,7 @@ class SurveyEngine(
                     deviceSerial = id?.serial ?: r.detectorSerial, deviceModel = id?.model ?: r.detectorModel,
                     deviceDriver = id?.driverId ?: Target.DEFAULT_DRIVER, deviceKey = id?.storageKey ?: r.detectorSerial,
                     name = texts.rockSpectrumName(rockOnly),
-                ),
+                ).copy(a3 = sp.a3, calibration = sp.provenance),
             )
         }.onFailure { log("saving rock spectrum failed: ${it.message}") }.getOrNull()
         if (!running || epoch != spectrumEpoch) return null
@@ -1866,7 +1929,7 @@ class SurveyEngine(
                 realTimeS = sp.durationS.toDouble(), a0 = sp.a0, a1 = sp.a1, a2 = sp.a2, counts = sp.counts,
                 deviceSerial = id.serial, deviceModel = id.model, name = name, isBackground = isBackground,
                 deviceDriver = id.driverId, deviceKey = id.storageKey,
-            )
+            ).copy(a3 = sp.a3, calibration = sp.provenance)
             val sid = store.saveSpectrum(snap)
             if (!running || epoch != commandEpoch || identity?.storageKey != id.storageKey) {
                 throw CancellationException("spectrum snapshot was saved after the survey changed")
@@ -1911,9 +1974,10 @@ class SurveyEngine(
             runCatching {
                 val live = sp.durationS.toDouble()
                 if (live <= 0.0 || sp.counts.isEmpty()) return@runCatching null to false
-                val data = SpectrumData.fromCounts(sp.counts, live, sp.a0, sp.a1, sp.a2)
+                // Stored (lower-edge) coefficients to the analysis' channel-centre calibration.
+                val data = SpectrumData.fromCounts(sp.counts, live, sp.calibration)
                 val bgData = bg?.takeIf { it.counts.size == sp.counts.size && (it.liveTimeS ?: it.realTimeS) > 0 }
-                    ?.let { SpectrumData.fromCounts(it.counts, it.liveTimeS ?: it.realTimeS, it.a0, it.a1, it.a2) }
+                    ?.let { SpectrumData.fromCounts(it.counts, it.liveTimeS ?: it.realTimeS, EnergyCalibration.fromStored(it.calibrationCoefficients())) }
                 val input = bgData?.let { data.subtractBackground(it) } ?: data
                 IsotopeClassifier.classify(input) to (bgData != null)
             }.getOrElse { null to false }
@@ -1936,7 +2000,25 @@ class SurveyEngine(
         if (!running || epoch != commandEpoch || identity?.storageKey != expectedIdentity.storageKey) {
             throw CancellationException("$name completed after the survey changed")
         }
-        val sp = Spectrum.of(d, capabilities?.spectrum?.channels)
+        val read = Spectrum.of(d, capabilities?.spectrum?.channels)
+        // The user's own calibration (wizard) replaces the detector's coefficients, so the plot, isotope hint,
+        // saved snapshots and exports all use the same energy axis. It replaces *every* term: the wizard fits at most a
+        // quadratic, so a detector's cubic a3 (KC761) is deliberately set to 0 rather than mixed with the new terms
+        // (a quadratic fitted on the old axis plus the old a3 would be neither calibration). The provenance keeps the
+        // detector's own coefficients and says whether they changed since the in-app calibration was made (stale).
+        val key = expectedIdentity.storageKey
+        val own = if (read.truncated) null else spectrumCalibration.override(key, read.channels)
+        val sp = if (own == null) read else {
+            val record = spectrumCalibration.activeRecord(key, read.channels)
+            val device = read.coefficients
+            read.copy(
+                a0 = own.getOrElse(0) { 0.0 }, a1 = own.getOrElse(1) { 0.0 }, a2 = own.getOrElse(2) { 0.0 }, a3 = own.getOrElse(3) { 0.0 },
+                provenance = CalibrationProvenance(
+                    CalibrationSourceKind.IN_APP, record?.id, record?.version, record?.createdWallMs, device,
+                    stale = record != null && app.fieldtick.detector.calibration.isStale(record, device),
+                ),
+            )
+        }
         if (sp.truncated) throw DetectorStateException("$name: incomplete (${sp.channels} channels)")
         return sp
     }

@@ -3,7 +3,9 @@ package app.fieldtick.sessions.format
 import app.fieldtick.export.ExportFormat
 import app.fieldtick.export.FindValues
 import app.fieldtick.export.RadiaCodeNames
+import app.fieldtick.model.DoseFormat
 import app.fieldtick.model.DoseRateUnit
+import app.fieldtick.model.Measure
 import java.text.DecimalFormatSymbols
 import java.time.Instant
 import java.time.ZoneId
@@ -31,13 +33,24 @@ object SessionFormat {
     fun doseRate(microSvH: Double, locale: Locale, unit: DoseRateUnit = DoseRateUnit.MICRO_SV_H): String =
         if (!microSvH.isFinite()) DASH else localize(FindValues.doseRate(unit.fromMicroSvH(microSvH)), locale)
 
-    /** Dose rate with its unit symbol separated by a no-break space: `2,35 µSv/h`. */
+    /**
+     * Dose rate with its unit symbol separated by a no-break space: `2,35 μSv/h`. Scales the unit like every phone
+     * screen ([DoseFormat]): at most three significant digits, `1,00 mSv/h` instead of `1000 μSv/h`.
+     */
     fun doseRateWithUnit(microSvH: Double, locale: Locale, unit: DoseRateUnit = DoseRateUnit.MICRO_SV_H): String =
-        doseRate(microSvH, locale, unit) + NBSP + unit.label
+        if (!microSvH.isFinite()) DASH + NBSP + unit.label else DoseFormat.doseRate(microSvH, unit, locale).toString()
+
+    /** Headline dose rate as number and (scaled) unit, for the big value with a small unit beside it. */
+    fun doseRateMeasure(microSvH: Double, locale: Locale, unit: DoseRateUnit = DoseRateUnit.MICRO_SV_H): Measure =
+        if (!microSvH.isFinite()) Measure(DASH, unit.label) else DoseFormat.doseRate(microSvH, unit, locale)
 
     /** Accumulated dose (µSv), 3 significant digits: `0.42`, `3.21`, `12.4`. */
     fun dose(microSv: Double, locale: Locale): String =
         if (!microSv.isFinite()) DASH else localize(FindValues.doseRate(microSv), locale)
+
+    /** Accumulated dose as number and scaled unit (μSv, mSv, Sv), three significant digits. */
+    fun doseMeasure(microSv: Double, locale: Locale): Measure =
+        if (!microSv.isFinite()) Measure(DASH, "\u03BCSv") else DoseFormat.dose(microSv, locale)
 
     /** `182`, `45.3`, `3.21`. */
     fun cps(cps: Double, locale: Locale): String =
@@ -108,6 +121,17 @@ object SessionFormat {
         }
     }
 
+    /** Elevation in whole metres: `312 m`, `−12 m` (a true minus below sea level). */
+    fun elevation(m: Double, locale: Locale, withUnit: Boolean = true): String {
+        if (!m.isFinite()) return DASH
+        val r = m.roundToLong()
+        val digits = localizeInt(kotlin.math.abs(r), locale)
+        return (if (r < 0) "−" else "") + digits + if (withUnit) "${NBSP}m" else ""
+    }
+
+    /** Whole-number grouping per locale (`1 234` in cs, `1,234` in en). */
+    private fun localizeInt(v: Long, locale: Locale): String = java.text.NumberFormat.getIntegerInstance(locale).format(v)
+
     private fun roundTo(v: Double, step: Int): Long = ((v / step).roundToLong() * step)
 
     /** Localised medium date: `23 Dec 2026` (en), `23. 12. 2026` (cs). */
@@ -147,7 +171,7 @@ object SessionFormat {
             ExportFormat.fixed(abs(lon), decimals) + "°$NBSP$ew"
     }
 
-    /** Short model label: `RC-110` from `RadiaCode-110`, `RC-110`, or a serial `RC-110-000001`. */
+    /** Short model label: `RC-110` from `RadiaCode-110`, `RC-110`, or a serial `RC-110-000042`. */
     fun shortModel(model: String?, serial: String?): String? {
         val long = RadiaCodeNames.modelName(model, serial) ?: return null
         return if (long.startsWith("RadiaCode-")) "RC-" + long.removePrefix("RadiaCode-") else long

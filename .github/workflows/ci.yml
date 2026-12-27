@@ -28,9 +28,11 @@ jobs:
           # Only main writes the Gradle cache; pull requests read it.
           gradle-cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
-      # Keep the generated README and its metadata covered without running the screenshot suite.
-      - name: Supported detectors README
-        run: ./gradlew :tools:readme-detectors:test checkSupportedDetectors --stacktrace
+      # Generated documentation (detectors, import caps, DB schema, versions, module graph, driver index): the generator
+      # tests, then a check that no generated region is stale. Fix with `./gradlew generateDocs` or the
+      # `update-screenshots` label (see CONTRIBUTING.md). The manifest-based permissions table is checked below.
+      - name: Generated docs
+        run: ./gradlew :tools:readme-detectors:test checkDocs --stacktrace
 
       # The README screenshot suite (*ReadmeShots) is excluded from the normal build.
       - name: Build
@@ -49,6 +51,53 @@ jobs:
             exit 1
           fi
 
+      # The Google Play configuration (-Pfieldtick.playBuild=true) must stay free of everything that installs the
+      # watch app from the phone: compile + test it, then check the merged manifests and the phone's runtime classpath.
+      - name: Google Play configuration (no phone-to-watch install)
+        run: |
+          ./gradlew :core:wearbridge:test :feature:settings:compileDebugKotlin :app:compileDebugKotlin :wear:compileDebugKotlin \
+            :app:processReleaseManifest :wear:processReleaseManifest :wear-watchface:assembleDebug -Pfieldtick.playBuild=true --stacktrace
+          if grep -rq "REQUEST_INSTALL_PACKAGES\|ApkInstallResultReceiver" \
+              app/build/intermediates/merged_manifests/release wear/build/intermediates/merged_manifests/release; then
+            echo "::error::The Google Play configuration still declares the phone-to-watch install"
+            exit 1
+          fi
+          ./gradlew :app:dependencies --configuration releaseRuntimeClasspath -q -Pfieldtick.playBuild=true > play-deps.txt
+          if grep -qiE "core:adb" play-deps.txt; then
+            echo "::error::The Google Play configuration still depends on the ADB client"
+            exit 1
+          fi
+
+      # Google Drive sync is opt-in (-Pfieldtick.driveSync=true, default off). The default configuration must contain
+      # no Drive/OAuth code (no :core:drive, AppAuth, redirect activity); the opt-in configuration must still build.
+      - name: Default build has no Drive sync; the opt-in configuration compiles and tests
+        run: |
+          ./gradlew :app:processReleaseManifest --stacktrace
+          if grep -rqiE "appauth|RedirectUriReceiverActivity|FOREGROUND_SERVICE_DATA_SYNC" app/build/intermediates/merged_manifests/release; then
+            echo "::error::The default configuration still declares Drive/OAuth components"
+            exit 1
+          fi
+          ./gradlew :app:dependencies --configuration releaseRuntimeClasspath -q > default-deps.txt
+          if grep -qiE "project ':core:drive'|appauth" default-deps.txt; then
+            echo "::error::The default configuration still depends on :core:drive / AppAuth"
+            exit 1
+          fi
+          ./gradlew :core:drive:testDebugUnitTest :feature:settings:testDebugUnitTest :app:compileDebugKotlin :wear:compileDebugKotlin \
+            -Pfieldtick.driveSync=true --stacktrace
+          ./gradlew :app:compileDebugKotlin :wear:compileDebugKotlin -Pfieldtick.driveSync=true -Pfieldtick.playBuild=true --stacktrace
+
+      # The permissions table of docs/PERMISSIONS.md comes from the merged release manifests of both build
+      # configurations; they are exported one after the other (the Play switch is a global Gradle property).
+      # The licence inventories (NOTICE, third_party_licenses/README.md) come from the licensee reports of the four
+      # build configurations (default/Play x without/with Drive sync); the same run fails when a dependency's licence
+      # is not on the allowlist in build.gradle.kts.
+      - name: Generated permissions and licence docs (default and Google Play manifests, four licensee configurations)
+        run: |
+          ./gradlew exportMergedManifests --stacktrace
+          ./gradlew exportMergedManifests -Pfieldtick.playBuild=true -Pdocs.manifestVariant=play --stacktrace
+          .github/scripts/export-licensee.sh
+          ./gradlew checkDocs -Pdocs.full --stacktrace
+
       - name: Upload test and lint reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -57,5 +106,97 @@ jobs:
           path: |
             **/build/reports/
             **/build/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # Screenshot regression goldens are not stored in git: main records them (below) and publishes the
+  # `roborazzi-baseline` artifact; pull requests compare against the newest one. Recording and comparing both
+  # happen only here, on the pinned runner image and JDK, never on a developer machine.
+  screenshot-baseline:
+    name: Record screenshot baseline (main)
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-build
+        with:
+          gradle-cache-read-only: "false"
+
+      # --no-build-cache: a golden must always be rendered, never restored from a cache.
+      - name: Record Roborazzi goldens
+        run: ./gradlew recordRoborazziDebug --continue --no-build-cache --stacktrace
+
+      - name: Stage baseline
+        run: .github/scripts/roborazzi-stage.sh baseline-stage
+
+      - name: Upload baseline
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: roborazzi-baseline
+          path: baseline-stage
+          retention-days: 90
+          if-no-files-found: error
+
+  screenshot-compare:
+    name: Compare screenshots with the main baseline
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read   # download the baseline artifact of main (also granted to fork pull requests)
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-build
+
+      - name: Download the baseline recorded on main
+        id: baseline
+        continue-on-error: true
+        run: .github/scripts/roborazzi-fetch-baseline.sh
+
+      # The artifact expires after 90 days (or main has not recorded one yet): record it from the merge-base.
+      - name: Record a baseline from the merge-base
+        if: steps.baseline.outcome == 'failure'
+        id: mergebase
+        continue-on-error: true
+        run: |
+          base="$(git merge-base origin/main HEAD)"
+          git worktree add "$RUNNER_TEMP/base" "$base"
+          (cd "$RUNNER_TEMP/base" && ./gradlew recordRoborazziDebug --continue --no-build-cache --stacktrace             && "$GITHUB_WORKSPACE/.github/scripts/roborazzi-stage.sh" baseline-stage             && cp -R baseline-stage/. "$GITHUB_WORKSPACE/")
+          echo "baseline_run=merge-base $base" >> "$GITHUB_OUTPUT"
+
+      # Compare, do not verify: the baseline lives on main, so a pull request can never "accept" an intended UI
+      # change and a hard failure would block every UI change. The result is a summary plus the diff images.
+      - name: Compare screenshots
+        id: compare
+        if: steps.baseline.outcome == 'success' || steps.mergebase.outcome == 'success'
+        continue-on-error: true
+        run: ./gradlew compareRoborazziDebug --continue --no-build-cache --stacktrace
+
+      - name: Summarise differences
+        id: summary
+        if: steps.compare.outcome != 'skipped'
+        run: .github/scripts/roborazzi-summary.sh screenshot-diffs "the baseline of main (${{ steps.baseline.outputs.baseline_run || steps.mergebase.outputs.baseline_run }})"
+
+      - name: No baseline available
+        if: steps.baseline.outcome == 'failure' && steps.mergebase.outcome != 'success'
+        run: echo "::warning::No screenshot baseline could be restored or recorded; the screenshot comparison was skipped."
+
+      - name: Upload screenshot diffs
+        if: steps.summary.outputs.differing != '' && steps.summary.outputs.differing != '0'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshot-diffs
+          path: screenshot-diffs
           retention-days: 14
           if-no-files-found: ignore

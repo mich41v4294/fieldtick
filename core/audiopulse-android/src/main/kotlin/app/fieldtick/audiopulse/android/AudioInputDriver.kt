@@ -302,8 +302,19 @@ class AudioInputConnection(
         val s: PhaSpectrum = processor?.spectrum() ?: throw app.fieldtick.detector.DetectorStateException("no spectrum in this mode")
         // Uncalibrated: [0, 1] = "energy is the channel number" (DetectorSpectrum has no flag for it).
         // The app must treat exactly this as uncalibrated: no keV axis, no isotope hints.
-        val cal = s.calibration?.coefficients ?: UNCALIBRATED
+        // The AudioPulse calibration is fitted on peak centroids with channel i's counts at i (pulse height
+        // floor(x) = i, so its centre is i + ½). DetectorSpectrum coefficients follow the N42 lower-edge convention
+        // (channel i spans [i, i+1)), so they are shifted by half a channel: e(x) = c(x − ½).
+        val cal = s.calibration?.coefficients?.let(::centreToLowerEdge) ?: UNCALIBRATED
         return DetectorSpectrum(s.counts.copyOf(), s.realTimeS.toLong(), cal, accumulated = false)
+    }
+
+    /** `e(x) = c(x − ½)` for up to three coefficients (see docs/design/SPECTRUM_ANALYSIS.md, "Channel convention"). */
+    private fun centreToLowerEdge(c: List<Double>): List<Double> {
+        val c0 = c.getOrElse(0) { 0.0 }
+        val c1 = c.getOrElse(1) { 0.0 }
+        val c2 = c.getOrElse(2) { 0.0 }
+        return listOf(c0 - c1 / 2 + c2 / 4, c1 - c2, c2).take(c.size.coerceAtLeast(2))
     }
 
     private fun firmwareInfo() = FirmwareInfo(

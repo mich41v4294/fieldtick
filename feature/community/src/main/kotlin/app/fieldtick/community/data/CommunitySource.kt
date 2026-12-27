@@ -19,6 +19,8 @@ enum class Capability {
     PHOTOS,
     /** A richer point detail can be loaded on tap. */
     POINT_DETAILS,
+    /** Community-drawn polygons (areas of interest), one bulk list. */
+    AREAS,
 }
 
 /** Marker shape of a source's points (own finds are always circles, stations rounded squares). */
@@ -126,6 +128,12 @@ interface CommunitySource {
     suspend fun cachedPoints(): Loaded<List<CommunityPoint>>? = null
 
     suspend fun stations(force: Boolean = false): LoadResult<List<CommunityStation>> = emptyOk()
+
+    /** Community-drawn areas (polygons), one cached bulk list; only for sources with [Capability.AREAS]. */
+    suspend fun areas(force: Boolean = false): LoadResult<List<CommunityArea>> = emptyOk()
+
+    /** Cached copy of [areas] only (no network); also the offline-pack API. */
+    suspend fun cachedAreas(): Loaded<List<CommunityArea>>? = null
 
     suspend fun routesIn(bounds: GeoBounds, viewZoom: Double, force: Boolean = false): LoadResult<List<CommunityRoute>> = emptyOk()
 

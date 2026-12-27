@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Inštalácia aplikácie do hodiniek z telefónu (len sideload verzie; vo verzii pre Google Play chýba). -->
+    <string name="ft_settings_watch_install_title">Inštalácia FieldTicku do hodiniek</string>
+    <string name="ft_settings_watch_install_sending">Odosielanie aplikácie do hodiniek… %1$d / %2$d</string>
+    <string name="ft_settings_watch_install_confirming">Odoslané. Potvrďte inštaláciu na hodinkách.</string>
+    <string name="ft_settings_watch_install_hint">FieldTick už musí byť v hodinkách spustený a APK musí byť podpísané rovnakým kľúčom ako nainštalovaná verzia. Nič sa nenainštaluje bez vášho potvrdenia na hodinkách.</string>
+    <string name="ft_settings_watch_install_cancel">Zrušiť</string>
+    <string name="ft_settings_watch_install_ok">FieldTick je v hodinkách nainštalovaný.</string>
+    <string name="ft_settings_watch_install_cancelled">Inštalácia zrušená.</string>
+    <string name="ft_settings_watch_install_no_watch">Hodinky nie sú pripojené. Spárujte hodinky a skúste to znova.</string>
+    <string name="ft_settings_watch_install_no_response">Hodinky neodpovedali. FieldTick musí byť v hodinkách už nainštalovaný, alebo je jeho aplikácia pre hodinky pre tento spôsob príliš stará. Použite namiesto toho „Bezdrôtové ladenie“.</string>
+    <string name="ft_settings_watch_install_transfer_failed">Prenos do hodiniek zlyhal. Udržujte obe zariadenia blízko seba a skúste to znova.</string>
+    <string name="ft_settings_watch_install_read_failed">Vybraný súbor sa nepodarilo prečítať.</string>
+    <string name="ft_settings_watch_install_invalid_apk">Tento súbor nie je APK.</string>
+    <string name="ft_settings_watch_install_too_large">Tento súbor je príliš veľký na to, aby bol aplikáciou pre hodinky.</string>
+    <string name="ft_settings_watch_install_no_permission">FieldTick ešte nesmie v hodinkách inštalovať aplikácie. Povoľte mu to na stránke nastavení, ktorá sa vám otvorila v hodinkách, a skúste to znova.</string>
+    <string name="ft_settings_watch_install_install_failed">Hodinky inštaláciu odmietli — APK je podpísané iným kľúčom, alebo je staršie ako nainštalovaná verzia.</string>
+    <string name="ft_settings_watch_install_confirm_timeout">Hodinky inštaláciu nikdy nepotvrdili. Otvorte FieldTick v hodinkách a skúste to znova.</string>
+
+    <string name="ft_adbinstall_method_body">Vyberte spôsob inštalácie:\n\n• Cez aplikáciu v hodinkách — rýchle; hodinky vás požiadajú o potvrdenie. FieldTick už musí byť v hodinkách spustený.\n• Bezdrôtové ladenie — funguje aj vtedy, keď FieldTick v hodinkách ešte nie je; telefón sa s hodinkami raz spáruje.</string>
+    <string name="ft_adbinstall_method_watch">Cez aplikáciu v hodinkách</string>
+    <string name="ft_adbinstall_method_adb">Bezdrôtové ladenie</string>
+
+    <string name="ft_adbinstall_prepare_body">FieldTick sa vie nainštalovať do hodiniek cez Wi-Fi pomocou bezdrôtového ladenia — počítač nie je potrebný.\n\nV hodinkách:\n1. Odomknite Možnosti pre vývojárov: sedemkrát ťuknite na číslo zostavy (Nastavenia → Systém → Informácie; pri Galaxy Watch: Nastavenia → Informácie o hodinkách → Softvér → Verzia softvéru).\n2. V Možnostiach pre vývojárov zapnite Ladenie ADB a Bezdrôtové ladenie.\n3. Pripojte hodinky k rovnakej sieti Wi-Fi ako tento telefón.\n\nPotom telefón raz spárujete s hodinkami pomocou kódu, ktorý hodinky zobrazia.</string>
+    <string name="ft_adbinstall_already_paired">Už spárované — preskočiť</string>
+    <string name="ft_adbinstall_next">Ďalej</string>
+    <string name="ft_adbinstall_pair_body">V hodinkách otvorte Bezdrôtové ladenie → Spárovať nové zariadenie a nechajte túto obrazovku otvorenú. Vyberte hodinky nižšie (alebo zadajte adresu, ktorú zobrazujú) a zadajte šesťmiestny kód.</string>
+    <string name="ft_adbinstall_nothing_found">Hodinky zatiaľ nenájdené. Nechajte v hodinkách otvorenú obrazovku párovania, alebo nižšie zadajte ich adresu.</string>
+    <string name="ft_adbinstall_discovery_failed">Táto sieť alebo telefón automatické vyhľadávanie nepovoľuje. Zadajte adresu zobrazenú v hodinkách.</string>
+    <string name="ft_adbinstall_address_label">Adresa (IP:port)</string>
+    <string name="ft_adbinstall_code_label">Šesťmiestny kód na párovanie</string>
+    <string name="ft_adbinstall_pair">Spárovať</string>
+    <string name="ft_adbinstall_pairing">Párovanie…</string>
+    <string name="ft_adbinstall_connect_body">V hodinkách otvorte Bezdrôtové ladenie a vyberte hodinky nižšie, alebo zadajte adresu z tej obrazovky (IP adresa a port hore, nie port na párovanie).</string>
+    <string name="ft_adbinstall_paired">Spárované s hodinkami.</string>
+    <string name="ft_adbinstall_install">Nainštalovať</string>
+    <string name="ft_adbinstall_installing">Odosielanie aplikácie do hodiniek… %1$d %%</string>
+    <string name="ft_adbinstall_connecting">Pripájanie k hodinkám…</string>
+    <string name="ft_adbinstall_installing_hint">Udržujte hodinky hore, blízko telefónu a pripojené k Wi-Fi. Môže to trvať minútu alebo dve.</string>
+    <string name="ft_adbinstall_try_again">Skúsiť znova</string>
+    <string name="ft_adbinstall_preparing">Kontrolujem APK…</string>
+
+    <string name="ft_adbinstall_issue_not_paired">Hodinky tento telefón ešte nepoznajú. Spárujte znova: v hodinkách otvorte Bezdrôtové ladenie → Spárovať nové zariadenie.</string>
+    <string name="ft_adbinstall_issue_wrong_code">Tento kód nebol prijatý. V hodinkách znova otvorte Spárovať nové zariadenie, získajte nový kód a zadajte ho.</string>
+    <string name="ft_adbinstall_issue_pairing_unsupported">Tento telefón nedokáže dokončiť bezdrôtové párovanie (export zabezpečeného kľúča nie je dostupný). Spárujte hodinky z počítača príkazom „adb pair“ a potom znova použite Nainštalovať.</string>
+    <string name="ft_adbinstall_issue_pairing_failed">Párovanie zlyhalo. Nechajte v hodinkách otvorenú obrazovku párovania a skúste to znova.</string>
+    <string name="ft_adbinstall_issue_unreachable">K hodinkám sa nepodarilo pripojiť. Skontrolujte, že je zapnuté Bezdrôtové ladenie, hodinky sú v rovnakej sieti Wi-Fi a adresa aj port sú aktuálne.</string>
+    <string name="ft_adbinstall_issue_timeout">Hodinky neodpovedali včas. Zobuďte hodinky a skúste to znova.</string>
+    <string name="ft_adbinstall_issue_connection_lost">Spojenie s hodinkami sa prerušilo. Udržujte hodinky hore a pripojené k Wi-Fi a skúste to znova.</string>
+    <string name="ft_adbinstall_issue_unreadable">Toto APK sa nedá prečítať — vyzerá poškodene.</string>
+    <string name="ft_adbinstall_issue_wrong_package">Toto APK nie je FieldTick.</string>
+    <string name="ft_adbinstall_issue_not_signed">Toto APK nie je podpísané, takže by ho hodinky odmietli. Použite podpísanú zostavu (ladiacu, alebo vydanie podpísané vaším kľúčom).</string>
+    <string name="ft_adbinstall_issue_different_key">Toto APK je podpísané iným kľúčom než aplikácia v telefóne. Aplikácie v telefóne a v hodinkách musia zdieľať jeden podpisový kľúč, inak spolu nemôžu komunikovať.</string>
+    <string name="ft_adbinstall_issue_update_incompatible">V hodinkách je už FieldTick podpísaný iným kľúčom, takže ho nemožno aktualizovať. Najprv FieldTick v hodinkách odinštalujte (dáta v hodinkách sa stratia) a potom inštaláciu zopakujte.</string>
+    <string name="ft_adbinstall_issue_version_downgrade">V hodinkách je už novší FieldTick než toto APK. Vyberte novšiu zostavu, alebo najprv FieldTick v hodinkách odinštalujte.</string>
+    <string name="ft_adbinstall_issue_insufficient_storage">V hodinkách nie je dosť miesta. Uvoľnite miesto a skúste to znova.</string>
+    <string name="ft_adbinstall_issue_invalid_package">Hodinky súbor odmietli ako neplatný balík.</string>
+    <string name="ft_adbinstall_issue_older_sdk">Aplikácia pre hodinky vyžaduje novší Wear OS, než majú tieto hodinky.</string>
+    <string name="ft_adbinstall_issue_no_result">Hodinky nehlásili výsledok. Skontrolujte, či je FieldTick už v hodinkách; ak nie, skúste to znova.</string>
+    <string name="ft_adbinstall_issue_refused">Hodinky inštaláciu odmietli. Skúste to znova; ak to nepomôže, nainštalujte z počítača príkazom „adb install“.</string>
+    <string name="ft_adbinstall_issue_bad_address">Toto nie je platná adresa. Použite tvar 192.168.1.57:37123.</string>
+</resources>

@@ -9,6 +9,10 @@
     <string name="rec_error_save">Súbor sa nepodarilo uložiť</string>
     <string name="rec_error_share">Zdieľanie zlyhalo: %1$s</string>
     <string name="rec_error_photo">Fotka nebola pridaná: %1$s</string>
+    <string name="rec_grp_kept">Pridané medzi vaše nálezy.</string>
+    <string name="rec_grp_keep_failed">Nález sa nepodarilo ponechať.</string>
+    <string name="rec_find_gone">Tento nález už neexistuje.</string>
+    <string name="rec_error_photo_find_gone">Fotka nebola pridaná: nález už neexistuje.</string>
     <string name="rec_error_no_app">Žiadna aplikácia to nevie otvoriť</string>
     <string name="rec_error_no_browser">Nie je nainštalovaný žiadny prehliadač</string>
     <string name="rec_error_no_camera">Nie je k dispozícii fotoaparát ani výber fotiek</string>
@@ -21,6 +25,11 @@
     <string name="rec_map_fullscreen">Mapa na celú obrazovku</string>
     <string name="rec_map_close_fullscreen">Zavrieť mapu na celej obrazovke</string>
     <string name="rec_map_session_selection_cd">Mapa vychádzky. Vybraný čas %1$s, poloha %2$s, priemerný dávkový príkon %3$s</string>
+    <string name="rec_map_track_point_title">Vzorka trasy</string>
+    <string name="rec_map_track_point_time">Čas</string>
+    <string name="rec_map_track_point_dose">Dávkový príkon</string>
+    <string name="rec_map_track_point_location">Poloha</string>
+    <string name="rec_map_track_point_elapsed">Uplynulý čas</string>
 
     <string name="rec_spectrum_current">Toto spektrum</string>
     <string name="rec_spectrum_background">Pozadie</string>
@@ -48,4 +57,18 @@
     <string name="rec_conf_low">nízka istota</string>
     <string name="rec_conf_medium">stredná istota</string>
     <string name="rec_conf_high">vysoká istota</string>
+    <string name="rec_voice_saved">Hlasová poznámka uložená</string>
+    <string name="rec_voice_saved_limit">Hlasová poznámka uložená. Dlhšia byť nemôže.</string>
+    <string name="rec_voice_too_short">Príliš krátke, nahrávka sa neuložila. Klepnutím nahrávanie spustíte a ďalším klepnutím ukončíte, alebo tlačidlo podržte, kým hovoríte.</string>
+    <string name="rec_voice_error_save">Hlasovú poznámku sa nepodarilo uložiť.</string>
+    <string name="rec_voice_error_start">Nahrávanie sa nepodarilo spustiť. Mikrofón možno používa iná aplikácia.</string>
+    <string name="rec_voice_mic_busy">Mikrofón práve počíta impulzy pre váš detektor. Ak chcete nahrať poznámku, ukončite toto meranie.</string>
+    <string name="rec_voice_error_play">Túto hlasovú poznámku nie je možné prehrať.</string>
+    <string name="rec_voice_transcribed">Text bol pridaný do poznámky.</string>
+    <string name="rec_voice_no_speech">Nebola rozpoznaná žiadna reč.</string>
+    <string name="rec_voice_language">Rozpoznávanie reči pre tento jazyk nie je v telefóne nainštalované.</string>
+    <string name="rec_voice_error_transcribe">Poznámku sa nepodarilo prepísať.</string>
+    <string name="rec_voice_permission_needed">Hlasové poznámky potrebujú mikrofón. Povoľte ho, aby ste mohli nahrávať.</string>
+    <string name="rec_voice_permission_blocked">Prístup k mikrofónu je pre FieldTick vypnutý. Ak chcete nahrávať hlasové poznámky, zapnite ho v nastaveniach.</string>
+    <string name="rec_voice_open_settings">Nastavenia</string>
 </resources>

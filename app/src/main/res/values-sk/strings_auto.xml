@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_alerts_action">Upozornenia</string>
+    <string name="auto_alerts_title">Posledné upozornenia</string>
+    <string name="auto_alerts_empty">Zatiaľ žiadne upozornenia</string>
+    <string name="auto_row_dose">Dávkový príkon</string>
+    <string name="auto_row_detector">Detektor</string>
+    <string name="auto_row_alert">Posledné upozornenie</string>
+    <string name="auto_no_survey">Meranie nebeží</string>
+    <string name="auto_no_reading">Zatiaľ žiadna hodnota</string>
+    <string name="auto_no_alert">Žiadne</string>
+    <string name="auto_alert_cleared">Späť v norme</string>
+    <string name="auto_mark_spot">Označiť miesto</string>
+    <string name="auto_spot_marked">Miesto označené</string>
+    <string name="auto_spot_failed">Miesto sa nepodarilo označiť</string>
+    <string name="auto_starting">Spúšťam meranie…</string>
+    <string name="auto_stopped">Meranie zastavené</string>
+    <string name="auto_phone_needed_title">Použite telefón</string>
+    <string name="auto_phone_needed">Detektor pripojte alebo meranie spustite vo FieldTicku v telefóne. Na telefón sa pozerajte, len keď je to bezpečné.</string>
+    <string name="auto_spot_no_position">Zatiaľ bez polohy</string>
+    <string name="auto_phone_needed_detector">Najprv pripojte detektor vo FieldTicku v telefóne. Na telefón sa pozerajte, len keď je to bezpečné.</string>
+    <string name="auto_phone_needed_recording">Najprv zastavte bežiaci záznam vo FieldTicku v telefóne. Na telefón sa pozerajte, len keď je to bezpečné.</string>
+    <string name="auto_phone_needed_location">Najprv povoľte polohu vo FieldTicku v telefóne. Na telefón sa pozerajte, len keď je to bezpečné.</string>
+</resources>

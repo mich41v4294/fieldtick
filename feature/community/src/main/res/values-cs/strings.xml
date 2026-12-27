@@ -65,7 +65,7 @@
     <string name="cm_near_none">Nic do 50\u00A0km.</string>
     <string name="cm_has_photo">Má fotku</string>
     <string name="cm_legend">Legenda</string>
-    <string name="cm_legend_scale">µSv/h. Barvy odpovídají vašim úrovním alarmu a pozadí ve FieldTicku, takže komunitní místa i vaše nálezy vypadají stejně.</string>
+    <string name="cm_legend_scale">μSv/h. Barvy odpovídají vašim úrovním alarmu a pozadí ve FieldTicku, takže komunitní místa i vaše nálezy vypadají stejně.</string>
     <string name="cm_legend_photo">Komunitní místo s fotkami (silný okraj)</string>
     <string name="cm_legend_cluster">Skupina míst: barva nejaktivnějšího, počet míst</string>
     <string name="cm_legend_station">Monitorovací stanice, poslední hodnota (čtverec)</string>
@@ -93,8 +93,8 @@
     <string name="cm_untitled_point">Měření</string>
     <string name="cm_other_not_shown">Tento typ záznamu FieldTick nekreslí; otevřete ho na webu %1$s.</string>
     <string name="cm_ratio_own_bg">≈\u00A0×%1$s vašeho změřeného pozadí</string>
-    <string name="cm_ratio_typical_bg">≈\u00A0×%1$s běžného pozadí (%2$s\u00A0µSv/h)</string>
-    <string name="cm_unit_not_convertible">Četnost impulzů závisí na detektoru, nelze ji převést na µSv/h.</string>
+    <string name="cm_ratio_typical_bg">≈\u00A0×%1$s běžného pozadí (%2$s\u00A0μSv/h)</string>
+    <string name="cm_unit_not_convertible">Četnost impulzů závisí na detektoru, nelze ji převést na μSv/h.</string>
     <string name="cm_flag_temporary">Dočasné</string>
     <string name="cm_flag_obsolete">Zastaralé</string>
     <string name="cm_info_radiation">Záření</string>
@@ -113,6 +113,8 @@
     <string name="cm_station_updated">Aktualizováno %1$s</string>
     <string name="cm_station_history">Poslední dny</string>
     <string name="cm_route_profile">Dávkový příkon podél trasy</string>
+    <string name="cm_route_profile_cd">Graf dávkového příkonu podél trasy. Klepnutím nebo tažením ukážete místo na mapě.</string>
+    <string name="cm_route_scrub">%1$s ve vzorku %2$d z %3$d</string>
     <string name="cm_stat_min">Min</string>
     <string name="cm_stat_avg">Průměr</string>
     <string name="cm_stat_max">Max</string>
@@ -167,4 +169,20 @@
     <string name="cm_route_partial">Načteno jen prvních %1$d z %2$d měření; minimum, průměr a maximum platí jen pro ně.</string>
     <string name="cm_fit_route">Přizpůsobit trasu mapě</string>
     <string name="cm_pull_down_sheet">Stáhnout pro zavření</string>
+    <string name="cm_type_areas">Zájmové oblasti</string>
+    <string name="cm_area_inside">Uvnitř</string>
+    <string name="cm_info_size">Rozloha</string>
+    <string name="cm_area_no_description">Bez popisu.</string>
+    <string name="cm_area_places_title">Místa uvnitř</string>
+    <string name="cm_area_no_places">Uvnitř nejsou žádná místa z tohoto zdroje.</string>
+    <string name="cm_area_plan_sweep">Naplánovat prohledávání oblasti</string>
+    <plurals name="cm_area_places_count">
+        <item quantity="one">%1$d místo uvnitř</item>
+        <item quantity="few">%1$d místa uvnitř</item>
+        <item quantity="many">%1$d místa uvnitř</item>
+        <item quantity="other">%1$d míst uvnitř</item>
+    </plurals>
+    <string name="cm_refresh">Obnovit</string>
+    <string name="cm_updated">Aktualizováno %1$s</string>
+    <string name="cm_updated_just_now">Právě aktualizováno</string>
 </resources>

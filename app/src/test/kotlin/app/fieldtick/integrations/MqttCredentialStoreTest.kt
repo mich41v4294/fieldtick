@@ -1,8 +1,8 @@
 package app.fieldtick.integrations
 
 import android.app.Application
-import app.fieldtick.drive.auth.AesGcmCipher
-import app.fieldtick.drive.auth.SecretKeyProvider
+import app.fieldtick.data.secret.AesGcmCipher
+import app.fieldtick.data.secret.SecretKeyProvider
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test

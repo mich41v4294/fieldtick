@@ -5,9 +5,23 @@
     <string name="ft_tab_records">Záznamy</string>
     <string name="ft_tab_spectrum">Spektrum</string>
     <string name="ft_tab_settings">Nastavenia</string>
+    <!-- Wide layouts: what the empty detail pane next to a list says -->
+    <string name="ft_pane_pick_session">Vyberte záznam</string>
+    <string name="ft_pane_pick_find">Vyberte nález</string>
+    <string name="ft_pane_pick_setting">Vyberte nastavenie</string>
+    <string name="ft_pane_pick_group">Vyberte skupinu</string>
+    <string name="ft_shortcuts_group">Navigácia</string>
+    <string name="ft_shortcut_back">Späť</string>
     <string name="ft_channel_live">Aktuálne meranie</string>
     <string name="ft_channel_live_desc">Prebiehajúce meranie s aktuálnym dávkovým príkonom</string>
-    <string name="ft_channel_alarm">Alarmy</string>
-    <string name="ft_channel_alarm_desc">Radiačné alarmy a výpadky spojenia</string>
+    <string name="ft_channel_alarm">Radiačné alarmy</string>
+    <string name="ft_channel_alarm_desc">Alarmy dávkového príkonu a dávky z vášho detektora</string>
     <string name="ft_import_label">Importovať do FieldTick</string>
+    <string name="ft_map_shared_trips">Zdieľané výlety</string>
+    <string name="ft_map_shared_trip_finds">Nálezy a trasa z tohto výletu</string>
+    <string name="ft_map_shared_trip_unnamed">Zdieľaný výlet</string>
+    <string name="ft_map_layer_group">Skupina</string>
+    <string name="ft_map_layer_group_description">Polohy, stopy, nálezy a poplachy priateľov počas vychádzky</string>
+    <string name="ft_map_group_members_empty">Členovia sa tu zobrazia, keď začnú zdieľať svoju polohu.</string>
+    <string name="ft_map_group_member_unnamed">Člen</string>
 </resources>

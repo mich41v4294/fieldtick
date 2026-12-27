@@ -56,6 +56,7 @@ import app.fieldtick.settings.RestoreRowStatus
 import app.fieldtick.settings.components.ChoiceRow
 import app.fieldtick.settings.components.ContentRow
 import app.fieldtick.settings.components.NavRow
+import app.fieldtick.settings.components.NoticeButton
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.RowIcon
@@ -284,7 +285,7 @@ internal fun LazyListScope.deviceUnitsSection(state: DeviceUiState, actions: Dev
             row {
                 ChoiceRow(
                     it, stringResource(R.string.device_dose_unit), DeviceDoseUnitUi.entries, c.doseUnit ?: DeviceDoseUnitUi.SIEVERT,
-                    actions::onDeviceDoseUnitChange, label = { u -> if (u == DeviceDoseUnitUi.SIEVERT) "µSv/h" else "µR/h" },
+                    actions::onDeviceDoseUnitChange, label = { u -> if (u == DeviceDoseUnitUi.SIEVERT) "μSv/h" else "μR/h" },
                     enabled = idle && c.doseUnit != null, leading = { RowIcon(Icons.Outlined.Straighten) },
                 )
             }
@@ -356,7 +357,7 @@ internal fun LazyListScope.deviceBackupSection(state: DeviceUiState, actions: De
                     }
                     if (r.skipped > 0) append("\n").append(stringResource(R.string.device_restore_skipped, r.skipped))
                 },
-                actions = { TextButton(onClick = actions::onDismissRestoreResult) { Text(stringResource(R.string.action_done)) } },
+                actions = { NoticeButton(onClick = actions::onDismissRestoreResult) { Text(stringResource(R.string.action_done)) } },
             )
         }
     }
@@ -580,7 +581,7 @@ internal fun settingValue(key: String, value: String?): String {
         value == "false" -> stringResource(R.string.value_off)
         key == "display.auto_off_s" -> value.toIntOrNull()?.let { durationLabel(it) } ?: value
         key == "display.orientation" -> DeviceOrientationUi.entries.firstOrNull { it.name == value }?.let { orientationLabel(it) } ?: value
-        key == "units.dose" -> if (value == "SIEVERT") "µSv/h" else "µR/h"
+        key == "units.dose" -> if (value == "SIEVERT") "μSv/h" else "μR/h"
         key == "units.count_rate" -> value.lowercase()
         key == "device.language" -> languageName(value)
         key.endsWith(".sources") -> {

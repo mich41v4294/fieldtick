@@ -4,6 +4,8 @@
     <string name="sound_mode_header">Sound in your earbuds</string>
     <string name="sound_mode_footer">Bluetooth earbuds add about 0.2\u00A0s of delay. Sweep slower than about 1 m/s so the sound keeps up with the stick.</string>
     <string name="sound_audition">Play a sample of %1$s</string>
+    <string name="sound_audition_pause">Pause the %1$s sample</string>
+    <string name="sound_audition_resume">Resume the %1$s sample</string>
     <string name="sound_survey_running_title">Survey running</string>
     <string name="sound_survey_running_body">The survey is using the audio outputs. Stop the survey to hear sound samples and test alarms without mixing them with live audio.</string>
     <string name="sound_stop_survey">Stop survey</string>
@@ -12,7 +14,7 @@
     <string name="sound_mode_geiger">Geiger ticks</string>
     <string name="sound_mode_geiger_desc">One tick per count, thinned out at high rates so it stays readable</string>
     <string name="sound_mode_vario">Variometer</string>
-    <string name="sound_mode_vario_desc">Beep rate and pitch rise with σ above background, “hotter / colder” by ear</string>
+    <string name="sound_mode_vario_desc">Beeps get faster and higher the further the count rises above background (measured in σ), “hotter / colder” by ear</string>
     <string name="sound_mode_anomaly">Anomalies only</string>
     <string name="sound_mode_anomaly_desc">Silent until a significant anomaly, then a rising chirp</string>
     <string name="sound_mode_off">Off</string>

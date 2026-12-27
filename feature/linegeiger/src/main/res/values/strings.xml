@@ -8,6 +8,7 @@
 
     <string name="lg_profile_header">Profile</string>
     <string name="lg_name_label">Display name</string>
+    <string name="lg_name_required">Enter a name to save this profile</string>
 
     <string name="lg_preset_header">Line format</string>
     <string name="lg_preset_footer">Choose a built-in format or define a custom regular expression with named groups: cps, cpm, usvh, vbat.</string>
@@ -29,17 +30,17 @@
     <string name="lg_tester_error">Error: %1$s</string>
     <string name="lg_chip_cps" translatable="false">%1$s\u00A0cps</string>
     <string name="lg_chip_cpm" translatable="false">%1$s\u00A0cpm</string>
-    <string name="lg_chip_usvh" translatable="false">%1$s\u00A0µSv/h</string>
-    <string name="lg_chip_usvh_est">≈\u00A0%1$s\u00A0µSv/h</string>
+    <string name="lg_chip_usvh" translatable="false">%1$s\u00A0μSv/h</string>
+    <string name="lg_chip_usvh_est">≈\u00A0%1$s\u00A0μSv/h</string>
     <string name="lg_chip_vbat" translatable="false">%1$s\u00A0V</string>
 
     <string name="lg_tube_header">Tube conversion</string>
     <string name="lg_tube_footer">Used to estimate dose rate when the line reports only CPS or CPM. Cs-137 equivalent.</string>
     <string name="lg_tube_custom">Custom</string>
     <string name="lg_tube_factor_title">Conversion factor</string>
-    <string name="lg_tube_factor_value" translatable="false">%1$s\u00A0cpm/µSv/h</string>
-    <string name="lg_tube_factor_summary">CPM per µSv/h (Cs-137)</string>
-    <string name="lg_tube_selected_factor">Factor: %1$s\u00A0cpm/µSv/h</string>
+    <string name="lg_tube_factor_value" translatable="false">%1$s\u00A0cpm/μSv/h</string>
+    <string name="lg_tube_factor_summary">CPM per μSv/h (Cs-137)</string>
+    <string name="lg_tube_selected_factor">Factor: %1$s\u00A0cpm/μSv/h</string>
 
     <string name="lg_link_header">Link options</string>
     <string name="lg_link_footer">Init and poll commands support \\r, \\n, and \\t escapes. Leave blank for push-only devices.</string>
@@ -66,4 +67,20 @@
 
     <string name="lg_err_positive_number">Enter a positive number</string>
     <string name="lg_err_poll_interval">Minimum poll interval is 200\u00A0ms</string>
+    <string name="lg_delete_title">Delete saved profile?</string>
+    <string name="lg_delete_body">“%1$s” will be removed from this phone. This can’t be undone.</string>
+    <string name="lg_delete_confirm">Delete</string>
+    <string name="lg_delete_cancel">Cancel</string>
+    <string name="lg_regex_invalid">This pattern is not valid. Check the syntax and include at least one named group: cps, cpm or usvh.</string>
+    <string name="lg_regex_detail">Technical detail: %1$s</string>
+    <string name="lg_issue_tube_factor">The tube factor must be a positive number.</string>
+    <string name="lg_issue_baud_low">The baud rate must be greater than 0.</string>
+    <string name="lg_issue_baud_high">The baud rate must not exceed %1$d.</string>
+    <string name="lg_issue_interval_short">The reading interval must be at least %1$d\u00A0ms.</string>
+    <string name="lg_issue_interval_long">The reading interval must be at most %1$d\u00A0ms.</string>
+    <string name="lg_issue_init_long">The init command must have at most %1$d characters.</string>
+    <string name="lg_issue_poll_long">The poll command must have at most %1$d characters.</string>
+    <string name="lg_issue_init_charset">The init command may only contain printable ASCII characters.</string>
+    <string name="lg_issue_poll_charset">The poll command may only contain printable ASCII characters.</string>
+    <string name="lg_issue_poll_interval">The poll interval must be at least %1$d\u00A0ms.</string>
 </resources>

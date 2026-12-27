@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_notifications_title">Notifications</string>
+    <string name="settings_notifications_summary">Alarms, group and reminders, switched one by one</string>
+</resources>

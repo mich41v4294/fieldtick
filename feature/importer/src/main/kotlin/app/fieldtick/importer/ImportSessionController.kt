@@ -18,6 +18,7 @@ import java.util.UUID
 class ImportSessionController(
     private val ingestion: SafeIngestion,
     private val registry: ImportRegistry,
+    private val strings: ImportStrings,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val _state = MutableStateFlow(ImportHubUiState())
@@ -29,7 +30,7 @@ class ImportSessionController(
         val placeholders = uris.mapIndexed { idx, inc ->
             ImportQueueItem(
                 id = "uri-${idx}-${UUID.randomUUID().toString().take(8)}",
-                displayName = inc.uri.lastPathSegment ?: "file",
+                displayName = inc.uri.lastPathSegment.orEmpty(),
                 status = ImportItemStatus.Inspecting,
             )
         }
@@ -39,7 +40,7 @@ class ImportSessionController(
         for ((idx, inc) in uris.withIndex()) {
             val base = placeholders[idx]
             val item = withContext(io) {
-                inspectOne(base.id) {
+                inspectOne(base.id, base.displayName) {
                     ingestion.copyFromUri(resolver, inc.uri, inc.declaredMime)
                 }
             }
@@ -78,7 +79,7 @@ class ImportSessionController(
         _state.update { it.copy(items = updated, isInspecting = false, progressFraction = null) }
     }
 
-    private suspend fun inspectOne(id: String, acquire: () -> StagedImportFile): ImportQueueItem {
+    private suspend fun inspectOne(id: String, fallbackName: String = "", acquire: () -> StagedImportFile): ImportQueueItem {
         var staged: StagedImportFile? = null
         var handlerId: String? = null
         var kind = ImportKind.UNKNOWN
@@ -120,7 +121,7 @@ class ImportSessionController(
                 e.code == ImportErrorCode.XML_ENTITY_FORBIDDEN
             ImportQueueItem(
                 id = id,
-                displayName = staged?.displayName ?: "file",
+                displayName = staged?.displayName ?: fallbackName,
                 staged = staged,
                 handlerId = handlerId,
                 kind = kind,
@@ -133,24 +134,24 @@ class ImportSessionController(
         } catch (e: OutOfMemoryError) {
             ImportQueueItem(
                 id = id,
-                displayName = staged?.displayName ?: "file",
+                displayName = staged?.displayName ?: fallbackName,
                 staged = staged,
                 handlerId = handlerId,
                 kind = kind,
                 status = ImportItemStatus.Failed(
-                    reason = "Not enough memory to inspect this file. Try a smaller file.",
+                    reason = strings.get(R.string.imp_msg_inspect_oom),
                     errorCode = ImportErrorCode.OUT_OF_MEMORY,
                 ),
             )
         } catch (e: Exception) {
             ImportQueueItem(
                 id = id,
-                displayName = staged?.displayName ?: "file",
+                displayName = staged?.displayName ?: fallbackName,
                 staged = staged,
                 handlerId = handlerId,
                 kind = kind,
                 status = ImportItemStatus.Failed(
-                    reason = e.message ?: "Failed to inspect file",
+                    reason = (e as? ImportException)?.message ?: strings.get(R.string.imp_msg_inspect_failed),
                     errorCode = ImportErrorCode.CORRUPT_FILE,
                 ),
             )
@@ -182,9 +183,10 @@ class ImportSessionController(
                 st.items.map {
                     if (it.id != item.id) it else it.copy(
                         status = ImportItemStatus.Importing,
-                        // The preview keeps the whole parsed document (e.g. a large GPX layer) in state.
-                        // Drop it while importing so the handler's re-parse and the BLOB bytes it reads
-                        // do not peak on top of it; the Importing card does not render the preview.
+                        // The preview keeps its summary layer (metadata only, but still state) alive.
+                        // Drop it while importing so the BLOB bytes the handler reads do not peak on
+                        // top of it; the handler reuses the small summary captured during preview
+                        // instead of re-parsing, and the Importing card does not render the preview.
                         preview = null,
                     )
                 }.let { st.copy(items = it) }
@@ -193,7 +195,7 @@ class ImportSessionController(
                 val staged = item.staged
                 val handler = item.handlerId?.let { handlersById[it] }
                 if (staged == null || handler == null) {
-                    ImportItemStatus.Failed("Missing import handler", ImportErrorCode.UNSUPPORTED_FORMAT)
+                    ImportItemStatus.Failed(strings.get(R.string.imp_msg_no_handler), ImportErrorCode.UNSUPPORTED_FORMAT)
                 } else {
                     try {
                         when (val r = handler.import(staged, item.options)) {
@@ -207,11 +209,11 @@ class ImportSessionController(
                         throw e
                     } catch (e: OutOfMemoryError) {
                         ImportItemStatus.Failed(
-                            reason = "Not enough memory to import this file. Try a smaller file.",
+                            reason = strings.get(R.string.imp_msg_import_oom),
                             errorCode = ImportErrorCode.OUT_OF_MEMORY,
                         )
                     } catch (e: Exception) {
-                        ImportItemStatus.Failed(e.message ?: "Import failed", ImportErrorCode.CORRUPT_FILE)
+                        ImportItemStatus.Failed((e as? ImportException)?.message ?: strings.get(R.string.imp_msg_import_failed), ImportErrorCode.CORRUPT_FILE)
                     }
                 }
             }

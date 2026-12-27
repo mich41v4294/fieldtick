@@ -20,7 +20,8 @@ import app.fieldtick.model.MapStyle
  *   (Podmínky poskytování síťových služeb ČÚZK v1.0, 2016). Attribution "ČÚZK – on-line" / "© ČÚZK".
  * - GKÚ Bratislava / ÚGKK SR ortofotomozaika (SK): WMS AccessConstraints = CC BY 4.0, Fees = none.
  * - LIDAR/terrain: ČÚZK DMR 5G, ÚGKK SR DMR 5.0, GUGiK Poland, BKG Germany, basemap.at,
- *   Lechner Hungary and GURS Slovenia. Licences, coverage, formats and the Slovak WMS outage
+ *   Lechner Hungary, GURS Slovenia, swisstopo, IGN France, IGN-CNIG Spain, Digitaal Vlaanderen,
+ *   SPW Wallonie and the Environment Agency (England). Licences, coverage, formats and the Slovak WMS outage
  *   are documented in docs/LIDAR_SOURCES.md.
  * - NOT used: tile.openstreetmap.org (OSMF tile policy forbids offline/prefetch: "Offline use is not
  *   permitted"), OpenTopoMap (bulk downloads only tolerated "if the server is not overloaded";
@@ -47,7 +48,10 @@ enum class TileProvider(
     /** No stated limit; self-imposed courtesy cap. */
     GKU_SK("GKÚ Bratislava", 3_000, null, 20_000),
 
-    /** Public Freemap tile service for the ÚGKK SR DMR 5.0 hillshade; courtesy offline cap. */
+    /** National ZBGIS DMR 5.0 hillshade WMS (GKÚ Bratislava, CC BY 4.0, no fees); courtesy offline cap. */
+    GKU_DMR_SK("GKÚ Bratislava / ZBGIS DMR 5.0", 3_000, null, 20_000),
+
+    /** Freemap Slovakia's DMR 5.0 hillshade, used only while the national portal is down; never for offline packs (terms unpublished). */
     FREEMAP_SK("Freemap Slovakia / ÚGKK SR", 3_000, null, 20_000),
 
     /** Polish GUGiK shaded relief; offline harvesting is disabled by the service terms. */
@@ -64,6 +68,30 @@ enum class TileProvider(
 
     /** Slovenian GURS LiDAR analytical hillshade via the e-prostor WMS; CC BY 4.0, courtesy cap. */
     GURS_SI("GURS / e-prostor Slovenia", 3_000, null, 45_000),
+
+    /** swisstopo swissALTI3D hillshade (WMTS); free OGD, source credit required, courtesy cap. */
+    SWISSTOPO_CH("swisstopo / swissALTI3D", 3_000, null, 40_000),
+
+    /** IGN Géoplateforme LiDAR HD terrain-model hillshade (WMTS); Licence Ouverte 2.0, courtesy cap. */
+    IGN_FR("IGN Géoplateforme / LiDAR HD", 3_000, null, 55_000),
+
+    /** IGN-CNIG PNOA-LiDAR shaded surface model (WMTS); CC BY 4.0, courtesy cap. */
+    IGN_ES("IGN-CNIG / PNOA-LiDAR", 3_000, null, 80_000),
+
+    /** Digitaal Vlaanderen DHMV II multidirectional hillshade (WMS); free web-service use, courtesy cap. */
+    DIGITAAL_VLAANDEREN_BE("Digitaal Vlaanderen / DHMV II", 3_000, null, 40_000),
+
+    /** SPW Wallonie LiDAR 2021-2022 terrain hillshade (WMS); catalogue open data, courtesy cap. */
+    SPW_WALLONIE_BE("SPW Wallonie / MNT LiDAR", 3_000, null, 45_000),
+
+    /** Environment Agency LIDAR composite DTM hillshade (WMS); OGL v3.0, courtesy cap. */
+    ENVIRONMENT_AGENCY_GB("Environment Agency / LIDAR composite", 3_000, null, 45_000),
+
+    /** AHN4 DTM 0.5 m hillshade via the Esri Nederland ImageServer; AHN data is CC0, courtesy cap. */
+    AHN_NL("AHN / Esri Nederland", 3_000, null, 45_000),
+
+    /** Autonomous Province of Bolzano - South Tyrol DTM 0.5 m hillshade (WMS); service states no fees or constraints, courtesy cap. */
+    SOUTH_TYROL_IT("Autonome Provinz Bozen – Südtirol", 3_000, null, 45_000),
 
     /** CC BY 4.0 2016 mosaic; no numeric limit is published, so use a courtesy cap. */
     EOX_SENTINEL2("EOX Sentinel-2 cloudless", 3_000, null, 45_000),

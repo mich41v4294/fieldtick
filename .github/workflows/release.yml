@@ -1,20 +1,36 @@
 name: Release
 
-# On a published GitHub release: build the phone and watch APKs (signed when the signing secrets
-# exist), attach the release files, and open a pull request when the README changed. Run it by hand
-# (workflow_dispatch) to get the same files as a workflow artifact without
-# touching a release. See docs/RELEASING.md.
+# Build the phone and watch APKs (signed when the signing secrets exist), attach the release files, and open
+# a pull request when the README changed. Triggers:
+#  - release-please.yml calls this workflow (workflow_call, input `tag`) right after it creates the release.
+#    A release created with the workflow token starts no other workflows, hence the explicit call;
+#  - a release published by hand on GitHub (release: published);
+#  - workflow_dispatch without a tag: same files as a workflow artifact, no release touched; with a tag:
+#    rebuild and re-attach the files of that existing release (e.g. after a failed run).
+# See docs/RELEASING.md.
 
 on:
   release:
     types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        description: Existing release tag to build and attach to
+        type: string
+        required: true
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Optional existing release tag to build and attach to (empty = build only, upload artifacts)
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.event.release.tag_name || github.ref }}
+  group: release-${{ inputs.tag || github.event.release.tag_name || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -24,11 +40,20 @@ jobs:
     timeout-minutes: 75
     outputs:
       signed: ${{ steps.signing.outputs.signed }}
+      # Empty for a plain workflow_dispatch (artifacts only); otherwise the release the files are attached to.
+      tag: ${{ steps.tag.outputs.tag }}
     env:
-      VERSION: ${{ github.event.release.tag_name || github.ref_name }}
+      VERSION: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
     steps:
+      - name: Release tag
+        id: tag
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.ref }}
           persist-credentials: false
 
       - uses: ./.github/actions/setup-build
@@ -62,15 +87,20 @@ jobs:
           FIELDTICK_KEYSTORE_PASSWORD: ${{ secrets.FIELDTICK_KEYSTORE_PASSWORD }}
           FIELDTICK_KEY_ALIAS: ${{ secrets.FIELDTICK_KEY_ALIAS }}
           FIELDTICK_KEY_PASSWORD: ${{ secrets.FIELDTICK_KEY_PASSWORD }}
-          # Optional: enables "direct Google Drive sync" (core/drive reads -PfieldtickDriveClientId).
+          # Optional, off by default: set the repository variable FIELDTICK_DRIVE_SYNC=true to build the
+          # opt-in direct Google Drive sync (-Pfieldtick.driveSync=true); the secret is its OAuth client ID.
+          FIELDTICK_DRIVE_SYNC: ${{ vars.FIELDTICK_DRIVE_SYNC }}
           FIELDTICK_DRIVE_CLIENT_ID: ${{ secrets.FIELDTICK_DRIVE_CLIENT_ID }}
         run: |
           args=()
-          if [ -n "$FIELDTICK_DRIVE_CLIENT_ID" ]; then args+=("-PfieldtickDriveClientId=$FIELDTICK_DRIVE_CLIENT_ID"); fi
-          ./gradlew :app:assembleRelease :wear:assembleRelease :app:assembleDebug :wear:assembleDebug "${args[@]}" --stacktrace
+          if [ "$FIELDTICK_DRIVE_SYNC" = "true" ]; then
+            args+=("-Pfieldtick.driveSync=true")
+            if [ -n "$FIELDTICK_DRIVE_CLIENT_ID" ]; then args+=("-PfieldtickDriveClientId=$FIELDTICK_DRIVE_CLIENT_ID"); fi
+          fi
+          ./gradlew :app:assembleRelease :wear:assembleRelease :wear-watchface:assembleRelease :app:assembleDebug :wear:assembleDebug :wear-watchface:assembleDebug "${args[@]}" --stacktrace
 
       - name: Generate supported detectors README
-        run: ./gradlew generateSupportedDetectors --stacktrace
+        run: ./gradlew generateDocs --stacktrace
 
       - name: README screenshots
         run: ./gradlew readmeScreenshots --stacktrace
@@ -82,9 +112,15 @@ jobs:
           if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
             cp app/build/outputs/apk/release/app-release.apk "dist/fieldtick-phone-$v.apk"
             cp wear/build/outputs/apk/release/wear-release.apk "dist/fieldtick-watch-$v.apk"
+            for face in analog digital; do
+              cp wear-watchface/build/outputs/apk/$face/release/wear-watchface-$face-release.apk "dist/fieldtick-watchface-$face-$v.apk"
+            done
           else
             cp app/build/outputs/apk/release/app-release-unsigned.apk "dist/fieldtick-phone-$v-unsigned.apk"
             cp wear/build/outputs/apk/release/wear-release-unsigned.apk "dist/fieldtick-watch-$v-unsigned.apk"
+            for face in analog digital; do
+              cp wear-watchface/build/outputs/apk/$face/release/wear-watchface-$face-release-unsigned.apk "dist/fieldtick-watchface-$face-$v-unsigned.apk"
+            done
             cp app/build/outputs/apk/debug/app-debug.apk "dist/fieldtick-phone-$v-debug.apk"
             cp wear/build/outputs/apk/debug/wear-debug.apk "dist/fieldtick-watch-$v-debug.apk"
           fi
@@ -124,7 +160,7 @@ jobs:
 
   attach:
     name: Attach files to the release
-    if: github.event_name == 'release'
+    if: needs.build.outputs.tag != ''
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -138,12 +174,12 @@ jobs:
       - name: Upload to the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ needs.build.outputs.tag }}
         run: gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
 
   screenshots-pr:
     name: Pull request for changed README files
-    if: github.event_name == 'release'
+    if: needs.build.outputs.tag != ''
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -182,10 +218,10 @@ jobs:
           add-paths: |
             docs/screenshots/readme
             README.md
-          commit-message: "docs: README updates for ${{ github.event.release.tag_name }}"
-          title: "docs: README updates for ${{ github.event.release.tag_name }}"
+          commit-message: "docs: README updates for ${{ needs.build.outputs.tag }}"
+          title: "docs: README updates for ${{ needs.build.outputs.tag }}"
           body: |
-            README files regenerated by the release workflow for `${{ github.event.release.tag_name }}`.
-            Screenshots: `./gradlew readmeScreenshots`. Supported detectors: `./gradlew generateSupportedDetectors`.
+            README files regenerated by the release workflow for `${{ needs.build.outputs.tag }}`.
+            Screenshots: `./gradlew readmeScreenshots`. Generated docs: `./gradlew generateDocs`.
             Review the changes before merging. This PR was opened with the workflow token, so CI does not run on it automatically: close and reopen it or push a commit to trigger CI.
           labels: documentation

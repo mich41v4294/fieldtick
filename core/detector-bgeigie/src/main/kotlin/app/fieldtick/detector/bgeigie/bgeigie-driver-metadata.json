@@ -3,6 +3,8 @@
   "transports": ["Bluetooth LE (BLE GATT)"],
   "status": "supported",
   "readOnly": true,
+  "models": ["Safecast bGeigie Nano", "Safecast bGeigie Mini", "Safecast bGeigie NX"],
+  "modelsSource": "docs/drivers/BGEIGIE.md identity table: headers BNRDD (Nano), BMRDD (Mini), BNXRDD (NX)",
   "capabilities": [
     "Live CPM-derived count rate and exact five-second counts",
     "Device GPS position, diagnostics and firmware information"

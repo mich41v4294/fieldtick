@@ -1,6 +1,11 @@
 package app.fieldtick.ui.importer
 
 import app.fieldtick.AppGraph
+import app.fieldtick.data.ExistingUuids
+import app.fieldtick.data.TripFindData
+import app.fieldtick.data.TripImportOutcome
+import app.fieldtick.data.TripSessionData
+import app.fieldtick.data.TripSpectrumData
 import app.fieldtick.data.backup.BackupManifest
 import app.fieldtick.data.db.CustomMapLayerRecord
 import app.fieldtick.data.db.Find
@@ -52,10 +57,10 @@ class AppImportBackend(
     )
 
     override suspend fun findImportedMapLayerByHash(sha256: String): Long? =
-        graph.dataAsync().mapLayers.findByHash(sha256)?.id
+        graph.dataAsync().mapLayers.findIdByHash(sha256)
 
-    override suspend fun importMapLayer(layer: CustomMapLayerRecord, allowDuplicate: Boolean): Long =
-        graph.dataAsync().mapLayers.import(layer, allowDuplicate)
+    override suspend fun importMapLayer(layer: CustomMapLayerRecord, source: File, allowDuplicate: Boolean, importAreas: Boolean): Long =
+        graph.dataAsync().mapLayers.import(layer, source, allowDuplicate, importAreas)
 
     override suspend fun saveSpectrum(snapshot: SpectrumSnapshot): Long =
         graph.dataAsync().spectra.save(snapshot)
@@ -78,9 +83,27 @@ class AppImportBackend(
     override fun newPhotoFile(prefix: String, extension: String): File =
         graph.data.files.newPhotoFile(prefix = prefix, extension = extension)
 
+    override fun newVoiceNoteFile(): File = graph.data.files.newVoiceNoteFile()
+
     override suspend fun addPhotoToFind(findId: Long, photo: File): Boolean =
         graph.dataAsync().finds.addPhoto(findId, photo)
 
     override suspend fun createFind(find: Find): Long =
         graph.dataAsync().finds.create(find)
+
+    override suspend fun existingTripUuids(
+        sessionUuids: Collection<String>,
+        findUuids: Collection<String>,
+        spectrumUuids: Collection<String>,
+    ): ExistingUuids = graph.dataAsync().trips.existing(sessionUuids, findUuids, spectrumUuids)
+
+    override suspend fun importTrip(
+        tripUuid: String,
+        sessions: List<TripSessionData>,
+        finds: List<TripFindData>,
+        spectra: List<TripSpectrumData>,
+    ): TripImportOutcome = graph.dataAsync().trips.import(tripUuid, sessions, finds, spectra)
+
+    override suspend fun importSharedAreas(areas: List<Pair<String, app.fieldtick.model.coverage.GeoPolygon>>, label: String): Int =
+        graph.dataAsync().coverage.importSharedAreas(areas, label)
 }

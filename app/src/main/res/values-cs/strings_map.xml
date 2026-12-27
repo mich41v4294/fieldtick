@@ -9,10 +9,16 @@
     <string name="ft_map_find_saved">Nález přidán na mapu</string>
     <string name="ft_map_find_undone">Nález vrácen zpět</string>
     <string name="ft_map_find_not_saved">Nález se nepodařilo uložit</string>
+    <string name="ft_map_custom_layers_failed">Vrstvy mapy se nepodařilo zobrazit (chybějící nebo poškozený soubor): %1$s</string>
     <string name="ft_map_offline_unavailable">Offline mapy nejsou na tomto zařízení k dispozici</string>
     <string name="ft_action_back">Zpět</string>
     <string name="ft_map_find_placed">Umístěno na mapě</string>
     <string name="ft_map_more">Další možnosti mapy</string>
     <string name="ft_map_data">Mapová data a licence</string>
     <string name="ft_map_search_hint">Hledat místa a trasy…</string>
+    <string name="ft_map_locate_no_permission">Poloha je pro FieldTick vypnutá, mapa proto neukáže, kde jste.</string>
+    <string name="ft_map_locate_allow">Povolit</string>
+    <string name="ft_map_locate_waiting">Čekám na GPS. Vyjděte ven nebo chvíli počkejte.</string>
+    <string name="ft_map_custom_indexing">Připravuji vrstvu „%1$s“ pro mapu (%2$d&#160;%%)</string>
+    <string name="ft_map_custom_point_unnamed">Bezejmenný bod</string>
 </resources>

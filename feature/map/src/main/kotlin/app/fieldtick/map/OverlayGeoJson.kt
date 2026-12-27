@@ -14,6 +14,9 @@ object OverlayGeoJson {
     const val P_STALE = "stale"
     const val P_COUNT = "count"
     const val P_KIND = "kind"
+    /** Find marker shape ([FindShape] name, lower case) and ramp colour bucket: together they pick the marker image. */
+    const val P_SHAPE = "shape"
+    const val P_BUCKET = "bucket"
 
     /**
      * Heat cells as rectangles. Opacity grows with sample count (1 sample = faint, ≥ 6 = solid):
@@ -47,16 +50,18 @@ object OverlayGeoJson {
 
     fun finds(finds: List<MapFind>, selectedId: String?, scale: DoseColorScale): String {
         if (finds.isEmpty()) return GeoJsonBuilder.EMPTY
-        val b = GeoJsonBuilder(finds.size * 160)
+        val b = GeoJsonBuilder(finds.size * 180)
         // Selected last so it draws on top.
         for (f in finds.sortedBy { it.id == selectedId }) {
             if (!LatLon(f.lat, f.lon).isValid) continue
-            val band = maxOf(f.doseRateMicroSvH?.let { scale.band(it) } ?: MapBand.CALM, f.level.toBand())
+            val band = FindStyle.band(f, scale)
             b.point(
                 f.lat, f.lon,
                 mapOf(
                     P_ID to f.id,
-                    P_COLOR to DoseColorScale.hex(scale.colorArgb(band)),
+                    P_COLOR to DoseColorScale.hex(FindStyle.colorArgb(f, scale)),
+                    P_SHAPE to FindStyle.shapeOf(f, scale).name.lowercase(),
+                    P_BUCKET to FindStyle.bucket(f, scale),
                     P_SELECTED to (f.id == selectedId),
                 ),
             )

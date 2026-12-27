@@ -6,7 +6,7 @@
     <string name="sc_filter_note">Readings load for the area in view once you zoom in: the newest 1000 per area from the last 10 years.</string>
     <string name="sc_intro_title">Safecast readings on your map</string>
     <string name="sc_intro_body">Safecast is a volunteer radiation network. Most readings here come from bGeigie drives: a detector on a car or bike about 1\u00A0m above the road, logging every few seconds. Their data is public domain (CC0); FieldTick shows it read-only and links to each original record.</string>
-    <string name="sc_intro_rules">A drive measures the surroundings, not a rock in your hand: compare with care. Counts per minute are converted to µSv/h only with the factor Safecast itself uses for that detector; anything else stays in cpm.</string>
+    <string name="sc_intro_rules">A drive measures the surroundings, not a rock in your hand: compare with care. Counts per minute are converted to μSv/h only with the factor Safecast itself uses for that detector; anything else stays in cpm.</string>
     <string name="sc_credit_note">Shown read-only from Safecast (api.safecast.org). Measurements by Safecast volunteers, published as CC0. Not affiliated with or endorsed by Safecast.</string>
     <string name="sc_point_kind">Reading</string>
 </resources>

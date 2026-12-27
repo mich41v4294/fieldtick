@@ -473,7 +473,7 @@ class AlarmEngineTest {
         assertThat(u.state.active.first().kind).isEqualTo(AlarmKind.DOSE_RATE)
         assertThat(u.state.active.map { it.kind }).containsAtLeast(AlarmKind.RELATIVE, AlarmKind.HOTSPOT, AlarmKind.PHONE_BATTERY)
         assertThat(u.events.map { it.kind }).containsExactly(AlarmKind.DOSE_RATE, AlarmKind.RELATIVE, AlarmKind.HOTSPOT, AlarmKind.PHONE_BATTERY)
-        assertThat(EnglishAlarmFormatter.spoken(u.events.first())).isEqualTo("Danger. Dose rate 150 micro-sieverts per hour.")
+        assertThat(EnglishAlarmFormatter.spoken(u.events.first())).isEqualTo("High alarm. Dose rate 150 micro-sieverts per hour.")
         assertThat(EnglishAlarmFormatter.display(u.state.active.first())).isEqualTo("Dose rate 150\u00A0µSv/h\u00A0≥\u00A0100")
     }
 
@@ -490,7 +490,7 @@ class AlarmEngineTest {
         assertThat(EnglishAlarmFormatter.spoken(quiet)).isNull()
         val lost = AlarmEvent(AlarmEventType.RAISED, AlarmKind.CONNECTION, AlarmLevel.CONNECTION_LOST, AlarmLevel.NONE, 15.0, 15.0, 0, true)
         assertThat(EnglishAlarmFormatter.spoken(lost)).isEqualTo("Connection lost. Check the detector.")
-        assertThat(EnglishAlarmFormatter.levelLabel(AlarmLevel.DANGER)).isEqualTo("Danger")
+        assertThat(EnglishAlarmFormatter.levelLabel(AlarmLevel.DANGER)).isEqualTo("High alarm")
     }
 
     @Test

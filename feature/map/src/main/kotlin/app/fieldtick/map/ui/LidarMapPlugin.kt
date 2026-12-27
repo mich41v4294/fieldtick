@@ -20,11 +20,24 @@ import org.maplibre.android.style.sources.TileSet
 class LidarMapPlugin(private val controller: LidarLayerController) : MapOverlayPlugin {
     private var style: Style? = null
 
+    /**
+     * Layer opacity, 0.2..1. Set live while the layers sheet's slider is dragged: it is written to the layers the style already
+     * holds (the composed style supplies them with the default), not only to layers added here.
+     */
+    var opacity: Float = DEFAULT_OPACITY
+        set(value) {
+            val next = value.coerceIn(MIN_OPACITY, 1f)
+            if (next == field) return
+            field = next
+            applyOpacity()
+        }
+
     override fun install(map: MapLibreMap, style: Style, belowLayerId: String) {
         this.style = style
         MapProxy.lidarController = controller
         if (!style.isFullyLoaded) return
         installMissingLayers(style, belowLayerId)
+        applyOpacity()
         applyVisibility()
         controller.onStyleReady()
     }
@@ -51,9 +64,17 @@ class LidarMapPlugin(private val controller: LidarLayerController) : MapOverlayP
             }
             if (style.getLayer(provider.layerId) == null) {
                 val layer = RasterLayer(provider.layerId, provider.sourceId)
-                    .withProperties(PropertyFactory.rasterOpacity(0.65f))
+                    .withProperties(PropertyFactory.rasterOpacity(opacity))
                 if (anchor != null) style.addLayerBelow(layer, anchor) else style.addLayer(layer)
             }
+        }
+    }
+
+    private fun applyOpacity() {
+        val style = style ?: return
+        if (!style.isFullyLoaded) return
+        for (provider in LidarProvider.entries) {
+            style.getLayer(provider.layerId)?.setProperties(PropertyFactory.rasterOpacity(opacity))
         }
     }
 
@@ -64,5 +85,11 @@ class LidarMapPlugin(private val controller: LidarLayerController) : MapOverlayP
         for (provider in LidarProvider.entries) {
             style.getLayer(provider.layerId)?.setProperties(PropertyFactory.visibility(visibility))
         }
+    }
+
+    companion object {
+        /** What the composed style paints LIDAR with. */
+        const val DEFAULT_OPACITY = 0.65f
+        const val MIN_OPACITY = 0.2f
     }
 }

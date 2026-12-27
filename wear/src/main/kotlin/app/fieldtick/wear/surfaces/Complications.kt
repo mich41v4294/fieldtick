@@ -9,6 +9,11 @@ import androidx.wear.watchface.complications.data.ComplicationData
 import androidx.wear.watchface.complications.data.ComplicationText
 import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.CountUpTimeReference
+import androidx.wear.watchface.complications.data.GoalProgressComplicationData
+import androidx.wear.watchface.complications.data.MonochromaticImageComplicationData
+import androidx.wear.watchface.complications.data.SmallImage
+import androidx.wear.watchface.complications.data.SmallImageComplicationData
+import androidx.wear.watchface.complications.data.SmallImageType
 import androidx.wear.watchface.complications.data.LongTextComplicationData
 import androidx.wear.watchface.complications.data.MonochromaticImage
 import androidx.wear.watchface.complications.data.PlainComplicationText
@@ -53,10 +58,38 @@ class ComplicationFactory(
         MonochromaticImage.Builder(Icon.createWithResource(context, R.drawable.ic_stat_radiation)).build()
     }
 
-    /** Supported types per kind, also declared in the manifest. */
-    fun supports(kind: ComplicationKind, type: ComplicationType): Boolean = when (kind) {
-        ComplicationKind.STATUS -> type == ComplicationType.SHORT_TEXT || type == ComplicationType.LONG_TEXT
-        else -> type == ComplicationType.SHORT_TEXT || type == ComplicationType.LONG_TEXT || type == ComplicationType.RANGED_VALUE
+    private val iconWarning: MonochromaticImage by lazy {
+        MonochromaticImage.Builder(Icon.createWithResource(context, R.drawable.ic_warning)).build()
+    }
+
+    /**
+     * The accumulated dose gets its own icon (ascending bars, like the app's charts) so the two dose
+     * complications never look alike: current radiation is the radiation trefoil, accumulated dose the
+     * bars that pile up.
+     */
+    private val iconDose: MonochromaticImage by lazy {
+        MonochromaticImage.Builder(Icon.createWithResource(context, R.drawable.ic_stat_dose_total)).build()
+    }
+
+    /**
+     * Supported types per kind, also declared in the manifest (SUPPORTED_TYPES). Every kind offers the text types
+     * (SHORT_TEXT <= 5 characters, LONG_TEXT), the gauge (RANGED_VALUE) and the icon forms (MONOCHROMATIC_IMAGE,
+     * SMALL_IMAGE as a tintable icon) that stock watch faces, Samsung's included, use; the cumulative dose also
+     * offers GOAL_PROGRESS (the session dose against its alarm level).
+     */
+    fun supports(kind: ComplicationKind, type: ComplicationType): Boolean = when (type) {
+        ComplicationType.SHORT_TEXT, ComplicationType.LONG_TEXT, ComplicationType.RANGED_VALUE,
+        ComplicationType.MONOCHROMATIC_IMAGE, ComplicationType.SMALL_IMAGE -> true
+        ComplicationType.GOAL_PROGRESS -> kind == ComplicationKind.CUMULATIVE_DOSE
+        else -> false
+    }
+
+    /** The icon-only forms: [icon] tinted by the face (a Samsung/Wear face draws it in its own colour). */
+    private fun iconOnly(type: ComplicationType, icon: MonochromaticImage, cd: ComplicationText): ComplicationData? = when (type) {
+        ComplicationType.MONOCHROMATIC_IMAGE -> MonochromaticImageComplicationData.Builder(icon, cd).setTapAction(tapAction).build()
+        ComplicationType.SMALL_IMAGE -> SmallImageComplicationData.Builder(SmallImage.Builder(icon.image, SmallImageType.ICON).build(), cd)
+            .setTapAction(tapAction).build()
+        else -> null
     }
 
     /**
@@ -91,7 +124,7 @@ class ComplicationFactory(
                 .setMonochromaticImage(icon).setTapAction(tapAction).build()
 
             ComplicationType.LONG_TEXT -> LongTextComplicationData.Builder(
-                if (m.showsRate) text(SurfaceFormat.rateLine(m, locale)) else longStateText(m), cd,
+                if (m.showsRate) text("$hero · " + levelName(m.level)) else longStateText(m), cd,
             ).setTitle(if (m.showsRate) text(rateTitle(m)) else text(R.string.app_name))
                 .setMonochromaticImage(icon).setTapAction(tapAction).build()
 
@@ -103,7 +136,7 @@ class ComplicationFactory(
                 .setColorRamp(ColorRamp(RAMP, true))
                 .setTapAction(tapAction).build()
 
-            else -> null
+            else -> iconOnly(type, icon, cd)
         }
     }
 
@@ -125,7 +158,7 @@ class ComplicationFactory(
         return when (type) {
             ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(text(if (has) session.value else DASH), cd)
                 .setTitle(ageTitle ?: text(if (has) session.unit else context.getString(R.string.surf_short_dose)))
-                .setMonochromaticImage(icon).setTapAction(tapAction).build()
+                .setMonochromaticImage(iconDose).setTapAction(tapAction).build()
 
             ComplicationType.LONG_TEXT -> {
                 val device = m.deviceDose.takeIf { it.isFinite() && it >= 0f }?.let { SurfaceFormat.dose(it, locale).toString() }
@@ -142,7 +175,7 @@ class ComplicationFactory(
                     else -> text(R.string.complication_cumulative_dose)
                 }
                 LongTextComplicationData.Builder(text(body), cd).setTitle(title)
-                    .setMonochromaticImage(icon).setTapAction(tapAction).build()
+                    .setMonochromaticImage(iconDose).setTapAction(tapAction).build()
             }
 
             ComplicationType.RANGED_VALUE -> {
@@ -153,12 +186,24 @@ class ComplicationFactory(
                 RangedValueComplicationData.Builder(value = v.coerceIn(0f, max), min = 0f, max = max, contentDescription = cd)
                     .setText(text(if (has) session.value else DASH))
                     .setTitle(ageTitle ?: text(session.unit))
-                    .setMonochromaticImage(icon)
+                    .setMonochromaticImage(iconDose)
                     .apply { if (threshold != null) setColorRamp(ColorRamp(RAMP_DOSE, true)) }
                     .setTapAction(tapAction).build()
             }
 
-            else -> null
+            // Session dose against the phone's session-dose alarm (else the next decade): a progress ring on faces that draw one.
+            ComplicationType.GOAL_PROGRESS -> {
+                val v = if (has) m.sessionDose else 0f
+                val target = m.sessionDoseAlarm.takeIf { it.isFinite() && it > 0f } ?: decadeCeiling(v)
+                GoalProgressComplicationData.Builder(value = v.coerceAtLeast(0f), targetValue = target, contentDescription = cd)
+                    .setText(text(if (has) session.value else DASH))
+                    .setTitle(ageTitle ?: text(session.unit))
+                    .setMonochromaticImage(iconDose)
+                    .setColorRamp(ColorRamp(RAMP_DOSE, true))
+                    .setTapAction(tapAction).build()
+            }
+
+            else -> iconOnly(type, iconDose, cd)
         }
     }
 
@@ -173,6 +218,8 @@ class ComplicationFactory(
         return when (type) {
             ComplicationType.SHORT_TEXT -> {
                 val short: Pair<ComplicationText, ComplicationText?> = when {
+                    // "Connection lost" does not fit a short text (Samsung faces clip at ~7 characters): "offline".
+                    m.level == AlarmLevel.CONNECTION_LOST -> text(R.string.surf_short_offline) to null
                     m.level != AlarmLevel.NONE -> text(levelName(m.level)) to null
                     m.status == SurfaceStatus.DETECTOR_OFFLINE -> text(R.string.surf_short_offline) to text(R.string.status_title)
                     m.status == SurfaceStatus.STALE || m.status == SurfaceStatus.ENDED ->
@@ -198,9 +245,38 @@ class ComplicationFactory(
                     .setMonochromaticImage(icon).setTapAction(tapAction).build()
             }
 
-            else -> null
+            // The alarm level as a 0..5 code (see [levelCode]): the Watch Face Format watch faces cannot run code,
+            // so they colour the status chip and the bezel band from this value.
+            ComplicationType.RANGED_VALUE -> {
+                val short = status(ComplicationType.SHORT_TEXT, m) as ShortTextComplicationData
+                RangedValueComplicationData.Builder(value = levelCode(m).toFloat(), min = 0f, max = LEVEL_CODE_MAX.toFloat(), contentDescription = cd)
+                    .setText(short.text)
+                    .setTitle(short.title)
+                    .setMonochromaticImage(icon)
+                    .setColorRamp(ColorRamp(intArrayOf(levelColour(m)), false))
+                    .setTapAction(tapAction).build()
+            }
+
+            // Icon by level: the warning triangle while any alarm is up, else the radiation trefoil.
+            else -> iconOnly(
+                type, if (m.level != AlarmLevel.NONE) iconWarning else icon,
+                if (m.level != AlarmLevel.NONE) text(context.getString(R.string.cd_level, levelName(m.level))) else cd,
+            )
         }
     }
+
+    /**
+     * Alarm level as the status gauge value: 0 normal, 1 notice, 2 warning, 3 danger, 4 connection lost,
+     * 5 no data / stale / offline / ended (no live reading, neutral grey on the watch faces).
+     */
+    private fun levelCode(m: SurfaceModel): Int = when {
+        m.level != AlarmLevel.NONE -> m.level.ordinal
+        m.status == SurfaceStatus.LIVE || m.status == SurfaceStatus.LAGGING -> 0
+        else -> LEVEL_CODE_NO_DATA
+    }
+
+    private fun levelColour(m: SurfaceModel): Int =
+        if (levelCode(m) == LEVEL_CODE_NO_DATA) NO_DATA_ARGB else WatchNotifications.levelArgb(m.level)
 
     /** "Detector offline · ×1.4 background · 1.2σ · Battery 82% · REC" — whatever applies, in that order. */
     private fun statusDetails(m: SurfaceModel): String {
@@ -277,6 +353,11 @@ class ComplicationFactory(
 
     companion object {
         const val DASH = "–"
+
+        /** The status gauge: value 0..[LEVEL_CODE_MAX], [LEVEL_CODE_NO_DATA] = nothing live to show. */
+        const val LEVEL_CODE_NO_DATA = 5
+        const val LEVEL_CODE_MAX = 5
+        private const val NO_DATA_ARGB = 0xFF8B9298.toInt()
 
         /** Green → amber → orange → red along the log gauge (a hint; the watch face may ignore it). */
         private val RAMP = intArrayOf(

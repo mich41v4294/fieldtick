@@ -118,7 +118,7 @@ object ZhavaMista {
      * ```
      * Find: Smolník dump, uraninite
      * 2.35 µSv/h (×12 background), 182 cps
-     * Device: RadiaCode-110 RC-110-000001
+     * Device: RadiaCode-110 RC-110-000042
      * Measured: 2026-12-23 14:05 CET
      * Location: 50.12346, 14.12346 (approx. ±100 m)
      * Map: https://mapa.zhavamista.cz/?lat=…&lng=…&zoom=16
@@ -141,7 +141,7 @@ object ZhavaMista {
     ): String = buildString {
         val blur = SharingConfig.publishBlur(blurMeters, exactConfirmed)
         append(labels.find).append(": ").append(find.name.singleLineCell().ifBlank { "—" }).append('\n')
-        append(FindValues.doseRate(doseUnit.fromMicroSvH(find.doseRateMicroSvH))).append(' ').append(doseUnit.label)
+        append(FindValues.doseRate(doseUnit.fromMicroSvH(find.doseRateMicroSvH))).append(' ').append(doseUnit.exportLabel)
         find.ratio?.takeIf { it.isFinite() && it > 0 }?.let {
             append(" (×").append(FindValues.ratio(it)).append(' ').append(labels.background).append(')')
         }

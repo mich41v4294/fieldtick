@@ -70,7 +70,10 @@ class PrefsHandOffStore(private val context: Context) : HandOffStore {
     private val prefs get() = context.getSharedPreferences("handoff", Context.MODE_PRIVATE)
     override fun pendingFile(): File? = prefs.getString("file", null)?.let(::File)?.takeIf { it.isFile }
     override fun setPending(file: File?) {
-        prefs.edit().apply { if (file == null) remove("file") else putString("file", file.absolutePath) }.commit()
+        // Recording a pending hand-off must be durable before the vendor app opens (commit, called
+        // off the main thread by begin()); clearing it from dismiss() on the main thread can be async.
+        if (file == null) prefs.edit().remove("file").apply()
+        else prefs.edit().putString("file", file.absolutePath).commit()
     }
     // The folder core:data backs up and restores.
     override val snapshotsDir: File get() = File(context.filesDir, app.fieldtick.data.storage.FileStore.DEVICE_SNAPSHOTS)
@@ -137,8 +140,9 @@ class HandOffCoordinator(
         withContext(io) {
             dir.mkdirs()
             file.writeText(snap.toJson(includeSerial = true))
+            // Synchronous SharedPreferences commit: keep it off the caller's (main) thread.
+            store.setPending(file)
         }
-        store.setPending(file)
         before = snap
         legacyBefore = false
         _state.value = HandOffState(pending = true, firmwareBefore = snap.identity.applicationFirmware?.version)
@@ -161,7 +165,14 @@ class HandOffCoordinator(
             return
         }
         val c = commands()
-        if (!survey().value.isRunning) c.start(target)
+        if (!survey().value.isRunning) {
+            // Starting the foreground service can be refused when the app is in the background: report it, don't crash.
+            val started = runCatching { c.start(target) }
+            if (started.isFailure) {
+                _state.update { it.copy(checking = false, error = started.exceptionOrNull()?.message ?: "could not start the survey") }
+                return
+            }
+        }
         // Same detector connected (the vendor app may still hold it for a while).
         val connected = withTimeoutOrNull(reconnectTimeoutMs) {
             survey().first { s -> s.link.state == LinkState.CONNECTED && s.device?.storageKey == snap.identity.storageKey }

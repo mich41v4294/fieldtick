@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_crash_prompt">FieldTick closed unexpectedly last time. Report it on GitHub so it can be fixed?</string>
+    <string name="ft_crash_share">Share</string>
+    <string name="ft_crash_not_now">Not now</string>
+    <string name="ft_crash_dont_ask">Don’t ask again</string>
+    <string name="ft_crash_share_title">Share bug report with crash details</string>
+    <string name="ft_crash_deleted">Crash reports deleted</string>
+    <string name="ft_crash_failed">Could not create the bug report. Try again?</string>
+    <string name="ft_crash_deleted_watch_failed">Deleted on this phone. The watch could not be reached; its crash reports stay there.</string>
+</resources>

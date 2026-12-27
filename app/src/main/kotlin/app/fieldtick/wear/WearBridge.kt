@@ -7,9 +7,14 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.wear.remote.interactions.RemoteActivityHelper
 import app.fieldtick.app
+import app.fieldtick.crash.WatchCrashFetch
+import app.fieldtick.crash.WatchCrashFormat
+import app.fieldtick.crash.WatchCrashSource
 import app.fieldtick.engine.WatchInfo
 import app.fieldtick.engine.WatchPort
 import app.fieldtick.wearbridge.AlarmMessage
+import app.fieldtick.wearbridge.CrashRequest
+import app.fieldtick.wearbridge.WatchCrashReport
 import app.fieldtick.wearbridge.GuardStatus
 import app.fieldtick.wearbridge.LiveFrame
 import app.fieldtick.wearbridge.WatchAction
@@ -48,7 +53,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   connects later is picked up within [EMPTY_RECHECK_MS].
  * - Every Play-services call is bounded by a timeout so a wedged Data Layer can't stall the caller.
  */
-class WearBridge(context: Context) : WatchPort {
+class WearBridge(context: Context) : WatchPort, WatchCrashSource {
     private val appContext = context.applicationContext
     private val messages by lazy { Wearable.getMessageClient(appContext) }
     private val nodeClient by lazy { Wearable.getNodeClient(appContext) }
@@ -92,12 +97,42 @@ class WearBridge(context: Context) : WatchPort {
     override suspend fun watchAppPresent(): Boolean {
         // Do not infer presence from sendAll(): its fallback to all connected nodes also succeeds for a
         // companion app without FieldTick. Query the actual app capability for each alarm decision.
-        val present = withTimeoutOrNull(CALL_TIMEOUT_MS) {
-            capabilities.getCapability(WearPaths.WATCH_CAPABILITY, CapabilityClient.FILTER_REACHABLE)
-                .await().nodes.isNotEmpty()
-        } == true
+        if (dataLayerUnavailable()) return false
+        val present = try {
+            withTimeoutOrNull(CALL_TIMEOUT_MS) {
+                capabilities.getCapability(WearPaths.WATCH_CAPABILITY, CapabilityClient.FILTER_REACHABLE)
+                    .await().nodes.isNotEmpty()
+            } == true
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            if (noteApiUnavailable(e)) false else throw e
+        }
         if (present) markWatchSeen()
         return present
+    }
+
+    /**
+     * The Wearable API is missing on this phone (no Play services Wearable module / no watch ever paired:
+     * `ApiException` status 17, API_UNAVAILABLE). Detected once, logged once, then not retried for
+     * [API_UNAVAILABLE_RECHECK_MS] instead of failing on every live tick.
+     */
+    @Volatile private var apiUnavailableUntil = 0L
+    @Volatile private var apiUnavailableLogged = false
+
+    private fun dataLayerUnavailable(): Boolean = SystemClock.elapsedRealtime() < apiUnavailableUntil
+
+    /** True (and remembers it) if [e] is the "Wearable.API is not available" ApiException (status 17). */
+    private fun noteApiUnavailable(e: Exception): Boolean {
+        if (e.javaClass.simpleName != "ApiException") return false
+        val m = e.message.orEmpty()
+        if (!(m.startsWith("17:") || m.contains("API is not available"))) return false
+        apiUnavailableUntil = SystemClock.elapsedRealtime() + API_UNAVAILABLE_RECHECK_MS
+        if (!apiUnavailableLogged) {
+            apiUnavailableLogged = true
+            Log.i(TAG, "Wearable Data Layer not available on this phone; watch updates paused, re-checking every ${API_UNAVAILABLE_RECHECK_MS / 60_000} min")
+        }
+        _status.update { it.copy(lastError = "Data Layer unavailable") }
+        return true
     }
 
     private fun invalidateNodes() {
@@ -105,6 +140,7 @@ class WearBridge(context: Context) : WatchPort {
     }
 
     private suspend fun nodes(): List<Node> = nodesLock.withLock {
+        if (dataLayerUnavailable()) return emptyList()
         val now = SystemClock.elapsedRealtime()
         val maxAge = if (cachedNodes.isEmpty()) EMPTY_RECHECK_MS else NODE_CACHE_MS
         if (nodesFetchedAt != 0L && now - nodesFetchedAt < maxAge) return cachedNodes
@@ -121,7 +157,7 @@ class WearBridge(context: Context) : WatchPort {
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             failed = true
-            _status.update { it.copy(lastError = "Data Layer unavailable: ${e.message}") }
+            if (!noteApiUnavailable(e)) _status.update { it.copy(lastError = "Data Layer unavailable: ${e.message}") }
             emptyList()
         }
         // Never cache the result of a failed lookup: retry on the next send.
@@ -147,6 +183,7 @@ class WearBridge(context: Context) : WatchPort {
             if (r != null) ok = true
         }
         if (ok) {
+            apiUnavailableLogged = false
             lastDeliveredElapsed = SystemClock.elapsedRealtime()
             _status.update { it.copy(reachable = true, lastDeliveredWallMs = System.currentTimeMillis(), lastError = null) }
         } else {
@@ -185,6 +222,39 @@ class WearBridge(context: Context) : WatchPort {
         val rtt = withTimeoutOrNull(5_000) { waiter.await(); SystemClock.elapsedRealtime() - start }
         _status.update { it.copy(lastPingMs = rtt, lastError = if (rtt == null) "watch did not answer (is the watch app installed?)" else null) }
         return rtt
+    }
+
+    /**
+     * Asks the watch app for its crash records ([WearPaths.CRASH_REQUEST] → [WearPaths.CRASH_RESPONSE]). Only runs
+     * when the user builds a bug report or opens Diagnostics. A missing watch, a watch app that predates the path
+     * (it ignores it, so no reply comes) or a wedged link all end as [WatchCrashFetch.Unreachable] after
+     * [WatchCrashFormat.TIMEOUT_MS].
+     */
+    override suspend fun fetch(): WatchCrashFetch {
+        val id = requestIds.incrementAndGet()
+        val waiter = CompletableDeferred<WatchCrashReport>()
+        crashWaiters[id] = waiter
+        try {
+            val report = withTimeoutOrNull(WatchCrashFormat.TIMEOUT_MS) {
+                if (!sendAll(WearPaths.CRASH_REQUEST, CrashRequest(id).encode())) null else waiter.await()
+            }
+            return if (report == null) WatchCrashFetch.Unreachable else WatchCrashFetch.Reply(report)
+        } finally {
+            crashWaiters.remove(id)
+        }
+    }
+
+    override suspend fun deleteAll(): Boolean {
+        val id = requestIds.incrementAndGet()
+        val waiter = CompletableDeferred<Unit>()
+        deleteWaiters[id] = waiter
+        try {
+            return withTimeoutOrNull(WatchCrashFormat.TIMEOUT_MS) {
+                if (!sendAll(WearPaths.CRASH_DELETE, CrashRequest(id).encode())) null else waiter.await()
+            } != null
+        } finally {
+            deleteWaiters.remove(id)
+        }
     }
 
     /** The watch guard's state as last reported by the watch (null = never reported, e.g. an older watch build). */
@@ -268,8 +338,23 @@ class WearBridge(context: Context) : WatchPort {
         const val CALL_TIMEOUT_MS = 3_000L
         const val NODE_CACHE_MS = 30_000L
         const val EMPTY_RECHECK_MS = 5_000L
+        const val API_UNAVAILABLE_RECHECK_MS = 5 * 60_000L
         const val REACHABLE_MS = 5_000L
         @Volatile internal var pongWaiter: CompletableDeferred<Unit>? = null
+        private val requestIds = AtomicLong(System.currentTimeMillis())
+        private val crashWaiters = java.util.concurrent.ConcurrentHashMap<Long, CompletableDeferred<WatchCrashReport>>()
+        private val deleteWaiters = java.util.concurrent.ConcurrentHashMap<Long, CompletableDeferred<Unit>>()
+
+        /** Written by [PhoneMessageService]: the watch's crash records; ignored if nobody is waiting for that id. */
+        internal fun onCrashReport(bytes: ByteArray) {
+            val r = WatchCrashReport.decode(bytes) ?: return
+            crashWaiters[r.requestId]?.complete(r)
+        }
+
+        internal fun onCrashDeleted(bytes: ByteArray) {
+            val r = CrashRequest.decode(bytes) ?: return
+            deleteWaiters[r.requestId]?.complete(Unit)
+        }
 
         /**
          * Written by [PhoneMessageService] (watch → phone [WearPaths.GUARD]). Each report is a distinct value
@@ -320,11 +405,15 @@ class PhoneMessageService : WearableListenerService() {
         when (event.path) {
             WearPaths.PONG -> WearBridge.pongWaiter?.complete(Unit)
             WearPaths.GUARD -> WatchStatus.decode(event.data)?.let { WearBridge.onGuardStatus(it) }
+            WearPaths.CRASH_RESPONSE -> WearBridge.onCrashReport(event.data)
+            WearPaths.CRASH_DELETED -> WearBridge.onCrashDeleted(event.data)
             WearPaths.ACTION -> {
                 // Ordinals are the wire format: WatchAction must never be reordered.
                 val action = event.data.firstOrNull()?.toInt()?.let { WatchAction.entries.getOrNull(it) } ?: return
                 applicationContext.app.graph.engine.onWatchAction(action)
             }
+            // Sideload builds: statuses of a phone-pushed watch-app install (a no-op in Google Play builds).
+            else -> WatchApkStatusHooks.onMessage(event.path, event.data)
         }
     }
 }

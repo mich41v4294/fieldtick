@@ -1,11 +1,18 @@
 package app.fieldtick.importer
 
+import android.content.Context
+import androidx.annotation.StringRes
 import app.fieldtick.data.backup.BackupManifest
 import app.fieldtick.data.db.CustomMapLayerRecord
 import app.fieldtick.data.db.Find
 import app.fieldtick.data.db.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SpectrumSnapshot
+import app.fieldtick.data.ExistingUuids
+import app.fieldtick.data.TripFindData
+import app.fieldtick.data.TripImportOutcome
+import app.fieldtick.data.TripSessionData
+import app.fieldtick.data.TripSpectrumData
 import app.fieldtick.model.AppSettings
 import java.io.File
 
@@ -42,8 +49,11 @@ interface ImportBackend {
     /** Returns an existing custom map layer imported from the same content hash, or null. */
     suspend fun findImportedMapLayerByHash(sha256: String): Long? = null
 
-    /** Persists a reusable custom map layer and returns its row id. */
-    suspend fun importMapLayer(layer: CustomMapLayerRecord, allowDuplicate: Boolean = false): Long =
+    /**
+     * Persists a reusable custom map layer and returns its row id. The GPX bytes are copied from [source]
+     * (streamed, never loaded into memory) into app storage; [layer] carries only metadata.
+     */
+    suspend fun importMapLayer(layer: CustomMapLayerRecord, source: File, allowDuplicate: Boolean = false, importAreas: Boolean = true): Long =
         throw UnsupportedOperationException("Custom map layers are not available")
 
     /** Persists a spectrum snapshot and returns its row id. */
@@ -64,9 +74,44 @@ interface ImportBackend {
     /** Allocates a fresh photo file in `photos/`. */
     fun newPhotoFile(prefix: String, extension: String): File
 
+    /** Allocates a fresh voice note file (`.m4a`) in `voice-notes/` (for the voice notes of a shared trip). */
+    fun newVoiceNoteFile(): File = throw UnsupportedOperationException("Voice notes are not available")
+
     /** Attaches an existing photo file in `photos/` to find [findId]. */
     suspend fun addPhotoToFind(findId: Long, photo: File): Boolean
 
     /** Creates a new find (e.g., from an imported image's EXIF GPS) and returns its id. */
     suspend fun createFind(find: Find): Long
+
+    /** Which of these shared-trip UUIDs the records already hold (default: none, for lightweight fakes). */
+    suspend fun existingTripUuids(sessionUuids: Collection<String>, findUuids: Collection<String>, spectrumUuids: Collection<String>): ExistingUuids =
+        ExistingUuids(emptySet(), emptySet(), emptySet())
+
+    /** Merges a shared trip into the records in one transaction; rows whose UUID exists are skipped. */
+    suspend fun importTrip(
+        tripUuid: String,
+        sessions: List<TripSessionData>,
+        finds: List<TripFindData>,
+        spectra: List<TripSpectrumData>,
+    ): TripImportOutcome = throw UnsupportedOperationException("Shared trips are not available")
+
+    /** Adds the saved areas of a shared trip (existing identical areas are skipped); returns how many were added. */
+    suspend fun importSharedAreas(areas: List<Pair<String, app.fieldtick.model.coverage.GeoPolygon>>, label: String): Int = 0
+}
+
+/** Resolves localised, user-facing text for import results without tying handlers to a Context. */
+fun interface ImportStrings {
+    fun get(@StringRes id: Int, vararg args: Any): String
+}
+
+/**
+ * Localised text from this port, or the English [fallback] when no port was supplied (pure-JVM
+ * callers such as unit tests of the parsers).
+ */
+internal fun ImportStrings?.textOr(@StringRes id: Int, fallback: String, vararg args: Any): String =
+    this?.get(id, *args) ?: fallback
+
+/** Production [ImportStrings] backed by an Android [Context] (follows the app locale). */
+class ContextImportStrings(private val context: Context) : ImportStrings {
+    override fun get(@StringRes id: Int, vararg args: Any): String = context.getString(id, *args)
 }

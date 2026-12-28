@@ -1,5 +1,18 @@
 import io.github.takahirom.roborazzi.RoborazziExtension
 
+// ---- Security floors: build tooling -------------------------------------------------------------
+// The plugin classpath (AGP with bundletool, jetifier and sdk-common; licensee with maven-model) carries old transitive
+// libraries with known vulnerabilities, and AGP/licensee are already the newest releases. These constraints raise them
+// to the floors in gradle/libs.versions.toml ("security-floors"); a constraint never lowers a version.
+buildscript {
+    dependencies {
+        constraints {
+            libs.bundles.security.floors.get().forEach { classpath(it) { because("security floor (gradle/libs.versions.toml)") } }
+            classpath("com.google.guava:guava:${libs.versions.guavaFloor.get()}-jre") { because("GHSA-xxph-c9ww-hj94") }
+        }
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
@@ -82,6 +95,47 @@ extra["fieldtickDriveSync"] = driveSync
 // `src/auto` or `src/noauto`; see docs/ANDROID_AUTO.md and docs/RELEASING.md.
 val androidAuto: Boolean = providers.gradleProperty("fieldtick.androidAuto").map { it.toBoolean() }.getOrElse(!playBuild)
 extra["fieldtickAndroidAuto"] = androidAuto
+
+// ---- Security floors: project configurations ---------------------------------------------------
+// GitHub's dependency graph (dependency-graph.yml) reports every resolvable configuration of every project: runtime and
+// test classpaths, KSP processor paths and AGP's androidLintTool. This rule raises each request for a library in the
+// "security-floors" bundle, and for Guava, to at least the floor version; it never lowers one and leaves dynamic
+// versions and ranges alone. Guava keeps the requested -jre / -android flavour.
+val securityFloors: Map<String, String> = libs.bundles.security.floors.get().associate { "${it.group}:${it.name}" to it.version!! }
+val guavaFloor: String = libs.versions.guavaFloor.get()
+fun versionParts(version: String): List<Int> = version.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+fun isOlderThan(version: String, floor: String): Boolean {
+    val a = versionParts(version)
+    val b = versionParts(floor)
+    for (i in 0 until maxOf(a.size, b.size)) {
+        val d = a.getOrElse(i) { 0 } - b.getOrElse(i) { 0 }
+        if (d != 0) return d < 0
+    }
+    return false
+}
+fun isPlainVersion(version: String?): Boolean =
+    !version.isNullOrBlank() && version.none { it in "[]()+,*" } && !version.startsWith("latest.")
+subprojects {
+    configurations.configureEach {
+        resolutionStrategy.eachDependency {
+            val version = requested.version
+            if (!isPlainVersion(version)) return@eachDependency
+            val module = "${requested.group}:${requested.name}"
+            if (module == "com.google.guava:guava") {
+                if (isOlderThan(version!!, guavaFloor)) {
+                    useVersion(guavaFloor + if (version.endsWith("-android")) "-android" else "-jre")
+                    because("GHSA-xxph-c9ww-hj94: security floor (gradle/libs.versions.toml)")
+                }
+                return@eachDependency
+            }
+            val floor = securityFloors[module] ?: return@eachDependency
+            if (isOlderThan(version!!, floor)) {
+                useVersion(floor)
+                because("security floor (gradle/libs.versions.toml)")
+            }
+        }
+    }
+}
 
 // ---- README screenshot suite -------------------------------------------------------------------
 // `*ReadmeShots` test classes render the curated README screens. They are skipped by every normal

@@ -243,9 +243,9 @@ Libraries packaged in the apps (generated from the resolved dependency graph by 
 The phone app contains all of them, the watch app a subset):
 
 - AndroidX libraries (Apache-2.0 / BSD-3-Clause) — Apache-2.0 / BSD-3-Clause — https://developer.android.com/jetpack
-  androidx.camera:camera-core:1.6.2
+  androidx.camera:camera-core:1.7.0
 - AndroidX libraries (Apache-2.0) — Apache-2.0 — https://developer.android.com/jetpack
-  198 artifacts
+  199 artifacts
 - AndroidX libraries (BSD-3-Clause) — BSD-3-Clause — https://developer.android.com/jetpack
   androidx.datastore:datastore-preferences-external-protobuf:1.3.0, androidx.glance:glance-appwidget-external-protobuf:1.2.0, androidx.wear.protolayout:protolayout-external-protobuf:1.4.2
 - AutoValue Annotations — Apache-2.0 — https://github.com/google/auto
@@ -253,7 +253,7 @@ The phone app contains all of them, the watch app a subset):
 - Dagger — Apache-2.0 — https://github.com/google/dagger/
   com.google.dagger:dagger:2.59
 - error-prone annotations — Apache-2.0 — https://github.com/google/error-prone
-  com.google.errorprone:error_prone_annotations:2.50.0
+  com.google.errorprone:error_prone_annotations:2.52.0
 - Google Play services — Android SDK License — https://developer.android.com/studio/terms
   com.google.android.gms:play-services-base:18.5.0, com.google.android.gms:play-services-basement:18.10.0, com.google.android.gms:play-services-nearby:19.5.1, com.google.android.gms:play-services-tasks:18.2.0, com.google.android.gms:play-services-wearable:20.0.1
 - Gson — Apache-2.0 — https://github.com/google/gson/gson/
@@ -263,7 +263,7 @@ The phone app contains all of them, the watch app a subset):
 - Guava ListenableFuture only — Apache-2.0 — https://github.com/google/guava
   com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava
 - Guava: Google Core Libraries for Java — Apache-2.0 — https://github.com/google/guava
-  com.google.guava:guava:33.7.2-android
+  com.google.guava:guava:33.8.0-android
 - HiveMQ MQTT Client — Apache-2.0 — https://github.com/hivemq/hivemq-mqtt-client
   com.hivemq:hivemq-mqtt-client:1.4.2
 - J2ObjC Annotations — Apache-2.0 — https://github.com/google/j2objc
@@ -297,7 +297,7 @@ The phone app contains all of them, the watch app a subset):
 - usb-serial-for-android — MIT — https://github.com/mik3y/usb-serial-for-android
   com.github.mik3y:usb-serial-for-android:3.12.0
 - ZXing Core — Apache-2.0 — https://github.com/zxing/zxing
-  com.google.zxing:core:3.5.4
+  com.google.zxing:core:3.6.0
 [Sideload builds only]
 - AndroidX libraries — Apache-2.0 — https://developer.android.com/jetpack
   androidx.car.app:app:1.8.0, androidx.media:media:1.6.0

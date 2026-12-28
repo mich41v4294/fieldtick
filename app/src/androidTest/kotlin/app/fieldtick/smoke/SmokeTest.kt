@@ -157,6 +157,9 @@ class SmokeTest {
         // Recovery: the simulator resumes after 20 s, the banner goes away.
         val gone = d.device.wait(androidx.test.uiautomator.Until.gone(banner), 90_000)
         assertTrue("banner still shown 90 s after the simulated link loss", gone == true)
+        // The first reading after the link is back can take a moment (reconnect, then the next 1 s frame).
+        val back = android.os.SystemClock.uptimeMillis() + 15_000
+        while (heroDescription() == null && android.os.SystemClock.uptimeMillis() < back) d.pause(500)
         assertNotNull("readings are back", heroDescription())
     }
 

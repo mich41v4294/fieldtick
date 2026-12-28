@@ -35,4 +35,4 @@ jobs:
           # Wait for the Gradle snapshot of this pull request (dependency-graph.yml): without it only the statically
           # parsed manifests are compared and transitive Android/Kotlin libraries are missed.
           retry-on-snapshot-warnings: true
-          retry-on-snapshot-warnings-timeout: 900
+          retry-on-snapshot-warnings-timeout: 300   # within the job timeout; without a base snapshot it then reviews what it has

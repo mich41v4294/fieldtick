@@ -38,6 +38,7 @@ import app.fieldtick.groupui.model.GroupFormat
 import app.fieldtick.groupui.model.GroupSettingsUi
 import app.fieldtick.groupui.model.TransportKind
 import app.fieldtick.groupui.model.TransportProblem
+import kotlinx.coroutines.launch
 import app.fieldtick.groupui.model.TransportStatusUi
 import app.fieldtick.groupui.vm.GroupSettingsScreenState
 import app.fieldtick.designsystem.FtDialogConfirmButton
@@ -55,6 +56,8 @@ fun GroupSettingsScreen(
     onManualConnect: (host: String, port: Int) -> Unit = { _, _ -> },
     manualResult: Boolean? = null,
     onClearPhotos: () -> Unit = {},
+    /** Developer options: the LAN transport's recent log (interfaces, beacons, probes, dials), for "does not connect" reports. */
+    lanDiagnostics: () -> List<String> = { emptyList() },
 ) {
     val s = state.settings
     GroupScaffold(stringResource(R.string.ft_grp_settings_title), onBack, modifier) { pad ->
@@ -92,10 +95,17 @@ fun GroupSettingsScreen(
             SwitchRow(R.string.ft_grp_set_nearby, R.string.ft_grp_set_nearby_sub, s.transportNearby, enabled = nearby?.problem != TransportProblem.NOT_AVAILABLE) { v -> onChange { it.copy(transportNearby = v) } }
             TransportNote(nearby, onRequestNearbyPermission)
             SwitchRow(R.string.ft_grp_set_lan, R.string.ft_grp_set_lan_sub, s.transportLan) { v -> onChange { it.copy(transportLan = v) } }
+            state.transports.firstOrNull { it.kind == TransportKind.LAN }?.takeIf { it.problem == TransportProblem.NEEDS_PERMISSION }?.let {
+                InfoCard(container = MaterialTheme.colorScheme.secondaryContainer) {
+                    Text(stringResource(R.string.ft_grp_transport_lan_needs_permission), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    FilledTonalButton(onClick = onRequestNearbyPermission) { Text(stringResource(R.string.ft_grp_nearby_allow)) }
+                }
+            }
 
             if (s.developerMode) {
                 SectionLabel(stringResource(R.string.ft_grp_settings_debug))
                 ManualConnect(onManualConnect, manualResult)
+                LanLog(lanDiagnostics)
             }
         }
     }
@@ -139,6 +149,29 @@ private fun TransportNote(t: TransportStatusUi?, onRequestPermission: () -> Unit
 @Composable
 private fun SwitchRow(title: Int, summary: Int, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     FtSwitchRow(stringResource(title), checked, onChange, summary = stringResource(summary), enabled = enabled)
+}
+
+/** Developer options only: the LAN transport's log, refreshed every 2 s while shown, with Copy for a bug report. */
+@Composable
+private fun LanLog(read: () -> List<String>) {
+    var shown by rememberSaveable { mutableStateOf(false) }
+    val lines by androidx.compose.runtime.produceState(emptyList<String>(), shown) {
+        while (shown) { value = read(); kotlinx.coroutines.delay(2_000) }
+    }
+    val clipboard = androidx.compose.ui.platform.LocalClipboard.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        FtTonalButton(onClick = { shown = !shown }) { Text(stringResource(R.string.ft_grp_debug_lan_log)) }
+        if (shown) FtTonalButton(onClick = {
+            val text = lines.joinToString("\n")
+            scope.launch { clipboard.setClipEntry(androidx.compose.ui.platform.ClipEntry(android.content.ClipData.newPlainText("FieldTick LAN log", text))) }
+        }, modifier = Modifier.padding(start = 8.dp)) { Text(stringResource(R.string.ft_grp_debug_copy)) }
+    }
+    if (shown) Text(
+        lines.ifEmpty { listOf("-") }.joinToString("\n"),
+        style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** Developer options only: dial another phone or emulator by address (design 3.3 and 9.3). */

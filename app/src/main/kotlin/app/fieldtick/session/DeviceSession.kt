@@ -23,6 +23,7 @@ import app.fieldtick.detector.DetectorConnection
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorException
 import app.fieldtick.detector.DetectorIdentity
+import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorStateException
 import app.fieldtick.detector.DetectorTimeoutException
 import app.fieldtick.detector.DetectorTransport
@@ -304,6 +305,14 @@ sealed interface DeviceUpdate {
     /** The detector's own alarms and notices ([DetectorEvent.DeviceAlarm] / [DetectorEvent.DeviceNotice]). */
     data class DeviceEvents(val events: List<DetectorEvent>, val wallMs: Long) : DeviceUpdate
 
+    /**
+     * Readings the detector recorded on its own during the last link gap and replayed after the reconnect
+     * ([DetectorEvent.Reading.backfilled]), oldest first, all strictly inside the gap (after the last live sample,
+     * before the reconnect) and from the same detector. Past data: record it, count it into the dose, never treat it
+     * as live. Delivered after [Connected] and before that connection's first [Samples].
+     */
+    data class Backfill(val samples: List<Sample>, val doseRateDerived: Boolean = false) : DeviceUpdate
+
     /** The link dropped (the session keeps reconnecting until stopped). */
     data class LinkLost(val reason: String?) : DeviceUpdate
 
@@ -479,6 +488,9 @@ class DeviceSession(
         val previous = job ?: lastJob
         job?.cancel()
         lastSampleElapsed = null
+        linkLostElapsed = null
+        backfillWindow = null
+        lastBackfillElapsed = null
         wake.tryReceive()
         shutdownGen = -1
         // Phone-wide radio/network availability outlives a restart of the session.
@@ -1094,6 +1106,17 @@ class DeviceSession(
                 directFailures = 0
                 val reconnected = everConnected
                 everConnected = true
+                // Backfill is accepted only for the gap this reconnect closes, and only from the same detector.
+                val prevSerial = _state.value.handshake?.identity?.serial
+                val gapStart = lastSampleElapsed
+                backfillWindow = if (reconnected && gapStart != null && prevSerial == hs.identity.serial) {
+                    (gapStart + 1) until clock.elapsedMs()
+                } else {
+                    null
+                }
+                backfillAccepted = 0
+                backfillRejected = 0
+                lastBackfillElapsed = null
                 updateIf(gen) {
                     it.copy(
                         link = LinkState.CONNECTED, handshake = hs, lastError = null, problem = null,
@@ -1103,6 +1126,13 @@ class DeviceSession(
                 }
                 attempt = 0
                 lastConnectedElapsed = clock.elapsedMs()
+                linkLostElapsed?.let { lost ->
+                    log("reconnected ${secs(lastConnectedElapsed - lost)} s after the link was lost")
+                    linkLostElapsed = null
+                }
+                // A kick that arrived while connecting (CDM presence, Bluetooth on) is spent: it must not cut short the
+                // backoff after a later link loss.
+                wake.tryReceive()
                 emit(gen, DeviceUpdate.Connected(hs, reconnected))
                 acquire(conn, hs, gen)
             } catch (e: Throwable) {
@@ -1139,13 +1169,31 @@ class DeviceSession(
                         usbPermissionDenied = true
                     }
                     updateIf(gen) { it.copy(lastError = msg, link = LinkState.RECONNECTING, problem = problem) }
-                    if (handshakeDone) emit(gen, DeviceUpdate.LinkLost(e.message))
+                    if (handshakeDone) {
+                        logBackfillOnce()
+                        val now = clock.elapsedMs()
+                        val lastData = _state.value.lastDataElapsed.takeIf { it > 0 }
+                        // Which side ended it: a transport drop (status code logged by the transport just before), or
+                        // this app (watchdog "no data … forcing reconnect", repeated poll failures, stream end).
+                        log(
+                            "link lost after ${secs(now - lastConnectedElapsed)} s connected" +
+                                (lastData?.let { "; last reading ${secs(now - it)} s ago" } ?: "; no reading yet") +
+                                " (" + when (e) {
+                                    is DetectorLinkLostException -> "the link dropped"
+                                    is DetectorTimeoutException -> "ended by this app: no data / no reply"
+                                    else -> "ended by this app after driver errors"
+                                } + ")",
+                        )
+                        if (linkLostElapsed == null) linkLostElapsed = now
+                        emit(gen, DeviceUpdate.LinkLost(e.message))
+                    }
                 }
             } finally {
                 if (connection === c) connection = null
                 c?.let { conn -> withContext(NonCancellable) { runCatching { conn.close() } } }
                 runCatching { openable?.close() }
-                gatt?.close()
+                // Wait for the link to be really down before the next attempt connects (see closeAndAwaitDisconnect).
+                gatt?.let { g -> withContext(NonCancellable) { g.closeAndAwaitDisconnect() } }
                 spp?.close()
                 managed?.close()
             }
@@ -1199,6 +1247,8 @@ class DeviceSession(
     }
 
     @Volatile private var lastConnectedElapsed = 0L
+    /** When an established link was lost and not yet re-established (for the "reconnected after" log line). */
+    @Volatile private var linkLostElapsed: Long? = null
 
     /** Without accepted readings for this long on a working link, reconnect (push devices may report only every few s). */
     private fun forceReconnectMs(hs: HandshakeResult) = maxOf(FORCE_RECONNECT_MS, 10 * hs.capabilities.nominalReadingIntervalMs)
@@ -1274,13 +1324,59 @@ class DeviceSession(
         }
     }
 
+    /** Window (elapsed ms) the current connection's backfilled readings must fall into; null = accept none. */
+    @Volatile private var backfillWindow: LongRange? = null
+    @Volatile private var backfillAccepted = 0
+    @Volatile private var backfillRejected = 0
+
+    private fun onBackfilled(r: DetectorEvent.Reading, hs: HandshakeResult, gen: Int) {
+        val window = backfillWindow
+        val sample = toSample(r, hs, null)
+        val last = lastBackfillElapsed
+        if (window == null || sample == null || sample.elapsedMs !in window || (last != null && sample.elapsedMs <= last)) {
+            backfillRejected++
+            return
+        }
+        lastBackfillElapsed = sample.elapsedMs
+        backfillAccepted++
+        emit(gen, DeviceUpdate.Backfill(listOf(sample), doseRateDerived = Capability.DOSE_RATE !in hs.capabilities))
+    }
+
+    /** Newest backfilled sample delivered for the current window (de-duplication). */
+    @Volatile private var lastBackfillElapsed: Long? = null
+
+    private fun logBackfillOnce() {
+        if (backfillAccepted == 0 && backfillRejected == 0) return
+        val w = backfillWindow
+        log(
+            if (backfillAccepted == 0) {
+                "detector history not used: $backfillRejected replayed reading(s), none inside a link gap of this survey"
+            } else {
+                "backfilled $backfillAccepted reading(s) the detector kept during the ${w?.let { secs(it.last - it.first) } ?: "?"} s gap" +
+                    if (backfillRejected > 0) " ($backfillRejected outside the gap or duplicates, not used)" else ""
+            },
+        )
+        backfillAccepted = 0
+        backfillRejected = 0
+    }
+
     private fun onReading(r: DetectorEvent.Reading, hs: HandshakeResult, gen: Int, key: String) {
+        if (r.backfilled) {
+            onBackfilled(r, hs, gen)
+            return
+        }
+        logBackfillOnce()
         val sample = toSample(r, hs, lastSampleElapsed)
         val nowElapsed = clock.elapsedMs()
         if (sample != null) lastSampleElapsed = sample.elapsedMs
         // Only a usable count rate is fresh data. Readings without one keep arriving from a wedged detector or a
         // decoder mismatch: counting them would hold off NO_DATA and the forced reconnect.
         val fresh = sample != null
+        val wasNoData = fresh && _state.value.link == LinkState.NO_DATA
+        if (wasNoData && gen == generation) {
+            val since = maxOf(_state.value.lastDataElapsed, lastConnectedElapsed)
+            log("data resumed after ${secs(nowElapsed - since)} s without a reading")
+        }
         updateIf(gen) { s ->
             s.copy(
                 lastDataElapsed = if (fresh) nowElapsed else s.lastDataElapsed,
@@ -1300,11 +1396,20 @@ class DeviceSession(
         while (currentCoroutineContext().isActive && gen == generation) {
             delay(1_000)
             val now = clock.elapsedMs()
+            var flaggedAge = -1L
             updateIf(gen) { s ->
                 val since = maxOf(s.lastDataElapsed, s.armedElapsed, lastConnectedElapsed)
                 val age = now - since - pausedMsSince(since, now)
-                if (s.link == LinkState.CONNECTED && age > NO_DATA_MS && !shutdownExpected(gen)) s.copy(link = LinkState.NO_DATA) else s
+                if (s.link == LinkState.CONNECTED && age > NO_DATA_MS && !shutdownExpected(gen)) {
+                    flaggedAge = age
+                    s.copy(link = LinkState.NO_DATA)
+                } else {
+                    s
+                }
             }
+            // The link itself is still up: this is the app's data watchdog, not a disconnect (logged so a short
+            // "no data" flash can be told apart from a real link loss in an exported log).
+            if (flaggedAge >= 0) log("no reading for ${secs(flaggedAge)} s on a connected link: showing NO DATA (link still up)")
         }
     }
 
@@ -1362,6 +1467,9 @@ class DeviceSession(
         const val BULK_MAX_MS = 10_000L
         const val MAX_CAPTURES = 400
         private val TIME = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault())
+
+        /** Milliseconds as seconds with one decimal, locale-independent (log lines). */
+        private fun secs(ms: Long): String = "%.1f".format(java.util.Locale.ROOT, ms / 1000.0)
 
         private fun Map<String, Int>.inc(key: String): Map<String, Int> = toMutableMap().also { it[key] = (it[key] ?: 0) + 1 }
 

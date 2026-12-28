@@ -1011,6 +1011,47 @@ class SurveyEngineTest {
     }
 
     @Test
+    fun replayedHistoryIsRecordedWithPhonePositionsAndCountedInTheDoseButNeverShownLive() = runTest {
+        val h = Harness(this, AppSettings(map = MapConfig(recordTrack = true)))
+        h.start()
+        // The phone keeps fixing once a second throughout.
+        fun fixAt(t: Long) = GeoFix(h.clock.wallMs(), t, 49.0 + t * 1e-9, 16.0, 5f)
+        h.location.emitFix(fixAt(h.clock.elapsedMs()))
+        h.advance(5_000)
+        val rec = h.store.recorders.single()
+        val lastLive = rec.samples.last().first
+        // The detector stops answering for 4 s (link gap; not long enough for a reconnect) …
+        h.transport.unplugged = true
+        repeat(4) { h.advance(1_000); h.location.emitFix(fixAt(h.clock.elapsedMs())) }
+        val doseBefore = h.state.sessionDoseMicroSv
+        val readingBefore = h.state.reading
+        val alarmBefore = h.state.alarms.level
+        // … and then replays what it measured meanwhile — a high rate that must not alarm or show as live.
+        val gap = (1..6).map { i ->
+            val t = lastLive.elapsedMs + i * 500L
+            Sample(t, lastLive.wallMs + i * 500L, cps = 5_000.0, cpsErrPct = 1.0, doseRateMicroSvH = 60.0, doseRateErrPct = 1.0)
+        }
+        h.session.sink!!.invoke(app.fieldtick.session.DeviceUpdate.Backfill(gap))
+        h.ts.runCurrent()
+        assertThat(rec.samples.map { it.first.elapsedMs }).containsAtLeastElementsIn(gap.map { it.elapsedMs }).inOrder()
+        val placed = rec.samples.filter { it.first.cps == 5_000.0 }
+        assertThat(placed).hasSize(6)
+        assertThat(placed.all { it.second != null && kotlin.math.abs(it.second!!.elapsedMs - it.first.elapsedMs) <= 1_000 }).isTrue()
+        // 6 × 0.5 s at 60 µSv/h: the dose grows by ~0.05 µSv instead of nothing for the gap.
+        assertThat(h.state.sessionDoseMicroSv - doseBefore).isWithin(0.02).of(60.0 * 3.0 / 3600.0)
+        assertThat(h.state.reading).isEqualTo(readingBefore)
+        assertThat(h.state.alarms.level).isEqualTo(alarmBefore)
+        // A replay of the same span again adds nothing (de-duplication).
+        h.session.sink!!.invoke(app.fieldtick.session.DeviceUpdate.Backfill(gap))
+        h.ts.runCurrent()
+        assertThat(rec.samples.count { it.first.cps == 5_000.0 }).isEqualTo(6)
+        // The recording gets one "backfilled" marker once live data resumes.
+        h.transport.unplugged = false
+        h.advance(3_000)
+        assertThat(rec.events.map { it.first }.count { it == "backfilled" }).isEqualTo(1)
+    }
+
+    @Test
     fun noRecordingWhenTrackRecordingOff() = runTest {
         val h = Harness(this, AppSettings(map = MapConfig(recordTrack = false)))
         h.start()

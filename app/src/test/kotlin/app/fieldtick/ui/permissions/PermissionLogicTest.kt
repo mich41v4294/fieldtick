@@ -17,6 +17,20 @@ class PermissionLogicTest {
     private val sdk = 34
     private val bt = listOf("android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT")
 
+    @Test fun `group mode asks for the local network permission on Android 17 only`() {
+        val nearby36 = PermissionLogic.groupNearby(36)
+        assertThat(nearby36).doesNotContain(PermissionLogic.ACCESS_LOCAL_NETWORK)
+        assertThat(nearby36).contains("android.permission.NEARBY_WIFI_DEVICES")
+        val nearby37 = PermissionLogic.groupNearby(37)
+        assertThat(nearby37).containsAtLeastElementsIn(nearby36)
+        assertThat(nearby37).contains("android.permission.ACCESS_LOCAL_NETWORK")
+        // a phone that granted Nearby devices before the update is asked once more (Android grants it without a second prompt)
+        val p = FakeProbe().apply { granted += nearby36; asked += nearby36 }
+        assertThat(PermissionLogic.status(JitFeature.NEARBY, 37, p) { PermissionLogic.groupNearby(it) }).isEqualTo(PermissionStatus.NOT_ASKED)
+        p.granted += PermissionLogic.ACCESS_LOCAL_NETWORK
+        assertThat(PermissionLogic.status(JitFeature.NEARBY, 37, p) { PermissionLogic.groupNearby(it) }).isEqualTo(PermissionStatus.GRANTED)
+    }
+
     @Test fun `nothing asked yet means not asked`() {
         assertThat(PermissionLogic.status(JitFeature.BLUETOOTH, sdk, FakeProbe())).isEqualTo(PermissionStatus.NOT_ASKED)
     }

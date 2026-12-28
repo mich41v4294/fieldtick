@@ -121,6 +121,8 @@
     <string name="ft_grp_transport_no_network">Not connected to Wi-Fi or a hotspot, so friends on the local network cannot be reached.</string>
     <string name="ft_grp_transport_isolated">This Wi-Fi network seems to keep phones apart. Use a phone’s hotspot instead.</string>
     <string name="ft_grp_transport_needs_permission">Nearby is not allowed to find devices around you, so friends’ phones are not found over Bluetooth.</string>
+    <string name="ft_grp_lan_only_active">Nearby is not available on this phone, so the group connects over the local network: friends need to be on the same Wi-Fi or one phone’s hotspot.</string>
+    <string name="ft_grp_transport_lan_needs_permission">Nearby devices is not allowed, so phones on the same Wi-Fi or hotspot cannot be reached.</string>
     <string name="ft_grp_invite_starting">Getting the invitation ready…</string>
     <string name="ft_grp_invite_new">New invitation</string>
     <string name="ft_grp_join_title">Join a group</string>
@@ -174,6 +176,8 @@
     <string name="ft_grp_debug_connect">Connect</string>
     <string name="ft_grp_debug_ok">Connected</string>
     <string name="ft_grp_debug_fail">Failed</string>
+    <string name="ft_grp_debug_lan_log">Local network log</string>
+    <string name="ft_grp_debug_copy">Copy</string>
     <string name="ft_grp_strip_expand">Show group members</string>
     <string name="ft_grp_strip_collapse">Hide group members</string>
     <string name="ft_grp_strip_alone">Nobody else has joined the outing yet.</string>

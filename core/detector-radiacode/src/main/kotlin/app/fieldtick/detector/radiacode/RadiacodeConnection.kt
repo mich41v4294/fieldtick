@@ -143,6 +143,8 @@ class RadiacodeConnection(
 
     override suspend fun doHandshake(): HandshakeResult {
         val id = client.handshake(env.clock.localNow())
+        // The backlog read is the handshake's last exchange: "now" is its read time (the history's time base).
+        takeBacklog(env.clock.elapsedMs(), env.clock.wallMs())
         firmware = id.firmware
         val model = RadiacodeModels.modelOf(id.serial)
         val identity = DetectorIdentity(
@@ -172,9 +174,24 @@ class RadiacodeConnection(
         FirmwareComponent(DetectorIdentity.FW_BOOTLOADER, v.bootDisplay, v.bootBuild.ifBlank { null }),
     )
 
+    /** History the detector replayed in the handshake's backlog, emitted (once) at the start of [events]. */
+    @Volatile private var pendingBackfill: List<DetectorEvent.Reading> = emptyList()
+
+    private fun takeBacklog(readElapsedMs: Long, readWallMs: Long) {
+        val b = client.backlog ?: return
+        // The backlog as read, for decoder fixtures (Diagnostics › raw capture): its layout is reverse-engineered.
+        env.rawFrames?.invoke(RawFrame("databuf-backlog", b.raw, b.result.stopReason))
+        val r = RadiacodeBackfill.readings(b.result, readElapsedMs, readWallMs)
+        pendingBackfill = r.readings
+        env.log("backlog: ${r.note}")
+    }
+
     // ---- streaming ------------------------------------------------------------------------------
 
     override fun events(): Flow<DetectorEvent> = flow {
+        val backfill = pendingBackfill
+        pendingBackfill = emptyList()
+        for (r in backfill) emit(r)
         var failures = 0
         suspend fun poweredOff() = emit(DetectorEvent.PoweredOffByUser(env.clock.elapsedMs(), env.clock.wallMs(), powerOffAcknowledged))
         while (true) {
@@ -210,7 +227,17 @@ class RadiacodeConnection(
                 if (e !is ProtocolException && e !is app.fieldtick.detector.DetectorException) throw translate(e)
                 checkUsable()
                 failures++
-                emit(DetectorEvent.LinkDiagnostic(env.clock.elapsedMs(), env.clock.wallMs(), LinkDiagnosticKind.POLL_FAILED, "poll $failures failed: ${e.message}"))
+                // On the first miss, the signal strength: read locally from the radio (no request to the detector), so
+                // it answers even when the detector has gone silent — a good RSSI then rules out range.
+                val rssi = if (failures == 1) {
+                    try { transport.readRssi() } catch (c: CancellationException) { throw c } catch (_: Exception) { null }
+                } else null
+                emit(
+                    DetectorEvent.LinkDiagnostic(
+                        env.clock.elapsedMs(), env.clock.wallMs(), LinkDiagnosticKind.POLL_FAILED,
+                        "poll $failures failed: ${e.message}" + (rssi?.let { "; RSSI $it dBm" } ?: ""),
+                    ),
+                )
                 if (failures >= MAX_CONSECUTIVE_FAILURES) throw translate(e)
             }
             delay((pollMs - (env.clock.elapsedMs() - started)).coerceAtLeast(50))
@@ -547,18 +574,21 @@ class RadiacodeConnection(
         )
 
         internal fun capabilitiesFor(spec: RadiacodeSpec) = Capabilities(
-            supported = BASE_CAPABILITIES,
+            supported = if (spec.languages.size > 1) BASE_CAPABILITIES else BASE_CAPABILITIES - Capability.DEVICE_LANGUAGE,
             nominalReadingIntervalMs = POLL_MS,
             spectrum = SpectrumInfo(channels = 1024, calibrationDegree = 2),
             display = spec.display,
             deviceAlarmLevels = 2,
             alertSources = AlertSource.entries.toSet(),
             deviceAlarms = spec.alarms,
-            deviceLanguages = RadiacodeSettings.LANGUAGES,
+            deviceLanguages = spec.languages,
         )
 
         /** Capabilities with the bundled 4.15 limits; a connection reports the ones of its own device. */
-        val CAPABILITIES: Capabilities by lazy { capabilitiesFor(RadiacodeSpec.from(DeviceConfig.bundled415())) }
+        val CAPABILITIES: Capabilities by lazy {
+            // What the driver can do across firmware: the language choice too (bilingual firmware offers it).
+            capabilitiesFor(RadiacodeSpec.from(DeviceConfig.bundled415()).let { RadiacodeSpec(it.autoOffS, it.brightness, it.limits, RadiacodeSettings.LANGUAGES) })
+        }
 
         /**
          * A usable measurement or null. Negative values are not clamped to 0: a wedged detector reporting

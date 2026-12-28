@@ -31,12 +31,9 @@ import app.fieldtick.detector.WriteType
 import app.fieldtick.detector.splitForWrite
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
 
 /** A GATT operation failed (the link may still be up). */
 open class GattException(message: String, val status: Int = -1) : DetectorException(message)
@@ -71,18 +68,14 @@ class GattTransport(
     private var gatt: BluetoothGatt? = null
     private val characteristics = HashMap<UUID, BluetoothGattCharacteristic>()
     private val inboundUuids: Set<UUID> = gattProfile.inboundCharacteristics.mapTo(HashSet()) { it.uuid }
-    private val opLock = Mutex()
-    private enum class OpKind { DESCRIPTOR, WRITE, MTU, READ, RSSI }
-    private class PendingOp(val kind: OpKind, val result: CompletableDeferred<Int> = CompletableDeferred())
-    private val pendingOp = AtomicReference<PendingOp?>(null)
+    private val ops = GattOpQueue()
     @Volatile private var lastRead: ByteArray? = null
     @Volatile private var lastRssi: Int? = null
+    /** Monotonic ms when the link came up (0 = not yet), for the "link was up for …" log line. */
+    @Volatile private var connectedAtMs = 0L
 
-    /** Completes the pending op only if it is waiting for this kind of callback. */
-    private fun completeOp(kind: OpKind, status: Int) {
-        val p = pendingOp.get() ?: return
-        if (p.kind == kind && pendingOp.compareAndSet(p, null)) p.result.complete(status)
-    }
+    /** Completes the in-flight op only if this callback is its own (see [GattOpQueue.complete]). */
+    private fun completeOp(kind: GattOpQueue.Kind, target: UUID?, status: Int): Boolean = ops.complete(kind, target, status)
     private val connected = CompletableDeferred<Unit>()
     private val servicesDiscovered = CompletableDeferred<Int>()
     @Volatile private var inbound: (InboundPacket) -> Unit = {}
@@ -118,46 +111,53 @@ class GattTransport(
 
     private val callback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
-            log("GATT state=$newState status=$status")
+            val upFor = connectedAtMs.takeIf { it > 0 }?.let { " after ${"%.1f".format(java.util.Locale.ROOT, (monotonicMs() - it) / 1000.0)} s connected" }.orEmpty()
+            log("GATT state=$newState status=$status (${gattStatusText(status)})$upFor")
             if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
+                connectedAtMs = monotonicMs()
                 connected.complete(Unit)
+            } else if (newState == BluetoothProfile.STATE_CONNECTED) {
+                // Connected with an error status: the stack considers the attempt failed. Fail fast instead of
+                // sitting out the connect timeout; the session retries.
+                connected.completeExceptionally(GattException("connect failed (status $status, ${gattStatusText(status)})", status))
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                val err = GattException("disconnected (status $status)", status)
+                val err = GattException("disconnected (status $status, ${gattStatusText(status)})", status)
                 connected.completeExceptionally(err)
                 servicesDiscovered.completeExceptionally(err)
-                pendingOp.getAndSet(null)?.result?.completeExceptionally(err)
+                ops.failAll(err)
                 disconnected.complete(status)
-                reportDisconnected("GATT disconnected (status $status)", status)
+                reportDisconnected("GATT disconnected (status $status, ${gattStatusText(status)})", status)
             }
         }
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) { servicesDiscovered.complete(status) }
 
         override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
-            completeOp(OpKind.DESCRIPTOR, status)
+            completeOp(GattOpQueue.Kind.DESCRIPTOR, d.characteristic?.uuid, status)
         }
 
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
-            completeOp(OpKind.WRITE, status)
+            completeOp(GattOpQueue.Kind.WRITE, c.uuid, status)
         }
 
         override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
-            lastRead = value.copyOf()
-            completeOp(OpKind.READ, status)
+            // Only the in-flight read's own callback sets the value (a late one of an abandoned read must not).
+            if (ops.awaits(GattOpQueue.Kind.READ, c.uuid)) lastRead = value.copyOf()
+            if (!completeOp(GattOpQueue.Kind.READ, c.uuid, status)) log("GATT: ignored a stray read callback (${c.uuid})")
         }
 
         @Deprecated("Pre-API 33 callback")
         override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                 @Suppress("DEPRECATION")
-                lastRead = c.value?.copyOf()
-                completeOp(OpKind.READ, status)
+                if (ops.awaits(GattOpQueue.Kind.READ, c.uuid)) lastRead = c.value?.copyOf()
+                completeOp(GattOpQueue.Kind.READ, c.uuid, status)
             }
         }
 
         override fun onReadRemoteRssi(g: BluetoothGatt, rssi: Int, status: Int) {
             if (status == BluetoothGatt.GATT_SUCCESS) lastRssi = rssi
-            completeOp(OpKind.RSSI, status)
+            completeOp(GattOpQueue.Kind.RSSI, null, status)
         }
 
         override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
@@ -166,7 +166,7 @@ class GattTransport(
                 runCatching { linkListener(TransportEvent.MtuChanged(mtu)) }
             }
             // May also be triggered by the peer/stack (Android 14+ negotiates automatically).
-            completeOp(OpKind.MTU, status)
+            completeOp(GattOpQueue.Kind.MTU, null, status)
         }
 
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
@@ -225,7 +225,7 @@ class GattTransport(
 
         val wantMtu = maxOf(gattProfile.preferredMtu, gattProfile.minimumMtu).coerceAtMost(MAX_MTU)
         if (wantMtu > 23) {
-            val s = runCatching { op("mtu", OpKind.MTU) { g.requestMtu(wantMtu) } }
+            val s = runCatching { op("mtu", GattOpQueue.Kind.MTU, null) { g.requestMtu(wantMtu) } }
                 .onFailure { log("MTU request $wantMtu failed: ${it.message}") }.getOrNull()
             log("MTU request $wantMtu → status ${s ?: "-"}, negotiated mtu=$mtu")
         }
@@ -246,7 +246,7 @@ class GattTransport(
         val cccd = c.getDescriptor(GattProfile.CCCD) ?: throw GattException("CCCD missing on ${spec.uuid}")
         val value = if (spec.subscribe == SubscribeMode.INDICATE) BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
         else BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-        val status = op("cccd", OpKind.DESCRIPTOR) {
+        val status = op("cccd", GattOpQueue.Kind.DESCRIPTOR, c.uuid) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 g.writeDescriptor(cccd, value) == BluetoothStatusCodes.SUCCESS
             } else {
@@ -286,21 +286,13 @@ class GattTransport(
         }
     }
 
-    /** Runs one GATT operation and waits for its callback status. */
-    private suspend fun op(name: String, kind: OpKind, timeoutMs: Long = 5_000, start: () -> Boolean): Int = opLock.withLock {
+    /** Runs one GATT operation through the one-at-a-time [ops] queue and waits for its callback status. */
+    private suspend fun op(name: String, kind: GattOpQueue.Kind, target: UUID?, timeoutMs: Long = OP_TIMEOUT_MS, start: () -> Boolean): Int {
         if (disconnected.isCompleted) throw DetectorLinkLostException("$name: not connected")
-        val p = PendingOp(kind)
-        pendingOp.set(p)
-        try {
-            var attempts = 0
-            while (!start()) {
-                // ERROR_GATT_WRITE_REQUEST_BUSY etc.: the stack is still flushing a previous op.
-                if (++attempts > 20) throw GattException("$name: stack busy")
-                delay(15)
-            }
-            withTimeoutOrNull(timeoutMs) { p.result.await() } ?: throw GattException("$name: no callback within ${timeoutMs}ms")
-        } finally {
-            pendingOp.compareAndSet(p, null)
+        return ops.run(name, kind, target, timeoutMs) {
+            // Checked again once it is this op's turn: the link may have dropped while it queued.
+            if (disconnected.isCompleted) throw DetectorLinkLostException("$name: not connected")
+            start()
         }
     }
 
@@ -317,7 +309,7 @@ class GattTransport(
         val chunks = splitForWrite(data, gattProfile.chunking, mtu)
         chunks.forEachIndexed { i, chunk ->
             if (i > 0 && gattProfile.interChunkDelayMs > 0) delay(gattProfile.interChunkDelayMs)
-            val status = op("write", OpKind.WRITE) {
+            val status = op("write", GattOpQueue.Kind.WRITE, characteristic) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     g.writeCharacteristic(c, chunk, type) == BluetoothStatusCodes.SUCCESS
                 } else {
@@ -342,15 +334,38 @@ class GattTransport(
         val c = characteristics[characteristic] ?: throw GattException("$characteristic not available on this device")
         lastRead = null
         @Suppress("DEPRECATION")
-        val status = op("read", OpKind.READ) { g.readCharacteristic(c) }
+        val status = op("read", GattOpQueue.Kind.READ, characteristic) { g.readCharacteristic(c) }
         if (status != BluetoothGatt.GATT_SUCCESS) throw GattException("read failed", status)
         return lastRead ?: ByteArray(0)
     }
 
     override suspend fun readRssi(): Int? {
         val g = gatt ?: return null
-        return runCatching { op("rssi", OpKind.RSSI, timeoutMs = 2_000) { g.readRemoteRssi() } }
+        return runCatching { op("rssi", GattOpQueue.Kind.RSSI, null, timeoutMs = 2_000) { g.readRemoteRssi() } }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             .getOrNull()?.takeIf { it == BluetoothGatt.GATT_SUCCESS }?.let { lastRssi }
+    }
+
+    /**
+     * Like [close], but first asks the stack to disconnect and waits (at most [timeoutMs]) for it to report the link
+     * down before releasing the client. Use before connecting again: closing right away left the link up at the
+     * stack for a moment, and an immediate `connectGatt` then re-attached to that dying link ("connected" at once,
+     * then service discovery timing out twice and a status-22 drop — owner log, RC-103 on Android 17), costing ~50 s
+     * per recovery instead of ~2 s.
+     */
+    suspend fun closeAndAwaitDisconnect(timeoutMs: Long = DISCONNECT_WAIT_MS) {
+        val g = gatt
+        if (g != null && connectedAtMs > 0 && !disconnected.isCompleted) {
+            val started = monotonicMs()
+            runCatching { g.disconnect() }
+            val status = withTimeoutOrNull(timeoutMs) { disconnected.await() }
+            if (status == null) {
+                log("GATT: no disconnect confirmation within $timeoutMs ms; closing anyway (the stack may keep the link a while)")
+            } else {
+                log("GATT: link down ${monotonicMs() - started} ms after disconnect()")
+            }
+        }
+        close()
     }
 
     fun close() {
@@ -360,13 +375,39 @@ class GattTransport(
             runCatching { g.disconnect() }
             runCatching { g.close() }
         }
-        pendingOp.getAndSet(null)?.result?.completeExceptionally(DetectorLinkLostException("closed"))
+        ops.failAll(DetectorLinkLostException("closed"))
         disconnected.complete(-1)
         reportDisconnected("closed", null)
     }
 
-    private companion object {
+    internal companion object {
         const val BOND_TIMEOUT_MS = 60_000L
+        /** How long one GATT operation may wait for its callback. */
+        const val OP_TIMEOUT_MS = 5_000L
+        /** How long [closeAndAwaitDisconnect] waits for the stack to report the link down. */
+        const val DISCONNECT_WAIT_MS = 3_000L
+
+        private fun monotonicMs(): Long = android.os.SystemClock.elapsedRealtime()
+
+        /**
+         * What a GATT status code in a connection-state callback means, for the session log (HCI / GATT codes as
+         * Android reports them). The point is to tell a radio-level loss from a disconnect someone chose.
+         */
+        fun gattStatusText(status: Int): String = when (status) {
+            0 -> "success"
+            8 -> "link supervision timeout: the radio link was lost (range, interference, or the detector stopped answering)"
+            19 -> "the detector ended the connection"
+            22 -> "this phone's Bluetooth stack ended the connection"
+            34 -> "LMP/LL response timeout"
+            40 -> "instant passed (connection update failed)"
+            59 -> "unacceptable connection parameters"
+            61 -> "MIC failure (encryption)"
+            62 -> "connection failed to be established"
+            133 -> "GATT_ERROR (connect failed)"
+            129 -> "GATT_INTERNAL_ERROR"
+            257 -> "GATT_FAILURE"
+            else -> "code $status"
+        }
         /** ATT maximum (Android caps requests at 517). */
         const val MAX_MTU = 517
     }

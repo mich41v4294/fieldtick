@@ -34,6 +34,13 @@ sealed interface DetectorEvent {
          * The phone's own location is attached by the app, not here.
          */
         val position: DevicePosition? = null,
+        /**
+         * Recorded by the detector while no app was reading it and replayed after a reconnect (RadiaCode DATA_BUF
+         * history). Past data: it is recorded and counted into the session dose, but never treated as live (no
+         * freshness, alarms or audio). [elapsedMs]/[wallMs] are when it was measured. Backfilled readings come first
+         * in a stream, oldest first, all older than the stream's live readings.
+         */
+        val backfilled: Boolean = false,
     ) : DetectorEvent
 
     /** Raw pulses: offsets (ns) from the start of the [intervalMs] window ending at [elapsedMs]. */

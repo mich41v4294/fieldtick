@@ -58,6 +58,11 @@ jobs:
 
       - uses: ./.github/actions/setup-build
 
+      # R8 for the whole app needs more than the project's 4 GB daemon heap (OutOfMemoryError in minifyReleaseWithR8);
+      # the runner has 16 GB. User-level properties override the project's org.gradle.jvmargs.
+      - name: Larger Gradle heap for R8
+        run: echo "org.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8" >> "$GRADLE_USER_HOME/gradle.properties"
+
       - name: Release signing key
         id: signing
         env:

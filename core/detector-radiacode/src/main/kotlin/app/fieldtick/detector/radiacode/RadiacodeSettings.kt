@@ -44,6 +44,11 @@ internal class RadiacodeSpec(
     val autoOffS: List<Int>,
     val brightness: IntRange,
     val limits: Map<RcSettings.Quantity, RcSettings.RegisterLimits>,
+    /**
+     * Display languages the firmware can switch between (DEVICE_LANG). Empty = no choice: the register is still
+     * there, but writes don't stick (owner report, RC-103 fw 4.15: wrote en, read back ru, twice).
+     */
+    val languages: List<String> = RadiacodeSettings.LANGUAGES,
 ) {
     val display = DisplaySpec(
         brightnessLevels = brightness,
@@ -69,7 +74,19 @@ internal class RadiacodeSpec(
             autoOffS = RcSettings.parseAutoOff(config?.param("VSFR_DISP_OFF_TIME")) ?: RcSettings.DEFAULT_AUTO_OFF_S,
             brightness = RcSettings.parseRange(config?.param("DispBacklight")) ?: RcSettings.DEFAULT_BRIGHTNESS,
             limits = RcSettings.alarmLimits(config),
+            languages = languagesOf(config),
         )
+
+        /**
+         * A bilingual firmware labels its menu choices in both languages ("5 s|5 с" in `VSFR_DISP_OFF_TIME`, as on
+         * fw 4.14); an English-only one doesn't ("5 s;10 s;…", fw 4.15, `Language=English`), and then has no language
+         * to switch to. Without a configuration (legacy firmware) the documented en/ru choice is kept.
+         */
+        fun languagesOf(config: DeviceConfig?): List<String> {
+            if (config == null) return RadiacodeSettings.LANGUAGES
+            val labels = config.param("VSFR_DISP_OFF_TIME") ?: return RadiacodeSettings.LANGUAGES
+            return if ('|' in labels) RadiacodeSettings.LANGUAGES else emptyList()
+        }
     }
 }
 
@@ -157,7 +174,7 @@ internal class RadiacodeSettings(
         RcField(SettingKeys.LANGUAGE, Vsfr.DEVICE_LANG, 0xFF, { s ->
             when (s.trim().lowercase()) { "en" -> RcSettings.LANG_EN.toLong(); "ru" -> RcSettings.LANG_RU.toLong(); else -> throw IllegalArgumentException("language must be one of $LANGUAGES") }
         }) { when ((it and 0xFF).toInt()) { RcSettings.LANG_EN -> "en"; RcSettings.LANG_RU -> "ru"; else -> null } },
-    )
+    ).filter { it.key != SettingKeys.LANGUAGE || spec.languages.size > 1 } // single-language firmware: nothing to set or restore
 
     private val byKey = fields.associateBy { it.key }
     private val order = (fields.map { it.key } + CALIBRATION_KEYS).withIndex().associate { (i, k) -> k to i }

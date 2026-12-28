@@ -30,6 +30,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class NsdLanDiscovery(
     private val nsd: NsdManager,
     private val io: CoroutineDispatcher = Dispatchers.Default,
+    private val diagnostics: LanDiagnostics? = null,
 ) : LanDiscovery {
     private val scope = CoroutineScope(SupervisorJob() + io)
     private val _peers = MutableSharedFlow<LanPeerAd>(extraBufferCapacity = 128)
@@ -54,13 +55,18 @@ class NsdLanDiscovery(
             setAttribute("v", "1")
         }
         val l = object : NsdManager.RegistrationListener {
-            override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {}
+            override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                diagnostics?.log("NSD registration failed (code $errorCode)")
+            }
             override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {}
-            override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {}
+            override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {
+                diagnostics?.throttled("nsd-reg", 5 * 60_000) { "NSD service registered on port ${serviceInfo.port}" }
+            }
             override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) {}
         }
         registration = l
         runCatching { nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, l) }
+            .onFailure { diagnostics?.log("NSD registration refused: ${LanDiagnostics.describe(it)}") }
     }
 
     @Synchronized
@@ -73,7 +79,10 @@ class NsdLanDiscovery(
     override fun startDiscovery() {
         if (discovery != null) return
         val l = object : NsdManager.DiscoveryListener {
-            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) { synchronized(this@NsdLanDiscovery) { discovery = null } }
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
+                synchronized(this@NsdLanDiscovery) { discovery = null }
+                diagnostics?.throttled("nsd-disc-fail") { "NSD discovery failed (code $errorCode)" }
+            }
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
             override fun onDiscoveryStarted(serviceType: String) {}
             override fun onDiscoveryStopped(serviceType: String) {}
@@ -83,7 +92,10 @@ class NsdLanDiscovery(
             override fun onServiceLost(serviceInfo: NsdServiceInfo) {}
         }
         discovery = l
-        runCatching { nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, l) }.onFailure { discovery = null }
+        runCatching { nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, l) }.onFailure {
+            discovery = null
+            diagnostics?.throttled("nsd-disc-refused") { "NSD discovery refused: ${LanDiagnostics.describe(it)}" }
+        }
     }
 
     @Synchronized
@@ -128,9 +140,12 @@ class NsdLanDiscovery(
         val mh = info.attributes["mh"]?.let { runCatching { Hex.decode(String(it, Charsets.US_ASCII)) }.getOrNull() } ?: return null
         if (mh.size != 4) return null
         @Suppress("DEPRECATION")
-        val host = (if (Build.VERSION.SDK_INT >= 34) info.hostAddresses.firstOrNull() else info.host)?.hostAddress ?: return null
+        val addresses = if (Build.VERSION.SDK_INT >= 34) info.hostAddresses.orEmpty() else listOfNotNull(info.host)
+        // private IPv4 first; an IPv6 link-local keeps its scope (it used to be stripped, which made it undialable)
+        val host = LanInterfaces.preferredHost(addresses) ?: return null
         if (info.port !in 1..65_535) return null
-        return LanPeerAd(host.substringBefore('%'), info.port, hint, mh)
+        diagnostics?.throttled("nsd-heard:$host") { "NSD found $host:${info.port} group ${LanDiagnostics.shortHint(hint.bytes)}" }
+        return LanPeerAd(host, info.port, hint, mh)
     }
 
     companion object {

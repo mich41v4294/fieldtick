@@ -44,6 +44,8 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.selects.select
@@ -69,7 +71,8 @@ class ScintiCoreBleConnection(
 ) : BaseDetectorConnection(driverId, env) {
 
     private sealed interface Inbound {
-        data class Telemetry(val t: ScintiCoreWim.Telemetry) : Inbound
+        /** [elapsedMs]/[wallMs]: when the notification arrived (not when the collector got to it). */
+        data class Telemetry(val t: ScintiCoreWim.Telemetry, val elapsedMs: Long, val wallMs: Long) : Inbound
         data object Click : Inbound
         data class Bad(val reason: String) : Inbound
         data object PoweredOff : Inbound
@@ -98,6 +101,8 @@ class ScintiCoreBleConnection(
     @Volatile private var clickCount = 0
     @Volatile private var lastTelemetry: ScintiCoreWim.Telemetry? = null
     @Volatile private var hwStats: ScintiCoreWim.HardwareStats? = null
+    /** Result of the latest background HW_STATS poll (null = not polled yet or it failed): reported with the battery. */
+    @Volatile private var polledHwStats: ScintiCoreWim.HardwareStats? = null
     @Volatile private var detConfig: ScintiCoreWim.DetectorConfig? = null
     @Volatile private var uiConfig: ScintiCoreWim.UiConfig? = null
     @Volatile private var lastClickElapsedMs: Long? = null
@@ -115,7 +120,7 @@ class ScintiCoreBleConnection(
                         data.trySend(Inbound.Bad("bad telemetry (${p.bytes.size} B)"))
                     } else {
                         lastTelemetry = t
-                        data.trySend(Inbound.Telemetry(t))
+                        data.trySend(Inbound.Telemetry(t, env.clock.elapsedMs(), env.clock.wallMs()))
                     }
                 }
                 ScintiCoreWim.SPEC_DATA -> {
@@ -281,6 +286,30 @@ class ScintiCoreBleConnection(
     }
 
     override fun events(): Flow<DetectorEvent> = flow {
+        coroutineScope {
+            // HW_STATS is READ-only (no push): poll it on the battery cadence, but beside the stream, never inside
+            // it. A GATT read may take seconds (or time out) while the WIM is busy; inline, it held back every queued
+            // telemetry push for that long, so the live reading froze and then arrived in a burst. Best-effort — a
+            // failed poll simply omits the temperature; the handshake already proved the characteristic readable
+            // when the claim was made.
+            polledHwStats = hwStats // the handshake's read, until the first poll
+            val hwPoller = if (hwStats != null) launch {
+                while (true) {
+                    delay(HW_STATS_POLL_MS)
+                    val hw = bestEffort { readHwStats() }
+                    if (hw != null) hwStats = hw
+                    polledHwStats = hw
+                }
+            } else null
+            try {
+                streamLoop()
+            } finally {
+                hwPoller?.cancel()
+            }
+        }
+    }
+
+    private suspend fun kotlinx.coroutines.flow.FlowCollector<DetectorEvent>.streamLoop() {
         while (true) {
             checkStreamUsable()
             val item = try {
@@ -300,7 +329,8 @@ class ScintiCoreBleConnection(
                 is Inbound.Telemetry -> {
                     telemetryCount++
                     val t = item.t
-                    val s = stamper.stamp(1, now, wall).single()
+                    // Stamped with the arrival time: a push that waited in the queue is not newer than it is.
+                    val s = stamper.stamp(1, item.elapsedMs, item.wallMs).single()
                     // The WIM's cps is the DPU's counts in its last 1-second window ($RCS), so the
                     // exact counts travel with the rate; the dose is the device's own µSv/h.
                     emit(
@@ -312,15 +342,10 @@ class ScintiCoreBleConnection(
                             intervalMs = ScintiCoreCommon.NOMINAL_INTERVAL_MS,
                         )
                     )
-                    // Battery changes slowly: report it every tenth telemetry push (~10 s).
+                    // Battery changes slowly: report it every tenth telemetry push (~10 s), with the temperature of
+                    // the latest background HW_STATS poll (see events()).
                     if (telemetryCount % 10 == 0) {
-                        // HW_STATS is READ-only (no push): poll it on the same cadence so the
-                        // advertised TEMPERATURE claim is honoured. Best-effort — a failed poll
-                        // simply omits the temperature and keeps the stream alive; the handshake
-                        // already proved the characteristic readable when the claim was made.
-                        val hw = if (hwStats != null) bestEffort { readHwStats() } else null
-                        if (hw != null) hwStats = hw
-                        emit(DetectorEvent.Status(now, wall, batteryPct = t.batteryPct, temperatureC = hw?.temperatureC))
+                        emit(DetectorEvent.Status(now, wall, batteryPct = t.batteryPct, temperatureC = polledHwStats?.temperatureC))
                     }
                 }
                 is Inbound.Click -> {
@@ -333,7 +358,7 @@ class ScintiCoreBleConnection(
                 }
                 is Inbound.PoweredOff -> {
                     emit(DetectorEvent.PoweredOffByUser(now, wall, acknowledged = true))
-                    return@flow
+                    return
                 }
             }
         }
@@ -626,5 +651,10 @@ class ScintiCoreBleConnection(
             configurationText = null,
             collectedAtWallMs = env.clock.wallMs(),
         )
+    }
+
+    private companion object {
+        /** HW_STATS (temperature) poll period: the battery cadence (every tenth 1 Hz telemetry push). */
+        const val HW_STATS_POLL_MS = 10 * ScintiCoreCommon.NOMINAL_INTERVAL_MS
     }
 }

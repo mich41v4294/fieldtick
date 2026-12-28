@@ -179,13 +179,16 @@ object WatchAudio {
         val now = SystemClock.elapsedRealtime()
         val age = LiveStore.ageMs(now)
         val freshness = freshness(f, age, LiveStore.readingAgeMs(now), LiveStore.phoneReachable.value)
+        // Speaker OFF (the default) plays nothing whatever the outputs, DND or theater mode say, so the guard's
+        // 1-s tick skips those system calls.
+        val off = mode == WatchSpeakerMode.OFF
         return SpeakerEnv(
             mode = mode,
             phoneAudioOnHeadset = f?.phoneAudioOnHeadset,
             sessionLive = WatchSpeakerRules.sessionLive(LiveStore.guardState.value == GuardState.RUNNING, f?.link, freshness),
-            hasOutput = hasOutput(context),
-            quiet = quiet(context),
-            theater = theaterMode(context),
+            hasOutput = !off && hasOutput(context),
+            quiet = !off && quiet(context),
+            theater = !off && theaterMode(context),
             phoneMuted = f?.muted == true,
         )
     }

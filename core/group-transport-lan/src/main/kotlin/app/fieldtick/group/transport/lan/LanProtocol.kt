@@ -73,7 +73,7 @@ class LanBeacon(val hint: GroupHint, val memberHint: ByteArray, val port: Int) {
         const val PORT = 47_771
 
         fun parse(bytes: ByteArray, length: Int = bytes.size): LanBeacon? {
-            if (length != SIZE) return null
+            if (length != SIZE || bytes.size < SIZE) return null
             for (i in MAGIC.indices) if (bytes[i] != MAGIC[i]) return null
             val port = ((bytes[SIZE - 2].toInt() and 0xFF) shl 8) or (bytes[SIZE - 1].toInt() and 0xFF)
             if (port == 0) return null
@@ -81,6 +81,35 @@ class LanBeacon(val hint: GroupHint, val memberHint: ByteArray, val port: Int) {
                 GroupHint(bytes.copyOfRange(4, 4 + GroupHint.SIZE)),
                 bytes.copyOfRange(4 + GroupHint.SIZE, 4 + GroupHint.SIZE + 4),
                 port,
+            )
+        }
+    }
+}
+
+/**
+ * Unicast discovery probe, the fallback when neither mDNS nor multicast gets through (a phone hotspot that filters multicast to
+ * its clients, a Wi-Fi driver that drops it): `"FTP1" || hint(8) || memberHint(4) || tcpPort(u16 BE) || replyPort(u16 BE)`.
+ * It carries exactly the fields of [LanBeacon] (nothing new on the wire) plus the UDP port the answer goes to. A phone that is
+ * advertising answers a probe from its own subnet with its [LanBeacon], unicast, so the answer is never larger than the probe.
+ * Both sides learn of each other from one exchange: the prober from the answer, the answering phone from the probe.
+ */
+class LanProbe(val beacon: LanBeacon, val replyPort: Int) {
+    fun encode(): ByteArray = MAGIC + beacon.hint.bytes + beacon.memberHint +
+        byteArrayOf((beacon.port ushr 8).toByte(), beacon.port.toByte(), (replyPort ushr 8).toByte(), replyPort.toByte())
+
+    companion object {
+        private val MAGIC = byteArrayOf('F'.code.toByte(), 'T'.code.toByte(), 'P'.code.toByte(), '1'.code.toByte())
+        const val SIZE = LanBeacon.SIZE + 2
+
+        fun parse(bytes: ByteArray, length: Int = bytes.size): LanProbe? {
+            if (length != SIZE || bytes.size < SIZE) return null
+            for (i in MAGIC.indices) if (bytes[i] != MAGIC[i]) return null
+            val port = ((bytes[SIZE - 4].toInt() and 0xFF) shl 8) or (bytes[SIZE - 3].toInt() and 0xFF)
+            val reply = ((bytes[SIZE - 2].toInt() and 0xFF) shl 8) or (bytes[SIZE - 1].toInt() and 0xFF)
+            if (port == 0 || reply == 0) return null
+            return LanProbe(
+                LanBeacon(GroupHint(bytes.copyOfRange(4, 4 + GroupHint.SIZE)), bytes.copyOfRange(4 + GroupHint.SIZE, 4 + GroupHint.SIZE + 4), port),
+                reply,
             )
         }
     }

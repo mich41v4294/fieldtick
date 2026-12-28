@@ -64,6 +64,11 @@
     <string name="sp_stat_time">Doba měření</string>
     <string name="sp_stat_live">Živá doba</string>
     <string name="sp_stat_counts">Impulzy</string>
+    <string name="sp_stat_energy">Celková energie</string>
+    <string name="sp_stat_energy_gross_note">Celé spektrum, před odečtením pozadí</string>
+    <string name="sp_stat_energy_rate">Energie za sekundu</string>
+    <string name="sp_info_energy_title">Celková energie</string>
+    <string name="sp_info_energy_body">Součet impulzů × energie přes všechny kanály podle energetické kalibrace. Je to energie, kterou záření předalo krystalu, ne dávka; dávkový příkon počítá detektor sám. Za sekundu znamená za sekundu živé doby. Stejně jako Impulzy a cps platí pro celé naměřené spektrum: všechny kanály, před odečtením pozadí, bez ohledu na přiblížení. Kanály, jejichž kalibrovaná energie je pod 0\u00A0keV, se nezapočítávají.</string>
     <string name="sp_source">Zdroj dat</string>
     <string name="sp_source_accumulated">Celkové</string>
     <string name="sp_source_since_reset">Od vynulování</string>

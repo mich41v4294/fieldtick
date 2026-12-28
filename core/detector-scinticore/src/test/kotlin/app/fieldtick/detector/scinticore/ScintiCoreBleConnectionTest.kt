@@ -284,6 +284,50 @@ class ScintiCoreBleConnectionTest {
         assertThat(r.failure).isNull()
     }
 
+    /** Delays HW_STATS reads (a WIM busy with its DPU, or a read the stack never answers). */
+    private class SlowHwStatsTransport(private val inner: LoopbackGattTransport) : app.fieldtick.detector.DetectorTransport by inner {
+        @Volatile var hwStatsDelayMs = 0L
+        override suspend fun read(channel: app.fieldtick.detector.Channel): ByteArray {
+            if (channel == app.fieldtick.detector.Channel.Gatt(ScintiCoreWim.HW_STATS) && hwStatsDelayMs > 0) kotlinx.coroutines.delay(hwStatsDelayMs)
+            return inner.read(channel)
+        }
+    }
+
+    @Test
+    fun aHungTemperatureReadDoesNotHoldBackLiveTelemetry() = runTest {
+        val fake = ScintiCoreWimSimulator(backgroundScope, 40.0, Random(2))
+        val transport = SlowHwStatsTransport(LoopbackGattTransport(ScintiCoreWim.profile(), fake, mtu = 512, peerAddress = "D0:00:00:00:00:42"))
+        val clock = object : DetectorClock {
+            override fun elapsedMs() = testScheduler.currentTime
+            override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
+        }
+        val connection = ScintiCoreDriver().create(transport, DriverEnvironment(clock))
+        connection.handshake()
+        transport.hwStatsDelayMs = 60_000 // never answers within the driver's read timeout
+        val deliveredAt = mutableListOf<Long>()
+        val stamps = mutableListOf<Long>()
+        var failure: Throwable? = null
+        backgroundScope.launch {
+            try {
+                connection.events().collect { e ->
+                    if (e is DetectorEvent.Reading) { deliveredAt += testScheduler.currentTime; stamps += e.elapsedMs }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                failure = e
+            }
+        }
+        advanceTimeBy(35_000); runCurrent()
+        assertThat(failure).isNull()
+        assertThat(deliveredAt.size).isAtLeast(30)
+        // 1 Hz pushes reach the session as they arrive, also while the background temperature poll hangs
+        // (it used to block the stream for its 3 s timeout every ~10 s, then deliver a burst).
+        val gaps = deliveredAt.zipWithNext { a, b -> b - a }
+        assertThat(gaps.max()).isAtMost(1_100L)
+        assertThat(stamps.zipWithNext { a, b -> b - a }.max()).isAtMost(1_100L)
+    }
+
     @Test
     fun temperatureCapabilityIsDroppedWhenHardwareStatsAreUnreadable() = runTest {
         val r = Rig(this)

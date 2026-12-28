@@ -108,8 +108,9 @@ object LiveStore {
         return sessionStarted
     }
 
-    fun sparkWindow(nowElapsed: Long, windowMs: Long): List<SparkPoint> =
-        synchronized(spark) { spark.window(nowElapsed, windowMs) }
+    /** Sparkline samples received at or after [fromElapsed], oldest first (the caller cuts its exact window). */
+    fun sparkSince(fromElapsed: Long): List<SparkPoint> =
+        synchronized(spark) { spark.since(fromElapsed) }
 
     fun ageMs(nowElapsed: Long = SystemClock.elapsedRealtime()): Long =
         _latest.value?.let { nowElapsed - it.atElapsed } ?: Long.MAX_VALUE

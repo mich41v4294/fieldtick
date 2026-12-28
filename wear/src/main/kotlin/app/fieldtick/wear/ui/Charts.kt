@@ -20,6 +20,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import app.fieldtick.wear.logic.GaugeGeometry
 import app.fieldtick.wear.logic.LogScale
 import app.fieldtick.wear.logic.SparkPoint
@@ -48,7 +49,8 @@ fun DoseGauge(
         animationSpec = if (ambient) snap() else MaterialTheme.motionScheme.slowEffectsSpec(),
         label = "gauge",
     )
-    Canvas(modifier.fillMaxSize().padding(3.dp).clearAndSetSemantics { }) {
+    // Own layer: the fill animation (several frames per new value) re-records only the gauge, not the whole screen.
+    Canvas(modifier.fillMaxSize().padding(3.dp).graphicsLayer().clearAndSetSemantics { }) {
         val sw = if (ambient) 2.dp.toPx() else strokeWidth.toPx()
         val track = if (ambient) Color.DarkGray else color.copy(alpha = 0.22f)
         val fill = if (ambient) Color.White else color
@@ -78,7 +80,7 @@ fun DoseGauge(
 @Composable
 fun RockRing(progress: Float, modifier: Modifier = Modifier) {
     val animated by animateFloatAsState(progress.coerceIn(0f, 1f), MaterialTheme.motionScheme.defaultEffectsSpec(), label = "rock")
-    Canvas(modifier.fillMaxSize().padding(17.dp).clearAndSetSemantics { }) {
+    Canvas(modifier.fillMaxSize().padding(17.dp).graphicsLayer().clearAndSetSemantics { }) {
         val sw = 5.dp.toPx()
         splitArcs(GaugeGeometry.arcs, ROCK_COLOR.copy(alpha = 0.18f), sw)
         if (animated > 0f) splitArcs(GaugeGeometry.filled(animated), ROCK_COLOR, sw)
@@ -99,31 +101,34 @@ private fun DrawScope.splitArcs(arcs: List<GaugeGeometry.Arc>, color: Color, str
 
 /**
  * Sparkline of the received values; gaps > 5 s break the line. [baseline] (e.g. background)
- * is drawn as a dashed line.
+ * is drawn as a dashed line. [points] may reach further back than the window: the samples in
+ * `[nowMs() - windowMs, nowMs()]` are picked at draw time, so a ticking clock only redraws (no recomposition).
  */
 @Composable
 fun Sparkline(
     points: List<SparkPoint>,
-    nowMs: Long,
+    nowMs: () -> Long,
     windowMs: Long,
     useCps: Boolean,
     color: Color,
     baseline: Float?,
     modifier: Modifier = Modifier,
 ) {
-    val values = points.map { if (useCps) it.cps else it.doseRate }
-    val range = SparkRange.of(
-        values,
-        minAbsSpan = if (useCps) 4f else 0.02f,
-        minRelSpan = SparkRange.LIVE_MIN_REL_SPAN,
-        baseline = baseline,
-    )
-    Canvas(modifier) {
+    // Own layer: redrawn by the clock and new samples only, not by the gauge animation next to it.
+    Canvas(modifier.graphicsLayer()) {
+        val now = nowMs()
+        val shown = points.filter { it.tMs in (now - windowMs)..now }
+        val range = SparkRange.of(
+            shown.map { if (useCps) it.cps else it.doseRate },
+            minAbsSpan = if (useCps) 4f else 0.02f,
+            minRelSpan = SparkRange.LIVE_MIN_REL_SPAN,
+            baseline = baseline,
+        )
         val w = size.width
         val h = size.height
         drawLine(color.copy(alpha = 0.25f), Offset(0f, h), Offset(w, h), strokeWidth = 1.dp.toPx())
-        if (range == null || points.isEmpty()) return@Canvas
-        fun x(t: Long) = (w * (1f - (nowMs - t).toFloat() / windowMs)).coerceIn(0f, w)
+        if (range == null || shown.isEmpty()) return@Canvas
+        fun x(t: Long) = (w * (1f - (now - t).toFloat() / windowMs)).coerceIn(0f, w)
         fun y(v: Float) = h - range.normalise(v) * h
         if (baseline != null && baseline.isFinite() && baseline > 0f) {
             val by = y(baseline)
@@ -133,7 +138,7 @@ fun Sparkline(
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
             )
         }
-        for (seg in points.segments(gapMs = 5_000).flatMap { s -> s.finiteRuns { if (useCps) it.cps else it.doseRate } }) {
+        for (seg in shown.segments(gapMs = 5_000).flatMap { s -> s.finiteRuns { if (useCps) it.cps else it.doseRate } }) {
             if (seg.size == 1) {
                 val p = seg[0]
                 drawCircle(color, 1.5.dp.toPx(), Offset(x(p.tMs), y(if (useCps) p.cps else p.doseRate)))

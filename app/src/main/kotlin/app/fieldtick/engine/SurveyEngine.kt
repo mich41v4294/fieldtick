@@ -221,6 +221,13 @@ class SurveyEngine(
     private val pendingDeviceAlarms = mutableListOf<DeviceAlarmEvent>()
     private var sessionDose = 0.0
     private var prevDoseSample: Sample? = null
+    /** Phone fixes of this survey, to position readings a detector replays after a link gap ([onBackfill]). */
+    private val fixHistory = FixHistory()
+    /** Backfill of the current link gap not yet summarised in the recording: count, first/last wall time, positioned. */
+    private var backfillCount = 0
+    private var backfillFromWall = 0L
+    private var backfillToWall = 0L
+    private var backfillPositioned = 0
     /** Picks the detector dose-counter readings written to the session (the personal dose log prefers them). */
     private var deviceDoseTracker = DeviceDoseTracker()
     private val history = HistoryBuffer()
@@ -458,6 +465,8 @@ class SurveyEngine(
         lastAlarmUpdate = Long.MIN_VALUE
         sessionDose = 0.0
         prevDoseSample = null
+        fixHistory.clear()
+        backfillCount = 0
         deviceDoseTracker = DeviceDoseTracker()
         pendingDeviceAlarms.clear()
         history.clear()
@@ -514,7 +523,8 @@ class SurveyEngine(
         surveyJobs += scope.launch { guarded("watch settings") { sendWatchSettings() } }
         surveyJobs += scope.launch {
             try {
-                location.fixes().collect { /* LocationPort.lastFix carries the latest */ }
+                // LocationPort.lastFix carries the latest; the history positions replayed detector data.
+                location.fixes().collect { fixHistory.add(it) }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 log("location failed: ${e.message}")
@@ -661,10 +671,13 @@ class SurveyEngine(
             is DeviceUpdate.Samples -> {
                 if (epoch != updateEpoch) return
                 doseRateDerived = u.doseRateDerived
+                summariseBackfill()
                 onSamples(u.samples, updateEpoch)
             }
+            is DeviceUpdate.Backfill -> if (epoch == updateEpoch) onBackfill(u.samples)
             is DeviceUpdate.DeviceEvents -> onDeviceEvents(u)
             is DeviceUpdate.LinkLost -> {
+                summariseBackfill()
                 recorder?.event(EventKinds.DISCONNECTED, payload = jsonString("reason", u.reason ?: ""), wallMs = clock.wallMs())
             }
             is DeviceUpdate.PoweredOff -> {
@@ -803,8 +816,46 @@ class SurveyEngine(
         publishBackground()
     }
 
+    /**
+     * Readings the detector kept during a link gap ([DeviceUpdate.Backfill]): past data, so they go only where past
+     * data belongs — the recording (positioned from the phone's fix history when a fix lies within
+     * [BACKFILL_FIX_MAX_MS], otherwise without a position) and the session dose. Never the live processor, chart,
+     * alarms, audio, watch or the no-data watchdog: those describe *now*.
+     */
+    private fun onBackfill(samples: List<Sample>) {
+        if (!running) return
+        for (s in samples) {
+            if (s.elapsedMs <= surveyStartElapsed) continue
+            val prev = prevDoseSample
+            if (prev != null && s.elapsedMs <= prev.elapsedMs) continue // already covered (de-duplication)
+            integrateDose(s)
+            val fix = fixHistory.nearest(s.elapsedMs, BACKFILL_FIX_MAX_MS)
+            recorder?.append(s, fix)
+            if (backfillCount == 0) backfillFromWall = s.wallMs
+            backfillToWall = s.wallMs
+            backfillCount++
+            if (fix != null) backfillPositioned++
+        }
+        _state.update { it.copy(sessionDoseMicroSv = sessionDose) }
+    }
+
+    /** Writes one session event for the backfill of the gap just closed (the recording's "backfilled" marker). */
+    private fun summariseBackfill() {
+        if (backfillCount == 0) return
+        log("backfill: $backfillCount reading(s) from the link gap recorded, $backfillPositioned with a phone position")
+        recorder?.event(
+            EventKinds.BACKFILLED, AlarmLevel.NONE,
+            "{\"count\":$backfillCount,\"fromWallMs\":$backfillFromWall,\"toWallMs\":$backfillToWall,\"positioned\":$backfillPositioned}",
+            backfillToWall,
+        )
+        backfillCount = 0
+        backfillPositioned = 0
+    }
+
     private fun integrateDose(s: Sample) {
         val p = prevDoseSample
+        // Never step back in time (a live sample older than replayed history): that span is already counted.
+        if (p != null && s.elapsedMs <= p.elapsedMs) return
         prevDoseSample = s
         if (p == null) return
         val dt = s.elapsedMs - p.elapsedMs
@@ -2204,6 +2255,12 @@ class SurveyEngine(
     }
 
     companion object {
+        /**
+         * A replayed (backfilled) reading takes the phone fix nearest in time if it is at most this far off — the
+         * recording's own limit for attaching a fix to a sample. Beyond it the reading is recorded without a position.
+         */
+        const val BACKFILL_FIX_MAX_MS = 10_000L
+
         /** Difference of two device spectra (end − start), or [end] if they are not comparable (reset in between). */
         fun spectrumDiff(end: Spectrum, start: Spectrum?): Spectrum {
             if (start == null || start.counts.size != end.counts.size || end.durationS < start.durationS) return end

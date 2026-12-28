@@ -29,6 +29,25 @@ default for the RC-110 / RC-103 class (order of magnitude, ground geometry, see 
 U-Th correlation introduced by the stripping; the uncertainty of M itself is not included. Results are valid only in the geometry
 used for calibration, and eU / eTh assume secular equilibrium.
 
+## Total energy
+
+`SpectrumEnergy` (`core/signal`) gives the energy the radiation deposited in the crystal, `E_tot = Σ counts_i ·
+E(centre of channel i)`, and its rate `E_tot / live time` (real time when the live time is unknown). It is not a dose;
+the dose rate comes from the detector.
+
+- **Calibration.** The spectrum's active calibration: the in-app one when it is in use, else the detector's. On
+  `SpectrumData` (internal convention) channel `i` is at `x = i`; from stored coefficients (`ofStored`, CSV) it is
+  `E(i + ½)`. Both give the same sum (`SpectrumEnergyTest`).
+- **Scope (one rule everywhere).** The whole measured spectrum: every channel, gross counts, whatever the zoom,
+  smoothing or "− Background" view shows, the same as the Counts and cps tiles. While the plot shows the net spectrum,
+  the tile says "Whole spectrum, before background subtraction". A net total is not shown: it goes negative where the
+  background dominates and would not match the counts next to it.
+- **Left out.** Channels whose calibrated energy is negative (a bad calibration, or an offset below 0 keV in the first
+  channels); the info text says so. An uncalibrated spectrum (channel axis) shows no energy.
+- **Display.** A tile under Elapsed / Live / Counts / cps with an info button: `DoseFormat.energy` (keV → MeV → GeV →
+  TeV → PeV) and `DoseFormat.energyRate` (keV/s → MeV/s → …), at most three significant digits.
+- **Export.** CSV only, as a comment line (see "Exports"). N42, RadiaCode XML and trip files are unchanged.
+
 ## Main chain for labels
 
 `IsotopeIdentification.mainChain()` returns chain + confidence or null. Records stored before this analysis only have the old
@@ -235,6 +254,8 @@ low; now they appear at their true energies.
 - **CSV.**
   - The column is now `energy_center_kev` = `E(i + ½)`.
   - The header carries `calibration=a0;a1;a2[;a3]` and `calibration_convention=n42_lower_edge`.
+  - A calibrated spectrum gets a second comment line `# total_energy_kev=…,energy_rate_kev_s=…` (see "Total energy"
+    below; informational, no reader depends on it).
 - **Trip files** carry a fourth `calibration` value only when a3 ≠ 0. Readers accept three or four.
 - `import(export(x))` gives the same channel energies for N42 (quadratic, cubic via edges, cubic via remark), XML and
   trip files (`CalibrationExportTest`, `TripFormatTest`).

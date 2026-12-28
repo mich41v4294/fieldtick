@@ -26,7 +26,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -62,10 +64,12 @@ import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LinkState
 import app.fieldtick.wear.AlarmCenter
 import app.fieldtick.wear.GuardState
 import app.fieldtick.wear.LiveStore
 import app.fieldtick.wear.R
+import app.fieldtick.wear.Received
 import app.fieldtick.wear.WatchGuardService
 import app.fieldtick.wear.WatchNotifications
 import app.fieldtick.wear.logic.AlarmEvent
@@ -74,9 +78,11 @@ import kotlinx.coroutines.delay
 import java.util.Date
 
 @Composable
-fun StatusScreen() {
+fun StatusScreen(inFront: Boolean = true) {
     val context = LocalContext.current
-    val latest by LiveStore.latest.collectAsStateWithLifecycle()
+    // Frames arrive every second: the page reads only what it shows, so it recomposes when that changes (the phone
+    // row's age reads the clock itself).
+    val latestState = LiveStore.latest.collectAsStateWithLifecycle()
     val reachable by LiveStore.phoneReachable.collectAsStateWithLifecycle()
     val phoneName by LiveStore.phoneName.collectAsStateWithLifecycle()
     val guard by LiveStore.guardState.collectAsStateWithLifecycle()
@@ -84,13 +90,17 @@ fun StatusScreen() {
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     // Re-check permission-style state when the page is shown again.
     var permTick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1_000)
+    LaunchedEffect(inFront) {
+        while (inFront) {
             now = SystemClock.elapsedRealtime()
+            delay(1_000)
         }
     }
-    val f = latest?.frame
+    val f by remember { derivedStateOf { StatusFrameUi.of(latestState.value) } }
+    val armed by remember { derivedStateOf { latestState.value; now; LiveStore.armed } }
+    // "Last message: 3 s ago" as shown (null = nothing received yet): a frame arriving within the same shown second
+    // changes nothing on screen, and neither does a frame while the page is not in front (its clock is stopped).
+    val phoneAge by remember { derivedStateOf { latestState.value?.let { Fmt.age(maxOf(0L, now - it.atElapsed)) } } }
     val timeFmt = remember(context) { android.text.format.DateFormat.getTimeFormat(context) }
 
     // Re-check permissions whenever the app comes back (e.g. from Settings).
@@ -110,9 +120,12 @@ fun StatusScreen() {
             Log.w("FieldTick", "no notification settings screen on this watch")
         }
     }
-    val notificationsDenied = permTick >= 0 && Build.VERSION.SDK_INT >= 33 &&
-        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-    val fsiDenied = permTick >= 0 && !WatchNotifications.canUseFullScreenIntent(context)
+    // System calls: asked again when the page resumes or the permission dialog returns, not on every recomposition.
+    val notificationsDenied = remember(permTick) {
+        Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+    }
+    val fsiDenied = remember(permTick) { !WatchNotifications.canUseFullScreenIntent(context) }
 
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
@@ -152,30 +165,27 @@ fun StatusScreen() {
                 }
             }
             item {
-                val rx = latest
+                val age = phoneAge
                 val phoneText = when {
-                    rx == null && reachable == false -> stringResource(R.string.status_phone_unreachable)
-                    rx == null -> stringResource(R.string.status_phone_never)
-                    else -> stringResource(R.string.status_phone_age, Fmt.age(maxOf(0L, now - rx.atElapsed))) +
+                    age == null && reachable == false -> stringResource(R.string.status_phone_unreachable)
+                    age == null -> stringResource(R.string.status_phone_never)
+                    else -> stringResource(R.string.status_phone_age, age) +
                         if (reachable == false) " · " + stringResource(R.string.status_phone_unreachable) else ""
                 }
                 InfoRow(this, spec, R.drawable.ic_phone, stringResource(R.string.status_phone) + (phoneName?.let { " · $it" } ?: ""), phoneText)
             }
-            if (f != null) {
+            val fr = f
+            if (fr != null) {
                 item {
-                    val batt = if (f.deviceBatteryPct >= 0) {
-                        stringResource(R.string.status_battery, f.deviceBatteryPct)
+                    val batt = if (fr.batteryPct >= 0) {
+                        stringResource(R.string.status_battery, fr.batteryPct)
                     } else {
                         stringResource(R.string.status_battery_unknown)
                     }
-                    InfoRow(this, spec, R.drawable.ic_battery, stringResource(R.string.status_detector), "${linkName(f.link)} · $batt")
+                    InfoRow(this, spec, R.drawable.ic_battery, stringResource(R.string.status_detector), "${linkName(fr.link)} · $batt")
                 }
                 item {
-                    InfoRow(
-                        this, spec, R.drawable.ic_shield,
-                        stringResource(R.string.status_session_dose),
-                        app.fieldtick.wear.logic.SurfaceFormat.dose(f.sessionDoseMicroSv).toString(),
-                    )
+                    InfoRow(this, spec, R.drawable.ic_shield, stringResource(R.string.status_session_dose), fr.sessionDose)
                 }
             }
             item {
@@ -188,7 +198,7 @@ fun StatusScreen() {
                         GuardState.AUTO_STOPPED -> R.string.guard_auto_stopped
                     },
                 )
-                if (guard == GuardState.REFUSED && LiveStore.armed) {
+                if (guard == GuardState.REFUSED && armed) {
                     // We are in the foreground now, so starting the service is allowed.
                     WarnButton(this, spec, R.string.action_arm_guard, secondary = stringResource(R.string.guard_tap_to_arm)) {
                         WatchGuardService.tryStart(context, fromForeground = true)
@@ -238,6 +248,16 @@ fun StatusScreen() {
         },
         dismissButton = { AlertDialogDefaults.DismissButton(onClick = { confirmClear = false }) },
     )
+}
+
+/** The frame fields the STATUS page shows (equal → no recomposition); null before the first frame. */
+@Immutable
+private data class StatusFrameUi(val link: LinkState, val batteryPct: Int, val sessionDose: String) {
+    companion object {
+        fun of(rx: Received?): StatusFrameUi? = rx?.frame?.let {
+            StatusFrameUi(it.link, it.deviceBatteryPct, app.fieldtick.wear.logic.SurfaceFormat.dose(it.sessionDoseMicroSv).toString())
+        }
+    }
 }
 
 @Composable

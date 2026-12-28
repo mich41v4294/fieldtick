@@ -134,6 +134,11 @@ object EventKinds {
     const val DRIVE_HOTSPOT = "drive_hotspot"
     /** A "to revisit" pin dropped during a drive (payload JSON). Not a find: never published. */
     const val REVISIT = "revisit"
+    /**
+     * Samples in this session were recorded by the detector itself during a link gap and added after the reconnect
+     * (payload JSON: `count`, `fromWallMs`, `toWallMs`, `positioned` = how many got a phone position).
+     */
+    const val BACKFILLED = "backfilled"
 }
 
 /**

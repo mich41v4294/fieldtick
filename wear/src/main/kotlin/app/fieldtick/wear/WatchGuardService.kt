@@ -55,6 +55,7 @@ class WatchGuardService : Service() {
     private val builderLock = Any()
     private val throttle = StatusThrottle(STATUS_MIN_INTERVAL_MS)
     private var wakeLock: PowerManager.WakeLock? = null
+    private val powerManager by lazy { getSystemService(PowerManager::class.java) }
     @Volatile private var lastStartId = 0
     private val capabilityListener = CapabilityClient.OnCapabilityChangedListener { PhoneLink.onCapability(it) }
 
@@ -155,24 +156,35 @@ class WatchGuardService : Service() {
                 // Re-fire the full-screen intent in case the alarm screen was left or timed out.
                 if (!AlarmActivity.visible) AlarmCenter.reshow(this)
             }
-            publishStatus(statusText(age, lost), now)
+            val (text, kind) = statusText(age, lost)
+            publishStatus(text, kind, now)
             runCatching { WatchAudio.onSecond(this) }.onFailure { Log.w(TAG, "watch audio failed", it) }
         }
     }
 
-    private fun statusText(age: Long, lost: Boolean): String {
-        if (lost) return getString(R.string.guard_status_silent, Fmt.age(age))
-        val f = LiveStore.frame ?: return getString(R.string.guard_status_monitoring)
+    /** What the guard notification says. Kinds are posted at once when they change (see [StatusThrottle]). */
+    private enum class StatusKind { SILENT, VALUE, DETECTOR_OFFLINE, MONITORING }
+
+    private fun statusText(age: Long, lost: Boolean): Pair<String, StatusKind> {
+        if (lost) return getString(R.string.guard_status_silent, Fmt.age(age)) to StatusKind.SILENT
+        val f = LiveStore.frame ?: return getString(R.string.guard_status_monitoring) to StatusKind.MONITORING
         return when (FreshnessRules.classify(f.link, age, readingAgeMs = LiveStore.readingAgeMs())) {
             Freshness.LIVE, Freshness.LAGGING ->
-                getString(R.string.guard_status_value, app.fieldtick.wear.logic.SurfaceFormat.rate(f.doseRateMicroSvH).toString().replace(' ', '\u00A0'), Fmt.cps(f.cps))
-            Freshness.DETECTOR_OFFLINE -> getString(R.string.guard_status_detector_offline)
-            else -> getString(R.string.guard_status_monitoring)
+                getString(R.string.guard_status_value, app.fieldtick.wear.logic.SurfaceFormat.rate(f.doseRateMicroSvH).toString().replace(' ', '\u00A0'), Fmt.cps(f.cps)) to
+                    StatusKind.VALUE
+            Freshness.DETECTOR_OFFLINE -> getString(R.string.guard_status_detector_offline) to StatusKind.DETECTOR_OFFLINE
+            else -> getString(R.string.guard_status_monitoring) to StatusKind.MONITORING
         }
     }
 
-    private fun publishStatus(text: String, now: Long) {
-        if (!throttle.offer(text, now)) return
+    private fun publishStatus(text: String, kind: StatusKind, now: Long) {
+        // The text is read in the notification shade or recents, i.e. with the screen on: with it off, a new value is
+        // re-posted once a minute instead of every 5 s (less system UI and watch-face work); the first tick after the
+        // screen turns on catches up, and a change of state is posted at once either way.
+        val posted = throttle.offer(text, now, kind) {
+            if (powerManager?.isInteractive != false) STATUS_MIN_INTERVAL_MS else STATUS_SCREEN_OFF_INTERVAL_MS
+        }
+        if (!posted) return
         val b = builder ?: return
         val notification = synchronized(builderLock) {
             b.setContentText(text)
@@ -258,6 +270,7 @@ class WatchGuardService : Service() {
     companion object {
         private const val TAG = "FieldTick"
         private const val STATUS_MIN_INTERVAL_MS = 5_000L
+        private const val STATUS_SCREEN_OFF_INTERVAL_MS = 60_000L
         private const val WAKELOCK_TIMEOUT_MS = 10 * 60_000L
         private const val RETRY_MS = 60_000L
         @Volatile private var lastAttempt = Long.MIN_VALUE / 2

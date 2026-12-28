@@ -176,6 +176,51 @@ class ProtocolTest {
         }
     }
 
+    /** An `eid = 1, gid = 2` block of [n] DoseRateDB samples starting at [ts] (10 ms units), [period] apart. */
+    private fun doseRateDbBlock(seq: Int, ts: Int, period: Long, n: Int, flags: Int = 0x9000): ByteArray {
+        val w = ByteWriter().u8(seq).u8(1).u8(2).i32(ts).u16(n).u32(period)
+        repeat(n) { i -> w.u32(100L + i).f32(10f + i).f32(1e-5f * (i + 1)).u16(55).u16(flags) }
+        return w.toByteArray()
+    }
+
+    @Test
+    fun doseRateDbHistoryBlocksAreExpandedWithPerSampleTimes() {
+        val c = DeviceConfig.parse(fixture("config-rc110-4.15.txt"))
+        val r = DataBufDecoder(c).decode(realTime415(6, 33f, 4e-5f) + doseRateDbBlock(7, ts = -60_000, period = 100, n = 3) + realTime415(8, 34f, 4e-5f))
+        assertThat(r.complete).isTrue()
+        val block = r.records[1] as DataRecord.DoseRateDbBlock
+        assertThat(block.samples.map { it.tsOffset10ms }).containsExactly(-60_000, -59_900, -59_800).inOrder()
+        assertThat(block.samples.map { it.count }).containsExactly(100L, 101L, 102L).inOrder()
+        assertThat(block.samples[2].countRate).isWithin(1e-6).of(12.0)
+        assertThat(block.samples[0].doseRateErrPct).isWithin(1e-9).of(5.5)
+        assertThat(block.samples.all { it.oldData }).isTrue()
+        // The record after the block still decodes: the block consumed exactly n × 16 bytes.
+        assertThat((r.records[2] as DataRecord.RealTime).countRate).isWithin(1e-6).of(34.0)
+        assertThat((r.records[0] as DataRecord.RealTime).oldData).isFalse()
+    }
+
+    @Test
+    fun aDoseCounterSampleBlockUsesTheDeclaredLayoutAndDoesNotEndTheBuffer() {
+        // fw 4.15 declares GRP_DoseCounter (gid 4) as u32 counter + u16 flags = 6 bytes per sample.
+        val c = DeviceConfig.parse(fixture("config-rc110-4.15.txt"))
+        val block = ByteWriter().u8(7).u8(1).u8(4).i32(-500).u16(2).u32(100)
+            .u32(1234).u16(0x9000).u32(1240).u16(0x9000).toByteArray()
+        val r = DataBufDecoder(c).decode(realTime415(6, 33f, 4e-5f) + block + realTime415(8, 34f, 4e-5f))
+        assertThat(r.complete).isTrue()
+        assertThat((r.records[1] as DataRecord.Skipped).gid).isEqualTo(4)
+        assertThat((r.records[2] as DataRecord.RealTime).countRate).isWithin(1e-6).of(34.0)
+        // Without the declaration the size is unknown: stop rather than guess.
+        assertThat(DataBufDecoder(null).decode(block).stopReason).startsWith("unknown_record(eid=1,gid=4)")
+    }
+
+    @Test
+    fun aTruncatedHistoryBlockStopsDecodingWithoutGuessing() {
+        val full = doseRateDbBlock(7, ts = -100, period = 100, n = 4)
+        val r = DataBufDecoder(null).decode(full.copyOf(full.size - 5))
+        assertThat(r.records).isEmpty()
+        assertThat(r.stopReason).startsWith("truncated")
+    }
+
     @Test
     fun firmware415RealTimeUsesWideFlags() {
         val c = DeviceConfig.parse(fixture("config-rc110-4.15.txt"))

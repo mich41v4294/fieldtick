@@ -1276,7 +1276,7 @@ class SurveyEngine(
                 link = current.link.copy(
                     state = if (running) s.link else LinkState.DISCONNECTED,
                     reconnects = s.reconnects, attempt = s.attempt, autoConnect = s.autoConnect,
-                    bluetoothOn = s.bluetoothOn, lastError = s.lastError, problem = s.problem,
+                    bluetoothOn = s.bluetoothOn, lastError = s.lastError, problem = s.problem, unneededPairing = running && s.unneededPairing,
                     transport = if (running) s.transport else null,
                 ),
             )

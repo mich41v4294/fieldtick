@@ -75,4 +75,16 @@
     <string name="ft_connect_transport_unavailable">Tento přenos v tomto sestavení ještě není aktivní.</string>
     <string name="ft_connect_ble_mac_label">Adresa BLE MAC</string>
     <string name="ft_connect_lg_profile_first">Nejdřív uložte profil textových řádků</string>
+    <string name="ft_link_unneeded_pairing_title">Detektor je spárovaný v nastavení Bluetooth</string>
+    <string name="ft_link_unneeded_pairing_body">%1$s je spárovaný v nastavení Bluetooth Androidu, ale párování nepoužívá. Android pak každých 30\u00A0sekund přeruší spojení. Otevřete nastavení Bluetooth, vyberte %1$s a klepněte na Zapomenout. FieldTick se připojí bez párování.</string>
+    <string name="ft_link_unneeded_pairing_action">Nastavení Bluetooth</string>
+    <string name="ft_link_unneeded_pairing_fallback_name">Detektor</string>
+    <string name="ft_bt_debug_title">Ladit spojení Bluetooth?</string>
+    <string name="ft_bt_debug_body">Systémové logy Bluetooth ukazují, co se dělo mezi telefonem a detektorem; to FieldTick sám nevidí.\n\n1. Otevřete Možnosti pro vývojáře (pokud jsou skryté, klepněte sedmkrát na Číslo sestavení v Nastavení › O telefonu).\n2. Zapněte „Zapnout protokol Bluetooth HCI snoop“ (zvolte „Zapnuto“), pak vypněte a zapněte Bluetooth.\n3. Používejte FieldTick, dokud se problém znovu neobjeví.\n4. V Možnostech pro vývojáře klepněte na „Vytvořit zprávu o chybě“ (úplná zpráva) a sdílejte ji spolu se zprávou o chybě FieldTicku z Diagnostiky.\n\nSystémová zpráva o chybě obsahuje údaje o telefonu: sdílejte ji jen s lidmi, kterým věříte, a protokol snoop potom vypněte.</string>
+    <string name="ft_bt_debug_open_developer">Možnosti pro vývojáře</string>
+    <string name="ft_bt_debug_export_now">Exportovat bez nich</string>
+    <string name="ft_bt_debug_close">Zavřít</string>
+    <string name="ft_bt_debug_hint_title">Detektor se stále odpojuje</string>
+    <string name="ft_bt_debug_hint_body">Spojení Bluetooth se během tohoto měření přerušilo %1$d\u00A0krát. Chcete ho ladit?</string>
+    <string name="ft_bt_debug_hint_action">Ladit Bluetooth</string>
 </resources>

@@ -123,6 +123,13 @@ fun DiagnosticsRoute(
         onPauseOrDispose { }
     }
 
+    var showBtDebug by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (showBtDebug) {
+        BluetoothDebugDialog(
+            onDismiss = { showBtDebug = false },
+            onContinue = { showBtDebug = false; vm.exportBundle() },
+        )
+    }
     val actions = remember(vm) {
         object : DiagnosticsActions {
             override fun onBack() = back()
@@ -141,7 +148,10 @@ fun DiagnosticsRoute(
             }
             override fun onDeleteCapture(name: String) = vm.deleteCapture(name)
             override fun onCaptureChange(enabled: Boolean) = vm.setCapture(enabled)
-            override fun onExportDebugBundle() = vm.exportBundle()
+            override fun onExportDebugBundle() {
+                // A Bluetooth LE detector dropped: first offer the guide to the system Bluetooth logs.
+                if (BluetoothDebugPrompt.offerBeforeExport(context.app.graph.state.value.link)) showBtDebug = true else vm.exportBundle()
+            }
             override fun onSimulatorChange(enabled: Boolean) = vm.setSimulator(enabled)
             override fun onDeveloperModeChange(enabled: Boolean) = vm.setDeveloperMode(enabled)
             override fun onSimulatorHotspotsChange(enabled: Boolean) = vm.setSimulatorHotspots(enabled)

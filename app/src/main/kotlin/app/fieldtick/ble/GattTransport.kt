@@ -197,13 +197,33 @@ class GattTransport(
      *   avoids the status-133 storms some stacks produce on repeated direct connects. Used after
      *   repeated direct-connect failures.
      */
+    /**
+     * Android has this detector bonded (paired in Bluetooth settings or by another app) although its profile uses no
+     * bonding. The phone then encrypts each connection with a key the detector doesn't have, starts SMP pairing, gets no
+     * answer and drops the link after the 30 s SMP timeout (status 147) — again on every connection. Only removing the
+     * pairing in Bluetooth settings fixes it (apps can't remove a bond). Set by [open].
+     */
+    @Volatile var unneededSystemBond: Boolean = false
+        private set
+
     suspend fun open(timeoutMs: Long = 20_000, autoConnect: Boolean = false) {
         val g = device.connectGatt(context, autoConnect, callback, BluetoothDevice.TRANSPORT_LE)
             ?: throw GattException("connectGatt returned null")
         gatt = g
         withTimeoutOrNull(timeoutMs) { connected.await() }
             ?: throw GattException(if (autoConnect) "background connect timed out" else "connect timed out")
-        if (gattProfile.bonding != Bonding.NONE) ensureBonded()
+        if (gattProfile.bonding != Bonding.NONE) {
+            ensureBonded()
+        } else {
+            unneededSystemBond = isUnneededBond(gattProfile.bonding, runCatching { device.bondState }.getOrDefault(BluetoothDevice.BOND_NONE))
+            if (unneededSystemBond) {
+                log(
+                    "paired in Android's Bluetooth settings although ${gattProfile.name} does not use pairing: the phone " +
+                        "encrypts the link with a key the detector does not have, starts pairing, gets no answer and drops " +
+                        "the link after 30 s (status 147). Remove the detector in Bluetooth settings (Forget).",
+                )
+            }
+        }
         // Give the stack a moment before discovery; avoids sporadic status 129/133 on some phones.
         delay(300)
         if (!g.discoverServices()) throw GattException("discoverServices refused")
@@ -393,6 +413,10 @@ class GattTransport(
          * What a GATT status code in a connection-state callback means, for the session log (HCI / GATT codes as
          * Android reports them). The point is to tell a radio-level loss from a disconnect someone chose.
          */
+        /** The phone holds a bond for a detector whose profile uses none (see [unneededSystemBond]). */
+        fun isUnneededBond(profileBonding: Bonding, bondState: Int): Boolean =
+            profileBonding == Bonding.NONE && bondState == BluetoothDevice.BOND_BONDED
+
         fun gattStatusText(status: Int): String = when (status) {
             0 -> "success"
             8 -> "link supervision timeout: the radio link was lost (range, interference, or the detector stopped answering)"
@@ -404,6 +428,7 @@ class GattTransport(
             61 -> "MIC failure (encryption)"
             62 -> "connection failed to be established"
             133 -> "GATT_ERROR (connect failed)"
+            147 -> "connection timeout: a GATT or pairing (SMP) request got no answer within 30 s"
             129 -> "GATT_INTERNAL_ERROR"
             257 -> "GATT_FAILURE"
             else -> "code $status"

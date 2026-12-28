@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.core.view.WindowCompat
 import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.FieldTickApp
+import app.fieldtick.data.db.Find
 import app.fieldtick.designsystem.FieldTickPalettes
 import app.fieldtick.designsystem.FieldTickTheme
 import app.fieldtick.designsystem.ProvideTickingNow
@@ -39,6 +40,7 @@ import app.fieldtick.ui.nav.toRoute
 import com.google.common.truth.Truth.assertWithMessage
 import java.io.File
 import kotlin.math.abs
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -63,7 +65,11 @@ class StatusBarTest {
     private val app: FieldTickApp = ApplicationProvider.getApplicationContext()
     private lateinit var navigator: AppNavigator
 
+    /** The find [check] adds; the database is one per process, so it is removed again for the tests that follow. */
+    private var seededFind: Long? = null
+
     @After fun tearDown() {
+        seededFind?.let { id -> runBlocking { app.graph.dataAsync().finds.delete(id) } }
         app.graphOverride = null
     }
 
@@ -71,7 +77,7 @@ class StatusBarTest {
     private val pages: List<Pair<Tab, Route>> =
         listOf(Tab.LIVE to Route.Live, Tab.RECORDS to Route.Records, Tab.SPECTRUM to Route.Spectrum, Tab.SETTINGS to Route.Settings) +
             listOf(
-                Tab.RECORDS to Route.FindDetail(1), Tab.RECORDS to Route.SessionDetail(1),
+                Tab.RECORDS to Route.FindDetail(0), Tab.RECORDS to Route.SessionDetail(1),
                 Tab.SPECTRUM to Route.SpectrumList, Tab.SPECTRUM to Route.SpectrumSnapshot(1),
                 Tab.MAP to Route.OfflineMaps, Tab.LIVE to Route.RockWizard, Tab.LIVE to Route.RockHelp(),
             ) +
@@ -100,8 +106,12 @@ class StatusBarTest {
 
     private fun check(variant: String, display: DisplayConfig = DisplayConfig(dynamicColor = false), dark: Boolean = false) {
         setShell(display, dark)
+        // A real find, so the find page is captured rather than closing itself as a missing one would.
+        val findId = runBlocking { app.graph.dataAsync().finds.create(Find(wallMs = 1_700_000_000_000, lat = 48.15, lon = 17.11, name = "Find", note = "")) }
+            .also { seededFind = it }
         val bad = mutableListOf<String>()
-        for ((tab, route) in pages) {
+        for ((tab, page) in pages) {
+            val route = if (page is Route.FindDetail) Route.FindDetail(findId) else page
             compose.runOnIdle { navigator.navigateIn(tab, route) }
             compose.mainClock.advanceTimeBy(1_500)
             compose.waitForIdle()

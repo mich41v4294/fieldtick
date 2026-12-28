@@ -211,14 +211,16 @@ fun SessionDetailRoute(
     val sessionPrivate by rememberUpdatedState(state.header?.isPrivate ?: true)
     val openSpectrum by rememberUpdatedState(onOpenSpectrum)
     val stretchScope = rememberCoroutineScope()
+    val resourcesNow by rememberUpdatedState(androidx.compose.ui.platform.LocalResources.current)
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val localeNow by rememberUpdatedState(locale)
     val actions = remember(vm) {
         object : SessionDetailActions by vm {
             override fun onOpenStretchSpectrum(fromMs: Long, toMs: Long) {
                 stretchScope.launch {
                     val zone = java.time.ZoneId.systemDefault()
-                    val locale = context.resources.configuration.locales[0]
-                    val title = app.fieldtick.sessions.format.SessionFormat.timeRange(fromMs, toMs, locale, zone)
-                    val id = vm.saveStretchSpectrum(fromMs, toMs, context.getString(R.string.rec_stretch_spectrum_name, title))
+                    val title = app.fieldtick.sessions.format.SessionFormat.timeRange(fromMs, toMs, localeNow, zone)
+                    val id = vm.saveStretchSpectrum(fromMs, toMs, resourcesNow.getString(R.string.rec_stretch_spectrum_name, title))
                     if (id != null) openSpectrum(id)
                 }
             }

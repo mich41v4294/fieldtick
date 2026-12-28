@@ -73,42 +73,42 @@ fun StretchContent(
     val used = remember(spectra, fromMs, toMs) { spectra.slices.count { it.midMs in fromMs..toMs } }
     val shares = remember(sum) { sum?.let { SpectralTrack.shares(it) } }
     val ints = NumberFormat.getIntegerInstance(locale)
-        Column(
-            modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(stringResource(R.string.swalk_sheet_title), style = MaterialTheme.typography.titleLarge)
-            Text(
-                stringResource(R.string.swalk_sheet_range, SessionFormat.time(fromMs, locale, zone), SessionFormat.time(toMs, locale, zone)) +
-                    " · " + stringResource(R.string.swalk_slices_used, used),
-                style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (sum == null) {
-                Text(stringResource(R.string.swalk_empty_stretch), style = MaterialTheme.typography.bodyLarge)
-                return@Column
-            }
-            SpectrumMiniPlot(sum.counts, sum.calibration, Modifier.fillMaxWidth().height(160.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Fact(stringResource(R.string.swalk_live), SessionFormat.duration((sum.liveTimeS * 1000).toLong()))
-                Fact(stringResource(R.string.swalk_counts), ints.format(sum.totalCounts.toLong()))
-                Fact(stringResource(R.string.swalk_rate), String.format(locale, "%.1f\u00A0cps", sum.totalCounts / sum.liveTimeS))
-            }
-            Text(stringResource(R.string.swalk_chain_title), style = MaterialTheme.typography.titleMedium)
-            if (shares == null) {
-                Text(stringResource(R.string.swalk_chain_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                ShareBar(
-                    listOf(
-                        Triple(stringResource(R.string.swalk_chain_k), shares.k, ChainColours.K),
-                        Triple(stringResource(R.string.swalk_chain_u), shares.u, ChainColours.U),
-                        Triple(stringResource(R.string.swalk_chain_th), shares.th, ChainColours.TH),
-                    ),
-                )
-            }
-            Text(stringResource(R.string.swalk_chain_note), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = { onOpenInSpectrum(fromMs, toMs) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.swalk_open_spectrum)) }
-            Box(Modifier.height(8.dp))
+    Column(
+        modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(stringResource(R.string.swalk_sheet_title), style = MaterialTheme.typography.titleLarge)
+        Text(
+            stringResource(R.string.swalk_sheet_range, SessionFormat.time(fromMs, locale, zone), SessionFormat.time(toMs, locale, zone)) +
+                " · " + stringResource(R.string.swalk_slices_used, used),
+            style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (sum == null) {
+            Text(stringResource(R.string.swalk_empty_stretch), style = MaterialTheme.typography.bodyLarge)
+            return@Column
         }
+        SpectrumMiniPlot(sum.counts, sum.calibration, Modifier.fillMaxWidth().height(160.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Fact(stringResource(R.string.swalk_live), SessionFormat.duration((sum.liveTimeS * 1000).toLong()))
+            Fact(stringResource(R.string.swalk_counts), ints.format(sum.totalCounts.toLong()))
+            Fact(stringResource(R.string.swalk_rate), String.format(locale, "%.1f\u00A0cps", sum.totalCounts / sum.liveTimeS))
+        }
+        Text(stringResource(R.string.swalk_chain_title), style = MaterialTheme.typography.titleMedium)
+        if (shares == null) {
+            Text(stringResource(R.string.swalk_chain_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            ShareBar(
+                listOf(
+                    Triple(stringResource(R.string.swalk_chain_k), shares.k, ChainColours.K),
+                    Triple(stringResource(R.string.swalk_chain_u), shares.u, ChainColours.U),
+                    Triple(stringResource(R.string.swalk_chain_th), shares.th, ChainColours.TH),
+                ),
+            )
+        }
+        Text(stringResource(R.string.swalk_chain_note), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = { onOpenInSpectrum(fromMs, toMs) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.swalk_open_spectrum)) }
+        Box(Modifier.height(8.dp))
+    }
 }
 
 @Composable

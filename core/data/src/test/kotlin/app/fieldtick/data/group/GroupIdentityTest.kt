@@ -44,7 +44,9 @@ class GroupIdentityTest {
         val backend = SoftwareFileIdentityBackend(file, cipher)
         assertThat(backend.exists()).isFalse()
         val a = backend.create()
-        assertThat(file.readBytes().decodeToString()).doesNotContain("EC")
+        // Stored encrypted: neither public key appears in the file (random ciphertext can contain any short text such as "EC").
+        val stored = file.readBytes()
+        assertThat(stored.containsSequence(a.signPub)).isFalse(); assertThat(stored.containsSequence(a.agreePub)).isFalse()
         val b = SoftwareFileIdentityBackend(file, cipher).load()!!
         assertThat(b.signPub).isEqualTo(a.signPub); assertThat(b.agreePub).isEqualTo(a.agreePub)
         val crypto = JcaGroupCrypto(b)
@@ -115,3 +117,6 @@ class GroupIdentityTest {
         assertThat(File(tmp.root, "keys/$g").list()!!.none { it.endsWith(".tmp") }).isTrue()
     }
 }
+
+private fun ByteArray.containsSequence(needle: ByteArray): Boolean =
+    needle.isNotEmpty() && (0..size - needle.size).any { i -> needle.indices.all { this[i + it] == needle[it] } }

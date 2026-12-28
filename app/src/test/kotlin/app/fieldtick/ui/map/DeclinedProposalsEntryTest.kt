@@ -87,6 +87,10 @@ class DeclinedProposalsEntryTest {
             speak = {}, tickMs = 3_600_000, ownFix = { null }, terrain = NoTerrainSource,
         )
         c.start()
+        // Let the collectors started above deliver their first values before a test changes state from the test thread:
+        // their read-modify-writes could otherwise overwrite the test's change (seen as a flaky "timed out" on CI).
+        runBlocking { delay(300) }
+        runBlocking(scope.coroutineContext) { }
     }
 
     @After fun tearDown() { c.stop(); scope.cancel(); db.close() }

@@ -71,8 +71,13 @@ class SmokeTest {
             d.tap(d.text(d.str("jit_continue")), 5_000)
             d.allowPermissionDialogs()
         }
-        // Survey with the simulator and mock location is running: the Live screen offers to stop it.
-        assertNotNull("Live screen with a running survey", d.find(By.desc(d.str("live_stop_survey")), 20_000))
+        // Survey with the simulator and mock location is running: the Live screen offers to stop it. On a slow emulator a
+        // system permission dialog (e.g. notifications) can appear after allowPermissionDialogs() stopped waiting: keep
+        // answering such late dialogs while waiting for the Live screen.
+        val stop = By.desc(d.str("live_stop_survey"))
+        val deadline = android.os.SystemClock.uptimeMillis() + 30_000
+        while (!d.has(stop, 1_000) && android.os.SystemClock.uptimeMillis() < deadline) d.allowPermissionDialogs(maxDialogs = 1, waitMs = 1_000)
+        assertNotNull("Live screen with a running survey", d.find(stop, 5_000))
         d.pause(2_000)
         Log.i("FieldTickSmoke", "t01 end: foreground pkg=${d.device.currentPackageName}")
         A11y.check("live")
@@ -117,11 +122,15 @@ class SmokeTest {
         )
         openSettingsPage("diag_title")
         A11y.check("settings-diagnostics")
-        scrollTo(By.text(d.str("diag_developer")))
-        if (d.find(By.text(d.str("diag_sim_link_loss")), 1_000) == null) {
-            // The link-loss trigger is a developer-mode tool.
-            tapRow(By.text(d.str("diag_developer")), "Developer mode switch")
+        val developer = By.text(d.str("diag_developer"))
+        scrollTo(developer)
+        // The link-loss trigger is a developer-mode tool. Decide by the switch state, not by whether the row was found: a
+        // missed lookup of the tool row would turn developer mode off when it is already on.
+        val on = checkNotNull(switchState(developer)) { "developer mode switch state" }
+        if (!on) {
+            tapRow(developer, "Developer mode switch")
             d.pause(500)
+            assertTrue("developer mode switched on", switchState(developer) == true)
         }
         scrollTo(By.text(d.str("diag_sim_link_loss")))
         tapRow(By.text(d.str("diag_sim_link_loss")), "Simulate link loss")
@@ -314,8 +323,23 @@ class SmokeTest {
         error("step failed: $what (row never settled in view)")
     }
 
-    /** First match above the bottom bar: a row title like "Map" is also the label of a bottom bar tab. */
+    /** Checked state of the switch row titled by [sel] (the text node or the toggleable row around it), null when not found. */
+    private fun switchState(sel: BySelector): Boolean? {
+        var n = findInContent(sel)
+        while (n != null) {
+            if (runCatching { n!!.isCheckable }.getOrDefault(false)) return n.isChecked
+            n = runCatching { n!!.parent }.getOrNull()
+        }
+        return null
+    }
+
+    /**
+     * First match above the bottom bar: a row title like "Map" is also the label of a bottom bar tab. Reads a fresh node
+     * tree: the in-process accessibility cache can keep list rows from before a scroll or a state change (stale "not
+     * visible to user" or missing), so a row plainly on screen was not found for dozens of scroll steps.
+     */
     private fun findInContent(sel: BySelector): UiObject2? {
+        A11y.dropCache()
         val limit = d.device.displayHeight * 0.88
         return d.device.findObjects(sel).firstOrNull { runCatching { it.visibleBounds.centerY() < limit }.getOrDefault(false) }
     }

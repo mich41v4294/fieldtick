@@ -183,6 +183,15 @@ class GattTransport(
     }
 
     /**
+     * Android has this detector bonded (paired in Bluetooth settings or by another app) although its profile uses no
+     * bonding. The phone then encrypts each connection with a key the detector doesn't have, starts SMP pairing, gets no
+     * answer and drops the link after the 30 s SMP timeout (status 147) — again on every connection. Only removing the
+     * pairing in Bluetooth settings fixes it (apps can't remove a bond). Set by [open].
+     */
+    @Volatile var unneededSystemBond: Boolean = false
+        private set
+
+    /**
      * Connects, bonds if the profile demands it, discovers [GattProfile.serviceUuid] (any service: the standard
      * Nordic UART one or a vendor service carrying the same RX/TX characteristics), resolves the profile's
      * characteristics (plus [GattProfile.extraServices], e.g. Device Information, when present), requests the MTU
@@ -197,15 +206,6 @@ class GattTransport(
      *   avoids the status-133 storms some stacks produce on repeated direct connects. Used after
      *   repeated direct-connect failures.
      */
-    /**
-     * Android has this detector bonded (paired in Bluetooth settings or by another app) although its profile uses no
-     * bonding. The phone then encrypts each connection with a key the detector doesn't have, starts SMP pairing, gets no
-     * answer and drops the link after the 30 s SMP timeout (status 147) — again on every connection. Only removing the
-     * pairing in Bluetooth settings fixes it (apps can't remove a bond). Set by [open].
-     */
-    @Volatile var unneededSystemBond: Boolean = false
-        private set
-
     suspend fun open(timeoutMs: Long = 20_000, autoConnect: Boolean = false) {
         val g = device.connectGatt(context, autoConnect, callback, BluetoothDevice.TRANSPORT_LE)
             ?: throw GattException("connectGatt returned null")
@@ -409,14 +409,14 @@ class GattTransport(
 
         private fun monotonicMs(): Long = android.os.SystemClock.elapsedRealtime()
 
-        /**
-         * What a GATT status code in a connection-state callback means, for the session log (HCI / GATT codes as
-         * Android reports them). The point is to tell a radio-level loss from a disconnect someone chose.
-         */
         /** The phone holds a bond for a detector whose profile uses none (see [unneededSystemBond]). */
         fun isUnneededBond(profileBonding: Bonding, bondState: Int): Boolean =
             profileBonding == Bonding.NONE && bondState == BluetoothDevice.BOND_BONDED
 
+        /**
+         * What a GATT status code in a connection-state callback means, for the session log (HCI / GATT codes as
+         * Android reports them). The point is to tell a radio-level loss from a disconnect someone chose.
+         */
         fun gattStatusText(status: Int): String = when (status) {
             0 -> "success"
             8 -> "link supervision timeout: the radio link was lost (range, interference, or the detector stopped answering)"

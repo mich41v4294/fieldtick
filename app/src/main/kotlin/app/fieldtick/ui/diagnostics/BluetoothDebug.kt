@@ -101,12 +101,20 @@ internal object BluetoothAppLog {
     fun command(pid: Int, lines: Int = 5000): List<String> =
         listOf("logcat", "-d", "-v", "threadtime", "--pid=$pid", "-t", lines.toString()) + TAGS.map { "$it:V" } + "*:S"
 
+    /** Blocking (call off the main thread). `logcat` writes to a temporary file and is killed after [TIMEOUT_S]. */
     fun read(): String = runCatching {
-        val p = ProcessBuilder(command(android.os.Process.myPid())).redirectErrorStream(true).start()
-        val out = p.inputStream.bufferedReader().use { it.readText() }
-        p.waitFor(5, TimeUnit.SECONDS)
-        if (out.length > MAX_BYTES) out.takeLast(MAX_BYTES) else out
+        val out = java.io.File.createTempFile("bt-app-log", ".txt")
+        try {
+            val p = ProcessBuilder(command(android.os.Process.myPid())).redirectErrorStream(true).redirectOutput(out).start()
+            if (!p.waitFor(TIMEOUT_S, TimeUnit.SECONDS)) p.destroyForcibly()
+            val text = out.readText()
+            if (text.length > MAX_BYTES) text.takeLast(MAX_BYTES) else text
+        } finally {
+            out.delete()
+        }
     }.getOrDefault("")
+
+    const val TIMEOUT_S = 5L
 
     const val HEADER =
         "# Bluetooth lines Android logged inside FieldTick's process (connection states and status codes, connection\n" +

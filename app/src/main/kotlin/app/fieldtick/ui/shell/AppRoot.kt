@@ -93,6 +93,7 @@ import app.fieldtick.ui.nav.Route
 import app.fieldtick.ui.nav.Tab
 import app.fieldtick.ui.nav.rememberAppNavigator
 import app.fieldtick.ui.nav.toRoute
+import app.fieldtick.ui.nav.withPageShown
 import app.fieldtick.ui.onboarding.OnboardingRoute
 import app.fieldtick.ui.onboarding.PermissionsRoute
 import app.fieldtick.ui.onboarding.SafetyRoute
@@ -355,7 +356,8 @@ private fun AppNavDisplay(navigator: AppNavigator, connectFlow: ConnectFlow, onM
         fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(90))
     }
     val provider = appEntryProvider(nav, connectFlow, onMapFocus, back)
-    val paneProvider = remember(nav, provider) { withPaneMetadata(nav, provider) }
+    // Pages that close themselves wait for their opening transition first (navigation3 1.2.2 crash, see PageShown.kt).
+    val paneProvider = remember(nav, provider) { withPageShown(withPaneMetadata(nav, provider)) }
     val shown = rememberShownEntries(nav, paneProvider)
     // Wide windows: a list and its detail share one pane scaffold (Records, Settings, Group); narrow ones ignore it.
     val listDetail = rememberListDetailSceneStrategy<Route>(

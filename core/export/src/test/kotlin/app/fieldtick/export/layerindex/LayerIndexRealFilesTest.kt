@@ -63,8 +63,35 @@ class LayerIndexRealFilesTest {
                     }
                     System.gc()
                     println("REAL   heap with index open: +${"%.1f".format(usedMb() - base)} MiB")
+                    printSampleDetails(idx)
                 }
             } finally { dir.deleteRecursively() }
+        }
+    }
+
+    /** What the tap details show for a few points: one with photos, one without, one without a stored name. */
+    private fun printSampleDetails(idx: LayerIndex) {
+        var t = System.nanoTime()
+        var named = 0
+        for (i in 0 until idx.pointCount) if (idx.name(i).isNotEmpty()) named++
+        println("REAL   name scan of ${idx.pointCount} points: ${(System.nanoTime() - t) / 1_000_000} ms, $named with a name")
+        val picks = LinkedHashMap<String, Int>()
+        for (i in 0 until idx.pointCount) {
+            val r = idx.label(i)?.record ?: continue
+            if ("photos" !in picks && r.links.any { it.image }) picks["photos"] = i
+            if ("no photos" !in picks && r.links.isEmpty() && r.name.isNotEmpty()) picks["no photos"] = i
+            if ("no name" !in picks && r.name.isEmpty()) picks["no name"] = i
+            if (picks.size == 3) break
+        }
+        for ((what, i) in picks) {
+            t = System.nanoTime()
+            val d = idx.label(i)!!.record.details()
+            val us = (System.nanoTime() - t) / 1000
+            println("REAL   sample ($what, read+details $us µs): title='${d.title}' at ${"%.5f".format(idx.latitude(i))}, ${"%.5f".format(idx.longitude(i))}")
+            d.fields.forEach { println("REAL       ${it.label}: ${it.value}") }
+            if (d.text.isNotEmpty()) println("REAL       text: ${d.text}")
+            d.links.take(4).forEach { println("REAL       ${if (it.image) "photo" else "link"} '${it.label}' -> ${it.url}") }
+            if (d.links.size > 4) println("REAL       … ${d.links.size} links in all")
         }
     }
 }

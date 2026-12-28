@@ -31,7 +31,8 @@ class LayerIndexTest {
         index.forEachPoint { id, lat, lon ->
             val l = index.label(id)!!
             seen["${l.name}|${"%.6f".format(lat)}|${"%.6f".format(lon)}"] = id
-            assertThat(l.description).startsWith("Mineral occurrence in district")
+            assertThat(l.record.text).startsWith("Mineral occurrence in district")
+            assertThat(index.name(id)).isEqualTo(l.name)
         }
         assertThat(seen).hasSize(20_000)
         for (i in 0 until 20_000 step 37) {
@@ -197,8 +198,9 @@ class LayerIndexTest {
         val byName = (0 until 3).associate { idx.label(it)!!.let { l -> l.lat to it } }
         val a = byName.getValue(50.0)
         assertThat(idx.label(a)!!.name).isEqualTo("Žhavé místo")
-        assertThat(idx.label(a)!!.description.toByteArray().size).isAtMost(1200)
-        assertThat(idx.label(a)!!.description).matches("ž+")
+        // A long plain description survives up to the record's text cap (v1 clipped it to 1200 bytes).
+        assertThat(idx.label(a)!!.record.text).matches("ž+")
+        assertThat(idx.label(a)!!.record.text.length).isEqualTo(3000)
         assertThat(idx.palette[idx.colorId(a)]).isEqualTo("#0000ff")      // group colour
         assertThat(idx.palette[idx.colorId(byName.getValue(50.1))]).isEqualTo("#ff0000") // own colour wins
         assertThat(idx.colorId(byName.getValue(50.2))).isEqualTo(0)       // uncoloured

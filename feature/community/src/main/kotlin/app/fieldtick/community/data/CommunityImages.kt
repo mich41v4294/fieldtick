@@ -19,8 +19,10 @@ fun interface CommunityImageLoader {
 
 /**
  * Photo loader with a memory LRU and a capped disk cache (photos change rarely; one download per
- * photo, then offline). Only https URLs on the registered sources' photo hosts ([hosts]) are fetched. Uses its own gentle
- * [RequestGate] lane (≤ 2 in flight, ≥ 250 ms between starts) so a carousel never floods the server.
+ * photo, then offline). Only https URLs on the registered sources' photo hosts ([hosts]) are fetched, or, for photos
+ * that an imported map file links to, any https host ([anyHttpsHost]). A download larger than [maxDownloadBytes] is
+ * abandoned. Uses its own gentle [RequestGate] lane (≤ 2 in flight, ≥ 250 ms between starts) so a carousel never
+ * floods the server.
  */
 class CachingImageLoader(
     private val dir: File,
@@ -30,6 +32,9 @@ class CachingImageLoader(
     private val gate: RequestGate = RequestGate(maxConcurrent = 2, minIntervalMs = 250),
     /** Allowed hosts; a host also allows its subdomains. */
     private val hosts: Set<String> = emptySet(),
+    /** Fetch from any https host (photos named by an imported file; only when the user opens that point). */
+    private val anyHttpsHost: Boolean = false,
+    private val maxDownloadBytes: Long = 15L * 1024 * 1024,
 ) : CommunityImageLoader {
     private val ua = userAgent
     private val http = (client ?: OkHttpClient()).newBuilder()
@@ -41,7 +46,7 @@ class CachingImageLoader(
     }
 
     override suspend fun load(url: String, maxPx: Int): Bitmap? {
-        if (!allowed(url, hosts)) return null
+        if (!(if (anyHttpsHost) allowedAnyHttps(url) else allowed(url, hosts))) return null
         val memKey = "$url@$maxPx"
         memory.get(memKey)?.let { return it }
         return withContext(Dispatchers.IO) {
@@ -54,7 +59,8 @@ class CachingImageLoader(
             } else {
                 file.setLastModified(System.currentTimeMillis())
             }
-            decode(file, maxPx)?.also { memory.put(memKey, it) }
+            // A stored answer that is not a picture (an error page served as 200) must not stay cached forever.
+            decode(file, maxPx)?.also { memory.put(memKey, it) } ?: run { file.delete(); null }
         }
     }
 
@@ -67,10 +73,16 @@ class CachingImageLoader(
                 resp.isSuccessful -> {
                     gate.onSuccess()
                     val body = resp.body ?: return false
-                    if (body.contentType()?.type?.equals("image", ignoreCase = true) == false) return false
+                    val type = body.contentType()?.type
+                    // Registered sources must say image/*; a file's link may be a download script that says octet-stream,
+                    // so there only an HTML/text answer (an error or login page) is refused and the decoder decides.
+                    if (anyHttpsHost) { if (type.equals("text", ignoreCase = true)) return false }
+                    else if (type?.equals("image", ignoreCase = true) == false) return false
+                    if (body.contentLength() > maxDownloadBytes) return false
                     dir.mkdirs()
                     val tmp = File(dir, file.name + ".part")
-                    tmp.outputStream().use { out -> body.byteStream().use { it.copyTo(out) } }
+                    val complete = tmp.outputStream().use { out -> body.byteStream().use { copyCapped(it, out, maxDownloadBytes) } }
+                    if (!complete) { tmp.delete(); return false }
                     tmp.renameTo(file)
                 }
                 resp.code == 429 || resp.code >= 500 -> {
@@ -105,7 +117,25 @@ class CachingImageLoader(
         }
     }
 
+    private fun copyCapped(input: java.io.InputStream, out: java.io.OutputStream, max: Long): Boolean {
+        val buf = ByteArray(64 * 1024)
+        var total = 0L
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) return true
+            total += n
+            if (total > max) return false
+            out.write(buf, 0, n)
+        }
+    }
+
     companion object {
+        /** Any https URL with a host (http is refused: the app permits no cleartext traffic). */
+        fun allowedAnyHttps(url: String): Boolean {
+            val u = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+            return u.scheme.equals("https", ignoreCase = true) && !u.host.isNullOrBlank() && u.rawUserInfo == null
+        }
+
         fun allowed(url: String, hosts: Set<String>): Boolean {
             val u = runCatching { java.net.URI(url) }.getOrNull() ?: return false
             val host = u.host?.lowercase() ?: return false

@@ -90,7 +90,7 @@ Voice "mark a spot": the phone's existing voice input/headset button path calls 
 
 ## Settings (`SettingsRegistry`, group "Car mode")
 
-UI prefs (`SettingsRegistry` descriptors, set on the car screen's Options and passenger/mute switches, not in Settings): `carBinDistanceM` (25), `carTooFastKmh` (50), `carVoiceCues` (on), `carSuggestEnter` (on), `carPassenger` (off), `carMuted` (off), `carSuggestNever`, `carSuggestDismissals`. Auto-dim is not a setting: the car screen follows the system dark mode (dark scheme, window brightness 0.3).
+UI prefs (`SettingsRegistry` descriptors, set on the car screen's Options and passenger/mute switches, not in Settings): `carBinDistanceM` (25), `carTooFastKmh` (50), `carVoiceCues` (on), `carSuggestEnter` (on), `carPassenger` (off), `carMuted` (off), `carSuggestNever`, `carSuggestDismissals`, `carTheme` (dark; light; auto = same as the app; migrated from the earlier `carAlwaysDark` switch: on = dark, off = auto). An explicit dark or light car theme beats the app's appearance setting and sunlight mode, and a sun/moon button in the top bar flips between light and dark with one tap (also under the motion lock). The car screen never overrides the window brightness: it stays the phone's own (auto) brightness, which at night is usually lower than any fixed value the app could pick.
 
 ## What Android Auto must not do
 

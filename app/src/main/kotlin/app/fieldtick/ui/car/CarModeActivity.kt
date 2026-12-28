@@ -16,7 +16,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.SideEffect
@@ -32,9 +31,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The car survey screen as its own activity (docs/design/CAR_MODE.md): it keeps the screen on, follows the device
- * between portrait and a landscape dash mount, and dims itself at night (dark theme unless switched off in its options, and a lower window brightness
- * when the system is in dark mode). Closing it never stops the drive: the survey and recording live in the service.
+ * The car survey screen as its own activity (docs/design/CAR_MODE.md): it keeps the screen on and follows the device
+ * between portrait and a landscape dash mount. Its theme is its own (dark by default, switched with one tap in its top
+ * bar) and beats the app's appearance; the screen brightness is never overridden, it stays the phone's own (auto)
+ * brightness. Closing it never stops the drive: the survey and recording live in the service.
  */
 class CarModeActivity : ComponentActivity() {
     private val vm: CarViewModel by viewModels { CarViewModel.factory(app) }
@@ -46,7 +46,7 @@ class CarModeActivity : ComponentActivity() {
         setContent {
             val ui by vm.ui.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
-            val night = ui.alwaysDark || systemDark
+            val night = carShowsDark(ui.theme, ui.display, systemDark)
             val gate = rememberPermissionGate()
             // The car screen can be dark while the system is light ("Always dark"): the status and navigation bar icons
             // must follow the screen, not the system, or they vanish (dark icons on a near-black screen).
@@ -55,10 +55,6 @@ class CarModeActivity : ComponentActivity() {
                     isAppearanceLightStatusBars = !night
                     isAppearanceLightNavigationBars = !night
                 }
-            }
-            DisposableEffect(systemDark) {
-                setBrightness(if (systemDark) NIGHT_BRIGHTNESS else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
-                onDispose { setBrightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) }
             }
             val actions = remember(vm) {
                 CarScreenActions(
@@ -76,7 +72,8 @@ class CarModeActivity : ComponentActivity() {
                     onSetTooFast = { v -> vm.setOptions { it.copy(tooFastKmh = v) } },
                     onSetVoiceCues = { v -> vm.setOptions { it.copy(voiceCues = v) } },
                     onSetSuggest = { v -> vm.setOptions { it.copy(suggestEnter = v) } },
-                    onSetAlwaysDark = vm::setAlwaysDark,
+                    onSetTheme = vm::setTheme,
+                    onToggleTheme = vm::toggleTheme,
                     onGrantLocation = { gate.ask(JitFeature.LOCATION) { } },
                     onAcknowledgeAlarms = vm::acknowledgeAlarms,
                     onNavigateToSpot = { pin, n -> navigateTo(pin, n) },
@@ -91,7 +88,7 @@ class CarModeActivity : ComponentActivity() {
                     }
                 }
             }
-            FieldTickTheme(display = ui.display, darkTheme = night) {
+            FieldTickTheme(display = carDisplayConfig(ui.theme, ui.display), darkTheme = night) {
                 CarScreen(ui, actions)
             }
         }
@@ -123,10 +120,6 @@ class CarModeActivity : ComponentActivity() {
         finish()
     }
 
-    private fun setBrightness(value: Float) {
-        window.attributes = window.attributes.also { it.screenBrightness = value }
-    }
-
     private suspend fun share(e: CarEffect.Share) {
         val ok = runCatching {
             val uri = withContext(Dispatchers.IO) { app.graph.data.files.uriFor(e.file) }
@@ -144,8 +137,6 @@ class CarModeActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val NIGHT_BRIGHTNESS = 0.3f
-
         fun intent(context: Context): Intent = Intent(context, CarModeActivity::class.java)
     }
 }

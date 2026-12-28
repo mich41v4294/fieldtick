@@ -116,9 +116,22 @@ data class UiPrefs(
     /** "Never" was chosen on the "open car mode?" question; [carSuggestDismissals] = comma-separated epoch ms of "Not now" (last 24 h). */
     val carSuggestNever: Boolean = SettingsRegistry.UiDefaults.CAR_SUGGEST_NEVER,
     val carSuggestDismissals: String = SettingsRegistry.UiDefaults.CAR_SUGGEST_DISMISSALS,
-    /** Car mode always uses the dark theme (night driving), whatever the system theme is. */
-    val carAlwaysDark: Boolean = SettingsRegistry.UiDefaults.CAR_ALWAYS_DARK,
+    /** The car screen's theme: dark, light, or the app's own appearance (the quick switch on the car screen sets it). */
+    val carTheme: CarTheme = CarTheme.fromKey(SettingsRegistry.UiDefaults.CAR_THEME) ?: CarTheme.DARK,
 )
+
+/** The car screen's theme. DARK and LIGHT beat the app's appearance and sunlight mode; [key] is the stored value. */
+enum class CarTheme(val key: String) {
+    /** Same as the app (its appearance setting, then the system dark mode). */
+    AUTO("auto"),
+    DARK("dark"),
+    LIGHT("light"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?): CarTheme? = entries.firstOrNull { it.key == key }
+    }
+}
 
 /** Small DataStore for [UiPrefs]. One instance per process (see [AppGraph][app.fieldtick.AppGraph]). */
 class UiPrefsStore internal constructor(private val store: DataStore<Preferences>) {
@@ -200,7 +213,9 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
             p[CAR_MUTED] = next.carMuted
             p[CAR_NEVER] = next.carSuggestNever
             p[CAR_DISMISSALS] = next.carSuggestDismissals
-            p[CAR_ALWAYS_DARK] = next.carAlwaysDark
+            p[CAR_THEME] = next.carTheme.key
+            // Replaced by carTheme (read once below as the migration source).
+            p.remove(CAR_ALWAYS_DARK)
         }
     }
 
@@ -272,7 +287,10 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
         carMuted = p[CAR_MUTED] ?: UiPrefs().carMuted,
         carSuggestNever = p[CAR_NEVER] ?: UiPrefs().carSuggestNever,
         carSuggestDismissals = p[CAR_DISMISSALS] ?: UiPrefs().carSuggestDismissals,
-        carAlwaysDark = p[CAR_ALWAYS_DARK] ?: UiPrefs().carAlwaysDark,
+        carTheme = CarTheme.fromKey(p[CAR_THEME])
+            // Before carTheme: "Always dark" on = dark, off = followed the system.
+            ?: p[CAR_ALWAYS_DARK]?.let { if (it) CarTheme.DARK else CarTheme.AUTO }
+            ?: UiPrefs().carTheme,
     )
 
     companion object {
@@ -344,7 +362,9 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
         private val CAR_MUTED = booleanPreferencesKey("carMuted")
         private val CAR_NEVER = booleanPreferencesKey("carSuggestNever")
         private val CAR_DISMISSALS = stringPreferencesKey("carSuggestDismissals")
+        /** Legacy (until carTheme): only read to migrate, then removed. */
         private val CAR_ALWAYS_DARK = booleanPreferencesKey("carAlwaysDark")
+        private val CAR_THEME = stringPreferencesKey("carTheme")
 
         @Volatile private var instance: UiPrefsStore? = null
 

@@ -33,7 +33,9 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -97,6 +99,7 @@ import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.live.LiveFormat
 import app.fieldtick.model.DoseRateUnit
+import app.fieldtick.prefs.CarTheme
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -120,7 +123,9 @@ class CarScreenActions(
     val onSetTooFast: (Int) -> Unit = {},
     val onSetVoiceCues: (Boolean) -> Unit = {},
     val onSetSuggest: (Boolean) -> Unit = {},
-    val onSetAlwaysDark: (Boolean) -> Unit = {},
+    val onSetTheme: (CarTheme) -> Unit = {},
+    /** The top bar's one-tap light/dark switch; the argument is whether the screen is dark now. */
+    val onToggleTheme: (Boolean) -> Unit = {},
     val onGrantLocation: () -> Unit = {},
     val onAcknowledgeAlarms: () -> Unit = {},
     val onNavigateToSpot: (RevisitPin, Int) -> Unit = { _, _ -> },
@@ -131,6 +136,7 @@ internal object CarTags {
     const val MARK_SPOT = "car-mark-spot"
     const val STOP = "car-stop"
     const val START = "car-start"
+    const val THEME = "car-theme"
 }
 
 /** How long Stop drive must be held (a tap, a brush or a notification dropping onto it never ends a drive). */
@@ -186,7 +192,10 @@ fun CarScreen(ui: CarScreenUi, actions: CarScreenActions, modifier: Modifier = M
     }
 }
 
-/** Close, (passenger switch while not moving) and mute: a fixed-height bar, never part of the layout shifts below it. */
+/**
+ * Close, (passenger switch while not moving), the light/dark switch and mute: a fixed-height bar, never part of the
+ * layout shifts below it. The theme switch is always offered (also under the motion lock): one tap, nothing to read.
+ */
 @Composable
 private fun TopBar(ui: CarScreenUi, actions: CarScreenActions) {
     val s = ui.state
@@ -201,6 +210,14 @@ private fun TopBar(ui: CarScreenUi, actions: CarScreenActions) {
                 onClick = { actions.onSetPassenger(!s.passenger) },
                 label = { Text(stringResource(R.string.car_passenger_short), maxLines = 1) },
                 modifier = Modifier.heightIn(min = 48.dp),
+            )
+        }
+        val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+        IconButton(onClick = { actions.onToggleTheme(dark) }, modifier = Modifier.size(TOUCH).testTag(CarTags.THEME)) {
+            Icon(
+                if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                stringResource(if (dark) R.string.car_theme_to_light else R.string.car_theme_to_dark),
+                Modifier.size(32.dp),
             )
         }
         if (s.phase != CarPhase.SUMMARY) {
@@ -488,10 +505,11 @@ private fun OptionsSection(ui: CarScreenUi, actions: CarScreenActions) {
             { stringResource(R.string.car_speed_kmh, it) }, actions.onSetTooFast,
         )
         Spacer(Modifier.size(12.dp))
-        FtSwitchRow(
-            title = stringResource(R.string.car_opt_dark), summary = stringResource(R.string.car_opt_dark_sub),
-            checked = ui.alwaysDark, onCheckedChange = actions.onSetAlwaysDark,
+        ChoiceRow(
+            stringResource(R.string.car_opt_theme), listOf(CarTheme.DARK, CarTheme.LIGHT, CarTheme.AUTO), ui.theme,
+            { stringResource(themeLabel(it)) }, actions.onSetTheme,
         )
+        FtSupportingText(stringResource(R.string.car_opt_theme_sub))
         Spacer(Modifier.size(8.dp))
         FtSwitchRow(
             title = stringResource(R.string.car_opt_voice), summary = stringResource(R.string.car_opt_voice_sub),
@@ -506,15 +524,21 @@ private fun OptionsSection(ui: CarScreenUi, actions: CarScreenActions) {
     }
 }
 
+private fun themeLabel(t: CarTheme): Int = when (t) {
+    CarTheme.DARK -> R.string.car_theme_dark
+    CarTheme.LIGHT -> R.string.car_theme_light
+    CarTheme.AUTO -> R.string.car_theme_auto
+}
+
 /** Single choice as wrapping filter chips: nothing is clipped at large font scales or in longer languages. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChoiceRow(
+private fun <T> ChoiceRow(
     title: String,
-    choices: List<Int>,
-    selected: Int,
-    label: @Composable (Int) -> String,
-    onSelect: (Int) -> Unit,
+    choices: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = MaterialTheme.typography.labelLarge)

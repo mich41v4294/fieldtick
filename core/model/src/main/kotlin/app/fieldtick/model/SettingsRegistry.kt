@@ -114,7 +114,7 @@ object SettingsRegistry {
         const val CAR_PASSENGER = false
         const val CAR_MUTED = false
         const val CAR_SUGGEST_NEVER = false
-        const val CAR_ALWAYS_DARK = true
+        const val CAR_THEME = "dark"
         const val CAR_SUGGEST_DISMISSALS = ""
         /** After a crash, offer to share a bug report on the next launch (nothing is sent without the user's tap). */
         const val CRASH_PROMPT = true
@@ -314,7 +314,7 @@ object SettingsRegistry {
         ui("carPassenger", SettingType.BOOLEAN, UiDefaults.CAR_PASSENGER, emptyList(), "settings_title"),
         ui("carMuted", SettingType.BOOLEAN, UiDefaults.CAR_MUTED, emptyList(), "settings_title"),
         ui("carSuggestNever", SettingType.BOOLEAN, UiDefaults.CAR_SUGGEST_NEVER, emptyList(), "settings_title"),
-        ui("carAlwaysDark", SettingType.BOOLEAN, UiDefaults.CAR_ALWAYS_DARK, emptyList(), "settings_title"),
+        ui("carTheme", SettingType.STRING, UiDefaults.CAR_THEME, emptyList(), "settings_title"),
         ui("carSuggestDismissals", SettingType.STRING, UiDefaults.CAR_SUGGEST_DISMISSALS, emptyList(), "settings_title"),
     )
 }

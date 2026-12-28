@@ -78,8 +78,13 @@
     <string name="car_opt_suggest_sub">Asks when you seem to be driving. It never switches on by itself.</string>
     <string name="car_stop_hold">Press and hold</string>
     <string name="car_grant_location">Allow location</string>
-    <string name="car_opt_dark">Always dark</string>
-    <string name="car_opt_dark_sub">Easier on the eyes when driving at night. Off follows the system theme.</string>
+    <string name="car_opt_theme">Car screen theme</string>
+    <string name="car_opt_theme_sub">Dark is easier on the eyes at night and wins over the app\'s own theme. Same as app follows the app\'s appearance setting. The sun/moon button at the top switches it with one tap. The screen brightness stays your phone\'s own.</string>
+    <string name="car_theme_dark">Dark</string>
+    <string name="car_theme_light">Light</string>
+    <string name="car_theme_auto">Same as app</string>
+    <string name="car_theme_to_dark">Switch to dark theme</string>
+    <string name="car_theme_to_light">Switch to light theme</string>
     <string name="car_passenger_short">Passenger</string>
     <string name="car_spot_n">Spot %1$d</string>
     <string name="car_hotspot_explain">Road hotspots are stretches where the dose rate stayed well above the road’s usual level. Each is confirmed over a few readings, so a “Hotspot” notice can show up before it is counted here.</string>

@@ -78,8 +78,13 @@
     <string name="car_opt_suggest_sub">Opýta sa, keď to vyzerá, že šoférujete. Nikdy sa nezapne sám.</string>
     <string name="car_stop_hold">Podržte stlačené</string>
     <string name="car_grant_location">Povoliť polohu</string>
-    <string name="car_opt_dark">Vždy tmavý vzhľad</string>
-    <string name="car_opt_dark_sub">Šetrí oči pri jazde v noci. Vypnuté: podľa systému.</string>
+    <string name="car_opt_theme">Vzhľad obrazovky do auta</string>
+    <string name="car_opt_theme_sub">Tmavý šetrí oči v noci a má prednosť pred vzhľadom aplikácie. Ako aplikácia sa riadi nastavením vzhľadu aplikácie. Tlačidlo slnko/mesiac hore ho prepne jedným ťuknutím. Jas obrazovky zostáva podľa telefónu.</string>
+    <string name="car_theme_dark">Tmavý</string>
+    <string name="car_theme_light">Svetlý</string>
+    <string name="car_theme_auto">Ako aplikácia</string>
+    <string name="car_theme_to_dark">Prepnúť na tmavý vzhľad</string>
+    <string name="car_theme_to_light">Prepnúť na svetlý vzhľad</string>
     <string name="car_passenger_short">Spolujazdec</string>
     <string name="car_spot_n">Miesto %1$d</string>
     <string name="car_hotspot_explain">Anomálie na trase sú úseky, kde dávkový príkon zostal výrazne nad obvyklou hodnotou na ceste. Každá sa potvrdzuje z viacerých meraní, takže upozornenie „Anomália“ sa môže objaviť skôr, než sa započíta tu.</string>

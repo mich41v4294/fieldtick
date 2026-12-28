@@ -197,4 +197,34 @@ class CalibrationSessionTest {
         assertThat(q.elapsedS).isWithin(1e-9).of(100.0)
         assertThat(session.finishCapture().single().channel!!).isWithin(1.5).of(true0.channel(661.7)!!)
     }
+
+    @Test fun `a snapshot restores captures, edits and a running capture without counting anything twice`() {
+        val det = SimDetector(Random(21), CalSynth.expected(emptyMap(), 0.3))
+        val a = newSession()
+        det.perSecond = rate(ReferenceSource.TH232, 4.0)
+        a.startCapture(ReferenceSource.TH232, det.reading()); det.advance(1500.0); a.update(det.reading()); a.finishCapture()
+        a.setEnabled(238.6, false)
+        a.place(583.2, true0.channel(583.2)!! + 2)
+        det.perSecond = rate(ReferenceSource.CS137, 5.0)
+        a.startCapture(ReferenceSource.CS137, det.reading())
+        det.advance(300.0)
+        val mid = a.update(det.reading())!!
+
+        val b = newSession()
+        assertThat(b.restore(a.snapshot())).isTrue()
+        assertThat(b.captured).containsExactly(ReferenceSource.TH232)
+        assertThat(b.capturing).isEqualTo(ReferenceSource.CS137)
+        assertThat(b.peaks.map { Triple(it.line.energyKeV, it.enabled, it.manual) }).isEqualTo(a.peaks.map { Triple(it.line.energyKeV, it.enabled, it.manual) })
+        assertThat(b.progress()!!.totalCounts).isEqualTo(mid.totalCounts)
+        // Both continue from the same detector read: the restored one gathers exactly what the original does.
+        det.advance(300.0)
+        val pa = a.update(det.reading())!!
+        val pb = b.update(det.reading())!!
+        assertThat(pb.totalCounts).isEqualTo(pa.totalCounts)
+        assertThat(pb.elapsedS).isWithin(1e-9).of(pa.elapsedS)
+        // A snapshot of another size is refused and changes nothing.
+        val small = CalibrationSession(256, old, CalSynth.resolution)
+        assertThat(small.restore(a.snapshot())).isFalse()
+        assertThat(small.captured).isEmpty()
+    }
 }

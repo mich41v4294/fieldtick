@@ -257,7 +257,7 @@
     <string name="ec_measure_window">Impulzy okolo %1$s&#160;keV</string>
     <string name="ec_measure_waiting">Čaká sa na pík %1$s&#160;keV. Odporúčané: aspoň %2$d&#160;min.</string>
     <string name="ec_measure_ready">Pík %1$s&#160;keV je zreteľný. Môžete skončiť, alebo pokračovať pre hladšie preloženie.</string>
-    <string name="ec_measure_restarted">Spektrum detektora bolo počas merania vynulované; impulzy nazbierané pred vynulovaním zostávajú zachované.</string>
+    <string name="ec_measure_restarted">Spektrum detektora bolo počas merania vynulované (napríklad po opätovnom pripojení alebo reštarte); impulzy nazbierané pred vynulovaním zostávajú zachované. Merajte ďalej, alebo ťuknite na „Zastaviť a nájsť píky“ a pokračujte s tým, čo sa nazbieralo.</string>
     <string name="ec_peaks_title">Potvrďte píky</string>
     <string name="ec_peaks_intro">Každý riadok je referenčná čiara a pík nájdený blízko miesta, kde ju očakáva aktuálna kalibrácia. Vypnite tie, ktoré vyzerajú zle. Vyberte riadok a ťuknutím do grafu posuňte jeho pík.</string>
     <string name="ec_peak_title">%2$s&#160;keV · %1$s</string>
@@ -349,6 +349,17 @@
     <string name="ec_result_restored">Pôvodná kalibrácia bola obnovená.</string>
     <string name="ec_result_failed">Kalibráciu sa nepodarilo zapísať. Detektor nebol zmenený.</string>
     <string name="ec_result_mismatch">Detektor si zapísané hodnoty nezachoval. Skontrolujte jeho kalibráciu a prípadne obnovte pôvodnú.</string>
+    <string name="ec_measure_paused">Pozastavené: detektor nie je pripojený. Meranie pokračuje, keď sa vráti; čas beží len počas pripojenia.</string>
+    <string name="ec_link_lost_title">Detektor odpojený</string>
+    <string name="ec_link_lost_body">Čaká sa na opätovné pripojenie. Váš postup zostáva zachovaný: zdroje, merania aj píky zostanú, ako sú.</string>
+    <string name="ec_link_other_title">Je pripojený iný detektor</string>
+    <string name="ec_link_other_body">Táto kalibrácia bola meraná detektorom %1$s; teraz je pripojený %2$s. Jeho spektrá sa nemiešajú. Na pokračovanie znova pripojte prvý detektor, alebo začnite odznova s týmto.</string>
+    <string name="ec_start_over">Začať odznova</string>
+    <string name="ec_resumed_body">Pokračuje sa v kalibrácii uloženej %1$s.</string>
+    <string name="ec_device_problem_disconnected">Detektor nie je pripojený. Nič sa nezapíše, kým sa nevráti.</string>
+    <string name="ec_result_unconfirmed_title">Zápis nepotvrdený</string>
+    <string name="ec_result_unconfirmed">Počas zápisu sa spojenie prerušilo. Detektor novú kalibráciu mať môže, ale nemusí. FieldTick ju prečíta a porovná, hneď ako bude pripojený; dovtedy sa nič nezaznamená a pôvodná kalibrácia zostáva zálohovaná.</string>
+    <string name="ec_result_check">Skontrolovať</string>
     <string name="ec_history_title">História kalibrácií</string>
     <string name="ec_history_empty">Zatiaľ nie je uložená žiadna kalibrácia.</string>
     <string name="ec_history_active">Používa sa</string>

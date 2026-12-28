@@ -71,7 +71,7 @@ class CarModeActivity : ComponentActivity() {
                     onSetPassenger = vm::setPassenger,
                     onClose = vm::close,
                     onDismissSummary = vm::dismissSummary,
-                    onExport = vm::export,
+                    onExport = { format, trim -> vm.export(format, trim) },
                     onSetBinDistance = { v -> vm.setOptions { it.copy(binDistanceM = v) } },
                     onSetTooFast = { v -> vm.setOptions { it.copy(tooFastKmh = v) } },
                     onSetVoiceCues = { v -> vm.setOptions { it.copy(voiceCues = v) } },

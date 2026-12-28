@@ -326,6 +326,19 @@ class AlarmEngine(
         transition(r, target, now, pct.toDouble(), (thr(target) ?: thr(r.level))?.toDouble(), events)
     }
 
+    /**
+     * Re-alert interval of a rule at [level]. The connection rule follows the user's `connectionReAlertMs` at
+     * CONNECTION_LOST (0 = never); its WARNING keeps the tuning default unless re-alerts are off.
+     */
+    private fun reAlertInterval(kind: AlarmKind, level: AlarmLevel): Long? {
+        if (kind == AlarmKind.CONNECTION) {
+            val user = config.connectionReAlertMs
+            if (user <= 0) return null
+            if (level == AlarmLevel.CONNECTION_LOST) return user
+        }
+        return reAlertInterval(level)
+    }
+
     private fun reAlertInterval(level: AlarmLevel): Long? = when (level) {
         AlarmLevel.NONE -> null
         AlarmLevel.NOTICE -> tuning.reAlertNoticeMs
@@ -361,8 +374,9 @@ class AlarmEngine(
             }
             r.value = value
             if (threshold != null) r.threshold = threshold
-            val interval = reAlertInterval(prev)
-            if (r.acked && unmutable(prev) && now - r.ackedAt >= tuning.ackSnoozeMs) {
+            val interval = reAlertInterval(r.kind, prev)
+            val snoozeEnds = !(r.kind == AlarmKind.CONNECTION && config.connectionReAlertMs <= 0)
+            if (r.acked && unmutable(prev) && snoozeEnds && now - r.ackedAt >= tuning.ackSnoozeMs) {
                 r.acked = false
                 r.lastAlertAt = now
                 events += event(AlarmEventType.REALERT, true)

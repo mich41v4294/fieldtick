@@ -155,7 +155,7 @@ class AudioDemo(
             for (a in alerts) {
                 gate.await()
                 if (!isActive) break
-                outputs.onAlert(a)
+                outputs.onAlert(a, force = true)
                 delay(gapMs)
             }
         }.also { job = it }

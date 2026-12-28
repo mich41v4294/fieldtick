@@ -102,6 +102,7 @@
     <string name="st_ev_device">Udalosť detektora</string>
     <string name="st_ev_ack">Alarmy potvrdené</string>
     <string name="st_ev_drive">Meranie z auta spustené</string>
+    <string name="st_ev_peak">Odhadnutá poloha vrcholu</string>
     <string name="st_ev_revisit">Miesto na opakovanú kontrolu</string>
     <string name="st_ev_imported">Meranie importované</string>
     <string name="st_dev_dose_rate_alarm1">Alarm príkonu dávky detektora, úroveň 1</string>
@@ -451,4 +452,26 @@
     <string name="st_analysis_conf_medium">stredná spoľahlivosť</string>
     <string name="st_analysis_conf_high">vysoká spoľahlivosť</string>
     <string name="st_rock_net_explain">Čistý signál je meranie po odpočítaní pozadia. „Spolu“ je všetko, čo detektor napočítal, vrátane pozadia.</string>
+    <string name="st_trim_title">Orezať začiatok a koniec</string>
+    <string name="st_trim_hint">Posunutím úchytov vynecháte časť blízko miesta, kde vychádzka začala a skončila, napríklad pri vašom dome, aute alebo chate. Oreže sa len zdieľaná kópia a jej štatistiky sa prepočítajú zo zvyšku; váš záznam zostane celý.</string>
+    <string name="st_trim_loading">Načítavam trasu…</string>
+    <string name="st_trim_no_data">Táto vychádzka nemá žiadne merania na orezanie.</string>
+    <string name="st_trim_none">Zdieľa sa celá vychádzka, od miesta, kde začala, po miesto, kde skončila.</string>
+    <string name="st_trim_cut">Oreže %1$s / %2$s zo začiatku a %3$s / %4$s z konca.</string>
+    <string name="st_trim_blocked">Zo zdieľanej trasy by zostalo príliš málo. Posuňte úchyty od seba.</string>
+    <string name="st_trim_default_nothing">Vaše predvolené orezanie (Nastavenia › Zdieľanie) by z tejto vychádzky nič nenechalo. Posunutím úchytov zvoľte, čo sa bude zdieľať.</string>
+    <string name="st_trim_thumb_start">Začiatok zdieľanej časti</string>
+    <string name="st_trim_thumb_end">Koniec zdieľanej časti</string>
+    <string name="st_trim_thumb_start_state">zo začiatku orezané %1$s</string>
+    <string name="st_trim_thumb_end_state">z konca orezané %1$s</string>
+    <string name="st_trim_legend_start">Nový začiatok</string>
+    <string name="st_trim_legend_end">Nový koniec</string>
+    <string name="st_trim_legend_cut">Vynechané</string>
+    <string name="st_trim_map_cd">Mapa vychádzky: vynechaný začiatok a koniec sú sivé prerušované, nový začiatok a koniec sú vyznačené</string>
+    <plurals name="st_trim_finds">
+        <item quantity="one">%1$d nález vo vynechaných častiach sa nezdieľa.</item>
+        <item quantity="few">%1$d nálezy vo vynechaných častiach sa nezdieľajú.</item>
+        <item quantity="many">%1$d nálezu vo vynechaných častiach sa nezdieľa.</item>
+        <item quantity="other">%1$d nálezov vo vynechaných častiach sa nezdieľa.</item>
+    </plurals>
 </resources>

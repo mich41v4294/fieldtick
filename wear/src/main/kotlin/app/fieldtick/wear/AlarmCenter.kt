@@ -161,6 +161,8 @@ object AlarmCenter {
 
     /** Re-vibrates (guard loop) without adding history. */
     fun buzz(context: Context, level: AlarmLevel) {
+        // The phone's sound profile / mute decides whether this alarm may buzz; the alarm still shows on screen.
+        if (!WatchPrefs.get(context).alarmSoundAllowed(level)) return
         lastBuzzElapsed = now()
         Haptics.play(context, level)
     }

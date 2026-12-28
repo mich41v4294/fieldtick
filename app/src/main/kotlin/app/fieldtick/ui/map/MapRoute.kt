@@ -77,6 +77,10 @@ import androidx.core.net.toUri
 import app.fieldtick.ui.settings.startSafely
 import app.fieldtick.map.ui.CustomMapPlugin
 import app.fieldtick.map.ui.HistoryHeatPlugin
+import app.fieldtick.map.ui.GeologyMapPlugin
+import kotlin.math.roundToInt
+import app.fieldtick.map.ui.PeakMapPlugin
+import app.fieldtick.map.ui.PeakPin
 import app.fieldtick.map.ui.RevisitMapPlugin
 import app.fieldtick.map.ui.RevisitSpot
 import app.fieldtick.car.DrivePayloads
@@ -155,6 +159,7 @@ import app.fieldtick.ui.map.layers.BaseMapChoice
 import app.fieldtick.ui.map.layers.BaseMapFab
 import app.fieldtick.ui.map.layers.BaseMapPage
 import app.fieldtick.ui.map.layers.BaseMapPillButton
+import app.fieldtick.ui.map.layers.GeologyControls
 import app.fieldtick.ui.map.layers.LayerButtons
 import app.fieldtick.ui.map.layers.LayerControls
 import app.fieldtick.ui.map.layers.LayerSnapshot
@@ -200,6 +205,8 @@ import kotlinx.coroutines.launch
 import app.fieldtick.ui.connect.SurveyPermissions
 import app.fieldtick.ui.connect.findActivity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.emptyFlow
 import app.fieldtick.community.R as CR
 import app.fieldtick.designsystem.FtDialogConfirmButton
@@ -955,9 +962,41 @@ internal fun MapContent(
             }.getOrDefault(emptyList()),
         )
     }
-    val plugins = remember(communityPlugins, lidarPlugin, customPlugin, optionalPlugins, historyPlugin, groupPlugin, coverage, terrain3d, revisitPlugin) {
+    // The peak locator's estimated peak: a dashed circle and pin; a tap starts "Navigate to" it.
+    val peakPlugin = remember { PeakMapPlugin() }
+    SideEffect { peakPlugin.density = revisitDensity }
+    val peakName = stringResource(R.string.ft_nav_name_peak)
+    SideEffect { peakPlugin.onPinTap = { p -> latestNavigateTo(NavTargets.peak(p.lat, p.lon, peakName)) } }
+    val peakPin by remember {
+        locateContext.app.graph.state
+            .map { s -> s.peak.estimate?.let { PeakPin(it.lat, it.lon, it.radiusM) } }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = null)
+    LaunchedEffect(peakPlugin, peakPin) { peakPlugin.update(peakPin) }
+    val peakScope = androidx.compose.runtime.rememberCoroutineScope()
+    // Geology overlay (Macrostrat): tiles only while it is on; a tap on empty map asks for the rock unit at that point.
+    val geologyOn = layerPrefs.geology
+    var liveGeologyOpacity by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(layerPrefs.geologyOpacity) { liveGeologyOpacity = null }
+    val geologyPlugin = remember(geologyOn) { if (geologyOn) GeologyMapPlugin() else null }
+    SideEffect { geologyPlugin?.opacity = liveGeologyOpacity ?: layerPrefs.geologyOpacity }
+    val geologyScope = androidx.compose.runtime.rememberCoroutineScope()
+    val geologyId = remember { GeologyIdentifyController.create(locateContext.applicationContext, geologyScope) }
+    LaunchedEffect(geologyOn) { if (!geologyOn) geologyId.dismiss() }
+    SideEffect {
+        geologyPlugin?.onTap = { lat, lon, zoom ->
+            // Not while something else owns the bottom area (a sheet, a callout, an area tool): that tap only closes it.
+            val busy = showLayers || selectedFindId != null || customPoint != null || groupSelection != null ||
+                (latestState.focus as? MapFocus.Target) != null || community.selection != null || community.panel != Panel.NONE ||
+                (coverage?.ui?.let { it.mode != CoverageMode.Idle || it.areasOpen || it.sweep != null } == true)
+            if (!busy) geologyId.identify(lat, lon, zoom.roundToInt())
+            else if (geologyId.state != GeologyCardState.Hidden) geologyId.dismiss()
+        }
+    }
+    val plugins = remember(communityPlugins, lidarPlugin, customPlugin, optionalPlugins, historyPlugin, groupPlugin, coverage, terrain3d, revisitPlugin, peakPlugin, geologyPlugin) {
         // The coverage plugin goes last: it draws on top and gets the taps first while an area is being drawn.
-        listOf(terrain3d.mapPlugin) + communityPlugins + listOfNotNull(lidarPlugin) + customPlugin + optionalPlugins + historyPlugin + groupPlugin + revisitPlugin + listOfNotNull(coverage?.plugin)
+        // The geology overlay goes first: its layer sits lowest and its tap handler runs last, so everything else wins the tap.
+        listOfNotNull(geologyPlugin) + listOf(terrain3d.mapPlugin) + communityPlugins + listOfNotNull(lidarPlugin) + customPlugin + optionalPlugins + historyPlugin + groupPlugin + revisitPlugin + peakPlugin + listOfNotNull(coverage?.plugin)
     }
     val optionalAttributions = MapLayerProviders.enabled(layers.toLayerSelection())
         .filterNot { provider ->
@@ -1004,7 +1043,8 @@ internal fun MapContent(
             url = if (onFallback) provider.fallback!!.attribution.url else provider.attribution.url,
         )
     } else emptyList()
-    val attributions = (community.attributions() + lidarAttributions + optionalAttributions).distinct()
+    val geologyAttributions = if (geologyOn) listOf(Attribution(stringResource(R.string.ft_geo_attribution), "https://tiles.macrostrat.org/")) else emptyList()
+    val attributions = (community.attributions() + lidarAttributions + optionalAttributions + geologyAttributions).distinct()
     var showMapData by rememberSaveable { mutableStateOf(false) }
     // An area tool, the plan preview or the saved-areas list took over: the layers sheet makes room for it.
     LaunchedEffect(coverage?.ui?.mode, coverage?.ui?.areasOpen) {
@@ -1334,11 +1374,27 @@ internal fun MapContent(
                                 group = group,
                                 inOuting = inOuting,
                                 onImportGpx = { showLayers = false; onImportGpx() },
+                                geology = GeologyControls(
+                                    enabled = geologyOn,
+                                    opacity = liveGeologyOpacity ?: layerPrefs.geologyOpacity,
+                                    onEnabled = { v -> onLayerPrefs { it.copy(geology = v) } },
+                                    onOpacityLive = { liveGeologyOpacity = it },
+                                    onOpacityCommit = { v -> liveGeologyOpacity = v; onLayerPrefs { it.copy(geologyOpacity = v) } },
+                                    onOpenSource = { openPointLink("https://macrostrat.org/map") },
+                                ),
                             )
                         },
                     )
                     community.enabled && (community.selection != null || community.panel != Panel.NONE || community.intro != null || community.emptyLayer != null) ->
                         CommunitySheet(community, cColors, nowMs, communityActions, sheetMax)
+                    geologyOn && geologyId.state != GeologyCardState.Hidden && customPoint == null && selectedFind == null -> GeologyCard(
+                        state = geologyId.state,
+                        onClose = { geologyId.dismiss() },
+                        onRetry = { geologyId.retry() },
+                        onOpenLink = openPointLink,
+                        maxHeight = sheetMax,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    )
                     customPoint != null -> CustomPointCallout(
                         info = customPoint!!,
                         onClose = { customPoint = null },
@@ -1398,7 +1454,20 @@ internal fun MapContent(
                             NavKind.REVISIT_SPOT -> target.spotWallMs?.let {
                                 stringResource(R.string.ft_nav_sub_revisit_spot, android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(java.util.Date(it)))
                             } ?: stringResource(R.string.ft_nav_sub_revisit_spot_untimed)
+                            NavKind.PEAK -> stringResource(R.string.ft_nav_sub_peak)
                             else -> null
+                        },
+                        actionLabel = if (target.kind == NavKind.PEAK && peakPin != null) stringResource(R.string.ft_peak_mark_find) else null,
+                        onAction = {
+                            peakScope.launch {
+                                val id = runCatching { locateContext.app.graph.commands.markPeakFind() }.getOrNull()
+                                android.widget.Toast.makeText(
+                                    locateContext,
+                                    if (id != null) R.string.ft_peak_find_marked else R.string.ft_live_find_not_saved,
+                                    android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                                if (id != null) onCloseFocus()
+                            }
                         },
                         voiceGuidance = coverage?.ui?.navVoice,
                         onVoiceGuidance = { on -> coverage?.setNavVoice(on) },
@@ -1451,7 +1520,7 @@ internal fun MapContent(
             // The legend of what is on the map: a small pill at the bottom start that opens one card; it yields to sheets and bottom cards.
             val legendKinds = LegendRules.kinds(snapshot)
             val coverageUi = coverage?.ui
-            val bottomBusy = sheetOpen || selectedFind != null || customPoint != null || groupSelection != null || target != null ||
+            val bottomBusy = sheetOpen || selectedFind != null || customPoint != null || (geologyOn && geologyId.state != GeologyCardState.Hidden) || groupSelection != null || target != null ||
                 (coverageUi != null && DeclinedProposalsEntry.showOnMap(coverageUi)) ||
                 state.indexingCustomLayers.isNotEmpty() ||
                 (coverageUi != null && (coverageUi.mode != CoverageMode.Idle || coverageUi.sweep != null || coverageUi.plan != null || coverageUi.areasOpen || coverageUi.proposal != null || coverageUi.undoPlanId != null || coverageUi.line != null))

@@ -5,6 +5,7 @@ import app.fieldtick.export.GpxAreas
 import app.fieldtick.export.GpxReader
 import app.fieldtick.export.N42Reader
 import app.fieldtick.export.RcTrackReader
+import app.fieldtick.export.RcspgFormat
 import app.fieldtick.export.SpectrumXmlReader
 import app.fieldtick.export.TripArchive
 import app.fieldtick.export.TripException
@@ -47,6 +48,11 @@ class ExportFuzzTest {
         val text = String(data, Charsets.UTF_8)
         Fz.run(*bad) { RcTrackReader.read(text) }
         Fz.run(*bad) { RcTrackReader.read(StringReader(text)) }
+    }
+
+    @FuzzTest(maxDuration = "60s")
+    fun rcspg(data: ByteArray) {
+        Fz.run(*bad) { RcspgFormat.read(Fz.stream(data)) }
     }
 
     @FuzzTest(maxDuration = "60s")

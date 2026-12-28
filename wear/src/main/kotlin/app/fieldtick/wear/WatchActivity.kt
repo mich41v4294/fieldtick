@@ -128,6 +128,8 @@ fun WatchApp(prefs: WatchPrefs) {
     val pagerState = rememberPagerState(pageCount = { 3 })
     // The clock is on every page, ambient included (the LIVE gauge leaves the top of the ring free for it).
     AppScaffold(timeText = { WatchTimeText() }) {
+        // The phone's pinpoint mode takes the whole screen while it runs (not in ambient: the always-on view stays minimal).
+        app.fieldtick.wear.ui.PinpointHost(ambient = amb.ambient) {
         if (amb.ambient) {
             // Always-on: only the low-power LIVE view.
             ScreenScaffold { _ -> CapFontScale { LiveScreen(prefs) } }
@@ -143,6 +145,7 @@ fun WatchApp(prefs: WatchPrefs) {
                     }
                 }
             }
+        }
         }
     }
 }

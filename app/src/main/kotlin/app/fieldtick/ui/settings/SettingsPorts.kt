@@ -220,7 +220,7 @@ internal class AudioAuditions(private val audio: AndroidAudioPort) : AuditionPor
     override fun playAlert(alert: AudioAlert) = audio.audition(holdMs = 9_000) { _, outputs ->
         // Earcons only play inside a session (see AudioOutputs.onAlert); the audition stops it afterwards.
         outputs.start()
-        outputs.onAlert(alert)
+        outputs.onAlert(alert, force = true)
         null
     }
 

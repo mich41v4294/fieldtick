@@ -43,6 +43,8 @@ data class SurveyState(
     /** Output paths that silently stopped working (audio, watch): see [HealthInfo]. */
     val health: HealthInfo = HealthInfo(),
     val gps: GpsInfo = GpsInfo(),
+    /** Peak locator and pinpoint mode (docs/design/PEAK_LOCATOR.md). */
+    val peak: PeakInfo = PeakInfo(),
     /** Chart history: 1 s buckets, last 30 min, oldest first. */
     val history: List<HistoryPoint> = emptyList(),
     /** Diagnostics log (most recent last). */
@@ -59,6 +61,34 @@ data class SurveyState(
 }
 
 enum class SurveyPhase { IDLE, RUNNING }
+
+/**
+ * The peak locator's output. [estimate] is the estimated position of the last hotspot's maximum (always an estimate; the
+ * UI says so); it expires after [PEAK_ESTIMATE_TTL_MS] or when it is marked as a find. [pinpoint] is non-null while
+ * the pinpoint mode runs.
+ */
+data class PeakInfo(
+    /** The feature is switched on (`AlarmConfig.peakLocatorEnabled`); everything below is empty when off. */
+    val enabled: Boolean = true,
+    val estimate: app.fieldtick.signal.peak.PeakEstimate? = null,
+    /** Wall time of [estimate]. */
+    val estimatedAtWallMs: Long = 0,
+    /** Why the last on-demand request found nothing. */
+    val unavailable: app.fieldtick.signal.peak.PeakUnavailable? = null,
+    /** The pinpoint mode runs ([pinpoint] is null until its first reading). */
+    val pinpointActive: Boolean = false,
+    val pinpoint: app.fieldtick.signal.peak.PinpointState? = null,
+    /** The audio plays the pinpoint pitch while the pinpoint mode runs. */
+    val pinpointAudio: Boolean = true,
+    /** The find that was marked at the estimate, if any (the estimate is then dropped). */
+    val markedFindId: Long? = null,
+    /** Direction the user has been walking, degrees from north (null = standing or unknown). */
+    val travelHeadingDeg: Double? = null,
+) {
+    companion object {
+        const val PEAK_ESTIMATE_TTL_MS = 10 * 60_000L
+    }
+}
 
 /**
  * Problems with the channels the user relies on while the phone is in the pocket. Each is reported once per

@@ -42,6 +42,8 @@ import app.fieldtick.sessions.R
 import app.fieldtick.sessions.model.ExportTarget
 import app.fieldtick.sessions.model.GroupShareLines
 import app.fieldtick.sessions.model.TripShareOptions
+import app.fieldtick.sessions.model.TrimWalkSource
+import app.fieldtick.export.TrimSpec
 
 /**
  * "Share trip…": one `.fieldtick` file with the selected walks, their finds and optionally photos and spectra,
@@ -62,9 +64,18 @@ fun TripShareSheet(
     groupPublicLines: GroupShareLines? = null,
     /** Settings > Sharing > coordinate blur: the position choice the sheet starts on (0 = exact). */
     defaultBlurMeters: Int = 0,
+    /** Settings > Sharing > "Hide the start and end of shared tracks": the trim choice the sheet starts on. */
+    trimDefault: TrimSpec = TrimSpec.OFF,
+    /** Loads the walks for the trim slider and map; null = no control, the file follows [trimDefault]. */
+    trimWalks: TrimWalkSource? = null,
+    /** The app's map preview for the trim control (null = a plain sketch). */
+    trimMap: TrimMapSlot? = null,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        TripShareContent(sessionCount, defaultTitle, initialAuthor, onConfirm, Modifier.navigationBarsPadding().imePadding(), groupPeople, groupPublicLines, defaultBlurMeters)
+        TripShareContent(
+            sessionCount, defaultTitle, initialAuthor, onConfirm, Modifier.navigationBarsPadding().imePadding(), groupPeople, groupPublicLines,
+            defaultBlurMeters, trimDefault, trimWalks, trimMap,
+        )
     }
 }
 
@@ -78,8 +89,13 @@ fun TripShareContent(
     groupPeople: Int = 0,
     groupPublicLines: GroupShareLines? = null,
     defaultBlurMeters: Int = 0,
+    trimDefault: TrimSpec = TrimSpec.OFF,
+    trimWalks: TrimWalkSource? = null,
+    trimMap: TrimMapSlot? = null,
 ) {
     var title by rememberSaveable { mutableStateOf(defaultTitle) }
+    val trimState = rememberShareTrimState(trimDefault, trimWalks)
+    val trimBlocked = trimState.blocked
     var group by rememberSaveable { mutableStateOf(true) }
     var author by rememberSaveable { mutableStateOf(initialAuthor) }
     var photos by rememberSaveable { mutableStateOf(false) }
@@ -109,6 +125,7 @@ fun TripShareContent(
         includePrivateFinds = privateFinds,
         target = target,
         customTitle = title.trim().let { it.isNotEmpty() && it != defaultTitle.trim() },
+        trim = trimState.choice,
     )
     Column(modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
     // Save / Share stay pinned below the scrolling options.
@@ -159,6 +176,7 @@ fun TripShareContent(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (trimWalks != null) TrimStartEndSection(trimState, trimMap)
         Text(
             stringResource(R.string.st_trip_privacy_note),
             style = MaterialTheme.typography.bodySmall,
@@ -166,11 +184,11 @@ fun TripShareContent(
         )
     }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
-            OutlinedButton(onClick = { onConfirm(options(ExportTarget.SAVE)) }, modifier = Modifier.weight(1f)) {
+            OutlinedButton(onClick = { onConfirm(options(ExportTarget.SAVE)) }, enabled = !trimBlocked, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Rounded.Download, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
                 Text(stringResource(R.string.st_export_save), maxLines = 1)
             }
-            Button(onClick = { onConfirm(options(ExportTarget.SHARE)) }, modifier = Modifier.weight(1f)) {
+            Button(onClick = { onConfirm(options(ExportTarget.SHARE)) }, enabled = !trimBlocked, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Rounded.IosShare, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
                 Text(stringResource(R.string.st_export_share), maxLines = 1)
             }

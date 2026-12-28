@@ -511,6 +511,35 @@ class DatabaseMigrationTest {
         }
     }
 
+    /**
+     * v21 adds `session_spectra` (the spectrum along the walk): existing sessions are untouched and have no slices, a slice is stored
+     * and read back through its BLOB converter, and deleting the session removes its slices (CASCADE).
+     */
+    @Test fun migrate20To21AddsSessionSpectra() {
+        helper.createDatabase(DB, 20).use { db ->
+            db.execSQL("INSERT INTO sessions (id, uuid, startWallMs, deviceSerial, deviceModel, firmware, name, note, maxDoseRate, maxCps, sessionDoseMicroSv, distanceM, sampleCount, isPrivate, deviceDriver, deviceKey) VALUES (1, 'u', 1, 's', 'm', 'f', 'n', '', 0, 0, 0, 0, 1, 1, 'radiacode', 's')")
+        }
+        helper.runMigrationsAndValidate(DB, 21, true, *FieldTickDatabase.MIGRATIONS).close()
+        val room = openRoom()
+        try {
+            kotlinx.coroutines.runBlocking {
+                val dao = room.sessionSpectrumDao()
+                assertThat(dao.count(1)).isEqualTo(0)
+                val counts = longArrayOf(0, 3, 0, 0, 7, 1)
+                dao.insert(SessionSpectrumRow(sessionId = 1, startWallMs = 100, endWallMs = 120_000, liveTimeS = 19.5, a0 = -4.0, a1 = 2.9, a2 = 0.0003, channels = 6, totalCounts = 11, counts = counts))
+                val back = dao.forSession(1).single()
+                assertThat(back.counts).isEqualTo(counts)
+                assertThat(back.liveTimeS).isEqualTo(19.5)
+                assertThat(dao.inRange(1, 120_001, 200_000)).isEmpty()
+                assertThat(dao.inRange(1, 50_000, 60_000)).hasSize(1)
+                room.sessionDao().delete(1)
+                assertThat(dao.count(1)).isEqualTo(0)
+            }
+        } finally {
+            room.close()
+        }
+    }
+
     @Test fun migrate17To18AddsCalibrationProvenanceToSpectra() {
         helper.createDatabase(DB, 17).use { db ->
             db.execSQL(

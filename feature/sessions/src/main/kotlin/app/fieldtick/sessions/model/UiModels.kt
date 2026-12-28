@@ -239,6 +239,8 @@ enum class TimelineKind {
     REVISIT,
     /** The session was imported from a file or trip. */
     IMPORTED,
+    /** The peak locator's estimate after a hotspot ([TimelineEvent.peak] has the position). */
+    PEAK,
     /** Bookkeeping that is not shown on the timeline (the detector's dose counter). */
     HIDDEN,
     OTHER,
@@ -257,7 +259,13 @@ data class TimelineEvent(
     val doseRate: Double? = null,
     /** Find opened when the event is tapped. */
     val findId: Long? = null,
+    /** [TimelineKind.PEAK]: the estimated position and its radius. */
+    val peak: PeakPoint? = null,
 )
+
+/** The estimated peak of a hotspot: position and the radius it most probably lies within, m. */
+@Immutable
+data class PeakPoint(val lat: Double, val lon: Double, val radiusM: Double)
 
 /** Everything in the session header. */
 @Immutable
@@ -338,6 +346,8 @@ data class SessionDetailUiState(
     val group: GroupOutingRecordUi? = null,
     /** Time index of the user's own GPS track for the timeline playback (the scrubber never follows a friend); null without GPS. */
     val playbackTrack: app.fieldtick.sessions.playback.PlaybackTrack? = null,
+    /** The spectrum along the walk (slices of the detector's spectrum); null when the walk has none. */
+    val spectra: app.fieldtick.sessions.spectra.SessionSpectraUi? = null,
 )
 
 /**

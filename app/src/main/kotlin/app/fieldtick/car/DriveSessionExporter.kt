@@ -3,6 +3,8 @@ package app.fieldtick.car
 import app.fieldtick.data.FieldTickData
 import app.fieldtick.data.db.EventKinds
 import app.fieldtick.export.ExportFormat
+import app.fieldtick.export.SessionTrim
+import app.fieldtick.export.ShareTrim
 import java.io.File
 import java.time.ZoneId
 
@@ -42,9 +44,13 @@ class DriveSessionExporter(
         return StoredDrive(sessionId, session.startWallMs, samples, hotspots, pins, session.deviceModel.takeIf { it.isNotBlank() })
     }
 
-    /** Writes the file into the transient export folder and returns it. */
-    suspend fun export(sessionId: Long, format: CarExportFormat): File? {
-        val drive = load(sessionId) ?: return null
+    /**
+     * Writes the file into the transient export folder and returns it. [trim] ("Hide the start and end of shared tracks")
+     * leaves out the samples, hotspots and revisit pins near where the drive started and ended; a drive that would be trimmed
+     * away entirely is refused with [TrimmedAwayException].
+     */
+    suspend fun export(sessionId: Long, format: CarExportFormat, trim: ShareTrim = ShareTrim.OFF): File? {
+        val drive = load(sessionId)?.let { trimmed(it, trim) } ?: return null
         val d = data()
         val stamp = ExportFormat.pattern(drive.startWallMs, "yyyy-MM-dd HHmm", zone())
         val name = "FieldTick drive $stamp"
@@ -58,4 +64,21 @@ class DriveSessionExporter(
         file.writeText(text, Charsets.UTF_8)
         return file
     }
+
+    /** The trimmed copy of [drive] (the stored drive is never changed); a hotspot stays only when it lies wholly in the kept part. */
+    internal fun trimmed(drive: StoredDrive, trim: ShareTrim): StoredDrive {
+        val window = SessionTrim.window(drive.samples, trim, drive.sessionId, { it.wallMs }, { it.lat }, { it.lon }, { it.accuracyM?.toDouble() })
+        if (window.blocked) throw TrimmedAwayException()
+        if (!window.trimmed) return drive
+        return StoredDrive(
+            drive.sessionId, drive.startWallMs,
+            SessionTrim.keep(drive.samples, window) { it.wallMs },
+            drive.hotspots.filter { window.keeps(it.startWallMs) && window.keeps(it.endWallMs) },
+            drive.pins.filter { window.keeps(it.wallMs) },
+            drive.deviceModel,
+        )
+    }
 }
+
+/** Trimming the start and end would leave nothing of the drive. */
+class TrimmedAwayException : IllegalStateException("Trimming would leave nothing of the drive")

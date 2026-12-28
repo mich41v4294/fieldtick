@@ -80,9 +80,12 @@ import java.util.UUID
  * - v20: `group_finds` gets an index on `findUuid` (the kept-copy lookup of every find upsert scanned the table since v19) instead of
  *   the one on `outingId`, which duplicated the key's first column; `group_events` loses its unused `(groupId, type, hlcMs)` index
  *   (compacted rows stay for good, so every byte per row counts). Index-only auto-migration; no row changes.
+ * - v21: `session_spectra`, the spectrum along the walk (one row per ~20 s slice of a recording: the counts gathered in the slice as a
+ *   compressed BLOB, its times, calibration and flags; CASCADE foreign key to `sessions`, index `(sessionId, startWallMs)`).
+ *   Purely additive auto-migration (one new table): existing sessions simply have no slices.
  */
 @Database(
-    entities = [Session::class, SamplePoint::class, SessionEvent::class, Find::class, RockMeasurement::class, SpectrumSnapshot::class, CustomMapLayerRecord::class, HeatCellRow::class, HeatState::class, VoiceNote::class, CheckSourceRecord::class, CheckRunRecord::class, CoverageCellRow::class, CoverageState::class, CoverageRemoteRow::class, SurveyArea::class, GroupRow::class, GroupMemberRow::class, GroupOutingRow::class, GroupEventRow::class, GroupSeqRow::class, GroupEquivocationRow::class, GroupTrackPointRow::class, GroupFindRow::class, GroupCoverageRow::class, GroupSweepRow::class, GroupBlobRow::class, GroupKvRow::class, GroupMetaRow::class, GroupSeedRow::class, OutingArchiveRow::class],
+    entities = [Session::class, SamplePoint::class, SessionEvent::class, Find::class, RockMeasurement::class, SpectrumSnapshot::class, CustomMapLayerRecord::class, HeatCellRow::class, HeatState::class, VoiceNote::class, CheckSourceRecord::class, CheckRunRecord::class, CoverageCellRow::class, CoverageState::class, CoverageRemoteRow::class, SurveyArea::class, GroupRow::class, GroupMemberRow::class, GroupOutingRow::class, GroupEventRow::class, GroupSeqRow::class, GroupEquivocationRow::class, GroupTrackPointRow::class, GroupFindRow::class, GroupCoverageRow::class, GroupSweepRow::class, GroupBlobRow::class, GroupKvRow::class, GroupMetaRow::class, GroupSeedRow::class, OutingArchiveRow::class, SessionSpectrumRow::class],
     version = FieldTickDatabase.VERSION,
     exportSchema = true,
     autoMigrations = [
@@ -104,6 +107,7 @@ import java.util.UUID
         AutoMigration(from = 17, to = 18),
         AutoMigration(from = 18, to = 19),
         AutoMigration(from = 19, to = 20),
+        AutoMigration(from = 20, to = 21),
     ],
 )
 @TypeConverters(Converters::class)
@@ -121,6 +125,7 @@ abstract class FieldTickDatabase : RoomDatabase() {
     abstract fun coverageDao(): CoverageDao
     abstract fun groupDao(): GroupDao
     abstract fun outingArchiveDao(): OutingArchiveDao
+    abstract fun sessionSpectrumDao(): SessionSpectrumDao
 
     /**
      * v1 → v2: adds `rock_measurements.backgroundKnown` (default 0) and derives it for existing rows — the v1
@@ -231,7 +236,7 @@ abstract class FieldTickDatabase : RoomDatabase() {
     }
 
     companion object {
-        const val VERSION = 20
+        const val VERSION = 21
         const val NAME = "fieldtick.db"
 
         /**

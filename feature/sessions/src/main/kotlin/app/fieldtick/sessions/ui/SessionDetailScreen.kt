@@ -1,5 +1,10 @@
 package app.fieldtick.sessions.ui
 
+import androidx.compose.runtime.mutableIntStateOf
+import app.fieldtick.export.ShareTrim
+import app.fieldtick.export.TrimSpec
+import app.fieldtick.sessions.model.TrimWalk
+import app.fieldtick.sessions.model.TrimWalkSource
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
@@ -49,6 +54,7 @@ import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Functions
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Healing
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Landscape
@@ -56,6 +62,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -109,6 +116,11 @@ import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.designsystem.connectedToggleButtonShapes
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.sessions.R
+import app.fieldtick.sessions.spectra.LocalSessionTrackColouring
+import app.fieldtick.sessions.spectra.SessionTrackColouring
+import app.fieldtick.sessions.spectra.SpectrogramBlock
+import app.fieldtick.sessions.spectra.TrackColour
+import app.fieldtick.sessions.spectra.rememberChain
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.format.ShareText
 import app.fieldtick.sessions.model.ExportTarget
@@ -154,15 +166,21 @@ interface SessionDetailActions {
 
     /** Confirmed by the user; the caller deletes and navigates back. */
     fun onDelete(deleteFinds: Boolean) {}
-    /** Normal export of the user's own data (exact coordinates). */
-    fun onExport(format: SessionExportFormat, target: ExportTarget) {}
+    /** Saves the summed spectrum of the stretch [fromMs]..[toMs] as a spectrum of this walk and opens it in Spectrum (isotope hints, peaks). */
+    fun onOpenStretchSpectrum(fromMs: Long, toMs: Long) {}
+
+    /** Exports the walk's spectrogram as a RadiaCode `.rcspg` file. */
+    fun onExportSpectrogram() {}
+
+    /** Normal export of the user's own data (exact coordinates), with the sheet's "Trim start and end" choice. */
+    fun onExport(format: SessionExportFormat, target: ExportTarget, trim: ShareTrim = ShareTrim.OFF) {}
 
     /**
      * Export for publishing (Žhavá místa flow): blur by `SharingConfig.publishBlur(blurMeters, exactConfirmed)`
      * (≥ 100 m unless the user confirmed "Exact location" for this share), without serial, notes or private
      * finds, then share.
      */
-    fun onExportForSharing(format: SessionExportFormat, blurMeters: Int, exactConfirmed: Boolean = false) {}
+    fun onExportForSharing(format: SessionExportFormat, blurMeters: Int, exactConfirmed: Boolean = false, trim: ShareTrim = ShareTrim.OFF) {}
     fun onOpenFind(id: Long) {}
 
     /** "Share location" for the walk's first or last position; the app's sheet offers Google Maps, Mapy.cz, any map app, copy and text. */
@@ -183,6 +201,12 @@ interface SessionDetailActions {
     /** Settings > Sharing > coordinate blur: where the trip sheet's position choice starts (0 = exact). */
     fun savedTripBlurMeters(): Int = 0
 
+    /** Settings > Sharing > "Hide the start and end of shared tracks": where every sheet's trim choice starts. */
+    fun savedTrim(): TrimSpec = TrimSpec.OFF
+
+    /** This walk for the sheets' "Trim start and end" slider and map; empty = no control (the Settings rule still applies). */
+    suspend fun trimWalks(): List<TrimWalk> = emptyList()
+
     /** Open [url] (Žhavá místa map) in the browser; the summary is already on the clipboard. */
     fun onOpenUrl(url: String) {}
     fun onBlurChange(meters: Int) {}
@@ -199,6 +223,8 @@ fun SessionDetailScreen(
     actions: SessionDetailActions,
     modifier: Modifier = Modifier,
     mapSlot: (@Composable (Modifier) -> Unit)? = null,
+    /** The app's map for the share sheets' "Trim start and end" control (null = a plain sketch). */
+    trimMapSlot: TrimMapSlot? = null,
 ) {
     val h = state.header
     var menu by remember { mutableStateOf(false) }
@@ -218,6 +244,10 @@ fun SessionDetailScreen(
     }
     val playback = rememberSessionPlayback(h?.id ?: 0L, playbackData)
     val chartSink = remember(playback) { { sel: SessionChartSelection? -> playback.seek(sel?.timeMs) } }
+    // The spectrum along the walk: the map's "U / Th / K" colouring needs the chain points and the stretches of the own track.
+    var colour by rememberSaveable { mutableStateOf(TrackColour.DOSE) }
+    val chain by rememberChain(state.spectra, state.playbackTrack)
+    val chainStretches = chain.second
 
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -250,6 +280,13 @@ fun SessionDetailScreen(
                                     leadingIcon = { Icon(if (h.isPrivate) Icons.Rounded.Public else Icons.Rounded.Lock, null) },
                                     onClick = { menu = false; actions.onSetPrivate(!h.isPrivate) },
                                 )
+                                if (state.spectra != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.swalk_export)) },
+                                        leadingIcon = { Icon(Icons.Rounded.GraphicEq, null) },
+                                        onClick = { menu = false; actions.onExportSpectrogram() },
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.st_share_zhava)) },
                                     leadingIcon = { Icon(Icons.Rounded.Radar, null) },
@@ -278,6 +315,8 @@ fun SessionDetailScreen(
             // provided here: a per-frame value in a composition local would recompose the whole screen while playing.
             LocalSessionChartSelectionSink provides chartSink,
             LocalSessionPlayback provides playback,
+            LocalSessionTrackColouring provides SessionTrackColouring(colour, chainStretches),
+            LocalSessionPeaks provides remember(state.events) { state.events.mapNotNull { it.peak } },
         ) {
             BoxWithConstraints(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
                 val wide = maxWidth >= 600.dp
@@ -292,6 +331,7 @@ fun SessionDetailScreen(
                         }
                         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(content)) {
                             ChartBlock(state, playback)
+                            SpectraBlock(state, playback, h, colour, { colour = it }, actions)
                             FindsBlock(state.finds, state.display, actions::onOpenFind)
                             state.group?.let { g -> GroupRecordsBlock(g, state.display.doseUnit, actions::onKeepGroupFind, onLeaderboard = { actions.onOpenGroupLeaderboard(g.outingId) }) }
                             TimelineBlock(state.events, state.display, actions::onOpenFind)
@@ -305,6 +345,7 @@ fun SessionDetailScreen(
                         val hasMap = state.hasTrack && mapSlot != null
                         if (hasMap) MapBlock(state, mapSlot, height = 240, actions = actions)
                         ChartBlock(state, playback)
+                        SpectraBlock(state, playback, h, colour, { colour = it }, actions)
                         ProfileBlock(state, playback)
                         if (!hasMap) MapBlock(state, mapSlot, height = 240, actions = actions)
                         FindsBlock(state.finds, state.display, actions::onOpenFind)
@@ -318,14 +359,19 @@ fun SessionDetailScreen(
     }
 
     if (h != null) {
+        // One source of the walk for every sheet's "Trim start and end" slider and map.
+        val trimSource: TrimWalkSource = remember(actions) { { actions.trimWalks() } }
         // Close the sheet on choosing: the "Saved" / error snackbar would otherwise stay hidden under its scrim.
         if (showExport) {
             ExportSheet(
                 state.hasTrack, state.exporting,
-                { format, target -> showExport = false; actions.onExport(format, target) },
+                { format, target, trim -> showExport = false; actions.onExport(format, target, trim) },
                 onDismiss = { showExport = false },
                 onShareTrip = { showExport = false; showTrip = true },
                 groupLines = state.groupShare?.privateLines,
+                trimDefault = remember(actions) { actions.savedTrim() },
+                trimWalks = trimSource,
+                trimMap = trimMapSlot,
             )
         }
         if (showTrip) {
@@ -338,28 +384,45 @@ fun SessionDetailScreen(
                 onDismiss = { showTrip = false },
                 groupPeople = state.group?.members?.size ?: 0,
                 groupPublicLines = state.groupShare?.publicLines,
+                trimDefault = remember(actions) { actions.savedTrim() },
+                trimWalks = trimSource,
+                trimMap = trimMapSlot,
             )
         }
         if (showZhava) {
             val title = sessionTitle(h.name, h.startWallMs)
             val labels = sessionLabels()
             val blur = state.display.defaultBlurMeters
+            val trimState = rememberShareTrimState(remember(actions) { actions.savedTrim() }, trimSource)
+            val walk = trimState.walks?.firstOrNull { !it.isEmpty }
+            // A trimmed walk is published from its kept part: times, maximum, dose, distance and the hottest spot. Until that is
+            // worked out (or when nothing would be left) nothing can be published.
+            val kept = walk?.let { trimState.cut(it).kept }
+            val shared = if (kept == null) h else h.copy(
+                startWallMs = kept.firstMs, endWallMs = kept.lastMs, maxDoseRate = kept.maxDoseRate, maxCps = kept.maxCps,
+                sessionDoseMicroSv = kept.doseMicroSv, distanceM = kept.distanceM,
+            )
+            val hotLat = if (kept != null) kept.hottestLat else state.hottestLat
+            val hotLon = if (kept != null) kept.hottestLon else state.hottestLon
             ZhavaMistaSheet(
                 blurMeters = blur,
                 onBlurChange = actions::onBlurChange,
-                summary = { exact -> ShareText.sessionSummary(h, title, state.hottestLat, state.hottestLon, blur, zone, labels, exact, doseUnit = state.display.doseUnit) },
+                summary = { exact -> ShareText.sessionSummary(shared, title, hotLat, hotLon, blur, zone, labels, exact, doseUnit = state.display.doseUnit) },
                 isPrivate = h.isPrivate,
+                trimSection = { TrimStartEndSection(trimState, trimMapSlot) },
+                // Until the walk is loaded the summary could not follow the trim: nothing is published before that.
+                trimBlocked = trimState.walks == null || trimState.blocked,
                 onOpenMap = { exact ->
                     // Never flips privacy by itself: ask once the user is back from their form.
-                    actions.onOpenUrl(ShareText.zhavaUrl(state.hottestLat, state.hottestLon, blur, exact))
+                    actions.onOpenUrl(ShareText.zhavaUrl(hotLat, hotLon, blur, exact))
                     if (h.isPrivate) askPublished = true
                     showZhava = false
                 },
                 onDismiss = { showZhava = false },
-                onExportTrack = if (state.hasTrack) ({ exact -> actions.onExportForSharing(SessionExportFormat.RCTRK, blur, exact) }) else null,
+                onExportTrack = if (state.hasTrack) ({ exact -> actions.onExportForSharing(SessionExportFormat.RCTRK, blur, exact, trimState.choice) }) else null,
                 groupLines = state.groupShare?.publicLines,
                 onExportGroupTrack = if (state.hasTrack && state.groupShare?.publicLines?.includedOthers?.isNotEmpty() == true) {
-                    { exact -> actions.onExportForSharing(SessionExportFormat.GPX, blur, exact) }
+                    { exact -> actions.onExportForSharing(SessionExportFormat.GPX, blur, exact, trimState.choice) }
                 } else null,
             )
         }
@@ -560,6 +623,25 @@ private fun ChartBlock(state: SessionDetailUiState, playback: SessionPlayback) {
             }
         }
     }
+}
+
+/** The spectrogram card under the dose chart (only for walks that recorded spectra). */
+@Composable
+private fun SpectraBlock(
+    state: SessionDetailUiState,
+    playback: SessionPlayback,
+    h: SessionHeader,
+    colour: TrackColour,
+    onColour: (TrackColour) -> Unit,
+    actions: SessionDetailActions,
+) {
+    val spectra = state.spectra ?: return
+    SpectrogramBlock(
+        spectra = spectra, playback = playback,
+        fromMs = h.startWallMs, toMs = (h.endWallMs ?: spectra.endMs).coerceAtLeast(h.startWallMs + 1),
+        hasTrack = state.hasTrack, colour = colour, onColour = onColour,
+        onOpenInSpectrum = actions::onOpenStretchSpectrum,
+    )
 }
 
 private fun playbackDataOf(state: SessionDetailUiState, h: SessionHeader): PlaybackData {
@@ -779,6 +861,7 @@ private fun timelineIcon(k: TimelineKind): ImageVector = when (k) {
     TimelineKind.DRIVE -> Icons.Rounded.DirectionsCar
     TimelineKind.REVISIT -> Icons.Rounded.Place
     TimelineKind.IMPORTED -> Icons.Rounded.Event
+    TimelineKind.PEAK -> Icons.Rounded.MyLocation
     TimelineKind.HIDDEN, TimelineKind.OTHER -> Icons.Rounded.Event
 }
 
@@ -801,6 +884,7 @@ private fun timelineLabel(k: TimelineKind): String = stringResource(
         TimelineKind.DRIVE -> R.string.st_ev_drive
         TimelineKind.REVISIT -> R.string.st_ev_revisit
         TimelineKind.IMPORTED -> R.string.st_ev_imported
+        TimelineKind.PEAK -> R.string.st_ev_peak
         TimelineKind.HIDDEN, TimelineKind.OTHER -> R.string.st_ev_other
     },
 )

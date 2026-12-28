@@ -1,5 +1,6 @@
 package app.fieldtick.ui.live
 
+import app.fieldtick.ui.map.CompassHeadingSource
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -47,6 +49,8 @@ sealed interface LiveMessage {
     data class RockSaved(val findId: Long?) : LiveMessage
     data object RockDiscarded : LiveMessage
     data class Error(val text: String) : LiveMessage
+    /** The peak locator was switched [on] or off from the status chip. */
+    data class PeakLocator(val on: Boolean) : LiveMessage
 }
 
 /** Persistence the Live screen needs beyond the engine (rock ranking / discard). */
@@ -90,6 +94,8 @@ class LiveViewModel(
     private val reduceMotion: () -> Boolean = { false },
     /** Alarm notifications blocked (re-checked on resume: the user may come back from the settings). */
     private val alarmNotificationsBlocked: () -> Boolean = { false },
+    /** The phone's compass headings; only collected while a peak estimate is shown. */
+    private val headings: Flow<Float> = emptyFlow(),
 ) : ViewModel() {
 
     private data class Local(
@@ -104,6 +110,8 @@ class LiveViewModel(
         val keptUnsteadyBackground: Long? = null,
         /** Finds stored for the recording that is running, from the database; null when not recording. */
         val sessionFinds: Int? = null,
+        /** Compass heading while a peak estimate is shown. */
+        val compassDeg: Float? = null,
     )
 
     private val local = MutableStateFlow(Local(reduceMotion = reduceMotion(), notificationsBlocked = alarmNotificationsBlocked()))
@@ -135,6 +143,7 @@ class LiveViewModel(
                 alarmNotificationsBlocked = l.notificationsBlocked,
                 dismissedUnsteadyBackgroundWallMs = l.keptUnsteadyBackground,
                 sessionFindsCount = l.sessionFinds,
+                compassHeadingDeg = l.compassDeg,
             ),
             strings,
             historyCache,
@@ -150,6 +159,12 @@ class LiveViewModel(
                     else (records.observeSessionFindCount(id) ?: flowOf(null)).map<Int?, Int?> { it }
                 }
                 .collect { n -> local.update { it.copy(sessionFinds = n) } }
+        }
+        // The compass is only read while there is an estimate to point at.
+        viewModelScope.launch {
+            survey.map { it.peak.estimate != null }.distinctUntilChanged()
+                .flatMapLatest { on -> if (on) headings.map<Float, Float?> { it } else flowOf(null) }
+                .collect { h -> local.update { it.copy(compassDeg = h) } }
         }
         // Find-my-detector: remember where the phone was the last time the detector delivered data.
         viewModelScope.launch {
@@ -186,6 +201,7 @@ class LiveViewModel(
         onScanLabel: () -> Unit = {},
         onOpenCarMode: () -> Unit = {},
         onOpenStatusChip: (StatusChipKind) -> Unit = {},
+        onNavigateToPeak: (lat: Double, lon: Double) -> Unit = { _, _ -> },
     ): LiveActions = LiveActions(
         onOpenStatusChip = onOpenStatusChip,
         onStartStandardRockMeasurement = onOpenRockWizard,
@@ -200,6 +216,9 @@ class LiveViewModel(
             }
         },
         onToggleMute = commands::toggleMute,
+        onSelectSoundProfile = { id ->
+            viewModelScope.launch { runCatching { updateSettings { s -> s.copy(audio = s.audio.copy(soundProfile = id)) } } }
+        },
         onAnnounce = commands::announceNow,
         onMarkFind = {
             viewModelScope.launch {
@@ -247,6 +266,35 @@ class LiveViewModel(
                 }
             }
         },
+        onPeakEnabledChange = { on ->
+            viewModelScope.launch {
+                runCatching { updateSettings { s -> s.copy(alarm = s.alarm.copy(peakLocatorEnabled = on)) } }
+                _messages.trySend(LiveMessage.PeakLocator(on))
+            }
+        },
+        onPeakLocate = commands::requestPeakEstimate,
+        onPeakNavigate = { surveyState.value.peak.estimate?.let { onNavigateToPeak(it.lat, it.lon) } },
+        onPeakMarkFind = {
+            viewModelScope.launch {
+                val id = runCatching { commands.markPeakFind() }.getOrNull()
+                _messages.trySend(if (id != null) LiveMessage.FindSaved(id, surveyState.value.finds.count) else LiveMessage.FindNotSaved)
+            }
+        },
+        onPeakDismiss = commands::dismissPeak,
+        onPinpointStart = commands::startPinpoint,
+        onPinpointExit = commands::stopPinpoint,
+        onPinpointResetHold = commands::resetPinpointHold,
+        onPinpointAudioChange = commands::setPinpointAudio,
+        onPinpointMarkFind = {
+            viewModelScope.launch {
+                val id = runCatching { commands.markFind() }.getOrNull()
+                if (id != null) {
+                    commands.stopPinpoint()
+                    commands.dismissPeak()
+                }
+                _messages.trySend(if (id != null) LiveMessage.FindSaved(id, surveyState.value.finds.count) else LiveMessage.FindNotSaved)
+            }
+        },
         onLocatorBeep = commands::locatorBeep,
         onNavigateToDetector = { onNavigateToDetector(local.value.lastGoodFix) },
         onConnect = onConnect,
@@ -285,6 +333,7 @@ class LiveViewModel(
                     strings = ResourceLiveStrings(app),
                     reduceMotion = { systemReducedMotion(app) },
                     alarmNotificationsBlocked = { AlarmNotificationAccess.isBlocked(app) },
+                    headings = CompassHeadingSource(app).headings(),
                 )
             }
         }

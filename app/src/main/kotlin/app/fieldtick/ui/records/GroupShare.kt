@@ -3,6 +3,10 @@ package app.fieldtick.ui.records
 import app.fieldtick.export.ExportFind
 import app.fieldtick.export.ExportTrack
 import app.fieldtick.export.ExportTrackPoint
+import app.fieldtick.export.KeptRange
+import app.fieldtick.export.SessionTrim
+import app.fieldtick.export.TrimSpec
+import app.fieldtick.export.TrimWindow
 import app.fieldtick.group.GroupRepository
 import app.fieldtick.group.OutingId
 import app.fieldtick.groupui.model.ConsentDecision
@@ -85,19 +89,32 @@ object GroupShare {
      * only the ones they marked Public; blurred by [blurMeters], without notes or photo names) or a private one (everything,
      * exact, labelled by display name only).
      */
-    fun export(s: GroupShareSnapshot?, publish: Boolean, blurMeters: Int): GroupExportData {
+    fun export(s: GroupShareSnapshot?, publish: Boolean, blurMeters: Int, trim: TrimSpec = TrimSpec.OFF, clip: KeptRange? = null): GroupExportData {
         if (s == null) return GroupExportData.NONE
         val destination = if (publish) ShareDestination.PUBLIC else ShareDestination.PRIVATE
         val decision = decide(s, destination)
         val names = decision.included.filter { !it.isMe }.associate { it.id to ExportAttribution.label(it.name) }
+        // "Trim start and end" cuts every member's track at its own ends ([trim], the Settings rule) and to the time the user kept of
+        // their own walk ([clip]: an outing usually starts and ends together); their finds outside stay out, and a member with fewer
+        // than two fixes left is left out with their finds.
+        val windows = names.keys.associateWith { id -> SessionTrim.window(s.tracks[id].orEmpty(), trim) }
+        fun keeps(id: String, t: Long): Boolean {
+            val w = windows[id] ?: TrimWindow.ALL
+            return !w.blocked && w.keeps(t) && (clip == null || t in clip.fromMs..clip.toMs)
+        }
+        val left = HashSet<String>()
         val tracks = names.mapNotNull { (id, label) ->
-            val pts = s.tracks[id].orEmpty()
-            if (pts.isEmpty()) null else ExportTrack(name = label, points = SharePrivacy.blurTrack(pts, blurMeters))
+            val all = s.tracks[id].orEmpty()
+            val trimmed = clip != null || windows[id]?.trimmed == true
+            val pts = if (trimmed) all.filter { keeps(id, it.wallMs) } else all
+            if (trimmed && pts.size < 2) left += id
+            if (pts.isEmpty() || id in left) null else ExportTrack(name = label, points = SharePrivacy.blurTrack(pts, blurMeters))
         }
         val owners = s.members.associateBy { it.id }
         val finds = s.finds.mapNotNull { sf ->
             val f = sf.find ?: return@mapNotNull null
             val label = names[sf.memberId] ?: return@mapNotNull null
+            if (sf.memberId in left || ((clip != null || windows[sf.memberId]?.trimmed == true) && !keeps(sf.memberId, f.wallMs))) return@mapNotNull null
             val owner = owners[sf.memberId]?.let { ShareMember(it.id, it.name, it.isMe, it.allowsPublicSharing) }
             if (!ShareConsent.findAllowed(owner, sf.publishable, destination)) return@mapNotNull null
             val blurred = SharePrivacy.blurFind(f.copy(name = if (f.name.isBlank()) label else "$label: ${f.name}"), blurMeters)

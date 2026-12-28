@@ -39,6 +39,11 @@
     <string name="map_heat_cell_summary">Smaller cells show more detail but need slower, denser sweeps</string>
     <string name="map_record_track">Record GPS track</string>
     <string name="map_record_track_summary">Draws your path coloured by dose rate while a session runs</string>
+    <string name="map_spectra_walk">Spectrum along the walk</string>
+    <string name="map_spectra_walk_summary">Saves the detector\'s spectrum while a session records, for the spectrogram, the spectrum of a stretch and the track coloured by U, Th and K. Detectors without spectra are not affected</string>
+    <string name="map_spectra_interval">Spectrum interval</string>
+    <string name="map_spectra_interval_summary">Shorter slices resolve the walk better but read the detector more often; the default keeps live readings and alarms steady</string>
+    <string name="map_spectra_interval_value">%1$d s</string>
     <string name="map_offline_header">Offline</string>
     <string name="map_offline">Offline maps</string>
     <string name="map_offline_none">None downloaded. Download your area before you lose signal.</string>
@@ -59,6 +64,12 @@
     <string name="sharing_blur">Blur shared location</string>
     <string name="sharing_blur_summary">Rounds coordinates in shared summaries, cards and exports. “Exact” asks for confirmation on every share; photo cards always round to at least 100\u00A0m. Your own records keep the exact position.</string>
     <string name="sharing_blur_exact">Exact</string>
+    <string name="sharing_trim_distance">Hide the start and end of shared tracks</string>
+    <string name="sharing_trim_distance_summary">Where the “Trim start and end” step of every share and export starts: it leaves out the part of a walk within this distance of where it started and where it ended, so a shared track does not lead to your home, car or cottage. Your own records are never changed.</string>
+    <string name="sharing_trim_time">Also hide the first and last minutes</string>
+    <string name="sharing_trim_time_summary">Leaves out this much time at each end too; each end loses whichever part is longer.</string>
+    <string name="sharing_trim_off">Off</string>
+    <string name="sharing_trim_minutes">%1$d\u00A0min</string>
     <string name="sharing_identity_header">You</string>
     <string name="sharing_observer">Observer name</string>
     <string name="sharing_observer_summary">Shown on shared find cards and exports</string>

@@ -85,6 +85,7 @@ class FieldTickStore(
     override suspend fun saveRock(rock: RockMeasurement): Long = data().rocks.save(rock)
     override suspend fun updateRock(rock: RockMeasurement) = data().rocks.update(rock)
     override suspend fun saveSpectrum(spectrum: SpectrumSnapshot): Long = data().spectra.save(spectrum)
+    override suspend fun saveSessionSpectrum(row: app.fieldtick.data.db.SessionSpectrumRow): Boolean = data().sessionSpectra.add(row) != null
     override suspend fun latestBackgroundSpectrum(deviceKey: String): SpectrumSnapshot? = data().spectra.latestBackground(deviceKey)
 
     // Room re-queries on every spectra write; only a change of the background set (id, detector, end time) emits.

@@ -134,6 +134,8 @@ object EventKinds {
     const val DRIVE_HOTSPOT = "drive_hotspot"
     /** A "to revisit" pin dropped during a drive (payload JSON). Not a find: never published. */
     const val REVISIT = "revisit"
+    /** The peak locator's estimate after a hotspot (payload JSON: lat, lon, radiusM, peakCps, backgroundCps, peakWallMs). */
+    const val PEAK_ESTIMATE = "peak_estimate"
 }
 
 /**

@@ -247,6 +247,7 @@ object SessionsMapper {
             EventKinds.DRIVE -> TimelineKind.DRIVE
             EventKinds.REVISIT -> TimelineKind.REVISIT
             EventKinds.IMPORTED -> TimelineKind.IMPORTED
+            EventKinds.PEAK_ESTIMATE -> TimelineKind.PEAK
             "device_dose" -> TimelineKind.HIDDEN
             else -> TimelineKind.OTHER
         }
@@ -260,6 +261,11 @@ object SessionsMapper {
             detail = if (kind == TimelineKind.DEVICE_EVENT) str("name") else str("message", "text", "label", "reason", "name", "note") ?: if (kind == TimelineKind.ALARM) str("device") else null,
             doseRate = num("doseRate", "doseRateMicroSvH", "microSvH", "value"),
             findId = findId,
+            peak = if (kind == TimelineKind.PEAK) {
+                val lat = num("lat")
+                val lon = num("lon")
+                if (lat != null && lon != null) PeakPoint(lat, lon, num("radiusM") ?: 0.0) else null
+            } else null,
         )
     }
 

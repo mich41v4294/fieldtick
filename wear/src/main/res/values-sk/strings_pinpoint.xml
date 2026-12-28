@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pinpoint_waiting">Čakám na meranie</string>
+    <string name="pinpoint_hotter">Teplejšie</string>
+    <string name="pinpoint_colder">Chladnejšie</string>
+    <string name="pinpoint_steady">Bez zmeny</string>
+    <string name="pinpoint_at_peak">Na vrchole</string>
+    <string name="pinpoint_hold">Maximum %1$d %%</string>
+    <string name="pinpoint_exit">Späť</string>
+    <string name="pinpoint_cd">%1$d percent vrcholu, %2$s</string>
+</resources>

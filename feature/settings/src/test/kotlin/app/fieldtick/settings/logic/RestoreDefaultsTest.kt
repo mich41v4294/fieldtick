@@ -32,19 +32,25 @@ class RestoreDefaultsTest {
             sessionDoseEnabled = false, sessionDoseMicroSv = 20.0, noDataWarnMs = 6_000, noDataAlarmMs = 20_000,
             detectorBatteryWarnPct = 30, detectorBatteryCriticalPct = 15, phoneBatteryWarnPct = 30,
             phoneBatteryCriticalPct = 15, writeDeviceAlarms = false,
+            connectionAlertsEnabled = false, connectionAlertsOnWatch = false, connectionReAlertMs = 0, announceReconnect = false,
+            peakLocatorEnabled = false, peakLocatorSpeak = false,
         ),
         audio = AudioConfig(
             soundMode = SoundMode.entries.first { it != AudioConfig().soundMode }, volume = 0.3f, announceEnabled = false,
             announceIntervalS = 120, announceMinChangePct = 40, announceItems = setOf(AnnounceItem.DOSE_RATE),
             headsetButtonAnnounces = false, alarmsOnPhoneSpeaker = true, ttsLanguageTag = "cs-CZ", speechRate = 1.5f,
+            soundProfile = app.fieldtick.model.SoundProfileIds.SILENT,
+            soundProfiles = app.fieldtick.model.SoundProfiles.encode(
+                app.fieldtick.model.SoundProfiles.defaults().map { it.copy(name = "Mine") },
+            ),
         ),
         display = DisplayConfig(
             hero = HeroValue.CPS, doseRateUnit = DoseRateUnit.NANO_SV_H, sunlightMode = true, gloveMode = true,
             keepScreenOn = true, dynamicColor = false, appearance = AppearanceMode.DARK,
         ),
         watch = WatchConfig(hapticGeiger = true, relayHz = 5, speaker = WatchSpeakerMode.EVERYTHING, speakerChangedAtMs = 1_000L),
-        map = MapConfig(style = MapStyle.SATELLITE, heatCellMeters = 10, recordTrack = false),
-        sharing = SharingConfig(privateByDefault = false, blurMeters = 0, observerName = "Ada", sharePrivateFindsViaMqtt = true),
+        map = MapConfig(style = MapStyle.SATELLITE, heatCellMeters = 10, recordTrack = false, spectraAlongWalk = false, spectraIntervalS = 40),
+        sharing = SharingConfig(privateByDefault = false, blurMeters = 0, observerName = "Ada", sharePrivateFindsViaMqtt = true, trimStartEndMeters = 250, trimStartEndMinutes = 5),
         doseLog = DoseLogConfig(startDate = "2026-01-01", includeImported = true, backgroundMicroSvH = 0.2, dayLevelMicroSv = 5.0, monthLevelMicroSv = 50.0, yearLevelMicroSv = 500.0),
     )
 

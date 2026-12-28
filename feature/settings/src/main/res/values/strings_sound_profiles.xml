@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sound_profiles_header">Quick profiles</string>
+    <string name="sound_profiles_footer">Pick one from the sound icon on the Live screen. A profile only switches parts on or off: the tick style, volume and announcements below stay as you set them. Mute (long press on the icon, the notification, the watch) is separate: it silences everything, alarms included, on the phone and the watch until you unmute.</string>
+    <string name="sound_profiles_active">Active profile</string>
+    <string name="sound_profiles_active_summary">What the sound icon on the Live screen shows</string>
+    <string name="sound_profiles_edits">Profile edits</string>
+    <string name="sound_profiles_edits_summary">Which parts each profile switches on, names, order and hidden profiles</string>
+    <string name="sound_profiles_reset">Reset profiles</string>
+    <string name="sound_profiles_reset_summary">Back to the four built-in profiles</string>
+    <string name="sound_profile_edit">Edit profile %1$s</string>
+    <string name="sound_profile_summary_hidden">%1$s · hidden in the picker</string>
+    <string name="sound_profile_dialog_title">Edit profile</string>
+    <string name="sound_profile_name">Name</string>
+    <string name="sound_profile_name_hint">Leave empty for “%1$s”</string>
+    <string name="sound_profile_ticks">Ticks</string>
+    <string name="sound_profile_ticks_summary">In the style chosen below; “Off” there stays silent</string>
+    <string name="sound_profile_voice">Voice readings</string>
+    <string name="sound_profile_voice_summary">Periodic announcements. The Announce button and earbud tap still speak</string>
+    <string name="sound_profile_alarms">Alarm sounds</string>
+    <string name="sound_profile_alarms_summary">Alarm tone and spoken alarms in the app, and the alarm sound and buzz on the watch. Banners and the notification are not affected</string>
+    <string name="sound_profile_alarms_off_warning">The app and the watch play no alarm sound or buzz at all. Only the banner, the alarm notification (see Notifications) and the watch screen alert. Use this only if you keep watching the screen.</string>
+    <string name="sound_profile_show">Show in the picker</string>
+    <string name="sound_profile_show_summary">The active profile is always shown</string>
+    <string name="sound_profile_order">Order in the picker</string>
+    <string name="sound_profile_move_up">Move up</string>
+    <string name="sound_profile_move_down">Move down</string>
+</resources>

@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.map.geology.GeologyTiles
 import app.fieldtick.map.pack.OfflineProviderTermsRegistry
 import app.fieldtick.map.pack.PackActivity
 import okhttp3.Call
@@ -454,6 +455,12 @@ class MapProxy(
                         }
                     } ?: Route.NotFound("lidar")
                 }
+                // Geology overlay (Macrostrat carto raster tiles); only requested while the layer is on.
+                "geology" -> if (seg.getOrNull(1) == "macrostrat") {
+                    zxy(2, ".png")?.let { (z, x, y) ->
+                        if (z in GeologyTiles.MIN_ZOOM..GeologyTiles.MAX_ZOOM) Route.Upstream("${GeologyTiles.UPSTREAM}/$z/$x/$y.png") else null
+                    } ?: Route.NotFound("geology")
+                } else Route.NotFound("geology")
                 "dem" -> zxy(1, ".png")?.let { (z, x, y) ->
                     if (z <= StyleComposer.DEM_MAX_ZOOM) Route.Upstream("$DEM_UPSTREAM/$z/$x/$y.png") else null
                 } ?: Route.NotFound("dem")

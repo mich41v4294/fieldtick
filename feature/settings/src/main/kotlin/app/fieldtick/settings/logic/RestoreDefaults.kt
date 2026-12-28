@@ -66,6 +66,8 @@ object RestoreDefaults {
                 privateByDefault = from.sharing.privateByDefault,
                 sharePrivateFindsViaMqtt = from.sharing.sharePrivateFindsViaMqtt,
                 blurMeters = from.sharing.blurMeters,
+                trimStartEndMeters = from.sharing.trimStartEndMeters,
+                trimStartEndMinutes = from.sharing.trimStartEndMinutes,
             ),
         )
         else -> into

@@ -123,6 +123,9 @@ interface WatchPort {
     /** Settings for the watch's own speaker ([app.fieldtick.wearbridge.WearPaths.WATCH_SETTINGS]). True when delivered. */
     suspend fun sendWatchSettings(settings: WatchSettingsMessage): Boolean = false
 
+    /** The peak locator's pinpoint state for the watch ([app.fieldtick.wearbridge.WearPaths.PINPOINT]). True when delivered. */
+    suspend fun sendPinpoint(message: app.fieldtick.wearbridge.PinpointMessage): Boolean = false
+
     /** The watch speaker's state as last reported by the watch (null = unknown / older watch build). */
     val watchAudio: StateFlow<WatchAudioStatus?> get() = NO_WATCH_AUDIO
 }
@@ -174,6 +177,8 @@ interface SurveyStore {
     /** Updates a saved rock measurement (protocol metadata once its spectrum is stored). */
     suspend fun updateRock(rock: RockMeasurement) {}
     suspend fun saveSpectrum(spectrum: SpectrumSnapshot): Long
+    /** Stores one slice of the spectrum along the walk; false when the session is full (see `SessionSpectrumRow.MAX_ROWS_PER_SESSION`). Default: not stored. */
+    suspend fun saveSessionSpectrum(row: app.fieldtick.data.db.SessionSpectrumRow): Boolean = false
     /** The detector's latest background spectrum, by storage key. */
     suspend fun latestBackgroundSpectrum(deviceKey: String): SpectrumSnapshot?
 

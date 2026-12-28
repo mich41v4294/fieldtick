@@ -197,6 +197,7 @@ class I18nResourcesTest {
         /** Keys whose Czech and Slovak text is rightly the same as the English one (units, codes, brand names). */
         val SAME_AS_ENGLISH = setOf(
             // Units and pure formats
+            "alarms_watchdog_realert_1m", "alarms_watchdog_realert_5m",
             "car_export_gpx", "car_export_kml", "car_export_csv", "car_export_safecast", "ft_grp_lb_dose",
             "sp_an_chain_k40", "sp_an_chain_cs137", "sp_an_chain_co60", "sp_an_chain_am241", "sp_an_chain_i131", "sp_an_chain_conf",
             "sp_an_kuth_k", "sp_an_kuth_u", "sp_an_kuth_th", "sp_an_kuth_ratio", "sp_an_line_label", "sp_an_line_net", "sp_an_line_below",
@@ -211,7 +212,7 @@ class I18nResourcesTest {
             // Technical terms that cs/sk use as is
             "dinfo_k_hw_usb", "dinfo_k_link_mtu", "dinfo_k_model", "device_model", "dinfo_section_firmware",
             "dinfo_fw_version", "dinfo_return_fw_changed", "dinfo_section_hardware", "device_firmware", "st_firmware",
-            "diag_level_info", "map_offline_header", "live_log", "st_chart_log", "sp_chip_log", "cm_stat_min",
+            "diag_level_info", "map_offline_header", "live_log", "st_chart_log", "sp_chip_log", "cm_stat_min", "sharing_trim_minutes",
             "cm_stat_max", "st_max", "alarms_session_limit", "st_ev_alarm", "st_export", "sp_export", "cm_licence",
             "sound_mode_vario", "rec", "test_alarm_title", "ap_polarity_auto",
             "imp_img_gps", "live_sample_detail_dose_rate",

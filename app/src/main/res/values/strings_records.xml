@@ -18,6 +18,7 @@
     <string name="rec_error_no_browser">No browser installed</string>
     <string name="rec_error_no_camera">No camera or photo picker app available</string>
     <string name="rec_export_no_gps">This walk has no GPS positions; only CSV can be exported</string>
+    <string name="rec_export_trim_all">Trimming the start and end would leave nothing of this walk. Choose a smaller trim.</string>
 
     <string name="rec_session_recording_cant_delete">Stop recording before deleting this walk</string>
 

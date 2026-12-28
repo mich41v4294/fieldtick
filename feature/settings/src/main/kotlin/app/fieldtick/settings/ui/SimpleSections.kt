@@ -19,7 +19,9 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.ScreenLockPortrait
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.DirectionsCar
@@ -286,6 +288,25 @@ fun MapSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier
                     summary = stringResource(R.string.map_record_track_summary), leading = { RowIcon(Icons.Rounded.Route) },
                 )
             }
+            row {
+                SwitchRow(
+                    it, stringResource(R.string.map_spectra_walk), m.spectraAlongWalk, { v -> set(m.copy(spectraAlongWalk = v)) },
+                    summary = stringResource(R.string.map_spectra_walk_summary), leading = { RowIcon(Icons.Rounded.GraphicEq) },
+                )
+            }
+            row {
+                val res = androidx.compose.ui.platform.LocalContext.current.resources
+                SliderRow(
+                    it, stringResource(R.string.map_spectra_interval),
+                    value = m.spectraIntervalS.toFloat(),
+                    valueRange = MapConfig.MIN_SPECTRA_INTERVAL_S.toFloat()..MapConfig.MAX_SPECTRA_INTERVAL_S.toFloat(), steps = 9,
+                    onValueChangeFinished = { v -> set(m.copy(spectraIntervalS = (v / 5f).roundToInt() * 5)) },
+                    valueLabel = { v -> res.getString(R.string.map_spectra_interval_value, (v / 5f).roundToInt() * 5) },
+                    summary = stringResource(R.string.map_spectra_interval_summary),
+                    leading = { RowIcon(Icons.Rounded.Timer) },
+                    enabled = m.spectraAlongWalk,
+                )
+            }
         }
         group("offline", header = { stringResource(R.string.map_offline_header) }) {
             row {
@@ -351,6 +372,26 @@ fun SharingSettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     onSelect = { v -> set(s.copy(blurMeters = v)) },
                     label = { v -> if (v == 0) stringResource(R.string.sharing_blur_exact) else Fmt.distance(v, locale) },
                     summary = stringResource(R.string.sharing_blur_summary),
+                )
+            }
+            row {
+                ChoiceRow(
+                    it, stringResource(R.string.sharing_trim_distance),
+                    options = SharingConfig.TRIM_METER_CHOICES,
+                    selected = SharingConfig.TRIM_METER_CHOICES.minBy { c -> kotlin.math.abs(c - s.trimStartEndMeters) },
+                    onSelect = { v -> set(s.copy(trimStartEndMeters = v)) },
+                    label = { v -> if (v == 0) stringResource(R.string.sharing_trim_off) else Fmt.distance(v, locale) },
+                    summary = stringResource(R.string.sharing_trim_distance_summary),
+                )
+            }
+            row {
+                ChoiceRow(
+                    it, stringResource(R.string.sharing_trim_time),
+                    options = SharingConfig.TRIM_MINUTE_CHOICES,
+                    selected = SharingConfig.TRIM_MINUTE_CHOICES.minBy { c -> kotlin.math.abs(c - s.trimStartEndMinutes) },
+                    onSelect = { v -> set(s.copy(trimStartEndMinutes = v)) },
+                    label = { v -> if (v == 0) stringResource(R.string.sharing_trim_off) else stringResource(R.string.sharing_trim_minutes, v) },
+                    summary = stringResource(R.string.sharing_trim_time_summary),
                 )
             }
         }

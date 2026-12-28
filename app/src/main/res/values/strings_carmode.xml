@@ -58,6 +58,7 @@
     <string name="car_export_csv">CSV</string>
     <string name="car_export_safecast">Safecast CSV (bGeigie)</string>
     <string name="car_export_safecast_note">Counts are converted from the dose rate at 334 CPM per μSv/h, as a bGeigie Nano reports it. Nothing is uploaded.</string>
+    <string name="car_export_trim_all">Trimming the start and end would leave nothing of this drive. Choose a smaller trim in Settings › Sharing.</string>
     <string name="car_export_failed">The drive could not be exported</string>
     <string name="car_done">Done</string>
     <string name="car_suggest_title">Looks like you are driving</string>

@@ -99,6 +99,8 @@ data class UiPrefs(
     val mapShowTerrain: Boolean = SettingsRegistry.UiDefaults.MAP_SHOW_TERRAIN,
     val mapShowTourist: Boolean = SettingsRegistry.UiDefaults.MAP_SHOW_TOURIST,
     val mapLidarOpacity: Float = SettingsRegistry.UiDefaults.MAP_LIDAR_OPACITY,
+    val mapShowGeology: Boolean = SettingsRegistry.UiDefaults.MAP_SHOW_GEOLOGY,
+    val mapGeologyOpacity: Float = SettingsRegistry.UiDefaults.MAP_GEOLOGY_OPACITY,
     val mapQuickChips: Boolean = SettingsRegistry.UiDefaults.MAP_QUICK_CHIPS,
     val mapPinnedLayers: String = SettingsRegistry.UiDefaults.MAP_PINNED_LAYERS,
     val mapSections: String = SettingsRegistry.UiDefaults.MAP_SECTIONS,
@@ -186,6 +188,8 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
             p[MAP_TERRAIN] = next.mapShowTerrain
             p[MAP_TOURIST] = next.mapShowTourist
             p[MAP_LIDAR_OPACITY] = next.mapLidarOpacity
+            p[MAP_GEOLOGY] = next.mapShowGeology
+            p[MAP_GEOLOGY_OPACITY] = next.mapGeologyOpacity
             p[MAP_QUICK_CHIPS] = next.mapQuickChips
             p[MAP_PINNED] = next.mapPinnedLayers
             p[MAP_SECTIONS] = next.mapSections
@@ -258,6 +262,8 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
         mapShowTerrain = p[MAP_TERRAIN] ?: UiPrefs().mapShowTerrain,
         mapShowTourist = p[MAP_TOURIST] ?: UiPrefs().mapShowTourist,
         mapLidarOpacity = p[MAP_LIDAR_OPACITY] ?: UiPrefs().mapLidarOpacity,
+        mapShowGeology = p[MAP_GEOLOGY] ?: UiPrefs().mapShowGeology,
+        mapGeologyOpacity = p[MAP_GEOLOGY_OPACITY] ?: UiPrefs().mapGeologyOpacity,
         mapQuickChips = p[MAP_QUICK_CHIPS] ?: UiPrefs().mapQuickChips,
         mapPinnedLayers = p[MAP_PINNED] ?: UiPrefs().mapPinnedLayers,
         mapSections = p[MAP_SECTIONS] ?: UiPrefs().mapSections,
@@ -330,6 +336,8 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
         private val MAP_TERRAIN = booleanPreferencesKey("mapShowTerrain")
         private val MAP_TOURIST = booleanPreferencesKey("mapShowTourist")
         private val MAP_LIDAR_OPACITY = floatPreferencesKey("mapLidarOpacity")
+        private val MAP_GEOLOGY = booleanPreferencesKey("mapShowGeology")
+        private val MAP_GEOLOGY_OPACITY = floatPreferencesKey("mapGeologyOpacity")
         private val MAP_QUICK_CHIPS = booleanPreferencesKey("mapQuickChips")
         private val MAP_PINNED = stringPreferencesKey("mapPinnedLayers")
         private val MAP_SECTIONS = stringPreferencesKey("mapSections")

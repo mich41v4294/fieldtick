@@ -53,6 +53,20 @@
     <string name="alarms_watchdog_footer">If no reading arrives, you get a warning first and then a full alarm, so a dead link never looks like “all clear”.</string>
     <string name="alarms_watchdog_warn">Warn after</string>
     <string name="alarms_watchdog_alarm">Alarm after</string>
+    <string name="alarms_watchdog_alerts">Alert on the phone when the detector disconnects</string>
+    <string name="alarms_watchdog_alerts_summary">Sound, vibration, voice and heads-up alert on the phone for a silent link. The Live screen and the survey notification still show it. You can also mute the alarm channel in system settings.</string>
+    <string name="alarms_watchdog_alerts_watch">Alert on the watch when the detector disconnects</string>
+    <string name="alarms_watchdog_alerts_watch_summary">Vibration and full-screen alarm on the watch. Switch it off to keep the alert on the phone only.</string>
+    <string name="alarms_watchdog_realert">Repeat the lost-link alert</string>
+    <string name="alarms_watchdog_realert_summary">While the link stays down and you have not acknowledged it</string>
+    <string name="alarms_watchdog_realert_off">Off</string>
+    <string name="alarms_watchdog_realert_30s">30\u00A0s</string>
+    <string name="alarms_watchdog_realert_1m">1\u00A0min</string>
+    <string name="alarms_watchdog_realert_5m">5\u00A0min</string>
+    <string name="alarms_watchdog_reconnect">Announce when the detector connects again</string>
+    <string name="alarms_watchdog_reconnect_summary">Plays or says \u201Cconnection restored\u201D once readings return</string>
+    <string name="alarms_watchdog_off_title">Link alerts are off</string>
+    <string name="alarms_watchdog_off_body">While the detector is disconnected, no dose alarm can sound, because there are no readings. Watch the Live screen: a stale reading is marked as such, but nothing will warn you.</string>
 
     <string name="alarms_battery_header">Battery</string>
     <string name="alarms_battery_detector">Detector battery</string>
@@ -61,6 +75,11 @@
     <string name="alarms_battery_critical">Critical at</string>
 
     <string name="alarms_device_header">Backup alarm on the detector</string>
+    <string name="alarms_peak_header">Peak locator</string>
+    <string name="alarms_peak_enabled">Estimate where the peak was</string>
+    <string name="alarms_peak_enabled_summary">After a hotspot, estimates where the maximum was on your path (corrected for the detector’s delay) and offers a map pin, navigation and a pinpoint mode</string>
+    <string name="alarms_peak_speak">Say it in the earbuds</string>
+    <string name="alarms_peak_speak_summary">Announces “peak about 6 metres behind you” once per hotspot; silent while muted</string>
     <string name="alarms_device_write">Write alarms to the detector</string>
 
     <string name="alarms_test_header">Try it</string>

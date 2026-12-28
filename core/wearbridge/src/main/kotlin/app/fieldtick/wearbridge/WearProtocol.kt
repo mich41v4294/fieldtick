@@ -1,6 +1,7 @@
 package app.fieldtick.wearbridge
 
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AlarmSounds
 import app.fieldtick.model.AnnounceItem
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.LinkState
@@ -38,6 +39,12 @@ object WearPaths {
      */
     const val WATCH_SETTINGS = "$PREFIX/watch_settings"
     /**
+     * Phone → watch pinpoint state of the peak locator ([PinpointMessage]): about once a second while the pinpoint mode
+     * runs, then once more with `active = false`. A separate path rather than new [LiveFrame] bytes, so a watch that
+     * predates it ignores it (unknown path) and a phone that predates it never sends it.
+     */
+    const val PINPOINT = "$PREFIX/pinpoint"
+    /**
      * Phone → watch "send me your crash records" ([CrashRequest]). The watch answers on [CRASH_RESPONSE] with a
      * [WatchCrashReport]. Watch builds that predate this ignore the unknown path (the phone times out and says the
      * watch is not reachable). Used only when the user builds or opens a bug report; nothing is pushed automatically.
@@ -60,7 +67,7 @@ object WearPaths {
  * Watch → phone actions. **Wire format = ordinal: append only, never reorder or remove.**
  * (Pinned by WearContractTest.)
  */
-enum class WatchAction { ANNOUNCE, MUTE_TOGGLE, MARK_FIND, ACK_ALARM, SET_BACKGROUND, LOCATOR_BEEP, TOGGLE_RECORDING, START_ROCK_MEASUREMENT }
+enum class WatchAction { ANNOUNCE, MUTE_TOGGLE, MARK_FIND, ACK_ALARM, SET_BACKGROUND, LOCATOR_BEEP, TOGGLE_RECORDING, START_ROCK_MEASUREMENT, EXIT_PINPOINT }
 
 /**
  * Compact live frame sent phone → watch once per second (SurveyEngine tuning.watchRelayMs = 1000).
@@ -239,6 +246,81 @@ data class LiveFrame(
     }
 }
 
+/** Hotter or colder than a moment ago, in a [PinpointMessage]. **Wire format = ordinal: append only.** */
+enum class PinpointTrend { HOTTER, COLDER, STEADY }
+
+/**
+ * The peak locator's pinpoint mode as the watch shows it, phone → watch on [WearPaths.PINPOINT].
+ *
+ * ## Wire layout (little-endian), version 1
+ * | offset | size | field |
+ * |---|---|---|
+ * | 0 | 1 | version = 1 |
+ * | 1 | 8 | timestampMs (i64) |
+ * | 9 | 1 | flags: bit0 active, bit1 waiting (no reading yet), bit2 at the peak, bit3 the phone plays the pitch |
+ * | 10 | 2 | percent of the episode peak (u16, 0..999) |
+ * | 12 | 2 | peak hold percent (u16, 0..999) |
+ * | 14 | 1 | [PinpointTrend] ordinal |
+ * | 15 | 4 | hold dose rate µSv/h (f32, NaN = unknown) |
+ * | 19 | 8 | surveyEpoch (i64, -1 = unknown) |
+ *
+ * Fields are only ever appended; a decoder ignores extra trailing bytes and rejects another major version, and an
+ * unknown trend ordinal reads as [PinpointTrend.STEADY].
+ */
+data class PinpointMessage(
+    val timestampMs: Long,
+    val active: Boolean,
+    val waiting: Boolean = false,
+    val atPeak: Boolean = false,
+    val audio: Boolean = false,
+    val percent: Int = 0,
+    val holdPercent: Int = 0,
+    val trend: PinpointTrend = PinpointTrend.STEADY,
+    val holdDoseRateMicroSvH: Float = Float.NaN,
+    val surveyEpoch: Long? = null,
+) {
+    fun encode(): ByteArray {
+        var f = 0
+        if (active) f = f or 1
+        if (waiting) f = f or 2
+        if (atPeak) f = f or 4
+        if (audio) f = f or 8
+        return ByteBuffer.allocate(SIZE).order(ByteOrder.LITTLE_ENDIAN)
+            .put(VERSION)
+            .putLong(timestampMs)
+            .put(f.toByte())
+            .putShort(percent.coerceIn(0, 999).toShort())
+            .putShort(holdPercent.coerceIn(0, 999).toShort())
+            .put(trend.ordinal.toByte())
+            .putFloat(holdDoseRateMicroSvH)
+            .putLong(surveyEpoch ?: -1L)
+            .array()
+    }
+
+    companion object {
+        const val VERSION: Byte = 1
+        const val SIZE = 27
+
+        fun decode(bytes: ByteArray): PinpointMessage? {
+            if (bytes.size < SIZE || bytes[0] != VERSION) return null
+            val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            b.get()
+            val ts = b.long
+            val f = b.get().toInt() and 0xFF
+            val percent = b.short.toInt() and 0xFFFF
+            val hold = b.short.toInt() and 0xFFFF
+            val trend = PinpointTrend.entries.getOrElse(b.get().toInt()) { PinpointTrend.STEADY }
+            val dose = b.float
+            val epoch = b.long
+            return PinpointMessage(
+                timestampMs = ts, active = f and 1 != 0, waiting = f and 2 != 0, atPeak = f and 4 != 0, audio = f and 8 != 0,
+                percent = percent.coerceAtMost(999), holdPercent = hold.coerceAtMost(999), trend = trend,
+                holdDoseRateMicroSvH = dose, surveyEpoch = epoch.takeIf { it >= 0 },
+            )
+        }
+    }
+}
+
 /**
  * State of the watch-side guard service, reported watch → phone on [WearPaths.GUARD].
  * **Wire format = ordinal: append only, never reorder or remove.**
@@ -348,6 +430,15 @@ data class WatchSettingsMessage(
     val announceMinChangePct: Int = 20,
     val announceItems: Set<AnnounceItem> = setOf(AnnounceItem.DOSE_RATE, AnnounceItem.BACKGROUND_RATIO, AnnounceItem.TREND),
     val unit: DoseRateUnit = DoseRateUnit.MICRO_SV_H,
+    /**
+     * What the phone's sound profile and mute allow the watch to play: ticks (speaker ticks and haptic Geiger), spoken
+     * readings, and alarm sounds (speaker earcon and alarm buzz). Appended after the original 15 bytes (one byte:
+     * bit 0 ticks, bit 1 voice, bits 2-3 [AlarmSounds.code]), so older watches ignore it and a message without it
+     * (older phone) allows everything.
+     */
+    val ticks: Boolean = true,
+    val voice: Boolean = true,
+    val alarms: AlarmSounds = AlarmSounds.ALL,
 ) {
     fun encode(): ByteArray {
         var items = 0
@@ -360,12 +451,13 @@ data class WatchSettingsMessage(
             .put(announceMinChangePct.coerceIn(0, 255).toByte())
             .put(items.toByte())
             .put(unit.ordinal.toByte())
+            .put(((if (ticks) 1 else 0) or (if (voice) 2 else 0) or (alarms.code.digitToInt() shl 2)).toByte())
             .array()
     }
 
     companion object {
         const val VERSION: Byte = 1
-        const val SIZE = 15
+        const val SIZE = 16
         /** Version, mode and timestamp are required. */
         const val MIN_SIZE = 10
         /** Reserved ordinal for a nullable speaker; known enum ordinals remain unchanged. */
@@ -384,7 +476,13 @@ data class WatchSettingsMessage(
             val bits = b.get().toInt() and 0xFF
             val items = AnnounceItem.entries.filter { bits and (1 shl it.ordinal) != 0 }.toSet()
             val unit = DoseRateUnit.entries.getOrElse(b.get().toInt() and 0xFF) { DoseRateUnit.MICRO_SV_H }
-            return d.copy(announceIntervalS = interval, announceMinChangePct = minChange, announceItems = items, unit = unit)
+            val full = d.copy(announceIntervalS = interval, announceMinChangePct = minChange, announceItems = items, unit = unit)
+            if (!b.hasRemaining()) return full
+            val sounds = b.get().toInt() and 0xFF
+            return full.copy(
+                ticks = sounds and 1 != 0, voice = sounds and 2 != 0,
+                alarms = AlarmSounds.fromCode(((sounds shr 2) and 3).digitToChar()),
+            )
         }
     }
 }

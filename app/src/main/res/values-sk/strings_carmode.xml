@@ -58,6 +58,7 @@
     <string name="car_export_csv">CSV</string>
     <string name="car_export_safecast">Safecast CSV (bGeigie)</string>
     <string name="car_export_safecast_note">Počty sú prepočítané z dávkového príkonu pri 334 CPM na μSv/h, ako ich hlási bGeigie Nano. Nič sa neodosiela.</string>
+    <string name="car_export_trim_all">Po orezaní začiatku a konca by z tejto jazdy nič nezostalo. V Nastavenia › Zdieľanie zvoľte menšie orezanie.</string>
     <string name="car_export_failed">Jazdu sa nepodarilo exportovať</string>
     <string name="car_done">Hotovo</string>
     <string name="car_suggest_title">Vyzerá to, že šoférujete</string>

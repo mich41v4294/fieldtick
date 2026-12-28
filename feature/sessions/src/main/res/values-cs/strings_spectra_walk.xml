@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Spectrum along the walk: spectrogram, spectrum of a stretch, track colouring by U / Th / K (docs/design/SPECTRUM_ANALYSIS.md). -->
+    <string name="swalk_title">Spektrum po trase</string>
+    <string name="swalk_hint">Energie roste nahoru, čas doprava, jas je četnost v logaritmické stupnici. Klepnutím nebo tažením posunete kurzor.</string>
+    <string name="swalk_a11y">Spektrogram trasy: %1$d úseků po zhruba %2$d s, do %3$d keV</string>
+    <string name="swalk_summary">%1$d úseků po zhruba %2$d s</string>
+    <string name="swalk_low">Málo impulzů</string>
+    <string name="swalk_high">Hodně impulzů</string>
+    <string name="swalk_pick">Vybrat úsek</string>
+    <string name="swalk_pick_hint">Tažením přes spektrogram označte úsek, nebo posuňte posuvník a použijte Začátek zde a Konec zde. Kurzor je vidět i na mapě.</string>
+    <string name="swalk_start_here">Začátek zde</string>
+    <string name="swalk_end_here">Konec zde</string>
+    <string name="swalk_open_stretch">Spektrum úseku</string>
+    <string name="swalk_whole">Celá trasa</string>
+    <string name="swalk_clear">Zrušit úsek</string>
+    <string name="swalk_moment_title">Spektrum u kurzoru</string>
+    <string name="swalk_moment">%1$s · %2$d s · %3$s impulzů</string>
+    <string name="swalk_no_moment">Klepnutím na spektrogram uvidíte spektrum daného okamžiku.</string>
+    <string name="swalk_plot_a11y">Spektrum, impulzy na kanál v logaritmické stupnici podle energie do %1$d keV, celkem %2$s impulzů</string>
+    <string name="swalk_sheet_title">Spektrum tohoto úseku</string>
+    <string name="swalk_sheet_range">%1$s – %2$s</string>
+    <string name="swalk_live">Čas měření</string>
+    <string name="swalk_counts">Impulzy</string>
+    <string name="swalk_rate">Četnost</string>
+    <string name="swalk_slices_used">%1$d úseků</string>
+    <string name="swalk_chain_title">Řady v tomto úseku</string>
+    <string name="swalk_chain_k">K-40</string>
+    <string name="swalk_chain_u">Řada U</string>
+    <string name="swalk_chain_th">Řada Th</string>
+    <string name="swalk_chain_none">Málo impulzů na rozlišení řad.</string>
+    <string name="swalk_chain_share">%1$s %2$d %%</string>
+    <string name="swalk_chain_note">Pouze orientační: počty v oknech bez pozadí, hrubé vestavěné citlivosti, předpoklad rovnováhy.</string>
+    <string name="swalk_open_spectrum">Otevřít ve Spektru</string>
+    <string name="swalk_empty_stretch">V tomto úseku nejsou žádná data.</string>
+    <string name="swalk_colour_title">Barva trasy</string>
+    <string name="swalk_colour_dose">Dávkový příkon</string>
+    <string name="swalk_colour_chain">U / Th / K</string>
+    <string name="swalk_colour_hint">Modrá je draslík, oranžová řada uranu, růžová řada thoria; šedá znamená málo impulzů. Pouze orientační.</string>
+    <string name="swalk_colour_grey">Málo impulzů</string>
+    <string name="swalk_export">Exportovat spektrogram (.rcspg)</string>
+    <string name="swalk_export_empty">Tato trasa nemá spektrogram k exportu.</string>
+</resources>

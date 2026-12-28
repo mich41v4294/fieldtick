@@ -103,7 +103,7 @@ object WatchAudio {
                 is AlarmSound.Play -> {
                     stopAlarmSoundLocked()
                     val env = env(app, WatchPrefs.get(app).speaker.value)
-                    if (!WatchSpeakerRules.soundsAlarms(env)) return
+                    if (!WatchSpeakerRules.soundsAlarms(env) || !WatchPrefs.get(app).alarmSoundAllowed(sound.level)) return
                     playEarconLocked(app, sound.level, sound.local)
                     speakAlarmLocked(app, sound.level, sound.local)
                     scheduler.alarmSpeechFinished(SystemClock.elapsedRealtime()) // hold periodic readings off a while
@@ -116,14 +116,15 @@ object WatchAudio {
     /** The guard re-buzzes an unacknowledged alarm: replay the earcon (no speech). */
     fun onAlarmRepeat(context: Context, level: AlarmLevel): Unit = synchronized(lock) {
         val app = context.applicationContext
-        if (!WatchSpeakerRules.soundsAlarms(env(app, WatchPrefs.get(app).speaker.value))) return
+        if (!WatchSpeakerRules.soundsAlarms(env(app, WatchPrefs.get(app).speaker.value)) || !WatchPrefs.get(app).alarmSoundAllowed(level)) return
         playEarconLocked(app, level, local = level == AlarmLevel.CONNECTION_LOST && LiveStore.phoneLost())
     }
 
     /** Settings › Alarms › Test on the phone: the level's earcon, if the speaker sounds alarms (no speech). */
     fun onTestAlarm(context: Context, level: AlarmLevel): Unit = synchronized(lock) {
         val app = context.applicationContext
-        if (!WatchSpeakerRules.soundsAlarms(env(app, WatchPrefs.get(app).speaker.value))) return
+        // A test the user asked for on the phone sounds whatever the sound profile or mute says (the speaker mode still applies).
+        if (WatchPrefs.get(app).speaker.value == WatchSpeakerMode.OFF || !hasOutput(app) || theaterMode(app)) return
         playEarconLocked(app, level, local = false)
     }
 
@@ -187,6 +188,9 @@ object WatchAudio {
             quiet = quiet(context),
             theater = theaterMode(context),
             phoneMuted = f?.muted == true,
+            ticksAllowed = WatchPrefs.get(context).ticksAllowed,
+            voiceAllowed = WatchPrefs.get(context).voiceAllowed,
+            alarms = WatchPrefs.get(context).alarmSounds,
         )
     }
 

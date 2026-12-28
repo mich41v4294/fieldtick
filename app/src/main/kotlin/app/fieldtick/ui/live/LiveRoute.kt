@@ -57,6 +57,7 @@ import app.fieldtick.live.LocalLiveGroupStrip
 import app.fieldtick.live.LocalLiveRecommendation
 import app.fieldtick.groupui.ui.GroupStrip
 import app.fieldtick.ui.map.MapFocus
+import app.fieldtick.ui.map.NavTargets
 import app.fieldtick.designsystem.FtTonalButton
 
 /**
@@ -86,6 +87,7 @@ fun LiveRoute(
     val rockWizard by rememberUpdatedState(onOpenRockWizard)
     val scanLabel by rememberUpdatedState(onScanLabel)
     val detectorLabel = androidx.compose.ui.res.stringResource(R.string.ft_detector_last_seen)
+    val peakLabel = androidx.compose.ui.res.stringResource(R.string.ft_nav_name_peak)
     val settingsPage by rememberUpdatedState(onOpenSettings)
     val locationGate = rememberPermissionGate()
     val gate by rememberUpdatedState(locationGate)
@@ -98,6 +100,7 @@ fun LiveRoute(
             onOpenRockWizard = { rockWizard() },
             onScanLabel = { scanLabel() },
             onOpenCarMode = { context.startActivity(CarModeActivity.intent(context)) },
+            onNavigateToPeak = { lat, lon -> navigate(NavTargets.peak(lat, lon, peakLabel)) },
             onOpenStatusChip = { kind ->
                 when (kind) {
                     StatusChipKind.WATCH -> settingsPage(SettingsDestination.WATCH)
@@ -145,6 +148,7 @@ fun LiveRoute(
                 is LiveMessage.RockSaved -> launch { show(res.getString(R.string.ft_live_rock_saved), m.findId) }
                 LiveMessage.RockDiscarded -> launch { show(res.getString(R.string.ft_live_rock_discarded)) }
                 is LiveMessage.Error -> launch { show(res.getString(R.string.ft_live_error, m.text)) }
+                is LiveMessage.PeakLocator -> launch { show(res.getString(if (m.on) R.string.ft_live_peak_on else R.string.ft_live_peak_off)) }
             }
         }
     }

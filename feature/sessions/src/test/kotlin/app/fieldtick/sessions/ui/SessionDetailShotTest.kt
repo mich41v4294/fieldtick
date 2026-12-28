@@ -54,7 +54,7 @@ class SessionDetailShotTest {
     }
 
     @Test fun export_sheet() = rule.snap("export_sheet") {
-        ExportSheetContent(hasTrack = true, exporting = app.fieldtick.sessions.model.SessionExportFormat.GPX, onExport = { _, _ -> })
+        ExportSheetContent(hasTrack = true, exporting = app.fieldtick.sessions.model.SessionExportFormat.GPX, onExport = { _, _, _ -> })
     }
 
     @Test fun zhava_sheet() = rule.snap("zhava_sheet") {

@@ -16,7 +16,7 @@ playServicesNearby = "19.5.1"
 junit = "4.13.2"
 # Test-only: coverage-guided fuzzing of the parsers (core:fuzz). Never on a runtime classpath.
 jazzer = "0.30.0"
-junitJupiter = "5.13.4"
+junitJupiter = "5.14.5"
 truth = "1.4.5"
 fragment = "1.9.2"
 ksp = "2.3.16"
@@ -28,13 +28,13 @@ androidxTestCore = "1.7.0"
 # Instrumented FGS demo videos (androidTest only, never shipped).
 androidxTestRunner = "1.7.0"
 androidxTestExtJunit = "1.3.0"
-uiautomator = "2.3.0"
+uiautomator = "2.4.1"
 # Accessibility Test Framework (pulled in by espresso-accessibility) for the @Smoke suite; androidTest only.
 espressoAccessibility = "3.7.0"
 maplibre = "13.8.1"
 okhttp = "4.12.0"
 kotlinxSerialization = "1.13.0"
-roborazzi = "1.81.0"
+roborazzi = "1.84.0"
 # Licence audit of the shipped dependency graph (cashapp/licensee, Apache-2.0); drives NOTICE, About and third_party_licenses.
 licensee = "1.14.1"
 work = "2.12.0"
@@ -48,18 +48,21 @@ wearProtolayout = "1.4.2"
 wearComplications = "1.3.0"
 # Integrations (docs/integrations). HiveMQ MQTT client 1.4.2 (2026-11-03, Apache-2.0).
 hivemqClient = "1.4.2"
-# Test-only: embedded MQTT broker (HiveMQ CE 2026.5, 2026-05-27, Apache-2.0; 2026.6 is < 2 weeks old),
+# Test-only: embedded MQTT broker (HiveMQ CE 2026.6, 2026-12-17, Apache-2.0; brings Netty 4.1.142, Logback 1.6 and Jackson 2.23),
 # JSON Schema validator (Apache-2.0) and BouncyCastle (MIT) for in-memory test certificates.
-hivemqCe = "2026.5"
+hivemqCe = "2026.6"
 jsonSchemaValidator = "1.5.9"
 bouncycastle = "1.87"
 # USB OTG serial driver library (MIT, distributed via JitPack).
 usbSerial = "3.12.0"
 # QR labels and join codes: CameraX preview + analysis (Apache-2.0, no Play services) and the zxing QR codec (Apache-2.0).
-camerax = "1.6.2"
-zxing = "3.5.4"
+camerax = "1.7.0"
+zxing = "3.6.0"
 # Android Auto (Android for Cars App Library, Apache-2.0): docs/design/CAR_MODE.md "Android Auto". 1.9.0 is still alpha.
 carApp = "1.8.0"
+# Security floors for transitive libraries (see "Security floors" in build.gradle.kts): the newest stable release of each.
+guavaFloor = "33.8.0"
+jacksonFloor = "2.23.1"
 
 [libraries]
 # XmlPull API + KXmlParser for JVM unit tests only; Android supplies org.xmlpull in the framework.
@@ -124,7 +127,7 @@ androidx-test-runner = { module = "androidx.test:runner", version.ref = "android
 androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestExtJunit" }
 androidx-test-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "uiautomator" }
 # Runtime floor for the Guava that CameraX/Media3 bring in transitively (GHSA-xxph-c9ww-hj94, fixed in 33.7.2).
-guava-android = { module = "com.google.guava:guava", version = "33.7.2-android" }
+guava-android = { module = "com.google.guava:guava", version = "33.8.0-android" }
 # Compile-time only: ATF exposes Guava types (ImmutableSet) in its API; the runtime copy comes from ATF itself.
 guava-android-atf = { module = "com.google.guava:guava", version = "28.2-android" }
 androidx-test-espresso-accessibility = { module = "androidx.test.espresso:espresso-accessibility", version.ref = "espressoAccessibility" }
@@ -153,6 +156,30 @@ hivemq-mqtt-client = { module = "com.hivemq:hivemq-mqtt-client", version.ref = "
 hivemq-ce-embedded = { module = "com.hivemq:hivemq-community-edition-embedded", version.ref = "hivemqCe" }
 json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "jsonSchemaValidator" }
 bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
+
+# ---- Security floors (bundle "security-floors", applied in build.gradle.kts) ----------------------------------------
+# Old transitive versions of these come from build tooling (AGP, lint, bundletool, jetifier, licensee), test libraries
+# (Accessibility Test Framework, json-schema-validator) and AndroidX/Truth/Robolectric. GitHub's dependency graph sees
+# every resolved configuration, so each one is raised to at least the version below. Guava keeps its -jre/-android
+# flavour (guavaFloor). Never put a whole group here: jackson-annotations, for example, has no 2.23.1.
+floor-bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+floor-bcutil = { module = "org.bouncycastle:bcutil-jdk18on", version.ref = "bouncycastle" }
+floor-bcpkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
+floor-jackson-core = { module = "com.fasterxml.jackson.core:jackson-core", version.ref = "jacksonFloor" }
+floor-jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jacksonFloor" }
+floor-jsoup = { module = "org.jsoup:jsoup", version = "1.24.1" }
+floor-commons-lang3 = { module = "org.apache.commons:commons-lang3", version = "3.22.0" }
+floor-httpclient = { module = "org.apache.httpcomponents:httpclient", version = "4.5.14" }
+floor-jdom2 = { module = "org.jdom:jdom2", version = "2.0.6.1" }
+floor-jose4j = { module = "org.bitbucket.b_c:jose4j", version = "0.9.7" }
+# 3.x line: maven-model 3.9 (licensee) needs the plexus-utils 3 XML classes that 4.x moved out.
+floor-plexus-utils = { module = "org.codehaus.plexus:plexus-utils", version = "3.7.0" }
+
+[bundles]
+security-floors = [
+    "floor-bcprov", "floor-bcutil", "floor-bcpkix", "floor-jackson-core", "floor-jackson-databind", "floor-jsoup",
+    "floor-commons-lang3", "floor-httpclient", "floor-jdom2", "floor-jose4j", "floor-plexus-utils",
+]
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -297,6 +297,69 @@ class SurveyEngineTest {
     }
 
     @Test
+    fun connectionAlertsOffOnPhoneAndWatchKeepsTheLinkVisibleButSilent() = runTest {
+        val alarm = AppSettings().alarm.copy(connectionAlertsEnabled = false, connectionAlertsOnWatch = false)
+        val h = Harness(this, settings = AppSettings(alarm = alarm))
+        h.start()
+        h.advance(5_000)
+        h.audio.alerts.clear()
+        h.transport.unplugged = true
+        h.advance(30_000)
+        // The real state is lost: Live and the survey notification show it ...
+        assertThat(h.state.alarms.level).isEqualTo(AlarmLevel.CONNECTION_LOST)
+        assertThat(h.state.link.readingStale || h.state.link.state != LinkState.CONNECTED).isTrue()
+        // ... but nothing sounds, buzzes, speaks, posts a heads-up or reaches the watch.
+        assertThat(h.audio.alerts.map { it.kind }).containsNoneOf(AlertKind.NO_DATA, AlertKind.CONNECTION_LOST)
+        assertThat(h.notifier.shown.filter { it.level != AlarmLevel.NONE }).isEmpty()
+        assertThat(h.watch.alarms.map { it.level }).doesNotContain(AlarmLevel.CONNECTION_LOST)
+        assertThat(h.watch.frames.last().alarm).isNotEqualTo(AlarmLevel.CONNECTION_LOST)
+    }
+
+    @Test
+    fun connectionAlertsCanBeKeptOnThePhoneAndOffOnTheWatch() = runTest {
+        val alarm = AppSettings().alarm.copy(connectionAlertsOnWatch = false)
+        val h = Harness(this, settings = AppSettings(alarm = alarm))
+        h.start()
+        h.advance(5_000)
+        h.transport.unplugged = true
+        h.advance(30_000)
+        assertThat(h.audio.alerts.map { it.kind }).contains(AlertKind.CONNECTION_LOST)
+        assertThat(h.notifier.current?.level).isEqualTo(AlarmLevel.CONNECTION_LOST)
+        assertThat(h.notifier.current?.localOnly).isTrue() // never bridged to the watch
+        assertThat(h.watch.alarms.map { it.level }).doesNotContain(AlarmLevel.CONNECTION_LOST)
+        assertThat(h.watch.frames.last().alarm).isNotEqualTo(AlarmLevel.CONNECTION_LOST)
+    }
+
+    @Test
+    fun connectionAlertsCanBeKeptOnTheWatchAndOffOnThePhone() = runTest {
+        val alarm = AppSettings().alarm.copy(connectionAlertsEnabled = false)
+        val h = Harness(this, settings = AppSettings(alarm = alarm))
+        h.start()
+        h.advance(5_000)
+        h.audio.alerts.clear()
+        h.transport.unplugged = true
+        h.advance(30_000)
+        assertThat(h.audio.alerts.map { it.kind }).containsNoneOf(AlertKind.NO_DATA, AlertKind.CONNECTION_LOST)
+        assertThat(h.notifier.shown.filter { it.level != AlarmLevel.NONE }).isEmpty()
+        assertThat(h.watch.alarms.last().level).isEqualTo(AlarmLevel.CONNECTION_LOST)
+    }
+
+    @Test
+    fun reconnectAnnouncementCanBeSwitchedOff() = runTest {
+        val alarm = AppSettings().alarm.copy(announceReconnect = false)
+        val h = Harness(this, settings = AppSettings(alarm = alarm))
+        h.start()
+        h.advance(5_000)
+        h.transport.unplugged = true
+        h.advance(30_000)
+        h.transport.unplugged = false
+        h.advance(60_000)
+        assertThat(h.state.alarms.level).isEqualTo(AlarmLevel.NONE)
+        assertThat(h.audio.alerts.map { it.kind }).doesNotContain(AlertKind.CONNECTION_RESTORED)
+        assertThat(h.audio.alerts.map { it.kind }).contains(AlertKind.CONNECTION_LOST)
+    }
+
+    @Test
     fun connectionLossRaisesThenClearsOnReconnect() = runTest {
         val h = Harness(this)
         h.start()
@@ -1313,6 +1376,118 @@ class SurveyEngineTest {
         h.audio.status.value = h.audio.status.value.copy(outputRoute = "SPEAKER")
         h.advance(2_000)
         assertThat(h.watch.frames.last().phoneAudioOnHeadset).isFalse()
+        h.engine.stopSurvey()
+        h.advance(1_000)
+    }
+
+    /** Walks east at 1 m/s past a source 2 m to the side at x = 40 m, then stands still until the hotspot has ended. */
+    private suspend fun Harness.walkPastSource(finish: Boolean = true) {
+        val lat0 = 50.0
+        val lon0 = 14.0
+        val mPerLon = 111_195.0 * Math.cos(Math.toRadians(lat0))
+        for (t in 0..80) {
+            val x = t.toDouble()
+            val r2 = (x - 40.0) * (x - 40.0) + 4.0
+            field.cps = 20.0 + 200.0 / (0.5 + r2)
+            location.lastFix.value = GeoFix(clock.wallMs(), clock.elapsedMs(), lat0, lon0 + x / mPerLon, 4f, speedMps = 1f, bearingDeg = 90f)
+            advance(1_000)
+        }
+        if (finish) {
+            field.cps = 20.0
+            repeat(40) {
+                location.lastFix.value = GeoFix(clock.wallMs(), clock.elapsedMs(), lat0, lon0 + 80.0 / mPerLon, 4f)
+                advance(1_000)
+            }
+        }
+    }
+
+    @Test
+    fun peakLocatorEstimatesWhereTheHotspotWasAndSpeaksItOnce() = runTest {
+        val h = Harness(this)
+        h.startWithBackground()
+        h.engine.enableAudio()
+        h.advance(1_000)
+        h.walkPastSource()
+        val e = h.state.peak.estimate
+        assertThat(e).isNotNull()
+        // The source is at x = 40 m, 2 m beside the path: the pin is within its own radius of it.
+        val mPerLon = 111_195.0 * Math.cos(Math.toRadians(50.0))
+        val x = (e!!.lon - 14.0) * mPerLon
+        assertThat(x).isWithin(12.0).of(40.0)
+        assertThat(e.radiusM).isAtMost(12.0)
+        // Said once per estimate, and it says the peak is behind the walker (who stopped past it).
+        val spoken = h.audio.guidance.filterIsInstance<app.fieldtick.audio.speech.GuidanceSpeech.PeakLocated>()
+        val estimates = h.state.log.count { it.contains("peak estimated") }
+        assertThat(estimates).isAtLeast(1)
+        assertThat(spoken).hasSize(estimates)
+        assertThat(spoken.all { it.turn == app.fieldtick.audio.speech.GuideTurn.BEHIND }).isTrue()
+        // The estimate is kept with the session (an event, no schema change) for playback.
+        assertThat(h.store.recorders.flatMap { r -> r.events }.map { it.first }).contains("peak_estimate")
+        h.engine.stopSurvey()
+        h.advance(1_000)
+    }
+
+    @Test
+    fun peakLocatorStaysSilentWhenMutedAndMarksTheFindAtTheEstimate() = runTest {
+        val h = Harness(this)
+        h.startWithBackground()
+        h.engine.enableAudio()
+        h.engine.setMuted(true)
+        h.advance(1_000)
+        h.walkPastSource()
+        val e = h.state.peak.estimate
+        assertThat(e).isNotNull()
+        assertThat(h.audio.guidance).isEmpty()
+        val id = h.engine.markPeakFind()
+        assertThat(id).isNotNull()
+        val find = h.store.finds.first { it.id == id }
+        assertThat(find.lat).isWithin(1e-9).of(e!!.lat)
+        assertThat(find.lon).isWithin(1e-9).of(e.lon)
+        assertThat(find.accuracyM).isWithin(1e-3f).of(e.radiusM.toFloat())
+        // The estimate is spent once it became a find.
+        assertThat(h.state.peak.estimate).isNull()
+        assertThat(h.state.peak.markedFindId).isEqualTo(id)
+        h.engine.stopSurvey()
+        h.advance(1_000)
+    }
+
+    @Test
+    fun peakLocatorOffEstimatesNothing_andPinpointRunsAgainstTheEpisodePeak() = runTest {
+        val off = Harness(this, settings = AppSettings(alarm = AppSettings().alarm.copy(peakLocatorEnabled = false)))
+        off.startWithBackground()
+        off.walkPastSource()
+        assertThat(off.state.peak.enabled).isFalse()
+        assertThat(off.state.peak.estimate).isNull()
+        off.engine.stopSurvey()
+        off.advance(1_000)
+
+        val h = Harness(this)
+        h.startWithBackground()
+        h.walkPastSource()
+        assertThat(h.state.peak.estimate).isNotNull()
+        h.engine.startPinpoint()
+        h.advance(500)
+        h.field.cps = 20.0 + 100.0
+        h.advance(5_000)
+        val st = h.state.peak
+        assertThat(st.pinpointActive).isTrue()
+        assertThat(st.pinpoint).isNotNull()
+        assertThat(st.pinpoint!!.percent).isGreaterThan(0)
+        // While pinpointing, the audio pitch follows the share of the peak instead of the anomaly intensity.
+        assertThat(h.audio.readings.last().intensity).isAtLeast(0.0)
+        // The watch gets the pinpoint state about once a second while it runs, and a final inactive message.
+        assertThat(h.watch.pinpoints.any { it.active && !it.waiting }).isTrue()
+        h.engine.stopPinpoint()
+        h.advance(2_500)
+        assertThat(h.state.peak.pinpointActive).isFalse()
+        assertThat(h.watch.pinpoints.last().active).isFalse()
+        // The watch can leave the mode as well.
+        h.engine.startPinpoint()
+        h.advance(1_000)
+        assertThat(h.state.peak.pinpointActive).isTrue()
+        h.watch.onAction!!.invoke(WatchAction.EXIT_PINPOINT)
+        h.advance(500)
+        assertThat(h.state.peak.pinpointActive).isFalse()
         h.engine.stopSurvey()
         h.advance(1_000)
     }

@@ -265,7 +265,7 @@ class InteractionTest {
 
     @Test fun exportSheetSharesChosenFormat() {
         val got = mutableListOf<Pair<SessionExportFormat, ExportTarget>>()
-        rule.setContent { ShotFrame { ExportSheetContent(hasTrack = false, exporting = null, onExport = { f, t -> got += f to t }) } }
+        rule.setContent { ShotFrame { ExportSheetContent(hasTrack = false, exporting = null, onExport = { f, t, _ -> got += f to t }) } }
         rule.onNodeWithContentDescription("Share CSV spreadsheet").performClick()
         rule.onNodeWithContentDescription("Share GPX").assertIsNotEnabled()
         assertThat(got).containsExactly(SessionExportFormat.CSV to ExportTarget.SHARE)
@@ -339,13 +339,13 @@ class InteractionTest {
 
     @Test fun exportSheetOffersTheTripRowOnlyWhenWired() {
         var opened = 0
-        rule.setContent { ShotFrame { ExportSheetContent(hasTrack = true, exporting = null, onExport = { _, _ -> }, onShareTrip = { opened++ }) } }
+        rule.setContent { ShotFrame { ExportSheetContent(hasTrack = true, exporting = null, onExport = { _, _, _ -> }, onShareTrip = { opened++ }) } }
         rule.onNodeWithText("Share trip…").performClick()
         assertThat(opened).isEqualTo(1)
     }
 
     @Test fun exportSheetHasNoTripRowByDefault() {
-        rule.setContent { ShotFrame { ExportSheetContent(hasTrack = true, exporting = null, onExport = { _, _ -> }) } }
+        rule.setContent { ShotFrame { ExportSheetContent(hasTrack = true, exporting = null, onExport = { _, _, _ -> }) } }
         rule.onNodeWithText("Share trip…").assertDoesNotExist()
     }
 
@@ -380,12 +380,12 @@ class InteractionTest {
         val exact = mutableListOf<SessionExportFormat>()
         val privacy = mutableListOf<Boolean>()
         val actions = object : SessionDetailActions {
-            override fun onExportForSharing(format: SessionExportFormat, blurMeters: Int, exactConfirmed: Boolean) {
+            override fun onExportForSharing(format: SessionExportFormat, blurMeters: Int, exactConfirmed: Boolean, trim: app.fieldtick.export.ShareTrim) {
                 assertThat(exactConfirmed).isFalse()
                 blurred += format to blurMeters
             }
             override fun onSetPrivate(isPrivate: Boolean) { privacy += isPrivate }
-            override fun onExport(format: SessionExportFormat, target: ExportTarget) { exact += format }
+            override fun onExport(format: SessionExportFormat, target: ExportTarget, trim: app.fieldtick.export.ShareTrim) { exact += format }
         }
         rule.setContent {
             ShotFrame {
@@ -400,8 +400,8 @@ class InteractionTest {
         }
         rule.onNodeWithText("Share to Žhavá místa").performScrollTo().performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("I have checked that this place may be published").performClick()
-        rule.onNodeWithText("1. Export the track (.rctrk)").performClick()
+        rule.onNodeWithText("I have checked that this place may be published").performScrollTo().performClick()
+        rule.onNodeWithText("1. Export the track (.rctrk)").performScrollTo().performClick()
         assertThat(blurred).containsExactly(SessionExportFormat.RCTRK to 500)
         assertThat(exact).isEmpty()
         rule.onNodeWithText("3. Open the map and add the place").performClick()

@@ -19,6 +19,9 @@ import app.fieldtick.export.KmlWriter
 import app.fieldtick.export.N42Writer
 import app.fieldtick.export.RcTrackWriter
 import app.fieldtick.export.SpectrumXmlWriter
+import app.fieldtick.export.KeptRange
+import app.fieldtick.export.ShareTrim
+import app.fieldtick.importer.trip.TripTrim
 import app.fieldtick.model.SharingConfig
 import app.fieldtick.sessions.format.SharePrivacy
 import app.fieldtick.sessions.model.FindExportFormat
@@ -114,9 +117,19 @@ object RecordsExports {
         exactConfirmed: Boolean = false,
         /** The other members of the session's group outing; their tracks and finds go into GPX/KML/GeoJSON (consent applied here). */
         group: GroupShareSnapshot? = null,
+        /**
+         * "Trim start and end": samples (with or without a position) and finds outside the kept window stay out of the file, the
+         * other members' tracks are trimmed at their own ends. The caller refuses a share that would be trimmed away entirely.
+         */
+        trim: ShareTrim = ShareTrim.OFF,
     ): File {
+        val window = TripTrim.window(samples, trim, session.id)
+        require(!window.blocked) { "Trimming would leave nothing" }
+        @Suppress("NAME_SHADOWING") val samples = TripTrim.keep(samples, window)
+        @Suppress("NAME_SHADOWING") val finds = finds.filter { window.keeps(it.wallMs) }
         val blur = if (publish) SharingConfig.publishBlur(blurMeters, exactConfirmed) else blurMeters.coerceAtLeast(0)
-        val others = GroupShare.export(group, publish, blur)
+        // Friends' tracks: their own ends by the Settings rule, and only the time the user kept of their walk.
+        val others = GroupShare.export(group, publish, blur, trim.spec, clip = if (window.trimmed) KeptRange(window.fromMs, window.toMs) else null)
         val file = files.newExportFile(fileName(title, session.startWallMs, format.extension, if (publish) max(blur, 1) else 0, zone))
         // Published (blurred) files carry only the user's public finds, without private details.
         val exportFinds = finds.filter { !publish || !it.isPrivate }

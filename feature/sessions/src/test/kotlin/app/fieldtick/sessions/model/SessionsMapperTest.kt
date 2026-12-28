@@ -109,6 +109,16 @@ class SessionsMapperTest {
         assertThat(ShareText.findSummary(bad, 500, FakeData.zone)).doesNotContain("123")
     }
 
+    @Test fun peakEstimateEventsCarryThePosition() {
+        fun ev(payload: String) = SessionsMapper.event(SessionEvent(id = 1, sessionId = 1, wallMs = 5, kind = EventKinds.PEAK_ESTIMATE, payload = payload))
+        val e = ev("""{"lat":50.1,"lon":14.2,"radiusM":4.5,"peakCps":60.0,"backgroundCps":20.0,"peakWallMs":3}""")
+        assertThat(e.kind).isEqualTo(TimelineKind.PEAK)
+        assertThat(e.peak).isEqualTo(PeakPoint(50.1, 14.2, 4.5))
+        // A damaged payload stays on the timeline but draws no pin.
+        assertThat(ev("{broken").peak).isNull()
+        assertThat(ev("""{"lat":50.1}""").peak).isNull()
+    }
+
     @Test fun eventsParseTolerantly() {
         fun ev(kind: String, payload: String = "", level: AlarmLevel = AlarmLevel.NONE) =
             SessionsMapper.event(SessionEvent(id = 1, sessionId = 1, wallMs = 0, kind = kind, level = level, payload = payload))

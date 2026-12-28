@@ -263,4 +263,10 @@
     <string name="imp_gpx_areas_found">Closed outlines detected as areas: %1$d; other lines: %2$d. Turn this off to skip the areas (smaller, faster layer).</string>
     <string name="imp_gpx_only_areas">This file only contains areas. Turn on “Import areas (polygons)” to import it.</string>
     <string name="imp_action_report_file">Report this file problem on GitHub</string>
+    <string name="imp_msg_rcspg_format">RadiaCode spectrogram</string>
+    <string name="imp_msg_rcspg_empty">The spectrogram has no rows.</string>
+    <string name="imp_msg_rcspg_no_session">No recorded walk overlaps this spectrogram in time. Import the track (.rctrk) first, then the spectrogram.</string>
+    <string name="imp_msg_rcspg_exists">This walk already has spectra for that time.</string>
+    <string name="imp_msg_rcspg_title">Spectrogram imported</string>
+    <string name="imp_msg_rcspg_saved">Added %1$d spectrogram rows to the walk.</string>
 </resources>

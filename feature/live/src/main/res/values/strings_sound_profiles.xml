@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_sound_chip">Sound profile: %1$s. %2$s</string>
+    <string name="live_sound_chip_muted">Sound profile: %1$s, muted. %2$s</string>
+    <string name="live_sound_choose">Choose sound profile</string>
+    <string name="live_sound_mute">Mute everything</string>
+    <string name="live_sound_unmute">Unmute</string>
+    <string name="live_sound_settings">Sound settings</string>
+    <string name="live_sound_alarms_off">Alarm sounds are off in “%1$s”. Banners and notifications still alert.</string>
+    <string name="live_sound_alarms_off_fix">Change</string>
+    <string name="live_sound_muted_warning">Muted: alarms are silent too. Banners and notifications still show.</string>
+</resources>

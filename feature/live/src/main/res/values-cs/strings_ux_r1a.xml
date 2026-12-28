@@ -2,7 +2,6 @@
 <resources>
     <string name="live_status_open_gps">Otevřít nastavení polohy</string>
     <string name="live_status_open_watch">Otevřít nastavení hodinek</string>
-    <string name="live_status_open_sound">Otevřít nastavení zvuku</string>
     <string name="live_notices_show">Zobrazit</string>
     <string name="live_notices_hide">Skrýt</string>
     <string name="live_tile_explain">Vysvětlit tuto hodnotu</string>

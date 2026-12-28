@@ -3,6 +3,9 @@ package app.fieldtick.fuzz
 import app.fieldtick.export.ExportSpectrum
 import app.fieldtick.export.GpxWriter
 import app.fieldtick.export.N42Writer
+import app.fieldtick.export.RcspgFile
+import app.fieldtick.export.RcspgFormat
+import app.fieldtick.export.RcspgSample
 import app.fieldtick.export.SpectrumXmlWriter
 import app.fieldtick.export.TripContent
 import app.fieldtick.export.TripFind
@@ -66,6 +69,14 @@ class SeedGen {
         seed(c, "gpxScanAndMap", "wpt-rte-trk.gpx", GPX_SAMPLE.toByteArray())
         for (f in listOf("synthetic_android.rctrk", "synthetic_ios_no_sv.rctrk")) fixture(f)?.let { seed(c, "rcTrack", f, it) }
         fixture("synthetic_bgeigie_nano.LOG")?.let { seed(c, "bgeigie", "nano.log", it) }
+        val spg = RcspgFile(
+            "synthetic", "made up", "RC-110-000001", 1_700_000_000_000L, 40, 16, RcspgFile.FLAG_CONTINUOUS, 0, 0.0, 3.0, 0.0, LongArray(16),
+            listOf(
+                RcspgSample(1_700_000_020_000L, 20, LongArray(16) { (it % 4).toLong() }),
+                RcspgSample(1_700_000_040_000L, 20, LongArray(16).also { it[2] = 5 }),
+            ),
+        )
+        seed(c, "rcspg", "synthetic.rcspg", RcspgFormat.toString(spg).toByteArray())
 
         val trip = TripContent(
             tripUuid = "dddddddd-dddd-4ddd-8ddd-dddddddddddd", title = "t", author = "a", appVersion = "1", createdAtMs = 1_700_000_000_000L, roundedToM = 0,

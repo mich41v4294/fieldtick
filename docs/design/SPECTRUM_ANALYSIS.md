@@ -299,3 +299,40 @@ K-40, Ac-228, Pb-212, Ra-224, Tl-208, Ra-226, Pb-214, Bi-214, U-235, Pa-234m, Cs
 `calibration/ChainCalibrationTest` (reference energies, predicted crowding, biases on realistic chains, resolution
 3/6/12 %, centroid pulls, 40-seed end-to-end coverage of the propagated uncertainty, wrong-line detection,
 non-proportional scintillator, extrapolation, NaN/empty input), `CalibrationFitTest`, `CalibrationSessionTest`.
+
+## Spectrum along the walk
+
+While a session records and the detector reads spectra (`Capability.SPECTRUM`), the engine stores the spectrum along the walk
+(Settings > Map: "Spectrum along the walk", on by default, interval 10 to 60 s in steps of 5, default 20 s). Nothing leaves the phone; a spectrum
+carries no location, so the slices are tied to the session by their times only. See `SpectralTrackRecorder` (`app/engine`), `SessionSpectrumRow`
+(`session_spectra`, schema v21, docs/DATABASE.md) and `SpectralTrack` / `Spectrogram` (`core/signal`).
+
+**What is stored.** One row per slice: the counts the detector gathered between two reads (the difference of its spectrum, so the rows of a walk add up to the spectrum
+gathered during it), start and end time, the detector's live time of the slice, the calibration in effect (`a0..a3`, stored convention) and a flag for "the detector's
+spectrum was reset before this slice" (the counts since the reset are kept, the same rule as the calibration wizard). The first read of a recording only sets the baseline,
+because the detector's spectrum holds everything since its last reset, not this walk, so the first slice comes after two reads. The BLOB is `SpectrumCodec` (zig-zag varint
+of neighbour deltas, raw deflate when smaller), a 1024-channel slice of a quiet walk is a few hundred bytes. A calibration change inside one slice is not tracked (the row
+carries the calibration of its last read). A session keeps at most 6 000 slices (about 33 h at 20 s); later slices are dropped, never old ones.
+
+**Size** (`SessionSpectrumSizeTest`, synthetic ground spectra, 1024 channels, row overhead about 90 bytes): see the measured table in docs/DATABASE.md. A 4 h walk at the default
+interval is well under a megabyte. Slices go into the database file, so backups carry them; they are not part of trip files (the trip format has no field for them yet).
+
+**Live data first.** The RadiaCode client serialises commands, so a spectrum read holds the link and the DATA_BUF poll waits behind it (the detector keeps buffering its
+records: readings are delayed, never lost, `SpectrumReadCostTest`). On the byte-level simulator the format-1 reply for a walk spectrum is about 0.5 to 1.2 KiB: 26 to 62 notifications
+at the default 20-byte payload, 3 to 6 at 244 bytes. The simulator has no BLE timing model, so the duration is an estimate (bytes over the throughput of the connection) that has to be
+confirmed on an RC-110; the recorder therefore measures every read. Rules (`SpectralTrackRecorder`, `SurveyEngine.spectralBlocked`): no read during an alarm of any level, a hotspot,
+a rock measurement, another bulk transfer or a manual spectrum read, while the link is not connected, or while the newest reading is older than 2.5 s (twice the detector's own
+interval when longer); a read that has to wait is retried every second, never dropped, and its slice simply covers the wait. A read slower than 2.5 s doubles the interval (up to 4x)
+and three fast reads halve it again; a failed read backs off exponentially up to 5 min. The no-data watchdog already ignores the time of successful bulk transfers
+(`DeviceSession.pausedMsSince`, capped at 10 s), so a read never raises "no data". The detector's accumulated spectrum (`SPECTRUM`, not `SPEC_ACCUM`) is read, so a manual reset
+in the Spectrum screen is seen as a reset.
+
+**Analysis** (`SpectralTrack`, indicative only): `sum` adds the slices whose midpoints lie in a range (other calibrations are rebinned by energy overlap); `shares` takes the gross
+K, U and Th window counts (no background, the walk's own surroundings are the background), solves them with the rough built-in sensitivities (`KuthDefaults`) and reports each source's
+own-window signal as a share, or nothing when the live time is under 40 s or the strongest signal is under 3 sigma; `along` merges neighbours until 60 s of live time so quiet
+stretches borrow strength. eU and eTh assume secular equilibrium and the ground geometry of the defaults.
+
+**Screens.** Session detail: the spectrogram under the dose chart (time on the chart's axis, energy up, log colour; tap or drag moves the playback cursor and the map marker, the
+cursor's slice is drawn below), "Pick a stretch" (drag) or Start here / End here (at the cursor, which the map moves too) for the spectrum of a stretch (summed spectrum, live time,
+counts, rate, K / U / Th shares; "Open in Spectrum" saves it as a spectrum of the walk, where the isotope hints and peaks are) and "Track colour: Dose rate | U / Th / K" for the map
+(Okabe-Ito blue K, orange U series, reddish purple Th series, grey = too few counts). `.rcspg` export is in the overflow menu, import in the Import hub (docs/IMPORT_FORMATS.md).

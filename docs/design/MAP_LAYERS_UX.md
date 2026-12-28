@@ -174,6 +174,11 @@ within the row (not always expanded).
 5. **Community** - one row per source (Žhavá místa, Safecast): switch + one-line description; when on: Legend,
    Licence, filters (as today, `CommunityLayerSection`).
 
+6. **Geology** (added after this design) - a section before Community: switch (off by default), opacity slider (0.2-1.0, default 0.6)
+   and a link to the Macrostrat map/legend. It is a ground-describing raster, but it carries a tap action (identify card in the bottom
+   stack, below finds/callouts/sheets in priority), so it lives with the prospecting layers. Its raster sits below hillshade/LiDAR.
+   Sources and terms: `docs/MAP_LAYER_SOURCES.md`.
+
 The Prospecting header has a "Pin to map" affordance (section 3.4) and a trailing `Reset` text button only when a scene
 is modified (phase 2).
 

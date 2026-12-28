@@ -24,6 +24,8 @@ data class TripShareOptions(
     val target: ExportTarget = ExportTarget.SHARE,
     /** The user typed a name of their own: the file name carries it. Otherwise the file is `FieldTick-trip-<date>-<time>`. */
     val customTitle: Boolean = false,
+    /** "Trim start and end": the part of each walk the user cut off with the slider stays out of the file (and its finds). */
+    val trim: app.fieldtick.export.ShareTrim = app.fieldtick.export.ShareTrim.OFF,
 ) {
     companion object {
         const val ROUNDED_METERS = 100
@@ -35,3 +37,4 @@ data class TripShareOptions(
         fun nearestBlur(meters: Int): Int = BLUR_CHOICES.minBy { kotlin.math.abs(it - meters.coerceAtLeast(0)) }
     }
 }
+

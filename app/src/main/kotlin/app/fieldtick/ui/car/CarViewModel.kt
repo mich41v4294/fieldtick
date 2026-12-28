@@ -1,5 +1,11 @@
 package app.fieldtick.ui.car
 
+import app.fieldtick.model.MapStyle
+import app.fieldtick.sessions.model.TrimWalk
+import app.fieldtick.ui.records.TrimWalks
+import app.fieldtick.car.TrimmedAwayException
+import app.fieldtick.export.ShareTrim
+import app.fieldtick.export.TrimSpec
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -62,6 +68,12 @@ data class CarScreenUi(
     val alarm: CarAlarmUi? = null,
     /** Pins of the finished drive ("to revisit"), for the summary. */
     val spots: List<RevisitPin> = emptyList(),
+    /** Settings › Sharing › "Hide the start and end of shared tracks": where the exports' trim slider starts. */
+    val trim: TrimSpec = TrimSpec.OFF,
+    /** The finished drive for the exports' "Trim start and end" slider and map; null until loaded. */
+    val trimWalk: TrimWalk? = null,
+    /** The map style of Settings › Map, for the trim map. */
+    val mapStyle: MapStyle = MapStyle.TOPO,
 )
 
 /** An engine alarm as the car screen shows it. */
@@ -90,14 +102,23 @@ class CarViewModel(
     )
 
     private val spots = MutableStateFlow<List<RevisitPin>>(emptyList())
+    private val trimWalk = MutableStateFlow<TrimWalk?>(null)
 
     init {
         viewModelScope.launch {
             hub.state.map { if (it.phase == CarPhase.SUMMARY) it.sessionId else null }.distinctUntilChanged().collect { id ->
                 spots.value = if (id == null) emptyList() else loadSpots(id)
+                trimWalk.value = if (id == null) null else loadTrimWalk(id)
             }
         }
     }
+
+    /** The drive for the trim slider: its samples, and the revisit pins as its "finds" (a pin in a cut part is not exported). */
+    private suspend fun loadTrimWalk(sessionId: Long): TrimWalk? = runCatching {
+        val d = app.graph.dataAsync()
+        val session = d.sessions.getSession(sessionId) ?: return@runCatching null
+        TrimWalks.of(session, "", d.sessions.samples(sessionId), loadSpots(sessionId).map { it.wallMs })
+    }.getOrNull()
 
     private suspend fun loadSpots(sessionId: Long): List<RevisitPin> = runCatching {
         app.graph.dataAsync().database.eventDao().payloadsOfKind(EventKinds.REVISIT)
@@ -114,24 +135,29 @@ class CarViewModel(
         listOf(
             hub.state,
             app.graph.settings.map { it.display },
+            app.graph.settings.map { TrimSpec.of(it.sharing.trimStartEndMeters, it.sharing.trimStartEndMinutes) to it.map.style }.distinctUntilChanged(),
             app.graph.uiPrefs.prefs,
             busy,
             confirm,
             alarm,
             spots,
+            trimWalk,
         ),
     ) { v ->
-        val prefs = v[2] as UiPrefs
+        val prefs = v[3] as UiPrefs
         CarScreenUi(
             state = v[0] as CarSurveyState,
             unit = (v[1] as DisplayConfig).doseRateUnit,
             options = prefs.toCarSettings(),
             display = v[1] as DisplayConfig,
-            busy = v[3] as Boolean,
-            confirmReplace = v[4] as Boolean,
+            busy = v[4] as Boolean,
+            confirmReplace = v[5] as Boolean,
             alwaysDark = prefs.carAlwaysDark,
-            alarm = v[5] as CarAlarmUi?,
-            spots = @Suppress("UNCHECKED_CAST") (v[6] as List<RevisitPin>),
+            alarm = v[6] as CarAlarmUi?,
+            spots = @Suppress("UNCHECKED_CAST") (v[7] as List<RevisitPin>),
+            trim = (v[2] as Pair<*, *>).first as TrimSpec,
+            mapStyle = (v[2] as Pair<*, *>).second as MapStyle,
+            trimWalk = v[8] as TrimWalk?,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CarScreenUi(hub.state.value))
 
@@ -176,14 +202,16 @@ class CarViewModel(
         viewModelScope.launch { runCatching { app.graph.uiPrefs.update { it.copy(carAlwaysDark = on) } } }
     }
 
-    fun export(format: CarExportFormat) {
+    fun export(format: CarExportFormat, trim: ShareTrim = ShareTrim.OFF) {
         val id = hub.state.value.sessionId ?: return
         if (busy.value) return
         busy.value = true
         viewModelScope.launch {
             try {
-                val file = runCatching { exporter.export(id, format) }.getOrNull()
+                val result = runCatching { exporter.export(id, format, trim) }
+                val file = result.getOrNull()
                 if (file != null) _effects.send(CarEffect.Share(file, format.mime))
+                else if (result.exceptionOrNull() is TrimmedAwayException) _effects.send(CarEffect.Message(resources.getString(R.string.car_export_trim_all)))
                 else _effects.send(CarEffect.Message(resources.getString(R.string.car_export_failed)))
             } finally {
                 busy.value = false

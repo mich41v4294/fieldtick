@@ -63,6 +63,8 @@ class FakeAudio : AudioPort {
     override fun setWatchCoverage(coverage: app.fieldtick.audio.WatchCoverage) { this.coverage = coverage }
     val rockPrompts = mutableListOf<app.fieldtick.audio.speech.RockPrompt>()
     override fun onRockPrompt(prompt: app.fieldtick.audio.speech.RockPrompt) { rockPrompts += prompt }
+    val guidance = mutableListOf<app.fieldtick.audio.speech.GuidanceSpeech>()
+    override fun speakGuidance(speech: app.fieldtick.audio.speech.GuidanceSpeech) { guidance += speech }
 }
 
 /** [clock]: when given, [deliveredRecently] honours its window (elapsed time of the last successful send). */
@@ -110,6 +112,8 @@ class FakeWatch(private val clock: (() -> Long)? = null) : WatchPort {
     override suspend fun sendTestAlarm(alarm: AlarmMessage): Boolean { tests += alarm; return reachable }
     val settings = mutableListOf<app.fieldtick.wearbridge.WatchSettingsMessage>()
     override suspend fun sendWatchSettings(settings: app.fieldtick.wearbridge.WatchSettingsMessage): Boolean { this.settings += settings; return reachable }
+    val pinpoints = mutableListOf<app.fieldtick.wearbridge.PinpointMessage>()
+    override suspend fun sendPinpoint(message: app.fieldtick.wearbridge.PinpointMessage): Boolean { pinpoints += message; return reachable }
     val audioReport = MutableStateFlow<app.fieldtick.wearbridge.WatchAudioStatus?>(null)
     override val watchAudio: StateFlow<app.fieldtick.wearbridge.WatchAudioStatus?> get() = audioReport
 }

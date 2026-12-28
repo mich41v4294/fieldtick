@@ -18,6 +18,8 @@ import app.fieldtick.model.DisplayConfig
 import app.fieldtick.model.DoseLogConfig
 import app.fieldtick.model.MapConfig
 import app.fieldtick.model.SharingConfig
+import app.fieldtick.model.SoundProfileIds
+import app.fieldtick.model.SoundProfiles
 import app.fieldtick.model.WatchConfig
 
 /**
@@ -80,11 +82,17 @@ object SettingsCodec {
     private val aDose = doublePreferencesKey("alarm.sessionDoseMicroSv")
     private val aNoDataWarn = longPreferencesKey("alarm.noDataWarnMs")
     private val aNoDataAlarm = longPreferencesKey("alarm.noDataAlarmMs")
+    private val aConnAlerts = booleanPreferencesKey("alarm.connectionAlertsEnabled")
+    private val aConnWatch = booleanPreferencesKey("alarm.connectionAlertsOnWatch")
+    private val aConnReAlert = longPreferencesKey("alarm.connectionReAlertMs")
+    private val aAnnounceReconnect = booleanPreferencesKey("alarm.announceReconnect")
     private val aDetBattWarn = intPreferencesKey("alarm.detectorBatteryWarnPct")
     private val aDetBattCrit = intPreferencesKey("alarm.detectorBatteryCriticalPct")
     private val aPhoneBattWarn = intPreferencesKey("alarm.phoneBatteryWarnPct")
     private val aPhoneBattCrit = intPreferencesKey("alarm.phoneBatteryCriticalPct")
     private val aWriteDevice = booleanPreferencesKey("alarm.writeDeviceAlarms")
+    private val aPeakLocator = booleanPreferencesKey("alarm.peakLocatorEnabled")
+    private val aPeakSpeak = booleanPreferencesKey("alarm.peakLocatorSpeak")
 
     // ---- Audio
     private val uSoundMode = stringPreferencesKey("audio.soundMode")
@@ -97,6 +105,8 @@ object SettingsCodec {
     private val uSpeaker = booleanPreferencesKey("audio.alarmsOnPhoneSpeaker")
     private val uTtsLang = stringPreferencesKey("audio.ttsLanguageTag")
     private val uSpeechRate = floatPreferencesKey("audio.speechRate")
+    private val uSoundProfile = stringPreferencesKey("audio.soundProfile")
+    private val uSoundProfiles = stringPreferencesKey("audio.soundProfiles")
 
     // ---- Display
     private val dHero = stringPreferencesKey("display.hero")
@@ -115,10 +125,14 @@ object SettingsCodec {
     private val mStyle = stringPreferencesKey("map.style")
     private val mCell = intPreferencesKey("map.heatCellMeters")
     private val mTrack = booleanPreferencesKey("map.recordTrack")
+    private val mSpectra = booleanPreferencesKey("map.spectraAlongWalk")
+    private val mSpectraS = intPreferencesKey("map.spectraIntervalS")
     private val sPrivate = booleanPreferencesKey("sharing.privateByDefault")
     private val sSharePrivateFindsMqtt = booleanPreferencesKey("sharing.sharePrivateFindsViaMqtt")
     private val sBlur = intPreferencesKey("sharing.blurMeters")
     private val sObserver = stringPreferencesKey("sharing.observerName")
+    private val sTrimM = intPreferencesKey("sharing.trimStartEndMeters")
+    private val sTrimMin = intPreferencesKey("sharing.trimStartEndMinutes")
     private val dlStart = stringPreferencesKey("doseLog.startDate")
     private val dlImported = booleanPreferencesKey("doseLog.includeImported")
     private val dlBackground = doublePreferencesKey("doseLog.backgroundMicroSvH")
@@ -155,11 +169,17 @@ object SettingsCodec {
                 sessionDoseMicroSv = p.pos(aDose, dA.sessionDoseMicroSv),
                 noDataWarnMs = p.get(aNoDataWarn, dA.noDataWarnMs).takeIf { it > 0 } ?: dA.noDataWarnMs,
                 noDataAlarmMs = p.get(aNoDataAlarm, dA.noDataAlarmMs).takeIf { it > 0 } ?: dA.noDataAlarmMs,
+                connectionAlertsEnabled = p.get(aConnAlerts, dA.connectionAlertsEnabled),
+                connectionAlertsOnWatch = p.get(aConnWatch, dA.connectionAlertsOnWatch),
+                connectionReAlertMs = p.get(aConnReAlert, dA.connectionReAlertMs).takeIf { it >= 0 } ?: dA.connectionReAlertMs,
+                announceReconnect = p.get(aAnnounceReconnect, dA.announceReconnect),
                 detectorBatteryWarnPct = p.get(aDetBattWarn, dA.detectorBatteryWarnPct).coerceIn(0, 100),
                 detectorBatteryCriticalPct = p.get(aDetBattCrit, dA.detectorBatteryCriticalPct).coerceIn(0, 100),
                 phoneBatteryWarnPct = p.get(aPhoneBattWarn, dA.phoneBatteryWarnPct).coerceIn(0, 100),
                 phoneBatteryCriticalPct = p.get(aPhoneBattCrit, dA.phoneBatteryCriticalPct).coerceIn(0, 100),
                 writeDeviceAlarms = p.get(aWriteDevice, dA.writeDeviceAlarms),
+                peakLocatorEnabled = p.get(aPeakLocator, dA.peakLocatorEnabled),
+                peakLocatorSpeak = p.get(aPeakSpeak, dA.peakLocatorSpeak),
             ),
             audio = AudioConfig(
                 soundMode = p.enum(uSoundMode, dU.soundMode),
@@ -174,6 +194,9 @@ object SettingsCodec {
                 alarmsOnPhoneSpeaker = p.get(uSpeaker, dU.alarmsOnPhoneSpeaker),
                 ttsLanguageTag = p.safe(uTtsLang)?.takeIf { it.isNotBlank() },
                 speechRate = p.get(uSpeechRate, dU.speechRate).let { if (it.isFinite() && it > 0f) it.coerceIn(0.25f, 4f) else dU.speechRate },
+                soundProfile = p.safe(uSoundProfile)?.takeIf { it in SoundProfileIds.builtIn } ?: dU.soundProfile,
+                // Normalised on read, so a hand-edited or older value can never leave the picker without a profile.
+                soundProfiles = SoundProfiles.encode(SoundProfiles.decode(p.safe(uSoundProfiles).orEmpty())),
             ),
             display = DisplayConfig(
                 hero = p.enum(dHero, dD.hero),
@@ -194,12 +217,16 @@ object SettingsCodec {
                 style = p.enum(mStyle, dM.style),
                 heatCellMeters = p.get(mCell, dM.heatCellMeters).coerceIn(1, 1_000),
                 recordTrack = p.get(mTrack, dM.recordTrack),
+                spectraAlongWalk = p.get(mSpectra, dM.spectraAlongWalk),
+                spectraIntervalS = p.get(mSpectraS, dM.spectraIntervalS).coerceIn(MapConfig.MIN_SPECTRA_INTERVAL_S, MapConfig.MAX_SPECTRA_INTERVAL_S),
             ),
             sharing = SharingConfig(
                 privateByDefault = p.get(sPrivate, dS.privateByDefault),
                 sharePrivateFindsViaMqtt = p.get(sSharePrivateFindsMqtt, dS.sharePrivateFindsViaMqtt),
                 blurMeters = p.get(sBlur, dS.blurMeters).coerceIn(0, 100_000),
                 observerName = p.get(sObserver, dS.observerName),
+                trimStartEndMeters = p.get(sTrimM, dS.trimStartEndMeters).coerceIn(0, 10_000),
+                trimStartEndMinutes = p.get(sTrimMin, dS.trimStartEndMinutes).coerceIn(0, 120),
             ),
             doseLog = DoseLogConfig(
                 startDate = p.get(dlStart, dL.startDate),
@@ -220,9 +247,12 @@ object SettingsCodec {
             p[aHotspotEnabled] = hotspotEnabled; p[aHotspotSigma] = hotspotSigma
             p[aDoseEnabled] = sessionDoseEnabled; p[aDose] = sessionDoseMicroSv
             p[aNoDataWarn] = noDataWarnMs; p[aNoDataAlarm] = noDataAlarmMs
+            p[aConnAlerts] = connectionAlertsEnabled; p[aConnWatch] = connectionAlertsOnWatch; p[aConnReAlert] = connectionReAlertMs; p[aAnnounceReconnect] = announceReconnect
             p[aDetBattWarn] = detectorBatteryWarnPct; p[aDetBattCrit] = detectorBatteryCriticalPct
             p[aPhoneBattWarn] = phoneBatteryWarnPct; p[aPhoneBattCrit] = phoneBatteryCriticalPct
             p[aWriteDevice] = writeDeviceAlarms
+            p[aPeakLocator] = peakLocatorEnabled
+            p[aPeakSpeak] = peakLocatorSpeak
         }
         with(s.audio) {
             p[uSoundMode] = soundMode.name; p[uVolume] = volume; p[uAnnounce] = announceEnabled
@@ -231,6 +261,7 @@ object SettingsCodec {
             p[uHeadset] = headsetButtonAnnounces; p[uSpeaker] = alarmsOnPhoneSpeaker
             if (ttsLanguageTag.isNullOrBlank()) p.remove(uTtsLang) else p[uTtsLang] = ttsLanguageTag!!
             p[uSpeechRate] = speechRate
+            p[uSoundProfile] = soundProfile; p[uSoundProfiles] = soundProfiles
         }
         with(s.display) {
             p[dHero] = hero.name; p[dUnit] = doseRateUnit.name; p[dSunlight] = sunlightMode
@@ -240,9 +271,11 @@ object SettingsCodec {
         p[wHaptic] = s.watch.hapticGeiger; p[wRelayHz] = s.watch.relayHz
         p[wSpeaker] = s.watch.speaker.name; p[wSpeakerAt] = s.watch.speakerChangedAtMs
         p[mStyle] = s.map.style.name; p[mCell] = s.map.heatCellMeters; p[mTrack] = s.map.recordTrack
+        p[mSpectra] = s.map.spectraAlongWalk; p[mSpectraS] = s.map.spectraIntervalS
         p[sPrivate] = s.sharing.privateByDefault
         p[sSharePrivateFindsMqtt] = s.sharing.sharePrivateFindsViaMqtt
         p[sBlur] = s.sharing.blurMeters; p[sObserver] = s.sharing.observerName
+        p[sTrimM] = s.sharing.trimStartEndMeters; p[sTrimMin] = s.sharing.trimStartEndMinutes
         with(s.doseLog) {
             p[dlStart] = startDate; p[dlImported] = includeImported
             p[dlBackground] = backgroundMicroSvH

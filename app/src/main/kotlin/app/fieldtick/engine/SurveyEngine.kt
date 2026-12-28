@@ -3,6 +3,7 @@ package app.fieldtick.engine
 import app.fieldtick.alarms.AlarmEngine
 import app.fieldtick.alarms.AlarmEventType
 import app.fieldtick.alarms.AlarmInputs
+import app.fieldtick.alarms.AlarmKind
 import app.fieldtick.alarms.AlarmState
 import app.fieldtick.alarms.AlarmUpdate
 import app.fieldtick.alarms.DeviceAlarmEvent
@@ -22,6 +23,7 @@ import app.fieldtick.data.db.FindVisibility
 import app.fieldtick.data.db.withVisibility
 import app.fieldtick.data.db.RockMeasurement
 import app.fieldtick.data.db.SpectrumSnapshot
+import app.fieldtick.data.db.SessionSpectrumRow
 import app.fieldtick.data.settings.DeviceBackground
 import app.fieldtick.location.Geo
 import app.fieldtick.model.AlarmConfig
@@ -95,6 +97,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** [runCatching] that lets cancellation propagate (never swallow a CancellationException). */
@@ -229,8 +232,13 @@ class SurveyEngine(
     private var wantRecording = false
     private var recordingStarting = false
     private var recorderStatsJob: Job? = null
+    /** The spectrum-along-the-walk loop of the current recording ([spectralLoop]). */
+    private var spectralJob: Job? = null
     private val surveyJobs = mutableListOf<Job>()
     private var findsCount = 0
+    private val peakSession = app.fieldtick.signal.peak.PeakSession()
+    private var lastBackgroundCps = 0.0
+    private var lastPeakFixWallMs = 0L
     private var lastFind: FindRecord? = null
     private var rockActive = false
     private var rockSaving = false
@@ -285,6 +293,7 @@ class SurveyEngine(
         ) : WatchOutput
         data class Alarm(val message: AlarmMessage) : WatchOutput
         data class Settings(val message: WatchSettingsMessage) : WatchOutput
+        data class Pinpoint(val message: app.fieldtick.wearbridge.PinpointMessage) : WatchOutput
     }
     private val watchOutput = Channel<WatchOutput>(Channel.UNLIMITED)
 
@@ -462,6 +471,9 @@ class SurveyEngine(
         pendingDeviceAlarms.clear()
         history.clear()
         recent.clear()
+        peakSession.clear()
+        lastBackgroundCps = 0.0
+        lastPeakFixWallMs = 0L
         findsCount = 0
         lastFind = null
         rockActive = false
@@ -494,6 +506,7 @@ class SurveyEngine(
                 link = LinkInfo(bluetoothOn = it.link.bluetoothOn), device = null, reading = null,
                 background = BackgroundInfo(), alarms = AlarmInfo(), sessionDoseMicroSv = 0.0,
                 recording = RecordingInfo(), rock = RockInfo(), spectrum = SpectrumInfo(), finds = FindsInfo(), history = emptyList(),
+                peak = PeakInfo(enabled = settings.alarm.peakLocatorEnabled),
                 health = HealthInfo(), detectorPoweredOff = false, gps = it.gps.copy(fromDetector = false, detectorFix = null),
             )
         }
@@ -584,6 +597,7 @@ class SurveyEngine(
         val r = recorder
         recorder = null
         recorderStatsJob?.cancel()
+        spectralJob?.cancel()
         wantRecording = false
         if (audioStarted) runCatching { audio.stop() }
         audioStarted = false
@@ -747,9 +761,12 @@ class SurveyEngine(
             history.add(snap, level)
             recent.addLast(snap)
             recorder?.append(s, fix)
+            feedPeak(snap, fix)
             snap.backgroundCaptured?.let { onBackgroundCaptured(it) }
             snap.hotspotEvent?.let { ev ->
+                if (ev.type == HotspotEventType.EXITED && settings.alarm.peakLocatorEnabled) locatePeak(s.wallMs, auto = true)
                 if (ev.type == HotspotEventType.ENTERED) {
+                    peakSession.onHotspotEntered(s.wallMs)
                     log("hotspot: ${fmt(ev.peak.sigma)} σ, ×${fmt(ev.peak.ratio)}")
                     recorder?.event("hotspot", AlarmLevel.NOTICE, "{\"sigma\":${finite(ev.peak.sigma)},\"ratio\":${finite(ev.peak.ratio)}}", s.wallMs)
                 }
@@ -778,6 +795,7 @@ class SurveyEngine(
                     progress = snap.rock?.progress ?: current.rock.progress, elapsedMs = snap.rock?.elapsedMs ?: current.rock.elapsedMs,
                     result = snap.rock?.result ?: current.rock.result,
                 ) else current.rock,
+                peak = peakAfterSample(current.peak, snap),
             )
             next.copy(link = next.link.copy(state = effectiveLink(
                 next,
@@ -790,7 +808,7 @@ class SurveyEngine(
         try {
             audio.onReading(
                 AudioReading(
-                    elapsedMs = snap.elapsedMs, cps = snap.cps, intensity = snap.intensity.toDouble(),
+                    elapsedMs = snap.elapsedMs, cps = snap.cps, intensity = pinpointIntensity() ?: snap.intensity.toDouble(),
                     doseRateMicroSvH = snap.doseRateMicroSvH.knownOrNull(), backgroundRatio = snap.smoothedRatio ?: snap.ratio,
                     trend = snap.trend, sessionDoseMicroSv = sessionDose,
                 ),
@@ -898,16 +916,27 @@ class SurveyEngine(
     private suspend fun route(upd: AlarmUpdate, prevLevel: AlarmLevel) {
         val routeEpoch = epoch
         val st = upd.state
+        val phoneConn = settings.alarm.connectionAlertsEnabled
+        val watchConn = settings.alarm.connectionAlertsOnWatch
+        // What the phone alerts (sound, voice, vibration, heads-up) and the watch react to: with connection alerts
+        // off for a device the silent link is not an alarm there. It stays in `st`, so Live, the survey
+        // notification and the watch's own link display keep showing it.
+        val ps = AlarmRouting.alertView(st, phoneConn)
+        val ws = AlarmRouting.alertView(st, watchConn)
         val snap = currentSnap
         val ctx = AlarmRouting.Context(
             overallAfter = st.level,
             doseRateMicroSvH = snap?.doseRateMicroSvH?.knownOrNull(),
             ratio = snap?.smoothedRatio ?: snap?.ratio,
             detectorBatteryPct = device.state.value.batteryPct.takeIf { it >= 0 },
+            connectionAlerts = phoneConn,
+            announceReconnect = settings.alarm.announceReconnect,
         )
-        var announced = false
+        var announcedPhone = false
+        var announcedWatch = false
         /** Announced raises/escalations/re-alerts: worth a buzz (clears and de-escalations are not). */
-        var alerting = false
+        var alertingPhone = false
+        var alertingWatch = false
         val wall = clock.wallMs()
         for (e in upd.events) {
             recorder?.event(
@@ -916,11 +945,15 @@ class SurveyEngine(
             )
             log("alarm ${e.type} ${e.kind} ${e.previousLevel}→${e.level}${if (e.announce) "" else " (quiet)"}")
             if (!e.announce) continue
-            announced = true
+            val forPhone = e.kind != AlarmKind.CONNECTION || phoneConn
+            val forWatch = e.kind != AlarmKind.CONNECTION || watchConn
+            if (forPhone) announcedPhone = true
+            if (forWatch) announcedWatch = true
             // Only news at the overall level buzzes phone and watch; a sub-level event (a hotspot NOTICE under an
             // acknowledged WARNING, a partial clear) is heard in the earbuds only and must not undo the ack.
             val raise = e.type == AlarmEventType.RAISED || e.type == AlarmEventType.ESCALATED || e.type == AlarmEventType.REALERT
-            if (raise && e.level == st.level) alerting = true
+            if (raise && forPhone && e.level == ps.level) alertingPhone = true
+            if (raise && forWatch && e.level == ws.level) alertingWatch = true
         }
         // One batch: de-duplicated clears, most severe raise first (AlarmRouting.audioAlerts).
         for (a in AlarmRouting.audioAlerts(upd.events, ctx)) {
@@ -931,23 +964,30 @@ class SurveyEngine(
             }
         }
         val changed = st.level != prevLevel
-        if (announced || changed) {
-            if (st.level == AlarmLevel.NONE) {
+        // Delivery alone is not enough: a plain Data Layer node accepts messages even when the watch
+        // app is absent. Require both the actual capability and a recent delivery to suppress the phone.
+        val needLocal = (announcedPhone || announcedWatch || changed) && (ps.level != AlarmLevel.NONE || ws.level != AlarmLevel.NONE)
+        val local = needLocal && watch.watchAppPresent() && watch.deliveredRecently(tuning.watchFreshMs)
+        if (!running || epoch != routeEpoch) return
+        if (announcedPhone || changed) {
+            if (ps.level == AlarmLevel.NONE) {
                 notifier.cancel()
+            } else {
+                // Hotspot/× background notices sound in the ears and buzz the watch; the phone only alerts for
+                // WARNING+ — or for anything when the watch can't be reached over the Data Layer (bridged backup).
+                val alert = alertingPhone && (ps.level >= AlarmLevel.WARNING || !local)
+                // A phone notification must not carry a link alert to the watch the user switched off there.
+                val keepOffWatch = !watchConn && ps.active.any { it.kind == AlarmKind.CONNECTION }
+                notifier.show(ps.level, texts.alarmTitle(ps.level), alarmText(ps), alert = alert, localOnly = local || keepOffWatch)
+            }
+        }
+        if (announcedWatch || changed) {
+            if (ws.level == AlarmLevel.NONE) {
                 if (prevLevel != AlarmLevel.NONE) {
                     sendWatchAlarm(AlarmMessage(AlarmLevel.NONE, texts.backToNormal()), routeEpoch.toLong())
                 }
-            } else {
-                val text = alarmText(st)
-                // Delivery alone is not enough: a plain Data Layer node accepts messages even when the watch
-                // app is absent. Require both the actual capability and a recent delivery to suppress the phone.
-                val local = watch.watchAppPresent() && watch.deliveredRecently(tuning.watchFreshMs)
-                if (!running || epoch != routeEpoch) return
-                // Hotspot/× background notices sound in the ears and buzz the watch; the phone only alerts for
-                // WARNING+ — or for anything when the watch can't be reached over the Data Layer (bridged backup).
-                val alert = alerting && (st.level >= AlarmLevel.WARNING || !local)
-                notifier.show(st.level, texts.alarmTitle(st.level), text, alert = alert, localOnly = local)
-                if (alerting || changed) sendWatchAlarm(AlarmMessage(st.level, text), routeEpoch.toLong())
+            } else if (alertingWatch || changed) {
+                sendWatchAlarm(AlarmMessage(ws.level, alarmText(ws)), routeEpoch.toLong())
             }
         }
         publishAlarms(st)
@@ -977,6 +1017,9 @@ class SurveyEngine(
             is WatchOutput.Alarm -> deliverWatchAlarm(output.message)
             is WatchOutput.Settings -> {
                 withTimeoutOrNull(WATCH_SEND_TIMEOUT_MS) { watch.sendWatchSettings(output.message) }
+            }
+            is WatchOutput.Pinpoint -> {
+                withTimeoutOrNull(WATCH_SEND_TIMEOUT_MS) { watch.sendPinpoint(output.message) }
             }
             is WatchOutput.Live -> {
                 var ok = false
@@ -1033,8 +1076,10 @@ class SurveyEngine(
             val chosen = chosenFix(clock.elapsedMs())
             integrations.onAlarmAcknowledged(_state.value, st.level, wall, chosen?.fix, chosen?.fromDetector == true)
             log("alarms acknowledged")
-            if (st.level != AlarmLevel.NONE) {
-                notifier.show(st.level, texts.alarmTitle(st.level), alarmText(st), alert = false, localOnly = local)
+            val ns = AlarmRouting.alertView(st, settings.alarm.connectionAlertsEnabled)
+            if (ns.level != AlarmLevel.NONE) {
+                val keepOffWatch = !settings.alarm.connectionAlertsOnWatch && ns.active.any { it.kind == AlarmKind.CONNECTION }
+                notifier.show(ns.level, texts.alarmTitle(ns.level), alarmText(ns), alert = false, localOnly = local || keepOffWatch)
             }
         }
     }
@@ -1073,6 +1118,7 @@ class SurveyEngine(
             guarded("watch relay") {
                 val frame = buildFrame(_state.value)
                 watchOutput.trySend(WatchOutput.Live(frame))
+                relayPinpoint()
                 audio.setWatchCoverage(watchCoverage())
             }
             delay(tuning.watchRelayMs)
@@ -1169,7 +1215,7 @@ class SurveyEngine(
 
     /** Pushes the watch-speaker settings (mode + what to announce) to the watch. */
     private suspend fun sendWatchSettings() {
-        watchOutput.trySend(WatchOutput.Settings(watchSettingsMessage(settings)))
+        watchOutput.trySend(WatchOutput.Settings(watchSettingsMessage(settings, lastAudioStatus.muted)))
     }
 
     /** The link state presented to both the phone notification and the watch, including pre-sample NO_DATA. */
@@ -1186,6 +1232,12 @@ class SurveyEngine(
         // A CONNECTED link with no reading yet, or with an old reading, is not live: older watch builds
         // then show "no data" too. In particular, do not show LIVE during the pre-first-sample interval.
         val link = effectiveLink(s, clock.elapsedMs(), if (running) device.state.value.link else LinkState.DISCONNECTED)
+        // The watch alerts from the level in the frame too: a silent link is left out when connection alerts are
+        // off (the frame's `link` still says NO_DATA, so the watch shows it without alarming).
+        val frameAlarms = if (settings.alarm.connectionAlertsOnWatch) s.alarms else {
+            val rest = s.alarms.active.filter { it.kind != AlarmKind.CONNECTION }
+            AlarmInfo(rest.maxOfOrNull { it.level } ?: AlarmLevel.NONE, rest)
+        }
         return LiveFrame(
             timestampMs = r?.wallMs ?: clock.wallMs(),
             doseRateMicroSvH = r?.doseRateMicroSvH?.toFloat() ?: Float.NaN,
@@ -1193,7 +1245,7 @@ class SurveyEngine(
             cpsErrPct = r?.cpsErrPct?.toFloat() ?: Float.NaN,
             backgroundRatio = (r?.smoothedRatio ?: r?.ratio)?.toFloat() ?: Float.NaN,
             link = link,
-            alarm = s.alarms.level,
+            alarm = frameAlarms.level,
             deviceBatteryPct = s.device?.batteryPct ?: -1,
             muted = s.audio.muted,
             sigma = r?.sigma?.toFloat() ?: Float.NaN,
@@ -1202,7 +1254,7 @@ class SurveyEngine(
             recording = s.recording.active,
             rockProgress = if (s.rock.running) s.rock.progress.coerceIn(0f, 1f) else -1f,
             // Every alarm at the top level acknowledged (phone UI, earbuds, notification or watch): the watch stops too.
-            alarmAcknowledged = s.alarms.active.filter { it.level == s.alarms.level }.let { top -> top.isNotEmpty() && top.all { it.acknowledged } },
+            alarmAcknowledged = frameAlarms.active.filter { it.level == frameAlarms.level }.let { top -> top.isNotEmpty() && top.all { it.acknowledged } },
             // r4: the detector's own dose counter and the session-dose threshold (watch tile / complications).
             deviceDoseMicroSv = s.device?.deviceDoseMicroSv?.toFloat() ?: Float.NaN,
             sessionDoseAlarmMicroSv = settings.alarm.takeIf { it.sessionDoseEnabled }?.sessionDoseMicroSv?.toFloat() ?: Float.NaN,
@@ -1277,7 +1329,10 @@ class SurveyEngine(
     }
 
     private fun onAudioStatus(a: AudioStatus) {
+        val muteChanged = lastAudioStatus.muted != a.muted
         lastAudioStatus = a
+        // The watch speaker, haptics and alarm buzz follow the phone's mute (and sound profile).
+        if (muteChanged && running) post { guarded("watch settings") { sendWatchSettings() } }
         if (a.ttsReady) speechFailedSinceReady = false else if (a.ttsFailed) speechFailedSinceReady = true
         publishAudio()
     }
@@ -1310,7 +1365,11 @@ class SurveyEngine(
             log("audio config failed: ${e.message}")
         }
         publishAudio()
-        if (running && watchSettingsMessage(old) != watchSettingsMessage(s)) post { guarded("watch settings") { sendWatchSettings() } }
+        if (old.alarm.peakLocatorEnabled != s.alarm.peakLocatorEnabled) {
+            if (!s.alarm.peakLocatorEnabled) peakSession.clear()
+            _state.update { it.copy(peak = PeakInfo(enabled = s.alarm.peakLocatorEnabled)) }
+        }
+        if (running && watchSettingsMessage(old, lastAudioStatus.muted) != watchSettingsMessage(s, lastAudioStatus.muted)) post { guarded("watch settings") { sendWatchSettings() } }
         val thresholdsChanged = old.alarm.doseRateNotice != s.alarm.doseRateNotice ||
             old.alarm.doseRateWarning != s.alarm.doseRateWarning ||
             (!old.alarm.writeDeviceAlarms && s.alarm.writeDeviceAlarms)
@@ -1384,6 +1443,181 @@ class SurveyEngine(
     }
 
     // =============================================================================================
+    // Peak locator
+    // =============================================================================================
+
+    private fun feedPeak(snap: SignalSnapshot, fix: GeoFix?) {
+        if (!settings.alarm.peakLocatorEnabled) return
+        if (fix != null && fix.wallMs != lastPeakFixWallMs) {
+            lastPeakFixWallMs = fix.wallMs
+            peakSession.onFix(app.fieldtick.signal.peak.PeakFix(fix.wallMs, fix.lat, fix.lon, fix.accuracyM.toDouble()))
+        }
+        val r = app.fieldtick.signal.peak.PeakReading(snap.wallMs, snap.cps, snap.cpsSigma)
+        peakSession.onReading(r)
+        if (snap.background.isKnown) lastBackgroundCps = snap.background.cps
+        if (peakSession.pinpointActive) pinpointLatest = peakSession.pinpoint(r)
+    }
+
+    private var pinpointLatest: app.fieldtick.signal.peak.PinpointState? = null
+    private val PEAK_KEEP_MS = 120_000L
+    private val PEAK_REPLACE_SHARE = 0.5
+
+    /** Pinpoint state and expiry of the estimate, folded into the state update of a sample batch. */
+    private fun peakAfterSample(p: PeakInfo, snap: SignalSnapshot): PeakInfo {
+        var next = p
+        if (p.estimate != null && snap.wallMs - p.estimatedAtWallMs > PeakInfo.PEAK_ESTIMATE_TTL_MS && !p.pinpointActive) {
+            next = next.copy(estimate = null)
+        }
+        if (p.pinpointActive && pinpointLatest != null && pinpointLatest !== p.pinpoint) next = next.copy(pinpoint = pinpointLatest)
+        if (next.estimate != null) {
+            val h = peakSession.travelHeading()
+            if (h != next.travelHeadingDeg) next = next.copy(travelHeadingDeg = h)
+        }
+        return next
+    }
+
+    private fun pinpointIntensity(): Double? {
+        val p = _state.value.peak
+        if (!p.pinpointActive || !p.pinpointAudio) return null
+        return pinpointLatest?.let { app.fieldtick.signal.peak.PinpointTracker.audioIntensity(it) }
+    }
+
+    private fun locatePeak(nowWall: Long, auto: Boolean) {
+        if (!settings.alarm.peakLocatorEnabled) return
+        when (val res = peakSession.locate(nowWall, lastBackgroundCps)) {
+            is app.fieldtick.signal.peak.PeakResult.Found -> {
+                val e = res.estimate
+                val old = _state.value.peak.estimate
+                // A faint blip right after a clear peak must not replace it (a 4 sigma episode is common noise): the newer
+                // estimate wins when there is none, when the old one is stale, when the user asked, or when it is not much weaker.
+                if (auto && old != null && nowWall - _state.value.peak.estimatedAtWallMs < PEAK_KEEP_MS &&
+                    e.peakCps - e.backgroundCps < PEAK_REPLACE_SHARE * (old.peakCps - old.backgroundCps)
+                ) {
+                    log("peak estimate kept: the newer episode was much weaker")
+                    return
+                }
+                log("peak estimated: radius ${fmt(e.radiusM)} m, ${e.readings} readings, ${e.fixes} fixes")
+                _state.update { it.copy(peak = it.peak.copy(estimate = e, estimatedAtWallMs = nowWall, unavailable = null, markedFindId = null)) }
+                // Kept with the session (an event, no schema change) so playback and the session map can show it later.
+                recorder?.event(
+                    EventKinds.PEAK_ESTIMATE, AlarmLevel.NONE,
+                    "{\"lat\":${e.lat},\"lon\":${e.lon},\"radiusM\":${finite(e.radiusM)},\"peakCps\":${finite(e.peakCps)}," +
+                        "\"backgroundCps\":${finite(e.backgroundCps)},\"peakWallMs\":${e.peakWallMs}}",
+                    nowWall,
+                )
+                announcePeak(e)
+            }
+            is app.fieldtick.signal.peak.PeakResult.Unavailable -> {
+                log("peak not estimated: ${res.reason}")
+                if (!auto) _state.update { it.copy(peak = it.peak.copy(unavailable = res.reason)) }
+            }
+        }
+    }
+
+    /** Says the estimate once (the caller only asks once per estimate); silent while muted or when speech is off. */
+    private fun announcePeak(e: app.fieldtick.signal.peak.PeakEstimate) {
+        if (!settings.alarm.peakLocatorSpeak || audio.isMuted || !audioStarted) return
+        val fix = peakSession.lastFix() ?: return
+        val g = app.fieldtick.signal.peak.PeakGuidance.from(e, fix.lat, fix.lon, peakSession.travelHeading())
+        val turn = when (g.side) {
+            app.fieldtick.signal.peak.PeakSide.AHEAD -> app.fieldtick.audio.speech.GuideTurn.STRAIGHT
+            app.fieldtick.signal.peak.PeakSide.LEFT -> app.fieldtick.audio.speech.GuideTurn.LEFT
+            app.fieldtick.signal.peak.PeakSide.RIGHT -> app.fieldtick.audio.speech.GuideTurn.RIGHT
+            app.fieldtick.signal.peak.PeakSide.BEHIND -> app.fieldtick.audio.speech.GuideTurn.BEHIND
+            null -> app.fieldtick.audio.speech.GuideTurn.UNKNOWN
+        }
+        try {
+            audio.speakGuidance(app.fieldtick.audio.speech.GuidanceSpeech.PeakLocated(g.distanceM.roundToInt(), turn))
+        } catch (ex: Exception) {
+            log("peak announcement failed: ${ex.message}")
+        }
+    }
+
+    private var pinpointOnWatch = false
+
+    /** The pinpoint state for the watch: each relay tick while it runs, and once more when it ended. */
+    private fun relayPinpoint() {
+        val p = _state.value.peak
+        if (!p.pinpointActive) {
+            if (pinpointOnWatch) {
+                pinpointOnWatch = false
+                watchOutput.trySend(WatchOutput.Pinpoint(app.fieldtick.wearbridge.PinpointMessage(clock.wallMs(), active = false, surveyEpoch = epoch.toLong())))
+            }
+            return
+        }
+        pinpointOnWatch = true
+        val st = p.pinpoint
+        val sens = _state.value.device?.cpsPerMicroSvH?.takeIf { it > 0 }
+        watchOutput.trySend(
+            WatchOutput.Pinpoint(
+                app.fieldtick.wearbridge.PinpointMessage(
+                    timestampMs = clock.wallMs(), active = true, waiting = st == null, atPeak = st?.atPeak == true, audio = p.pinpointAudio,
+                    percent = st?.percent ?: 0, holdPercent = st?.holdPercent ?: 0,
+                    trend = when (st?.trend) {
+                        app.fieldtick.signal.peak.PinpointTrend.HOTTER -> app.fieldtick.wearbridge.PinpointTrend.HOTTER
+                        app.fieldtick.signal.peak.PinpointTrend.COLDER -> app.fieldtick.wearbridge.PinpointTrend.COLDER
+                        else -> app.fieldtick.wearbridge.PinpointTrend.STEADY
+                    },
+                    holdDoseRateMicroSvH = if (st != null && sens != null) (st.holdCps / sens).toFloat() else Float.NaN,
+                    surveyEpoch = epoch.toLong(),
+                ),
+            ),
+        )
+    }
+
+    override fun requestPeakEstimate() {
+        post { locatePeak(clock.wallMs(), auto = false) }
+    }
+
+    override fun dismissPeak() {
+        post {
+            peakSession.stopPinpoint()
+            pinpointLatest = null
+            _state.update { it.copy(peak = it.peak.copy(estimate = null, pinpointActive = false, pinpoint = null, unavailable = null)) }
+        }
+    }
+
+    override suspend fun markPeakFind(): Long? = onEngine {
+        val e = _state.value.peak.estimate ?: return@onEngine null
+        val id = markFindInternal(null, e)
+        if (id != null) {
+            peakSession.stopPinpoint()
+            pinpointLatest = null
+            _state.update { it.copy(peak = it.peak.copy(estimate = null, pinpointActive = false, pinpoint = null, markedFindId = id)) }
+        }
+        id
+    }
+
+    override fun startPinpoint() {
+        post {
+            if (!settings.alarm.peakLocatorEnabled) return@post
+            val snap = currentSnap ?: return@post
+            val est = _state.value.peak.estimate
+            val peakCps = est?.peakCps ?: recent.maxOfOrNull { it.cps } ?: snap.cps
+            val bg = est?.backgroundCps ?: snap.background.takeIf { it.isKnown }?.cps ?: lastBackgroundCps
+            peakSession.startPinpoint(peakCps, bg)
+            pinpointLatest = null
+            _state.update { it.copy(peak = it.peak.copy(pinpointActive = true, pinpoint = null)) }
+        }
+    }
+
+    override fun stopPinpoint() {
+        post {
+            peakSession.stopPinpoint()
+            pinpointLatest = null
+            _state.update { it.copy(peak = it.peak.copy(pinpointActive = false, pinpoint = null)) }
+        }
+    }
+
+    override fun resetPinpointHold() {
+        post { peakSession.resetPinpointHold() }
+    }
+
+    override fun setPinpointAudio(on: Boolean) {
+        post { _state.update { it.copy(peak = it.peak.copy(pinpointAudio = on)) } }
+    }
+
+    // =============================================================================================
     // Audio
     // =============================================================================================
 
@@ -1425,6 +1659,7 @@ class SurveyEngine(
             val r = recorder ?: return@post
             recorder = null
             recorderStatsJob?.cancel()
+        spectralJob?.cancel()
             _state.update { it.copy(recording = it.recording.copy(active = false)) }
             withContext(NonCancellable) { runSafe { r.finish() }.onFailure { log("recording finish failed: ${it.message}") } }
             if (!running || epoch != commandEpoch) return@post
@@ -1464,6 +1699,7 @@ class SurveyEngine(
                 val chosen = chosenFix(clock.elapsedMs())
                 integrations.onSessionEvent(_state.value, if (r.resumed) "resumed" else "started", r.sessionId, started, clock.wallMs(), chosen?.fix, chosen?.fromDetector == true)
                 recorderStatsJob = post { r.stats.collect { st -> publishRecording(r, st, started) } }
+                spectralJob = post { spectralLoop(r) }
                 log(if (r.resumed) "recording resumes interrupted session ${r.sessionId}" else "recording session ${r.sessionId}")
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -1494,7 +1730,7 @@ class SurveyEngine(
 
     override suspend fun markFind(note: String?): Long? = onEngine { markFindInternal(note) }
 
-    private suspend fun markFindInternal(note: String?): Long? {
+    private suspend fun markFindInternal(note: String?, at: app.fieldtick.signal.peak.PeakEstimate? = null): Long? {
         if (!running || currentSnap == null) {
             log("mark find: no survey data yet")
             return null
@@ -1509,11 +1745,15 @@ class SurveyEngine(
         val find = Find(
             sessionId = recording?.sessionId,
             wallMs = clock.wallMs(),
-            lat = fix?.lat, lon = fix?.lon, accuracyM = fix?.accuracyM,
+            lat = at?.lat ?: fix?.lat, lon = at?.lon ?: fix?.lon, accuracyM = at?.radiusM?.toFloat() ?: fix?.accuracyM,
             note = note ?: "",
-            peakDoseRate = finite(window.mapNotNull { it.doseRateMicroSvH.knownOrNull() }.maxOrNull() ?: 0.0),
-            peakCps = finite(peak?.cps ?: 0.0),
-            ratio = if (bg != null && peak != null) (peak.cps / bg.cps).takeIf { it.isFinite() } else null,
+            peakDoseRate = finite(
+                at?.let { e -> _state.value.device?.cpsPerMicroSvH?.takeIf { it > 0 }?.let { e.peakCps / it } }
+                    ?: window.mapNotNull { it.doseRateMicroSvH.knownOrNull() }.maxOrNull() ?: 0.0,
+            ),
+            peakCps = finite(at?.peakCps ?: peak?.cps ?: 0.0),
+            ratio = if (at != null && at.backgroundCps > 0) (at.peakCps / at.backgroundCps).takeIf { it.isFinite() }
+            else if (bg != null && peak != null) (peak.cps / bg.cps).takeIf { it.isFinite() } else null,
         ).withDefaultVisibility()
         if (!running || epoch != commandEpoch) return null
         val id = try {
@@ -1532,7 +1772,7 @@ class SurveyEngine(
         } catch (e: Exception) {
             log("find earcon failed: ${e.message}")
         }
-        log("find #$findsCount saved (id $id${if (fix == null) ", no GPS fix" else ""}), peak ${fmt(find.peakCps)} cps")
+        log("find #$findsCount saved (id $id${if (find.lat == null) ", no GPS fix" else ""}), peak ${fmt(find.peakCps)} cps")
         val summary = FindSummary(
             id, find.wallMs, find.lat, find.lon, find.peakDoseRate, find.peakCps, find.ratio, find.note, find.isPrivate,
         )
@@ -2002,6 +2242,48 @@ class SurveyEngine(
     // Detector controls
     // =============================================================================================
 
+    /**
+     * Spectrum along the walk: while [r] records, a [SpectralTrackRecorder] reads the detector's spectrum every few seconds
+     * and stores the difference as one slice. Runs in its own coroutine (a read suspends it, never the tick, alarm or sample
+     * paths) and reads only when [spectralBlocked] allows. Switching the setting off and on again starts a fresh baseline.
+     */
+    private suspend fun spectralLoop(r: RecorderPort) {
+        val loopEpoch = epoch
+        var rec: SpectralTrackRecorder? = null
+        while (running && epoch == loopEpoch && recorder === r) {
+            val enabled = settings.map.spectraAlongWalk && hasSpectrum() && device.state.value.link == LinkState.CONNECTED
+            if (!enabled) {
+                rec = null
+            } else {
+                val active = rec ?: SpectralTrackRecorder(
+                    sessionId = r.sessionId,
+                    intervalS = { settings.map.spectraIntervalS },
+                    elapsedMs = clock::elapsedMs, wallMs = clock::wallMs,
+                    blocked = ::spectralBlocked,
+                    read = { readDeviceSpectrum("spectrum along the walk", false) },
+                    save = { row -> runSafe { store.saveSessionSpectrum(row) }.getOrDefault(false) },
+                    log = ::log,
+                ).also { rec = it }
+                guarded("spectrum along the walk") { active.tick() }
+            }
+            delay(SPECTRAL_TICK_MS)
+        }
+    }
+
+    /** Live data first: no spectrum read during an alarm, a hotspot, a rock measurement, another bulk transfer, or while a poll is late. */
+    private fun spectralBlocked(now: Long): SpectralSkip? {
+        val lateMs = maxOf(SPECTRAL_MIN_LATE_MS, 2 * (device.capabilities?.nominalReadingIntervalMs ?: 0L))
+        return when {
+            device.state.value.link != LinkState.CONNECTED -> SpectralSkip.LINK
+            alarms.state.level != AlarmLevel.NONE -> SpectralSkip.ALARM
+            currentSnap?.hotspot?.active == true -> SpectralSkip.HOTSPOT
+            rockActive || rockSaving -> SpectralSkip.ROCK
+            device.bulkActive || _state.value.spectrum.busy -> SpectralSkip.BUSY
+            (dataAgeMs(now) ?: Long.MAX_VALUE) > lateMs -> SpectralSkip.DATA_LATE
+            else -> null
+        }
+    }
+
     /** The connected detector reads spectra ([Capability.SPECTRUM]). */
     private fun hasSpectrum(): Boolean = handshake?.capabilities?.contains(Capability.SPECTRUM) == true
 
@@ -2173,6 +2455,11 @@ class SurveyEngine(
                 WatchAction.SET_BACKGROUND -> captureBackground()
                 WatchAction.LOCATOR_BEEP -> locatorBeep()
                 WatchAction.TOGGLE_RECORDING -> if (recorder != null || wantRecording) stopRecording() else startRecording()
+                WatchAction.EXIT_PINPOINT -> {
+                    peakSession.stopPinpoint()
+                    pinpointLatest = null
+                    _state.update { it.copy(peak = it.peak.copy(pinpointActive = false, pinpoint = null)) }
+                }
                 // The watch has one button: start, or finish a running measurement.
                 // While the standard-measurement wizard is open it starts a standard measurement.
                 WatchAction.START_ROCK_MEASUREMENT -> when {
@@ -2213,6 +2500,10 @@ class SurveyEngine(
         }
 
         const val WATCH_SEND_TIMEOUT_MS = 8_000L
+        /** How often the spectrum-along-the-walk loop looks whether a read is due and allowed. */
+        const val SPECTRAL_TICK_MS = 1_000L
+        /** A spectrum read waits while the newest reading is older than this (or twice the detector's own interval). */
+        const val SPECTRAL_MIN_LATE_MS = 2_500L
         const val RECORDER_FINISH_TIMEOUT_MS = 10_000L
         const val FINAL_FRAME_ATTEMPTS = 4
         const val FINAL_FRAME_RETRY_MS = 1_500L

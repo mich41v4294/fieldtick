@@ -33,6 +33,8 @@ object ImportSizeCaps {
     const val JSON_TRACK_BYTES: Long = 16L * 1024 * 1024
     const val TSV_TRACK_BYTES: Long = 32L * 1024 * 1024
     const val XML_SPECTRUM_BYTES: Long = 16L * 1024 * 1024
+    /** A RadiaCode spectrogram (`.rcspg`); kept in sync with [app.fieldtick.export.RcspgFormat.MAX_BYTES]. */
+    const val RCSPG_BYTES: Long = 64L * 1024 * 1024
     /**
      * Large OSMAND exports can contain millions of waypoints/track points. Cap: 200 MiB
      * (200 * 1024 * 1024 = 209,715,200 bytes), the project's binary byte-unit convention.
@@ -81,6 +83,8 @@ data class FileSniff(
     val looksLikeTsvTrack: Boolean = false,
     /** Safecast bGeigie log: `#` banner lines, then a `$BNRDD`/`$BMRDD`/`$BGRDD`/`$BNXRDD` record. */
     val looksLikeBgeigieLog: Boolean = false,
+    /** RadiaCode spectrogram (`.rcspg`): first line `Spectrogram: …`. */
+    val looksLikeRcspg: Boolean = false,
 )
 
 /** Safe content sniffer and zip validator. */
@@ -117,6 +121,10 @@ object ContentSniffer {
             }
             val (root, ns) = sniffXmlRoot(file)
             return FileSniff(looksLikeXml = true, xmlRootName = root, xmlNamespace = ns)
+        }
+
+        if (trimmed.startsWith("Spectrogram:")) {
+            return FileSniff(looksLikeRcspg = true)
         }
 
         // TSV RadiaCode track header

@@ -24,8 +24,8 @@ class AppSettingsJsonTest {
             audio = AudioConfig(soundMode = SoundMode.VARIO, volume = 0.45f, announceIntervalS = 120, ttsLanguageTag = "cs-CZ"),
             display = DisplayConfig(doseRateUnit = DoseRateUnit.NANO_SV_H, sunlightMode = true, gloveMode = true, appearance = AppearanceMode.DARK),
             watch = app.fieldtick.model.WatchConfig(hapticGeiger = true, relayHz = 4, speaker = WatchSpeakerMode.ALARMS),
-            map = app.fieldtick.model.MapConfig(style = MapStyle.SATELLITE, heatCellMeters = 8, recordTrack = false),
-            sharing = app.fieldtick.model.SharingConfig(privateByDefault = true, sharePrivateFindsViaMqtt = true, blurMeters = 1000, observerName = "Alex"),
+            map = app.fieldtick.model.MapConfig(style = MapStyle.SATELLITE, heatCellMeters = 8, recordTrack = false, spectraAlongWalk = false, spectraIntervalS = 40),
+            sharing = app.fieldtick.model.SharingConfig(privateByDefault = true, sharePrivateFindsViaMqtt = true, blurMeters = 1000, observerName = "Alex", trimStartEndMeters = 500, trimStartEndMinutes = 1),
             doseLog = app.fieldtick.model.DoseLogConfig(startDate = "2026-01-15", includeImported = true, backgroundMicroSvH = 0.12, dayLevelMicroSv = 5.0, monthLevelMicroSv = 100.0, yearLevelMicroSv = 1_000.0),
         )
         val json = AppSettingsJson.encode(original, createdAtWallMs = 1_735_000_000_000L, appVersion = "0.1.0")

@@ -7,6 +7,7 @@ import app.fieldtick.importer.handlers.DetectorConfigImportHandler
 import app.fieldtick.importer.handlers.DetectorSettingsImportHandler
 import app.fieldtick.importer.handlers.GpxImportHandler
 import app.fieldtick.importer.handlers.ImageImportHandler
+import app.fieldtick.importer.handlers.RcspgImportHandler
 import app.fieldtick.importer.handlers.SpectrumImportHandler
 import app.fieldtick.importer.handlers.TripImportHandler
 import app.fieldtick.importer.handlers.TrackImportHandler
@@ -28,6 +29,7 @@ fun createDefaultImportRegistry(
         BgeigieImportHandler(backend, strings),
         GpxImportHandler(backend, strings),
         SpectrumImportHandler(backend, strings),
+        RcspgImportHandler(backend, strings),
         ImageImportHandler(backend, strings),
     ),
 )

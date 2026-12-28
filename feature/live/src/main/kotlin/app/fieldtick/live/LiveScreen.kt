@@ -233,6 +233,8 @@ fun LiveScreen(
             }
         }
         state.rock?.let { RockMeasurementSheet(it, state, actions) }
+        // The pinpoint mode covers Live until the user leaves it.
+        if (state.peak.pinpoint != null) PinpointScreen(state, actions)
     }
 }
 
@@ -291,7 +293,7 @@ private fun SinglePane(state: LiveUiState, actions: LiveActions, maxWidth: Dp, m
         verticalArrangement = Arrangement.spacedBy(tokens.gap),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        StatusRow(state, onOpenStatus = actions.onOpenStatus, onChip = actions.onOpenStatusChip)
+        StatusRow(state, onOpenStatus = actions.onOpenStatus, onChip = actions.onOpenStatusChip, actions = actions)
         LocalLiveGroupStrip.current?.invoke()
         BannerOverHero(state, actions, heroSize)
         ConnectButton(state, actions)
@@ -323,7 +325,7 @@ private fun TabletopPane(state: LiveUiState, actions: LiveActions, maxWidth: Dp,
             verticalArrangement = Arrangement.spacedBy(tokens.gap),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            StatusRow(state, onOpenStatus = actions.onOpenStatus, onChip = actions.onOpenStatusChip)
+            StatusRow(state, onOpenStatus = actions.onOpenStatus, onChip = actions.onOpenStatusChip, actions = actions)
             LocalLiveGroupStrip.current?.invoke()
             BannerOverHero(state, actions, min(min(maxWidth - tokens.pad * 2, 340.dp), topHeight - 72.dp).coerceAtLeast(160.dp))
         }
@@ -367,7 +369,7 @@ private fun TwoPane(state: LiveUiState, actions: LiveActions, maxWidth: Dp, maxH
             verticalArrangement = Arrangement.spacedBy(tokens.gap),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            StatusRow(state, onOpenStatus = actions.onOpenStatus, onChip = actions.onOpenStatusChip)
+            StatusRow(state, onOpenStatus = actions.onOpenStatus, onChip = actions.onOpenStatusChip, actions = actions)
             LocalLiveGroupStrip.current?.invoke()
             BannerOverHero(state, actions, min(min(leftWidth, 400.dp), maxHeight * 0.5f).coerceAtLeast(200.dp))
             ConnectButton(state, actions)
@@ -413,7 +415,7 @@ private fun LandscapePane(state: LiveUiState, actions: LiveActions, maxWidth: Dp
             Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(tokens.gap),
         ) {
-            StatusRow(state, onOpenStatus = actions.onOpenStatus, onChip = actions.onOpenStatusChip)
+            StatusRow(state, onOpenStatus = actions.onOpenStatus, onChip = actions.onOpenStatusChip, actions = actions)
             Banner(state, actions)
             ContextCards(state, actions)
             if (hasData(state)) {
@@ -479,6 +481,12 @@ private fun ColumnScope.Banner(state: LiveUiState, actions: LiveActions) {
         AlarmBanner(state.alarms, actions.onAcknowledgeAlarms)
     }
     if (state.alarmNotificationsBlocked) NotificationsBlockedCard(actions.onFixAlarmNotifications)
+    // The active sound profile plays no alarm sounds (an explicit edit): never silent about it while surveying.
+    // Muting silences everything, alarms included: the same warning, and one tap unmutes.
+    state.audio.activeProfile().takeIf { state.surveying && (state.audio.muted || it.alarms == app.fieldtick.model.AlarmSounds.OFF) }?.let {
+        if (state.audio.muted) SoundAlarmsOffCard(it, onChange = actions.onToggleMute, muted = true)
+        else SoundAlarmsOffCard(it, onChange = { actions.onOpenStatusChip(StatusChipKind.SOUND) })
+    }
 }
 
 /** Situational cards: find-my-detector, background capture or the "no background" hint. */
@@ -488,6 +496,7 @@ private fun ContextCards(state: LiveUiState, actions: LiveActions) {
         FindDetectorCard(it, state.nowWallMs, actions.onLocatorBeep, actions.onNavigateToDetector)
     }
     if (state.background.phase == BackgroundPhase.CAPTURING) BackgroundCaptureCard(state.background, actions.onCancelBackground)
+    PeakCard(state.peak, actions)
     // Hints and advice: one card shows as it is, several fold into one "N notices" row (they used to push the tiles away).
     NoticeStack {
         CpsCompareBanner(state.display.hero)

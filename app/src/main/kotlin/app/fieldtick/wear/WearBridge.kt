@@ -208,6 +208,9 @@ class WearBridge(context: Context) : WatchPort, WatchCrashSource {
     override suspend fun sendWatchSettings(settings: WatchSettingsMessage): Boolean =
         sendAll(WearPaths.WATCH_SETTINGS, settings.encode())
 
+    override suspend fun sendPinpoint(message: app.fieldtick.wearbridge.PinpointMessage): Boolean =
+        sendAll(WearPaths.PINPOINT, message.encode())
+
     override val watchAudio: StateFlow<WatchAudioStatus?> get() = watchAudioFlow.asStateFlow()
 
     /** Round-trip test: phone → watch "/ping", watch answers "/pong". */

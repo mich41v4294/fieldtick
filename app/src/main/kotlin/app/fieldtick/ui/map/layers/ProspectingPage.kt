@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GridOn
+import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.PushPin
@@ -34,6 +35,7 @@ import app.fieldtick.ui.map.CoverageOptions
 import app.fieldtick.ui.map.CoverageSweepController
 import app.fieldtick.ui.map.CustomAreasInfo
 import app.fieldtick.ui.map.savedAreaCount
+import app.fieldtick.ui.map.GeologyOpacity
 import app.fieldtick.ui.map.GroupLayerSection
 import app.fieldtick.ui.map.HeatHistoryOptions
 import app.fieldtick.ui.map.ImportedLayerList
@@ -48,7 +50,18 @@ internal object ProspectingSections {
     const val GROUP = "group"
     const val IMPORTED = "imported"
     const val COMMUNITY = "community"
+    const val GEOLOGY = "geology"
 }
+
+/** The geology overlay row: switch, opacity and the link to the source map. Null in previews that do not need it. */
+internal class GeologyControls(
+    val enabled: Boolean,
+    val opacity: Float,
+    val onEnabled: (Boolean) -> Unit,
+    val onOpacityLive: (Float) -> Unit,
+    val onOpacityCommit: (Float) -> Unit,
+    val onOpenSource: () -> Unit,
+)
 
 /** What the page needs to flip and pin layers; shared with the quick chips so a chip and its row never disagree. */
 internal class LayerControls(
@@ -85,6 +98,7 @@ internal fun ProspectingPage(
     group: GroupMapState,
     inOuting: Boolean,
     onImportGpx: () -> Unit,
+    geology: GeologyControls? = null,
 ) {
     fun open(section: String, default: Boolean) = prefs.sectionOpen(section, default)
     fun setOpen(section: String, v: Boolean) = onPrefs { it.copy(sections = it.sections + (section to v)) }
@@ -176,6 +190,28 @@ internal fun ProspectingPage(
                 onClick = onImportGpx,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 8.dp).heightIn(min = if (LocalGloveMode.current) 56.dp else 48.dp),
             ) { Text(stringResource(R.string.ft_map_import_gpx)) }
+        }
+
+        // ---- Geology (Macrostrat bedrock map; tap the map to identify the unit)
+        if (geology != null) {
+            HorizontalDivider(Modifier.padding(horizontal = 20.dp))
+            LayerSection(
+                stringResource(R.string.ft_geo_layer_title),
+                stringResource(if (geology.enabled) R.string.ft_map_layer_on else R.string.ft_map_layer_off),
+                open(ProspectingSections.GEOLOGY, geology.enabled),
+                { setOpen(ProspectingSections.GEOLOGY, it) },
+            ) {
+                LayerSwitch(
+                    Icons.Rounded.Landscape, stringResource(R.string.ft_geo_layer_title), stringResource(R.string.ft_geo_layer_description), geology.enabled,
+                ) { geology.onEnabled(it) }
+                if (geology.enabled) {
+                    GeologyOpacity(geology.opacity, geology.onOpacityLive, geology.onOpacityCommit)
+                    OutlinedButton(
+                        onClick = geology.onOpenSource,
+                        modifier = Modifier.padding(start = 74.dp, end = 20.dp, bottom = 8.dp).heightIn(min = if (LocalGloveMode.current) 56.dp else 48.dp),
+                    ) { Text(stringResource(R.string.ft_geo_legend_link)) }
+                }
+            }
         }
 
         // ---- Community

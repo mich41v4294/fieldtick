@@ -92,7 +92,7 @@ abstract class AuditMatrixBase(private val tag: String, private val dark: Boolea
     @Test fun findsEmpty() = shot("finds_empty") { FindsScreen(FindsUiState(emptyList()), object : FindsActions {}) }
     @Test fun findDetail() = shot("find_detail") { FindDetailScreen(findState, object : FindDetailActions {}, mapSlot = { FakeMap(it) }) }
     @Test fun shareCard() = shot("share_card") { ShareCardContent(FakeData.findJachymov.copy(isPrivate = false), SessionsDisplay(observerName = "Alex"), 500, "Jáchymov", onShare = {}) }
-    @Test fun export() = shot("export") { ExportSheetContent(hasTrack = true, exporting = SessionExportFormat.GPX, onExport = { _, _ -> }) }
+    @Test fun export() = shot("export") { ExportSheetContent(hasTrack = true, exporting = SessionExportFormat.GPX, onExport = { _, _, _ -> }) }
     @Test fun zhava() = shot("zhava") { ZhavaMistaContent(500, {}, { "summary" }, isPrivate = true, onOpenMap = {}, onExportTrack = {}) }
     @Test fun trip() = shot("trip") { TripShareContent(1, "Sunday walk", "Alex", onConfirm = {}, groupPeople = 3, groupPublicLines = app.fieldtick.sessions.model.GroupShareLines(listOf("Jana"), listOf("Petr"), 2)) }
     @Test fun ranking() = shot("ranking") { RockRankingScreen(RockRankingUiState(FakeData.rocks, view = RocksView.RANKING), object : RockRankingActions {}) }

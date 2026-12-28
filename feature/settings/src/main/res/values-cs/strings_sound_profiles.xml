@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sound_profiles_header">Rychlé profily</string>
+    <string name="sound_profiles_footer">Vybíráte je ikonou zvuku na kartě Živě. Profil jen zapíná a vypíná jednotlivé části: styl cvakání, hlasitost a hlášení níže zůstávají, jak je nastavíte. Ztlumení (dlouhý stisk ikony, oznámení, hodinky) je samostatné: ztlumí vše včetně alarmů, na telefonu i na hodinkách, dokud ho nezrušíte.</string>
+    <string name="sound_profiles_active">Aktivní profil</string>
+    <string name="sound_profiles_active_summary">Co ukazuje ikona zvuku na kartě Živě</string>
+    <string name="sound_profiles_edits">Úpravy profilů</string>
+    <string name="sound_profiles_edits_summary">Které části profily zapínají, názvy, pořadí a skryté profily</string>
+    <string name="sound_profiles_reset">Obnovit profily</string>
+    <string name="sound_profiles_reset_summary">Zpět na čtyři vestavěné profily</string>
+    <string name="sound_profile_edit">Upravit profil %1$s</string>
+    <string name="sound_profile_summary_hidden">%1$s · skrytý ve výběru</string>
+    <string name="sound_profile_dialog_title">Úprava profilu</string>
+    <string name="sound_profile_name">Název</string>
+    <string name="sound_profile_name_hint">Prázdné pole = „%1$s“</string>
+    <string name="sound_profile_ticks">Cvakání</string>
+    <string name="sound_profile_ticks_summary">Ve stylu zvoleném níže; „Vypnuto“ tam zůstane ticho</string>
+    <string name="sound_profile_voice">Hlášení hodnot</string>
+    <string name="sound_profile_voice_summary">Pravidelná hlášení. Tlačítko Ohlásit a klepnutí na sluchátko dál mluví</string>
+    <string name="sound_profile_alarms">Zvuky alarmů</string>
+    <string name="sound_profile_alarms_summary">Tón alarmu a mluvený alarm v aplikaci a zvuk a vibrace alarmu na hodinkách. Hlášení na displeji a oznámení se nemění</string>
+    <string name="sound_profile_alarms_off_warning">Aplikace ani hodinky nevydají žádný zvuk ani vibraci alarmu. Upozorní jen hlášení na displeji, oznámení alarmu (viz Oznámení) a displej hodinek. Používejte jen, když pořád sledujete displej.</string>
+    <string name="sound_profile_show">Zobrazit ve výběru</string>
+    <string name="sound_profile_show_summary">Aktivní profil se zobrazuje vždy</string>
+    <string name="sound_profile_order">Pořadí ve výběru</string>
+    <string name="sound_profile_move_up">Posunout nahoru</string>
+    <string name="sound_profile_move_down">Posunout dolů</string>
+</resources>

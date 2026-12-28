@@ -200,6 +200,40 @@ class AlarmEngineTest {
         assertThat(d.log.count { it.type == AlarmEventType.REALERT }).isEqualTo(2)
     }
 
+    private fun connectionRealerts(cfg: AlarmConfig, seconds: Int): Int {
+        val d = Driver(cfg)
+        d.tick(msSinceData = 20_000)
+        d.repeat(seconds) { tick(msSinceData = 20_000) }
+        return d.events(AlarmKind.CONNECTION).count { it.type == AlarmEventType.REALERT }
+    }
+
+    @Test
+    fun connectionReAlertIntervalFollowsTheSetting() {
+        assertThat(connectionRealerts(AlarmConfig(), 120)).isEqualTo(4)
+        assertThat(connectionRealerts(AlarmConfig(connectionReAlertMs = 60_000), 120)).isEqualTo(2)
+        assertThat(connectionRealerts(AlarmConfig(connectionReAlertMs = 300_000), 120)).isEqualTo(0)
+        assertThat(connectionRealerts(AlarmConfig(connectionReAlertMs = 0), 600)).isEqualTo(0)
+    }
+
+    @Test
+    fun connectionReAlertOffAlsoEndsTheAckSnooze() {
+        val d = Driver(AlarmConfig(connectionReAlertMs = 0))
+        d.tick(msSinceData = 20_000)
+        d.engine.acknowledge(elapsedMs = d.t)
+        d.repeat(600) { tick(msSinceData = 20_000) }
+        assertThat(d.events(AlarmKind.CONNECTION).count { it.type == AlarmEventType.REALERT }).isEqualTo(0)
+        // The state is still the real one: a lost link is never hidden.
+        assertThat(d.engine.state.level).isEqualTo(AlarmLevel.CONNECTION_LOST)
+    }
+
+    @Test
+    fun connectionReAlertSettingDoesNotChangeOtherRules() {
+        val d = Driver(AlarmConfig(connectionReAlertMs = 0))
+        d.tick(dose = 150.0)
+        d.repeat(30) { tick(dose = 150.0) }
+        assertThat(d.log.count { it.type == AlarmEventType.REALERT }).isEqualTo(1)
+    }
+
     @Test
     fun acknowledgeOnlyTargetsGivenKind() {
         val d = Driver()

@@ -21,6 +21,8 @@ enum class NavKind {
     PLACE,
     /** A spot marked "to revisit" while driving in car mode (the target's [MapFocus.Target.spotWallMs] says when). */
     REVISIT_SPOT,
+    /** The peak locator's estimated peak position (docs/design/PEAK_LOCATOR.md). */
+    PEAK,
 }
 
 internal object NavTargets {
@@ -31,6 +33,8 @@ internal object NavTargets {
     /** A spot marked in car mode at [wallMs]. */
     fun revisitSpot(lat: Double, lon: Double, name: String, wallMs: Long) =
         MapFocus.Target(lat, lon, name, kind = NavKind.REVISIT_SPOT, spotWallMs = wallMs.takeIf { it > 0L })
+
+    fun peak(lat: Double, lon: Double, name: String) = MapFocus.Target(lat, lon, name, kind = NavKind.PEAK)
 
     fun find(lat: Double, lon: Double, name: String) = MapFocus.Target(lat, lon, name, kind = NavKind.FIND)
 

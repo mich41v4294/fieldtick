@@ -13,11 +13,30 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+# `./gradlew build` (minus the unit tests, which run in the `unit-tests` shards) used to run in one job of 25+ minutes,
+# followed by the configuration and documentation checks, one after the other. It is split into parallel jobs that
+# together run the same tasks and checks:
+#   lint            `assembleDebug` + `check` of every module (lint, licensee, the other check tasks), sharded like the tests
+#   release-build   `assembleRelease` of every module (release compile, R8, lintVital)
+#   build-variants  the Google Play, Android Auto and Drive sync configurations
+#   docs            generated documentation, permissions table and licence inventories
+#   readme-screenshots  the generated README screenshots
+# The job named "Build, unit and Robolectric tests, lint" (the required check, docs/GITHUB_SETUP.md) waits for all of
+# them and for the unit test shards, and fails unless every one succeeded.
+# Every job restores the Gradle state its own job saved on main (pull requests only read it), so a pull request reuses
+# the build cache of the modules it does not change.
 jobs:
-  build:
-    name: Build, unit and Robolectric tests, lint
+  # `build` = `assemble` + `check`. Here: `assembleDebug` + `check` of the Android modules and `build` of the plain
+  # JVM/Kotlin modules (all without `test`); the release half of `assemble` runs in `release-build`. Shards: :core:*,
+  # :feature:*, everything else (app, wear, wear-watchface, tools).
+  lint:
+    name: Lint and debug build (${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 120   # R8 release builds add ~10-15 min
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [core, feature, apps]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,30 +47,75 @@ jobs:
           # Only main writes the Gradle cache; pull requests read it.
           gradle-cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
-      # Generated documentation (detectors, import caps, DB schema, versions, module graph, driver index): the generator
-      # tests, then a check that no generated region is stale. Fix with `./gradlew generateDocs` or the
-      # `update-screenshots` label (see CONTRIBUTING.md). The manifest-based permissions table is checked below.
-      - name: Generated docs
-        run: ./gradlew :tools:readme-detectors:test checkDocs --stacktrace
-
-      # Everything `build` does except the unit tests, which run in parallel in the `unit-tests` shards below (the
-      # single job used to run 30+ minutes and was killed by the runner). The README screenshot suite (*ReadmeShots)
-      # is excluded from the normal build.
-      - name: Build (assemble and lint)
-        run: ./gradlew build -x test --stacktrace
-
-      # Render the curated images from the same pinned demo data and fail on any generated diff.
-      # The explicit untracked-file check also catches a newly added shot, which git diff alone misses.
-      - name: Verify generated README screenshots
+      - name: Assemble (debug) and lint the modules of the shard
         run: |
-          ./gradlew readmeScreenshots --stacktrace
-          git diff --exit-code -- docs/screenshots/readme
-          untracked="$(git ls-files --others --exclude-standard -- docs/screenshots/readme)"
-          if [ -n "$untracked" ]; then
-            echo "::error::README screenshots were generated but are not committed:"
-            echo "$untracked"
-            exit 1
-          fi
+          tasks=""
+          # Android modules: assembleDebug + check; plain JVM/Kotlin modules: build. Same detection as the unit test shards.
+          is_android() { grep -qE 'com\.android\.(library|application)|android\.(library|application)|fieldtick\.android' "$1/build.gradle.kts" 2>/dev/null; }
+          for p in $(grep -oE '^include\("[^"]+"\)' settings.gradle.kts | sed -E 's/^include\("(.*)"\)$/\1/'); do
+            case "$p" in
+              :core:*)    shard=core ;;
+              :feature:*) shard=feature ;;
+              *)          shard=apps ;;
+            esac
+            [ "$shard" = "${{ matrix.shard }}" ] || continue
+            dir="${p#:}"; dir="${dir//://}"
+            if is_android "$dir"; then tasks="$tasks $p:assembleDebug $p:check"; else tasks="$tasks $p:build"; fi
+          done
+          echo "Tasks:$tasks"
+          ./gradlew $tasks -x test --stacktrace
+
+      - name: Upload test and lint reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-lint-${{ matrix.shard }}
+          path: |
+            **/build/reports/
+            **/build/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # The release half of `build`: release compile of every module, R8 (app, wear, watch faces) and lintVital.
+  release-build:
+    name: Release build (R8, lintVital)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-build
+        with:
+          gradle-cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Assemble (release)
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Upload lint reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-release
+          path: |
+            **/build/reports/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # The other build configurations. Each check greps the output of the Gradle invocation just before it in the same step.
+  build-variants:
+    name: Build configurations (Google Play, Android Auto, Drive sync)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-build
+        with:
+          gradle-cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       # The Google Play configuration (-Pfieldtick.playBuild=true) must stay free of everything that installs the
       # watch app from the phone: compile + test it, then check the merged manifests and the phone's runtime classpath.
@@ -109,6 +173,36 @@ jobs:
             -Pfieldtick.driveSync=true --stacktrace
           ./gradlew :app:compileDebugKotlin :wear:compileDebugKotlin -Pfieldtick.driveSync=true -Pfieldtick.playBuild=true --stacktrace
 
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-variants
+          path: |
+            **/build/reports/
+            **/build/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  docs:
+    name: Generated docs, permissions and licences
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-build
+        with:
+          gradle-cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      # Generated documentation (detectors, import caps, DB schema, versions, module graph, driver index): the generator
+      # tests, then a check that no generated region is stale. Fix with `./gradlew generateDocs` or the
+      # `update-screenshots` label (see CONTRIBUTING.md). The manifest-based permissions table is checked below.
+      - name: Generated docs
+        run: ./gradlew :tools:readme-detectors:test checkDocs --stacktrace
+
       # The permissions table of docs/PERMISSIONS.md comes from the merged release manifests of both build
       # configurations; they are exported one after the other (the Play switch is a global Gradle property).
       # The licence inventories (NOTICE, third_party_licenses/README.md) come from the licensee reports of the four
@@ -121,13 +215,50 @@ jobs:
           .github/scripts/export-licensee.sh
           ./gradlew checkDocs -Pdocs.full --stacktrace
 
-      - name: Upload test and lint reports
+      - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reports
+          name: reports-docs
           path: |
             **/build/reports/
+            **/build/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  readme-screenshots:
+    name: README screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-build
+        with:
+          gradle-cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      # Render the curated images from the same pinned demo data and fail on any generated diff.
+      # The explicit untracked-file check also catches a newly added shot, which git diff alone misses.
+      - name: Verify generated README screenshots
+        run: |
+          ./gradlew readmeScreenshots --stacktrace
+          git diff --exit-code -- docs/screenshots/readme
+          untracked="$(git ls-files --others --exclude-standard -- docs/screenshots/readme)"
+          if [ -n "$untracked" ]; then
+            echo "::error::README screenshots were generated but are not committed:"
+            echo "$untracked"
+            exit 1
+          fi
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-readme-screenshots
+          path: |
+            **/build/reports/tests/
             **/build/test-results/
           retention-days: 14
           if-no-files-found: ignore
@@ -182,41 +313,34 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # Screenshot regression goldens are not stored in git: main records them (below) and publishes the
-  # `roborazzi-baseline` artifact; pull requests compare against the newest one. Recording and comparing both
-  # happen only here, on the pinned runner image and JDK, never on a developer machine.
-  screenshot-baseline:
-    name: Record screenshot baseline (main)
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+  # The required check (branch protection, docs/GITHUB_SETUP.md). `if: always()`: a job skipped because one it needs
+  # failed would otherwise count as passed; here every needed job has to end with `success`.
+  build:
+    name: Build, unit and Robolectric tests, lint
+    if: always()
+    needs: [lint, release-build, build-variants, docs, readme-screenshots, unit-tests]
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - name: Every build, lint and test job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          failed="$(echo "$NEEDS" | jq -r '[to_entries[] | select(.value.result != "success") | .key] | join(", ")')"
+          if [ -n "$failed" ]; then
+            echo "::error::Not successful: $failed"
+            exit 1
+          fi
 
-      - uses: ./.github/actions/setup-build
-        with:
-          gradle-cache-read-only: "false"
-
-      # --no-build-cache: a golden must always be rendered, never restored from a cache.
-      - name: Record Roborazzi goldens
-        run: ./gradlew recordRoborazziDebug --continue --no-build-cache --stacktrace
-
-      - name: Stage baseline
-        run: .github/scripts/roborazzi-stage.sh baseline-stage
-
-      - name: Upload baseline
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: roborazzi-baseline
-          path: baseline-stage
-          retention-days: 90
-          if-no-files-found: error
-
-  screenshot-compare:
-    name: Compare screenshots with the main baseline
-    if: github.event_name == 'pull_request'
+  # Screenshot regression goldens are not stored in git: main records them and publishes the `roborazzi-baseline`
+  # artifact; pull requests compare against the newest one. Recording and comparing both happen only here, on the
+  # pinned runner image and JDK, never on a developer machine. One job for both, so a pull request restores the
+  # Gradle state (compiled classes) that the recording on main saved. The screenshot tests themselves always run
+  # (root build.gradle.kts: never restored from the build cache when a Roborazzi task is requested).
+  screenshots:
+    name: ${{ github.event_name == 'pull_request' && 'Compare screenshots with the main baseline' || 'Record screenshot baseline (main)' }}
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -230,14 +354,58 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - uses: ./.github/actions/setup-build
+      # A pull request that changes nothing the screens are rendered from (documentation, other workflows, store
+      # listing, emulator scripts) skips the comparison. HEAD is the merge commit, HEAD^1 the base branch.
+      - name: Does the pull request change rendered inputs?
+        id: paths
+        if: github.event_name == 'pull_request'
+        run: |
+          if ! changed="$(git diff --name-only HEAD^1 HEAD)"; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          ignored='^(docs/|fastlane/|tools/(smoke|fgs-videos)/|\.githooks/|\.github/)|^(README|CHANGELOG|CONTRIBUTING|CODE_OF_CONDUCT|SECURITY|PLAN)\.md$|^(renovate\.json5|release-please-config\.json)$'
+          kept='^\.github/(workflows/ci\.yml|actions/|scripts/roborazzi-)'
+          relevant="$(printf '%s\n' "$changed" | grep -vE "$ignored" || true)$(printf '%s\n' "$changed" | grep -E "$kept" || true)"
+          if [ -n "$relevant" ] || [ -z "$changed" ]; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No rendered inputs changed; the screenshot comparison is skipped."
+          fi
 
+      - uses: ./.github/actions/setup-build
+        if: github.event_name != 'pull_request' || steps.paths.outputs.relevant == 'true'
+        with:
+          # Only main writes the Gradle cache; pull requests read it.
+          gradle-cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      # ---- main: record the baseline ----
+      - name: Record Roborazzi goldens
+        if: github.event_name != 'pull_request'
+        run: ./gradlew recordRoborazziDebug --continue --stacktrace
+
+      - name: Stage baseline
+        if: github.event_name != 'pull_request'
+        run: .github/scripts/roborazzi-stage.sh baseline-stage
+
+      - name: Upload baseline
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: roborazzi-baseline
+          path: baseline-stage
+          retention-days: 90
+          if-no-files-found: error
+
+      # ---- pull request: compare with the baseline of main ----
       - name: Download the baseline recorded on main
         id: baseline
+        if: github.event_name == 'pull_request' && steps.paths.outputs.relevant == 'true'
         continue-on-error: true
         run: .github/scripts/roborazzi-fetch-baseline.sh
 
       # The artifact expires after 90 days (or main has not recorded one yet): record it from the merge-base.
+      # --no-build-cache: the merge-base may predate the build logic that keeps screenshot tests out of the build cache.
       - name: Record a baseline from the merge-base
         if: steps.baseline.outcome == 'failure'
         id: mergebase
@@ -254,7 +422,7 @@ jobs:
         id: compare
         if: steps.baseline.outcome == 'success' || steps.mergebase.outcome == 'success'
         continue-on-error: true
-        run: ./gradlew compareRoborazziDebug --continue --no-build-cache --stacktrace
+        run: ./gradlew compareRoborazziDebug --continue --stacktrace
 
       - name: Summarise differences
         id: summary

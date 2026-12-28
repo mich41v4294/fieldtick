@@ -121,6 +121,10 @@ subprojects {
 // `roborazzi.record.filePathStrategy=relativePathFromRoborazziContextOutputDirectory`, so every path a test
 // passes to captureRoboImage() is resolved below `outputDir`; the compare/actual/diff images go to a separate
 // directory so the baseline never contains them.
+// A golden or a comparison must always be rendered, never restored from the build cache or skipped as up to date: when a
+// Roborazzi task (recordRoborazziDebug, compareRoborazziDebug, ...) is requested, the test tasks of the screenshot modules
+// always run. Everything they depend on (compilation, resources) stays cacheable, so CI no longer needs --no-build-cache.
+val roborazziRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':').contains("Roborazzi") }
 subprojects {
     plugins.withId("io.github.takahirom.roborazzi") {
         extensions.configure<RoborazziExtension>("roborazzi") {
@@ -131,6 +135,10 @@ subprojects {
         // (Density, size, clock, locale of individual shots are pinned per test via @Config and screenshot-kit.)
         tasks.withType<Test>().configureEach {
             jvmArgs("-Duser.language=en", "-Duser.country=US", "-Duser.timezone=UTC", "-Dfile.encoding=UTF-8", "-Djava.awt.headless=true")
+            if (roborazziRequested) {
+                outputs.doNotCacheIf("Roborazzi screenshots are always rendered, never restored from the build cache") { true }
+                outputs.upToDateWhen { false }
+            }
         }
     }
 }

@@ -1,11 +1,13 @@
 name: CodeQL
 
-# Static security analysis: Kotlin/Java sources (build-mode none: the CodeQL extractor currently supports Kotlin below
-# 2.4.30 and the project uses 2.5, so tracing a Gradle compile fails with "KotlinVersionTooRecentError") and the
-# workflow files themselves. The jobs are skipped while the repository is private: code scanning needs GitHub Advanced
-# Security there ("Code scanning is not enabled for this repository"), it is free once the repository is public.
-# Revisit build-mode (manual compile gives better Kotlin data flow) when CodeQL supports the project's Kotlin version. On pull requests, pushes to main and weekly (new queries land continuously).
-# Results appear under Security > Code scanning. Free for public repositories.
+# Static security analysis of the workflow files ("actions"). Kotlin is NOT analysed for now: CodeQL extracts Kotlin
+# only while tracing a compile (build-mode none covers Java only, and the project has no Java sources, so that job
+# failed with "could not process any code written in Java/Kotlin"), and the extractor supports Kotlin up to 2.4.20
+# while the project uses 2.5 ("KotlinVersionTooRecentError"). Add back
+#   - language: java-kotlin
+#     build-mode: manual
+# with a Gradle compile step once CodeQL supports the project's Kotlin version.
+# On pull requests, pushes to main and weekly (new queries land continuously). Results: Security > Code scanning.
 
 on:
   push:
@@ -36,8 +38,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - language: java-kotlin
-            build-mode: none
           - language: actions
             build-mode: none
     steps:

@@ -123,6 +123,8 @@ androidx-test-core = { module = "androidx.test:core", version.ref = "androidxTes
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }
 androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestExtJunit" }
 androidx-test-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "uiautomator" }
+# Runtime floor for the Guava that CameraX/Media3 bring in transitively (GHSA-xxph-c9ww-hj94, fixed in 33.7.2).
+guava-android = { module = "com.google.guava:guava", version = "33.7.2-android" }
 # Compile-time only: ATF exposes Guava types (ImmutableSet) in its API; the runtime copy comes from ATF itself.
 guava-android-atf = { module = "com.google.guava:guava", version = "28.2-android" }
 androidx-test-espresso-accessibility = { module = "androidx.test.espresso:espresso-accessibility", version.ref = "espressoAccessibility" }

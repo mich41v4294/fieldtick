@@ -65,8 +65,7 @@ Check names are the job names shown in the pull request checks:
 |---|---|---|
 | `Build, unit and Robolectric tests, lint` | `ci.yml` | yes |
 | `Unit tests (core)`, `Unit tests (feature)`, `Unit tests (apps)` | `ci.yml` | yes (sharded unit and Robolectric tests) |
-| `Analyze (java-kotlin)` | `codeql.yml` | yes (after its first successful run, so GitHub knows the name; the CodeQL jobs only run once the repository is public) |
-| `Analyze (actions)` | `codeql.yml` | yes (same) |
+| `Analyze (actions)` | `codeql.yml` | yes (after its first successful run, so GitHub knows the name). Kotlin is not analysed until CodeQL supports Kotlin 2.5, see `codeql.yml` |
 | `Dependency review` | `dependency-review.yml` | yes |
 | `Submit the Gradle dependency graph` | `dependency-graph.yml` | no (the review waits for its snapshot) |
 | `Compare screenshots with the main baseline` | `ci.yml` | **no**, informational by design |
@@ -77,7 +76,7 @@ gh api -X PUT repos/OWNER/REPO/branches/main/protection --input - <<'JSON'
   "required_status_checks": {"strict": false, "contexts": [
     "Build, unit and Robolectric tests, lint",
     "Unit tests (core)", "Unit tests (feature)", "Unit tests (apps)",
-    "Analyze (java-kotlin)", "Analyze (actions)", "Dependency review"]},
+    "Analyze (actions)", "Dependency review"]},
   "enforce_admins": false,
   "required_pull_request_reviews": {"required_approving_review_count": 0, "dismiss_stale_reviews": true},
   "restrictions": null,

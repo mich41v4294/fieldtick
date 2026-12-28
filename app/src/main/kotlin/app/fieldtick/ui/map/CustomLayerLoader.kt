@@ -137,8 +137,10 @@ class CustomLayerLoader(
             }
             emit(CustomLayerSet(layers, failed, indexed, indexing, areaCounts))
         }
-        publish()
+        // Taken before the first publish: a job that completes in between is then still joined and published again
+        // (taken after, it would stay listed as indexing in the last emitted set).
         val pending = slots.mapNotNull { it.job }.filter { !it.result.isCompleted }
+        publish()
         if (pending.isEmpty()) return
         coroutineScope {
             val ticker = launch { progress.collect { publish() } }

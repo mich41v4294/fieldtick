@@ -208,6 +208,11 @@ data class SessionState(
     val incompleteBuffers: Int = 0,
     /** Why connecting can't work on this phone/detector right now (shown to the user); null = none known. */
     val problem: LinkProblem? = null,
+    /**
+     * The BLE detector is paired in Android's Bluetooth settings although it uses no pairing: Android drops the link
+     * every 30 s (failed encryption, then an unanswered pairing request). The user has to remove the pairing.
+     */
+    val unneededPairing: Boolean = false,
     /** The user turned the detector off from the app: the session ended on purpose and won't reconnect. */
     val poweredOff: Boolean = false,
     /** Active transport family (BLE / USB / SPP / LAN / Audio / SIM). */
@@ -1074,6 +1079,8 @@ class DeviceSession(
                 } else if (g != null) {
                     try {
                         g.open(timeoutMs = if (useAuto) AUTOCONNECT_TIMEOUT_MS else 20_000, autoConnect = useAuto)
+                        val unneeded = g.unneededSystemBond
+                        updateIf(gen) { if (it.unneededPairing != unneeded) it.copy(unneededPairing = unneeded) else it }
                     } catch (e: Exception) {
                         // Two failed direct connects → one background connect → two direct again …
                         if (e !is CancellationException && e !is MtuTooSmallException) {

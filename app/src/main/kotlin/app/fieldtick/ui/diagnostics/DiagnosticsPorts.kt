@@ -45,6 +45,9 @@ interface DiagnosticsFiles {
     /** App, phone and OS details for the bundle. */
     fun appInfo(): String
 
+    /** Bluetooth lines Android logged inside this app's process ([BluetoothAppLog]); "" when unavailable. */
+    suspend fun bluetoothLog(): String = ""
+
     /** Redacts personal data from bundle texts and capture names (salt random per install). */
     fun redactor(): DebugRedactor
 
@@ -103,6 +106,9 @@ class AppDiagnosticsFiles(private val app: FieldTickApp) : DiagnosticsFiles {
     override fun redactor(): DebugRedactor = cachedRedactor ?: synchronized(this) {
         cachedRedactor ?: DebugRedactor(redactionSalt(File(app.noBackupFilesDir, "diag_salt"))).also { cachedRedactor = it }
     }
+
+    // Runs `logcat` (blocking, bounded by BluetoothAppLog.TIMEOUT_S): never on the main thread.
+    override suspend fun bluetoothLog(): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { BluetoothAppLog.read() }
 
     override fun appInfo(): String = buildString {
         val pm = app.packageManager

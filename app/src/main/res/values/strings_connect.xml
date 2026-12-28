@@ -77,4 +77,16 @@
     <string name="ft_connect_transport_unavailable">This transport is not active in this build yet.</string>
     <string name="ft_connect_ble_mac_label">BLE MAC address</string>
     <string name="ft_connect_lg_profile_first">Save a text-line profile first</string>
+    <string name="ft_link_unneeded_pairing_title">Detector paired in Bluetooth settings</string>
+    <string name="ft_link_unneeded_pairing_body">%1$s is paired in Android’s Bluetooth settings, but it doesn’t use pairing. Android then drops the connection every 30\u00A0seconds. Open Bluetooth settings, choose %1$s and tap Forget. FieldTick connects without pairing.</string>
+    <string name="ft_link_unneeded_pairing_action">Bluetooth settings</string>
+    <string name="ft_link_unneeded_pairing_fallback_name">The detector</string>
+    <string name="ft_bt_debug_title">Debug the Bluetooth connection?</string>
+    <string name="ft_bt_debug_body">System Bluetooth logs show what happened between the phone and the detector, which FieldTick itself can’t see.\n\n1. Open Developer options (if they are hidden, tap Build number seven times in Settings › About phone).\n2. Turn on “Enable Bluetooth HCI snoop log” (choose “Enabled”), then turn Bluetooth off and on.\n3. Use FieldTick until the problem happens again.\n4. In Developer options, tap “Take bug report” (full report) and share it together with FieldTick’s bug report from Diagnostics.\n\nA system bug report contains details about your phone: share it only with people you trust, and turn the snoop log off afterwards.</string>
+    <string name="ft_bt_debug_open_developer">Developer options</string>
+    <string name="ft_bt_debug_export_now">Export without</string>
+    <string name="ft_bt_debug_close">Close</string>
+    <string name="ft_bt_debug_hint_title">The detector keeps disconnecting</string>
+    <string name="ft_bt_debug_hint_body">The Bluetooth connection dropped %1$d\u00A0times during this survey. Do you want to debug it?</string>
+    <string name="ft_bt_debug_hint_action">Debug Bluetooth</string>
 </resources>

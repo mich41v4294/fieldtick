@@ -41,6 +41,8 @@ class DebugRedactor(private val salt: String) {
     fun text(s: String): String {
         var t = s
         t = MAC.replace(t) { "MAC" + hash(it.value.replace('-', ':')) }
+        // Android logs Bluetooth addresses masked ("XX:XX:XX:XX:AB:CD"): the visible bytes go too.
+        t = MASKED_MAC.replace(t, "MAC#masked")
         t = SERIAL.replace(t) { serial(it.value) }
         t = JSON_IDENTIFIER_FIELD.replace(t) { m ->
             "\"${m.groupValues[1]}\":\"${identifierValue(m.groupValues[1], m.groupValues[2])}\""
@@ -120,6 +122,7 @@ class DebugRedactor(private val salt: String) {
 
     companion object {
         private val MAC = Regex("""\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b""")
+        private val MASKED_MAC = Regex("""\b(?:[Xx]{2}:){4}[0-9A-Fa-f]{2}:[0-9A-Fa-f]{2}\b""")
         private val SERIAL = Regex("""\bRC-(\d{3}[A-Za-z]?)-\d{3,}\b""", RegexOption.IGNORE_CASE)
         private const val JSON_STRING_VALUE = """((?:[^"\\]|\\.)*)"""
         private val JSON_IDENTIFIER_FIELD = Regex(

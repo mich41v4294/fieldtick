@@ -85,7 +85,13 @@ fun FtTrackedText(text: String, tracker: FtRowLines, modifier: Modifier = Modifi
 @Composable
 private fun SupportingOrNull(text: String?, tracker: FtRowLines): (@Composable () -> Unit)? = text?.let { { FtTrackedText(it, tracker) } }
 
-/** Navigates somewhere. Optional trailing value or badge and a chevron. */
+/**
+ * Navigates somewhere. Optional trailing value or badge and a chevron.
+ *
+ * The list item measures [trailing] first and gives the title what is left, so keep it short (a number, a word). Anything
+ * that can be long once translated or at a large font scale, such as a status chip, goes in [below]: it sits under the
+ * summary at the full text width and wraps there instead of squeezing the title.
+ */
 @Composable
 fun FtNavRow(
     title: String,
@@ -97,6 +103,7 @@ fun FtNavRow(
     trailing: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
     showChevron: Boolean = true,
+    below: (@Composable () -> Unit)? = null,
 ) {
     val rowLines = rememberFtRowLines()
     SegmentedListItem(
@@ -105,7 +112,8 @@ fun FtNavRow(
         modifier = modifier.gloveRow(shapes),
         enabled = enabled,
         leadingContent = leading,
-        verticalAlignment = rowLines.alignment,
+        // Title, summary and the content below make a three-line item: icon and chevron go to the top.
+        verticalAlignment = if (below != null) Alignment.Top else rowLines.alignment,
         trailingContent = if (trailing != null || showChevron) {
             {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -114,7 +122,14 @@ fun FtNavRow(
                 }
             }
         } else null,
-        supportingContent = SupportingOrNull(summary, rowLines),
+        supportingContent = if (below != null) {
+            {
+                Column {
+                    if (summary != null) FtTrackedText(summary, rowLines)
+                    below()
+                }
+            }
+        } else SupportingOrNull(summary, rowLines),
     ) { Text(title) }
 }
 

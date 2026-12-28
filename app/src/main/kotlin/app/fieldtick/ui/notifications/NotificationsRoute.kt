@@ -11,12 +11,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -27,6 +30,7 @@ import app.fieldtick.designsystem.FtNavRow
 import app.fieldtick.designsystem.FtRowGroup
 import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.designsystem.FtScreenScaffold
+import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtStatusChip
 import app.fieldtick.designsystem.FtSupportingText
 import app.fieldtick.designsystem.FtTone
@@ -65,23 +69,30 @@ fun NotificationsRoute(onBack: () -> Unit) {
                 FtRowGroup(header = stringResource(group.title)) {
                     for (spec in specs) row { shapes ->
                         val state = remember(refresh) { NotificationChannels.stateOf(context, spec.id) }
+                        // The status sits under the description, not in the trailing slot: there a long label
+                        // ("Zapnuto, zobrazí se na obrazovce") took the width and left the name one letter wide.
+                        // The row stays one button; its merged text reads name, description and status.
                         FtNavRow(
                             title = stringResource(spec.name),
                             summary = stringResource(spec.description),
                             shapes = shapes,
                             onClick = { context.openSafely(NotificationChannels.channelSettingsIntent(context, spec.id)) },
-                            leading = { FtRowIcon(Icons.Rounded.Notifications) },
-                            trailing = {
+                            leading = { FtRowIcon(state.icon()) },
+                            below = {
                                 FtStatusChip(
                                     label = stringResource(state.label()),
                                     tone = if (state == NotificationChannels.State.OFF) FtTone.Warn else FtTone.Ok,
+                                    modifier = Modifier.padding(top = FtSpacing.s),
+                                    // Never cut the status short: at a large font it wraps to a third line.
+                                    maxLines = Int.MAX_VALUE,
                                 )
                             },
                         )
                     }
                 }
             }
-            FtRowGroup(header = null) {
+            // Set apart from the last category, so it does not read as one of its channels.
+            FtRowGroup(modifier = Modifier.padding(top = FtSpacing.l, bottom = FtSpacing.l), header = null) {
                 row { shapes ->
                     FtNavRow(
                         title = stringResource(R.string.ft_notifs_all),
@@ -93,6 +104,13 @@ fun NotificationsRoute(onBack: () -> Unit) {
             }
         }
     }
+}
+
+/** Decorative bell that follows the state; the chip under the description carries it in words. */
+private fun NotificationChannels.State.icon(): ImageVector = when (this) {
+    NotificationChannels.State.OFF -> Icons.Rounded.NotificationsOff
+    NotificationChannels.State.SILENT, NotificationChannels.State.ON -> Icons.Rounded.Notifications
+    NotificationChannels.State.ALERT -> Icons.Rounded.NotificationsActive
 }
 
 private fun NotificationChannels.State.label(): Int = when (this) {

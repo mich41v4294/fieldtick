@@ -5,6 +5,8 @@ FieldTick is not a certified dosimeter or a safety instrument. Do not use it to 
 Group mode
 - Friends' live positions, tracks and finds on your map, and yours on theirs
 - End-to-end encrypted between devices, no server, no account
+- Several organizers per group; each new member sees earlier outings only if an organizer shares them
+- Leaderboards for each outing and for the whole group
 
 Detectors ({detector_models#model|models})
 - Families ({detector_families}): {detector_list}
@@ -19,12 +21,14 @@ Live reading
 Spectrum and measurements
 - Gamma spectrum with peaks and U, Th and K line markers
 - An indicative isotope hint, and a standard rock measurement that counts until the result settles
+- A rock catalogue with photos, filters, side-by-side comparison and a printable mineral sheet
 
 Maps, sessions and finds
 - Your track and your finds on an offline-capable map, with optional community layers
 - LiDAR terrain overlay for {lidar_regions#region|regions}, such as Czechia, Slovakia, Poland and Germany
-- Sessions with a dose-rate chart, hotspots and the track
+- Sessions with a dose-rate chart, hotspots and the track, and a timeline to play the walk back on the map
 - Finds with photo, notes and a shareable card that blurs the place
+- Quick capture on the Live screen: photo, voice note and name without leaving the reading
 - Import and export of GPX, CSV and other common formats
 
 Wear OS

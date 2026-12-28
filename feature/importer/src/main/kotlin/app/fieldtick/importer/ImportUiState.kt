@@ -30,7 +30,7 @@ data class ImportQueueItem(
             when (val p = preview) {
                 is ImportPreview.DetectorConfig -> p.pluginRegistered && p.validation.valid
                 is ImportPreview.Track -> p.duplicateSessionId == null || options.allowDuplicateTrack
-                is ImportPreview.Gpx -> p.duplicateLayerId == null || options.allowDuplicateMapLayer
+                is ImportPreview.Gpx -> (p.duplicateLayerId == null || options.allowDuplicateMapLayer) && !p.nothingLeft(options.importMapAreas)
                 else -> true
             }
 }

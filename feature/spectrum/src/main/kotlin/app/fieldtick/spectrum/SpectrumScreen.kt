@@ -97,6 +97,7 @@ import app.fieldtick.signal.spectrum.EnergyResolution
 import app.fieldtick.signal.spectrum.Series
 import app.fieldtick.spectrum.plot.CursorSteps
 import app.fieldtick.spectrum.plot.PlotContent
+import app.fieldtick.spectrum.plot.PlotMath
 import app.fieldtick.spectrum.plot.PlotModel
 import app.fieldtick.spectrum.plot.SpectrumPlot
 import app.fieldtick.spectrum.plot.SpectrumPlotState
@@ -380,8 +381,8 @@ private fun PlotControls(plotState: SpectrumPlotState, model: PlotModel, peaks: 
         } else {
             val ch = CursorSteps.nearestChannel(cal, channels, cursor)
             val counts = ch?.let { model.rawCounts[it] }
-            if (counts == null) Fmt.decimal(String.format(Locale.ROOT, "%.1f", cursor), locale) + "\u00A0keV"
-            else stringResource(R.string.sp_cursor_readout, Fmt.decimal(String.format(Locale.ROOT, "%.1f", cursor), locale), ch, countsText(counts))
+            if (counts == null) Fmt.decimal(PlotMath.cursorEnergy(cursor), locale) + "\u00A0keV"
+            else stringResource(R.string.sp_cursor_readout, Fmt.decimal(PlotMath.cursorEnergy(cursor), locale), ch, countsText(counts))
         }
         Text(
             readout,

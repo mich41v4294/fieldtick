@@ -19,7 +19,7 @@
     <string name="backup_share">Share backup…</string>
     <string name="backup_save">Save to…</string>
     <string name="backup_share_hint">Share sends one ZIP with everything to any app: pick Google Drive, Nextcloud or e-mail. Save to… puts it in a folder you choose. No account setup needed.</string>
-    <string name="backup_reminder_body">Back up now, so a lost or reset phone doesn\'t take your sessions, finds and photos with it.</string>
+    <string name="backup_reminder_body">Back up now, so a lost or reset phone doesn’t take your sessions, finds and photos with it.</string>
     <string name="backup_progress_preparing">Preparing backup…</string>
     <string name="backup_progress_saving">Saving… %1$s</string>
     <string name="backup_progress_checking">Checking the backup…</string>
@@ -27,7 +27,7 @@
 
     <!-- Automatic backup into a folder (SAF tree) -->
     <string name="backup_auto_header">Automatic backup</string>
-    <string name="backup_auto_footer">FieldTick writes a new ZIP into the folder and keeps the newest ones. Works with phone storage, SD cards and folder-sync apps such as Nextcloud or Syncthing. Google Drive usually can\'t be picked here; use Share instead, and FieldTick reminds you when a backup is due.</string>
+    <string name="backup_auto_footer">FieldTick writes a new ZIP into the folder and keeps the newest ones. Works with phone storage, SD cards and folder-sync apps such as Nextcloud or Syncthing. Google Drive usually can’t be picked here; use Share instead, and FieldTick reminds you when a backup is due.</string>
     <string name="backup_folder_choose">Choose a folder…</string>
     <string name="backup_folder_choose_summary">A fresh backup every day, without you doing anything</string>
     <string name="backup_folder_change">Change</string>
@@ -44,9 +44,9 @@
     <string name="backup_folder_remove_summary">Backups already in the folder stay there.</string>
     <string name="backup_folder_remove_title">Turn off automatic backup?</string>
     <string name="backup_folder_remove_confirm">Turn off</string>
-    <string name="backup_folder_unsupported_title">This folder can\'t take automatic backups</string>
-    <string name="backup_folder_unsupported_title_named">“%1$s” can\'t take automatic backups</string>
-    <string name="backup_folder_unsupported_body">The app behind this folder (Google Drive, for example) doesn\'t let other apps create files in it. Use Share backup… or Save to… instead; FieldTick reminds you when a backup is due.</string>
+    <string name="backup_folder_unsupported_title">This folder can’t take automatic backups</string>
+    <string name="backup_folder_unsupported_title_named">“%1$s” can’t take automatic backups</string>
+    <string name="backup_folder_unsupported_body">The app behind this folder (Google Drive, for example) doesn’t let other apps create files in it. Use Share backup… or Save to… instead; FieldTick reminds you when a backup is due.</string>
     <string name="backup_folder_lost_title">FieldTick lost access to the backup folder</string>
     <string name="backup_folder_lost_body">The folder was removed or its permission was revoked. Choose it again to keep automatic backups running.</string>
     <string name="backup_folder_failed_title">The last automatic backup failed</string>

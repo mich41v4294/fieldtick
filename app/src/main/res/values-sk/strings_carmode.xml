@@ -36,6 +36,7 @@
     <string name="car_stat_spots">Miesta</string>
     <string name="car_distance_km">%1$s km</string>
     <string name="car_distance_m">%1$d m</string>
+    <string name="car_start_locked">Zastavte auto, aby ste mohli začať jazdu. Ak nešoférujete, zapnite režim spolujazdca.</string>
     <string name="car_locked_hint">Podrobnosti sa zobrazia, keď auto stojí.</string>
     <string name="car_spot_saved">Miesto uložené</string>
     <string name="car_spot_no_position">Bez polohy, miesto sa neuložilo</string>

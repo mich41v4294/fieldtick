@@ -56,6 +56,19 @@ class PlaybackTrackTest {
         assertThat(PlaybackSpeed.FIT_30S.factor(0)).isGreaterThan(0.0)
     }
 
+    @Test fun oneSecondAtOneTimesIsOneSecondOfSessionTimeAt60Hz() {
+        // Truncating each 16.67 ms frame to 16 ms played a 1x walk 4 % slow (960 ms per real second).
+        var cursor = 0L
+        var carry = 0.0
+        repeat(60) {
+            val (ms, rest) = PlaybackMath.step(16_666_667L, 1.0, carry)
+            cursor += ms
+            carry = rest
+        }
+        assertThat(cursor).isAtLeast(999L)
+        assertThat(cursor).isAtMost(1_000L)
+    }
+
     @Test fun buildKeepsOnlySamplesWithAFixAndMapsTimeToPosition() {
         val samples = listOf(
             sample(0, lat = null, lon = null),
@@ -144,6 +157,27 @@ class PlaybackTrackTest {
         assertThat(PlaybackIndex.of(null, chart).timeNearestTo(50.0, 12.0)).isNull()
         assertThat(index.firstMs).isEqualTo(0L)
         assertThat(index.lastMs).isEqualTo(29_000L)
+    }
+
+    @Test fun insideAGpsGapTheReadoutComesFromTheChartNotTheLastFix() {
+        // 0-10 s with GPS, then 10 minutes without a fix (an adit), then GPS again from 600 s.
+        val samples = List(11) { sample(it * 1000L, dose = 0.1) } + List(11) { sample(600_000L + it * 1000L, dose = 0.1) }
+        val track = PlaybackTrack.build(samples, DoubleArray(samples.size) { it * 1.5 })!!
+        // The chart has every reading: hot in the middle of the gap.
+        val chart = (0..61).map { i ->
+            val dose = if (i in 25..35) 5.0 else 0.1
+            ChartPoint(i.toLong(), i * 10_000L, 8.0, 8.0, 8.0, dose, dose, dose, 10)
+        }
+        val index = PlaybackIndex.of(track, chart)
+        val r = index.readingAt(300_000L)!!
+        assertThat(r.doseMicroSvH).isEqualTo(5.0)
+        assertThat(r.timeMs).isEqualTo(300_000L)
+        assertThat(r.hasPosition).isFalse()
+        // The map marker still has somewhere to be: the nearest fix (never NaN for MapLibre).
+        assertThat(index.positionAt(300_000L)!!.hasPosition).isTrue()
+        // Next to a fix the track still wins (its per-sample reading and position).
+        assertThat(index.readingAt(10_400L)!!.hasPosition).isTrue()
+        assertThat(index.readingAt(25_000L)!!.timeMs).isEqualTo(10_000L)
     }
 
     @Test fun scrubbingAHugeTrackIsAnIndexLookup() {

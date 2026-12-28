@@ -125,7 +125,6 @@
         <item quantity="other">%1$d položiek · %2$s</item>
     </plurals>
     <string name="dreq_group_required">Povinné</string>
-    <string name="dreq_removed">Nahradené kódmi: %1$s</string>
     <string name="dreq_preview_show">Zobraziť náhľad</string>
     <string name="dreq_preview_hide">Skryť náhľad</string>
     <string name="dreq_review_note_label">Vaša poznámka (nepovinné)</string>

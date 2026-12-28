@@ -32,7 +32,7 @@
     <string name="ft_settings_ok">OK</string>
     <string name="ft_settings_test_alarm_watch">Test alarm from FieldTick</string>
     <string name="ft_settings_msg_backup_cancelled">Backup cancelled</string>
-    <string name="ft_settings_msg_share_failed">Couldn\'t prepare the backup: %1$s</string>
+    <string name="ft_settings_msg_share_failed">Couldn’t prepare the backup: %1$s</string>
     <string name="ft_settings_msg_folder_ready">Automatic backup is set up. The first backup runs now.</string>
     <string name="ft_settings_msg_folder_backup_started">Backing up to the folder…</string>
     <string name="ft_settings_share_title">Back up FieldTick to…</string>

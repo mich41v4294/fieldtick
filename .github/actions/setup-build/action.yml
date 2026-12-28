@@ -12,14 +12,21 @@ runs:
         distribution: temurin
         java-version: "21"
 
+    # The `env` context does not hold the runner's own environment (ANDROID_HOME), so `${{ env.ANDROID_HOME }}` was empty
+    # and the cache path became /platforms/... ("Path Validation Error", never saved). Read it in a shell step instead.
+    - name: Android SDK location
+      id: sdk
+      shell: bash
+      run: echo "home=$ANDROID_HOME" >> "$GITHUB_OUTPUT"
+
     # Keep in sync with compileSdk (release(37) { minorApiLevel = 2 }) and the build tools AGP uses.
     - name: Cache Android SDK packages
       id: sdk-cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
-          ${{ env.ANDROID_HOME }}/platforms/android-37.2
-          ${{ env.ANDROID_HOME }}/build-tools/37.0.0
+          ${{ steps.sdk.outputs.home }}/platforms/android-37.2
+          ${{ steps.sdk.outputs.home }}/build-tools/37.0.0
         key: android-sdk-${{ runner.os }}-platforms-37.2-build-tools-37.0.0
 
     - name: Install Android SDK packages

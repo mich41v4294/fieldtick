@@ -39,17 +39,17 @@
 
     <string name="sound_handsfree_header">Hands-free</string>
     <string name="sound_headset_button">Earbud tap announces</string>
-    <string name="sound_headset_button_summary">A play/pause tap on your earbuds speaks the current reading. While a session runs, music players won\'t receive that tap.</string>
+    <string name="sound_headset_button_summary">A play/pause tap on your earbuds speaks the current reading. While a session runs, music players won’t receive that tap.</string>
     <string name="sound_phone_speaker">Alarms on the phone speaker too</string>
     <string name="sound_phone_speaker_summary">At alarm volume, in case the earbuds are out or disconnected</string>
 
     <string name="tts_header">Voice</string>
-    <string name="tts_error_title">Speech isn\'t working</string>
+    <string name="tts_error_title">Speech isn’t working</string>
     <string name="tts_engine">Speech engine</string>
     <string name="tts_engine_default">Phone default</string>
     <string name="tts_language">Language</string>
     <string name="tts_language_default">Phone language (falls back to English)</string>
-    <string name="tts_language_unavailable_fallback">%1$s isn\'t installed, using %2$s</string>
+    <string name="tts_language_unavailable_fallback">%1$s isn’t installed, using %2$s</string>
     <string name="tts_language_needs_download">Voice data needs to be downloaded</string>
     <string name="tts_language_not_installed">Not installed in this engine</string>
     <string name="tts_rate">Speech rate</string>
@@ -60,7 +60,7 @@
     <string name="unit_seconds_short">%1$d\u00A0s</string>
     <string name="unit_minutes_short">%1$d\u00A0min</string>
     <string name="sound_watch_speaker">Watch speaker</string>
-    <string name="sound_watch_speaker_summary">Sound on the watch itself, for when you don\'t wear earbuds. While the phone plays in earbuds, the watch sounds alarms only.</string>
+    <string name="sound_watch_speaker_summary">Sound on the watch itself, for when you don’t wear earbuds. While the phone plays in earbuds, the watch sounds alarms only.</string>
     <string name="sound_watch_speaker_off">Off</string>
     <string name="sound_watch_speaker_alarms">Alarms</string>
     <string name="sound_watch_speaker_readings">+ Speech</string>

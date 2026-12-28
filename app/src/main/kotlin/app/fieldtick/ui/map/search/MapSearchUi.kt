@@ -144,7 +144,10 @@ internal fun UnifiedMapSearch(
             SearchRanking.local(MapSearchSources.indexed(indexed, q), q, near, limit = 6)
         }
     }
-    val placeHits = remember(q, gazetteer, near) { SearchRanking.places(gazetteer.search(q), near) }
+    // Search, ranking and the "near <town>" context are computed once per result set off the main thread (never in composition).
+    val placeHits by produceState(emptyList<SearchResult>(), q, gazetteer, near) {
+        value = withContext(Dispatchers.Default) { SearchRanking.places(gazetteer.search(q), near, gazetteer = gazetteer) }
+    }
     // Community rows come from the community layers' own search (local suggestions while typing, server on submit).
     LaunchedEffect(q, community.enabled) { if (community.enabled) communityActions.onSearchQuery(query) }
     val communityRows = remember(community.search.local) { community.search.local }
@@ -355,7 +358,9 @@ private fun OnlineSwitch(enabled: Boolean, onChange: (Boolean) -> Unit) {
 private fun ResultRow(r: SearchResult, onClick: () -> Unit, glove: Boolean) {
     val kind = kindLabel(r.kind)
     val distance = r.distanceM?.let { formatDistance(it) }
-    val subtitle = listOfNotNull(kind, r.subtitle.takeIf { it.isNotBlank() }, distance).joinToString(" · ")
+    // "Village · CZ · near Ostrov · 6.1 km": the nearest larger town tells several places of one name apart.
+    val near = r.near?.let { stringResource(R.string.ms_near, it) }
+    val subtitle = listOfNotNull(kind, r.subtitle.takeIf { it.isNotBlank() }, near, distance).joinToString(" · ")
     val share = stringResource(R.string.ms_share)
     val goTo = stringResource(R.string.ms_go_to)
     val shareLocationSheet = app.fieldtick.ui.location.LocalShareLocation.current

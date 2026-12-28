@@ -175,13 +175,14 @@ class RockRankingViewModel(
     private val prefs: RecordsPrefs,
     appScope: CoroutineScope,
     dispatchers: RecordsDispatchers = RecordsDispatchers(),
+    saved: androidx.lifecycle.SavedStateHandle = androidx.lifecycle.SavedStateHandle(),
 ) : RecordsViewModel(appScope, dispatchers), RockRankingActions {
 
     /** Rank only standard-protocol measurements (fair comparison); default on, not persisted. */
     private val onlyStandard = kotlinx.coroutines.flow.MutableStateFlow(true)
 
     /** The photo catalogue (second view of the Rocks tab): its controls, entries and compare spectra. */
-    private val catalogue = CatalogueSource(store, files, dispatchers)
+    private val catalogue = CatalogueSource(store, files, dispatchers, saved)
 
     private val ranking = combine(
         prefs.rockOrder.flatMapLatest { (order, settled) -> store.observeRocks(order.toSort(), settled).map { Triple(order, settled, it) } },
@@ -212,8 +213,8 @@ class RockRankingViewModel(
             RockRankingUiState(order = prefs.rockOrder.value.first, onlySettled = prefs.rockOrder.value.second, loading = true),
         )
 
-    override fun onViewChange(view: app.fieldtick.sessions.model.RocksView) { catalogue.view.value = view }
-    override fun onCatalogueControls(controls: app.fieldtick.sessions.model.CatalogueControls) { catalogue.controls.value = controls }
+    override fun onViewChange(view: app.fieldtick.sessions.model.RocksView) { catalogue.setView(view) }
+    override fun onCatalogueControls(controls: app.fieldtick.sessions.model.CatalogueControls) { catalogue.setControls(controls) }
     override suspend fun spectrumCurve(item: app.fieldtick.sessions.model.CatalogueItem) = catalogue.spectrumCurve(item)
     override fun onMakeSheet(request: app.fieldtick.sessions.sheet.MineralSheetRequest) {
         launchApp(R.string.rec_error_generic) { emit(MineralSheetJobs.run(request, files, dispatchers.io)) }

@@ -23,6 +23,7 @@ class CompassHeadingSource(context: Context) {
             close()
             return@callbackFlow
         }
+        var lastSent: Float? = null
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 val heading = when (event.sensor.type) {
@@ -30,12 +31,20 @@ class CompassHeadingSource(context: Context) {
                         rotationVectorHeading(event.values)
                     else -> null
                 }
-                heading?.let { trySend(it) }
+                // The rotation vector jitters at the sensor rate (tens of Hz) even for a phone lying still. Every emission rebuilds
+                // the map state and redraws the map, so only a real turn (MIN_TURN_DEG from the last one sent) gets through.
+                heading?.let { h ->
+                    val last = lastSent
+                    if (last == null || isTurn(last, h)) {
+                        lastSent = h
+                        trySend(h)
+                    }
+                }
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
-        if (!sensors.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)) close()
+        if (!sensors.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)) close()
         awaitClose { sensors.unregisterListener(listener) }
     }.distinctUntilChanged()
 
@@ -51,6 +60,14 @@ class CompassHeadingSource(context: Context) {
     }
 
     companion object {
+        /** Smallest heading change worth a redraw; the map cone is not readable to better than this. */
+        internal const val MIN_TURN_DEG = 3f
+
+        internal fun isTurn(last: Float, now: Float): Boolean {
+            val d = kotlin.math.abs(now - last) % 360f
+            return minOf(d, 360f - d) >= MIN_TURN_DEG
+        }
+
         /** Android azimuth is already clockwise from magnetic north, like FieldTick headings. */
         internal fun headingFromAndroidAzimuth(azimuthRadians: Double): Float? =
             normalizeHeading(Math.toDegrees(azimuthRadians))

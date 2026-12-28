@@ -14,6 +14,8 @@ import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.GeoFix
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -26,8 +28,15 @@ class GroupFeedSink(
     private val scope: CoroutineScope,
     /** Adds the small photo copies to a shared find; null = no photos are sent. */
     private val photos: GroupPhotoSender? = null,
+    /** The first send of a new find waits this long (or until [release]); see [onFind]. */
+    private val holdMs: Long = FIRST_SEND_HOLD_MS,
+    private val io: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
+    private val findRow: suspend (Long) -> app.fieldtick.data.db.Find? = { id -> data().finds.get(id) },
 ) : IntegrationSink {
     private var lastDeviceState: Pair<Int?, Boolean>? = null
+
+    /** New finds whose first send is held back, by find id (see [onFind]). */
+    private val held = java.util.concurrent.ConcurrentHashMap<Long, Job>()
 
     override fun onReading(state: SurveyState, fix: GeoFix?, fixFromDetector: Boolean) {
         val f = feed() ?: return
@@ -52,18 +61,71 @@ class GroupFeedSink(
         }
     }
 
+    /**
+     * A new find is not sent the moment it is marked: the first send waits until the quick-capture panel closes
+     * ([release]), the user picks its visibility or renames it (those edits go through [GroupFindSync] and share it at
+     * once, a Private choice never does), or [holdMs] pass, whichever comes first. Car mode, the Quick Settings tile and
+     * the watch have no panel and get the plain hold. The row is read when the hold ends, so friends get the name typed
+     * meanwhile, and a find made Private or undone in the window is never sent. A hold lost to process death is made up
+     * by [GroupRuntime]'s sweep of the outing session's unsent finds.
+     */
     override fun onFind(state: SurveyState, find: FindSummary, fixFromDetector: Boolean) {
+        if (feed() == null) return
+        hold(find.id)
+    }
+
+    /** Holds the first send of the find [id] (also used for a find placed on the map). */
+    fun hold(id: Long) {
+        val job = scope.launch(io, start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            delay(holdMs)
+            if (held.remove(id, coroutineContext[Job]!!)) send(id)
+        }
+        held.put(id, job)?.cancel()
+        job.start()
+    }
+
+    /** The quick-capture panel for [id] closed (or switched to another find): send it now if it is still held. */
+    fun release(id: Long) {
+        val job = held.remove(id) ?: return
+        job.cancel()
+        scope.launch(io) { send(id) }
+    }
+
+    /** True while the first send of [id] is held back. */
+    fun isHeld(id: Long): Boolean = held.containsKey(id)
+
+    /** Ends the hold of [id] without sending: an explicit level choice shared it (Group / Public) or keeps it here (Private). */
+    fun drop(id: Long) { held.remove(id)?.cancel() }
+
+    private suspend fun send(id: Long) {
         val f = feed() ?: return
-        scope.launch(Dispatchers.IO) {
-            runCatching {
-                val row = data().finds.get(find.id) ?: return@runCatching
-                // Private finds (visibility Private) are never sent; Group and Public finds are.
-                f.onFind(snapshot(row, photos))
-            }
+        runCatching {
+            val row = findRow(id) ?: return
+            // Private finds (visibility Private) are never sent; Group and Public finds are (the engine also skips one an
+            // edit in the hold window has shared already).
+            f.onFind(snapshot(row, photos))
         }
     }
 
     companion object {
+        /** How long a new find waits for the quick-capture panel before its first send to the group. */
+        const val FIRST_SEND_HOLD_MS = 10_000L
+
+        /**
+         * Of a session's [rows], the finds a lost hold may have kept from the group (see GroupRuntime.sendUnsentFinds): Group
+         * level (the level a find gets automatically during an outing; a Public one was an explicit choice, shared when it was
+         * made, and one made while automatic sharing was off must not go out because it was switched on later), not a kept
+         * friend's find, made during the outing, and older than the hold (a find still held is sent by its own hold).
+         */
+        fun unsentCandidates(rows: List<app.fieldtick.data.db.Find>, outingStartMs: Long, nowMs: Long): List<app.fieldtick.data.db.Find> =
+            rows.filter { row ->
+                val snap = snapshot(row)
+                !snap.isPrivate && !snap.publishable &&
+                    row.originTripUuid?.startsWith(GroupFindKeeper.ORIGIN_PREFIX) != true &&
+                    app.fieldtick.group.FindSharing.madeDuringOuting(row.wallMs, outingStartMs) &&
+                    row.wallMs <= nowMs - FIRST_SEND_HOLD_MS
+            }
+
         /** The snapshot with photo references (thumbnails are generated here, off the main thread). */
         suspend fun snapshot(row: app.fieldtick.data.db.Find, photos: GroupPhotoSender?): FindSnapshot {
             val base = snapshot(row)
@@ -95,6 +157,10 @@ class GroupFindSync(
     private val photos: GroupPhotoSender? = null,
     /** The outing this phone takes part in (start and my finds already shared with it), null when none. */
     private val outing: suspend () -> OutingWindow? = { null },
+    /** The new find's first send is still held back ([GroupFeedSink.isHeld]). */
+    private val held: (Long) -> Boolean = { false },
+    /** Ends that hold without sending ([GroupFeedSink.drop]). */
+    private val endHold: (Long) -> Unit = {},
 ) {
     /** What the bulk-share check needs of the running outing. */
     data class OutingWindow(
@@ -129,6 +195,10 @@ class GroupFindSync(
         scope.launch(io) {
             runCatching {
                 for (id in ids) {
+                    // G-10: a new find whose first send is held back: a rename or a photo goes out with it when the hold ends (the
+                    // edit would otherwise share it at once, before a Private choice); an explicit level choice ends the hold here
+                    // (Group / Public share it now, Private never does)
+                    if (held(id)) { if (visibilityChosen) endHold(id) else continue }
                     val row = find(id) ?: continue
                     if (row.originTripUuid?.startsWith(GroupFindKeeper.ORIGIN_PREFIX) == true) continue
                     f.onFindEdited(GroupFeedSink.snapshot(row, photos).copy(shareExplicitly = visibilityChosen))

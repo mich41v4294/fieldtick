@@ -38,7 +38,7 @@ Generated from the settings registry (`core/model` `SettingsRegistry`) and the E
 | Settings › Sound & speech › Voice | Language | none (system default) | `audio.ttsLanguageTag` (string) | - |
 | Settings › Sound & speech › Voice | Speech rate | 1 × | `audio.speechRate` (float) | - |
 | Settings › Sound & speech › Voice | Speech engine | none (system default) | `ttsEngine` (string) | - |
-| Settings › Sound & speech › Hands-free | Watch speaker | OFF | `watch.speaker` (enum) | Sound on the watch itself, for when you don't wear earbuds. While the phone plays in earbuds, the watch sounds alarms only. |
+| Settings › Sound & speech › Hands-free | Watch speaker | OFF | `watch.speaker` (enum) | Sound on the watch itself, for when you don’t wear earbuds. While the phone plays in earbuds, the watch sounds alarms only. |
 | Settings › Display › Main reading | Big number shows | DOSE_RATE | `display.hero` (enum) | The other value is shown smaller underneath |
 | Settings › Display › Main reading | Dose-rate unit | MICRO_SV_H | `display.doseRateUnit` (enum) | - |
 | Settings › Display › Outdoors | Sunlight mode | Off | `display.sunlightMode` (boolean) | High-contrast black on white for direct sun |

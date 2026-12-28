@@ -15,7 +15,7 @@
     <string name="setup_status_ok">Done</string>
     <string name="setup_status_needed">Needs action</string>
     <string name="setup_status_recommended">Recommended</string>
-    <string name="setup_status_unknown">Can\'t check automatically</string>
+    <string name="setup_status_unknown">Can’t check automatically</string>
     <string name="setup_fix_allow">Allow</string>
     <string name="setup_fix_open_settings">Open settings</string>
     <string name="setup_fix_show_how">Show me how</string>
@@ -29,7 +29,7 @@
     <string name="setup_location">Precise location</string>
     <string name="setup_location_desc">For the GPS track and the position of finds. Only used while a session runs.</string>
     <string name="setup_battery">Unrestricted battery use</string>
-    <string name="setup_battery_desc">So Android doesn\'t stop the connection when the screen is off in your pocket. Android opens its list of apps: find FieldTick and choose unrestricted.</string>
+    <string name="setup_battery_desc">So Android doesn’t stop the connection when the screen is off in your pocket. Android opens its list of apps: find FieldTick and choose unrestricted.</string>
     <string name="setup_live_updates">Live reading in the status bar</string>
     <string name="setup_live_updates_desc">Shows the current reading as a chip at the top of the screen. Allow “Live updates” for FieldTick in notification settings.</string>
     <string name="setup_watch_full_screen">Full-screen alarms on the watch</string>
@@ -43,15 +43,15 @@
     <string name="safety_intro">FieldTick helps you find and measure radioactive minerals. Please read this once.</string>
     <string name="safety_accept">I understand</string>
     <string name="safety_not_dosimeter">Not a certified dosimeter</string>
-    <string name="safety_not_dosimeter_body">Readings come from a consumer detector and an app. Don\'t use them for official dosimetry or medical decisions.</string>
+    <string name="safety_not_dosimeter_body">Readings come from a consumer detector and an app. Don’t use them for official dosimetry or medical decisions.</string>
     <string name="safety_thresholds">You set the limits</string>
     <string name="safety_thresholds_body">Alarm levels are yours to choose. The defaults are a starting point, not a safety standard.</string>
     <string name="safety_can_fail">Alarms can fail</string>
-    <string name="safety_can_fail_body">Flat batteries, Bluetooth dropouts, earbuds out or a watch out of range can silence an alarm. Never let it replace your own judgment, and keep the detector\'s own alarm on.</string>
+    <string name="safety_can_fail_body">Flat batteries, Bluetooth dropouts, earbuds out or a watch out of range can silence an alarm. Never let it replace your own judgment, and keep the detector’s own alarm on.</string>
     <string name="safety_minerals">Uranium and thorium minerals</string>
-    <string name="safety_minerals_body">The main hazard is dust and radon, not just radiation. Wear gloves and a dust mask when breaking rock, don\'t eat or drink while handling samples, wash your hands, keep samples in sealed bags and store them away from living and sleeping areas, ideally ventilated.</string>
+    <string name="safety_minerals_body">The main hazard is dust and radon, not just radiation. Wear gloves and a dust mask when breaking rock, don’t eat or drink while handling samples, wash your hands, keep samples in sealed bags and store them away from living and sleeping areas, ideally ventilated.</string>
     <string name="safety_places">Respect places and rules</string>
-    <string name="safety_places_body">Stay out of protected areas, private land without permission and old mine workings, which can collapse. Follow the Žhavá místa rules: don\'t publish small occurrences, protected areas or open mine workings.</string>
+    <string name="safety_places_body">Stay out of protected areas, private land without permission and old mine workings, which can collapse. Follow the Žhavá místa rules: don’t publish small occurrences, protected areas or open mine workings.</string>
 
     <string name="welcome_title">FieldTick</string>
     <string name="welcome_body">A calm, hands-free companion for your radiation detector, so you can keep the phone in your pocket while you prospect.</string>

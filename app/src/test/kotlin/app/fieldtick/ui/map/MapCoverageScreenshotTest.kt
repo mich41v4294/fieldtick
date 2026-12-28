@@ -13,6 +13,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.room.Room
@@ -187,6 +192,52 @@ class MapCoverageScreenshotTest {
     @Test fun panelLight() = all("panel", ::panel, v = Variant.LIGHT)
     @Test fun panelDark() = all("panel", ::panel, v = Variant.DARK)
     @Test fun panelCsFont() = all("panel", ::panel, v = Variant.CS_FONT)
+    /** Renders [name] as a PNG (build/outputs/partial-sheets) so the peek and the expanded sheet can be looked at. */
+    private fun snap(name: String) {
+        val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
+        val dir = java.io.File("build/outputs/partial-sheets").apply { mkdirs() }
+        java.io.File(dir, "$name.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun setCards() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            FieldTickTheme(display = DisplayConfig(dynamicColor = false), darkTheme = false, colorScheme = FieldTickPalettes.light) {
+                CompositionLocalProvider(LocalInspectionMode provides true) {
+                    Box(Modifier.fillMaxSize().background(Color(0xFFE8EBD9))) {
+                        Column(Modifier.align(Alignment.BottomStart).widthIn(max = 560.dp).padding(4.dp)) { CoverageBottomCard(c) }
+                    }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(2_000)
+    }
+
+    @Test fun theSweepPlanSheetPeeksFirstAndOpensItsOptions() {
+        plan()
+        setCards()
+        snap("plan_peek")
+        compose.onNodeWithText("Line spacing", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Start sweep").assertExists()
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithContentDescription("Show options").performClick()
+        compose.waitForIdle()
+        snap("plan_expanded")
+        compose.onNodeWithText("Line spacing", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun theRunningSweepSheetPeeksFirstAndKeepsStopOnScreen() {
+        sweep()
+        setCards()
+        snap("sweep_peek")
+        compose.onNodeWithText("Stop sweep").assertExists()
+        compose.onNodeWithText("Voice cues").assertDoesNotExist()
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithContentDescription("Show options").performClick()
+        compose.waitForIdle()
+        snap("sweep_expanded")
+    }
+
     @Test fun planLight() = all("plan", ::plan, v = Variant.LIGHT)
     @Test fun planDark() = all("plan", ::plan, v = Variant.DARK)
     @Test fun planCsFont() = all("plan", ::plan, v = Variant.CS_FONT)

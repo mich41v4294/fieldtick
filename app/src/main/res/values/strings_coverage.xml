@@ -13,7 +13,7 @@
     <string name="ft_cov_zoom_in">Zoom in to see the covered ground.</string>
     <string name="ft_cov_too_many">Too much covered ground to draw here. Zoom in.</string>
     <string name="ft_cov_group_area">Group area</string>
-    <string name="ft_cov_group_legend">Group members\' coverage is drawn in their colours.</string>
+    <string name="ft_cov_group_legend">Group members’ coverage is drawn in their colours.</string>
     <string name="ft_cov_areas_title">Areas and sweep</string>
     <string name="ft_cov_percent_covered">%1$d&#160;%% covered</string>
     <string name="ft_cov_estimate">estimate</string>
@@ -93,6 +93,9 @@
     <string name="ft_cov_copy_name">%1$s (copy)</string>
     <string name="ft_cov_rename_title">Rename the area</string>
     <string name="ft_cov_swept_never">Not swept yet</string>
+    <string name="ft_cov_sheet_expand">Show options</string>
+    <string name="ft_cov_sheet_collapse">Hide options</string>
+    <string name="ft_cov_swept_never_surveyed">No sweep yet, covered by earlier surveys</string>
     <string name="ft_cov_swept_ago">Swept %1$s</string>
     <string name="ft_cov_kind_walked">Walked boundary</string>
     <string name="ft_cov_kind_circle">Circle</string>
@@ -188,7 +191,7 @@
     <string name="ft_cov_line_owner_me">Your line</string>
     <string name="ft_cov_line_nobody">Nobody has this line.</string>
     <string name="ft_cov_line_done">Already covered</string>
-    <string name="ft_cov_line_claim">I\'ll take this line</string>
+    <string name="ft_cov_line_claim">I’ll take this line</string>
     <string name="ft_cov_line_release">Release this line</string>
     <string name="ft_cov_line_claimed_other">Reserved by %1$s</string>
     <string name="ft_cov_line_length">%1$s long</string>

@@ -164,7 +164,7 @@ class CalibrationController(
         if (queue.isEmpty()) return
         queueIndex = 0
         showCapture(running = false)
-        _ui.update { it.copy(page = CalibrationPage.MEASURE) }
+        _ui.update { it.copy(page = CalibrationPage.MEASURE, nothingMeasured = false) }
     }
 
     private fun showCapture(running: Boolean, progress: app.fieldtick.signal.calibration.CaptureProgress? = null, channelsChangedTo: Int? = progress?.channelsChangedTo) {
@@ -248,7 +248,8 @@ class CalibrationController(
             showCapture(running = false)
         } else {
             val first = session?.captured?.firstOrNull()
-            _ui.update { it.copy(page = if (session?.captured?.isNotEmpty() == true) CalibrationPage.PEAKS else CalibrationPage.SOURCES, capture = null, chartSource = first, selectedPeak = null) }
+            val none = session?.captured?.isNotEmpty() != true
+            _ui.update { it.copy(page = if (none) CalibrationPage.SOURCES else CalibrationPage.PEAKS, nothingMeasured = none, capture = null, chartSource = first, selectedPeak = null) }
         }
         refresh()
     }

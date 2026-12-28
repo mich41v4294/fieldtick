@@ -150,7 +150,7 @@ private fun verdictText(e: RunEvaluation): String {
         DriftState.REFERENCE_RUN -> stringResource(R.string.ft_cs_verdict_reference)
         DriftState.NO_REFERENCE -> stringResource(R.string.ft_cs_verdict_no_reference)
         DriftState.INDETERMINATE -> stringResource(R.string.ft_cs_verdict_indeterminate)
-        DriftState.WITHIN_LIMITS -> stringResource(R.string.ft_cs_verdict_within, String.format(l, "%+.1f", e.deviationPercent ?: 0.0))
+        DriftState.WITHIN_LIMITS -> stringResource(R.string.ft_cs_verdict_within, app.fieldtick.model.DoseFormat.displayMinus(String.format(l, "%+.1f", (e.deviationPercent ?: 0.0).let { if (abs(it) < 0.05) 0.0 else it })))
         DriftState.BELOW -> {
             val pct = fmtPercentDeviation(abs(e.deviationPercent ?: 0.0), l)
             if (e.beyondSpread) stringResource(R.string.ft_cs_verdict_below_spread, pct) else stringResource(R.string.ft_cs_verdict_below_pct, pct)

@@ -7,7 +7,7 @@
     <string name="device_orientation_left">Left</string>
     <string name="device_screen_on">Screen on</string>
     <string name="device_backlight">Backlight</string>
-    <string name="device_screen_on_summary">Switches it now; the detector\'s own auto-off still applies</string>
+    <string name="device_screen_on_summary">Switches it now; the detector’s own auto-off still applies</string>
 
     <!-- Sound -->
     <string name="device_clicks">Clicks</string>
@@ -22,12 +22,12 @@
 
     <!-- Alarms on the detector -->
     <string name="device_alarms_header">Alarms on the detector</string>
-    <string name="device_alarms_footer">Stored in the detector: it beeps at these on its own, even when the phone is away. FieldTick\'s alarms are set under Alarms.</string>
+    <string name="device_alarms_footer">Stored in the detector: it beeps at these on its own, even when the phone is away. FieldTick’s alarms are set under Alarms.</string>
     <string name="device_alarm_level">%1$s · level %2$d</string>
     <string name="device_q_dose_rate">Dose rate</string>
     <string name="device_q_dose">Dose</string>
     <string name="device_q_count_rate">Count rate</string>
-    <string name="device_alarms_managed">Set from FieldTick\'s alarm thresholds on every connect</string>
+    <string name="device_alarms_managed">Set from FieldTick’s alarm thresholds on every connect</string>
     <string name="device_alarm_dialog_text">In the unit the detector shows. Level 1 must not be above level 2.</string>
     <string name="device_alarm_range">The detector accepts %1$s to %2$s %3$s</string>
     <string name="device_alarm_positive">Must be above zero</string>
@@ -43,7 +43,7 @@
 
     <!-- Measurement / vendor values -->
     <string name="device_measurement_header">Measurement</string>
-    <string name="device_vendor_footer">The meaning of these values isn\'t documented, so FieldTick shows them as read but never changes them.</string>
+    <string name="device_vendor_footer">The meaning of these values isn’t documented, so FieldTick shows them as read but never changes them.</string>
     <string name="device_vendor_value">Raw value · read only</string>
     <string name="device_vendor_volume">Volume</string>
     <string name="device_vendor_leds">LEDs</string>
@@ -80,7 +80,7 @@
     <string name="device_power_off">Turn the detector off</string>
     <string name="device_power_off_summary">It can only be turned on again with its own button</string>
     <string name="device_power_off_q">Turn the detector off?</string>
-    <string name="device_power_off_text">The detector switches off and stops measuring. FieldTick and the watch will not raise a lost-connection alarm for this, and won\'t reconnect until you do. Turning it back on is only possible with the button on the detector.</string>
+    <string name="device_power_off_text">The detector switches off and stops measuring. FieldTick and the watch will not raise a lost-connection alarm for this, and won’t reconnect until you do. Turning it back on is only possible with the button on the detector.</string>
     <string name="device_power_off_confirm">Turn off</string>
 
     <!-- Developer -->
@@ -100,8 +100,8 @@
     <string name="device_powered_off_title">Detector turned off</string>
     <string name="device_powered_off_body">Turned off from FieldTick. Turn it on with its own button, then tap Connect.</string>
     <string name="device_powered_off_action">Connect</string>
-    <string name="device_link_problem_title">Can\'t talk to this detector</string>
+    <string name="device_link_problem_title">Can’t talk to this detector</string>
     <string name="device_unsupported_header">Not supported by %1$s</string>
     <string name="device_unsupported_header_generic">Not supported by this detector</string>
-    <string name="device_unsupported_body">FieldTick can\'t change these on this detector: %1$s.</string>
+    <string name="device_unsupported_body">FieldTick can’t change these on this detector: %1$s.</string>
 </resources>

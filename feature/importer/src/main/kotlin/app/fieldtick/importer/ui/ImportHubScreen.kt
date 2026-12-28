@@ -635,6 +635,7 @@ private fun GpxPreview(
             checked = options.importMapAreas,
             onCheckedChange = { v -> onUpdateOptions { it.copy(importMapAreas = v) } },
         )
+        if (p.nothingLeft(options.importMapAreas)) WarningBanner(stringResource(R.string.imp_gpx_only_areas))
     }
     if (p.duplicateLayerId != null) {
         WarningBanner(stringResource(R.string.imp_gpx_duplicate_warning, p.duplicateLayerId))

@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-FieldTick is pre-release. Security fixes are made on `main` and included in the next release.
+FieldTick is in early development (0.x releases). Security fixes are made on `main` and included in the next release.
 
 | Version | Supported |
 | --- | --- |

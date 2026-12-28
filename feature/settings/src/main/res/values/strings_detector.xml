@@ -4,10 +4,10 @@
     <string name="device_details">Detector details</string>
     <string name="device_details_summary">Identity, firmware and updates, diagnostics, registers</string>
     <string name="device_handoff_title">Back from the vendor app</string>
-    <string name="device_handoff_body">The detector was handed to its vendor\'s app. When you are done there, open Detector details to reconnect, compare firmware and settings, and restore yours.</string>
+    <string name="device_handoff_body">The detector was handed to its vendor’s app. When you are done there, open Detector details to reconnect, compare firmware and settings, and restore yours.</string>
     <string name="device_handoff_action">Review</string>
     <string name="device_dose_derived_title">Estimated dose rate</string>
-    <string name="device_dose_derived_body">This detector reports counts only. FieldTick estimates μSv/h from the count rate and the detector\'s Cs-137 sensitivity, so treat dose rates as approximate.</string>
+    <string name="device_dose_derived_body">This detector reports counts only. FieldTick estimates μSv/h from the count rate and the detector’s Cs-137 sensitivity, so treat dose rates as approximate.</string>
     <string name="device_check_source">Check source</string>
     <string name="device_check_source_summary">Log how this detector reads a reference source over time</string>
 </resources>

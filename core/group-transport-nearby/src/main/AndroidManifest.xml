@@ -18,9 +18,11 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
 
     <application>
-        <!-- play-services-nearby ships an exported exposure-notification wake-up service; FieldTick does not use it. -->
+        <!-- play-services-nearby ships an exported exposure-notification wake-up service; FieldTick does not use it.
+             It is a removal directive, not a reference: lint (MissingClass) cannot resolve the library class from here. -->
         <service
             android:name="com.google.android.gms.nearby.exposurenotification.WakeUpService"
+            tools:ignore="MissingClass"
             tools:node="remove" />
     </application>
 </manifest>

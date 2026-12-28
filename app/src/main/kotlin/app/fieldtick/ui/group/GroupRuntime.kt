@@ -68,6 +68,8 @@ class GroupRuntime(
     private val prefs: UiPrefsStore,
     /** The id of the survey session that is recording now, or null. */
     private val currentSessionId: Flow<Long?>,
+    /** Photo copies for the finds [sendUnsentFinds] sends (null: without photos). */
+    private val photos: () -> GroupPhotoSender? = { null },
 ) {
     private val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
@@ -118,6 +120,9 @@ class GroupRuntime(
         screens.value = (screens.value + if (wanted) 1 else -1).coerceAtLeast(0)
         engine.setControlSyncWanted(screens.value > 0)
     }
+
+    /** True while the engine is attached (it drops feed calls before that: see [sendUnsentFinds]). */
+    private val attached = MutableStateFlow(false)
 
     /** The restart tick the engine was last attached with (see [restartTransports]). */
     private val attachedTick = MutableStateFlow(-1)
@@ -295,7 +300,24 @@ class GroupRuntime(
                     val d = data()
                     d.sessions.getSession(sessionId)?.let { d.sessions.linkGroupOuting(it.uuid, outing) }
                 }
+                // waits for the engine to attach: on its own, so linking the next session is not held up
+                scope.launch(Dispatchers.IO) { runCatching { sendUnsentFinds(sessionId) }.onFailure { Log.w(TAG, "unsent finds check failed", it) } }
             }
+    }
+
+    /**
+     * The first send of a new find is held back for a few seconds (GroupFeedSink.onFind); a process death in that window
+     * would lose it. So when the outing's session is (re)linked, e.g. after a restart, every Group find of the session made
+     * during the outing and older than the hold goes to the engine, which skips the ones it shared already and does
+     * nothing with automatic sharing off.
+     */
+    private suspend fun sendUnsentFinds(sessionId: Long) {
+        val o = engine.activeOuting.value?.takeIf { it.participating } ?: return
+        // after a restart the session is linked as soon as the stored outing loads, which can be before the engine is attached
+        withTimeoutOrNull(ATTACH_WAIT_MS) { attached.first { it } } ?: return
+        val now = System.currentTimeMillis()
+        val rows = data().finds.observeSessionFinds(sessionId).first().map { it.find }
+        for (row in GroupFeedSink.unsentCandidates(rows, o.startMs, now)) engine.onFind(GroupFeedSink.snapshot(row, photos()))
     }
 
     private suspend fun lifecycle() {
@@ -316,8 +338,10 @@ class GroupRuntime(
             try {
                 engine.attach(s, transports, GroupClock { System.currentTimeMillis() })
                 attachedTick.value = p.tick
+                attached.value = true
                 kotlinx.coroutines.awaitCancellation()
             } finally {
+                attached.value = false
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { engine.detach() }
                 s.cancel()
             }
@@ -328,6 +352,8 @@ class GroupRuntime(
         const val TAG = "GroupRuntime"
         const val UNWANTED_GRACE_MS = 3_000L
         const val RESTART_WAIT_MS = 5_000L
+        /** How long the unsent-finds check waits for the engine to attach. */
+        const val ATTACH_WAIT_MS = 60_000L
         /** How long the display name must stay unchanged before it is published to the groups. */
         const val PROFILE_SETTLE_MS = 1_500L
 

@@ -123,7 +123,6 @@
         <item quantity="other">%1$d items · %2$s</item>
     </plurals>
     <string name="dreq_group_required">Required</string>
-    <string name="dreq_removed">Replaced by codes: %1$s</string>
     <string name="dreq_preview_show">Show preview</string>
     <string name="dreq_preview_hide">Hide preview</string>
     <string name="dreq_review_note_label">Your note (optional)</string>
@@ -136,7 +135,7 @@
     <string name="dreq_report_failed">The file could not be prepared.</string>
     <string name="dreq_report_ready">Your capture is ready</string>
     <string name="dreq_report_file">%1$s · %2$s</string>
-    <string name="dreq_report_how">Report on GitHub saves the ZIP in your Downloads folder and opens a prefilled form. Drag the ZIP into the form\'s text box and press Submit. A free GitHub account is needed.</string>
+    <string name="dreq_report_how">Report on GitHub saves the ZIP in your Downloads folder and opens a prefilled form. Drag the ZIP into the form’s text box and press Submit. A free GitHub account is needed.</string>
     <string name="dreq_report_prefilled">The form is filled in with the detector model, firmware, connection, what it reports and that a ZIP is attached. Never the serial number, an address or your location.</string>
     <string name="dreq_report_github">Report on GitHub</string>
     <string name="dreq_report_github_again">Open GitHub again</string>

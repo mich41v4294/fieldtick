@@ -4,7 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +17,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Texture
 import androidx.compose.material3.AlertDialog
@@ -210,6 +214,33 @@ internal fun ToolCard(modifier: Modifier, content: @Composable androidx.compose.
     }
 }
 
+/**
+ * The expand / collapse control of a partial sheet: an arrow button (and a vertical drag on [Modifier.sheetDrag]) that switches
+ * the card between its compact peek, which leaves the planned lines on the map visible, and the full options.
+ */
+@Composable
+internal fun SheetToggle(expanded: Boolean, onChange: (Boolean) -> Unit) {
+    val label = stringResource(if (expanded) R.string.ft_cov_sheet_collapse else R.string.ft_cov_sheet_expand)
+    androidx.compose.material3.IconButton(onClick = { onChange(!expanded) }, modifier = Modifier.heightIn(min = 48.dp)) {
+        androidx.compose.material3.Icon(
+            if (expanded) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
+            label,
+        )
+    }
+}
+
+/** Drag up expands, drag down collapses (a short drag does nothing); the button does the same for accessibility. */
+internal fun Modifier.sheetDrag(onChange: (Boolean) -> Unit): Modifier = pointerInput(Unit) {
+    var total = 0f
+    detectVerticalDragGestures(
+        onDragStart = { total = 0f },
+        onDragEnd = { if (total < -SHEET_DRAG_PX) onChange(true) else if (total > SHEET_DRAG_PX) onChange(false) },
+        onVerticalDrag = { _, dy -> total += dy },
+    )
+}
+
+private const val SHEET_DRAG_PX = 40f
+
 @Composable
 internal fun NameDialog(
     defaultName: String,
@@ -290,8 +321,13 @@ private fun AreaPanelCard(c: CoverageSweepController, area: AreaRow, modifier: M
 @Composable
 internal fun SweepCard(c: CoverageSweepController, s: SweepStatus, modifier: Modifier) {
     val locale = LocalConfiguration.current.locales[0]
-    ToolCard(modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-        Text(stringResource(R.string.ft_cov_sweep_title, s.areaName), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // Partial sheet: the peek keeps the map (the lines being walked) visible; the rest opens on drag or the arrow.
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    ToolCard(modifier.semantics { liveRegion = LiveRegionMode.Polite }.sheetDrag { expanded = it }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.ft_cov_sweep_title, s.areaName), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            SheetToggle(expanded) { expanded = it }
+        }
         if (s.finished) {
             Text(stringResource(R.string.ft_cov_sweep_done_all), style = MaterialTheme.typography.headlineSmall)
         } else {
@@ -305,7 +341,7 @@ internal fun SweepCard(c: CoverageSweepController, s: SweepStatus, modifier: Mod
             }
             Text(sub.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (s.proposerName != null) {
+        if (expanded && s.proposerName != null) {
             Text(
                 if (s.proposedByMe) stringResource(R.string.ft_cov_sweep_proposed_by_me) else stringResource(R.string.ft_cov_sweep_proposed_by, s.proposerName.ifBlank { stringResource(R.string.ft_cov_prop_someone) }),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -318,7 +354,7 @@ internal fun SweepCard(c: CoverageSweepController, s: SweepStatus, modifier: Mod
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (expanded) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.ft_cov_audio), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             Switch(checked = c.ui.audioCues, onCheckedChange = { c.setAudioCues(it) })
         }

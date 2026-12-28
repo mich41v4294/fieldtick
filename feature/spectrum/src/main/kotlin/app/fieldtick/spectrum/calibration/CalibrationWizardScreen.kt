@@ -218,6 +218,7 @@ private fun CurrentCalibrationCard(state: CalibrationUiState, actions: Calibrati
 @Composable
 private fun SourcesPage(state: CalibrationUiState, actions: CalibrationActions) {
     CurrentCalibrationCard(state, actions)
+    if (state.nothingMeasured) FtBanner(stringResource(R.string.ec_sources_nothing_measured), tone = FtTone.Warn)
     Text(stringResource(R.string.ec_sources_intro), style = MaterialTheme.typography.bodyMedium)
     FtRowGroup {
         for (s in state.sources) row { shapes ->

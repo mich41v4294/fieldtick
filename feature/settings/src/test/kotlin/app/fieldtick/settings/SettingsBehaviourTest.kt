@@ -133,7 +133,7 @@ class SettingsBehaviourTest {
     }
 
     @Test fun displayCpsSelectedShowsCompareNote() {
-        val note = "you can't compare cps between different detectors"
+        val note = "you can\u2019t compare cps between different detectors"
         val cps = Samples.settings.copy(settings = Samples.settings.settings.copy(display = Samples.settings.settings.display.copy(hero = HeroValue.CPS)))
         rule.setContent { SettingsPreviewTheme { DisplaySettingsScreen(cps, Recorder()) } }
         rule.onNode(hasText(note, substring = true)).assertExists()

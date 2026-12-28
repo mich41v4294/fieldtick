@@ -62,6 +62,9 @@ class QuickCaptureViewModelTest {
             if (undoResult) finds.value = finds.value - id
             return undoResult
         }
+        /** Each panelClosed with the renames written before it (the group must get the typed name). */
+        val closed = mutableListOf<Pair<Long, Int>>()
+        override fun panelClosed(id: Long) { closed += id to renames.size }
     }
 
     private val ports = FakePorts()
@@ -131,6 +134,21 @@ class QuickCaptureViewModelTest {
         // Nothing is written twice when the pause ends afterwards.
         advanceUntilIdle()
         assertThat(ports.renames).hasSize(1)
+    }
+
+    @Test fun closingOrSwitchingTellsTheGroupAfterTheNameIsSaved() = scope.runTest {
+        // G-10: the group's hold on a new find's first send ends when its panel closes, after the typed name is written.
+        val vm = vm(); observe(vm)
+        vm.open(1, 1); runCurrent()
+        vm.onNameChange("Pitchblende vein")
+        vm.open(2, 2); runCurrent()
+        assertThat(ports.closed).containsExactly(1L to 1)
+        vm.close(); runCurrent()
+        assertThat(ports.closed).containsExactly(1L to 1, 2L to 1).inOrder()
+        // Undo deletes the find: nothing to release.
+        vm.open(1, 3); runCurrent(); ports.closed.clear()
+        vm.undo(); runCurrent()
+        assertThat(ports.closed).isEmpty()
     }
 
     @Test fun clearingTheNameSavesABlankSoTheDefaultComesBack() = scope.runTest {
@@ -351,5 +369,19 @@ class QuickCaptureViewModelTest {
         assertThat(vm.ui.value!!.undoAvailable).isTrue()
         vm.undo(); runCurrent()
         assertThat(ports.undone).containsExactly(2L)
+    }
+
+    @Test fun aFailedPhotoNeverShowsTheInternalReason() {
+        val (text, args) = quickCaptureEventMessage(QuickCaptureEvent.PhotoFailed("Photo must live in /data/user/0/app/files/x.jpg"))
+        assertThat(text).isEqualTo(app.fieldtick.R.string.ft_live_photo_failed)
+        assertThat(args).isEmpty()
+    }
+
+    @Test fun aFailedUndoIsSaidInTheUserLanguageNotWithAnEnglishWord() {
+        // "Something went wrong: undo" put an English word into the Czech and Slovak snackbar.
+        val (text, args) = quickCaptureEventMessage(QuickCaptureEvent.UndoFailed)
+        assertThat(text).isEqualTo(app.fieldtick.R.string.ft_live_find_undo_failed)
+        assertThat(args).isEmpty()
+        assertThat(quickCaptureEventMessage(QuickCaptureEvent.Undone)).isEqualTo(app.fieldtick.R.string.ft_live_find_undone to emptyList<String>())
     }
 }

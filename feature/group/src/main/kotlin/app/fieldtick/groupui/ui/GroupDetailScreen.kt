@@ -514,9 +514,10 @@ internal fun MemberRow(m: MemberUi, now: Long, canRemove: Boolean, onClick: (() 
                     val detector = m.detectorModel ?: stringResource(if (m.hasDetector) R.string.ft_grp_detector_linked else R.string.ft_grp_no_detector)
                     val extra = buildList {
                         if (m.isOrganizer) add(stringResource(R.string.ft_grp_organizer))
-                        if (m.active) add(detector)
-                        distanceBearingText(m)?.let { add(it) }
-                        m.batteryPct?.let { add(stringResource(R.string.ft_grp_battery, it)) }
+                        if (m.active && (m.detectorKnown || m.hasDetector || m.detectorModel != null)) add(detector)
+                        // a former member's last distance and battery are not news any more (G-5)
+                        if (m.active) distanceBearingText(m)?.let { add(it) }
+                        if (m.active) m.batteryPct?.let { add(stringResource(R.string.ft_grp_battery, it)) }
                         if (m.ghost) add(stringResource(R.string.ft_grp_ghost))
                         m.outingName?.let { add(stringResource(R.string.ft_grp_member_on_outing, it)) }
                     }

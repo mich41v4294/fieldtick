@@ -135,14 +135,16 @@ fun LiveRoute(
             }
         }
         vm.messages.collect { m ->
+            // A snackbar suspends until it is dismissed: each one runs on its own, so a find marked while one is up
+            // (e.g. "no detector data yet", then Mark find again) opens its panel at once instead of seconds later.
             when (m) {
                 // A find marked here opens the quick-capture panel (finds from the tile, watch or earbuds stay one-touch).
                 is LiveMessage.FindSaved -> quick.open(m.findId, m.number)
-                LiveMessage.FindUndone -> show(res.getString(R.string.ft_live_find_undone))
-                LiveMessage.FindNotSaved -> show(res.getString(R.string.ft_live_find_not_saved))
-                is LiveMessage.RockSaved -> show(res.getString(R.string.ft_live_rock_saved), m.findId)
-                LiveMessage.RockDiscarded -> show(res.getString(R.string.ft_live_rock_discarded))
-                is LiveMessage.Error -> show(res.getString(R.string.ft_live_error, m.text))
+                LiveMessage.FindUndone -> launch { show(res.getString(R.string.ft_live_find_undone)) }
+                LiveMessage.FindNotSaved -> launch { show(res.getString(R.string.ft_live_find_not_saved)) }
+                is LiveMessage.RockSaved -> launch { show(res.getString(R.string.ft_live_rock_saved), m.findId) }
+                LiveMessage.RockDiscarded -> launch { show(res.getString(R.string.ft_live_rock_discarded)) }
+                is LiveMessage.Error -> launch { show(res.getString(R.string.ft_live_error, m.text)) }
             }
         }
     }

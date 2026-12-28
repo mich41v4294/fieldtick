@@ -203,8 +203,23 @@ object SessionsMapper {
         )
     }
 
-    /** The timeline of a session: stored events without the bookkeeping ones. */
-    fun timeline(events: List<SessionEvent>): List<TimelineEvent> = events.map(::event).filter { it.kind != TimelineKind.HIDDEN }
+    /**
+     * The timeline of a session: stored events without the bookkeeping ones. Two alarm kinds (dose rate and relative, say) that
+     * clear in the same moment are stored as one event each; shown alike, they read as one clear listed twice (G-9), so a clear
+     * that repeats the one just before it (same time within a second, same dose rate and text) is shown once.
+     */
+    fun timeline(events: List<SessionEvent>): List<TimelineEvent> {
+        val out = ArrayList<TimelineEvent>()
+        for (e in events.map(::event)) {
+            if (e.kind == TimelineKind.HIDDEN) continue
+            val prev = out.lastOrNull()
+            if (e.kind == TimelineKind.ALARM_CLEARED && prev != null && prev.kind == TimelineKind.ALARM_CLEARED &&
+                kotlin.math.abs(e.wallMs - prev.wallMs) <= 1_000 && e.doseRate == prev.doseRate && e.detail == prev.detail
+            ) continue
+            out += e
+        }
+        return out
+    }
 
     /** Timeline entry for a stored event. Payloads are small JSON objects by convention; unknown shapes are ignored. */
     fun event(e: SessionEvent): TimelineEvent {

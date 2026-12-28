@@ -19,7 +19,7 @@
     <string name="restore_defaults_body">Nastavenia na tejto stránke sa vrátia do stavu po inštalácii aplikácie. Vaše ostatné nastavenia zostanú, ako sú.</string>
     <string name="restore_defaults_confirm">Obnoviť</string>
     <string name="restore_defaults_done">Predvolené hodnoty obnovené: %1$s</string>
-    <string name="restore_defaults_undo">Späť</string>
+    <string name="restore_defaults_undo">Vrátiť</string>
     <string name="restore_defaults_undone">Vaše predchádzajúce nastavenia sú späť</string>
 
     <!-- Search keywords -->

@@ -143,10 +143,42 @@ class NearbyTransportTest {
     @Test fun fullModeAdvertisesAtFullPowerAndDiscoversContinuously() = runNb {
         val r = rig()
         r.transport.start(local, setOf(hint), DutyMode.FULL)
-        advanceTimeBy(120_000); runCurrent()
+        advanceTimeBy(29_000); runCurrent()
         assertThat(r.backend.advertisedLowPower).isFalse()
         assertThat(r.backend.count("disc+")).isEqualTo(1)
         assertThat(r.backend.count("disc-")).isEqualTo(0)
+    }
+
+    /**
+     * G-1: Nearby re-used a joiner's cached endpoint id for its join advert and did not report the changed info to an inviter
+     * that was already discovering, for over 5 minutes. FULL mode restarts discovery (30 s, then backing off to 2 min), and at
+     * once when the accepted hints change; a repeated start in FULL mode does not reset the cycle.
+     */
+    @Test fun fullModeRestartsDiscoverySoAChangedAdvertIsSeen() = runNb {
+        val r = rig()
+        r.transport.start(local, setOf(hint), DutyMode.FULL)
+        runCurrent()
+        advanceTimeBy(20_000); runCurrent()
+        r.transport.start(local, setOf(hint), DutyMode.FULL) // same hints: no restart, same cycle
+        advanceTimeBy(10_001); runCurrent()
+        val restarts = r.backend.timeline.filter { it.first == "disc+" }.map { it.second }
+        assertThat(restarts).containsExactly(0L, 30_000L).inOrder()
+        advanceTimeBy(45_000 + 67_500 + 101_250 + 120_000); runCurrent()
+        assertThat(r.backend.timeline.filter { it.first == "disc+" }.map { it.second })
+            .containsExactly(0L, 30_000L, 75_000L, 142_500L, 243_750L, 363_750L).inOrder()
+        // every restart stops discovery first
+        assertThat(r.backend.count("disc-")).isEqualTo(5)
+
+        // The joiner's advert (same endpoint id) is dropped while its join hint is not accepted yet ...
+        val join = hintOf(7)
+        r.backend.listener!!.onEndpointFound("KORQ", infoOf(join, 2))
+        assertThat(r.drain().filterIsInstance<TransportEvent.PeerFound>()).isEmpty()
+        // ... the invite opens (new hints): discovery starts over at once, and the re-report is announced
+        val before = r.backend.count("disc+")
+        r.transport.start(local, setOf(hint, join), DutyMode.FULL)
+        assertThat(r.backend.count("disc+")).isEqualTo(before + 1)
+        r.backend.listener!!.onEndpointFound("KORQ", infoOf(join, 2))
+        assertThat(r.drain().filterIsInstance<TransportEvent.PeerFound>().map { it.peer.id }).containsExactly("KORQ")
     }
 
     @Test fun dutyDiscoveryIsEightSecondsOnTwentyTwoOff() = runNb {

@@ -2,11 +2,11 @@
 <resources>
     <string name="watch_title">Watch</string>
     <string name="watch_status_unavailable">Watch link unavailable</string>
-    <string name="watch_status_unavailable_detail">Wear OS isn\'t available on this phone, or Google Play services can\'t reach the watch. See the troubleshooting tips below.</string>
+    <string name="watch_status_unavailable_detail">Wear OS isn’t available on this phone, or Google Play services can’t reach the watch. See the troubleshooting tips below.</string>
     <string name="watch_status_no_watch">No watch found</string>
     <string name="watch_status_no_watch_detail">Pair your watch with Galaxy Wearable and keep Bluetooth on.</string>
     <string name="watch_status_no_app">Watch app not installed</string>
-    <string name="watch_status_no_app_detail">The watch is paired, but FieldTick isn\'t installed on it yet.</string>
+    <string name="watch_status_no_app_detail">The watch is paired, but FieldTick isn’t installed on it yet.</string>
     <string name="watch_status_unreachable">Watch not answering</string>
     <string name="watch_status_unreachable_detail">The last ping got no reply. Open FieldTick on the watch once, then ping again.</string>
     <string name="watch_status_connected">Watch connected</string>

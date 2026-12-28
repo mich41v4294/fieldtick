@@ -266,16 +266,24 @@ private fun MapLibreSurface(
     var mapReady by remember(mapView) { mutableStateOf<MapLibreMap?>(null) }
     val trackBuilder = remember(mapView) { TrackLineBuilder() }
 
-    // Blank-map detection: the style failed, or the device is offline and the last frame was missing tiles.
+    // Blank-map detection: the style failed, or the render finished with tiles missing (typically offline).
     var styleFailed by remember(mapView) { mutableStateOf(false) }
     var renderedFully by remember(mapView) { mutableStateOf(true) }
-    var tilesBlank by remember(mapView) { mutableStateOf(false) }
+    // Offline the map is blank unless a pack or the cache covers the view: until a frame finished completely since the
+    // connection dropped, that counts as a problem (no query needed).
+    // Per style: the old style's frame must not count once the base map was switched (an uncached style stays blank).
+    var renderedSinceOffline by remember(mapView) { mutableStateOf<String?>(null) }
+    var loadedStyleKey by remember(mapView) { mutableStateOf<String?>(null) }
+    val styleKey = baseMap.styleUrl(layerSelection) + if (nightMode) "#night" else ""
     val connectivity = remember(context) { org.maplibre.android.net.ConnectivityReceiver.instance(context.applicationContext) }
     var online by remember(connectivity) { mutableStateOf(connectivity.isConnected) }
     DisposableEffect(mapView, connectivity) {
         val failed = MapView.OnDidFailLoadingMapListener { styleFailed = true }
-        val styled = MapView.OnDidFinishLoadingStyleListener { styleFailed = false }
-        val rendered = MapView.OnDidFinishRenderingMapListener { fully -> renderedFully = fully }
+        val styled = MapView.OnDidFinishLoadingStyleListener { styleFailed = false; loadedStyleKey = holder.styleUrl }
+        val rendered = MapView.OnDidFinishRenderingMapListener { fully ->
+            renderedFully = fully
+            if (fully && loadedStyleKey != null && loadedStyleKey == holder.styleUrl) renderedSinceOffline = loadedStyleKey
+        }
         val net = org.maplibre.android.net.ConnectivityListener { online = it }
         mapView.addOnDidFailLoadingMapListener(failed)
         mapView.addOnDidFinishLoadingStyleListener(styled)
@@ -290,30 +298,43 @@ private fun MapLibreSurface(
             // Never leave the process-wide "offline" override behind when the map goes away.
             connectivity.setConnected(null)
             ctrl.forcedOffline = false
+            ctrl.deviceOffline = false
             ctrl.loadProblem = false
             ctrl.connectivity = null
         }
     }
-    // Blank check: none of the base style's vector layers is drawn anywhere in the view = no tile data (offline, uncached area).
-    LaunchedEffect(mapReady) {
-        while (mapReady != null) {
-            kotlinx.coroutines.delay(1500)
+    // The device's own connectivity (the engine's receiver reads ConnectivityManager): offline = the banner says so directly.
+    LaunchedEffect(online) { ctrl.deviceOffline = !online; if (!online) renderedSinceOffline = null }
+    // Recovery check, only while a problem is shown and the device is online: one small centre-region query after the
+    // camera / style / connectivity settles, repeated for a bounded window, stopping as soon as base tiles are drawn.
+    // queryRenderedFeatures runs on the main thread and waits for the render thread, so it never polls a healthy map and
+    // is skipped offline (the style / render events alone decide there): see [BlankMapProbe].
+    val problem = BlankMapProbe.problem(styleFailed, renderedFully, BlankMapProbe.offlineUnrendered(online, renderedSinceOffline, styleKey))
+    LaunchedEffect(mapReady, problem, online, ctrl.viewport) {
+        if (mapReady == null || !problem || !online) return@LaunchedEffect
+        var probes = 0
+        while (probes < BlankMapProbe.MAX_PROBES) {
+            kotlinx.coroutines.delay(if (probes == 0) BlankMapProbe.SETTLE_MS else BlankMapProbe.RECOVERY_POLL_MS)
+            probes++
             val map = holder.map
             val ids = holder.baseLayerIds
             val drawn = if (map != null && ids.isNotEmpty() && mapView.width > 0) {
-                runCatching { map.queryRenderedFeatures(RectF(0f, 0f, mapView.width.toFloat(), mapView.height.toFloat()), *ids).isNotEmpty() }.getOrNull()
+                runCatching {
+                    val b = BlankMapProbe.centreBox(mapView.width.toFloat(), mapView.height.toFloat())
+                    map.queryRenderedFeatures(RectF(b[0], b[1], b[2], b[3]), *ids).isNotEmpty()
+                }.getOrNull()
             } else null
-            tilesBlank = drawn == false
-            // Recovery is decided here too, not only by the style/render events (which may not fire again once the
-            // network is back and the map is idle): style loaded and base tiles drawn = the banner goes away.
+            // Recovery is decided here, not only by the style/render events (which may not fire again once the network is
+            // back and the map is idle): style loaded and base tiles drawn = the banner goes away.
             if (drawn != null && baseMapRecovered(styleLoaded = runCatching { map?.style?.isFullyLoaded == true }.getOrDefault(false), tilesDrawn = drawn)) {
                 styleFailed = false
                 renderedFully = true
+                break
             }
         }
     }
-    LaunchedEffect(styleFailed, renderedFully, tilesBlank) {
-        if (styleFailed || !renderedFully || tilesBlank) {
+    LaunchedEffect(problem) {
+        if (problem) {
             kotlinx.coroutines.delay(2500)
             ctrl.loadProblem = true
         } else {
@@ -401,7 +422,6 @@ private fun MapLibreSurface(
 
     // Base style (and re-style on change). Overlays are re-installed with their last payloads.
     // The key includes the night flag: switching theme reloads the style, then re-applies the treatment.
-    val styleKey = baseMap.styleUrl(layerSelection) + if (nightMode) "#night" else ""
     val reloadTick = controller.reloadTick
     LaunchedEffect(mapReady, styleKey, reloadTick) {
         val map = mapReady ?: return@LaunchedEffect
@@ -570,3 +590,27 @@ internal fun nearestTrackPoint(track: List<MapTrackPoint>, at: LatLon): MapTrack
 
 /** The base map is healthy again: its style finished loading and at least one base-layer feature is drawn in the view. */
 internal fun baseMapRecovered(styleLoaded: Boolean, tilesDrawn: Boolean): Boolean = styleLoaded && tilesDrawn
+
+/**
+ * Schedule and shape of the blank-map probe. Each probe is a synchronous `queryRenderedFeatures` on the main thread that
+ * waits for the render thread, so it only runs while a problem is shown and the device is online: the first [SETTLE_MS]
+ * after the camera / style / connectivity settles, then every [RECOVERY_POLL_MS], at most [MAX_PROBES] times, and never
+ * on the whole view. A new camera / style / connectivity event starts a new window.
+ */
+internal object BlankMapProbe {
+    const val SETTLE_MS = 1_500L
+    const val RECOVERY_POLL_MS = 3_000L
+    const val MAX_PROBES = 4
+
+    /** The base map is not drawn: its style failed, the last frame was missing tiles, or offline with no complete frame yet. */
+    fun problem(styleFailed: Boolean, renderedFully: Boolean, offlineUnrendered: Boolean = false): Boolean =
+        styleFailed || !renderedFully || offlineUnrendered
+
+    /** Offline, the base map is only drawn once a frame finished completely for the style on screen (not an earlier style). */
+    fun offlineUnrendered(online: Boolean, renderedStyleKey: String?, currentStyleKey: String): Boolean =
+        !online && renderedStyleKey != currentStyleKey
+
+    /** The query box `[left, top, right, bottom]` for a view of [width] x [height] px: its middle ninth. */
+    fun centreBox(width: Float, height: Float): FloatArray =
+        floatArrayOf(width / 3f, height / 3f, width * 2f / 3f, height * 2f / 3f)
+}

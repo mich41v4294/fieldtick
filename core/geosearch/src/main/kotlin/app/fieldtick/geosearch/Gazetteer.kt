@@ -125,10 +125,61 @@ class Gazetteer private constructor(private val buf: ByteBuffer) {
         ).take(limit)
     }
 
+    /** Places of at least [GRID_MIN_POPULATION] inhabitants bucketed in 1 degree cells, built once on first use (thread-safe). */
+    private val grid: Map<Long, IntArray> by lazy {
+        val m = HashMap<Long, MutableList<Int>>()
+        for (i in 0 until placeCount) {
+            val p = placesOff + i * PLACE_BYTES
+            if (buf.getInt(p + 12) < GRID_MIN_POPULATION) continue
+            m.getOrPut(cell(buf.getInt(p + 4) / 1e5, buf.getInt(p + 8) / 1e5)) { ArrayList() }.add(i)
+        }
+        m.mapValues { it.value.toIntArray() }
+    }
+
+    private fun cell(lat: Double, lon: Double): Long = (Math.floor(lat).toLong() shl 20) xor (Math.floor(lon).toLong() and 0xFFFFF)
+
+    /**
+     * For each of [targets] the nearest *larger* settlement (population at least [minPopulation], which is raised to
+     * [GRID_MIN_POPULATION], and more than the target's own, not the target itself) within [maxM] metres: "near Ostrov"
+     * tells the villages of one name apart. Uses a coarse grid of the larger places, so a query touches a handful of
+     * cells instead of every place; null where nothing qualifies.
+     */
+    fun nearestLarger(targets: List<GazetteerPlace>, minPopulation: Int = GRID_MIN_POPULATION, maxM: Double = 80_000.0): List<GazetteerPlace?> {
+        val kLat = Math.toRadians(1.0) * 6_371_008.8
+        val minPop = maxOf(minPopulation, GRID_MIN_POPULATION)
+        return targets.map { target ->
+            val cosLat = Math.cos(Math.toRadians(target.lat)).coerceAtLeast(0.01)
+            val dLatDeg = Math.ceil(maxM / kLat).toInt()
+            val dLonDeg = Math.ceil(maxM / (kLat * cosLat)).toInt().coerceAtMost(180)
+            val baseLat = Math.floor(target.lat).toInt()
+            val baseLon = Math.floor(target.lon).toInt()
+            var bestD = Double.MAX_VALUE
+            var bestI = -1
+            for (la in baseLat - dLatDeg..baseLat + dLatDeg) for (lo in baseLon - dLonDeg..baseLon + dLonDeg) {
+                val wrapped = ((lo + 180).mod(360)) - 180
+                val ids = grid[cell(la.toDouble(), wrapped.toDouble())] ?: continue
+                for (i in ids) {
+                    val p = placesOff + i * PLACE_BYTES
+                    val pop = buf.getInt(p + 12)
+                    if (pop < minPop || pop <= target.population) continue
+                    val lat = buf.getInt(p + 4) / 1e5
+                    val lon = buf.getInt(p + 8) / 1e5
+                    val dLon = (lon - target.lon).let { if (it > 180) it - 360 else if (it < -180) it + 360 else it }
+                    val dx = dLon * cosLat * kLat
+                    val dy = (lat - target.lat) * kLat
+                    val d = Math.sqrt(dx * dx + dy * dy)
+                    if (d < bestD && d <= maxM) { bestD = d; bestI = i }
+                }
+            }
+            if (bestI >= 0) place(bestI) else null
+        }
+    }
+
     companion object {
         const val MAGIC = 0x46545A47 // "FTGZ"
         const val VERSION = 1
         private const val BIG_CITY = 100_000
+        const val GRID_MIN_POPULATION = 10_000
         private const val HEADER = 17
         private const val PLACE_BYTES = 19
         private const val KEY_BYTES = 9

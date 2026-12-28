@@ -6,7 +6,7 @@
     <string name="ft_setup_action_settings">Settings</string>
     <string name="ft_setup_back">Back</string>
     <string name="ft_setup_ok">OK</string>
-    <string name="ft_setup_failed">Didn\'t work: %1$s</string>
+    <string name="ft_setup_failed">Didn’t work: %1$s</string>
     <string name="ft_setup_error_unknown">unknown error</string>
     <string name="ft_setup_no_app">No app on this phone can open this</string>
 
@@ -33,11 +33,11 @@
     <string name="ft_setup_dev_sound_off">Detector sound off</string>
     <string name="ft_setup_dev_vibration_on">Detector vibration on</string>
     <string name="ft_setup_dev_vibration_off">Detector vibration off</string>
-    <string name="ft_setup_dev_released">Detector released. Its vendor\'s app can connect now.</string>
+    <string name="ft_setup_dev_released">Detector released. Its vendor’s app can connect now.</string>
     <string name="ft_setup_dev_reconnecting">Connecting to %1$s…</string>
     <string name="ft_setup_dev_no_saved">No remembered detector. Search for one first.</string>
     <string name="ft_setup_dev_forgotten">Detector forgotten</string>
-    <string name="ft_setup_survey_start_failed">Couldn\'t start the survey. Keep FieldTick open on screen and try again.</string>
+    <string name="ft_setup_survey_start_failed">Couldn’t start the survey. Keep FieldTick open on screen and try again.</string>
     <string name="ft_setup_dev_simulator_started">Simulator started</string>
     <string name="ft_setup_dev_busy">Wait for the previous command to finish</string>
     <string name="ft_setup_dev_associated">Paired with Android: the detector reconnects automatically when in range</string>
@@ -46,7 +46,7 @@
 
     <!-- Connect sheet -->
     <string name="ft_setup_connect_title">Connect a detector</string>
-    <string name="ft_setup_connect_subtitle">Switch the detector on and keep it near the phone. Close its vendor\'s app first: most detectors accept one connection at a time.</string>
+    <string name="ft_setup_connect_subtitle">Switch the detector on and keep it near the phone. Close its vendor’s app first: most detectors accept one connection at a time.</string>
     <string name="ft_setup_connect_remembered">Remembered detector</string>
     <string name="ft_setup_connect_connect">Connect</string>
     <string name="ft_setup_connect_connected">Connected</string>
@@ -80,7 +80,7 @@
     <string name="ft_setup_diag_link_loss_none">Start the simulator first</string>
     <string name="ft_setup_debug_title">Debug</string>
     <string name="ft_setup_debug_ping_ok">Watch answered in %1$d\u00A0ms</string>
-    <string name="ft_setup_debug_ping_fail">The watch didn\'t answer. Is FieldTick installed on the watch?</string>
+    <string name="ft_setup_debug_ping_fail">The watch didn’t answer. Is FieldTick installed on the watch?</string>
 
     <!-- Setup checklist details -->
     <string name="ft_setup_detail_bt_ok">Nearby devices allowed and Bluetooth on</string>
@@ -99,14 +99,14 @@
     <string name="ft_setup_detail_live_ok">The reading can show as a Live Update chip in the status bar</string>
     <string name="ft_setup_detail_live_off">Live Updates are off: the reading stays in the normal notification</string>
     <string name="ft_setup_detail_live_unsupported">Needs Android 16 or newer; the ongoing notification is used instead</string>
-    <string name="ft_setup_detail_watch_fullscreen">Can\'t be checked from the phone. On the watch, allow full-screen alarms for FieldTick so alarms appear over the watch face.</string>
+    <string name="ft_setup_detail_watch_fullscreen">Can’t be checked from the phone. On the watch, allow full-screen alarms for FieldTick so alarms appear over the watch face.</string>
     <string name="ft_setup_detail_watch_ok">The watch app answers</string>
     <string name="ft_setup_detail_watch_none">No watch connected. Pair a watch to get alarms on your wrist.</string>
-    <string name="ft_setup_detail_watch_unreachable">The watch app doesn\'t answer. Install FieldTick on the watch and open it once.</string>
+    <string name="ft_setup_detail_watch_unreachable">The watch app doesn’t answer. Install FieldTick on the watch and open it once.</string>
     <string name="ft_setup_detail_tts_ok">A voice is installed for this language</string>
     <string name="ft_setup_detail_tts_missing">No voice is installed for this language, so announcements are in English.</string>
     <string name="ft_setup_detail_tts_checking">Checking the installed voices…</string>
-    <string name="ft_setup_detail_tts_unknown">Couldn\'t find out which voices are installed.</string>
+    <string name="ft_setup_detail_tts_unknown">Couldn’t find out which voices are installed.</string>
     <string name="ft_setup_watch_fs_title">Full-screen alarms on the watch</string>
     <string name="ft_setup_watch_fs_body">On the watch, open Settings → Apps → FieldTick → Permissions and allow full-screen notifications (on some watches it is under Notifications). Then try a test alarm from Settings → Alarms.</string>
 

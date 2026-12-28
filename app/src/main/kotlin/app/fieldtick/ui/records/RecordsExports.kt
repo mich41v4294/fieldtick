@@ -271,6 +271,16 @@ object RecordsExports {
         return "$base${if (stamp.isEmpty()) "" else "-$stamp"}$suffix.$extension"
     }
 
+    /**
+     * A trip file: `FieldTick-trip-2026-12-27-0954.fieldtick` (`-shared` when rounded), like the backup's name, so the default
+     * locale-formatted title ("Trip Sun 27 Dec") never ends up in a file name. A title the user typed is kept ([fileName]).
+     */
+    fun tripFileName(title: String, customTitle: Boolean, wallMs: Long, extension: String, blurMeters: Int, zone: ZoneId): String {
+        if (customTitle) return fileName(title, wallMs, extension, blurMeters, zone)
+        val stamp = ExportFormat.pattern(wallMs, "yyyy-MM-dd-HHmm", zone)
+        return "FieldTick-trip-$stamp${if (blurMeters > 0) "-shared" else ""}.$extension"
+    }
+
     private val ISO_DATE = Regex("""(?<!\d)(19|20)\d{2}[-_./ ]?\d{1,2}[-_./ ]?\d{1,2}(?!\d)""")
     private val ISO_DATE_TIME = Regex("""(?<!\d)(19|20)\d{2}[-_./ ]?\d{1,2}[-_./ ]?\d{1,2}[ T_-]?\d{2}[-:._]?\d{2}(?!\d)""")
     private val DAY_MONTH_NUMERIC = Regex("""(?<!\d)\d{1,2}\.\s?\d{1,2}\.""")

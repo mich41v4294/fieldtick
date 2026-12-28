@@ -48,6 +48,13 @@ data class NearbyConfig(
     val healthyMs: Long = 10_000,
     /** The same endpoint is not announced to the core more often than this (discovery restarts re-find everything). */
     val reannounceMs: Long = 5_000,
+    /**
+     * FULL mode (invite or join open) restarts discovery after this long, then backs off by half each time up to
+     * [fullRediscoverMaxMs]. Nearby keeps reporting an endpoint it found with its old info: a joiner that re-advertises under its
+     * cached endpoint id with a join hint was seen only at Play services' own discovery switch, minutes later (G-1).
+     */
+    val fullRediscoverMs: Long = 30_000,
+    val fullRediscoverMaxMs: Long = 120_000,
 )
 
 /**
@@ -107,6 +114,8 @@ class NearbyConnectionsTransport(
     private val startLock = Mutex()
     private var scope: CoroutineScope? = null
     private var dutyJob: Job? = null
+    /** The mode [dutyJob] runs for: a FULL-mode rediscovery loop survives a repeated [start] in FULL mode. */
+    private var dutyJobMode: DutyMode? = null
     private var local: LocalAdvert? = null
     @Volatile private var hints: Set<GroupHint> = emptySet()
     private var mode: DutyMode = DutyMode.IDLE
@@ -121,12 +130,17 @@ class NearbyConnectionsTransport(
     // --- lifecycle -----------------------------------------------------------------------------------------------
 
     override suspend fun start(local: LocalAdvert, hints: Set<GroupHint>, mode: DutyMode) = startLock.withLock {
+        val newHints = hints != this.hints
+        val wasDiscovering = discovering && this.mode == DutyMode.FULL
         this.local = local
         this.hints = hints
         this.mode = mode
         if (!preflight()) return@withLock
         if (scope == null) scope = CoroutineScope(SupervisorJob() + dispatcher)
         applyMode()
+        // An endpoint found before its hint was accepted was dropped, and Nearby does not report it again while discovery runs:
+        // with new hints (an invite or join just opened) continuous discovery starts over so it is judged again (G-1).
+        if (newHints && wasDiscovering && mode == DutyMode.FULL && discovering) restartDiscovery()
     }
 
     /** Returns true when Nearby can be started; otherwise publishes why. Re-run on every [start], so granting a permission and calling start again recovers. */
@@ -149,7 +163,8 @@ class NearbyConnectionsTransport(
     }
 
     private suspend fun applyMode() {
-        dutyJob?.cancel(); dutyJob = null
+        val keepFullLoop = mode == DutyMode.FULL && dutyJobMode == DutyMode.FULL && dutyJob?.isActive == true
+        if (!keepFullLoop) { dutyJob?.cancel(); dutyJob = null; dutyJobMode = null }
         val l = local ?: return
         val s = scope ?: return
         if (mode == DutyMode.IDLE) {
@@ -169,7 +184,10 @@ class NearbyConnectionsTransport(
         }
         when (mode) {
             DutyMode.LOW_POWER_ADVERTISE -> stopDiscoveryNow()
-            DutyMode.FULL -> if (!discovering) { if (!handleStart(backend.startDiscovery(lowPower = false))) return; discovering = true }
+            DutyMode.FULL -> {
+                if (!discovering) { if (!handleStart(backend.startDiscovery(lowPower = false))) return; discovering = true }
+                if (!keepFullLoop) { dutyJob = s.launch { fullRediscoverLoop() }; dutyJobMode = DutyMode.FULL }
+            }
             DutyMode.DISCOVER_BURST -> dutyJob = s.launch { dutyLoop(config.burstOffMs) }
             DutyMode.DISCOVER_DUTY -> dutyJob = s.launch { dutyLoop(config.dutyOffMs) }
             DutyMode.ALONE -> dutyJob = s.launch { dutyLoop(config.aloneOffMs) }
@@ -188,6 +206,23 @@ class NearbyConnectionsTransport(
             stopDiscoveryNow()
             delay(offMs)
         }
+    }
+
+    /** FULL mode: discovery stays on, restarted now and then so changed endpoint infos are seen (see [NearbyConfig.fullRediscoverMs]). */
+    private suspend fun fullRediscoverLoop() {
+        var wait = config.fullRediscoverMs
+        while (currentCoroutineContextActive()) {
+            delay(wait)
+            if (!restartDiscovery()) return
+            wait = minOf(wait + wait / 2, config.fullRediscoverMaxMs)
+        }
+    }
+
+    private suspend fun restartDiscovery(): Boolean {
+        stopDiscoveryNow()
+        if (!handleStart(backend.startDiscovery(lowPower = false))) return false
+        discovering = true
+        return true
     }
 
     private suspend fun currentCoroutineContextActive() = kotlin.coroutines.coroutineContext[Job]?.isActive != false
@@ -220,7 +255,7 @@ class NearbyConnectionsTransport(
     private fun sdkInt(): Int = android.os.Build.VERSION.SDK_INT
 
     override suspend fun stop() = startLock.withLock {
-        dutyJob?.cancel(); dutyJob = null
+        dutyJob?.cancel(); dutyJob = null; dutyJobMode = null
         stopRadios()
         runCatching { backend.stopAll() }
         val dropped = synchronized(endpoints) {

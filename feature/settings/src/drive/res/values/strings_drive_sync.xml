@@ -3,7 +3,7 @@
 <resources>
     <string name="backup_via_drive">Google Drive sync</string>
     <string name="backup_advanced_title">Advanced: direct Google Drive sync</string>
-    <string name="backup_advanced_summary">Background uploads through this build\'s Google Cloud OAuth client</string>
+    <string name="backup_advanced_summary">Background uploads through this build’s Google Cloud OAuth client</string>
     <string name="backup_drive_header">Google Drive</string>
     <string name="backup_drive_footer">Settings, sessions, finds and photos go to a private FieldTick folder. The app can only see files it created, nothing else in your Drive.</string>
     <string name="backup_not_connected">Not connected</string>
@@ -24,5 +24,5 @@
     <string name="backup_list_summary">Restoring replaces the data on this phone</string>
     <string name="backup_refresh">Refresh list</string>
     <string name="backup_restore_title">Restore this backup?</string>
-    <string name="backup_restore_text">Settings, sessions and finds on this phone will be replaced by the backup from %1$s. This can\'t be undone.</string>
+    <string name="backup_restore_text">Settings, sessions and finds on this phone will be replaced by the backup from %1$s. This can’t be undone.</string>
 </resources>

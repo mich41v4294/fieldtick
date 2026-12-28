@@ -113,7 +113,7 @@
     <string name="sp_share_cd">%1$s share %2$s</string>
     <string name="sp_advice_few_counts">Measure longer for a reliable hint: hold the detector on the sample for a few minutes.</string>
     <string name="sp_advice_no_line">Measure longer for a reliable hint: no line stands out yet.</string>
-    <string name="sp_advice_mix">No single source dominates: probably a mix. Longer measuring won\'t change that much.</string>
+    <string name="sp_advice_mix">No single source dominates: probably a mix. Longer measuring won’t change that much.</string>
     <string name="sp_advice_minute">Measure a little longer for a reliable hint: about a minute more.</string>
     <string name="sp_advice_hours_away">Measure longer for a reliable hint, or move closer: this would take hours at the current rate.</string>
     <plurals name="sp_advice_more_minutes">
@@ -125,7 +125,7 @@
         <item quantity="other">Measure longer for a reliable hint: about %d\u00A0h more.</item>
     </plurals>
     <string name="sp_advice_background">Save a background spectrum away from the find (mark it as background): hints are then computed on the background-subtracted spectrum.</string>
-    <string name="sp_disclaimer">Indicative only — a small detector\'s spectrum is not a laboratory analysis.</string>
+    <string name="sp_disclaimer">Indicative only — a small detector’s spectrum is not a laboratory analysis.</string>
 
     <!-- Saved spectra list -->
     <plurals name="sp_snapshot_count">
@@ -230,18 +230,19 @@
     <string name="ec_source_captured">Measured</string>
     <string name="ec_sources_continue">Start measuring</string>
     <string name="ec_sources_none">Select at least one source.</string>
+    <string name="ec_sources_nothing_measured">No sources measured, so there is nothing to fit. Pick a source and measure it.</string>
     <string name="ec_sources_review">Review peaks</string>
     <string name="ec_current_title">Current calibration</string>
-    <string name="ec_current_detector">The detector\'s own calibration</string>
+    <string name="ec_current_detector">The detector’s own calibration</string>
     <string name="ec_current_app">FieldTick calibration, version %1$d</string>
     <string name="ec_current_app_detail">Made %1$s, %2$d peaks, rms residual %3$s&#160;keV</string>
-    <string name="ec_current_changed">The detector\'s own calibration has changed since this one was made. Check that this one still applies.</string>
+    <string name="ec_current_changed">The detector’s own calibration has changed since this one was made. Check that this one still applies.</string>
     <string name="ec_undo">Undo</string>
-    <string name="ec_use_detector">Use the detector\'s calibration</string>
+    <string name="ec_use_detector">Use the detector’s calibration</string>
     <string name="ec_history">History</string>
     <string name="ec_measure_title">Measure %1$s</string>
     <string name="ec_measure_of">Source %1$d of %2$d</string>
-    <string name="ec_measure_instruction">Place the source against the detector, then start. The detector\'s accumulated spectrum is not reset; only counts gathered from now on are used.</string>
+    <string name="ec_measure_instruction">Place the source against the detector, then start. The detector’s accumulated spectrum is not reset; only counts gathered from now on are used.</string>
     <string name="ec_measure_start">Start</string>
     <string name="ec_measure_stop">Stop and find peaks</string>
     <string name="ec_measure_skip">Skip this source</string>
@@ -250,7 +251,7 @@
     <string name="ec_measure_window">Counts near %1$s&#160;keV</string>
     <string name="ec_measure_waiting">Waiting for the %1$s&#160;keV peak. Suggested: at least %2$d&#160;min.</string>
     <string name="ec_measure_ready">The %1$s&#160;keV peak is clear. You can stop now or continue for a smoother fit.</string>
-    <string name="ec_measure_restarted">The detector\'s spectrum was reset during the measurement; the counts gathered before the reset are kept.</string>
+    <string name="ec_measure_restarted">The detector’s spectrum was reset during the measurement; the counts gathered before the reset are kept.</string>
     <string name="ec_peaks_title">Confirm peaks</string>
     <string name="ec_peaks_intro">Each row is a reference line and the peak found near where the current calibration expects it. Switch off any that look wrong. Select a row, then tap the chart to move its peak.</string>
     <string name="ec_peak_title">%1$s %2$s&#160;keV</string>
@@ -276,7 +277,7 @@
     <string name="ec_degree_linear">Linear</string>
     <string name="ec_degree_quadratic">Quadratic</string>
     <string name="ec_degree_quadratic_hint">Quadratic needs at least three peaks, the highest at least four times the energy of the lowest.</string>
-    <string name="ec_fit_kept_gain">One peak fixes only the gain. The offset (a0) is kept and the curve of the current calibration is scaled with the gain. Add a second peak to fit gain and offset.</string>
+    <string name="ec_fit_kept_gain">One peak fixes only the gain. The energy offset (at the centre of channel 0) is kept and the curve of the current calibration is scaled with the gain. The a0 in the table below still moves by a fraction of a keV, because the detector stores the lower edge of channel 0 and that follows the gain. Add a second peak to fit gain and offset.</string>
     <string name="ec_fit_kept_curve">The curvature of the current calibration is kept; only offset and gain are fitted. Choose Quadratic with three or more widely spread peaks to refit the curvature as well.</string>
     <string name="ec_fit_need_more">Select at least one peak.</string>
     <string name="ec_coef_a0">Offset a0 (keV)</string>
@@ -305,13 +306,13 @@
     <string name="ec_poor_body">The fit has warnings (see above). Spectra will be shown with an energy scale that may be wrong.</string>
     <string name="ec_apply_anyway">Apply anyway</string>
     <string name="ec_device_title">Write to the detector</string>
-    <string name="ec_device_body">This changes the calibration stored in the detector. Other apps and the detector\'s own screen will use it. FieldTick keeps the detector\'s original coefficients so you can restore them.</string>
+    <string name="ec_device_body">This changes the calibration stored in the detector. Other apps and the detector’s own screen will use it. FieldTick keeps the detector’s original coefficients so you can restore them.</string>
     <string name="ec_device_button">Write to detector…</string>
     <string name="ec_device_restore">Restore original…</string>
     <string name="ec_device_original">Original coefficients: %1$s</string>
     <string name="ec_device_unsupported">This detector cannot be given a new calibration from FieldTick. The calibration is used in FieldTick only.</string>
     <string name="ec_device_problem_unit">The detector reports no serial number, so FieldTick cannot be sure which unit it would write to.</string>
-    <string name="ec_device_problem_backup">The detector\'s current calibration could not be read, so no backup could be made.</string>
+    <string name="ec_device_problem_backup">The detector’s current calibration could not be read, so no backup could be made.</string>
     <string name="ec_device_problem_degree">This detector stores a linear calibration only. Choose the linear model.</string>
     <string name="ec_device_problem_invalid">The calibration is not valid for this detector.</string>
     <string name="ec_device_problem_fit">The fit has warnings that point to a wrong peak. Fix them before writing to the detector.</string>
@@ -332,7 +333,7 @@
     <string name="sp_axis_channel_unit">ch</string>
     <string name="sp_cross_channel">ch %1$s</string>
     <string name="ec_write_title">Write calibration to the detector?</string>
-    <string name="ec_write_body">The detector\'s stored energy calibration is replaced:\n%1$s\n→ %2$s\n\nA wrong calibration shifts every peak and isotope identification, also in other apps, until it is restored. FieldTick saves the original coefficients and can write them back. Keep the detector connected during the write.</string>
+    <string name="ec_write_body">The detector’s stored energy calibration is replaced:\n%1$s\n→ %2$s\n\nA wrong calibration shifts every peak and isotope identification, also in other apps, until it is restored. FieldTick saves the original coefficients and can write them back. Keep the detector connected during the write.</string>
     <string name="ec_write_understand">I understand that this changes the detector</string>
     <string name="ec_write_confirm">Write</string>
     <string name="ec_restore_title">Restore the original calibration?</string>

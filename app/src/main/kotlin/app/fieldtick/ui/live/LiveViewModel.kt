@@ -177,14 +177,6 @@ class LiveViewModel(
         local.update { it.copy(reduceMotion = reduceMotion(), notificationsBlocked = alarmNotificationsBlocked()) }
     }
 
-    /** Undo a find just marked on Live; the engine also updates its survey counters and last-find link. */
-    fun undoFind(findId: Long) {
-        viewModelScope.launch {
-            val deleted = runCatching { commands.undoFind(findId) }.getOrDefault(false)
-            _messages.trySend(if (deleted) LiveMessage.FindUndone else LiveMessage.Error("Find could not be undone"))
-        }
-    }
-
     fun actions(
         onConnect: () -> Unit,
         onOpenDevice: () -> Unit,

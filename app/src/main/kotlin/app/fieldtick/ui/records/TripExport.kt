@@ -91,7 +91,7 @@ internal class TripExportJob(
         }
         val start = sources.minOf { it.session.startWallMs }
         val file = withContext(dispatchers.io) {
-            files.newExportFile(RecordsExports.fileName(title, start, TripFormat.EXTENSION, options.roundMeters, zone)).also { f ->
+            files.newExportFile(RecordsExports.tripFileName(title, options.customTitle, start, TripFormat.EXTENSION, options.roundMeters, zone)).also { f ->
                 f.outputStream().buffered().use { TripWriter.write(content, it) }
             }
         }

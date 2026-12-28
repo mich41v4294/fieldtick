@@ -366,6 +366,9 @@ internal class CoverageSweepController(
     private var passed: Set<Int> = emptySet()
     private var passedFor: Long? = null
     private var endedPlan: SweepPlan? = null
+
+    /** The outing's plan of the group sweep that was just ended, while the outing still runs it: "Continue" re-joins it. */
+    private var endedGroupPlan: GroupSweepPlan? = null
     private var passedStartedAt: Long = 0L
     private var pace = app.fieldtick.model.coverage.PaceTracker()
     private var lastView: SweepView? = null
@@ -1181,11 +1184,11 @@ internal class CoverageSweepController(
     }
 
     /** Runs the outing's plan here: reuses the saved area that carries its id, else saves the polygon under the plan's name. */
-    private suspend fun adoptGroupPlan(plan: GroupSweepPlan) {
+    private suspend fun adoptGroupPlan(plan: GroupSweepPlan, countEarlier: Boolean = plan.meta.countEarlier) {
         val r = repo()
         if (areas.any { it.sweepActive && it.groupPlanId == plan.planId }) return
         val name = plan.meta.name.ifBlank { groupAreaName }
-        val adopted = r.adoptGroupPlan(plan, name, plan.meta.countEarlier)
+        val adopted = r.adoptGroupPlan(plan, name, countEarlier)
         if (adopted == null) ui = ui.copy(sweepFailed = true) else kick.trySend(Unit)
     }
 
@@ -1212,6 +1215,15 @@ internal class CoverageSweepController(
     /** After the summary: start the ended sweep again, counting what was walked. */
     fun continueSweep() {
         val ended = ui.endSweep?.takeIf { it.ended && it.canContinue } ?: return
+        // A group sweep: re-join the outing's plan (my part of its lines, what was walked counted). Not possible once the outing moved on.
+        val groupPlan = endedGroupPlan?.takeIf { group.value?.plan?.value?.planId == it.planId }
+        if (groupPlan != null) {
+            scope.launch {
+                ui = ui.copy(endSweep = null)
+                adoptGroupPlan(groupPlan, countEarlier = true)
+            }
+            return
+        }
         val plan = endedPlan ?: return
         scope.launch {
             ui = ui.copy(endSweep = null)
@@ -1225,10 +1237,13 @@ internal class CoverageSweepController(
     fun stopSweep() {
         val st = ui.sweep
         val plan = lastPlan
-        val ownSweep = areas.firstOrNull { it.sweepActive }?.groupPlanId == null
+        val runningPlanId = areas.firstOrNull { it.sweepActive }?.groupPlanId
+        val ownSweep = runningPlanId == null
+        val groupPlan = runningPlanId?.let { id -> group.value?.plan?.value?.takeIf { it.planId == id } }
         scope.launch {
-            val summary = st?.let { summaryOf(it, ended = true).copy(canContinue = ownSweep && plan != null) }
+            val summary = st?.let { summaryOf(it, ended = true).copy(canContinue = (ownSweep && plan != null) || groupPlan != null) }
             endedPlan = plan.takeIf { ownSweep }
+            endedGroupPlan = groupPlan
             // A group plan the user stops is not adopted again; a newer plan of the outing starts normally.
             proposals.stopped(areas.firstOrNull { it.sweepActive }?.groupPlanId)
             repo().stopSweep()

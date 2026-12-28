@@ -1096,6 +1096,7 @@ class GroupEngine(
         // I was revoked: nothing new can be read; keep the data, drop the keys.
         for (scope in rt.scopes()) { store.deleteKeys(rt.id, scope); rt.keys.remove(scope) }
         rt.left = true
+        endOpenOutingsOfPastGroup(rt)
     }
 
     private suspend fun onDissolved(rt: GroupRuntime) {
@@ -1104,6 +1105,8 @@ class GroupEngine(
             // My own dissolve: like a leave, the control key and a minimal link stay until a peer holds the event (or the linger time is
             // over, see tickL/finishLeave); dropping them at once could leave the `Dissolved` event on this phone only.
             for ((_, o) in rt.outings.toList()) if (o.state == OutingState.ACTIVE) endOuting(rt, o)
+            // G-7: nobody else is in the group, so nobody can hand the event on: no linger ("deleted once a friend has heard" never came)
+            if (rt.roster.activeMembers().none { it.id != me }) { finishLeave(rt); return }
             rt.leaving = true; rt.leaveSeq = mine; rt.leaveSince = mono()
             return
         }
@@ -1662,8 +1665,14 @@ class GroupEngine(
 
     /** Joiner side of the handshake succeeded: persist the group, keys and the welcome roster (the fold's roots). */
     internal suspend fun acceptWelcome(w: Welcome): Boolean {
-        if (rts[w.groupId]?.let { !it.left } == true) return false
         val ident = crypto.identity()
+        // G-2 (group-final-fix): my leave is still "being handed on" (no peer was seen to hold it yet: the link went first), but the
+        // inviter's causal past ([Welcome.seen]) reaches my MemberLeft, so a peer holds it and the leave is handed on. Finish it now
+        // (as tickL would on the next summary), or the rejoin is refused here only after the organizer approved it.
+        rts[w.groupId]?.let { old ->
+            if (old.leaving && !old.left && old.leaveSeq > 0 && (w.seen[ident.memberId] ?: 0L) >= old.leaveSeq) finishLeave(old)
+        }
+        if (rts[w.groupId]?.let { !it.left } == true) return false
         // Departed members come too (as LEFT or REVOKED): their events under the current key generation must verify on this phone even
         // when it can never read their endorsement (written under an older key) and no rekey followed their departure.
         // group-orgs: every organizer of the inviter's roster is a seed organizer (16.2), not only the one the Welcome names first
@@ -1877,8 +1886,9 @@ class GroupEngine(
                 val env = write(rt, group.hex) { s, h -> GroupEvent.MemberLeft(me, s, h) }
                 rt.leaveSeq = env?.seq ?: 0L; rt.leaveSince = mono()
                 for ((id, o) in rt.outings.toList()) { val n = o.copy(participating = false); rt.outings[id] = n; store.saveOuting(n) }
-                // keys and links stay until a peer holds the event (a leave nobody hears of leaves a ghost member and no rekey)
-                if (env == null) finishLeave(rt)
+                // keys and links stay until a peer holds the event (a leave nobody hears of leaves a ghost member and no rekey); with
+                // nobody else in the group there is no one to hand it to (G-7)
+                if (env == null || rt.roster.activeMembers().none { it.id != me }) finishLeave(rt)
             }
             links?.onGroupsChanged()
             refreshState()
@@ -1890,7 +1900,24 @@ class GroupEngine(
         rt.leaving = false
         for (scope in rt.scopes()) { store.deleteKeys(rt.id, scope); rt.keys.remove(scope) }
         rt.left = true
+        endOpenOutingsOfPastGroup(rt)
         links?.onGroupsChanged()
+    }
+
+    /**
+     * G-11: a group this phone is out of never hears how its outings end, so one still open would say "Running now" in Past groups
+     * for good. It is ended here, locally, at the last thing heard of it (nothing is written: the keys are gone).
+     */
+    private suspend fun endOpenOutingsOfPastGroup(rt: GroupRuntime) {
+        if (!rt.left) return
+        for ((_, o) in rt.outings.toList()) if (o.state == OutingState.ACTIVE) endOuting(rt, o, lastHeardWall(rt, o))
+    }
+
+    /** About when this phone last heard of [o] (wall clock), never before its start. */
+    private fun lastHeardWall(rt: GroupRuntime, o: Outing): Long {
+        val last = rt.lastEventMs[o.id]
+        val wall = if (last != null) now() - (mono() - last).coerceAtLeast(0L) else now()
+        return wall.coerceAtLeast(o.startMs)
     }
 
     override suspend fun dissolve(group: GroupId) {

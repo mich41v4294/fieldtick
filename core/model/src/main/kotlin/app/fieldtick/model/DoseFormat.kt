@@ -26,6 +26,15 @@ object DoseFormat {
     const val UPRIGHT_MU = '\u03BC'
     const val DASH = "–"
 
+    /** Typographic minus (U+2212): negative numbers in display text. Exports, CSV and JSON keep the ASCII hyphen-minus. */
+    const val MINUS = '\u2212'
+
+    /** Display text for a number formatted by [String.format]: a leading ASCII hyphen-minus becomes [MINUS]. */
+    fun displayMinus(s: String): String = if (s.startsWith("-")) MINUS + s.substring(1) else s
+
+    /** The reverse, for machine formats (CSV, JSON, logs): every [MINUS] back to the ASCII hyphen-minus. */
+    fun asciiMinus(s: String): String = s.replace(MINUS, '-')
+
     /** Display text: U+00B5 (micro sign) becomes the upright U+03BC. */
     fun upright(s: String): String = s.replace(MICRO_SIGN, UPRIGHT_MU)
 
@@ -99,10 +108,10 @@ object DoseFormat {
         }
     }
 
-    /** [v] with exactly [decimals] decimals; a negative value that rounds to zero prints "0.00", never "-0.00". */
+    /** [v] with exactly [decimals] decimals; a negative value that rounds to zero prints "0.00", never a negative zero. Negatives use the typographic minus U+2212 ([MINUS]). */
     fun fixed(v: Double, decimals: Int, locale: Locale): String {
         val shown = if (v <= 0.0 && -v < 0.5 * 10.0.pow(-decimals)) 0.0 else v
-        return String.format(locale, "%.${decimals}f", shown)
+        return displayMinus(String.format(locale, "%.${decimals}f", shown))
     }
 
     /** Integer with a thin no-break space as the thousands separator (locale independent). */
@@ -110,12 +119,12 @@ object DoseFormat {
         if (!v.isFinite() || abs(v) >= 1e15) return DASH
         val n = v.roundToLong()
         val digits = abs(n).toString()
-        if (digits.length <= 4) return (if (n < 0) "-" else "") + digits
+        if (digits.length <= 4) return (if (n < 0) "$MINUS" else "") + digits
         val sb = StringBuilder()
         digits.forEachIndexed { i, c ->
             if (i > 0 && (digits.length - i) % 3 == 0) sb.append('\u202F')
             sb.append(c)
         }
-        return (if (n < 0) "-" else "") + sb
+        return (if (n < 0) "$MINUS" else "") + sb
     }
 }

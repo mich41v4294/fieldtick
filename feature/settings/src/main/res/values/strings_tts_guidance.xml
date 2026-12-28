@@ -17,7 +17,7 @@
     <!-- %1$s = tts_lang_adv_*, %2$s = speech engine name -->
     <string name="tts_guide_ready">Announcements are spoken %1$s (%2$s).</string>
     <!-- %1$s = tts_lang_obj_*, %2$s = speech engine name -->
-    <string name="tts_guide_download">The voice for %1$s isn\'t downloaded in %2$s yet.</string>
+    <string name="tts_guide_download">The voice for %1$s isn’t downloaded in %2$s yet.</string>
     <!-- %1$s = tts_lang_obj_*, %2$s = engine that has it, %3$s = engine in use -->
     <string name="tts_guide_switch_ready">%2$s has a voice for %1$s, but announcements use %3$s.</string>
     <string name="tts_guide_switch_ready_short">%2$s has a voice for %1$s.</string>
@@ -28,7 +28,7 @@
     <string name="tts_guide_installed_list">Installed: %1$s.</string>
     <string name="tts_guide_install_pick">Install one of these, then come back here:</string>
     <string name="tts_guide_install_nostore">Install a speech engine that has this language, then come back here.</string>
-    <string name="tts_guide_unknown">Couldn\'t find out which voices are installed.</string>
+    <string name="tts_guide_unknown">Couldn’t find out which voices are installed.</string>
     <string name="tts_guide_checking">Checking the installed voices…</string>
     <string name="tts_guide_fallback">Meanwhile, announcements are in English.</string>
     <string name="tts_guide_download_button">Download voice</string>

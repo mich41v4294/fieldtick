@@ -78,6 +78,7 @@ import app.fieldtick.model.board.Unranked
 import kotlinx.coroutines.flow.Flow
 import java.text.DateFormat
 import java.util.Date
+import androidx.compose.ui.platform.LocalConfiguration
 import java.util.Locale
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
@@ -371,7 +372,7 @@ internal fun unrankedText(u: Unranked): Int = when (u) {
 /** The value of one row in the board's own unit; plain text so the image card and the screen agree. */
 @Composable
 internal fun valueText(kind: BoardKind, v: Double): String = when (kind) {
-    BoardKind.FAIR -> stringResource(R.string.ft_grp_lb_ratio, String.format(Locale.getDefault(), "%.1f", v))
+    BoardKind.FAIR -> stringResource(R.string.ft_grp_lb_ratio, String.format(LocalConfiguration.current.locales[0], "%.1f", v))
     BoardKind.FINDS -> pluralStringResource(R.plurals.ft_grp_lb_finds, v.toInt(), v.toInt())
     BoardKind.HOTTEST -> stringResource(R.string.ft_grp_lb_dose, doseString(v))
     BoardKind.GROUND -> if (v >= 1_000_000) stringResource(R.string.ft_grp_lb_area_km2, v / 1_000_000) else stringResource(R.string.ft_grp_lb_area_m2, v.toInt())

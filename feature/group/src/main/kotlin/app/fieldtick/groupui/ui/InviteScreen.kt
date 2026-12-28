@@ -63,58 +63,77 @@ fun InviteScreen(
     canShareHistory: Boolean = true,
 ) {
     GroupScaffold(stringResource(R.string.ft_grp_invite_title), onBack, modifier) { pad ->
-        Column(
-            Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            // The (user-chosen, maybe long) group name sits under the short title: two lines, never cut off in the app bar.
-            Text(
-                groupName, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            when (state) {
-                InviteUiState.Starting -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LoadingIndicator(Modifier.size(32.dp))
-                    Text(
-                        stringResource(R.string.ft_grp_invite_starting), style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                }
-                is InviteUiState.Waiting -> {
-                    InviteWaiting(state)
-                    // chosen ahead for whoever joins with this invitation; the approval card shows it again
-                    history?.let { h -> if (canShareHistory) HistoryCard(stringResource(R.string.ft_grp_history_title_any), h, onHistory) else HistoryFromNowCard() }
-                }
-                is InviteUiState.Request -> {
-                    InviteRequest(state, groupName, onApprove, onDecline, history?.let { h ->
-                        { if (canShareHistory) HistoryCard(stringResource(R.string.ft_grp_history_title, state.joinerName), h, onHistory) else HistoryFromNowCard() }
-                    })
-                }
-                is InviteUiState.Approved -> {
-                    InfoCard(container = MaterialTheme.colorScheme.primaryContainer) {
+        Column(Modifier.padding(pad)) {
+            Column(
+                Modifier.weight(1f).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // The (user-chosen, maybe long) group name sits under the short title: two lines, never cut off in the app bar.
+                Text(
+                    groupName, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                when (state) {
+                    InviteUiState.Starting -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        LoadingIndicator(Modifier.size(32.dp))
                         Text(
-                            // The name comes from the request; should it ever be missing, the sentence still reads well.
-                            if (state.joinerName.isBlank()) stringResource(R.string.ft_grp_invite_approved_unnamed)
-                            else stringResource(R.string.ft_grp_invite_approved, state.joinerName),
-                            style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            stringResource(R.string.ft_grp_invite_starting), style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         )
                     }
-                    Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_done)) }
+                    is InviteUiState.Waiting -> {
+                        state.joinNotCompleted?.let { name ->
+                            app.fieldtick.designsystem.FtBanner(
+                                message = if (name.isBlank()) stringResource(R.string.ft_grp_invite_not_completed_unnamed)
+                                else stringResource(R.string.ft_grp_invite_not_completed, name),
+                                tone = app.fieldtick.designsystem.FtTone.Warn,
+                            )
+                        }
+                        InviteWaiting(state)
+                        // chosen ahead for whoever joins with this invitation; the approval card shows it again
+                        history?.let { h -> if (canShareHistory) HistoryCard(stringResource(R.string.ft_grp_history_title_any), h, onHistory) else HistoryFromNowCard() }
+                    }
+                    is InviteUiState.Request -> {
+                        InviteRequest(state, groupName, history?.let { h ->
+                            { if (canShareHistory) HistoryCard(stringResource(R.string.ft_grp_history_title, state.joinerName), h, onHistory) else HistoryFromNowCard() }
+                        })
+                    }
+                    is InviteUiState.Approved -> {
+                        InfoCard(container = MaterialTheme.colorScheme.primaryContainer) {
+                            Text(
+                                // The name comes from the request; should it ever be missing, the sentence still reads well.
+                                if (state.joinerName.isBlank()) stringResource(R.string.ft_grp_invite_approved_unnamed)
+                                else stringResource(R.string.ft_grp_invite_approved, state.joinerName),
+                                style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
+                        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_done)) }
+                    }
+                    InviteUiState.Declined -> InviteMessage(R.string.ft_grp_invite_declined, onBack, onNewInvite)
+                    InviteUiState.Expired -> InviteMessage(R.string.ft_grp_invite_expired, onBack, onNewInvite)
+                    is InviteUiState.Failed -> InviteMessage(
+                        when (state.reason) {
+                            InviteFailure.GROUP_FULL -> R.string.ft_grp_invite_full_msg
+                            InviteFailure.TRANSPORT_UNAVAILABLE -> R.string.ft_grp_invite_transport_msg
+                            InviteFailure.UNKNOWN -> R.string.ft_grp_invite_failed
+                        },
+                        onBack,
+                        // a full group cannot take anyone: no new invitation
+                        onNewInvite.takeIf { state.reason != InviteFailure.GROUP_FULL },
+                    )
                 }
-                InviteUiState.Declined -> InviteMessage(R.string.ft_grp_invite_declined, onBack, onNewInvite)
-                InviteUiState.Expired -> InviteMessage(R.string.ft_grp_invite_expired, onBack, onNewInvite)
-                is InviteUiState.Failed -> InviteMessage(
-                    when (state.reason) {
-                        InviteFailure.GROUP_FULL -> R.string.ft_grp_invite_full_msg
-                        InviteFailure.TRANSPORT_UNAVAILABLE -> R.string.ft_grp_invite_transport_msg
-                        InviteFailure.UNKNOWN -> R.string.ft_grp_invite_failed
-                    },
-                    onBack,
-                    // a full group cannot take anyone: no new invitation
-                    onNewInvite.takeIf { state.reason != InviteFailure.GROUP_FULL },
-                )
+            }
+            // G-6: Add and Decline stay together at the bottom; the history choice above can push the content past the fold
+            if (state is InviteUiState.Request) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    OutlinedButton(onClick = onDecline, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.ft_grp_request_decline)) }
+                    Button(onClick = onApprove, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.ft_grp_request_add, state.joinerName), maxLines = 2) }
+                }
             }
         }
     }
@@ -186,7 +205,7 @@ private fun HistoryFromNowCard() {
 }
 
 @Composable
-private fun InviteRequest(s: InviteUiState.Request, groupName: String, onApprove: () -> Unit, onDecline: () -> Unit, history: (@Composable () -> Unit)? = null) {
+private fun InviteRequest(s: InviteUiState.Request, groupName: String, history: (@Composable () -> Unit)? = null) {
     InfoCard(container = MaterialTheme.colorScheme.primaryContainer) {
         val onC = MaterialTheme.colorScheme.onPrimaryContainer
         Text(
@@ -207,6 +226,5 @@ private fun InviteRequest(s: InviteUiState.Request, groupName: String, onApprove
         message = stringResource(R.string.ft_grp_request_removed_name, s.joinerName), tone = app.fieldtick.designsystem.FtTone.Warn,
     )
     history?.invoke()
-    Button(onClick = onApprove, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_request_add, s.joinerName)) }
-    OutlinedButton(onClick = onDecline, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_request_decline)) }
+    // Add / Decline are pinned under the scrolling content (InviteScreen)
 }

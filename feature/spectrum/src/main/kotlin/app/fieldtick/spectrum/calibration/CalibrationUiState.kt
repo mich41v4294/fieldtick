@@ -143,6 +143,8 @@ data class DriftUi(
 @Immutable
 data class CalibrationUiState(
     val page: CalibrationPage = CalibrationPage.SOURCES,
+    /** Every source was skipped: the sources page says there is nothing to fit instead of silently starting over. */
+    val nothingMeasured: Boolean = false,
     val deviceLabel: String? = null,
     val connected: Boolean = false,
     val noSpectrometer: Boolean = false,

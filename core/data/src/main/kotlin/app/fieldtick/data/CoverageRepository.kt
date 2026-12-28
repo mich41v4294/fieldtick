@@ -242,9 +242,11 @@ class CoverageRepository(
         elevationSamples: String? = null,
     ): Long? = withContext(io) {
         if (!polygon.isUsable) return@withContext null
+        // Checked against the database now, not the list the dialog was opened with: two quick saves never share "Area 3".
+        val unique = AreaNameRules.unique(name.trim().ifEmpty { "Area" }, dao.areas().map { it.name })
         dao.insertArea(
             SurveyArea(
-                name = name.trim().ifEmpty { "Area" }, polygon = PolygonCodec.encode(polygon), createdWallMs = nowWallMs(), sourceLabel = sourceLabel,
+                name = unique, polygon = PolygonCodec.encode(polygon), createdWallMs = nowWallMs(), sourceLabel = sourceLabel,
                 kind = kind.name, circleLat = circle?.first, circleLon = circle?.second, circleRadiusM = circle?.third,
                 elevationSamples = elevationSamples?.takeIf { it.isNotEmpty() },
             ),
@@ -440,3 +442,18 @@ class CoverageRepository(
 
 /** Finds made and the highest dose rate (µSv/h) recorded with a position during a sweep. */
 data class SweepHighlights(val finds: Int, val peakMicroSvH: Double?)
+
+/** Keeps a numbered default name ("Area 3") unique when it was taken in the meantime; other names are left as typed. */
+object AreaNameRules {
+    private fun key(s: String) = s.trim().replace(Regex("\\s+"), " ").lowercase()
+
+    fun unique(name: String, existing: Collection<String>): String {
+        val taken = existing.mapTo(HashSet()) { key(it) }
+        if (key(name) !in taken) return name
+        val m = Regex("^(.*\\D)(\\d+)$").matchEntire(name.trim()) ?: return name
+        var n = m.groupValues[2].toInt()
+        var candidate: String
+        do { n++; candidate = m.groupValues[1] + n } while (key(candidate) in taken)
+        return candidate
+    }
+}

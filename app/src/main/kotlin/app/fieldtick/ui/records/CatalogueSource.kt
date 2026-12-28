@@ -1,10 +1,15 @@
 package app.fieldtick.ui.records
 
+import androidx.lifecycle.SavedStateHandle
 import app.fieldtick.data.FindSort
 import app.fieldtick.data.RockSort
 import app.fieldtick.data.storage.FileStore
 import app.fieldtick.sessions.model.Catalogue
+import app.fieldtick.sessions.model.CatalogueChain
 import app.fieldtick.sessions.model.CatalogueControls
+import app.fieldtick.sessions.model.CatalogueFilter
+import app.fieldtick.sessions.model.CatalogueGroup
+import app.fieldtick.sessions.model.CatalogueSort
 import app.fieldtick.sessions.model.CatalogueItem
 import app.fieldtick.sessions.model.CatalogueUiState
 import app.fieldtick.sessions.model.RocksView
@@ -40,23 +45,72 @@ internal class CatalogueSource(
     private val store: RecordsStore,
     private val files: FileStore,
     private val dispatchers: RecordsDispatchers,
+    private val saved: SavedStateHandle = SavedStateHandle(),
 ) {
-    val view = MutableStateFlow(RocksView.RANKING)
-    val controls = MutableStateFlow(CatalogueControls())
+    // The view and the controls survive process death (the compare selection in the screen is saved too, and would
+    // otherwise be cleared against an empty, gated-off catalogue).
+    val view = MutableStateFlow(restoreView())
+    val controls = MutableStateFlow(restoreControls())
+
+    fun setView(next: RocksView) {
+        view.value = next
+        saved[KEY_VIEW] = next.name
+    }
+
+    fun setControls(next: CatalogueControls) {
+        controls.value = next
+        saved[KEY_SORT] = next.sort.name
+        saved[KEY_GROUP] = next.group.name
+        saved[KEY_QUERY] = next.filter.query
+        saved[KEY_CHAINS] = ArrayList(next.filter.chains.map { it.name })
+        saved[KEY_SITE] = next.filter.site
+        saved[KEY_PHOTO] = next.filter.withPhotoOnly
+        saved[KEY_SIGNIFICANT] = next.filter.significantOnly
+    }
+
+    private fun restoreView(): RocksView =
+        saved.get<String>(KEY_VIEW)?.let { n -> RocksView.entries.firstOrNull { it.name == n } } ?: RocksView.RANKING
+
+    private fun restoreControls(): CatalogueControls {
+        val d = CatalogueControls()
+        return CatalogueControls(
+            filter = CatalogueFilter(
+                query = saved.get<String>(KEY_QUERY).orEmpty(),
+                chains = saved.get<ArrayList<String>>(KEY_CHAINS).orEmpty().mapNotNull { n -> CatalogueChain.entries.firstOrNull { it.name == n } }.toSet(),
+                site = saved.get<String>(KEY_SITE),
+                withPhotoOnly = saved.get<Boolean>(KEY_PHOTO) ?: false,
+                significantOnly = saved.get<Boolean>(KEY_SIGNIFICANT) ?: false,
+            ),
+            sort = saved.get<String>(KEY_SORT)?.let { n -> CatalogueSort.entries.firstOrNull { it.name == n } } ?: d.sort,
+            group = saved.get<String>(KEY_GROUP)?.let { n -> CatalogueGroup.entries.firstOrNull { it.name == n } } ?: d.group,
+        )
+    }
 
     private val items: Flow<List<CatalogueItem>> = combine(
         store.observeFinds(FindSort.NEWEST),
         store.observeRocks(RockSort.NEWEST, false),
         store.observeSessions(),
-        store.settings,
-    ) { finds, rocks, sessions, settings ->
+        // Only the alarm settings matter here: a settings edit elsewhere must not re-map every find.
+        store.settings.map { it.alarm }.distinctUntilChanged(),
+    ) { finds, rocks, sessions, alarm ->
         val sessionById = sessions.associate { it.session.id to it.session }
         val findItems = finds.map { row ->
-            SessionsMapper.find(RecordsViewModel.withRockScore(row), { n -> RecordsViewModel.photoPath(files, n) }, sessionById[row.find.sessionId], settings.alarm)
+            SessionsMapper.find(RecordsViewModel.withRockScore(row), { n -> RecordsViewModel.photoPath(files, n) }, sessionById[row.find.sessionId], alarm)
         }
         val unlinked = rocks.filter { it.findId == null }.map { SessionsMapper.rock(RecordsViewModel.rockScore(it)) }
         Catalogue.items(findItems, unlinked) { id -> id?.let { sessionById[it]?.name }?.trim().orEmpty() }
     }.flowOn(dispatchers.compute)
+
+    private companion object {
+        const val KEY_VIEW = "catalogue.view"
+        const val KEY_SORT = "catalogue.sort"
+        const val KEY_GROUP = "catalogue.group"
+        const val KEY_QUERY = "catalogue.query"
+        const val KEY_CHAINS = "catalogue.chains"
+        const val KEY_SITE = "catalogue.site"
+        const val KEY_PHOTO = "catalogue.photo"
+        const val KEY_SIGNIFICANT = "catalogue.significant"
+    }
 
     /** The catalogue entries while the catalogue view is open; null while they load; empty when it is closed. */
     private val gated: Flow<List<CatalogueItem>?> = view.map { it == RocksView.CATALOGUE }.distinctUntilChanged().flatMapLatest { on ->

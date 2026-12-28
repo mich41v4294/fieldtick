@@ -188,6 +188,9 @@ sealed interface ImportPreview {
         val hasOsmAndExtensions: Boolean = false,
     ) : ImportPreview {
         override val kind: ImportKind = ImportKind.GPX
+
+        /** The file holds only closed outlines (areas) and the options skip them: nothing would be imported. */
+        fun nothingLeft(importAreas: Boolean): Boolean = !importAreas && polygonCount > 0 && lineSegmentCount == 0 && waypointCount == 0
     }
 
     data class Spectrum(

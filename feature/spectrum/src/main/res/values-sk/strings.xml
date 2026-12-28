@@ -236,13 +236,14 @@
     <string name="ec_source_captured">Zmerané</string>
     <string name="ec_sources_continue">Začať merať</string>
     <string name="ec_sources_none">Vyberte aspoň jeden zdroj.</string>
+    <string name="ec_sources_nothing_measured">Nebol zmeraný žiadny zdroj, takže niet čo preložiť. Vyberte zdroj a zmerajte ho.</string>
     <string name="ec_sources_review">Skontrolovať píky</string>
     <string name="ec_current_title">Aktuálna kalibrácia</string>
     <string name="ec_current_detector">Vlastná kalibrácia detektora</string>
     <string name="ec_current_app">Kalibrácia FieldTick, verzia %1$d</string>
     <string name="ec_current_app_detail">Vytvorená %1$s, %2$d píkov, rms rezíduum %3$s&#160;keV</string>
     <string name="ec_current_changed">Vlastná kalibrácia detektora sa od vzniku tejto zmenila. Overte, že táto stále platí.</string>
-    <string name="ec_undo">Späť</string>
+    <string name="ec_undo">Vrátiť</string>
     <string name="ec_use_detector">Použiť kalibráciu detektora</string>
     <string name="ec_history">História</string>
     <string name="ec_measure_title">Meranie: %1$s</string>
@@ -282,7 +283,7 @@
     <string name="ec_degree_linear">Lineárny</string>
     <string name="ec_degree_quadratic">Kvadratický</string>
     <string name="ec_degree_quadratic_hint">Kvadratický model potrebuje aspoň tri píky, z ktorých najvyšší má aspoň štvornásobnú energiu najnižšieho.</string>
-    <string name="ec_fit_kept_gain">Jeden pík určuje iba zosilnenie. Posun (a0) zostáva a krivka existujúcej kalibrácie sa so zosilnením preškáluje. Na preloženie zosilnenia a posunu pridajte druhý pík.</string>
+    <string name="ec_fit_kept_gain">Jeden pík určuje iba zosilnenie. Energetický posun (v strede kanála 0) zostáva a krivka existujúcej kalibrácie sa so zosilnením preškáluje. Hodnota a0 v tabuľke sa napriek tomu o zlomok keV zmení, pretože detektor ukladá dolnú hranu kanála 0 a tá sa so zosilnením mení. Na preloženie zosilnenia a posunu pridajte druhý pík.</string>
     <string name="ec_fit_kept_curve">Zakrivenie existujúcej kalibrácie zostáva; prekladá sa len posun a zosilnenie. Zakrivenie znova preložíte voľbou Kvadratický pri troch a viacerých široko rozložených píkoch.</string>
     <string name="ec_fit_need_more">Vyberte aspoň jeden pík.</string>
     <string name="ec_coef_a0">Posun a0 (keV)</string>

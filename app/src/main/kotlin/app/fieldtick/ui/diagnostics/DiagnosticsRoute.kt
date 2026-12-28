@@ -33,6 +33,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -181,39 +183,59 @@ fun DiagnosticsRoute(
     )
 
     Box(Modifier.fillMaxSize()) {
-        // Each extended FAB is 56 dp + 12 dp gap; reserve their column (+ 16 dp outer padding) below the list.
+        // Reserve the FAB column below the list. Measured, not assumed: at large font scales the extended FABs grow
+        // taller than 56 dp and would otherwise cover the last rows of text.
+        var fabColumnPx by remember { mutableIntStateOf(0) }
+        val fabColumnDp = with(androidx.compose.ui.platform.LocalDensity.current) { fabColumnPx.toDp() }
         val fabCount = (if (survey.device?.has(app.fieldtick.detector.Capability.DIAGNOSTICS) == true) 1 else 0) +
             1 + (if (state.developerMode) 1 else 0)
-        DiagnosticsScreen(state.copy(debugBuild = debuggable), actions, bottomContentPadding = if (fabCount == 0) 0.dp else (68 * fabCount + 16).dp)
+        DiagnosticsScreen(
+            state.copy(debugBuild = debuggable), actions,
+            bottomContentPadding = maxOf(fabColumnDp, (68 * fabCount + 16).dp),
+        )
         Column(
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp),
+            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)
+                .onSizeChanged { fabColumnPx = it.height },
             horizontalAlignment = Alignment.End,
         ) {
             FtSnackbarHost(snackbar)
             if (survey.device?.has(app.fieldtick.detector.Capability.DIAGNOSTICS) == true) {
-                ExtendedFloatingActionButton(
+                DiagFab(
                     onClick = onOpenDetectorDetails,
-                    icon = { Icon(Icons.Rounded.Memory, null) },
-                    text = { Text(stringResource(app.fieldtick.settings.R.string.device_details)) },
+                    icon = Icons.Rounded.Memory,
+                    label = stringResource(app.fieldtick.settings.R.string.device_details),
                     modifier = Modifier.padding(bottom = 12.dp).semantics { testTag = "open_detector_details" },
                 )
             }
             // Visible for everyone (also in the Play build), not only in developer mode.
-            ExtendedFloatingActionButton(
+            DiagFab(
                 onClick = { detectorRequest() },
-                icon = { Icon(Icons.Rounded.Add, null) },
-                text = { Text(stringResource(R.string.dreq_title)) },
+                icon = Icons.Rounded.Add,
+                label = stringResource(R.string.dreq_title),
                 modifier = Modifier.padding(bottom = 12.dp).semantics { testTag = "open_detector_request" },
             )
             if (state.developerMode) {
-                ExtendedFloatingActionButton(
+                DiagFab(
                     onClick = onOpenDebug,
-                    icon = { Icon(Icons.Rounded.BugReport, null) },
-                    text = { Text(stringResource(R.string.ft_setup_diag_debug_screen)) },
+                    icon = Icons.Rounded.BugReport,
+                    label = stringResource(R.string.ft_setup_diag_debug_screen),
                     modifier = Modifier.semantics { testTag = "open_debug" },
                 )
             }
         }
+    }
+}
+
+/**
+ * Extended FAB with a label; at large font scales it collapses to an icon-only FAB (the label becomes the content
+ * description) so three stacked, tall buttons do not cover the text underneath while the page scrolls.
+ */
+@Composable
+private fun DiagFab(onClick: () -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier) {
+    if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) {
+        androidx.compose.material3.FloatingActionButton(onClick = onClick, modifier = modifier) { Icon(icon, label) }
+    } else {
+        ExtendedFloatingActionButton(onClick = onClick, icon = { Icon(icon, null) }, text = { Text(label) }, modifier = modifier)
     }
 }
 

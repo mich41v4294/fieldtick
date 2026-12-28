@@ -4,7 +4,7 @@
     <string name="ft_ds_loading">Načítání</string>
     <string name="ft_ds_dismiss">Zavřít</string>
     <string name="ft_ds_more_actions">Další akce</string>
-    <string name="ft_ds_cps_compare_note">Počet impulzů za sekundu závisí na detektoru – cps různých detektorů nelze porovnávat. K porovnání použijte dávkový příkon (μSv/h).</string>
+    <string name="ft_ds_cps_compare_note">Počet impulzů za sekundu závisí na detektoru – cps různých detektorů nelze porovnávat. K porovnání použijte dávkový příkon (μSv/\u2060h).</string>
     <string name="ft_ds_info_about">Co znamená „%1$s“?</string>
     <string name="ft_ds_info_close">Zavřít</string>
     <!-- Overrides androidx.compose.ui's "close_sheet" (the bottom-sheet scrim label): its Czech text reads "Close notebook". -->

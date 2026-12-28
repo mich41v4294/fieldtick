@@ -383,9 +383,10 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
     val heatSessions by androidx.compose.runtime.produceState(emptyList<app.fieldtick.map.HeatSessionChoice>(), heatPrefs.enabled) {
         if (!heatPrefs.enabled) return@produceState
         context.app.graph.dataAsync().sessions.observeSessions().collect { list ->
-            value = list.filter { it.session.sampleCount > 0 }.map {
-                app.fieldtick.map.HeatSessionChoice(it.session.id, it.session.name, it.session.startWallMs, it.session.sampleCount)
-            }
+            // A recording session's sample count changes every flush: not a reason to recompose the whole Map screen.
+            val next = heatSessionChoices(list)
+            val ongoing = list.filter { it.session.endWallMs == null }.mapTo(HashSet()) { it.session.id }
+            if (!sameHeatSessionChoices(value, next, ongoing)) value = next
         }
     }
     val heatDetectors by androidx.compose.runtime.produceState(emptyList<app.fieldtick.map.HeatDetectorChoice>(), heatPrefs.enabled, heatSessions.size) {
@@ -1186,7 +1187,7 @@ internal fun MapContent(
                     val chips = QuickChips.visible(layerPrefs.pinned, snapshot.hasContent, layerPrefs.quickChips)
                     if (chips.isNotEmpty()) QuickChipRow(layerControls, chips, onMore = { showLayers = true; layersPageState = LayersPage.PROSPECTING })
                 }
-                if (controller.loadProblem && !searching) MapLoadBanner(controller)
+                if (controller.loadProblem && !searching) MapLoadBanner(controller, currentBaseMap = state.baseMap, onUseBaseMap = onBaseMapStyle)
                 if (groupStrip != null && !searching) {
                     app.fieldtick.groupui.ui.GroupStrip(
                         strip = groupStrip,

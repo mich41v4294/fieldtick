@@ -219,6 +219,28 @@ class CoreGroupUiRepositoryTest {
         assertThat(gone2).isEqualTo(0)
     }
 
+    @Test fun `member rows - no presence is not No detector, former members show no live fields, linked means live`() = runTest {
+        // G-3: Jana has sent no presence (no location): her detector state is unknown, not "no detector"
+        // G-5: Tomáš left; his last presence (distance, battery) is not news any more; Petr is linked now (control sync)
+        val sync = SyncStatus(links = listOf(LinkInfo(app.fieldtick.group.LinkId("l1"), app.fieldtick.group.TransportId.LAN, petr, gid, "LIVE")))
+        val presence = mapOf(
+            me to Presence(me, 1, 0, 50.0, 14.0, 5f, null, null, 0.1, 80, 10_000),
+            petr to Presence(petr, 1, 0, 50.0, 14.001, 5f, null, 90f, 0.3, 61, 1_000, linkedDetector = true),
+            gone to Presence(gone, 1, 0, 50.0, 14.002, 5f, null, 90f, 0.3, 87, 1_000, linkedDetector = true),
+        )
+        val d = repo(Fake(listOf(GroupSummary(group, members, null, active = true)), members, sync, presence, null), this).group(gid.hex).first()!!
+        val jana = d.members.first { it.name == "Jana" }
+        assertThat(jana.detectorKnown).isFalse()
+        assertThat(jana.hasDetector).isFalse()
+        val petrRow = d.members.first { it.name == "Petr" }
+        assertThat(petrRow.detectorKnown).isTrue()
+        assertThat(petrRow.lastHeardMs).isEqualTo(20_000) // linked now: not "last seen 19 s ago"
+        val former = d.formerMembers.single()
+        assertThat(former.distanceM).isNull()
+        assertThat(former.batteryPct).isNull()
+        assertThat(former.doseMicroSvH).isNull()
+    }
+
     @Test fun `friends linked outside an outing count as reachable`() = runTest {
         // e2e #10: the Group screen's control sync links phones without an outing; per-member status exists only in an outing
         val sync = SyncStatus(links = listOf(LinkInfo(app.fieldtick.group.LinkId("l1"), app.fieldtick.group.TransportId.LAN, petr, gid, "LIVE")))

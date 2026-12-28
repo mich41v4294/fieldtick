@@ -3,7 +3,7 @@
     <string name="alarms_title">Alarms</string>
     <string name="alarms_restore_defaults">Restore default alarms</string>
     <string name="alarms_restore_defaults_text">Thresholds go back to 1 / 10 / 100\u00A0μSv/h, ×3 / ×10 background, 4\u00A0σ, 10\u00A0μSv per session and a 5\u00A0s / 15\u00A0s connection watchdog.</string>
-    <string name="alarms_invalid_title">Some alarm settings don\'t make sense</string>
+    <string name="alarms_invalid_title">Some alarm settings don’t make sense</string>
     <string name="alarms_edit_value">Edit %1$s</string>
 
     <string name="alarms_ladder_header">Dose-rate alarm levels</string>

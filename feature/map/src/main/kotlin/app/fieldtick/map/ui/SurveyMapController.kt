@@ -48,6 +48,10 @@ class SurveyMapController {
     var forcedOffline: Boolean by mutableStateOf(false)
         internal set
 
+    /** The device has no network connection (ConnectivityManager, through the engine's receiver): the banner says so at once. */
+    var deviceOffline: Boolean by mutableStateOf(false)
+        internal set
+
     /** Bumped by [retryLoad] / [useOfflineData]; the surface reloads the style when it changes. */
     internal var reloadTick: Int by mutableIntStateOf(0)
 

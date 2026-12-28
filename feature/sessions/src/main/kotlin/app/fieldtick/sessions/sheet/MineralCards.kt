@@ -146,7 +146,8 @@ object MineralCards {
         MineralCard(
             title = title(res, item, locale, zone),
             subtitle = listOf(SessionFormat.date(item.wallMs, locale, zone), place).filter { it.isNotBlank() }.joinToString(" · "),
-            rows = rows,
+            // PDFs use the micro sign U+00B5 like the text exports (the screen unit label carries U+03BC).
+            rows = rows.map { (k, v) -> k to v.replace('\u03BC', '\u00B5') },
             note = if (options.note) item.find.note.trim().replace(Regex("\\s+"), " ") else "",
             photo = photo?.let { p -> { loadPhoto(p, photoPx) } },
             placeholderGlyph = if (options.photo) Catalogue.glyph(item.mainChain) else "",

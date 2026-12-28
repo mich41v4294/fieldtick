@@ -64,8 +64,17 @@ data class QuickCaptureUi(
 sealed interface QuickCaptureEvent {
     data object Undone : QuickCaptureEvent
     data object UndoFailed : QuickCaptureEvent
+    /** [reason] is for debug logs only: it can contain an internal path and is never shown. */
     data class PhotoFailed(val reason: String?) : QuickCaptureEvent
     data object PhotoFindGone : QuickCaptureEvent
+}
+
+/** The snackbar text of [e]: a string resource and its format arguments (never a hard-coded English word). */
+internal fun quickCaptureEventMessage(e: QuickCaptureEvent): Pair<Int, List<String>> = when (e) {
+    QuickCaptureEvent.Undone -> app.fieldtick.R.string.ft_live_find_undone to emptyList()
+    QuickCaptureEvent.UndoFailed -> app.fieldtick.R.string.ft_live_find_undo_failed to emptyList()
+    is QuickCaptureEvent.PhotoFailed -> app.fieldtick.R.string.ft_live_photo_failed to emptyList()
+    QuickCaptureEvent.PhotoFindGone -> app.fieldtick.R.string.rec_error_photo_find_gone to emptyList()
 }
 
 /** What the panel needs from storage (the Records store in the app; a fake in tests). */
@@ -82,6 +91,9 @@ interface QuickCapturePorts {
 
     /** Deletes a find just marked (the engine also fixes its survey counters). */
     suspend fun undo(id: Long): Boolean
+
+    /** The panel for [id] closed (or switched to another find), after its last edit was saved: the group may get it now. */
+    fun panelClosed(id: Long) {}
 }
 
 /**
@@ -147,7 +159,8 @@ class QuickCaptureViewModel(
 
     /** A find was marked on Live: open (or switch) the panel to it. Saves the name typed for the find shown before. */
     fun open(id: Long, findNumber: Int) {
-        if (findId.value != id) flush()
+        val before = findId.value
+        if (before != id) closed(before, flush())
         savedState[KEY_ID] = id
         savedState[KEY_NUMBER] = findNumber
         savedState[KEY_MARKED_AT] = nowMs()
@@ -155,8 +168,17 @@ class QuickCaptureViewModel(
 
     /** Done / Back: saves what was typed and closes. */
     fun close() {
-        flush()
+        closed(findId.value, flush())
         savedState[KEY_ID] = NONE
+    }
+
+    /** Tells the group side the panel for [id] is done once [saving] (the last name) is written. */
+    private fun closed(id: Long, saving: Job?) {
+        if (id == NONE) return
+        writeScope.launch {
+            saving?.join()
+            runCatching { ports.panelClosed(id) }
+        }
     }
 
     private fun closeNow(id: Long) {
@@ -179,11 +201,11 @@ class QuickCaptureViewModel(
     }
 
     /** Writes the name typed so far, now. */
-    fun flush() {
-        val (id, text) = pending ?: return
+    fun flush(): Job? {
+        val (id, text) = pending ?: return null
         pending = null
         pendingJob?.cancel()
-        writeScope.launch { runCatching { ports.rename(id, text.trim()) } }
+        return writeScope.launch { runCatching { ports.rename(id, text.trim()) } }
     }
 
     /**
@@ -274,7 +296,7 @@ class QuickCaptureViewModel(
                 val deps = RecordsServices.get(app)
                 QuickCaptureViewModel(
                     savedState = createSavedStateHandle(),
-                    ports = RecordsQuickCapturePorts(deps.store, undo = { app.graph.commands.undoFind(it) }),
+                    ports = RecordsQuickCapturePorts(deps.store, undo = { app.graph.commands.undoFind(it) }, panelClosed = { app.graph.groupFeedSink.release(it) }),
                     writeScope = app.graph.appScope,
                     newPhotoFile = { ext -> deps.files.newPhotoFile("find", ext) },
                 )
@@ -287,6 +309,8 @@ class QuickCaptureViewModel(
 internal class RecordsQuickCapturePorts(
     private val store: RecordsStore,
     private val undo: suspend (Long) -> Boolean,
+    /** Ends the group's hold on the find's first send (see GroupFeedSink.release). */
+    private val panelClosed: (Long) -> Unit = {},
 ) : QuickCapturePorts {
     override fun observeFind(id: Long): Flow<QuickFind?> = store.observeFind(id).map { row ->
         row?.find?.let { QuickFind(it.id, it.wallMs, it.name, it.photoPaths.size, it.visibility, it.peakDoseRate) }
@@ -302,4 +326,5 @@ internal class RecordsQuickCapturePorts(
     override suspend fun setVisibility(id: Long, visibility: FindVisibility) = store.setFindVisibility(listOf(id), visibility)
     override suspend fun addPhoto(id: Long, photo: File) = store.addPhoto(id, photo)
     override suspend fun undo(id: Long) = undo.invoke(id)
+    override fun panelClosed(id: Long) = panelClosed.invoke(id)
 }

@@ -11,6 +11,10 @@
     <string name="st_br_field_dose">Dávkový příkon</string>
     <string name="st_br_field_note">Poznámka</string>
     <string name="st_br_field_unavailable_cd">%1$s, pro tyto nálezy není k dispozici</string>
+    <string name="st_br_field_with_reason">%1$s · %2$s</string>
+    <string name="st_br_na_chain_short">bez spektra</string>
+    <string name="st_br_na_person_short">jméno nenastaveno</string>
+    <string name="st_br_na_location_short">bez polohy</string>
     <string name="st_br_location_warning">Souřadnice se vytisknou na štítek. Přečte si je každý, kdo vzorek drží.</string>
     <string name="st_br_location_blurred">Souřadnice jsou zaokrouhleny na zhruba %1$d&#160;m podle vašeho nastavení sdílení.</string>
     <string name="st_br_chain_u">Řada U-238</string>

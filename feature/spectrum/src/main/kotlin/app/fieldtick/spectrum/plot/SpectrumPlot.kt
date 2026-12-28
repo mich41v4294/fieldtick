@@ -618,7 +618,7 @@ internal class PlotPainter {
                     val top = (apex - tri - 4.dp.toPx() - h).coerceAtLeast(plotTop)
                     peakPlacer.add(if (inside) (x - w / 2).coerceIn(plotLeft, plotRight - w) else -1e6f, top, w, h, p.significance.toFloat())
                 }
-                peakPlacer.place(2, -(labelH + 2.dp.toPx()), 2.dp.toPx(), plotLeft, plotRight)
+                peakPlacer.place(2, -(labelH + 2.dp.toPx()), 2.dp.toPx(), plotLeft, plotRight, minTop = plotTop)
                 for ((i, p) in c.peaks.withIndex()) {
                     val x = xOf(p.energyKeV)
                     if (x < plotLeft || x > plotRight) continue
@@ -755,8 +755,9 @@ internal class PlotPainter {
 
         val ch = m.calibration.channel(cur)?.roundToInt()?.coerceIn(0, m.rawCounts.size - 1)
         val e = m.main.energies[idx].toDouble()
+        // The energy is the cursor's own, formatted exactly like the readout line under the plot (PlotMath.cursorEnergy).
         val line1 = if (m.uncalibrated) strings.format(strings.channelCross, (ch ?: e.roundToInt()).toString())
-        else if (ch != null) strings.format(strings.energyChannel, PlotMath.energyLabel(e, if (abs(e) < 100) 0.5 else 1.0), ch.toString()) else "${e.roundToInt()} keV"
+        else if (ch != null) strings.format(strings.energyChannel, PlotMath.cursorEnergy(cur), ch.toString()) else "${PlotMath.cursorEnergy(cur)} keV"
         val line2 = if (ch != null) {
             val raw = m.rawCounts[ch]
             val sig = m.rawSigma[ch]

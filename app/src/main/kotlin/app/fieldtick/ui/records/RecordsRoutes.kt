@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -122,6 +123,7 @@ internal fun SessionsRoute(onOpenSession: (Long) -> Unit, onTabSelected: (Record
     val exportFor by vm.exportFor.collectAsStateWithLifecycle()
     val exporting by vm.exporting.collectAsStateWithLifecycle()
     val tripFor by vm.tripFor.collectAsStateWithLifecycle()
+    val shareSettings by deps.store.settings.collectAsStateWithLifecycle(AppSettings())
     val snackbar = remember { SnackbarHostState() }
     val open by rememberUpdatedState(onOpenSession)
     val tabs by rememberUpdatedState(onTabSelected)
@@ -154,6 +156,7 @@ internal fun SessionsRoute(onOpenSession: (Long) -> Unit, onTabSelected: (Record
             sessionCount = ids.size,
             defaultTitle = defaultTitle,
             initialAuthor = remember(context) { TripSharePrefs.author(context) },
+            defaultBlurMeters = shareSettings.sharing.blurMeters.coerceAtLeast(0),
             onConfirm = { options -> TripSharePrefs.saveAuthor(context, options.author); vm.shareTrip(ids, options) },
             onDismiss = vm::dismissTrip,
             groupPeople = picked.mapNotNull { it.group?.people }.maxOrNull() ?: 0,
@@ -187,6 +190,7 @@ fun SessionDetailRoute(
     val state = remember(baseState, groupShare) { baseState.copy(groupShare = groupShare) }
     val map by vm.map.collectAsStateWithLifecycle()
     val settings by deps.store.settings.collectAsStateWithLifecycle(AppSettings())
+    val settingsNow by rememberUpdatedState(settings)
     val snackbar = remember { SnackbarHostState() }
     val back by rememberUpdatedState(onBack)
     val openFind by rememberUpdatedState(onOpenFind)
@@ -204,6 +208,7 @@ fun SessionDetailRoute(
                 shareLocation(app.fieldtick.ui.location.ShareLocationRequest(lat, lon, name, privacy))
             }
             override fun savedTripAuthor(): String = TripSharePrefs.author(context)
+            override fun savedTripBlurMeters(): Int = settingsNow.sharing.blurMeters.coerceAtLeast(0)
             override fun onShareTrip(options: app.fieldtick.sessions.model.TripShareOptions) {
                 TripSharePrefs.saveAuthor(context, options.author)
                 vm.onShareTrip(options)
@@ -250,6 +255,7 @@ fun FindsRoute(onOpenFind: (Long) -> Unit, onOpenRockHelp: () -> Unit = {}, onTa
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val tripFor by vm.tripFor.collectAsStateWithLifecycle()
+    val shareSettings by deps.store.settings.collectAsStateWithLifecycle(AppSettings())
     val snackbar = remember { SnackbarHostState() }
     val open by rememberUpdatedState(onOpenFind)
     val rockHelp by rememberUpdatedState(onOpenRockHelp)
@@ -278,6 +284,7 @@ fun FindsRoute(onOpenFind: (Long) -> Unit, onOpenRockHelp: () -> Unit = {}, onTa
                 )
             } ?: "",
             initialAuthor = remember(context) { TripSharePrefs.author(context) },
+            defaultBlurMeters = shareSettings.sharing.blurMeters.coerceAtLeast(0),
             onConfirm = { options -> TripSharePrefs.saveAuthor(context, options.author); vm.shareTrip(ids, options) },
             onDismiss = vm::dismissTrip,
         )
@@ -345,10 +352,12 @@ fun FindDetailRoute(
     val micNeeded = stringResource(R.string.rec_voice_permission_needed)
     val micBlocked = stringResource(R.string.rec_voice_permission_blocked)
     val micSettings = stringResource(R.string.rec_voice_open_settings)
+    val micAllowed = stringResource(R.string.rec_voice_permission_granted)
     val micGate = rememberMicrophoneGate { message ->
         scope.launch {
             when (message) {
                 MicrophoneMessage.NEEDED -> snackbar.showSnackbar(micNeeded)
+                MicrophoneMessage.ALLOWED -> snackbar.showSnackbar(micAllowed)
                 MicrophoneMessage.BLOCKED -> {
                     val r = snackbar.showSnackbar(micBlocked, actionLabel = micSettings)
                     if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) openMicrophoneSettings(context)
@@ -459,7 +468,7 @@ internal fun RockRankingRoute(
     onOpenRockHelp: () -> Unit = {},
 ) {
     val deps = rememberRecordsDeps()
-    val vm = viewModel(key = "records-rocks") { RockRankingViewModel(deps.store, deps.files, deps.prefs, deps.appScope, deps.dispatchers) }
+    val vm = viewModel(key = "records-rocks") { RockRankingViewModel(deps.store, deps.files, deps.prefs, deps.appScope, deps.dispatchers, createSavedStateHandle()) }
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val open by rememberUpdatedState(onOpenFind)

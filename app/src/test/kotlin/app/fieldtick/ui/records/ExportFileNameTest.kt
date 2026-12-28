@@ -37,4 +37,10 @@ class ExportFileNameTest {
             assertThat(Regex("(2026-?12-?23|23 Dec|23\\. 12\\.)").findAll(n).count()).isAtMost(1)
         }
     }
+
+    @Test fun aTripFileWithTheDefaultTitleIsLocaleNeutral() {
+        assertThat(RecordsExports.tripFileName("Trip Sun 27 Dec", false, at, "fieldtick", 0, zone)).isEqualTo("FieldTick-trip-2026-12-23-1405.fieldtick")
+        assertThat(RecordsExports.tripFileName("Trip Sun 27 Dec", false, at, "fieldtick", 500, zone)).isEqualTo("FieldTick-trip-2026-12-23-1405-shared.fieldtick")
+        assertThat(RecordsExports.tripFileName("Jachymov", true, at, "fieldtick", 0, zone)).isEqualTo("Jachymov-20261223-1405.fieldtick")
+    }
 }

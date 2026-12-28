@@ -188,13 +188,21 @@ class PlaybackIndex(
     val firstMs: Long? get() = listOfNotNull(track?.takeIf { !it.isEmpty }?.startMs, chartTimesMs.firstOrNull()).minOrNull()
     val lastMs: Long? get() = listOfNotNull(track?.takeIf { !it.isEmpty }?.endMs, chartTimesMs.lastOrNull()).maxOrNull()
 
-    /** The reading nearest to [timeMs]; null when there is no data at all. */
+    /**
+     * The reading nearest to [timeMs]; null when there is no data at all. The GPS track's sample when one is close; inside
+     * a stretch without a fix (an adit, a building, a tunnel) the nearest fix can be minutes away, and the chart, which has
+     * every reading, says what the dose was at [timeMs] instead (without a position).
+     */
     fun readingAt(timeMs: Long): PlaybackReading? {
-        val tr = track
-        if (tr != null && !tr.isEmpty) return tr.reading(tr.nearestIndex(timeMs))
-        val i = PlaybackMath.nearestIndex(chartTimesMs, timeMs)
-        if (i < 0) return null
-        return PlaybackReading(chartTimesMs[i], chartDose[i], chartCps[i])
+        val tr = track?.takeIf { !it.isEmpty }
+        val ci = PlaybackMath.nearestIndex(chartTimesMs, timeMs)
+        if (tr != null) {
+            val ti = tr.nearestIndex(timeMs)
+            val trackGap = abs(tr.timesMs[ti] - timeMs)
+            if (ci < 0 || trackGap <= TRACK_GAP_MS || trackGap <= abs(chartTimesMs[ci] - timeMs)) return tr.reading(ti)
+        }
+        if (ci < 0) return null
+        return PlaybackReading(chartTimesMs[ci], chartDose[ci], chartCps[ci])
     }
 
     /** The map position nearest to [timeMs] (the user's own track), or null without a GPS track. */
@@ -217,6 +225,9 @@ class PlaybackIndex(
 
     companion object {
         val EMPTY = PlaybackIndex(null)
+
+        /** A track sample at most this far from the cursor is the reading there (the speed maths allows gaps this long too). */
+        const val TRACK_GAP_MS = 30_000L
 
         fun of(track: PlaybackTrack?, chart: List<ChartPoint>): PlaybackIndex {
             val sorted = chart.sortedBy { it.wallMs }
@@ -262,5 +273,16 @@ object PlaybackMath {
     fun advance(cursorMs: Long, dtNanos: Long, factor: Double, endMs: Long): Long {
         val step = (dtNanos / 1_000_000.0 * factor).toLong()
         return (cursorMs + step).coerceAtMost(endMs)
+    }
+
+    /**
+     * Whole milliseconds of session time for one frame of [dtNanos] at [factor]× real time, and the fraction left over for
+     * the next frame ([carryMs] is the one left by the previous frame). Dropping that fraction every frame played a 1×
+     * walk 4 % slow at 60 Hz (16 ms per 16.67 ms frame).
+     */
+    fun step(dtNanos: Long, factor: Double, carryMs: Double): Pair<Long, Double> {
+        val exact = dtNanos / 1_000_000.0 * factor + carryMs
+        val whole = kotlin.math.floor(exact)
+        return whole.toLong() to (exact - whole)
     }
 }

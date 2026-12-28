@@ -108,8 +108,8 @@ class MineralSheetTest {
     @Test fun cardShowsValueWithUncertaintyUnitChainAndDetector() {
         val c = build(listOf(item(1, "Autunit", net = 1.84, sigma = 0.06, hint = "URANIUM", site = "Halda Jáchymov", standard = true))).single()
         val rows = c.rows.toMap()
-        // Three significant digits at most, the unit always present, upright mu.
-        assertThat(rows.getValue(res.getString(app.fieldtick.sessions.R.string.st_ms_row_score))).isEqualTo("1.84\u00A0±\u00A00.06\u00A0\u03BCSv/h")
+        // Three significant digits at most, the unit always present, micro sign U+00B5 (PDF, like the other exports).
+        assertThat(rows.getValue(res.getString(app.fieldtick.sessions.R.string.st_ms_row_score))).isEqualTo("1.84\u00A0±\u00A00.06\u00A0\u00B5Sv/h")
         assertThat(rows.getValue(res.getString(app.fieldtick.sessions.R.string.st_ms_row_chain))).contains("U-238")
         assertThat(rows.getValue(res.getString(app.fieldtick.sessions.R.string.st_ms_row_chain))).contains("medium")
         assertThat(rows.getValue(res.getString(app.fieldtick.sessions.R.string.st_ms_row_detector))).isEqualTo("RC-110")
@@ -171,6 +171,13 @@ class MineralSheetTest {
             val cs = MineralCards.build(listOf(item(7, "Žíla", net = 0.84, sigma = 0.07, hint = "THORIUM")), MineralSheetOptions(), res, loc, zone, DoseRateUnit.MICRO_SV_H, 0, 480) { _, _ -> null }.single()
             assertThat(cs.rows.first().second).contains("0,84")
         }
+    }
+
+    @Test fun pdfCardsUseTheMicroSignOfTheOtherExports() {
+        val c = build(listOf(item(1, "Rock", net = 1.84, sigma = 0.06, hint = "URANIUM"))).single()
+        val text = c.rows.joinToString { it.second }
+        assertThat(text).contains("\u00B5Sv/h")
+        assertThat(text).doesNotContain("\u03BC")
     }
 
     // ---- drawing --------------------------------------------------------------------------------

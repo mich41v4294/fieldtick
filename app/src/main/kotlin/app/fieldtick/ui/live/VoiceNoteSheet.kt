@@ -90,9 +90,13 @@ class VoiceCapture internal constructor(
     val saved: Int,
     private val recording: Boolean,
     private val stop: () -> Unit,
+    private val cancel: () -> Unit = {},
 ) {
     /** Keeps what was said so far when the take is still running (the find has its notes list for the rest). */
     fun stopIfRecording() { if (recording) stop() }
+
+    /** Throws the running take away (Undo of the find it belongs to). */
+    fun cancelIfRecording() { if (recording) cancel() }
 }
 
 /**
@@ -112,6 +116,7 @@ fun rememberVoiceCapture(findId: Long, snackbar: SnackbarHostState): VoiceCaptur
     val needed = stringResource(R.string.rec_voice_permission_needed)
     val blocked = stringResource(R.string.rec_voice_permission_blocked)
     val settings = stringResource(R.string.rec_voice_open_settings)
+    val allowed = stringResource(R.string.rec_voice_permission_granted)
     val micBusyText = stringResource(R.string.rec_voice_mic_busy)
     val startFailed = stringResource(R.string.rec_voice_error_start)
     val tooShort = stringResource(R.string.rec_voice_too_short)
@@ -120,6 +125,7 @@ fun rememberVoiceCapture(findId: Long, snackbar: SnackbarHostState): VoiceCaptur
         scope.launch {
             when (m) {
                 MicrophoneMessage.NEEDED -> snackbar.showSnackbar(needed)
+                MicrophoneMessage.ALLOWED -> snackbar.showSnackbar(allowed)
                 MicrophoneMessage.BLOCKED ->
                     if (snackbar.showSnackbar(blocked, actionLabel = settings) == SnackbarResult.ActionPerformed) openMicrophoneSettings(context)
             }
@@ -167,5 +173,5 @@ fun rememberVoiceCapture(findId: Long, snackbar: SnackbarHostState): VoiceCaptur
     androidx.compose.runtime.DisposableEffect(findId) {
         onDispose { if (currentRecording) voice.stopRecording() }
     }
-    return VoiceCapture(ui, actions, saved, recording) { voice.stopRecording() }
+    return VoiceCapture(ui, actions, saved, recording, stop = { voice.stopRecording() }, cancel = { voice.cancelRecording() })
 }

@@ -33,7 +33,8 @@ data class SearchResult(
     val distanceM: Double?,
     /** [LocalItem.id] for local results. */
     val ref: String? = null,
-    /** An area result flies to the whole shape rather than one point (the app decides by [kind]). */
+    /** Offline places: the nearest larger settlement ("Ostrov"), so several places of one name can be told apart; null when unknown. */
+    val near: String? = null,
 )
 
 object SearchRanking {
@@ -85,10 +86,31 @@ object SearchRanking {
         PlaceKind.OTHER -> ResultKind.PLACE
     }
 
-    /** Offline places: exact name, then primary-name prefix matches, nearby before far, bigger first. */
-    fun places(matches: List<GazetteerMatch>, near: GeoPoint?, limit: Int = 10): List<SearchResult> {
+    /** Same name, kind and country within this distance are one place listed twice (GeoNames has such duplicates). */
+    private const val DUPLICATE_M = 2_000.0
+
+    /**
+     * Offline places: exact name, then primary-name prefix matches, nearby before far, bigger first. Entries that are the
+     * same place listed twice (same folded name, kind and country, within [DUPLICATE_M]) collapse into the one closest to
+     * [near] (the bigger one without a reference). With a [gazetteer] each result also names the nearest larger
+     * settlement ([SearchResult.near]), which tells apart the many villages of one name.
+     */
+    fun places(matches: List<GazetteerMatch>, near: GeoPoint?, limit: Int = 10, gazetteer: Gazetteer? = null): List<SearchResult> {
         data class S(val m: GazetteerMatch, val d: Double?)
-        return matches.map { S(it, near?.let { n -> GeoDistance.metres(n.lat, n.lon, it.place.lat, it.place.lon) }) }
+        val scored = matches.map { S(it, near?.let { n -> GeoDistance.metres(n.lat, n.lon, it.place.lat, it.place.lon) }) }
+        val kept = ArrayList<S>()
+        for (s in scored) {
+            val p = s.m.place
+            val i = kept.indexOfFirst { k ->
+                val q = k.m.place
+                q.kind == p.kind && q.country == p.country && Fold.fold(q.name) == Fold.fold(p.name) && GeoDistance.metres(q.lat, q.lon, p.lat, p.lon) < DUPLICATE_M
+            }
+            if (i < 0) { kept += s; continue }
+            val k = kept[i]
+            val better = if (s.d != null && k.d != null) s.d < k.d else s.m.place.population > k.m.place.population
+            if (better) kept[i] = S(s.m.copy(primary = s.m.primary || k.m.primary, exact = s.m.exact || k.m.exact), s.d)
+        }
+        val top = kept
             .sortedWith(
                 compareByDescending<S> { it.m.exact }
                     // exact: a big city under an exonym first; otherwise places near me before far ones
@@ -99,10 +121,11 @@ object SearchRanking {
                     .thenBy { it.d ?: Double.MAX_VALUE },
             )
             .take(limit)
-            .map { (m, d) ->
-                val p = m.place
-                SearchResult(ResultSection.PLACES, p.kind.toResult(), "gz:${p.name}:${p.lat}:${p.lon}", p.name, p.country, p.lat, p.lon, d)
-            }
+        val nearest = gazetteer?.nearestLarger(top.map { it.m.place }) ?: List(top.size) { null }
+        return top.mapIndexed { i, (m, d) ->
+            val p = m.place
+            SearchResult(ResultSection.PLACES, p.kind.toResult(), "gz:${p.name}:${p.lat}:${p.lon}", p.name, p.country, p.lat, p.lon, d, near = nearest[i]?.name)
+        }
     }
 
     /** Online hits not already shown by the offline list (same folded name within 5 km). */

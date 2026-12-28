@@ -11,6 +11,10 @@
     <string name="st_br_field_dose">Dávkový príkon</string>
     <string name="st_br_field_note">Poznámka</string>
     <string name="st_br_field_unavailable_cd">%1$s, pre tieto nálezy nie je k dispozícii</string>
+    <string name="st_br_field_with_reason">%1$s · %2$s</string>
+    <string name="st_br_na_chain_short">bez spektra</string>
+    <string name="st_br_na_person_short">meno nenastavené</string>
+    <string name="st_br_na_location_short">bez polohy</string>
     <string name="st_br_location_warning">Súradnice sa vytlačia na štítok. Prečíta si ich každý, kto vzorku drží.</string>
     <string name="st_br_location_blurred">Súradnice sú zaokrúhlené na približne %1$d&#160;m podľa vášho nastavenia zdieľania.</string>
     <string name="st_br_chain_u">Rad U-238</string>

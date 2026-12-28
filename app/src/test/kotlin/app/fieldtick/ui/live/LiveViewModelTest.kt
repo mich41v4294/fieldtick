@@ -336,18 +336,6 @@ class LiveViewModelTest {
     }
 
     @Test
-    fun `undo find deletes through the engine and reports it`() = runTest(dispatcher) {
-        val vm = vm()
-        val messages = mutableListOf<LiveMessage>()
-        val job = launch { vm.messages.collect { messages += it } }
-        vm.undoFind(42)
-        advanceUntilIdle()
-        assertThat(commands.calls).contains("undoFind:42")
-        assertThat(messages).containsExactly(LiveMessage.FindUndone)
-        job.cancel()
-    }
-
-    @Test
     fun `rock result sheet shows rank, then closes on save and deletes on discard`() = runTest(dispatcher) {
         val result = rockResult()
         survey.update { it.copy(rock = RockInfo(running = false, phase = SignalRockPhase.SETTLED, progress = 1f, result = result, savedRockId = 5, savedFindId = 9)) }

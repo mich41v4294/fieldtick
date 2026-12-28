@@ -59,7 +59,7 @@ internal object Fmt {
         else -> String.format(Locale.ROOT, "%.2f", cps)
     }
 
-    /** Inserts [THIN_NBSP] every three digits into a plain integer string ("-1234567" → "-1 234 567"). */
+    /** Inserts [THIN_NBSP] every three digits into a plain integer string ("-1234567" → "−1 234 567", typographic minus U+2212 for display). */
     fun groupThousands(digits: String): String {
         val neg = digits.startsWith('-')
         val d = if (neg) digits.substring(1) else digits
@@ -68,7 +68,7 @@ internal object Fmt {
             if (i > 0 && (d.length - i) % 3 == 0) sb.append(THIN_NBSP)
             sb.append(ch)
         }
-        return if (neg) "-$sb" else sb.toString()
+        return if (neg) "\u2212$sb" else sb.toString()
     }
 
     /** U+202F NARROW NO-BREAK SPACE: the language-neutral thousands separator (SI / ISO 80000). */

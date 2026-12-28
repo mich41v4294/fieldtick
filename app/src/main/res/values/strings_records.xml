@@ -70,6 +70,7 @@
     <string name="rec_voice_language">Speech recognition for this language is not installed on this phone.</string>
     <string name="rec_voice_error_transcribe">The note could not be transcribed.</string>
     <string name="rec_voice_permission_needed">Voice notes need the microphone. Allow it to record.</string>
+    <string name="rec_voice_permission_granted">Microphone allowed. Tap the record button to start.</string>
     <string name="rec_voice_permission_blocked">Microphone access is off for FieldTick. Turn it on in Settings to record voice notes.</string>
     <string name="rec_voice_open_settings">Settings</string>
 </resources>

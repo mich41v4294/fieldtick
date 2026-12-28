@@ -23,7 +23,7 @@
     <string name="ft_cov_draw_title">Nakreslete plochu</string>
     <string name="ft_cov_draw_hint_first">Klepnutím na mapu umístěte první roh.</string>
     <string name="ft_cov_draw_hint_more">Rohy: %1$d. Klepnutím přidejte další, alespoň 3.</string>
-    <string name="ft_cov_undo">Zpět</string>
+    <string name="ft_cov_undo">Vrátit</string>
     <string name="ft_cov_save">Uložit plochu</string>
     <string name="ft_cov_default_name">Plocha %1$d</string>
     <string name="ft_cov_name_title">Pojmenujte plochu</string>
@@ -93,6 +93,9 @@
     <string name="ft_cov_copy_name">%1$s (kopie)</string>
     <string name="ft_cov_rename_title">Přejmenujte plochu</string>
     <string name="ft_cov_swept_never">Zatím neprohledáno</string>
+    <string name="ft_cov_sheet_expand">Zobrazit možnosti</string>
+    <string name="ft_cov_sheet_collapse">Skrýt možnosti</string>
+    <string name="ft_cov_swept_never_surveyed">Zatím bez prohledávání, pokryto dřívějšími měřeními</string>
     <string name="ft_cov_swept_ago">Prohledáno %1$s</string>
     <string name="ft_cov_kind_walked">Obejitá hranice</string>
     <string name="ft_cov_kind_circle">Kruh</string>
@@ -199,7 +202,7 @@
         <item quantity="other">%d linií</item>
     </plurals>
     <string name="ft_cov_editor_stats_circle">Kruh: %1$s</string>
-    <string name="ft_cov_prop_undo">Zpět</string>
+    <string name="ft_cov_prop_undo">Vrátit</string>
     <string name="ft_cov_prop_declined_msg">Návrh odmítnut</string>
     <string name="ft_cov_prop_declined_title">Odmítnuté návrhy (%1$d)</string>
     <string name="ft_cov_prop_declined_expanded">Rozbaleno</string>

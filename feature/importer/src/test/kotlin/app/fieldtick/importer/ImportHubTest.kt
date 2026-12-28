@@ -472,6 +472,26 @@ class ImportHubTest {
     }
 
     @Test
+    fun gpx_aFileOfOnlyAreasCannotBeImportedWithAreasOff() = runTest {
+        val ring = "<trk><name>ring</name><trkseg>" + listOf("50,14", "50,14.001", "50.001,14.001", "50.001,14", "50,14").joinToString("") { val (a, b) = it.split(','); "<trkpt lat=\"$a\" lon=\"$b\"/>" } + "</trkseg></trk>"
+        val gpx = File(tmp.root, "ring.gpx").apply {
+            writeText("<gpx version=\"1.1\" creator=\"t\" xmlns=\"http://www.topografix.com/GPX/1/1\">$ring</gpx>")
+        }
+        val session = ImportSessionController(ingestion, registry, ContextImportStrings(context))
+        session.inspectFiles(listOf(stage(gpx, "ring.gpx", "application/gpx+xml")))
+        val item = session.state.value.items.single()
+        assertThat(item.canImport).isTrue()
+        session.updateOptions(item.id) { it.copy(importMapAreas = false) }
+        assertThat(session.state.value.items.single().canImport).isFalse()
+        assertThat(session.state.value.hasActionableItems).isFalse()
+        // Direct use of the handler does not report a success with nothing in it either.
+        val handler = GpxImportHandler(backend, ContextImportStrings(context))
+        val staged = stage(gpx, "ring.gpx", "application/gpx+xml")
+        handler.preview(staged)
+        assertThat(handler.import(staged, ImportOptions(importMapAreas = false))).isInstanceOf(ImportResult.Failure::class.java)
+    }
+
+    @Test
     fun gpx_importWithoutPreviewFallsBackToParse() = runTest {
         val gpx = File(tmp.root, "direct.gpx").apply {
             writeText("<gpx version=\"1.1\" creator=\"test\" xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"49\" lon=\"14\"/></gpx>")

@@ -5,6 +5,8 @@ FieldTick nie je certifikovaný dozimeter ani bezpečnostný prístroj. Nepouž�
 Skupinový režim
 - Polohy, trasy a nálezy priateľov naživo na vašej mape, a tie vaše na ich
 - Šifrovanie end-to-end medzi zariadeniami, bez servera a bez účtu
+- Viac organizátorov v skupine; nový člen vidí skoršie vychádzky, len keď ich organizátor zdieľa
+- Rebríčky pre každú vychádzku aj pre celú skupinu
 
 Detektory (38 modelov)
 - Rodiny (15): Atom (AtomFast / AtomSwift / AtomTag), Atom Spectra (shproto), Audio input, Generic JSON HTTP detector, GQ GMC, KC761 (A / B / C / CN), MultiGeiger, Open Gamma Detector, Rad Pro, RadiaCode (RC-101/102/103/103G/110), Raysid, Safecast bGeigie, ScintiCore, Text-line Geiger, uRADMonitor
@@ -19,12 +21,14 @@ Meranie naživo
 Spektrum a merania
 - Gama spektrum s píkmi a značkami čiar U, Th a K
 - Orientačná nápoveda k izotopom a štandardné meranie horniny, ktoré počíta, kým sa výsledok neustáli
+- Katalóg hornín s fotkami, filtrami, porovnaním vedľa seba a tlačiteľným listom minerálu
 
 Mapy, záznamy a nálezy
 - Vaša trasa a nálezy na mape s podporou offline, voliteľne komunitné vrstvy
 - Prekryvná vrstva terénu z LiDARu pre 15 oblastí, napríklad Česko, Slovensko, Poľsko a Nemecko
-- Záznamy s grafom dávkového príkonu, horúcimi miestami a trasou
+- Záznamy s grafom dávkového príkonu, horúcimi miestami a trasou a s časovou osou, ktorá prehrá prechod na mape
 - Nálezy s fotkou, poznámkou a kartou na zdieľanie, na ktorej je miesto rozmazané
+- Rýchly záznam na obrazovke Naživo: fotka, hlasová poznámka a názov bez opustenia merania
 - Import a export GPX, CSV a ďalších bežných formátov
 
 Wear OS

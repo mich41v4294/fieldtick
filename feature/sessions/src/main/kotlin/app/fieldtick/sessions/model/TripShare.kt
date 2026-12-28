@@ -22,8 +22,16 @@ data class TripShareOptions(
     /** Off by default: finds set to Private (only me) stay out of the file; Group and Shareable finds are included. */
     val includePrivateFinds: Boolean = false,
     val target: ExportTarget = ExportTarget.SHARE,
+    /** The user typed a name of their own: the file name carries it. Otherwise the file is `FieldTick-trip-<date>-<time>`. */
+    val customTitle: Boolean = false,
 ) {
     companion object {
         const val ROUNDED_METERS = 100
+
+        /** The levels of Settings > Sharing (`0` = exact). */
+        val BLUR_CHOICES: List<Int> = app.fieldtick.model.SharingConfig.BLUR_CHOICES
+
+        /** The sheet's level for a Settings value (a stored value outside the list snaps to the closest). */
+        fun nearestBlur(meters: Int): Int = BLUR_CHOICES.minBy { kotlin.math.abs(it - meters.coerceAtLeast(0)) }
     }
 }

@@ -150,6 +150,9 @@ class LabelSheetBrotherTest {
         val port = FakePort(ql)
         show(port)
         rule.waitForIdle()
+        // The reason is on the disabled chip itself, not only in a line further down the scrolling sheet.
+        rule.onNodeWithText("Radiation chain \u00b7 no spectrum", substring = true).assertExists()
+        rule.onNodeWithText("Person \u00b7 no name set", substring = true).assertExists()
         rule.onNodeWithText("Radiation chain: none of the selected finds has a spectrum measurement.", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Person: set your name in Settings › Sharing.").performScrollTo().assertIsDisplayed()
         rule.onNodeWithContentDescription("One copy more").performScrollTo().tap()

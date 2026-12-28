@@ -69,6 +69,7 @@
     <string name="rec_voice_language">Rozpoznávanie reči pre tento jazyk nie je v telefóne nainštalované.</string>
     <string name="rec_voice_error_transcribe">Poznámku sa nepodarilo prepísať.</string>
     <string name="rec_voice_permission_needed">Hlasové poznámky potrebujú mikrofón. Povoľte ho, aby ste mohli nahrávať.</string>
+    <string name="rec_voice_permission_granted">Mikrofón je povolený. Nahrávanie spustíte klepnutím na tlačidlo nahrávania.</string>
     <string name="rec_voice_permission_blocked">Prístup k mikrofónu je pre FieldTick vypnutý. Ak chcete nahrávať hlasové poznámky, zapnite ho v nastaveniach.</string>
     <string name="rec_voice_open_settings">Nastavenia</string>
 </resources>

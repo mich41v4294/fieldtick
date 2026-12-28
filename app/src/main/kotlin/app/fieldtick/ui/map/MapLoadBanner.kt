@@ -14,7 +14,10 @@ import app.fieldtick.designsystem.FtBanner
 import app.fieldtick.designsystem.FtBannerAction
 import app.fieldtick.designsystem.FtTone
 import app.fieldtick.feedback.BugReportSheet
+import app.fieldtick.map.BaseMap
 import app.fieldtick.map.OfflineMapManager
+import app.fieldtick.map.OfflineRegionUi
+import app.fieldtick.model.MapStyle
 import app.fieldtick.map.RegionState
 import app.fieldtick.map.ui.SurveyMapController
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,19 +28,29 @@ import app.fieldtick.map.OfflineRegionsUiState
  * way out. "Use offline pack" shows only when a downloaded pack covers the middle of the view.
  */
 @Composable
-internal fun MapLoadBanner(controller: SurveyMapController, modifier: Modifier = Modifier) {
+internal fun MapLoadBanner(
+    controller: SurveyMapController,
+    modifier: Modifier = Modifier,
+    currentBaseMap: BaseMap? = null,
+    onUseBaseMap: (MapStyle) -> Unit = {},
+) {
     val context = LocalContext.current
     val manager = remember { runCatching { OfflineMapManager.get(context.applicationContext) }.getOrNull() }
     val none = remember { MutableStateFlow(OfflineRegionsUiState()) }
     val regions by (manager?.state ?: none).collectAsStateWithLifecycle()
     val center = controller.viewport?.center
-    val packCovers = center != null && regions.regions.any { it.state == RegionState.COMPLETE && it.bounds?.contains(center) == true }
+    val pack = center?.let { OfflinePackChoice.pick(regions.regions, it, currentBaseMap) }
     var report by remember { mutableStateOf(false) }
-    val useOffline = if (packCovers && !controller.forcedOffline) {
-        FtBannerAction(stringResource(R.string.ft_map_load_use_pack)) { controller.useOfflineData() }
+    // A pack of the style on screen is already served when the device is offline; a pack of another style needs the switch.
+    val otherStyle = pack != null && OfflinePackChoice.otherStyle(pack, currentBaseMap)
+    val useOffline = if (pack != null && (otherStyle || (!controller.forcedOffline && !controller.deviceOffline))) {
+        FtBannerAction(stringResource(R.string.ft_map_load_use_pack)) {
+            if (otherStyle) pack.baseMap?.let { onUseBaseMap(it.mapStyle) }
+            controller.useOfflineData()
+        }
     } else null
     FtBanner(
-        message = stringResource(if (controller.forcedOffline) R.string.ft_map_load_problem_offline else R.string.ft_map_load_problem),
+        message = stringResource(if (controller.forcedOffline || controller.deviceOffline) R.string.ft_map_load_problem_offline else R.string.ft_map_load_problem),
         modifier = modifier,
         tone = FtTone.Warn,
         actionLabel = stringResource(R.string.ft_map_load_retry),
@@ -45,4 +58,15 @@ internal fun MapLoadBanner(controller: SurveyMapController, modifier: Modifier =
         secondaryActions = listOfNotNull(useOffline, FtBannerAction(stringResource(R.string.ft_map_load_report)) { report = true }),
     )
     if (report) BugReportSheet({ report = false })
+}
+
+/** Which downloaded pack the banner offers: one that covers the view, the pack of the style on screen first. */
+internal object OfflinePackChoice {
+    fun pick(regions: List<OfflineRegionUi>, center: app.fieldtick.map.LatLon, current: BaseMap?): OfflineRegionUi? {
+        val covering = regions.filter { it.state == RegionState.COMPLETE && it.bounds?.contains(center) == true }
+        return covering.firstOrNull { it.baseMap == current } ?: covering.firstOrNull { it.baseMap != null } ?: covering.firstOrNull()
+    }
+
+    /** Using [pack] means switching to its style. */
+    fun otherStyle(pack: OfflineRegionUi, current: BaseMap?): Boolean = pack.baseMap != null && pack.baseMap != current
 }

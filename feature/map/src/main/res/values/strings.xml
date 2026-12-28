@@ -27,7 +27,7 @@
 
     <!-- Navigate to a find -->
     <string name="nav_waiting_gps">Waiting for GPS…</string>
-    <string name="nav_arrived">You\'re there</string>
+    <string name="nav_arrived">You’re there</string>
     <string name="nav_within_accuracy">Within GPS accuracy</string>
     <string name="nav_head">Head\u00A0%1$s\u00A0(%2$d°)\u00A0· arrow is north-up</string>
     <string name="nav_stop">Stop navigating</string>
@@ -73,7 +73,7 @@
     <string name="offline_zoom_short">zoom %1$d–%2$d</string>
     <string name="offline_items">%1$s · %2$s files</string>
     <string name="offline_last_problem">Last problem: %1$s (retrying automatically)</string>
-    <string name="offline_limit_stopped">Stopped at the provider\'s per-download limit. Delete it and download a smaller area or fewer zoom levels.</string>
+    <string name="offline_limit_stopped">Stopped at the provider’s per-download limit. Delete it and download a smaller area or fewer zoom levels.</string>
     <string name="offline_pause">Pause</string>
     <string name="offline_resume">Resume</string>
     <string name="offline_show_on_map">Show on map</string>
@@ -88,11 +88,11 @@
     <string name="offline_msg_read_failed">Could not read offline maps: %1$s</string>
     <string name="offline_msg_downloading">Downloading “%1$s”</string>
     <string name="offline_msg_start_failed">Download failed to start: %1$s</string>
-    <string name="offline_msg_limit_resume">This area hit the provider\'s download limit. Delete it and download a smaller area.</string>
+    <string name="offline_msg_limit_resume">This area hit the provider’s download limit. Delete it and download a smaller area.</string>
     <string name="offline_msg_delete_failed">Delete failed: %1$s</string>
     <string name="offline_msg_cache_cleared">Browsing cache cleared</string>
     <string name="offline_msg_cache_failed">Could not clear cache: %1$s</string>
-    <string name="offline_msg_limit_stopped">“%1$s” reached the provider\'s per-download limit and was stopped.</string>
+    <string name="offline_msg_limit_stopped">“%1$s” reached the provider’s per-download limit and was stopped.</string>
 
     <!-- Why a download is blocked -->
     <string name="offline_block_style">Offline download is not available for %1$s.</string>
@@ -103,5 +103,5 @@
     <string name="offline_block_tiles">Too large for one download: %1$s %2$s tiles (limit %3$s). Zoom in, lower the maximum zoom, or download several smaller areas.</string>
     <string name="offline_block_bytes">Too large for one download: about %1$s from %2$s (limit %3$s). Zoom in or lower the maximum zoom.</string>
     <string name="offline_lidar_note">With LIDAR enabled, this area also downloads the national hillshade tiles. Previously cached tiles remain available offline.</string>
-    <string name="offline_tourist_note">Tourist tiles are online and ambient-cache only. OpenTopoMap\'s public tile service does not allow offline-region prefetching.</string>
+    <string name="offline_tourist_note">Tourist tiles are online and ambient-cache only. OpenTopoMap’s public tile service does not allow offline-region prefetching.</string>
 </resources>

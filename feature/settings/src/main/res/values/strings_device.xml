@@ -8,7 +8,7 @@
     <string name="device_working">Working…</string>
 
     <string name="device_pair_title">Pair your detector</string>
-    <string name="device_pair_body">Turn the detector on and keep it near the phone. Close the detector vendor\'s own app first: the detector accepts only one connection.</string>
+    <string name="device_pair_body">Turn the detector on and keep it near the phone. Close the detector vendor’s own app first: the detector accepts only one connection.</string>
     <string name="device_scanning">Searching for detectors…</string>
     <string name="device_scan">Search</string>
     <string name="device_stop_scan">Stop</string>
@@ -79,13 +79,13 @@
 
     <string name="device_connection_header">Connection</string>
     <string name="device_release">Release detector</string>
-    <string name="device_release_summary">Disconnect so another app (e.g. the vendor\'s) can connect</string>
+    <string name="device_release_summary">Disconnect so another app (e.g. the vendor’s) can connect</string>
     <string name="device_release_q">Release the detector?</string>
-    <string name="device_release_text">FieldTick disconnects and stays disconnected until you tap Reconnect. No alarms from the phone or watch until then; the detector\'s own alarms keep working.</string>
+    <string name="device_release_text">FieldTick disconnects and stays disconnected until you tap Reconnect. No alarms from the phone or watch until then; the detector’s own alarms keep working.</string>
     <string name="device_reconnect">Reconnect</string>
     <string name="device_reconnect_summary">Connect to this detector again</string>
     <string name="device_forget">Forget detector</string>
-    <string name="device_forget_summary">Remove it from FieldTick; you\'ll need to pair again</string>
+    <string name="device_forget_summary">Remove it from FieldTick; you’ll need to pair again</string>
     <string name="device_forget_q">Forget this detector?</string>
     <string name="device_forget_text">FieldTick disconnects and forgets the detector and its background measurement. Recorded sessions stay.</string>
     <string name="device_request_support">Request support for a detector</string>

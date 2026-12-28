@@ -53,7 +53,7 @@ class TripShareGroupHintTest {
         compose.onNodeWithText("For your friends only", substring = true).assertExists()
         compose.onNodeWithText("Included:", substring = true).assertDoesNotExist()
         save("trip_share_group_exact_light")
-        compose.onNodeWithText("About 100", substring = true).performScrollTo().performClick()
+        compose.onNodeWithText("100\u00A0m").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Rounded positions are for wider sharing", substring = true).performScrollTo().assertExists()
         compose.onNodeWithText("For your friends only", substring = true).assertDoesNotExist()
@@ -66,7 +66,7 @@ class TripShareGroupHintTest {
 
     @Test fun switchingTheGroupOffHidesTheLine() {
         show()
-        compose.onNodeWithText("About 100", substring = true).performScrollTo().performClick()
+        compose.onNodeWithText("100\u00A0m").performScrollTo().performClick()
         compose.onNodeWithText("Include the group’s tracks and finds").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Included:", substring = true).assertDoesNotExist()
@@ -75,7 +75,7 @@ class TripShareGroupHintTest {
     @Test fun czechDarkLargeFont() {
         RuntimeEnvironment.setQualifiers("+cs"); RuntimeEnvironment.setQualifiers("+night")
         show(dark = true, fontScale = 1.5f)
-        compose.onNodeWithText("Asi 100", substring = true).performScrollTo().performClick()
+        compose.onNodeWithText("100\u00A0m").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Zahrnout stopy a nálezy skupiny").performScrollTo().assertExists()
         save("trip_share_group_rounded_cs_dark_font15")

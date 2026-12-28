@@ -29,6 +29,42 @@ class MergeTest {
         assertThat(SearchRanking.places(listOf(GazetteerMatch(near, true, false), exact), me).first().lat).isEqualTo(40.0)
     }
 
+    @Test fun identicalPlacesCollapseToTheClosestAndNamesTheNearestLargerTown() {
+        val a = GazetteerPlace("Jáchymov", 50.3712, 12.9136, PlaceKind.VILLAGE, "CZ", 2400)
+        val dup = GazetteerPlace("Jachymov", 50.3720, 12.9140, PlaceKind.VILLAGE, "CZ", 0)
+        val farSame = GazetteerPlace("Jáchymov", 49.9, 15.0, PlaceKind.VILLAGE, "CZ", 300)
+        val other = GazetteerPlace("Jáchymov", 50.3712, 12.9136, PlaceKind.TOWN, "CZ", 2400)
+        val ostrov = GazetteerPlace("Ostrov", 50.3055, 12.9406, PlaceKind.TOWN, "CZ", 16000)
+        val kv = GazetteerPlace("Karlovy Vary", 50.2319, 12.8720, PlaceKind.CITY, "CZ", 48000)
+        val b = GazetteerBuilder()
+        for (p in listOf(a, farSame, ostrov, kv)) b.add(p.name, emptyList(), p.lat, p.lon, p.kind, p.country, p.population)
+        val gz = Gazetteer.open(b.build())
+        val r = SearchRanking.places(listOf(farSame, dup, a, other).map { GazetteerMatch(it, true, true) }, me, gazetteer = gz)
+        // The duplicate pair collapses (a is closer to me than dup); the far village and the town stay.
+        assertThat(r).hasSize(3)
+        assertThat(r.count { it.kind == ResultKind.VILLAGE && it.lat > 50.0 }).isEqualTo(1)
+        assertThat(r.first { it.kind == ResultKind.VILLAGE && it.lat > 50.0 }.lat).isEqualTo(50.3712)
+        // Every row of one name carries its own context: the villages differ by the town they lie next to.
+        assertThat(r.first { it.kind == ResultKind.VILLAGE && it.lat > 50.0 }.near).isEqualTo("Ostrov")
+        assertThat(r.first { it.lat == 49.9 }.near).isNotEqualTo(r.first { it.lat == 50.3712 && it.kind == ResultKind.VILLAGE }.near)
+    }
+
+    @Test fun nearestLargerUsesTheGridAndStaysFastOnABigGazetteer() {
+        val b = GazetteerBuilder()
+        val rnd = java.util.Random(7)
+        repeat(200_000) { b.add("P$it", emptyList(), 45.0 + rnd.nextDouble() * 10, 5.0 + rnd.nextDouble() * 20, PlaceKind.VILLAGE, "XX", if (it % 40 == 0) 12_000 else 300) }
+        b.add("Ostrov", emptyList(), 50.3055, 12.9406, PlaceKind.TOWN, "CZ", 16_000)
+        val gz = Gazetteer.open(b.build())
+        val target = GazetteerPlace("Jáchymov", 50.3712, 12.9136, PlaceKind.VILLAGE, "CZ", 2400)
+        gz.nearestLarger(listOf(target)) // builds the grid once
+        val t0 = System.nanoTime()
+        repeat(10) { gz.nearestLarger(List(10) { target }) }
+        val ms = (System.nanoTime() - t0) / 1e6
+        assertThat(gz.nearestLarger(listOf(target)).single()!!.population).isAtLeast(12_000)
+        // 100 lookups touch a few grid cells each, never the 200k places.
+        assertThat(ms).isLessThan(200.0)
+    }
+
     @Test fun onlineDedupesAgainstOffline() {
         val off = SearchRanking.places(listOf(GazetteerMatch(GazetteerPlace("Jáchymov", 50.37, 12.91, PlaceKind.TOWN, "CZ", 2400), true, true)), me)
         val on = listOf(

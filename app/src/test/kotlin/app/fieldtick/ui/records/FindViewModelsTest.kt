@@ -18,6 +18,11 @@ import app.fieldtick.sessions.model.FindExportFormat
 import app.fieldtick.sessions.model.FindOrder
 import app.fieldtick.sessions.model.PhotoRef
 import app.fieldtick.sessions.model.RockOrder
+import app.fieldtick.sessions.model.RocksView
+import app.fieldtick.sessions.model.CatalogueSort
+import app.fieldtick.sessions.model.CatalogueFilter
+import app.fieldtick.sessions.model.CatalogueControls
+import app.fieldtick.sessions.model.CatalogueChain
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -310,5 +315,26 @@ class FindViewModelsTest : RecordsTestBase() {
         advanceUntilIdle()
         assertThat(vm.state.value.rocks).hasSize(1)
         assertThat(prefs.rockOrder.value).isEqualTo(RockOrder.NEWEST to true)
+    }
+
+    @Test fun theCatalogueViewAndControlsSurviveProcessDeath() = test {
+        val saved = androidx.lifecycle.SavedStateHandle()
+        val vm = track(RockRankingViewModel(store, files, MemoryRecordsPrefs(), app, dispatchers, saved)).also { track(it, it.state) }
+        vm.onViewChange(RocksView.CATALOGUE)
+        vm.onCatalogueControls(
+            CatalogueControls(
+                filter = CatalogueFilter(query = "uran", chains = setOf(CatalogueChain.URANIUM), withPhotoOnly = true),
+                sort = CatalogueSort.NAME,
+            ),
+        )
+        advanceUntilIdle()
+        val reborn = track(RockRankingViewModel(store, files, MemoryRecordsPrefs(), app, dispatchers, saved)).also { track(it, it.state) }
+        advanceUntilIdle()
+        assertThat(reborn.state.value.view).isEqualTo(RocksView.CATALOGUE)
+        val c = reborn.state.value.catalogue.controls
+        assertThat(c.sort).isEqualTo(CatalogueSort.NAME)
+        assertThat(c.filter.query).isEqualTo("uran")
+        assertThat(c.filter.withPhotoOnly).isTrue()
+        assertThat(c.filter.chains).containsExactly(CatalogueChain.URANIUM)
     }
 }

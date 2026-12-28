@@ -212,7 +212,7 @@ open class AppGraph(private val app: FieldTickApp) {
 
     /** The real group engine, its transports and their lifecycle (see [GroupRuntime]). */
     open val groupRuntime: GroupRuntime by lazy {
-        GroupRuntime(app, appScope, { data }, uiPrefs, currentSessionId = engine.state.map { it.recording.sessionId }.distinctUntilChanged())
+        GroupRuntime(app, appScope, { data }, uiPrefs, currentSessionId = engine.state.map { it.recording.sessionId }.distinctUntilChanged(), photos = { groupPhotoSender })
     }
 
     /** HOOK: what the transports report (Nearby needs Play services; LAN needs a network). Empty until they are wired. */
@@ -239,9 +239,15 @@ open class AppGraph(private val app: FieldTickApp) {
     /** Group mode counters for the developer panel (Diagnostics, developer mode only). */
     open val groupPower: GroupPowerPort by lazy { groupCore?.let { CoreGroupPower { groupCore } } ?: NoGroupPower }
 
+    /** Feeds the survey into group mode; holds the first send of a new find (quick capture, map) until [GroupFeedSink.release]. */
+    val groupFeedSink: GroupFeedSink by lazy { GroupFeedSink({ groupCore as? app.fieldtick.group.GroupFeed }, { data }, appScope, groupPhotoSender) }
+
     /** Forwards find edits/deletes made in Records and the find detail to the group. */
     open val groupFindSync: GroupFindSync by lazy {
-        GroupFindSync({ groupCore as? app.fieldtick.group.GroupFeed }, { id -> data.finds.get(id) }, appScope, photos = groupPhotoSender, outing = { groupOutingWindow() })
+        GroupFindSync(
+            { groupCore as? app.fieldtick.group.GroupFeed }, { id -> data.finds.get(id) }, appScope, photos = groupPhotoSender, outing = { groupOutingWindow() },
+            held = { groupFeedSink.isHeld(it) }, endHold = { groupFeedSink.drop(it) },
+        )
     }
     /** The running outing for the bulk-share confirmation: its start and the uuids of my finds already shared with it. */
     private suspend fun groupOutingWindow(): GroupFindSync.OutingWindow? {
@@ -440,7 +446,7 @@ open class AppGraph(private val app: FieldTickApp) {
             parentScope = appScope,
             texts = engineTexts,
             spectrumCalibration = calibrationStore,
-            integrations = CompositeIntegrationSink(listOfNotNull(integrations, androidAutoAlertSink(), GroupFeedSink({ groupCore as? app.fieldtick.group.GroupFeed }, { data }, appScope, groupPhotoSender))),
+            integrations = CompositeIntegrationSink(listOfNotNull(integrations, androidAutoAlertSink(), groupFeedSink)),
         )
     }
 

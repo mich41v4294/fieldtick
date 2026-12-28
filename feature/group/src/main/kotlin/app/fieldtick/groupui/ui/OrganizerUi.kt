@@ -80,7 +80,6 @@ internal fun OrganizersLine(names: List<String>) {
     Text(
         stringResource(R.string.ft_grp_organizers_line, names.joinToString(", ")),
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 4.dp),
     )
 }
 

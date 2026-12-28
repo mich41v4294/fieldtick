@@ -53,9 +53,23 @@ internal fun areaSubtitle(a: AreaRow): String = buildList {
     }
 }.joinToString(" · ")
 
+/** What an area row's last line says: it follows the row's own state, never a stale or contradictory text. */
+internal enum class AreaSweepStatus { SWEEPING, SWEPT, COVERED_NOT_SWEPT, NEVER }
+
+internal fun areaSweepStatus(a: AreaRow): AreaSweepStatus = when {
+    a.sweeping -> AreaSweepStatus.SWEEPING
+    a.lastSweptMs != null -> AreaSweepStatus.SWEPT
+    // Coverage counts every survey on the ground, a sweep only the planned lines: a visible percent is never "Not swept yet".
+    (a.percent ?: 0.0).roundToInt() >= 1 -> AreaSweepStatus.COVERED_NOT_SWEPT
+    else -> AreaSweepStatus.NEVER
+}
+
+/** The number the Sweep areas section header and the list both show: one source, the rows the list draws. */
+internal fun savedAreaCount(areas: List<AreaRow>): Int = areas.size
+
 @Composable
-private fun sweptText(ms: Long?): String =
-    if (ms == null) stringResource(R.string.ft_cov_swept_never)
+private fun sweptText(ms: Long?, covered: Boolean = false): String =
+    if (ms == null) stringResource(if (covered) R.string.ft_cov_swept_never_surveyed else R.string.ft_cov_swept_never)
     else stringResource(
         R.string.ft_cov_swept_ago,
         relativeTimeInSentence(
@@ -104,7 +118,7 @@ private fun AreaListRow(c: CoverageSweepController, a: AreaRow) {
             }
             Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                if (a.sweeping) stringResource(R.string.ft_cov_sweeping_badge) else sweptText(a.lastSweptMs),
+                areaSweepStatus(a).let { st -> if (st == AreaSweepStatus.SWEEPING) stringResource(R.string.ft_cov_sweeping_badge) else sweptText(a.lastSweptMs, covered = st == AreaSweepStatus.COVERED_NOT_SWEPT) },
                 style = MaterialTheme.typography.bodySmall, color = if (a.sweeping) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

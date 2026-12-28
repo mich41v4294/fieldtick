@@ -169,13 +169,22 @@ object PlotMath {
     }
 
     /**
+     * The one format of a cursor energy, in the tooltip bubble and in the readout line below the plot: [keV] with one
+     * decimal ("239.0"). Both take the same cursor energy, so they can never disagree ("240" vs "239.0").
+     */
+    fun cursorEnergy(keV: Double): String {
+        val s = String.format(Locale.ROOT, "%.1f", if (abs(keV) < 0.05) 0.0 else keV)
+        return if (s.startsWith("-")) "\u2212" + s.substring(1) else s
+    }
+
+    /**
      * Compact axis value: 0, 0.002, 0.5, 12, 950, 1.2k, 15k, 1M. At most ~4 significant characters so the
      * y gutter stays narrow. Trailing zeros are stripped.
      */
     fun compactNumber(v: Double): String {
         if (v == 0.0) return "0"
         val a = abs(v)
-        val sign = if (v < 0) "-" else ""
+        val sign = if (v < 0) "\u2212" else "" // typographic minus (display only)
         return sign + when {
             a >= 1e6 -> trim(a / 1e6, if (a >= 1e7) 0 else 1) + "M"
             a >= 1e3 -> trim(a / 1e3, if (a >= 1e4) 0 else 1) + "k"
@@ -245,9 +254,11 @@ class LabelPlacer(capacity: Int) {
 
     /**
      * Places candidates. [rowStep] is the vertical offset per row (negative = upwards), [gap] the minimum
-     * horizontal spacing (rows are separated by [rowStep] alone), and labels must stay within `[minX, maxX]`.
+     * horizontal spacing (rows are separated by [rowStep] alone), and labels must stay within `[minX, maxX]`. A row
+     * that would put a label above [minTop] (the top of the plot) is not available: the label is dropped instead of
+     * being clamped onto the row below it, where it would overprint another label.
      */
-    fun place(maxRows: Int, rowStep: Float, gap: Float, minX: Float, maxX: Float) {
+    fun place(maxRows: Int, rowStep: Float, gap: Float, minX: Float, maxX: Float, minTop: Float = Float.NEGATIVE_INFINITY) {
         for (i in 0 until count) order[i] = i
         // Insertion sort by descending priority (n is small, no boxing).
         for (i in 1 until count) {
@@ -264,6 +275,7 @@ class LabelPlacer(capacity: Int) {
             if (left[c] < minX - 0.5f || left[c] + width[c] > maxX + 0.5f) continue
             for (r in 0 until maxRows) {
                 val t = top[c] + r * rowStep
+                if (t < minTop - 0.5f) break
                 if (fits(c, t, oi, gap, rowStep)) {
                     row[c] = r; break
                 }

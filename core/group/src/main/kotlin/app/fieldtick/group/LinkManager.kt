@@ -1239,7 +1239,7 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
                 e.linkLog.add("${e.now()} join refused: removed member ${step.request.memberId.hex.take(4)}"); if (e.linkLog.size > 50) e.linkLog.removeAt(0)
                 return
             }
-            if (step.request != null) { request = step.request; _state.value = InviteState.Request(step.request.name, step.request.colourArgb, step.request.confirmationCode) }
+            if (step.request != null) { request = step.request; _notCompleted.value = null; _state.value = InviteState.Request(step.request.name, step.request.colourArgb, step.request.confirmationCode) }
             if (step.acked) { onAcked(); return }
             if (step.finished) { conn = null; if (!done) _state.value = InviteState.Waiting }
             // Round 2: a hello the inviter ignored (bad MAC, junk) started no handshake, so it must not hold the invite either: a stranger
@@ -1368,11 +1368,17 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
             pendingEndorse = null
             e.linkLog.add("${e.now()} welcome not confirmed: $reason"); if (e.linkLog.size > 50) e.linkLog.removeAt(0)
             e.abandonPrepared(rt, env)
+            // G-2: the joiner never confirmed the Welcome (its phone refused it, e.g. it still holds this group's old data, or the link
+            // went): the inviter's screen says so instead of silently waiting again
+            _notCompleted.value = request?.name ?: ""
             inviter.abortWelcome(); request = null
             conn?.let { if (!it.closed) closeConn(it, "welcome not confirmed") }; conn = null
             if (!done) _state.value = InviteState.Waiting
             e.afterChange(rt)
         }
+
+        private val _notCompleted = MutableStateFlow<String?>(null)
+        override val joinNotCompleted: StateFlow<String?> get() = _notCompleted.asStateFlow()
 
         private val _typedVoided = MutableStateFlow(false)
         override val typedCodeVoided: StateFlow<Boolean> get() = _typedVoided.asStateFlow()

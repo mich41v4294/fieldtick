@@ -65,12 +65,11 @@ internal fun BoxScope.QuickCaptureLayer(
     }
     LaunchedEffect(quick) {
         quick.events.collect { e ->
-            when (e) {
-                QuickCaptureEvent.Undone -> snackbar.showSnackbar(res.getString(R.string.ft_live_find_undone))
-                QuickCaptureEvent.UndoFailed -> snackbar.showSnackbar(res.getString(R.string.ft_live_error, "undo"))
-                is QuickCaptureEvent.PhotoFailed -> snackbar.showSnackbar(res.getString(R.string.rec_error_photo, e.reason ?: ""))
-                QuickCaptureEvent.PhotoFindGone -> snackbar.showSnackbar(res.getString(R.string.rec_error_photo_find_gone))
-            }
+            if (e is QuickCaptureEvent.PhotoFailed &&
+                context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+            ) android.util.Log.d("QuickCapture", "photo failed: ${e.reason}")
+            val (text, args) = quickCaptureEventMessage(e)
+            snackbar.showSnackbar(res.getString(text, *args.toTypedArray()))
         }
     }
     BackHandler(enabled = ui != null) { quick.close() }
@@ -127,7 +126,9 @@ internal fun BoxScope.QuickCaptureLayer(
         snackbars = snackbars,
     ) { shown, maxHeight, modifier ->
         val id = shown.find.id
-        val capture = rememberVoiceCapture(id, snackbar)
+        // The actions below are remembered per find: they must see this composition's recorder state, not the first one
+        // (which was never "recording"), or Undo / Done / Open details would leave a running take going.
+        val capture by rememberUpdatedState(rememberVoiceCapture(id, snackbar))
         val locale = currentLocale()
         val zone = LocalDisplayZone.current
         val defaultName = stringResource(app.fieldtick.sessions.R.string.st_find_fallback, SessionFormat.shortDay(shown.find.wallMs, locale, zone))
@@ -135,7 +136,7 @@ internal fun BoxScope.QuickCaptureLayer(
             object : QuickCaptureActions {
                 override fun onNameChange(text: String) = quick.onNameChange(text)
                 override fun onSetVisibility(visibility: FindVisibility) = quick.onSetVisibility(visibility)
-                override fun onUndo() { capture.stopIfRecording(); quick.undo() }
+                override fun onUndo() { capture.cancelIfRecording(); quick.undo() }
                 override fun onDone() { capture.stopIfRecording(); quick.close() }
                 override fun onOpenDetails() { capture.stopIfRecording(); quick.close(); openFind(id) }
                 override fun onTakePhoto() {

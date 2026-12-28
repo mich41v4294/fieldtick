@@ -114,6 +114,8 @@
     <string name="ft_grp_invite_full_msg">Skupina je plná (8 členov).</string>
     <string name="ft_grp_invite_transport_msg">Nie je dostupný žiadny spôsob spojenia. Zapnite Wi-Fi alebo Bluetooth a povoľte zariadenia v okolí.</string>
     <string name="ft_grp_invite_voided">Zadaný kód už neplatí. Naskenovanie QR kódu stále funguje.</string>
+    <string name="ft_grp_invite_not_completed">Telefón používateľa %1$s nedokončil pripojenie. Ak už v\u00A0tejto skupine bol, musí v\u00A0ňom najprv v\u00A0časti Predchádzajúce skupiny vymazať dáta priateľov z\u00A0tejto skupiny. Táto pozvánka stále platí.</string>
+    <string name="ft_grp_invite_not_completed_unnamed">Telefón vášho priateľa nedokončil pripojenie. Ak už v\u00A0tejto skupine bol, musí v\u00A0ňom najprv v\u00A0časti Predchádzajúce skupiny vymazať dáta priateľov z\u00A0tejto skupiny. Táto pozvánka stále platí.</string>
     <string name="ft_grp_invite_failed">Pozvánku sa nepodarilo zobraziť. Skúste to znova.</string>
     <string name="ft_grp_transport_radio_off">Bluetooth, Wi-Fi alebo poloha je vypnutá, takže telefóny v\u00A0okolí nemožno nájsť. Zapnite ich v\u00A0rýchlych nastaveniach.</string>
     <string name="ft_grp_transport_no_network">Telefón nie je pripojený k\u00A0Wi-Fi ani hotspotu, takže priatelia v\u00A0miestnej sieti nie sú dostupní.</string>

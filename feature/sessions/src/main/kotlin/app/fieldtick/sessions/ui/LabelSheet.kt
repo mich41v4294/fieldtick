@@ -1,5 +1,6 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.model.SharingConfig
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -163,6 +164,15 @@ internal fun rememberLabelContent(
 internal fun labelChain(f: FindItem, spectrumChains: Map<Long, MainChain>): MainChain? =
     f.rock?.let { MainChain.fromStored(it.isotopeHint, it.hintConfidence) } ?: spectrumChains[f.id]
 
+/** [labels] with every place text rounded to the minimum publish blur (the user declined to share the exact location). */
+internal fun labelsRoundedForPublish(labels: List<LabelContent>, finds: List<FindItem>): List<LabelContent> {
+    val byUuid = finds.associateBy { it.uuid.trim().lowercase() }
+    return labels.map { l ->
+        val f = byUuid[l.uuid]
+        if (f == null || l.locationText.isBlank()) l else l.copy(locationText = locationText(f, SharingConfig.MIN_PUBLISH_BLUR_M))
+    }
+}
+
 private fun locationText(f: FindItem, blurMeters: Int): String {
     var lat = f.lat ?: return ""
     var lon = f.lon ?: return ""
@@ -208,6 +218,7 @@ fun LabelSheet(
         }
         value = out
     }
+    val labelGuard = rememberExactLocationGuard()
     val baseLabels = rememberLabelContent(finds, display, fields, spectrumChains)
     var copies by rememberSaveable { mutableIntStateOf(1) }
     val labels = remember(baseLabels, copies) { baseLabels.flatMap { l -> List(copies) { l } } }
@@ -455,7 +466,13 @@ fun LabelSheet(
             if (job !is BrotherJobUi.Idle && useBrother) {
                 JobPanel(job, printer?.link, port, onClose = onDismiss, onSwitchMedia = { mediaChoice = it })
             } else {
-                fun request(kind: LabelOutputKind) = onRequest(LabelRequest(labels, format, includeNote = true, start, kind))
+                fun send(out: List<LabelContent>, kind: LabelOutputKind) = onRequest(LabelRequest(out, format, includeNote = true, start, kind))
+                fun request(kind: LabelOutputKind) {
+                    val publish = kind == LabelOutputKind.SAVE_PDF || kind == LabelOutputKind.SHARE_PDF || kind == LabelOutputKind.SHARE_PNG
+                    if (!publish || display.defaultBlurMeters > 0 || labels.none { it.locationText.isNotBlank() }) { send(labels, kind); return }
+                    // A label that leaves the app is a publish: exact coordinates need a per-share confirmation; declining rounds to 100 m.
+                    labelGuard.run(display.defaultBlurMeters) { confirmed -> send(if (confirmed) labels else labelsRoundedForPublish(labels, finds), kind) }
+                }
                 if (useBrother && printer != null && media != null) {
                     Button(
                         onClick = {
@@ -576,14 +593,16 @@ fun LabelFieldsPicker(
         Text(stringResource(R.string.st_br_fields_title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             @Composable
-            fun chip(selected: Boolean, labelRes: Int, available: Boolean = true, set: (Boolean) -> Unit) {
+            fun chip(selected: Boolean, labelRes: Int, available: Boolean = true, reasonRes: Int? = null, set: (Boolean) -> Unit) {
                 val name = stringResource(labelRes)
                 val cd = if (available) name else stringResource(R.string.st_br_field_unavailable_cd, name)
+                // A disabled chip says why on the chip itself, so the reason is never out of sight below the fold.
+                val shown = if (!available && reasonRes != null) stringResource(R.string.st_br_field_with_reason, name, stringResource(reasonRes)) else name
                 FilterChip(
                     selected = selected && available,
                     onClick = { set(!selected) },
                     enabled = available,
-                    label = { Text(name) },
+                    label = { Text(shown) },
                     leadingIcon = if (selected && available) ({ Icon(Icons.Rounded.Done, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
                     modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = cd },
                 )
@@ -592,9 +611,9 @@ fun LabelFieldsPicker(
             chip(fields.id, R.string.st_br_field_id) { onChange(fields.copy(id = it)) }
             chip(fields.dose, R.string.st_br_field_dose) { onChange(fields.copy(dose = it)) }
             chip(fields.time, R.string.st_br_field_time) { onChange(fields.copy(time = it)) }
-            chip(fields.chain, R.string.st_br_field_chain, hasChain) { onChange(fields.copy(chain = it)) }
-            chip(fields.person, R.string.st_br_field_person, hasPerson) { onChange(fields.copy(person = it)) }
-            chip(fields.location, R.string.st_br_field_location, hasLocation) { onChange(fields.copy(location = it)) }
+            chip(fields.chain, R.string.st_br_field_chain, hasChain, R.string.st_br_na_chain_short) { onChange(fields.copy(chain = it)) }
+            chip(fields.person, R.string.st_br_field_person, hasPerson, R.string.st_br_na_person_short) { onChange(fields.copy(person = it)) }
+            chip(fields.location, R.string.st_br_field_location, hasLocation, R.string.st_br_na_location_short) { onChange(fields.copy(location = it)) }
             chip(fields.note, R.string.st_br_field_note) { onChange(fields.copy(note = it)) }
         }
         val unavailable = buildList {

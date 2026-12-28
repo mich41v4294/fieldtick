@@ -124,7 +124,7 @@
     <string name="dinfo_return_restore_calibration">Restore calibration…</string>
     <string name="dinfo_return_done">Done</string>
     <string name="dinfo_return_calibration_q">Restore the energy calibration?</string>
-    <string name="dinfo_return_calibration_text">This overwrites the detector\'s energy calibration with the values saved before the update. Only do this if the update reset it: a wrong calibration shifts every spectrum peak. The write is read back and checked.</string>
+    <string name="dinfo_return_calibration_text">This overwrites the detector’s energy calibration with the values saved before the update. Only do this if the update reset it: a wrong calibration shifts every spectrum peak. The write is read back and checked.</string>
     <string name="dinfo_return_calibration_confirm">Restore calibration</string>
     <string name="dinfo_return_check">Done in the vendor app: reconnect and compare</string>
 </resources>

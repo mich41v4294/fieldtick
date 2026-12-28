@@ -20,6 +20,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -79,10 +81,15 @@ internal fun PlanCard(c: CoverageSweepController, p: PlanUi, modifier: Modifier)
     val preview = comp?.preview
     val opts = p.options
     val inOuting = c.ui.inOuting
-    ToolCard(modifier) {
+    // Partial sheet: the peek (summary and Start) leaves the planned lines on the map visible; the options open on drag or the arrow.
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    ToolCard(modifier.sheetDrag { expanded = it }) {
         // weight(fill = false): the action row below is measured first, so Start stays on screen however tall the options are.
         Column(Modifier.weight(1f, fill = false).heightIn(max = maxH).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.ft_cov_plan_title, p.areaName), style = MaterialTheme.typography.titleMedium, maxLines = 2)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.ft_cov_plan_title, p.areaName), style = MaterialTheme.typography.titleMedium, maxLines = 2, modifier = Modifier.weight(1f))
+                SheetToggle(expanded) { expanded = it }
+            }
             val summary = when {
                 preview != null -> stringResource(
                     R.string.ft_cov_plan_summary, preview.plan.lines.size, GeoMath.formatDistance(preview.plan.totalLengthM, locale), minutesText(preview.minutes),
@@ -94,6 +101,7 @@ internal fun PlanCard(c: CoverageSweepController, p: PlanUi, modifier: Modifier)
             if (preview != null && preview.coveredLines > 0) {
                 Text(stringResource(R.string.ft_cov_plan_covered, preview.coveredLines, preview.plan.lines.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (expanded) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             HorizontalDivider()
             Text(stringResource(R.string.ft_cov_mode), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -219,6 +227,7 @@ internal fun PlanCard(c: CoverageSweepController, p: PlanUi, modifier: Modifier)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.ft_cov_audio), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 Switch(checked = c.ui.audioCues, onCheckedChange = { c.setAudioCues(it) })
+            }
             }
             if (inOuting) Text(stringResource(R.string.ft_cov_group_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             if (c.ui.sweepFailed) Warning(stringResource(if (c.ui.sweepTooBig) R.string.ft_cov_reason_too_big else R.string.ft_cov_failed))

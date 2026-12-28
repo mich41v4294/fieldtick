@@ -377,10 +377,11 @@ class MapViewModel(
                             g.dataAsync().sessions.samplesPage(sessionId, afterRowId, limit)
                         override fun fixes(): Flow<GeoFix> = if (g.location.hasPermission()) g.location.fixes() else emptyFlow()
                         override suspend fun createFind(find: Find): Long {
-                            // During a group outing a find placed on the map starts at the Group level and is sent like the others.
+                            // During a group outing a find placed on the map starts at the Group level and is sent like the others,
+                            // after the same short hold as a marked find (an Undo in that window means it is never sent).
                             val inOuting = g.groupCore?.activeOuting?.value?.participating == true && g.uiPrefs.current().groupAutoShareFinds
                             val id = g.dataAsync().finds.create(if (inOuting) find.withVisibility(FindVisibility.GROUP) else find)
-                            if (inOuting) g.groupFindSync.changed(id)
+                            if (inOuting) g.groupFeedSink.hold(id)
                             return id
                         }
                         override suspend fun deleteFind(id: Long): Boolean {

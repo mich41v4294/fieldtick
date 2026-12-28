@@ -313,14 +313,22 @@ class GroupDataRound2Test {
         val compactMs = (System.nanoTime() - t0) / 1_000_000
         // a malicious member's stream at the rejection cap (4 096 rejected rows after its 10 000 events)
         val bad = members.first()
+        // Timed in two halves: wall-clock limits are machine-dependent (CI runners, a loaded laptop), so the real guard is
+        // that a rejection does not get slower as the stream fills up (no per-call COUNT/scan), plus a generous ceiling.
         t0 = System.nanoTime()
-        for (seq in 10_001L..14_200L) s.putRejected(Envelope(g, o.hex, 0, bad, seq, EventType.FIX, seq, ByteArray(60)))
-        val rejectMs = (System.nanoTime() - t0) / 1_000_000
+        for (seq in 10_001L..12_100L) s.putRejected(Envelope(g, o.hex, 0, bad, seq, EventType.FIX, seq, ByteArray(60)))
+        val firstHalfMs = (System.nanoTime() - t0) / 1_000_000
+        val t1 = System.nanoTime()
+        for (seq in 12_101L..14_200L) s.putRejected(Envelope(g, o.hex, 0, bad, seq, EventType.FIX, seq, ByteArray(60)))
+        val secondHalfMs = (System.nanoTime() - t1) / 1_000_000
+        val rejectMs = firstHalfMs + secondHalfMs
         val vv = s.versionVector(g)
         assertThat(vv.ranges(StreamId(o.hex, bad)).ranges).containsExactly(1L..(10_000L + app.fieldtick.group.Limits.MAX_REJECTED_PER_STREAM))
         assertThat(s.envelopes(StreamId(o.hex, members[1]), 1, 9_000, 10_000).map { it.type }.toSet()).containsExactly(EventType.FIND)
-        assertWithMessage("compacting 8 x 9 000 fixes took $compactMs ms").that(compactMs).isLessThan(10_000L)
-        assertWithMessage("4 200 rejections took $rejectMs ms").that(rejectMs).isLessThan(4_000L)
+        assertWithMessage("compacting 8 x 9 000 fixes took $compactMs ms").that(compactMs).isLessThan(60_000L)
+        assertWithMessage("the second 2 100 rejections ($secondHalfMs ms) are not much slower than the first ($firstHalfMs ms)")
+            .that(secondHalfMs).isAtMost(3 * firstHalfMs + 1_000L)
+        assertWithMessage("4 200 rejections took $rejectMs ms").that(rejectMs).isLessThan(30_000L)
         println("r2 timing: compaction $compactMs ms, rejections $rejectMs ms")
         // What a compacted row still costs (row, hash and three keys): the log keeps every seq so `have` stays derivable (4.6).
         val sql = graph.db.openHelper.writableDatabase
@@ -342,7 +350,7 @@ class GroupDataRound2Test {
         for (m in members) for (i in 0 until 500) s.upsertFind(GroupFind("${m.hex}-new-$i", o, m, 1, 1, 1, 1, "n", "", 1, 1, null, 0))
         val ms = (System.nanoTime() - t0) / 1_000_000
         println("r2 timing: 4 000 find upserts over 40 000 stored finds $ms ms")
-        assertWithMessage("4 000 find upserts over 40 000 stored finds took $ms ms").that(ms).isLessThan(5_000L)
+        assertWithMessage("4 000 find upserts over 40 000 stored finds took $ms ms").that(ms).isLessThan(30_000L) // generous ceiling; the index itself is asserted structurally (EXPLAIN QUERY PLAN) above
     }
 
     /** A member who equivocates on every seq keeps at most a few evidence rows per stream, the earliest ones (data report #13). */

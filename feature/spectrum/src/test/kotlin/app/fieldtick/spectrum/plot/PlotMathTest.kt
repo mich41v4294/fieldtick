@@ -150,7 +150,7 @@ class PlotMathTest {
         assertThat(PlotMath.compactNumber(1500.0)).isEqualTo("1.5k")
         assertThat(PlotMath.compactNumber(15000.0)).isEqualTo("15k")
         assertThat(PlotMath.compactNumber(2.5e6)).isEqualTo("2.5M")
-        assertThat(PlotMath.compactNumber(-2500.0)).isEqualTo("-2.5k")
+        assertThat(PlotMath.compactNumber(-2500.0)).isEqualTo("\u22122.5k")
     }
 
     @Test fun countLabels() {
@@ -197,6 +197,32 @@ class LabelPlacerTest {
         assertThat(p.row[b]).isEqualTo(1)
         assertThat(p.placedTop(b, -12f)).isEqualTo(88f)
         assertThat(p.row[outside]).isEqualTo(-1)
+    }
+
+    @Test fun labelsAtTheTopOfThePlotAreDroppedNotStackedOnEachOther() {
+        // Two tall peaks: both preferred tops are clamped to the plot top (0). The second row would be above it.
+        val p = LabelPlacer(4)
+        val a = p.add(10f, 0f, 40f, 10f, 2f)
+        val b = p.add(30f, 0f, 40f, 10f, 1f)
+        p.place(maxRows = 2, rowStep = -12f, gap = 2f, minX = 0f, maxX = 200f, minTop = 0f)
+        assertThat(p.row[a]).isEqualTo(0)
+        assertThat(p.row[b]).isEqualTo(-1)
+        // With room above, the lower-priority label is offset instead.
+        val q = LabelPlacer(4)
+        q.add(10f, 50f, 40f, 10f, 2f)
+        val moved = q.add(30f, 50f, 40f, 10f, 1f)
+        q.place(maxRows = 2, rowStep = -12f, gap = 2f, minX = 0f, maxX = 200f, minTop = 0f)
+        assertThat(q.row[moved]).isEqualTo(1)
+        assertThat(q.placedTop(moved, -12f)).isEqualTo(38f)
+    }
+
+    @Test fun cursorEnergyIsOneFormatForTooltipAndReadout() {
+        assertThat(PlotMath.cursorEnergy(239.0)).isEqualTo("239.0")
+        assertThat(PlotMath.cursorEnergy(239.5)).isEqualTo("239.5")
+        assertThat(PlotMath.cursorEnergy(-12.34)).isEqualTo("\u221212.3")
+        assertThat(PlotMath.cursorEnergy(-0.01)).isEqualTo("0.0")
+        assertThat(PlotMath.cursorEnergy(0.0)).isEqualTo("0.0")
+        assertThat(PlotMath.compactNumber(-0.0)).isEqualTo("0")
     }
 
     @Test fun resetReusesBuffers() {

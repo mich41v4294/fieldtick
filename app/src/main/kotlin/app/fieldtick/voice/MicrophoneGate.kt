@@ -18,11 +18,14 @@ enum class MicrophoneMessage {
 
     /** Denied for good ("don't ask again"): only the system settings can turn it on. */
     BLOCKED,
+
+    /** Just allowed: recording does not start by itself, the user taps record again (a recorder must never appear unprompted). */
+    ALLOWED,
 }
 
 /**
  * Runs a recording action once the microphone permission is there. Nothing is asked until the user actually taps
- * record. A denial is explained, and after a permanent denial the message offers the app's settings page.
+ * record, and the first grant does not start the take: the user taps record again. A denial is explained, and after a permanent denial the message offers the app's settings page.
  * Pure logic over lambdas so the flow is unit tested; [rememberMicrophoneGate] wires it to Android.
  */
 class MicrophoneGate(
@@ -46,11 +49,11 @@ class MicrophoneGate(
         }
     }
 
-    /** The system dialog's answer. A grant runs the action the user asked for; a denial explains. */
+    /** The system dialog's answer. A grant only says so (the user taps record again); a denial explains. */
     fun onResult(granted: Boolean) {
-        val block = pending
+        val hadPending = pending != null
         pending = null
-        if (granted) block?.invoke() else notify(if (isPermanentlyDenied()) MicrophoneMessage.BLOCKED else MicrophoneMessage.NEEDED)
+        if (granted) { if (hadPending) notify(MicrophoneMessage.ALLOWED) } else notify(if (isPermanentlyDenied()) MicrophoneMessage.BLOCKED else MicrophoneMessage.NEEDED)
     }
 }
 

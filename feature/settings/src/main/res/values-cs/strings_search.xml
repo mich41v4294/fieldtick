@@ -19,7 +19,7 @@
     <string name="restore_defaults_body">Nastavení na této stránce se vrátí do stavu po instalaci aplikace. Vaše ostatní nastavení zůstanou, jak jsou.</string>
     <string name="restore_defaults_confirm">Obnovit</string>
     <string name="restore_defaults_done">Výchozí hodnoty obnoveny: %1$s</string>
-    <string name="restore_defaults_undo">Zpět</string>
+    <string name="restore_defaults_undo">Vrátit</string>
     <string name="restore_defaults_undone">Vaše předchozí nastavení je zpět</string>
 
     <!-- Search keywords -->

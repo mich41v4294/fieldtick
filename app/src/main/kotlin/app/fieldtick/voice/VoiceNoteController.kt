@@ -27,6 +27,9 @@ interface VoiceControls {
 
     suspend fun startRecording(findId: Long): VoiceStartError?
     fun stopRecording()
+
+    /** Ends the running take and throws it away (Undo on the quick-capture panel). No-op when idle. */
+    fun cancelRecording()
     suspend fun play(note: VoiceNote): Boolean
     fun pause()
     fun seek(positionMs: Long)
@@ -104,6 +107,7 @@ class VoiceNoteController(
     }
 
     override fun stopRecording() = recorderImpl.stop()
+    override fun cancelRecording() = recorderImpl.cancel()
 
     override suspend fun play(note: VoiceNote): Boolean {
         if (recorderImpl.isRecording) return false

@@ -485,7 +485,7 @@ private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDeta
                 // Keep the link available for imported/legacy rows whose session was deleted or whose
                 // name is blank. The id is a stable fallback; the route still owns navigation.
                 val sessionLabel = f.sessionName?.takeIf { it.isNotBlank() } ?: "#$sessionId"
-                FtTonalButton(onClick = { actions.onOpenSession(sessionId) }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                FtTonalButton(onClick = { actions.onOpenSession(sessionId) }) {
                     Text(
                         stringResource(R.string.st_session_link, sessionLabel),
                         maxLines = 1,

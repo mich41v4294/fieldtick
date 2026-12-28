@@ -278,7 +278,7 @@ private fun StartStep(state: DetectorRequestState, actions: DetectorRequestActio
             Text(stringResource(R.string.dreq_consent_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             listOf(R.string.dreq_collect_1, R.string.dreq_collect_2, R.string.dreq_collect_3, R.string.dreq_collect_4).forEach { Bullet(stringResource(it)) }
             Text(stringResource(R.string.dreq_never), style = MaterialTheme.typography.bodyMedium)
-            Text(stringResource(R.string.dreq_nothing_leaves), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.dreq_nothing_leaves), style = MaterialTheme.typography.bodyMedium)
             CheckRow(state.consent, stringResource(R.string.dreq_consent_check), "dreq_consent", actions::onConsent)
         }
     }
@@ -670,7 +670,7 @@ private fun ReviewGroupCard(g: ReviewGroup, included: Boolean, sizeText: String,
                 }
             }
             if (g.removedSummary.isNotBlank()) {
-                Text(stringResource(R.string.dreq_removed, g.removedSummary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(g.removedSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (g.preview.isNotBlank()) {
                 if (expanded) {

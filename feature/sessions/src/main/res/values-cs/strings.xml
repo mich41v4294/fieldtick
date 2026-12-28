@@ -6,7 +6,7 @@
     <string name="st_cancel">Zrušit</string>
     <string name="st_save">Uložit</string>
     <string name="st_delete">Smazat</string>
-    <string name="st_undo">Vrátit zpět</string>
+    <string name="st_undo">Vrátit</string>
     <string name="st_close">Zavřít</string>
     <string name="st_share">Sdílet</string>
     <string name="st_rename">Přejmenovat</string>
@@ -341,10 +341,10 @@
     <string name="st_trip_areas_hint">Oblasti měření, ve kterých jste chodili, aby je přátelé mohli přidat na svou mapu. Jejich obrysy se řídí nastavením poloh.</string>
     <string name="st_trip_spectra">Zahrnout spektra</string>
     <string name="st_trip_positions">Polohy</string>
-    <string name="st_trip_pos_exact">Přesné</string>
-    <string name="st_trip_pos_rounded">Asi 100 m</string>
+    <string name="st_trip_grid_m">%1$d&#160;m</string>
+    <string name="st_trip_grid_km">%1$d&#160;km</string>
     <string name="st_trip_pos_exact_hint">Nejlepší pro přátele: najdou stejná místa. Zahrnuje vaše poznámky k nálezům.</string>
-    <string name="st_trip_pos_rounded_hint">Pro širší sdílení: polohy se zaokrouhlí na mřížku 100 m, poznámky, hlasové poznámky a nadmořská výška se vynechají. Zahrnou se jen sdílitelné nálezy a ze skupiny jen členové, kteří povolují veřejné sdílení.</string>
+    <string name="st_trip_pos_rounded_hint">Pro širší sdílení: polohy se zaokrouhlí na mřížku %1$s, poznámky, hlasové poznámky a nadmořská výška se vynechají. Zahrnou se jen sdílitelné nálezy a ze skupiny jen členové, kteří povolují veřejné sdílení.</string>
     <string name="st_trip_privacy_note">Soubor nikdy neobsahuje sériové číslo vašeho detektoru ani žádný účet. Zůstává ve vašem telefonu, dokud ho někam neodešlete.</string>
     <string name="st_trip_from">Od: %1$s</string>
     <string name="st_trip_select">Vybrat</string>

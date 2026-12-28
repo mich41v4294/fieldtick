@@ -11,6 +11,7 @@
     <string name="ms_go_to_title">Go to %1$s</string>
     <string name="ms_go_to">Go to coordinates</string>
     <string name="ms_share">Share location</string>
+    <string name="ms_near">near %1$s</string>
     <string name="ms_recent">Recent searches</string>
     <string name="ms_recent_clear">Clear</string>
     <string name="ms_empty_title">Find anything on the map</string>

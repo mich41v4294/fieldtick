@@ -370,6 +370,11 @@ interface InviteSession {
     /** True once three failed typed-code attempts voided the typed code; the QR of the same invite still works. */
     val typedCodeVoided: StateFlow<Boolean> get() = MutableStateFlow(false)
     /**
+     * The name of the last approved joiner whose phone never confirmed the Welcome (it refused it, or the link went first); the invite
+     * is waiting again. Null until that happens, and again once a new request comes in.
+     */
+    val joinNotCompleted: StateFlow<String?> get() = MutableStateFlow(null)
+    /**
      * Approve the shown request, sharing [history] of the group's past with the new member (16.5); [approve] shares none. Only an
      * organizer shares history from before now (group-decisions): for anybody else [history] counts as [HistoryShare.None], and every
      * phone judges the endorsement the same way. Running outings are always shared.

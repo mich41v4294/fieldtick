@@ -317,12 +317,18 @@ class CoreGroupUiRepository(
         val ms = sync.members.firstOrNull { it.member == m.id }
         val dist = if (!isMe && p != null && mine != null) GeoMath.distanceMeters(mine.lat, mine.lon, p.lat, p.lon) else null
         val bearing = if (!isMe && p != null && mine != null) GeoMath.bearingDeg(mine.lat, mine.lon, p.lat, p.lon) else null
+        val active = m.state == MemberState.ACTIVE
+        // G-5: linked right now (outing or the Group screen's control sync): "last seen" must not say minutes ago while the strip says synced
+        val linkedNow = active && !isMe && sync.links.any { it.group == g.id && it.state == LIVE_LINK && it.peer == m.id }
         return MemberUi(
             id = m.id.hex, name = m.name, colourArgb = colour ?: m.colourArgb, isMe = isMe, isOrganizer = m.role == Role.ORGANIZER,
             standing = when (m.state) { MemberState.ACTIVE -> MemberStanding.ACTIVE; MemberState.LEFT -> MemberStanding.LEFT; MemberState.REVOKED -> MemberStanding.REMOVED },
-            lastHeardMs = if (isMe) nowMs() else p?.lastHeardMs ?: m.lastHeardMs,
-            batteryPct = p?.batteryPct, hasDetector = p?.linkedDetector == true,
-            doseMicroSvH = p?.doseMicroSvH, distanceM = dist, bearingDeg = bearing,
+            lastHeardMs = if (isMe || linkedNow) nowMs() else p?.lastHeardMs ?: m.lastHeardMs,
+            // G-5: a former member's last presence (distance, battery, dose) is not news any more
+            batteryPct = p?.batteryPct?.takeIf { active }, hasDetector = p?.linkedDetector == true,
+            // G-3: without any presence the detector state is unknown (no position shared yet), not "No detector"
+            detectorKnown = p != null,
+            doseMicroSvH = p?.doseMicroSvH?.takeIf { active }, distanceM = dist?.takeIf { active }, bearingDeg = bearing?.takeIf { active },
             sync = when { ms == null -> MemberSync.UNKNOWN; ms.complete -> MemberSync.COMPLETE; else -> MemberSync.INCOMPLETE },
             ghost = p?.sharing == SharingState.GHOST,
             allowsPublicSharing = m.allowsPublicSharing,
@@ -394,9 +400,9 @@ class CoreGroupUiRepository(
             // The joiner's name as the request showed it: the roster may not hold the new member yet when "approved" arrives.
             var requestName = ""
             // The waiting screen says "local network only" when Nearby cannot work here (no Play services, permission, switched off).
-            combine(session.state, transports, session.typedCodeVoided) { s, t, voided ->
+            combine(session.state, transports, session.typedCodeVoided, session.joinNotCompleted) { s, t, voided, notCompleted ->
                 if (s is InviteState.Request) requestName = s.name
-                mapInvite(session, g, s, t, requestName, voided)
+                mapInvite(session, g, s, t, requestName, voided, notCompleted)
             }.collect { out.value = it }
         }
         return object : InviteHandle {
@@ -423,6 +429,7 @@ class CoreGroupUiRepository(
 
     private suspend fun mapInvite(
         session: InviteSession, g: GroupId, s: InviteState, t: List<TransportStatusUi>, requestName: String = "", typedCodeVoided: Boolean = false,
+        joinNotCompleted: String? = null,
     ): InviteUiState = when (s) {
         // Voided is no longer emitted (three wrong typed codes void only the typed code: [InviteSession.typedCodeVoided]); an old
         // core that still sends it gets the same waiting screen with the typed code withdrawn.
@@ -431,6 +438,7 @@ class CoreGroupUiRepository(
             nearbyAvailable = t.isEmpty() || usable(t, app.fieldtick.groupui.model.TransportKind.NEARBY),
             lanAvailable = t.isEmpty() || usable(t, app.fieldtick.groupui.model.TransportKind.LAN),
             typedCodeVoided = typedCodeVoided || s == InviteState.Voided,
+            joinNotCompleted = joinNotCompleted,
         )
         is InviteState.Request -> InviteUiState.Request(
             s.name, s.colourArgb, s.confirmationCode, session.expiresAtMs,

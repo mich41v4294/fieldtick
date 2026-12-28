@@ -57,6 +57,7 @@ import app.fieldtick.designsystem.FtButtonRow
 import app.fieldtick.qr.label.PaperSize
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
+import app.fieldtick.model.SharingConfig
 import app.fieldtick.sessions.model.Catalogue
 import app.fieldtick.sessions.model.CatalogueItem
 import app.fieldtick.sessions.model.LabelOutputKind
@@ -119,21 +120,33 @@ fun MineralSheetContent(
     val anyCoordinates = shown.any { it.coordinatesAllowed }
     val anyOthers = shown.any { it.fromOthers }
 
-    val cards = remember(shown, options, res, locale, zone, display, photoPx) {
-        MineralCards.build(
-            shown, options, res, locale, zone, display.doseUnit, display.defaultBlurMeters, photoPx,
-            loadPhoto = { ref: PhotoRef, px: Int ->
-                // A fresh bitmap each time: the painter recycles it. An in-memory copy when the loader has one, else a decode.
-                photos.peek(ref, px)?.copy(Bitmap.Config.ARGB_8888, false) ?: PhotoDecoder.decode(context.contentResolver, ref, px)
-            },
-        )
+    val loadPhoto = { ref: PhotoRef, px: Int ->
+        // A fresh bitmap each time: the painter recycles it. An in-memory copy when the loader has one, else a decode.
+        photos.peek(ref, px)?.copy(Bitmap.Config.ARGB_8888, false) ?: PhotoDecoder.decode(context.contentResolver, ref, px)
     }
+    fun buildCards(blurMeters: Int) = MineralCards.build(
+        shown, options, res, locale, zone, display.doseUnit, blurMeters, photoPx, loadPhoto = loadPhoto,
+    )
+    val cards = remember(shown, options, res, locale, zone, display, photoPx) { buildCards(display.defaultBlurMeters) }
     val pages = MineralSheetPdf.pageCount(format, cards.size)
     val preview by produceState<Bitmap?>(null, cards, format) {
         value = withContext(Dispatchers.Default) { runCatching { MineralSheetPdf.renderPage(format, cards, 0, 90) }.getOrNull() }
     }
     val job = stringResource(R.string.st_ms_print_job)
-    fun send(kind: LabelOutputKind) = onRequest(MineralSheetRequest(cards, format, kind, job))
+    val guard = rememberExactLocationGuard()
+    fun send(kind: LabelOutputKind) {
+        val publish = kind == LabelOutputKind.SHARE_PDF || kind == LabelOutputKind.SAVE_PDF
+        if (!publish || !(coords && anyCoordinates)) {
+            onRequest(MineralSheetRequest(cards, format, kind, job))
+            return
+        }
+        // A PDF that leaves the app is a publish: with an "exact" blur it asks per share (never stored); declining rounds to 100 m.
+        guard.run(display.defaultBlurMeters) { confirmed ->
+            val blur = SharingConfig.publishBlur(display.defaultBlurMeters, confirmed)
+            val out = if (blur == display.defaultBlurMeters) cards else buildCards(blur)
+            onRequest(MineralSheetRequest(out, format, kind, job))
+        }
+    }
 
     Column(
         modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 32.dp),

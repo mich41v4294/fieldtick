@@ -261,5 +261,6 @@
     <string name="imp_msg_trip_err_corrupt">The trip file is damaged or incomplete.</string>
     <string name="imp_gpx_import_areas">Import areas (polygons)</string>
     <string name="imp_gpx_areas_found">Closed outlines detected as areas: %1$d; other lines: %2$d. Turn this off to skip the areas (smaller, faster layer).</string>
+    <string name="imp_gpx_only_areas">This file only contains areas. Turn on “Import areas (polygons)” to import it.</string>
     <string name="imp_action_report_file">Report this file problem on GitHub</string>
 </resources>

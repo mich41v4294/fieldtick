@@ -31,8 +31,13 @@ data class QrPlacement(
     val x: Int,
     val y: Int,
     val moduleDots: Int,
+    /** Quiet zone the planner kept clear on every side, in modules (4 per ISO/IEC 18004; less only on tape too narrow for it). */
+    val quietModules: Int = 0,
 ) {
     val sideDots: Int get() = option.modules * moduleDots
+
+    /** The quiet zone in dots. */
+    val quietDots: Int get() = quietModules * moduleDots
 }
 
 data class PlacedText(val text: String, val style: LineStyle, val x: Float, val baselineY: Float, val sizeDots: Float)
@@ -75,10 +80,13 @@ data class LabelPlan(
 data class PlanOptions(
     /** Smallest module of a printed QR code in mm (smaller is unreliable for phone cameras). */
     val minQrModuleMm: Double = 0.4,
-    /** Quiet zone built into the QR box on every side, in modules (the unprinted tape margin comes on top). */
-    val quietModules: Int = 2,
+    /**
+     * Quiet zone kept clear of ink on every side of the QR code (edge of the label and text), in modules: 4 as ISO/IEC
+     * 18004 demands. Only stock too narrow for it falls back to 2, then 1 (the unprinted tape margin comes on top).
+     */
+    val quietModules: Int = 4,
     /** Wished QR side (modules + quiet zone) on wide labels, where the QR is deliberately small, and on narrow ones. */
-    val wideQrMm: Double = 18.0,
+    val wideQrMm: Double = 20.0,
     val narrowQrMaxMm: Double = 20.0,
     val maxAutoLengthMm: Double = 150.0,
     val padMm: Double = 0.8,
@@ -197,16 +205,17 @@ object LabelPlanner {
             LabelArrangement.SIDE_BY_SIDE -> min(availH, if (boxW == null) Int.MAX_VALUE else (availW - minTextDots).coerceAtLeast(0))
             LabelArrangement.STACKED -> min(availW, if (boxH == null) Int.MAX_VALUE else (availH - mmDots(dpi, 6.0)).coerceAtLeast(0))
         }
-        // Preference: ECC M with the full quiet zone, ECC L with it, then the same with a one-module quiet zone.
+        // Preference: ECC M with the full quiet zone, ECC L with it, then the same with a smaller quiet zone (2, then 1 module).
+        val quietSteps = listOf(o.quietModules, 2, 1).filter { it <= o.quietModules }.distinct()
         var qrChoice: Triple<QrOption, Int, Int>? = null // option, module dots, quiet modules
-        search@ for (q in listOf(o.quietModules, 1).distinct()) for (opt in qrOptions) {
+        search@ for (q in quietSteps) for (opt in qrOptions) {
             val box = opt.modules + 2 * q
             val md = min(targetDots / box, qrLimit / box)
             if (md >= minModule) { qrChoice = Triple(opt, md, q); break@search }
         }
         // A tiny die-cut label (round 12/24 mm, 17 mm wide) can still take the bare code when nothing else fits.
         if (qrChoice == null && boxW != null && boxH != null) {
-            search@ for (q in listOf(o.quietModules, 1).distinct()) for (opt in qrOptions) {
+            search@ for (q in quietSteps) for (opt in qrOptions) {
                 val box = opt.modules + 2 * q
                 val md = min(availH, availW) / box
                 if (md >= minModule) { qrChoice = Triple(opt, md, q); break@search }
@@ -215,6 +224,8 @@ object LabelPlanner {
         val qrOmitted = qrChoice == null
         val qrBox = qrChoice?.let { (opt, md, qm) -> (opt.modules + 2 * qm) * md } ?: 0
         val qrSide = qrChoice?.let { (opt, md, _) -> opt.modules * md } ?: 0
+        // Quiet zone in dots on every side of the modules: the code's left / top inset and its gap to the text.
+        val qEdge = qrChoice?.let { (_, md, qm) -> qm * md } ?: 0
         val qrOnly = qrChoice != null && boxW != null && boxH != null && run {
             val room = if (arrangement == LabelArrangement.SIDE_BY_SIDE) availW - qrBox - pad else availH - qrBox - pad
             room < mmDots(dpi, 6.0)
@@ -238,13 +249,13 @@ object LabelPlanner {
         if (qrOnly || content.isEmpty()) {
             textX = 0; textTop = 0; textW = 0; textH = 0
         } else if (arrangement == LabelArrangement.SIDE_BY_SIDE) {
-            textX = pad + (if (qrOmitted) 0 else qrSide + gap)
+            textX = if (qrOmitted) pad else qEdge + qrSide + gap
             textTop = pad
             textW = if (boxW == null) maxLen - textX - pad else boxW - textX - pad
             textH = if (boxH == null) null else boxH - 2 * pad - lead
         } else {
             textX = pad
-            textTop = pad + qrSide + gap
+            textTop = max(pad, qEdge) + qrSide + gap
             textW = (boxW ?: across) - 2 * pad
             textH = if (boxH == null) null else boxH - textTop - pad - lead
         }
@@ -257,13 +268,13 @@ object LabelPlanner {
         val canvasH: Int
         if (landscape) {
             canvasH = across
-            val natural = if (qrOnly || content.isEmpty()) pad + qrSide + pad else textX + ceil(fit.maxLineWidth.toDouble()).toInt() + pad
+            val natural = if (qrOnly || content.isEmpty()) max(pad, qEdge) + qrSide + max(pad, qEdge) else textX + ceil(fit.maxLineWidth.toDouble()).toInt() + pad
             canvasW = fixedLength ?: natural.coerceIn(spec.minLengthDots, maxLen)
         } else {
             canvasW = across
             val natural = when (arrangement) {
-                LabelArrangement.SIDE_BY_SIDE -> pad + lead + max(qrSide, ceil(fit.totalHeight.toDouble()).toInt()) + pad
-                LabelArrangement.STACKED -> pad + lead + qrSide + gap + ceil(fit.totalHeight.toDouble()).toInt() + pad
+                LabelArrangement.SIDE_BY_SIDE -> max(pad + lead, qEdge) + max(qrSide, ceil(fit.totalHeight.toDouble()).toInt()) + max(pad, qEdge)
+                LabelArrangement.STACKED -> max(pad + lead, qEdge) + qrSide + gap + ceil(fit.totalHeight.toDouble()).toInt() + pad
             }
             canvasH = fixedLength ?: natural.coerceIn(spec.minLengthDots, spec.maxLengthDots)
         }
@@ -277,15 +288,16 @@ object LabelPlanner {
         val textVisual = if (first == null) 0f else fit.totalHeight - capShift
         val sideBySide = arrangement == LabelArrangement.SIDE_BY_SIDE && !qrOnly && qrChoice != null && first != null
         // Room above the first line for accents (caron, acute): the group starts a little below the margin.
-        val groupH = if (sideBySide) max(qrSide.toFloat(), textVisual) else if (qrChoice != null && first != null) qrSide + gap + textVisual else max(qrSide.toFloat(), textVisual)
-        val wishedTop = if (fixedLength != null || landscape) max((pad + lead).toFloat(), (canvasH - groupH) / 2f) else (pad + lead).toFloat()
+        val groupH = if (sideBySide) max(qrSide.toFloat(), textVisual) else if (qrChoice != null && first != null) qrSide + gap + fit.totalHeight else max(qrSide.toFloat(), textVisual)
+        // The QR code keeps its quiet zone from the top edge, so the group never starts closer than that.
+        val topMin = max((pad + lead).toFloat(), qEdge.toFloat())
+        val wishedTop = if (fixedLength != null || landscape) max(topMin, (canvasH - groupH) / 2f) else topMin
         // Never let the group run past the bottom edge on tight stock (a 3 dot QR module grid nearly fills 18 mm tape).
         val groupTop = max(2f, min(wishedTop, canvasH - groupH - 2f))
-        val qrPlacement: QrPlacement? = qrChoice?.let { (opt, md, _) ->
+        val qrPlacement: QrPlacement? = qrChoice?.let { (opt, md, qm) ->
             when {
-                qrOnly -> QrPlacement(opt, (canvasW - qrSide) / 2, (canvasH - qrSide) / 2, md)
-                arrangement == LabelArrangement.STACKED -> QrPlacement(opt, pad, groupTop.roundToInt(), md)
-                else -> QrPlacement(opt, pad, groupTop.roundToInt(), md)
+                qrOnly -> QrPlacement(opt, (canvasW - qrSide) / 2, (canvasH - qrSide) / 2, md, qm)
+                else -> QrPlacement(opt, qEdge, groupTop.roundToInt(), md, qm)
             }
         }
 
@@ -294,7 +306,8 @@ object LabelPlanner {
             // First line: cap top on the QR top (side by side), or directly under the QR (stacked); without a QR, at the group top.
             val capTop = when {
                 qrPlacement != null && arrangement == LabelArrangement.SIDE_BY_SIDE && !qrOnly -> qrPlacement.y.toFloat()
-                qrPlacement != null && arrangement == LabelArrangement.STACKED -> (qrPlacement.y + qrSide + gap).toFloat()
+                // Under the code the text starts a full quiet zone below it, accents included (the ascent line, not the cap line).
+                qrPlacement != null && arrangement == LabelArrangement.STACKED -> (qrPlacement.y + qrSide + gap) + capShift
                 else -> groupTop
             }
             var y = capTop - capShift

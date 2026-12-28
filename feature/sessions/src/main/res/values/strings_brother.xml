@@ -11,6 +11,10 @@
     <string name="st_br_field_dose">Dose rate</string>
     <string name="st_br_field_note">Note</string>
     <string name="st_br_field_unavailable_cd">%1$s, not available for these finds</string>
+    <string name="st_br_field_with_reason">%1$s · %2$s</string>
+    <string name="st_br_na_chain_short">no spectrum</string>
+    <string name="st_br_na_person_short">no name set</string>
+    <string name="st_br_na_location_short">no position</string>
     <string name="st_br_location_warning">The coordinates are printed on the label. Anyone who holds the sample can read them.</string>
     <string name="st_br_location_blurred">Coordinates are rounded to about %1$d&#160;m, like your sharing setting.</string>
     <string name="st_br_chain_u">U-238 series</string>

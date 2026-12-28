@@ -251,5 +251,6 @@
     <string name="imp_msg_trip_err_corrupt">Súbor výletu je poškodený alebo neúplný.</string>
     <string name="imp_gpx_import_areas">Importovať plochy (polygóny)</string>
     <string name="imp_gpx_areas_found">Uzavreté obrysy rozpoznané ako plochy: %1$d; ostatných línií: %2$d. Vypnutím plochy preskočíte (menšia a rýchlejšia vrstva).</string>
+    <string name="imp_gpx_only_areas">Tento súbor obsahuje iba plochy. Zapnite „Importovať plochy (polygóny)“, aby sa dal importovať.</string>
     <string name="imp_action_report_file">Nahlásiť problém so súborom na GitHube</string>
 </resources>

@@ -36,6 +36,7 @@
     <string name="car_stat_spots">Spots</string>
     <string name="car_distance_km">%1$s km</string>
     <string name="car_distance_m">%1$d m</string>
+    <string name="car_start_locked">Stop the car to start a drive. If you are not driving, switch on Passenger mode.</string>
     <string name="car_locked_hint">Details appear when the car stands still.</string>
     <string name="car_spot_saved">Spot saved</string>
     <string name="car_spot_no_position">No position, spot not saved</string>

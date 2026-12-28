@@ -10,5 +10,5 @@
     <string name="audio_diag_saturated">Input saturated (clipping): rate is a lower bound</string>
     <string name="audio_diag_dead_time_limit">Count rate at the dead-time limit: rate is a lower bound</string>
     <string name="audio_diag_noisy">Noisy surroundings: %1$s %% of the time masked, counts less precise</string>
-    <string name="audio_diag_rejected_clicks">Many clicks rejected as not speaker-like (%1$s vs %2$s counted): the counter\'s clicks may be broadband; lower \'tonality\' or use a cable</string>
+    <string name="audio_diag_rejected_clicks">Many clicks rejected as not speaker-like (%1$s vs %2$s counted): the counter’s clicks may be broadband; lower ‘tonality’ or use a cable</string>
 </resources>

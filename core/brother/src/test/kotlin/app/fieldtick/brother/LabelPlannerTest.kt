@@ -93,7 +93,7 @@ class LabelPlannerTest {
         val qr = p.qr!!
         val quiet = 2 * qr.moduleDots
         assertThat(p.texts.minOf { it.x } - (qr.x + qr.sideDots)).isAtLeast(quiet.toFloat())
-        assertThat(qr.x).isEqualTo(p.padDots)
+        assertThat(qr.x).isEqualTo(qr.quietDots)
         assertThat(qr.y).isAtLeast(p.padDots) // top aligned on an open roll (a little room for accents above the first line)
         assertThat(qr.y).isAtMost(p.padDots + 20)
     }

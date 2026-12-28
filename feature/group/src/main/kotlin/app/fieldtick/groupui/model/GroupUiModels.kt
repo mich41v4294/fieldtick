@@ -26,6 +26,8 @@ data class MemberUi(
     val detectorModel: String? = null,
     /** True when a detector is connected even if its model is not known (null model, no detector = "No detector"). */
     val hasDetector: Boolean = detectorModel != null,
+    /** False when nothing is known about the member's detector yet (no presence received): the row then says nothing about it. */
+    val detectorKnown: Boolean = true,
     val doseMicroSvH: Double? = null,
     val distanceM: Double? = null,
     val bearingDeg: Double? = null,
@@ -159,6 +161,11 @@ sealed interface InviteUiState {
         val qrPayload: String, val typedCode: String, val expiresAtMs: Long, val nearbyAvailable: Boolean, val lanAvailable: Boolean,
         /** Three wrong typed-code attempts voided the typed code; the QR code of the same invite still works. */
         val typedCodeVoided: Boolean = false,
+        /**
+         * G-2: the joiner approved last (this name; blank when unknown) never finished joining: its phone refused the group's
+         * welcome (it still holds this group's old data) or the connection dropped. Null otherwise.
+         */
+        val joinNotCompleted: String? = null,
     ) : InviteUiState
 
     /** A person asks to join: the same [confirmationCode] must show on their phone. */

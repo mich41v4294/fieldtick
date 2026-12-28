@@ -94,6 +94,24 @@ internal fun HeatHistoryPrefs.toFilter(nowMs: Long): HeatFilter = HeatFilter(
     sessionIds = sessionIds.takeIf { it.isNotEmpty() },
 )
 
+/** Sessions the heat-map filter offers: every session with samples, newest first (as [summaries] come). */
+internal fun heatSessionChoices(summaries: List<app.fieldtick.data.db.SessionSummary>): List<HeatSessionChoice> =
+    summaries.filter { it.session.sampleCount > 0 }.map {
+        HeatSessionChoice(it.session.id, it.session.name, it.session.startWallMs, it.session.sampleCount)
+    }
+
+/**
+ * The sessions list changes for the heat-map filter only when a session appears, goes, is renamed or ends; the sample count
+ * of a recording session (rewritten every recorder flush, i.e. every ~2 s) alone does not count, so the whole Map screen is
+ * not recomposed every flush while the heat map is on. [ongoing] = ids of sessions still recording.
+ */
+internal fun sameHeatSessionChoices(a: List<HeatSessionChoice>, b: List<HeatSessionChoice>, ongoing: Set<Long>): Boolean =
+    a.size == b.size && a.indices.all { i ->
+        val x = a[i]
+        val y = b[i]
+        x.id == y.id && x.title == y.title && x.startWallMs == y.startWallMs && (x.samples == y.samples || x.id in ongoing)
+    }
+
 /**
  * Feeds the heat-map plugin from the database: brings the derived cell cache up to date (cheap when
  * nothing is new; the first call after an update or restore indexes the samples once) and reads the

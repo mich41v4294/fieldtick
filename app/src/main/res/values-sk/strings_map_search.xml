@@ -11,6 +11,7 @@
     <string name="ms_go_to_title">Prejsť na %1$s</string>
     <string name="ms_go_to">Prejsť na súradnice</string>
     <string name="ms_share">Zdieľať polohu</string>
+    <string name="ms_near">neďaleko: %1$s</string>
     <string name="ms_recent">Posledné hľadania</string>
     <string name="ms_recent_clear">Vymazať</string>
     <string name="ms_empty_title">Nájdite čokoľvek na mape</string>

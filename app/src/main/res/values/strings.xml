@@ -27,7 +27,7 @@
     <string name="ft_map_shared_trip_finds">Finds and track from this trip</string>
     <string name="ft_map_shared_trip_unnamed">Shared trip</string>
     <string name="ft_map_layer_group">Group</string>
-    <string name="ft_map_layer_group_description">Friends\' positions, tracks, finds and alarms during an outing</string>
+    <string name="ft_map_layer_group_description">Friends’ positions, tracks, finds and alarms during an outing</string>
     <string name="ft_map_group_members_empty">Members appear here once they share their position.</string>
     <string name="ft_map_group_member_unnamed">Member</string>
 </resources>

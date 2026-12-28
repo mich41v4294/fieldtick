@@ -69,6 +69,25 @@ class GroupFindSyncTest {
         assertThat(idle.findsFromBeforeOuting(listOf(1L))).isEmpty()
     }
 
+    /** G-10: while a new find's first send is held, a rename or photo waits for it; an explicit level choice ends the hold. */
+    @Test fun editsOfAHeldFindWaitAndALevelChoiceEndsTheHold() {
+        val c = Calls()
+        val held = mutableSetOf(1L)
+        val rows = listOf(Find(id = 1, uuid = "a", wallMs = 1, isPrivate = true, shareWithGroup = true))
+        val sync = GroupFindSync(
+            { feed(c) }, { id -> rows.firstOrNull { it.id == id } }, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined,
+            held = { it in held }, endHold = { held.remove(it) },
+        )
+        sync.changed(1) // a rename or a photo: goes out with the find when the hold ends
+        assertThat(c.edited).isEmpty()
+        assertThat(held).containsExactly(1L)
+        sync.changed(1, visibilityChosen = true) // the user picked the level: no longer held, the choice is forwarded
+        assertThat(held).isEmpty()
+        assertThat(c.edited.map { it.uuid to it.shareExplicitly }).containsExactly("a" to true)
+        sync.changed(1) // later edits go as before
+        assertThat(c.edited).hasSize(2)
+    }
+
     @Test fun aKeptFriendFindIsNeverForwarded() {
         val c = Calls()
         sync(c, Find(id = 1, uuid = "a", wallMs = 1, originTripUuid = "group:abc")).changed(1)

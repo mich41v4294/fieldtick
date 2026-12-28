@@ -33,6 +33,7 @@ import app.fieldtick.map.HeatSessionChoice
 import app.fieldtick.ui.map.CoverageOptions
 import app.fieldtick.ui.map.CoverageSweepController
 import app.fieldtick.ui.map.CustomAreasInfo
+import app.fieldtick.ui.map.savedAreaCount
 import app.fieldtick.ui.map.GroupLayerSection
 import app.fieldtick.ui.map.HeatHistoryOptions
 import app.fieldtick.ui.map.ImportedLayerList
@@ -137,7 +138,7 @@ internal fun ProspectingPage(
                 // A collapsed header says what is inside, so areas are easy to find.
                 when {
                     coverage.ui.sweep != null -> stringResource(R.string.ft_map_section_sweep_running)
-                    coverage.ui.areas.isNotEmpty() -> pluralStringResource(R.plurals.ft_map_section_sweep_areas, coverage.ui.areas.size, coverage.ui.areas.size)
+                    coverage.ui.areas.isNotEmpty() -> savedAreaCount(coverage.ui.areas).let { n -> pluralStringResource(R.plurals.ft_map_section_sweep_areas, n, n) }
                     else -> stringResource(R.string.ft_map_section_sweep_none)
                 },
                 open(ProspectingSections.SWEEP, coverage.ui.areas.isNotEmpty() || coverage.ui.sweep != null),

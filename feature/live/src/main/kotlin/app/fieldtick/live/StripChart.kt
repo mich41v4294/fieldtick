@@ -294,9 +294,13 @@ internal fun StripChart(state: LiveUiState, metric: ChartMetric, modifier: Modif
             fun y(v: Double) = topPad + plotH * (1f - scale.fraction(v))
 
             // Grid + y labels (right side, out of the way of the newest data on the left of it).
+            // The background label lives in the value gutter, level with its line, so it never sits on the trace;
+            // a tick label that would collide with it is left out (its grid line stays).
+            val bgY = if (bgValue != null && scale.contains(bgValue)) y(bgValue) else null
             ChartMath.ticks(scale).forEach { tv ->
                 val yy = y(tv)
                 drawLine(gridColor, Offset(0f, yy), Offset(plotW, yy), 1.dp.toPx())
+                if (bgY != null && kotlin.math.abs(yy - bgY) < sampleTick.height + 2.dp.toPx()) return@forEach
                 drawLabel(measurer, ChartMath.tickLabel(tv, scale), labelStyle, Offset(plotW + 6.dp.toPx(), yy), centerY = true)
             }
             // Time labels.
@@ -326,7 +330,7 @@ internal fun StripChart(state: LiveUiState, metric: ChartMetric, modifier: Modif
             if (bgValue != null && scale.contains(bgValue)) {
                 val yy = y(bgValue)
                 drawLine(bgColor, Offset(0f, yy), Offset(plotW, yy), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 4.dp.toPx())), cap = StrokeCap.Round)
-                drawLabel(measurer, bgLabel, labelStyle.copy(fontWeight = FontWeight.Bold), Offset(4.dp.toPx(), yy - 2.dp.toPx()), above = true)
+                drawLabel(measurer, bgLabel, labelStyle.copy(color = bgColor, fontWeight = FontWeight.Bold), Offset(plotW + 6.dp.toPx(), yy), centerY = true)
             }
 
             if (all.isEmpty()) {

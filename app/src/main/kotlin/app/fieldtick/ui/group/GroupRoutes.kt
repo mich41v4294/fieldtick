@@ -78,7 +78,7 @@ private fun ControlSync() {
  * transports when they were granted; [onDone] runs either way (the LAN transport still works without them).
  */
 @Composable
-private fun rememberNearbyPermissionRequest(withNotifications: Boolean = false): (onDone: (restarted: Boolean) -> Unit) -> Unit {
+private fun rememberNearbyPermissionRequest(withNotifications: Boolean = false, withLocation: Boolean = false): (onDone: (restarted: Boolean) -> Unit) -> Unit {
     val context = LocalContext.current
     val graph = context.app.graph
     val gate = app.fieldtick.ui.permissions.rememberPermissionGate()
@@ -91,6 +91,12 @@ private fun rememberNearbyPermissionRequest(withNotifications: Boolean = false):
                     app.fieldtick.ui.permissions.JitFeature.NOTIFICATIONS, Build.VERSION.SDK_INT, app.fieldtick.ui.permissions.AndroidPermissionProbe(context),
                 ) == app.fieldtick.ui.permissions.PermissionStatus.NOT_ASKED
             ) add(app.fieldtick.ui.permissions.JitFeature.NOTIFICATIONS)
+            // G-3: friends see my position only with location; a simulator survey never asks for it, so starting or joining an
+            // outing offers it once (explained first, like at survey start; never again after a plain "no").
+            if (withLocation && app.fieldtick.ui.permissions.PermissionLogic.status(
+                    app.fieldtick.ui.permissions.JitFeature.LOCATION, Build.VERSION.SDK_INT, app.fieldtick.ui.permissions.AndroidPermissionProbe(context),
+                ) == app.fieldtick.ui.permissions.PermissionStatus.NOT_ASKED
+            ) add(app.fieldtick.ui.permissions.JitFeature.LOCATION)
         }
         gate.ask(*features.toTypedArray()) { out ->
             // a restart re-attaches the engine (ending an open invite or join): onDone runs once it is attached again
@@ -143,6 +149,7 @@ fun GroupDetailRoute(
     val gone by vm.gone.collectAsStateWithLifecycle()
     LaunchedEffect(gone) { if (gone) onBack() }
     val askNearby = rememberNearbyPermissionRequest(withNotifications = true)
+    val askForOuting = rememberNearbyPermissionRequest(withNotifications = true, withLocation = true)
     val surveying by g.engine.state.collectAsStateWithLifecycle()
     val observing by app.fieldtick.service.GroupPositionService.active.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -161,7 +168,7 @@ fun GroupDetailRoute(
         state = if (declined == (state.detail?.declinedProposals ?: 0)) state else state.copy(detail = state.detail?.copy(declinedProposals = declined)),
         actions = GroupDetailActions(
             onBack = onBack, onInvite = onInvite, onShowOnMap = onShowOnMap,
-            onStartOuting = { name, link -> askNearby { vm.startOuting(name, link) } }, onJoinOuting = { id, link -> askNearby { vm.joinOuting(id, link) } }, onLeaveOuting = vm::leaveOuting,
+            onStartOuting = { name, link -> askForOuting { vm.startOuting(name, link) } }, onJoinOuting = { id, link -> askForOuting { vm.joinOuting(id, link) } }, onLeaveOuting = vm::leaveOuting,
             onOpenSession = onOpenSession, onSharing = vm::setSharing, onConfirmMember = vm::confirmMember, onObserver = onObserver, onRemoveMember = vm::removeMember,
             onPromote = vm::promote, onDemote = vm::demote, onHandOver = vm::handOver, onEndOutingForEveryone = vm::endOutingForEveryone,
             onLeaveGroup = vm::leaveGroup, onDissolve = vm::dissolve, onOpenLeaderboard = onOpenLeaderboard,

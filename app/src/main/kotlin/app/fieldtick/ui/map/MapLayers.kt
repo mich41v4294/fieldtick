@@ -154,7 +154,7 @@ internal fun GroupLayerSection(group: app.fieldtick.map.GroupMapState, trailing:
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 74.dp, end = 8.dp)
+                .padding(start = 74.dp, end = 20.dp)
                 .heightIn(min = 48.dp)
                 .toggleable(value = visible, role = Role.Switch) { v -> GroupMapVisibility.setMemberVisible(context, m.id, v) },
             verticalAlignment = Alignment.CenterVertically,
@@ -302,7 +302,7 @@ internal fun ImportedLayerList(areas: CustomAreasInfo) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 74.dp, end = 8.dp, top = 8.dp)
+                    .padding(start = 74.dp, end = 20.dp, top = 8.dp)
                     .heightIn(min = 48.dp)
                     .toggleable(value = groupShown, role = Role.Switch) { v -> SharedTripVisibility.setGroupShown(context, v) },
                 verticalAlignment = Alignment.CenterVertically,
@@ -370,7 +370,7 @@ internal fun ImportedLayerList(areas: CustomAreasInfo) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 74.dp, end = 8.dp)
+                        .padding(start = 74.dp, end = 20.dp)
                         .heightIn(min = 48.dp)
                         .toggleable(value = shown, role = Role.Switch) { v -> SharedTripVisibility.setVisible(context, trip.uuid, v) },
                     verticalAlignment = Alignment.CenterVertically,
@@ -417,7 +417,7 @@ private fun AreasRowContent(row: AreasRow, onShow: (Boolean) -> Unit, onImport: 
     if (row is AreasRow.None) return
     val glove = LocalGloveMode.current
     val minHeight = if (glove) 56.dp else 48.dp
-    val rowModifier = Modifier.fillMaxWidth().heightIn(min = minHeight).padding(start = 74.dp, end = 8.dp)
+    val rowModifier = Modifier.fillMaxWidth().heightIn(min = minHeight).padding(start = 74.dp, end = 20.dp)
     when (row) {
         AreasRow.None -> Unit
         is AreasRow.Switch -> {

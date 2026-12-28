@@ -22,6 +22,7 @@ class FakeVoiceControls : VoiceControls {
     var transcript: Result<String> = Result.success("yellow stain")
     val started = mutableListOf<Long>()
     var stops = 0
+    var cancels = 0
     var pauses = 0
     var playbackStops = 0
     val played = mutableListOf<Long>()
@@ -34,6 +35,8 @@ class FakeVoiceControls : VoiceControls {
     }
 
     override fun stopRecording() { stops++; recorder.value = RecorderState.Idle }
+
+    override fun cancelRecording() { cancels++; recorder.value = RecorderState.Idle }
 
     override suspend fun play(note: VoiceNote): Boolean {
         played += note.id

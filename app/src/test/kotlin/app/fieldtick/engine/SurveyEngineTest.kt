@@ -816,6 +816,27 @@ class SurveyEngineTest {
     }
 
     @Test
+    fun undoStillDeletesTheFindAfterTheSurveyStopped() = runTest {
+        val h = Harness(this)
+        h.startWithBackground()
+        h.field.cps = 60.0
+        h.advance(5_000)
+        val id = h.engine.markFind()!!
+        h.engine.stopSurvey()
+        h.advance(1_000)
+        assertThat(h.state.phase).isEqualTo(SurveyPhase.IDLE)
+        assertThat(h.engine.undoFind(id)).isTrue()
+        assertThat(h.store.finds).isEmpty()
+    }
+
+    @Test
+    fun undoOfAnUnknownFindReportsFailure() = runTest {
+        val h = Harness(this)
+        h.startWithBackground()
+        assertThat(h.engine.undoFind(12345L)).isFalse()
+    }
+
+    @Test
     fun standardMeasurementCanTargetAnExistingFind() = runTest {
         val h = Harness(this)
         h.startWithBackground()

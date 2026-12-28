@@ -301,7 +301,7 @@ class InteractionTest {
         rule.setContent { ShotFrame { TripShareContent(sessionCount = 3, defaultTitle = "Trip 19 Dec", initialAuthor = "Petr", onConfirm = { got += it }) } }
         rule.onNodeWithText("Include photos").performScrollTo().performClick()
         rule.onNodeWithText("Include spectra").performScrollTo().performClick()
-        rule.onNodeWithText("About 100\u00A0m").performScrollTo().performClick()
+        rule.onNodeWithText("100\u00A0m").performScrollTo().performClick()
         rule.onNodeWithText("Save to…").performClick()
         assertThat(got).containsExactly(
             TripShareOptions(title = "Trip 19 Dec", author = "Petr", includePhotos = true, includeSpectra = false, roundMeters = 100, includeAreas = false, target = ExportTarget.SAVE),
@@ -312,7 +312,7 @@ class InteractionTest {
         val got = mutableListOf<TripShareOptions>()
         rule.setContent { ShotFrame { TripShareContent(sessionCount = 1, defaultTitle = "T", initialAuthor = "", onConfirm = { got += it }) } }
         // For friends (exact positions) the areas are included; rounding for wider sharing drops them ...
-        rule.onNodeWithText("About 100\u00A0m").performScrollTo().performClick()
+        rule.onNodeWithText("100\u00A0m").performScrollTo().performClick()
         rule.onNodeWithText("Share", useUnmergedTree = true).performClick()
         // ... and an explicit choice sticks when the positions change again.
         rule.onNodeWithText("Include saved areas").performScrollTo().performClick()
@@ -320,6 +320,21 @@ class InteractionTest {
         rule.onNodeWithText("Share", useUnmergedTree = true).performClick()
         assertThat(got.map { it.includeAreas }).containsExactly(false, true).inOrder()
         assertThat(got.map { it.roundMeters }).containsExactly(100, 0).inOrder()
+    }
+
+    @Test fun tripSheetStartsOnTheSettingsBlurAndOffersEveryLevel() {
+        val got = mutableListOf<TripShareOptions>()
+        rule.setContent { ShotFrame { TripShareContent(sessionCount = 1, defaultTitle = "T", initialAuthor = "", onConfirm = { got += it }, defaultBlurMeters = 500) } }
+        // The Settings level is preselected; spectra and saved areas follow the rounded positions (off) until the user decides.
+        rule.onNodeWithText("Share", useUnmergedTree = true).performClick()
+        for (label in listOf("Exact", "100\u00A0m", "500\u00A0m", "1\u00A0km", "5\u00A0km")) rule.onNodeWithText(label).performScrollTo().assertExists()
+        rule.onNodeWithText("5\u00A0km").performScrollTo().performClick()
+        rule.onNodeWithText("Share", useUnmergedTree = true).performClick()
+        rule.onNodeWithText("Exact").performScrollTo().performClick()
+        rule.onNodeWithText("Share", useUnmergedTree = true).performClick()
+        assertThat(got.map { it.roundMeters }).containsExactly(500, 5000, 0).inOrder()
+        assertThat(got.map { it.includeAreas }).containsExactly(false, false, true).inOrder()
+        assertThat(got.map { it.includeSpectra }).containsExactly(false, false, true).inOrder()
     }
 
     @Test fun exportSheetOffersTheTripRowOnlyWhenWired() {

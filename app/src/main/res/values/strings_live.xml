@@ -33,6 +33,8 @@
 
     <!-- Live snackbars -->
     <string name="ft_live_find_undone">Find undone</string>
+    <string name="ft_live_find_undo_failed">The find could not be undone</string>
+    <string name="ft_live_photo_failed">The photo could not be added. Please try again.</string>
     <string name="ft_live_survey_resumed">Survey resumed. Android had stopped the app; your track, dose and finds are kept.</string>
     <string name="ft_live_find_not_saved">Find not saved: no detector data yet</string>
     <string name="ft_live_rock_saved">Rock measurement saved as a find</string>

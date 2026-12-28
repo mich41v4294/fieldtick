@@ -33,8 +33,10 @@ on:
 permissions:
   contents: read
 
+# The release call (workflow_call) runs with the caller's ref (refs/heads/main), so the tag is part of the group: a manual
+# or weekly run on main must not cancel the listing assets of a release, nor the other way round.
 concurrency:
-  group: store-assets-${{ github.event.pull_request.number || github.ref }}
+  group: store-assets-${{ github.event.pull_request.number || inputs.tag || github.ref }}
   cancel-in-progress: true
 
 jobs:

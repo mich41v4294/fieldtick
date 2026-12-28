@@ -335,10 +335,10 @@
     <string name="st_trip_areas_hint">The survey areas your walks were made in, so friends can add them to their map. Their outlines follow the positions setting.</string>
     <string name="st_trip_spectra">Include spectra</string>
     <string name="st_trip_positions">Positions</string>
-    <string name="st_trip_pos_exact">Exact</string>
-    <string name="st_trip_pos_rounded">About 100 m</string>
+    <string name="st_trip_grid_m">%1$d&#160;m</string>
+    <string name="st_trip_grid_km">%1$d&#160;km</string>
     <string name="st_trip_pos_exact_hint">Best for friends: they can find the same spots. Your notes on the finds are included.</string>
-    <string name="st_trip_pos_rounded_hint">For wider sharing: positions are rounded to a 100 m grid, and notes, voice notes and altitude are left out. Only shareable finds go in, and from the group only the members who allow public sharing.</string>
+    <string name="st_trip_pos_rounded_hint">For wider sharing: positions are rounded to a %1$s grid, and notes, voice notes and altitude are left out. Only shareable finds go in, and from the group only the members who allow public sharing.</string>
     <string name="st_trip_privacy_note">The file never contains your detector’s serial number or any account. It stays on your phone until you send it.</string>
     <string name="st_trip_from">From %1$s</string>
     <string name="st_trip_select">Select</string>

@@ -112,6 +112,9 @@ class GpxImportHandler(
         val existing = backend.findImportedMapLayerByHash(file.sha256)
         if (existing != null && !options.allowDuplicateMapLayer) {
             ImportResult.Failure(kind, strings.get(R.string.imp_msg_gpx_duplicate, existing))
+        } else if (!options.importMapAreas && cachedSummary(file)?.let { it.pointCount > 0 && it.pointCount - it.areaPoints <= 0 } == true) {
+            // Only closed outlines and the areas switched off: nothing would be imported (not "1 imported, 0 points").
+            ImportResult.Failure(kind, strings.get(R.string.imp_gpx_only_areas))
         } else {
             // Prefer the summary captured by preview(): the file is then only streamed into app storage,
             // never parsed a second time.

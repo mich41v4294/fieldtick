@@ -80,20 +80,36 @@ class DoseFormatTest {
     }
 
     @Test fun negativeNetValuesKeepTheirSign() {
-        assertThat(rate(-0.12).value).isEqualTo("-0.12")
-        assertThat(rate(-1500.0)).isEqualTo(Measure("-1.50", "mSv/h"))
+        assertThat(rate(-0.12).value).isEqualTo("\u22120.12")
+        assertThat(rate(-1500.0)).isEqualTo(Measure("\u22121.50", "mSv/h"))
+    }
+
+    @Test fun displayUsesTheTypographicMinusAndMachineFormatsTheAsciiHyphen() {
+        assertThat(DoseFormat.fixed(-1.5, 1, en)).startsWith("\u2212")
+        assertThat(DoseFormat.fixed(-1.5, 1, cs)).isEqualTo("\u22121,5")
+        assertThat(DoseFormat.grouped(-12345.0)).isEqualTo("\u221212\u202F345")
+        assertThat(DoseFormat.grouped(-123.0)).isEqualTo("\u2212123")
+        assertThat(rate(-0.12).value).doesNotContain("-")
+        // Zero never gets a sign, in either direction.
+        assertThat(DoseFormat.grouped(-0.4)).isEqualTo("0")
+        assertThat(DoseFormat.fixed(-0.0, 2, en)).isEqualTo("0.00")
+        // Machine formats convert back to the ASCII hyphen-minus.
+        assertThat(DoseFormat.asciiMinus(DoseFormat.fixed(-1.5, 1, en))).isEqualTo("-1.5")
+        assertThat(DoseFormat.asciiMinus("\u22121 \u22122")).isEqualTo("-1 -2")
+        assertThat(DoseFormat.displayMinus("-3")).isEqualTo("\u22123")
+        assertThat(DoseFormat.displayMinus("3-4")).isEqualTo("3-4")
     }
 
     @Test fun negativeValuesThatRoundToZeroNeverShowMinusZero() {
-        // A background-subtracted rate can dip just below zero; "-0.000" is noise on screen.
+        // A background-subtracted rate can dip just below zero; "−0.000" is noise on screen.
         for (v in listOf(-1e-9, -0.0004, -0.0, -0.00049999)) {
             assertThat(DoseFormat.significant(v, en)).isEqualTo("0.000")
         }
         assertThat(DoseFormat.fixed(-0.04, 1, en)).isEqualTo("0.0")
         assertThat(DoseFormat.cps(-0.04, en).value).isEqualTo("0.0")
-        assertThat(DoseFormat.fixed(-0.05, 1, en)).isEqualTo("-0.1")
-        assertThat(DoseFormat.significant(-0.0005, en)).isEqualTo("-0.001")
-        assertThat(DoseFormat.significant(-1.234, en)).isEqualTo("-1.23")
+        assertThat(DoseFormat.fixed(-0.05, 1, en)).isEqualTo("\u22120.1")
+        assertThat(DoseFormat.significant(-0.0005, en)).isEqualTo("\u22120.001")
+        assertThat(DoseFormat.significant(-1.234, en)).isEqualTo("\u22121.23")
     }
 
     @Test fun displayDigitsFollowTheLocaleButExportLabelsStayMicroSign() {

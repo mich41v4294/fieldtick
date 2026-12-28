@@ -180,6 +180,9 @@ interface SessionDetailActions {
     /** The author name last used for a trip (remembered on the device); blank when none. */
     fun savedTripAuthor(): String = ""
 
+    /** Settings > Sharing > coordinate blur: where the trip sheet's position choice starts (0 = exact). */
+    fun savedTripBlurMeters(): Int = 0
+
     /** Open [url] (Žhavá místa map) in the browser; the summary is already on the clipboard. */
     fun onOpenUrl(url: String) {}
     fun onBlurChange(meters: Int) {}
@@ -330,6 +333,7 @@ fun SessionDetailScreen(
                 sessionCount = 1,
                 defaultTitle = sessionTitle(h.name, h.startWallMs),
                 initialAuthor = actions.savedTripAuthor(),
+                defaultBlurMeters = actions.savedTripBlurMeters(),
                 onConfirm = { options -> showTrip = false; actions.onShareTrip(options) },
                 onDismiss = { showTrip = false },
                 groupPeople = state.group?.members?.size ?: 0,

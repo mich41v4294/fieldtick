@@ -6,7 +6,7 @@
     <string name="about_affiliation">Not affiliated with or endorsed by RadiaCode / Scan-Electronics.</string>
     <string name="about_safety_summary">Not certified dosimetry; handling U/Th minerals; respecting places</string>
     <string name="about_licenses_header">Open-source notices &amp; data sources</string>
-    <string name="about_licenses_footer">Map data and imagery are used under their licences; attribution is available from the map\'s Map data action.</string>
+    <string name="about_licenses_footer">Map data and imagery are used under their licences; attribution is available from the map’s Map data action.</string>
     <string name="about_open_link">Open website</string>
     <string name="about_use_protocol">RadiaCode protocol: commands, registers, framing, record layouts</string>
     <string name="about_use_fw415">Firmware 4.15 record declarations, event handling, test fixtures</string>

@@ -54,6 +54,10 @@ class AreaToolsControllerTest {
             speak = {}, tickMs = 3_600_000, ownFix = { fix }, terrain = NoTerrainSource,
         )
         c.start()
+        // Let the collectors started above deliver their first values (prefs, areas, the refresh they kick) before a test
+        // writes state from the test thread: their read-modify-writes could otherwise overwrite a test's change (Idle).
+        runBlocking { delay(300) }
+        runBlocking(scope.coroutineContext) { }
     }
 
     @After fun tearDown() { c.stop(); scope.cancel(); db.close() }
@@ -94,15 +98,19 @@ class AreaToolsControllerTest {
     }
 
     @Test fun walkTheBoundaryBecomesAnEditablePolygonWithAltitudes() {
-        c.startWalking()
-        c.beginWalk()
         val ring = buildList {
             for (i in 0 until 40) add(pt(i.toDouble(), 0.0)); for (i in 0 until 30) add(pt(40.0, i.toDouble()))
             for (i in 0 until 40) add(pt(40.0 - i, 30.0)); for (i in 0 until 30) add(pt(0.0, 30.0 - i))
         }
-        ring.forEachIndexed { i, p -> fix = GeoFix(System.currentTimeMillis(), 0, p.lat, p.lon, 4f, 300.0 + i * 0.1); c.walkTick() }
-        c.stopWalk()
-        val m = c.ui.mode as CoverageMode.Editing
+        // The controller's state is written from its scope only: the collectors started in setUp do read-modify-writes of
+        // the same state, so the walk runs on that scope too (a test thread write could be lost to a stale copy -> Idle).
+        val m = runBlocking(scope.coroutineContext) {
+            c.startWalking()
+            c.beginWalk()
+            ring.forEachIndexed { i, p -> fix = GeoFix(System.currentTimeMillis(), 0, p.lat, p.lon, 4f, 300.0 + i * 0.1); c.walkTick() }
+            c.stopWalk()
+            c.ui.mode as CoverageMode.Editing
+        }
         assertThat(m.kind).isEqualTo(AreaKind.WALKED)
         assertThat(m.editor.size).isAtMost(12)
         assertThat(m.elevation).isNotNull()
@@ -112,11 +120,14 @@ class AreaToolsControllerTest {
     }
 
     @Test fun aWalkThatGoesNowhereFailsClearly() {
-        c.startWalking(); c.beginWalk()
-        fix = GeoFix(System.currentTimeMillis(), 0, 50.0, 14.0, 4f)
-        c.walkTick()
-        c.stopWalk()
-        assertThat((c.ui.mode as CoverageMode.Walking).failed).isNotNull()
+        val m = runBlocking(scope.coroutineContext) {
+            c.startWalking(); c.beginWalk()
+            fix = GeoFix(System.currentTimeMillis(), 0, 50.0, 14.0, 4f)
+            c.walkTick()
+            c.stopWalk()
+            c.ui.mode as CoverageMode.Walking
+        }
+        assertThat(m.failed).isNotNull()
     }
 
     @Test fun circleIsSavedWithItsRadiusAndReopensAsACircle() {

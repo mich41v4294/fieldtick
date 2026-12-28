@@ -78,6 +78,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -1547,23 +1548,36 @@ class SurveyEngine(
         return id
     }
 
-    override suspend fun undoFind(findId: Long): Boolean = onEngine {
-        val commandEpoch = epoch
-        if (!store.deleteFind(findId)) return@onEngine false
-        if (!running || epoch != commandEpoch) return@onEngine false
-        if (lastFind?.id == findId) lastFind = null
-        findsCount = (findsCount - 1).coerceAtLeast(0)
-        _state.update { current ->
-            val finds = current.finds
-            current.copy(
-                finds = finds.copy(
-                    count = (finds.count - 1).coerceAtLeast(0),
-                    last = finds.last?.takeUnless { it.id == findId },
-                ),
-            )
+    /**
+     * Undo of a just-marked find. It works after the survey stopped too (the quick-capture panel keeps Undo on offer for its
+     * window): the delete is the whole job and is not cancelled by a stop, and the result says whether the find is gone.
+     * The survey's counters are only touched while the survey that marked the find still runs.
+     */
+    override suspend fun undoFind(findId: Long): Boolean {
+        val callEpoch = epoch
+        if (!withContext(dispatcher + NonCancellable) { store.deleteFind(findId) }) return false
+        try {
+            onEngine({
+                if (running && epoch == callEpoch) {
+                    if (lastFind?.id == findId) lastFind = null
+                    findsCount = (findsCount - 1).coerceAtLeast(0)
+                    _state.update { current ->
+                        val finds = current.finds
+                        current.copy(
+                            finds = finds.copy(
+                                count = (finds.count - 1).coerceAtLeast(0),
+                                last = finds.last?.takeUnless { it.id == findId },
+                            ),
+                        )
+                    }
+                    log("find #$findId undone")
+                }
+            }, requireRunning = false)
+        } catch (e: CancellationException) {
+            // The survey stopped meanwhile: its counters are gone with it, and the find is deleted either way.
+            currentCoroutineContext().ensureActive()
         }
-        log("find #$findId undone")
-        true
+        return true
     }
 
     // =============================================================================================

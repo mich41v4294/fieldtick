@@ -233,12 +233,16 @@ class SessionPlayback internal constructor(initialCursorMs: Long?, initialSpeed:
     suspend fun runWhilePlaying() {
         var last = 0L
         var lastMap = 0L
+        // The part of a millisecond each frame leaves over (at 1x a 60 Hz frame is 16.67 ms, not 16).
+        var carry = 0.0
         while (playing) {
             val now = withFrameNanos { it }
             if (last == 0L) { last = now; lastMap = now; continue }
             val d = data
             val cur = cursorMs ?: d.startMs
-            val next = PlaybackMath.advance(cur, now - last, speed.factor(d.durationMs), d.endMs)
+            val (stepMs, rest) = PlaybackMath.step(now - last, speed.factor(d.durationMs), carry)
+            carry = rest
+            val next = (cur + stepMs).coerceAtMost(d.endMs)
             last = now
             cursorMs = next
             if (now - lastMap >= MAP_INTERVAL_NS || next >= d.endMs) { mapCursorMs = next; lastMap = now }

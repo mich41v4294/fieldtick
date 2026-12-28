@@ -80,7 +80,7 @@
     <string name="cm_err_throttled">Taking a short break to go easy on their server.</string>
     <string name="cm_err_not_found">Not available (removed or private).</string>
     <string name="cm_err_parse">Unexpected answer from %1$s.</string>
-    <string name="cm_empty_title">Couldn\'t load %1$s</string>
+    <string name="cm_empty_title">Couldn’t load %1$s</string>
     <string name="cm_empty_body">Once loaded, the map stays available offline for the field.</string>
     <string name="cm_intro_ok">Got it</string>
     <string name="cm_open_site">Open %1$s</string>
@@ -94,7 +94,7 @@
     <string name="cm_other_not_shown">This kind of entry is not drawn in FieldTick; open it on %1$s.</string>
     <string name="cm_ratio_own_bg">≈\u00A0×%1$s your captured background</string>
     <string name="cm_ratio_typical_bg">≈\u00A0×%1$s typical background (%2$s\u00A0μSv/h)</string>
-    <string name="cm_unit_not_convertible">Count rate depends on the detector, so it can\'t be converted to μSv/h.</string>
+    <string name="cm_unit_not_convertible">Count rate depends on the detector, so it can’t be converted to μSv/h.</string>
     <string name="cm_flag_temporary">Temporary</string>
     <string name="cm_flag_obsolete">Outdated</string>
     <string name="cm_info_radiation">Radiation</string>

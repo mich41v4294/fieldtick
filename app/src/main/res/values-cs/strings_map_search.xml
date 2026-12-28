@@ -11,6 +11,7 @@
     <string name="ms_go_to_title">Přejít na %1$s</string>
     <string name="ms_go_to">Přejít na souřadnice</string>
     <string name="ms_share">Sdílet polohu</string>
+    <string name="ms_near">poblíž: %1$s</string>
     <string name="ms_recent">Poslední hledání</string>
     <string name="ms_recent_clear">Smazat</string>
     <string name="ms_empty_title">Najděte cokoli na mapě</string>

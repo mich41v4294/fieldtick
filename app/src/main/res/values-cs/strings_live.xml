@@ -26,13 +26,15 @@
     <string name="ft_alarm_detail_temperature">%1$.0f\u00A0°C</string>
     <string name="ft_rock_rank">%1$d. z %2$d změřených kamenů</string>
     <string name="ft_live_find_undone">Nález vrácen zpět</string>
+    <string name="ft_live_find_undo_failed">Nález se nepodařilo vrátit zpět</string>
+    <string name="ft_live_photo_failed">Fotku se nepodařilo přidat. Zkuste to prosím znovu.</string>
     <string name="ft_live_survey_resumed">Měření bylo obnoveno. Android aplikaci ukončil; trasa, dávka i nálezy zůstaly zachovány.</string>
     <string name="ft_live_find_not_saved">Nález neuložen: zatím žádná data z detektoru</string>
     <string name="ft_live_rock_saved">Měření kamene uloženo jako nález</string>
     <string name="ft_live_rock_discarded">Měření kamene zahozeno</string>
     <string name="ft_live_error">Něco se pokazilo: %1$s</string>
     <string name="ft_action_open">Otevřít</string>
-    <string name="ft_action_undo">Vrátit zpět</string>
+    <string name="ft_action_undo">Vrátit</string>
     <string name="ft_action_voice_note">Přidat hlasovou poznámku</string>
     <string name="ft_voice_sheet_saved">Hlasové poznámky uložené u tohoto nálezu: %1$d</string>
     <string name="ft_voice_sheet_done">Hotovo</string>

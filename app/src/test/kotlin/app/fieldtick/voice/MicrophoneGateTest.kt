@@ -27,7 +27,7 @@ class MicrophoneGateTest {
         assertThat(e.messages).isEmpty()
     }
 
-    @Test fun firstUseAsksAndRunsTheActionOnlyAfterAGrant() {
+    @Test fun firstUseAsksAndANewGrantDoesNotStartTheAction() {
         val e = Env()
         e.gate.run { e.ran++ }
         assertThat(e.launches).isEqualTo(1)
@@ -35,8 +35,12 @@ class MicrophoneGateTest {
         assertThat(e.ran).isEqualTo(0)
         e.granted = true
         e.gate.onResult(true)
+        // The recorder never appears unprompted: the user is told and taps record again, which now runs at once.
+        assertThat(e.ran).isEqualTo(0)
+        assertThat(e.messages).containsExactly(MicrophoneMessage.ALLOWED)
+        e.gate.run { e.ran++ }
         assertThat(e.ran).isEqualTo(1)
-        assertThat(e.messages).isEmpty()
+        assertThat(e.launches).isEqualTo(1)
     }
 
     @Test fun aFirstDenialIsExplainedAndTheActionNeverRuns() {

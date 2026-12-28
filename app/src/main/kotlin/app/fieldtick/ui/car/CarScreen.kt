@@ -346,7 +346,9 @@ private fun ControlsPane(ui: CarScreenUi, actions: CarScreenActions, wide: Boole
                 Modifier.heightIn(min = if (wide) 80.dp else 112.dp).testTag(CarTags.START),
             )
             if (s.locked) {
-                Text(stringResource(R.string.car_locked_hint), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Say why Start is greyed and offer the way out for a passenger (the lock lifts with Passenger mode).
+                Text(stringResource(R.string.car_start_locked), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                PassengerRow(s, actions)
             } else {
                 PassengerRow(s, actions)
                 OptionsSection(ui, actions)

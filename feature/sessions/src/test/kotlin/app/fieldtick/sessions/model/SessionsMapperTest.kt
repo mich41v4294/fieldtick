@@ -245,4 +245,22 @@ class SessionsMapperTest {
         assertThat(FindCardSharing.fileName("Halda Jáchymov – šachta Svornost")).isEqualTo("fieldtick-halda-jachymov-sachta-svornost.png")
         assertThat(FindCardSharing.fileName("???")).isEqualTo("fieldtick-find.png")
     }
+
+    /** G-9: two alarm kinds clearing in the same moment were listed as "Alarm cleared 1.48 µSv/h" twice. */
+    @Test fun aClearOfTwoAlarmKindsAtOnceIsListedOnce() {
+        // the payloads as AlarmRouting.eventPayload writes them, one per alarm kind
+        val p = """{"kind":"DOSE_RATE","type":"RAISED","from":"NONE","value":1.48}"""
+        val c1 = """{"kind":"DOSE_RATE","type":"CLEARED","from":"WARNING","value":1.48}"""
+        val c2 = """{"kind":"HOTSPOT","type":"CLEARED","from":"NOTICE","value":1.48}"""
+        val t = SessionsMapper.timeline(
+            listOf(
+                SessionEvent(id = 1, sessionId = 1, wallMs = 1_000, kind = EventKinds.ALARM, level = AlarmLevel.WARNING, payload = p),
+                SessionEvent(id = 2, sessionId = 1, wallMs = 9_000, kind = EventKinds.ALARM_CLEARED, payload = c1),
+                SessionEvent(id = 3, sessionId = 1, wallMs = 9_000, kind = EventKinds.ALARM_CLEARED, payload = c2),
+                // a later clear is its own entry
+                SessionEvent(id = 4, sessionId = 1, wallMs = 60_000, kind = EventKinds.ALARM_CLEARED, payload = c1),
+            ),
+        )
+        assertThat(t.map { it.id }).containsExactly(1L, 2L, 4L).inOrder()
+    }
 }

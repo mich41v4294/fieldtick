@@ -44,7 +44,7 @@ object DoseLogPdf {
         }
 
         fun text(raw: String, paint: TextPaint, gapAfter: Float = 6f, indent: Float = 0f) {
-            val s = raw.replace("\u2060", "") // exported PDF: no invisible word joiners
+            val s = raw.replace("\u2060", "").replace('\u03BC', '\u00B5') // exported PDF: no invisible word joiners, micro sign U+00B5 like the other exports
             val width = (W - 2 * MARGIN - indent).toInt()
             val layout = StaticLayout.Builder.obtain(s, 0, s.length, paint, width).setAlignment(Layout.Alignment.ALIGN_NORMAL).build()
             if (y + layout.height > H - MARGIN) newPage()
@@ -53,7 +53,9 @@ object DoseLogPdf {
             y += layout.height + gapAfter
         }
 
-        fun row(left: String, right: String) {
+        fun row(leftRaw: String, rightRaw: String) {
+            val left = leftRaw.replace('\u03BC', '\u00B5')
+            val right = rightRaw.replace('\u03BC', '\u00B5')
             if (y + 16 > H - MARGIN) newPage()
             val c = current!!.canvas
             c.drawText(left, MARGIN, y + 11, body)
@@ -79,7 +81,7 @@ object DoseLogPdf {
         val days = DoseComparison.backgroundDays(report.sinceStart, config.backgroundMicroSvH)?.let { DoseLogFormat.wholeDays(it) }
         val ref = DoseLogFormat.editable(config.backgroundMicroSvH, locale) + DoseLogFormat.NBSP + res.getString(R.string.ft_dl_unit_usvh)
         text(
-            (if (days != null) res.getQuantityString(R.plurals.ft_dl_cmp_days, days, days) else res.getString(R.string.ft_dl_cmp_less)) + " " +
+            (if (days != null) res.getQuantityString(R.plurals.ft_dl_cmp_days, days, days) else res.getString(R.string.ft_dl_cmp_less)) + ". " +
                 res.getString(R.string.ft_dl_cmp_ref, ref, dose(DoseComparison.microSvPerDay(config.backgroundMicroSvH))),
             body, 4f,
         )

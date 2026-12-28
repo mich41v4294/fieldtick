@@ -3,6 +3,7 @@ package app.fieldtick.sessions.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -16,14 +17,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -61,9 +60,11 @@ fun TripShareSheet(
     groupPeople: Int = 0,
     /** Who of the group goes into a file with rounded positions (a public destination), when known (one outing). */
     groupPublicLines: GroupShareLines? = null,
+    /** Settings > Sharing > coordinate blur: the position choice the sheet starts on (0 = exact). */
+    defaultBlurMeters: Int = 0,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        TripShareContent(sessionCount, defaultTitle, initialAuthor, onConfirm, Modifier.navigationBarsPadding().imePadding(), groupPeople, groupPublicLines)
+        TripShareContent(sessionCount, defaultTitle, initialAuthor, onConfirm, Modifier.navigationBarsPadding().imePadding(), groupPeople, groupPublicLines, defaultBlurMeters)
     }
 }
 
@@ -76,21 +77,25 @@ fun TripShareContent(
     modifier: Modifier = Modifier,
     groupPeople: Int = 0,
     groupPublicLines: GroupShareLines? = null,
+    defaultBlurMeters: Int = 0,
 ) {
     var title by rememberSaveable { mutableStateOf(defaultTitle) }
     var group by rememberSaveable { mutableStateOf(true) }
     var author by rememberSaveable { mutableStateOf(initialAuthor) }
     var photos by rememberSaveable { mutableStateOf(false) }
-    var spectra by rememberSaveable { mutableStateOf(true) }
+    // Spectra and saved areas: on for friends (exact positions), off once positions are rounded for wider sharing, until the user decides.
+    var spectra by rememberSaveable { mutableStateOf(defaultBlurMeters <= 0) }
+    var spectraChosen by rememberSaveable { mutableStateOf(false) }
     var voice by rememberSaveable { mutableStateOf(false) }
     var privateFinds by rememberSaveable { mutableStateOf(false) }
-    var rounded by rememberSaveable { mutableStateOf(false) }
-    // Saved areas: on for friends (exact positions), off once positions are rounded for wider sharing, until the user decides.
-    var areas by rememberSaveable { mutableStateOf(true) }
+    var blur by rememberSaveable { mutableStateOf(TripShareOptions.nearestBlur(defaultBlurMeters)) }
+    val rounded = blur > 0
+    var areas by rememberSaveable { mutableStateOf(defaultBlurMeters <= 0) }
     var areasChosen by rememberSaveable { mutableStateOf(false) }
-    fun setRounded(value: Boolean) {
-        rounded = value
-        if (!areasChosen) areas = !value
+    fun setBlur(value: Int) {
+        blur = value
+        if (!areasChosen) areas = value <= 0
+        if (!spectraChosen) spectra = value <= 0
     }
     fun options(target: ExportTarget) = TripShareOptions(
         title = title.trim().ifEmpty { defaultTitle },
@@ -98,11 +103,12 @@ fun TripShareContent(
         includePhotos = photos,
         includeSpectra = spectra,
         includeVoiceNotes = voice && !rounded,
-        roundMeters = if (rounded) TripShareOptions.ROUNDED_METERS else 0,
+        roundMeters = blur,
         includeGroup = group && groupPeople > 0,
         includeAreas = areas,
         includePrivateFinds = privateFinds,
         target = target,
+        customTitle = title.trim().let { it.isNotEmpty() && it != defaultTitle.trim() },
     )
     Column(modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
     // Save / Share stay pinned below the scrolling options.
@@ -133,7 +139,7 @@ fun TripShareContent(
             privateFinds,
         ) { privateFinds = it }
         SwitchRow(stringResource(R.string.st_trip_photos), stringResource(R.string.st_trip_photos_hint), photos) { photos = it }
-        SwitchRow(stringResource(R.string.st_trip_spectra), null, spectra) { spectra = it }
+        SwitchRow(stringResource(R.string.st_trip_spectra), null, spectra) { spectra = it; spectraChosen = true }
         SwitchRow(stringResource(R.string.st_trip_areas), stringResource(R.string.st_trip_areas_hint), areas) { areas = it; areasChosen = true }
         SwitchRow(
             stringResource(R.string.st_trip_voice),
@@ -142,20 +148,14 @@ fun TripShareContent(
             enabled = !rounded,
         ) { voice = it }
         Text(stringResource(R.string.st_trip_positions), style = MaterialTheme.typography.titleSmall)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            SegmentedButton(
-                selected = !rounded, onClick = { setRounded(false) },
-                shape = SegmentedButtonDefaults.itemShape(0, 2),
-                label = { Text(stringResource(R.string.st_trip_pos_exact), maxLines = 1) },
-            )
-            SegmentedButton(
-                selected = rounded, onClick = { setRounded(true) },
-                shape = SegmentedButtonDefaults.itemShape(1, 2),
-                label = { Text(stringResource(R.string.st_trip_pos_rounded), maxLines = 1) },
-            )
+        // The same levels as Settings > Sharing; the sheet starts on the Settings value.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (m in TripShareOptions.BLUR_CHOICES) {
+                FilterChip(selected = blur == m, onClick = { setBlur(m) }, label = { Text(blurLabel(m), maxLines = 1) })
+            }
         }
         Text(
-            stringResource(if (rounded) R.string.st_trip_pos_rounded_hint else R.string.st_trip_pos_exact_hint),
+            if (rounded) stringResource(R.string.st_trip_pos_rounded_hint, gridLabel(blur)) else stringResource(R.string.st_trip_pos_exact_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -177,6 +177,10 @@ fun TripShareContent(
         }
     }
 }
+
+@Composable
+private fun gridLabel(meters: Int): String =
+    if (meters >= 1000 && meters % 1000 == 0) stringResource(R.string.st_trip_grid_km, meters / 1000) else stringResource(R.string.st_trip_grid_m, meters)
 
 @Composable
 private fun SwitchRow(label: String, hint: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {

@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.export.PointDetails
 import app.fieldtick.export.layerindex.LayerIndex
 
 /** A big custom layer served from its on-disk spatial index instead of an in-memory model. */
@@ -8,8 +9,11 @@ class IndexedCustomLayer(val id: Long, val name: String, val index: LayerIndex)
 /** A layer whose index is being built (first display of a big layer); [progress] is 0..1. */
 data class IndexingLayer(val id: Long, val name: String, val progress: Float)
 
-/** What the tap callout of a custom waypoint shows. */
-data class CustomPointInfo(val layerName: String, val name: String, val description: String, val lat: Double, val lon: Double)
+/** What the tap details of a custom waypoint show: its parsed [details] (title, fields, photos, links), layer and position. */
+data class CustomPointInfo(val layerName: String, val details: PointDetails, val lat: Double, val lon: Double) {
+    /** The point's title ("" when it has nothing name-like). */
+    val name: String get() = details.title
+}
 
 /** GeoJSON of the viewport slice of indexed layers. Pure, so it is unit-testable without the map engine. */
 object IndexedLayerGeoJson {
@@ -42,7 +46,7 @@ object IndexedLayerGeoJson {
         val (layerId, record) = parseId(id) ?: return null
         val layer = layers.firstOrNull { it.id == layerId } ?: return null
         val label = layer.index.label(record) ?: return null
-        return CustomPointInfo(layer.name, label.name, label.description, label.lat, label.lon)
+        return CustomPointInfo(layer.name, label.record.details(), label.lat, label.lon)
     }
 
     fun viewport(
@@ -135,5 +139,29 @@ object IndexedLayerGeoJson {
             }
         }
         return Rendered(b.build(), b.featureCount, labelKeys)
+    }
+}
+
+/**
+ * The tap details of a waypoint picked in the map search. [ref] is the search item's id: `"<layer sourceId>:<waypoint
+ * index>"` for a layer held in memory, `"<layer id>#<record id>"` for an indexed one. Null when the layer or point is gone.
+ */
+object CustomPointLookup {
+    fun fromSearchRef(ref: String?, layers: List<app.fieldtick.model.CustomMapLayer>, indexed: List<IndexedCustomLayer>): CustomPointInfo? {
+        if (ref.isNullOrEmpty()) return null
+        val hash = ref.indexOf('#')
+        if (hash > 0) {
+            val layerId = ref.substring(0, hash).toLongOrNull() ?: return null
+            val record = ref.substring(hash + 1).toIntOrNull() ?: return null
+            return IndexedLayerGeoJson.point(indexed, IndexedLayerGeoJson.featureId(layerId, record))
+        }
+        val colon = ref.lastIndexOf(':')
+        if (colon <= 0) return null
+        val sourceId = ref.substring(0, colon).toLongOrNull() ?: return null
+        val index = ref.substring(colon + 1).toIntOrNull() ?: return null
+        val layer = layers.firstOrNull { it.sourceId == sourceId } ?: return null
+        val w = layer.waypoints.getOrNull(index) ?: return null
+        val details = app.fieldtick.export.PointRecord.of(w.name, w.description, w.comment, w.type, w.links, w.extensions).details()
+        return CustomPointInfo(layer.name, details, w.lat, w.lon)
     }
 }

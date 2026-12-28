@@ -111,11 +111,11 @@ object GpxReader {
         read(input, maxBytes, retainGeometry = true)
 
     /**
-     * Rendering pass for the map: all geometry (waypoints, routes, tracks, areas) plus what drawing needs -
-     * coordinates, name, symbol, type and the flattened extension values that carry colour/icon/group - but
-     * not the bulky per-point text (`desc`, `cmt`, `src`, links, GPS quality fields) nor the rebuilt
-     * `extensionXml` of point extensions. On an OsmAnd export with long HTML descriptions this is a fraction
-     * of the heap and time of [read]. Same cap, DOCTYPE/ENTITY rejection and validation as [read].
+     * Rendering pass for the map: all geometry (waypoints, routes, tracks, areas) plus what drawing and the tap
+     * details need - coordinates, name, symbol, type, the flattened extension values that carry colour/icon/group
+     * and data fields, and a waypoint's `desc`, `cmt` and links - but not route/track point text, `src`, GPS
+     * quality fields nor the rebuilt `extensionXml` of point extensions. Same cap, DOCTYPE/ENTITY rejection and
+     * validation as [read].
      *
      * [maxPoints] bounds the points held in memory: a document with more waypoint/route/track points throws an
      * [ExportFormatException] as soon as the limit is crossed, instead of exhausting the heap of a phone
@@ -129,7 +129,7 @@ object GpxReader {
      * document is processed in constant memory. Called on the parsing thread.
      */
     interface PointSink {
-        /** A valid waypoint with name, type, `desc` (or `cmt`) and point-level style; not retained afterwards. */
+        /** A valid waypoint with name, type, `desc`, `cmt`, links, extension values and style; not retained afterwards. */
         fun waypoint(point: CustomMapPoint)
 
         /** Starts a track segment or a route; [style] is the path's own (unmerged) style. */
@@ -574,8 +574,11 @@ object GpxReader {
                             "name" -> name = readText()
                             "sym" -> symbol = readText()
                             "type" -> type = readText()
-                            "desc" -> if (sink != null) description = readText() else skipElement()
-                            "cmt" -> if (sink != null) comment = readText() else skipElement()
+                            // A waypoint's own text is what its details show (bounded: small layers are capped in points
+                            // and bytes, the index keeps a parsed, capped record); route and track points drop it.
+                            "desc" -> if (tag == "wpt") description = readText() else skipElement()
+                            "cmt" -> if (tag == "wpt") comment = readText() else skipElement()
+                            "link" -> if (tag == "wpt" && links.size < PointRecord.MAX_LINKS) parseLink()?.let { links = links + it } else skipElement()
                             else -> skipElement()
                         } else when (reader.name) {
                             "ele" -> elevation = decimal(readText())

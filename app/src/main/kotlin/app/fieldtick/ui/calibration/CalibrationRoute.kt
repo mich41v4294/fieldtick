@@ -17,6 +17,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.fieldtick.FieldTickApp
+import app.fieldtick.calibration.FileCalibrationStorage
 import app.fieldtick.spectrum.R as SpR
 import app.fieldtick.spectrum.calibration.CalibrationActions
 import app.fieldtick.spectrum.calibration.CalibrationWizardScreen
@@ -24,6 +25,9 @@ import app.fieldtick.spectrum.calibration.CalibrationWizardScreen
 class CalibrationViewModel(app: FieldTickApp) : ViewModel() {
     val controller = CalibrationController(
         viewModelScope, EngineCalibrationDevice(app.graph.state, app.graph.commands), app.graph.calibrationStore,
+        // A run in progress survives FieldTick being closed by the system during a long measurement.
+        draftStorage = FileCalibrationStorage(java.io.File(app.filesDir, "calibration-wizard.json")),
+        draftContext = kotlinx.coroutines.Dispatchers.IO.limitedParallelism(1),
     )
 
     override fun onCleared() = controller.close()
@@ -44,7 +48,7 @@ fun CalibrationRoute(onBack: () -> Unit) {
     val leave by rememberUpdatedState(onBack)
     val actions = remember(c) {
         object : CalibrationActions by c {
-            override fun onBack() { if (!c.back()) leave() }
+            override fun onBack() { if (!c.back()) { c.leave(); leave() } }
         }
     }
     BackHandler { actions.onBack() }

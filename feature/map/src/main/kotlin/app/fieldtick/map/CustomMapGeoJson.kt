@@ -15,9 +15,18 @@ object CustomMapGeoJson {
     const val P_SRC = "custom_src"
     const val P_WIDTH = "custom_width"
     const val P_LINE_STYLE = "custom_line_style"
-    /** Name / description of a waypoint, shown by the tap callout. */
-    const val P_POINT_NAME = "custom_point_name"
-    const val P_POINT_DESC = "custom_point_desc"
+    /**
+     * `"<layer index>:<waypoint index>"` of a waypoint in the list given to [layers]: the tap looks the point up there and
+     * parses its details then, so no description text is copied into the map's GeoJSON.
+     */
+    const val P_POINT_REF = "custom_point_ref"
+
+    /** `(layer index, waypoint index)` of a [P_POINT_REF] value, else null. */
+    fun parsePointRef(ref: String?): Pair<Int, Int>? {
+        val parts = ref?.split(':') ?: return null
+        if (parts.size != 2) return null
+        return (parts[0].toIntOrNull() ?: return null) to (parts[1].toIntOrNull() ?: return null)
+    }
 
     internal const val DEFAULT_POINT = "#d97706"
     internal const val DEFAULT_ROUTE = "#1a73e8"
@@ -50,18 +59,11 @@ object CustomMapGeoJson {
 
         layers.forEachIndexed { layerIndex, layer ->
             if (layer.style.hidden) return@forEachIndexed
-            for (point in layer.waypoints) {
+            for ((pointIndex, point) in layer.waypoints.withIndex()) {
                 if (!point.isValid) continue
                 val style = merge(merge(layer.style, layer.pointGroups[point.type] ?: CustomMapStyle()), point.style)
                 if (style.hidden) continue
-                val base = props(layer, style, DEFAULT_POINT, "point")
-                val label = point.name.trim()
-                val text = point.description.ifBlank { point.comment }.trim()
-                b.point(
-                    point.lat, point.lon,
-                    if (label.isEmpty() && text.isEmpty()) base
-                    else base + mapOf(P_POINT_NAME to label.take(200), P_POINT_DESC to text.take(600)),
-                )
+                b.point(point.lat, point.lon, props(layer, style, DEFAULT_POINT, "point") + (P_POINT_REF to "$layerIndex:$pointIndex"))
             }
             for (path in layer.routes + layer.tracks) {
                 val fallback = if (path.kind == app.fieldtick.model.CustomMapPathKind.ROUTE) DEFAULT_ROUTE else DEFAULT_TRACK

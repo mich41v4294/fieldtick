@@ -18,7 +18,8 @@
     <string name="ft_map_locate_no_permission">Location is off for FieldTick, so the map cannot show where you are.</string>
     <string name="ft_map_locate_waiting">Waiting for a GPS fix. Go outside or give it a minute.</string>
     <string name="ft_map_custom_indexing">Preparing “%1$s” for the map (%2$d%%)</string>
-    <string name="ft_map_custom_point_unnamed">Unnamed point</string>
+    <string name="ft_map_point_photos_from">Photos from %1$s</string>
+    <string name="ft_map_point_links_open">Links open in your browser: %1$s</string>
     <string name="ft_map_load_problem">Map can’t load (offline?)</string>
     <string name="ft_map_load_problem_offline">Map can’t load from the offline packs here</string>
     <string name="ft_map_load_use_pack">Use offline pack</string>

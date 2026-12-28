@@ -1,5 +1,8 @@
 package app.fieldtick.export.layerindex
 
+import app.fieldtick.export.PointField
+import app.fieldtick.export.PointLink
+import app.fieldtick.export.PointRecord
 import app.fieldtick.model.CustomMapBounds
 import java.io.Closeable
 import java.io.File
@@ -18,7 +21,10 @@ class ViewportResult(val hits: List<IndexedHit>, val clustered: Boolean, val sam
 
 class IndexedLine(val colorId: Int, val isRoute: Boolean, val isArea: Boolean, /** lat, lon, lat, lon ... in degrees */ val coords: DoubleArray)
 
-class PointLabel(val name: String, val description: String, val lat: Double, val lon: Double)
+/** The stored details of one indexed waypoint ([record]) and its position. */
+class PointLabel(val record: PointRecord, val lat: Double, val lon: Double) {
+    val name: String get() = record.name
+}
 
 /**
  * Read side of the layer index written by [LayerIndexBuilder]. The file is memory-mapped, so a 1M-point layer costs
@@ -28,7 +34,8 @@ class PointLabel(val name: String, val description: String, val lat: Double, val
  *   clusters (count + centroid) of a cell size near 64 px at the current zoom.
  * - [lines]: tracks and routes inside a viewport, simplified with the precomputed Douglas-Peucker importances to
  *   about one pixel of tolerance at the zoom.
- * - [label]: name and description of one point, read lazily from the names blob.
+ * - [label]: the parsed details of one point (name, fields, links, text), read lazily from the records blob;
+ *   [name] reads only the name, for searching.
  */
 class LayerIndex private constructor(
     private val buf: ByteBuffer,
@@ -234,22 +241,52 @@ class LayerIndex private constructor(
     private fun labelUnchecked(id: Int): PointLabel? {
         if (id < 0 || id >= pointCount) return null
         val off = nameOff(id)
-        var name = ""
-        var desc = ""
-        if (off >= 0 && off + 4 <= namesLen) {
-            var p = namesOff + off
-            val nl = buf.getShort(p).toInt() and 0xffff
-            p += 2
-            name = readUtf(p, nl)
-            p += nl
-            val dl = buf.getShort(p).toInt() and 0xffff
-            desc = readUtf(p + 2, dl)
-        }
-        return PointLabel(name, desc, latitude(id), longitude(id))
+        val record = if (off >= 0 && off + 2 <= namesLen) RecordReader(namesOff + off).read() else PointRecord("")
+        return PointLabel(record, latitude(id), longitude(id))
     }
 
-    private fun readUtf(at: Int, len: Int): String {
-        return readUtf(buf, at, len)
+    /** Name of point [id] alone ("" when it has none or the record is damaged); cheap enough to scan every point. */
+    fun name(id: Int): String = guard("") {
+        if (id < 0 || id >= pointCount) return@guard ""
+        val off = nameOff(id)
+        if (off < 0 || off + 2 > namesLen) "" else RecordReader(namesOff + off).string()
+    }
+
+    /** Reads one record, never past the end of the records blob (a damaged length ends the record early). */
+    private inner class RecordReader(private var p: Int) {
+        private val end = namesOff + namesLen
+
+        private fun u16(): Int {
+            if (p + 2 > end) throw IndexOutOfBoundsException()
+            return (buf.getShort(p).toInt() and 0xffff).also { p += 2 }
+        }
+
+        fun string(): String {
+            val len = u16()
+            if (p + len > end) throw IndexOutOfBoundsException()
+            return readUtf(buf, p, len).also { p += len }
+        }
+
+        fun read(): PointRecord {
+            val name = string()
+            val type = string()
+            val text = string()
+            val fieldCount = u16()
+            val fields = ArrayList<PointField>(minOf(fieldCount, PointRecord.MAX_FIELDS))
+            for (i in 0 until fieldCount) {
+                val k = string(); val v = string()
+                if (fields.size < PointRecord.MAX_FIELDS) fields += PointField(k, v)
+            }
+            val linkCount = u16()
+            val links = ArrayList<PointLink>(minOf(linkCount, PointRecord.MAX_LINKS))
+            for (i in 0 until linkCount) {
+                if (p + 1 > end) throw IndexOutOfBoundsException()
+                val flags = buf.get(p).toInt(); p++
+                val u = string(); val l = string()
+                if (links.size < PointRecord.MAX_LINKS) links += PointLink(u, l, flags and 1 != 0)
+            }
+            return PointRecord(name, type, text, fields, links)
+        }
     }
 
     /**

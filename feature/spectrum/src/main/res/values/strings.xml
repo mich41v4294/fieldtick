@@ -256,7 +256,7 @@
     <string name="ec_measure_window">Counts near %1$s&#160;keV</string>
     <string name="ec_measure_waiting">Waiting for the %1$s&#160;keV peak. Suggested: at least %2$d&#160;min.</string>
     <string name="ec_measure_ready">The %1$s&#160;keV peak is clear. You can stop now or continue for a smoother fit.</string>
-    <string name="ec_measure_restarted">The detector’s spectrum was reset during the measurement; the counts gathered before the reset are kept.</string>
+    <string name="ec_measure_restarted">The detector’s spectrum was reset during the measurement (for example after it reconnected or restarted); the counts gathered before the reset are kept. Keep measuring, or tap “Stop and find peaks” to continue with what was collected.</string>
     <string name="ec_peaks_title">Confirm peaks</string>
     <string name="ec_peaks_intro">Each row is a reference line and the peak found near where the current calibration expects it. Switch off any that look wrong. Select a row, then tap the chart to move its peak.</string>
     <string name="ec_peak_title">%1$s %2$s&#160;keV</string>
@@ -348,6 +348,17 @@
     <string name="ec_result_restored">Original calibration restored.</string>
     <string name="ec_result_failed">The calibration could not be written. The detector was not changed.</string>
     <string name="ec_result_mismatch">The detector did not keep the written values. Check its calibration and restore the original if needed.</string>
+    <string name="ec_measure_paused">Paused: the detector is not connected. Measuring goes on when it is back; the time counts only while it is connected.</string>
+    <string name="ec_link_lost_title">Detector disconnected</string>
+    <string name="ec_link_lost_body">Waiting for it to reconnect. Your progress is kept: sources, measurements and peaks stay as they are.</string>
+    <string name="ec_link_other_title">Another detector is connected</string>
+    <string name="ec_link_other_body">This calibration was measured with %1$s; %2$s is connected now. Its spectra are not mixed in. Reconnect the first detector to continue, or start over with this one.</string>
+    <string name="ec_start_over">Start over</string>
+    <string name="ec_resumed_body">Continuing the calibration saved %1$s.</string>
+    <string name="ec_device_problem_disconnected">The detector is not connected. Nothing is written until it is back.</string>
+    <string name="ec_result_unconfirmed_title">Write not confirmed</string>
+    <string name="ec_result_unconfirmed">The connection dropped while writing. The detector may or may not have the new calibration. FieldTick reads it and compares as soon as it is connected; until then nothing is recorded and the original stays backed up.</string>
+    <string name="ec_result_check">Check now</string>
     <string name="ec_history_title">Calibration history</string>
     <string name="ec_history_empty">No calibration saved yet.</string>
     <string name="ec_history_active">In use</string>

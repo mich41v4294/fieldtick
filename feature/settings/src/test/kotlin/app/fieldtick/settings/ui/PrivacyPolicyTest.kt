@@ -29,10 +29,19 @@ class PrivacyPolicyTest {
         val files = listOf("PRIVACY.md", "PRIVACY.cs.md", "PRIVACY.sk.md").map { repoFile(it) }
         val headings = files.map { f -> Files.readAllLines(f).count { it.startsWith("## ") } }
         assertWithMessage("section count per language").that(headings.toSet()).hasSize(1)
-        files.forEach { f ->
+        // Every language carries the same effective date (ISO in English, "d. m. yyyy" in Czech and Slovak).
+        val dates = files.map { f ->
             val text = Files.readString(f)
-            assertWithMessage("$f effective date").that(text).containsMatch("2026-12-26|26\\. 12\\. 2026")
+            val date = if (f.fileName.toString() == "PRIVACY.md") {
+                Regex("""(\d{4})-(\d{2})-(\d{2})""").find(text)?.value
+            } else {
+                Regex("""(\d{1,2})\. (\d{1,2})\. (\d{4})""").find(text)?.destructured
+                    ?.let { (d, m, y) -> "%s-%02d-%02d".format(y, m.toInt(), d.toInt()) }
+            }
+            assertWithMessage("$f effective date").that(date).isNotNull()
+            date
         }
+        assertWithMessage("effective dates per language").that(dates.toSet()).hasSize(1)
     }
 
     private fun repoFile(name: String): Path {

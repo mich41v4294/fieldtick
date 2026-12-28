@@ -56,7 +56,8 @@ fun ftToneIcon(tone: FtTone): ImageVector = when (tone) {
 
 /**
  * Read-only status: icon + short label in a tinted rounded container. Not interactive (no ripple,
- * no button role). Keep labels to 1-3 words.
+ * no button role). Keep labels to 1-3 words. Where a longer translated label must stay whole (a status
+ * line under a list row), raise [maxLines] instead of letting it end in an ellipsis.
  */
 @Composable
 fun FtStatusChip(
@@ -64,6 +65,7 @@ fun FtStatusChip(
     tone: FtTone,
     modifier: Modifier = Modifier,
     icon: ImageVector = ftToneIcon(tone),
+    maxLines: Int = 2,
 ) {
     val colors = ftToneColors(tone)
     Surface(
@@ -79,7 +81,7 @@ fun FtStatusChip(
             horizontalArrangement = Arrangement.spacedBy(FtSpacing.xs + 2.dp),
         ) {
             Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
         }
     }
 }

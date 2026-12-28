@@ -70,8 +70,9 @@ layers are independent of recording sessions and can be shown or hidden from the
 
 On the Map tab a visible layer is drawn one of two ways, chosen by size. **Small layers** (file up to
 `CustomLayerLoader.BIG_LAYER_BYTES`, 6 MiB, and at most <!-- BEGIN GENERATED: import-max-drawn-points -->5,000<!-- END GENERATED: import-max-drawn-points --> points, `CustomLayerLoader.MAX_DRAWN_POINTS`) are parsed on a
-background thread from their file (`GpxReader.readForMap`: geometry, name, description, symbol, type and colour/icon
-extensions only), cached by content hash and turned into GeoJSON with full per-point styling and areas.
+background thread from their file (`GpxReader.readForMap`: geometry, name, symbol, type, colour/icon extensions and,
+for waypoints only, `desc`, `cmt`, links and extension values for the tap details), cached by content hash and turned
+into GeoJSON with full per-point styling and areas (no description text goes into the GeoJSON; a tap looks the point up).
 **Big layers** - a million waypoints or a multi-hundred-thousand-point track, 100+ MiB - are never held in memory.
 On first display (this also migrates layers imported by earlier versions; nothing happens at import time) a spatial
 index is built once from the stored file on a background thread, with a progress card on the map, into
@@ -79,16 +80,19 @@ index is built once from the stored file on a background thread, with a progress
 deleted when the layer is removed). The index (`core/export` `layerindex`) is a memory-mapped file holding
 
 - all waypoints sorted by Web-Mercator Morton code (a quadtree in one array; any viewport is a handful of binary
-  searches), with E7 coordinates, a colour id (point, group or layer colour) and an offset into a names blob, so names
-  and descriptions are read only when a point is tapped;
+  searches), with E7 coordinates, a colour id (point, group or layer colour) and an offset into a records blob. Each
+  waypoint's details are parsed once while indexing (see *Point details* below) and stored as a bounded record
+  (name first, so search reads only that; at most 24,000 bytes, whole fields and links are left out beyond it, never
+  cut); they are read only when a point is tapped. Index format version 3; an older index (version 1 kept the raw
+  description clipped to 1,200 bytes) is rebuilt automatically;
 - precomputed grid clusters per zoom level (cell count + centroid, about 64 px cells), whose counts always sum to the
   number of points;
 - routes and tracks with a Douglas-Peucker importance per vertex, so one array serves every zoom level (about one
   pixel of tolerance, clipped to the viewport).
 
 The map asks the index only for what is visible, 120 ms after the camera stops: up to about 6,000 individual points,
-clusters when more would be on screen, and simplified lines. Tapping a point opens a callout with its name and
-description; tapping a cluster zooms in. Heap use is bounded by the point count only while the index is built
+clusters when more would be on screen, and simplified lines. Tapping a point opens its details (below); tapping a
+cluster zooms in. Heap use is bounded by the point count only while the index is built
 (about 24 bytes per waypoint, names are spooled to disk); drawing a 1M-point layer needs essentially no heap. Per-point icons and OsmAnd extension polygons are drawn only for small layers. A layer whose file is missing or
 damaged (also: the index could not be built, e.g. out of memory or storage) is skipped with a message naming it; the
 other layers still draw, and the file stays stored (and backed up).
@@ -100,6 +104,93 @@ preview shows how many areas and lines were found and offers **Import areas (pol
 rings entirely, which also makes a polygon-heavy file index faster and smaller (the `Area` marker waypoints stay as
 points). The choice is stored beside the layer file (`<layer>.gpx.opts`, so it is backed up with it). Areas draw as a
 semi-transparent fill plus outline under the points, in the `osmand:color` of the track when present.
+
+### Point details: names, fields and photos (OsmAnd-style GPX)
+
+Tapping a waypoint of an imported layer opens a details card that reads the same for small and indexed layers
+(`PointRecord` / `DescriptionHtml` in `core/export`):
+
+- **Title:** the waypoint's `<name>`. Without one, a name field from the description or extensions (`name`, `title`,
+  `nazev…`, `názov…`, `name_…`, `ftr_name`, …; never a map-sheet field such as `topo_name`), then the `<type>` (not an
+  OsmAnd `Area …` group), then a kind field (`ftr_type`, `druh…`, `type`), else the coordinates.
+- **Fields:** every `<b>key:</b> value` pair of the description, two-cell table rows, and every extension value except
+  styling (OsmAnd's `icon`, `color`, `background` and other appearance settings, Garmin `gpxtpx:*`, Locus and similar),
+  shown as label/value tiles with the labels exactly as the file writes them, in file order. An extension that repeats
+  a description field (same label, same value) is shown once; the same label with a different value is shown under its
+  full name (for example `osmand:bis_id`). A value that is purely a decimal number is shown without trailing zeros
+  (`489.00000000` as `489`, `2.50` as `2.5`); identifiers with leading zeros, codes, dates and text are left as written.
+  Plain-text descriptions and `<cmt>` are shown as written.
+- **Photos:** `<img src>` and `<a href>` links whose text or address says photo/image (for example `Photo 1`, `.jpg`,
+  `type=photo`), GPX `<link>` elements with an `image/…` `<type>` or an image file name, and GDAL list fields of image
+  addresses. They show as a small scrolling gallery that is **downloaded from the host the file names only when the
+  user opens that point** (https only, at most 15 MB per photo, kept in a 64 MB cache; see PRIVACY.md section 3), with
+  a full-screen viewer and "open in browser". Other links show as chips that open in the browser.
+- **Safety:** the description is never rendered as HTML (no WebView, nothing runs): one bounded forward scan decodes
+  entities, keeps the text of `<b>`, `<br>`, `<p>`, `<a>`, `<img>`, tables and lists, drops `<script>`/`<style>`
+  bodies and comments, and strips every other tag. Only `http`/`https` addresses are kept (no `javascript:`, `file:`,
+  `content:`, `data:` or user-info hosts). At most 64,000 characters of a description, 300 fields, 120 links.
+
+**Writing your own files.** The standard FieldTick follows is OsmAnd's
+[GPX specification](https://osmand.net/docs/technical/osmand-file-formats/osmand-gpx) on top of
+[GPX 1.1](https://www.topografix.com/GPX/1/1/). What that standard defines for a waypoint, and what FieldTick does
+with it:
+
+| Element (OsmAnd / GPX 1.1 standard) | FieldTick |
+|---|---|
+| `<name>` | Title (also searchable on the map) |
+| `<desc>`: OsmAnd allows HTML here (`<b>`, `<i>`, `<p>`, `<br/>`, `<a>`, `<img>` and more), escaped as XML text (`&lt;b&gt;`, `&amp;`) | Text, fields and photos (see below); FieldTick also accepts a CDATA section |
+| `<link href="…">` (GPX 1.1 `linkType`, with optional `<text>` and `<type>`); OsmAnd shows an image when the address points to an image file | A photo when its `<type>` is `image/…`, its address ends in an image extension or its text says photo/image; otherwise a link chip. Several `<link>` elements are fine |
+| `<type>`: the OsmAnd waypoint group, styled by `<osmand:points_groups><group name color icon background/>` in the file's `<extensions>` | Group colour; fallback title |
+| `<extensions>`: `osmand:icon`, `osmand:color` (hex or name), `osmand:background` (`circle`, `square`, `octagon`) | Marker colour only; not shown as fields |
+| `<extensions>`: other `osmand:` elements, such as `osmand:name_-_<lang>` or a data column a converter wrote | Shown as fields |
+| `<cmt>` (GPX 1.1) | Extra text |
+
+What FieldTick does **beyond** the standard (its own reading of ordinary HTML, which OsmAnd simply renders as
+formatted text):
+
+- A description line of the form `<b>key:</b> value` (one per line, lines separated by `<br/>`) becomes a field tile
+  labelled `key`; so does a two-cell table row. Everything else stays text.
+- An `<a href="…">` whose text says photo/image (`Photo`, `Photo 2`, `Foto`, `Obrázek`, …) or whose address points to
+  an image is treated as a photo; other `<a href>` links become link chips.
+- Any other simple extension element (for example GDAL's `ogr:*`, below) becomes a field tile.
+
+For photos, prefer the documented ways: one `<link href>` per photo pointing at the image, or `<img src>` in the
+description HTML. An example with made-up values, which OsmAnd shows as a formatted description with a linked photo
+and FieldTick as field tiles with a two-photo gallery:
+
+```xml
+<gpx version="1.1" creator="example" xmlns="http://www.topografix.com/GPX/1/1"
+     xmlns:osmand="https://osmand.net/docs/technical/osmand-file-formats/osmand-gpx">
+  <wpt lat="50.1234" lon="14.5678">
+    <name>Old adit No. 3</name>
+    <desc>&lt;b&gt;kind:&lt;/b&gt; adit&lt;br/&gt;&lt;b&gt;length:&lt;/b&gt; 120 m&lt;br/&gt;&lt;b&gt;mineral:&lt;/b&gt; fluorite, baryte&lt;br/&gt;&lt;img src="https://photos.example.org/adit3-portal.jpg" alt="Portal"/&gt;</desc>
+    <link href="https://photos.example.org/adit3-dump.jpg"><text>Photo 2</text><type>image/jpeg</type></link>
+    <type>Adits</type>
+    <extensions>
+      <osmand:icon>tunnel</osmand:icon>
+      <osmand:color>#d97706</osmand:color>
+      <osmand:background>circle</osmand:background>
+    </extensions>
+  </wpt>
+</gpx>
+```
+
+Photo addresses should be `https` (the app permits no cleartext traffic; an `http` photo is offered as a browser
+link) and stable links to the image itself or to a script that returns it.
+
+**Tools that produce it:**
+
+- **OsmAnd** itself: its favourites and track exports are GPX with the `osmand:` extensions and point groups of its
+  [GPX specification](https://osmand.net/docs/technical/osmand-file-formats/osmand-gpx).
+- **GDAL/OGR** (`ogr2ogr`, [GPX driver](https://gdal.org/en/stable/drivers/vector/gpx.html)), from a Shapefile,
+  GeoPackage, GeoJSON or CSV. This is GDAL's own convention, not OsmAnd's: with
+  `ogr2ogr -f GPX -dsco GPX_USE_EXTENSIONS=YES out.gpx in.gpkg` every attribute column that is not a GPX element is
+  written as an `<ogr:column>` extension (namespace `http://osgeo.org/gdal`), which FieldTick shows as field tiles
+  (OsmAnd does not show them). Rename a column to `name` (and one to `desc`) to fill those GPX elements, for example
+  `ogr2ogr -f GPX -dsco GPX_USE_EXTENSIONS=YES out.gpx in.gpkg -sql "SELECT *, site AS name FROM mylayer"`.
+  List columns come out as `(count:item,item)`, for example `(1:https://…)` or `(0:)` for none; FieldTick reads image
+  addresses in such lists as photos.
+- Any script that writes GPX 1.1 with an HTML description as above (escape `<`, `>` and `&` as XML).
 
 The renderer displays generic points, lines and polygons. It does not create finds, sessions,
 navigation routes or offline map downloads. OSMAND features without a corresponding renderer—such as

@@ -95,6 +95,7 @@ import app.fieldtick.ui.nav.Route
 import app.fieldtick.ui.nav.Tab
 import app.fieldtick.ui.nav.rememberAppNavigator
 import app.fieldtick.ui.nav.toRoute
+import app.fieldtick.ui.nav.withPageShown
 import app.fieldtick.ui.onboarding.OnboardingRoute
 import app.fieldtick.ui.onboarding.PermissionsRoute
 import app.fieldtick.ui.onboarding.SafetyRoute
@@ -369,7 +370,8 @@ internal fun AppShell(
 private fun rememberAppEntries(nav: AppNavigator, connectFlow: ConnectFlow, onMapFocus: (MapFocus) -> Unit): List<NavEntry<Route>> {
     val back: () -> Unit = { nav.back() }
     val provider = appEntryProvider(nav, connectFlow, onMapFocus, back)
-    val paneProvider = remember(nav, provider) { withPaneMetadata(nav, provider) }
+    // Pages that close themselves wait for their opening transition first (navigation3 1.2.2 crash, see PageShown.kt).
+    val paneProvider = remember(nav, provider) { withPageShown(withPaneMetadata(nav, provider)) }
     return rememberShownEntries(nav, paneProvider)
 }
 

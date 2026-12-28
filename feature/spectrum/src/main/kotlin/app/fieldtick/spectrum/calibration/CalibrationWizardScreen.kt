@@ -156,8 +156,10 @@ fun CalibrationWizardScreen(
                     actionLabel = stringResource(R.string.ec_save_retry), onAction = actions::onRetrySave,
                 )
             }
+            LinkBanners(state, actions)
             when {
-                !state.connected && page != CalibrationPage.HISTORY -> FtEmptyState(
+                // Only without a run of its own: a run whose detector dropped out stays on its page (banner above).
+                !state.connected && !state.held && page != CalibrationPage.HISTORY -> FtEmptyState(
                     title = stringResource(R.string.ec_connect_title),
                     message = stringResource(if (state.noSpectrometer) R.string.ec_no_spectrometer else R.string.ec_connect_body),
                 )
@@ -181,6 +183,32 @@ fun CalibrationWizardScreen(
         )
     }
     WriteDialogs(state, actions)
+}
+
+/** The run's detector is away, another one is connected, or the run was continued from before FieldTick was closed. */
+@Composable
+private fun LinkBanners(state: CalibrationUiState, actions: CalibrationActions) {
+    val other = state.otherUnit
+    when {
+        other != null -> FtBanner(
+            stringResource(R.string.ec_link_other_body, state.deviceLabel ?: "", other), tone = FtTone.Warn,
+            title = stringResource(R.string.ec_link_other_title),
+            actionLabel = stringResource(R.string.ec_start_over), onAction = actions::onStartOver,
+        )
+        state.linkLost -> FtBanner(
+            stringResource(R.string.ec_link_lost_body), tone = FtTone.Warn, title = stringResource(R.string.ec_link_lost_title),
+        )
+    }
+    val resumed = state.resumedFromMs
+    if (resumed != null && other == null) {
+        // No "Start over" while a write is unconfirmed: that is settled first, when the detector is back.
+        val canStartOver = state.device.result != WriteResult.UNCONFIRMED
+        FtBanner(
+            stringResource(R.string.ec_resumed_body, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(resumed))),
+            actionLabel = if (canStartOver) stringResource(R.string.ec_start_over) else null,
+            onAction = if (canStartOver) actions::onStartOver else null, onDismiss = actions::onDismissResumed,
+        )
+    }
 }
 
 // ---- sources ---------------------------------------------------------------------------------------------
@@ -274,7 +302,7 @@ private fun DriftSection(state: CalibrationUiState, actions: CalibrationActions)
                 )
             }
         }
-        FtButtonRow(listOf(FtAction(stringResource(R.string.ec_drift_button), actions::onDriftCheck, FtButtonKind.Tonal, enabled = !d.checking)))
+        FtButtonRow(listOf(FtAction(stringResource(R.string.ec_drift_button), actions::onDriftCheck, FtButtonKind.Tonal, enabled = !d.checking && state.detectorReady)))
     }
 }
 
@@ -303,6 +331,7 @@ private fun MeasurePage(state: CalibrationUiState, actions: CalibrationActions) 
             Stat(stringResource(R.string.ec_measure_counts), countsText(c.totalCounts.toDouble()))
             Stat(stringResource(R.string.ec_measure_window, num(c.source.anchorKeV, 1)).replace("\u00A0", " "), countsText(c.windowCounts.toDouble()))
         }
+        if (c.paused) FtSupportingText(stringResource(R.string.ec_measure_paused))
         if (c.restarted) FtBanner(stringResource(R.string.ec_measure_restarted), tone = FtTone.Warn)
         if (c.ready) FtBanner(stringResource(R.string.ec_measure_ready, num(c.source.anchorKeV, 1)), tone = FtTone.Ok)
         else FtSupportingText(stringResource(R.string.ec_measure_waiting, num(c.source.anchorKeV, 1), c.source.suggestedMinutes))
@@ -311,7 +340,7 @@ private fun MeasurePage(state: CalibrationUiState, actions: CalibrationActions) 
         buildList {
             if (c.running) add(FtAction(stringResource(R.string.ec_measure_stop), actions::onStopCapture, FtButtonKind.Filled))
             else {
-                add(FtAction(stringResource(R.string.ec_measure_start), actions::onStartCapture, FtButtonKind.Filled))
+                add(FtAction(stringResource(R.string.ec_measure_start), actions::onStartCapture, FtButtonKind.Filled, enabled = state.detectorReady))
                 add(FtAction(stringResource(R.string.ec_measure_skip), actions::onSkipSource, FtButtonKind.Outlined))
             }
         },
@@ -561,6 +590,7 @@ private fun DeviceWriteSection(state: CalibrationUiState, actions: CalibrationAc
                         WriteProblem.DEGREE_UNSUPPORTED -> R.string.ec_device_problem_degree
                         WriteProblem.INVALID -> R.string.ec_device_problem_invalid
                         WriteProblem.POOR_FIT -> R.string.ec_device_problem_fit
+                        WriteProblem.DISCONNECTED -> R.string.ec_device_problem_disconnected
                     },
                 ),
                 tone = FtTone.Warn,
@@ -568,23 +598,34 @@ private fun DeviceWriteSection(state: CalibrationUiState, actions: CalibrationAc
         }
         d.original?.let { Text(stringResource(R.string.ec_device_original, coefText(it)), style = MaterialTheme.typography.bodySmall) }
         d.result?.let { r ->
-            FtBanner(
-                stringResource(
-                    when (r) {
-                        WriteResult.WRITTEN -> R.string.ec_result_written
-                        WriteResult.RESTORED -> R.string.ec_result_restored
-                        WriteResult.FAILED -> R.string.ec_result_failed
-                        WriteResult.MISMATCH -> R.string.ec_result_mismatch
-                    },
-                ),
-                tone = if (r == WriteResult.WRITTEN || r == WriteResult.RESTORED) FtTone.Ok else FtTone.Error,
-                onDismiss = actions::onClearResult,
-            )
+            if (r == WriteResult.UNCONFIRMED) {
+                // The detector may or may not hold the new values: not dismissible, checked again when it is back.
+                FtBanner(
+                    stringResource(R.string.ec_result_unconfirmed), tone = FtTone.Error, title = stringResource(R.string.ec_result_unconfirmed_title),
+                    actionLabel = if (state.detectorReady && !d.busy) stringResource(R.string.ec_result_check) else null,
+                    onAction = if (state.detectorReady && !d.busy) actions::onCheckWrite else null,
+                )
+            } else {
+                FtBanner(
+                    stringResource(
+                        when (r) {
+                            WriteResult.WRITTEN -> R.string.ec_result_written
+                            WriteResult.RESTORED -> R.string.ec_result_restored
+                            WriteResult.FAILED -> R.string.ec_result_failed
+                            WriteResult.MISMATCH -> R.string.ec_result_mismatch
+                            WriteResult.UNCONFIRMED -> R.string.ec_result_unconfirmed
+                        },
+                    ),
+                    tone = if (r == WriteResult.WRITTEN || r == WriteResult.RESTORED) FtTone.Ok else FtTone.Error,
+                    onDismiss = actions::onClearResult,
+                )
+            }
         }
+        val unconfirmed = d.result == WriteResult.UNCONFIRMED
         FtButtonRow(
             buildList {
-                add(FtAction(stringResource(R.string.ec_device_button), actions::onAskWrite, FtButtonKind.Tonal, enabled = state.fit != null && d.problem == null && !d.busy && state.fit?.blocked != true))
-                if (d.original != null) add(FtAction(stringResource(R.string.ec_device_restore), actions::onAskRestore, FtButtonKind.Outlined, enabled = !d.busy))
+                add(FtAction(stringResource(R.string.ec_device_button), actions::onAskWrite, FtButtonKind.Tonal, enabled = state.fit != null && d.problem == null && !d.busy && state.fit?.blocked != true && !unconfirmed))
+                if (d.original != null) add(FtAction(stringResource(R.string.ec_device_restore), actions::onAskRestore, FtButtonKind.Outlined, enabled = !d.busy && !unconfirmed && state.detectorReady))
             },
         )
         if (d.busy) FtProgressBar()

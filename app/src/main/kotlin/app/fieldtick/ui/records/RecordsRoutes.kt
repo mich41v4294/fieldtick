@@ -434,9 +434,12 @@ fun FindDetailRoute(
     // A find that disappears after having been shown is handled by the delete flow itself.
     var seenFind by rememberSaveable { mutableStateOf(false) }
     val findGone = stringResource(R.string.rec_find_gone)
+    val awaitShown = app.fieldtick.ui.nav.LocalAwaitPageShown.current
     LaunchedEffect(state.find, state.loading) {
         if (state.find != null) seenFind = true
         else if (!state.loading && !seenFind) {
+            // Not while the page is still sliding in: leaving in the frame that transition ends crashes NavDisplay.
+            awaitShown()
             android.widget.Toast.makeText(context, findGone, android.widget.Toast.LENGTH_SHORT).show()
             back()
         }

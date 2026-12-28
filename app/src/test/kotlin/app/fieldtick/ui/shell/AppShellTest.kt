@@ -117,9 +117,13 @@ class AppShellTest {
     fun `a find that does not exist leaves the detail page instead of spinning`() {
         graph()
         setShell()
-        compose.runOnIdle { navigator.navigateIn(Tab.RECORDS, Route.FindDetail(1)) }
+        // From another tab, like a find link: the page closes itself while the cross-tab jump is still animating
+        // (the frame that animation ends used to crash NavDisplay, see PageShownTest).
+        compose.runOnIdle { navigator.navigateIn(Tab.SETTINGS, Route.Settings) }
         compose.waitForIdle()
-        compose.runOnIdle { assertThat(navigator.current).isNotEqualTo(Route.FindDetail(1)) }
+        compose.runOnIdle { navigator.navigateIn(Tab.RECORDS, Route.FindDetail(Long.MAX_VALUE)) }
+        compose.waitForIdle()
+        compose.runOnIdle { assertThat(navigator.current).isEqualTo(Route.Records) }
     }
 
     @Test

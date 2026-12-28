@@ -58,4 +58,7 @@ runs:
           echo "org.gradle.workers.max=3"
           echo "kotlin.daemon.jvmargs=-Xmx2560m"
           echo "systemProp.org.gradle.internal.http.socketTimeout=60000"
+          # Many parallel jobs resolving at once can get "429 Too Many Requests" from Maven Central: retry longer.
+          echo "systemProp.org.gradle.internal.repository.max.retries=6"
+          echo "systemProp.org.gradle.internal.repository.initial.backoff=2000"
         } >> "$GRADLE_USER_HOME/gradle.properties"

@@ -180,4 +180,37 @@ class CalibrationWizardScreenshotTest {
 
     @Test @Config(qualifiers = "sk-w360dp-h1100dp-xhdpi")
     fun sources_sk_fs16() = st(base().copy(drift = DriftUi(drifted = true, measuredKeV = 662.9, offsetKeV = 9.2, sigmaKeV = 0.4)), "cal_1_sources_sk_fs16", TestTheme.LIGHT, 1.6f)
+
+    @Test @Config(qualifiers = "w360dp-h900dp-xhdpi")
+    fun measure_link_lost() = st(
+        base().copy(
+            connected = false, linkLost = true, page = CalibrationPage.MEASURE,
+            capture = CaptureUi(ReferenceSource.TH232, 1, 2, true, 754.0, 83_211, 912, 0.45f, false, false, 1024, paused = true),
+        ),
+        "cal_7_measure_link_lost",
+    )
+
+    @Test @Config(qualifiers = "w360dp-h1100dp-xhdpi")
+    fun peaks_other_unit_dark() = st(
+        base().copy(page = CalibrationPage.PEAKS, peaks = peaks(), chartCounts = counts, otherUnit = "RC-110 · RC-110-000999"),
+        "cal_7_peaks_other_unit_dark", TestTheme.DARK,
+    )
+
+    @Test @Config(qualifiers = "w360dp-h2400dp-xhdpi")
+    fun fit_write_unconfirmed() = st(
+        base().copy(
+            connected = false, linkLost = true, page = CalibrationPage.FIT, peaks = peaks(), chartCounts = counts, fit = fit(),
+            device = DeviceWriteUi(supported = true, problem = WriteProblem.DISCONNECTED, original = listOf(0.0, 3.0, 0.0), result = WriteResult.UNCONFIRMED),
+        ),
+        "cal_7_fit_write_unconfirmed",
+    )
+
+    @Test @Config(qualifiers = "cs-w360dp-h900dp-xhdpi")
+    fun measure_resumed_cs() = st(
+        base().copy(
+            page = CalibrationPage.MEASURE, resumedFromMs = t0,
+            capture = CaptureUi(ReferenceSource.TH232, 1, 2, true, 1254.0, 183_211, 2912, 0.7f, false, true, 1024),
+        ),
+        "cal_7_measure_resumed_cs",
+    )
 }

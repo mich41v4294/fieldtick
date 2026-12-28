@@ -28,6 +28,7 @@ import app.fieldtick.spectrum.calibration.WriteProblem
 import app.fieldtick.spectrum.calibration.WriteResult
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.advanceTimeBy
@@ -67,12 +68,27 @@ class CalibrationControllerTest {
         /** Report this many channels instead of 1024 (the detector's spectrum resolution was changed). */
         var channelsOverride: Int? = null
         val written = ArrayList<DetectorCommand.RestoreSettings>()
+        /** Spectrum reads that reached the detector. */
+        var reads = 0
+        /**
+         * The link drops during the next calibration write: the detector takes the values first when [applyBeforeDrop],
+         * and the command ends without an answer either way.
+         */
+        var dropDuringWrite = false
+        var applyBeforeDrop = true
         private val rnd = Random(42)
         private val counts = LongArray(1024)
         private var duration = 0L
         private val res = EnergyResolution()
 
+        private fun linked() = state.value.link.state == LinkState.CONNECTED && state.value.device != null
+
+        /** The detector restarted its spectrum (power cycle, or a driver that accumulates per connection). */
+        fun resetSpectrum() { counts.fill(0); duration = 0 }
+
         override suspend fun readAccumulated(): Result<Spectrum> {
+            if (!linked()) return Result.failure(IllegalStateException("not connected"))
+            reads++
             val s = source
             for (ch in counts.indices) {
                 var mean = 0.4 * exp(-(truth.energyKeV(ch) - 100) / 600.0)
@@ -98,14 +114,19 @@ class CalibrationControllerTest {
         }
 
         @Suppress("UNCHECKED_CAST")
-        override suspend fun <R> execute(command: DetectorCommand<R>): Result<R> = when (command) {
+        override suspend fun <R> execute(command: DetectorCommand<R>): Result<R> = if (!linked()) Result.failure(IllegalStateException("not connected")) else when (command) {
             is DetectorCommand.ReadSettingsSnapshot -> Result.success(
                 DeviceSettingsSnapshot(identity, 0, deviceCalibration.withIndex().associate { (i, v) -> "calibration.a$i" to v.toString() }) as R,
             )
             is DetectorCommand.RestoreSettings -> {
                 written += command
                 val values = command.snapshot.settings.energyCalibration!!
-                if (failWrites) {
+                if (dropDuringWrite) {
+                    dropDuringWrite = false
+                    if (applyBeforeDrop) deviceCalibration = values
+                    link(LinkState.RECONNECTING)
+                    Result.failure(IllegalStateException("link lost"))
+                } else if (failWrites) {
                     Result.success(RestoreReport(listOf(RestoreFieldResult("calibration.a0", SettingGroup.CALIBRATION, null, "x", null, RestoreStatus.FAILED))) as R)
                 } else {
                     deviceCalibration = values
@@ -136,6 +157,30 @@ class CalibrationControllerTest {
 
     private fun TestScopeController(scope: kotlinx.coroutines.CoroutineScope, d: FakeDevice, store: CalibrationStore, now: Long = 1_000_000L) =
         CalibrationController(scope, d, store, { now }, pollMs = 1_000)
+
+    /** Sets the detector's link state as the engine publishes it (NO_DATA after 5 s without a reading, RECONNECTING …). */
+    private fun FakeDevice.link(state: LinkState) {
+        val f = this.state as MutableStateFlow<SurveyState>
+        f.value = f.value.copy(link = LinkInfo(state = state))
+    }
+
+    @Test fun `a short link loss on the peaks page keeps the page, captures and peaks`() = runTest {
+        val store = CalibrationStore(MemoryStorage())
+        val d = FakeDevice(store, readOnly)
+        val c = TestScopeController(backgroundScope, d, store)
+        runCurrent()
+        measure(c, d, ReferenceSource.CS137, ReferenceSource.TH232)
+        assertThat(c.ui.value.page).isEqualTo(CalibrationPage.PEAKS)
+        val peaks = c.ui.value.peaks
+        for (blip in listOf(LinkState.NO_DATA, LinkState.RECONNECTING)) {
+            d.link(blip); runCurrent()
+            assertThat(c.ui.value.page).isEqualTo(CalibrationPage.PEAKS)
+            d.link(LinkState.CONNECTED); runCurrent()
+            assertThat(c.ui.value.page).isEqualTo(CalibrationPage.PEAKS)
+            assertThat(c.ui.value.peaks).isEqualTo(peaks)
+            assertThat(c.ui.value.sources.filter { it.captured }.map { it.source }).containsExactly(ReferenceSource.CS137, ReferenceSource.TH232)
+        }
+    }
 
     @Test fun `measuring sources, confirming peaks and applying gives the true calibration in the app and can be undone`() = runTest {
         val store = CalibrationStore(MemoryStorage())
@@ -462,5 +507,356 @@ class CalibrationControllerTest {
         assertThat(c.ui.value.device.supported).isFalse()
         c.onAskWrite(); c.onConfirmWrite(); runCurrent()
         assertThat(d.written).isEmpty()
+    }
+
+    // ---- link losses -------------------------------------------------------------------------------------
+
+    private fun FakeDevice.surveyStopped() {
+        (state as MutableStateFlow<SurveyState>).value = SurveyState()
+    }
+
+    private fun FakeDevice.connectAs(serial: String) {
+        val f = state as MutableStateFlow<SurveyState>
+        f.value = SurveyState(
+            phase = SurveyPhase.RUNNING, link = LinkInfo(state = LinkState.CONNECTED),
+            device = DeviceInfo(serial = serial, model = "RC-110", firmware = "4.15", firmwareBuild = "1", cpsPerMicroSvH = 77.0, capabilities = full),
+        )
+    }
+
+    @Test fun `a link loss during a capture pauses it without reads and it goes on when the detector is back`() = runTest {
+        val store = CalibrationStore(MemoryStorage())
+        val d = FakeDevice(store, readOnly)
+        val c = TestScopeController(backgroundScope, d, store)
+        runCurrent()
+        c.onToggleSource(ReferenceSource.CS137)
+        c.onContinueToMeasure()
+        d.source = ReferenceSource.CS137
+        c.onStartCapture(); runCurrent()
+        advanceTimeBy(5_000); runCurrent()
+        val before = c.ui.value.capture!!
+        assertThat(before.running).isTrue()
+        d.link(LinkState.RECONNECTING); runCurrent()
+        val reads = d.reads
+        advanceTimeBy(30_000); runCurrent()
+        val paused = c.ui.value.capture!!
+        assertThat(c.ui.value.page).isEqualTo(CalibrationPage.MEASURE)
+        assertThat(c.ui.value.linkLost).isTrue()
+        assertThat(paused.running).isTrue()
+        assertThat(paused.paused).isTrue()
+        assertThat(paused.elapsedS).isEqualTo(before.elapsedS) // time does not run while away
+        assertThat(paused.totalCounts).isEqualTo(before.totalCounts)
+        assertThat(d.reads).isEqualTo(reads) // nothing is asked of a detector that is not there
+        // Starting, restarting or a drift check do nothing without the detector.
+        c.onDriftCheck(); runCurrent()
+        assertThat(d.reads).isEqualTo(reads)
+        d.link(LinkState.CONNECTED); runCurrent()
+        advanceTimeBy(3_000); runCurrent()
+        val after = c.ui.value.capture!!
+        assertThat(c.ui.value.linkLost).isFalse()
+        assertThat(after.paused).isFalse()
+        assertThat(after.restarted).isFalse()
+        assertThat(after.totalCounts).isGreaterThan(before.totalCounts)
+        c.onStopCapture(); runCurrent()
+        assertThat(c.ui.value.page).isEqualTo(CalibrationPage.PEAKS)
+        assertThat(c.ui.value.peaks.any { it.energyKeV == 661.7 && it.channel != null }).isTrue()
+    }
+
+    @Test fun `a detector that restarted its spectrum while away keeps what was gathered and says so`() = runTest {
+        val store = CalibrationStore(MemoryStorage())
+        val d = FakeDevice(store, readOnly)
+        val c = TestScopeController(backgroundScope, d, store)
+        runCurrent()
+        c.onToggleSource(ReferenceSource.CS137)
+        c.onContinueToMeasure()
+        d.source = ReferenceSource.CS137
+        c.onStartCapture(); runCurrent()
+        advanceTimeBy(10_000); runCurrent()
+        val before = c.ui.value.capture!!
+        d.link(LinkState.NO_DATA); runCurrent()
+        d.resetSpectrum()
+        d.link(LinkState.CONNECTED); runCurrent()
+        advanceTimeBy(2_000); runCurrent()
+        val after = c.ui.value.capture!!
+        assertThat(after.restarted).isTrue()
+        assertThat(after.totalCounts).isGreaterThan(before.totalCounts)
+        assertThat(after.elapsedS).isGreaterThan(before.elapsedS)
+    }
+
+    @Test fun `a stopped survey keeps the run and the same detector continues it`() = runTest {
+        val store = CalibrationStore(MemoryStorage())
+        val d = FakeDevice(store, readOnly)
+        val c = TestScopeController(backgroundScope, d, store)
+        runCurrent()
+        measure(c, d, ReferenceSource.CS137)
+        val peaks = c.ui.value.peaks
+        d.surveyStopped(); runCurrent()
+        assertThat(c.ui.value.page).isEqualTo(CalibrationPage.PEAKS)
+        assertThat(c.ui.value.linkLost).isTrue()
+        assertThat(c.ui.value.deviceLabel).isEqualTo("RC-110 · ${d.serial}")
+        d.connectAs(d.serial); runCurrent()
+        assertThat(c.ui.value.linkLost).isFalse()
+        assertThat(c.ui.value.peaks).isEqualTo(peaks)
+    }
+
+    @Test fun `another detector never feeds the run and can replace it only on request`() = runTest {
+        val store = CalibrationStore(MemoryStorage())
+        val d = FakeDevice(store, readOnly)
+        val c = TestScopeController(backgroundScope, d, store)
+        runCurrent()
+        c.onToggleSource(ReferenceSource.CS137)
+        c.onContinueToMeasure()
+        d.source = ReferenceSource.CS137
+        c.onStartCapture(); runCurrent()
+        advanceTimeBy(5_000); runCurrent()
+        val before = c.ui.value.capture!!
+        d.surveyStopped(); runCurrent()
+        d.connectAs("RC-110-000999"); runCurrent()
+        val reads = d.reads
+        advanceTimeBy(20_000); runCurrent()
+        assertThat(c.ui.value.otherUnit).isEqualTo("RC-110 · RC-110-000999")
+        assertThat(c.ui.value.linkLost).isFalse()
+        assertThat(c.ui.value.deviceLabel).isEqualTo("RC-110 · ${d.serial}") // the run's detector
+        assertThat(c.ui.value.page).isEqualTo(CalibrationPage.MEASURE)
+        assertThat(c.ui.value.capture!!.totalCounts).isEqualTo(before.totalCounts)
+        assertThat(d.reads).isEqualTo(reads) // not one spectrum of the other unit
+        // The first detector comes back: the run continues.
+        d.connectAs(d.serial); runCurrent()
+        assertThat(c.ui.value.otherUnit).isNull()
+        advanceTimeBy(2_000); runCurrent()
+        assertThat(c.ui.value.capture!!.totalCounts).isGreaterThan(before.totalCounts)
+        // The other one again, and the user starts over with it.
+        d.connectAs("RC-110-000999"); runCurrent()
+        c.onStartOver(); runCurrent()
+        assertThat(c.ui.value.otherUnit).isNull()
+        assertThat(c.ui.value.page).isEqualTo(CalibrationPage.SOURCES)
+        assertThat(c.ui.value.capturedAny).isFalse()
+        assertThat(c.ui.value.deviceLabel).isEqualTo("RC-110 · RC-110-000999")
+        assertThat(c.ui.value.connected).isTrue()
+        c.onContinueToMeasure(); c.onStartCapture(); runCurrent()
+        advanceTimeBy(3_000); runCurrent()
+        assertThat(c.ui.value.capture!!.running).isTrue()
+        assertThat(c.ui.value.capture!!.paused).isFalse()
+    }
+
+    // ---- writes and link losses ----------------------------------------------------------------------------
+
+    private suspend fun kotlinx.coroutines.test.TestScope.fitted(d: FakeDevice, store: CalibrationStore): CalibrationController {
+        val c = TestScopeController(backgroundScope, d, store)
+        runCurrent()
+        measure(c, d, ReferenceSource.CS137, ReferenceSource.TH232, ReferenceSource.RA226)
+        c.onGoToPage(CalibrationPage.FIT)
+        return c
+    }
+
+    @Test fun `nothing is written while the detector is away, even from a dialog left open`() = runTest {
+        val store = CalibrationStore(MemoryStorage())
+        val d = FakeDevice(store, full)
+        val c = fitted(d, store)
+        c.onAskWrite()
+        assertThat(c.ui.value.device.dialog).isEqualTo(WriteDialog.WRITE)
+        d.link(LinkState.RECONNECTING); runCurrent()
+        assertThat(c.ui.value.device.problem).isEqualTo(WriteProblem.DISCONNECTED)
+        assertThat(c.ui.value.device.supported).isTrue()
+        c.onConfirmWrite(); runCurrent()
+        assertThat(d.written).isEmpty()
+        assertThat(c.ui.value.device.dialog).isNull()
+        c.onAskWrite()
+        assertThat(c.ui.value.device.dialog).isNull()
+        d.link(LinkState.CONNECTED); runCurrent()
+        assertThat(c.ui.value.device.problem).isNull()
+        assertThat(c.ui.value.page).isEqualTo(CalibrationPage.FIT)
+    }
+
+    @Test fun `a write whose link drops is unconfirmed, keeps the backup and is recorded once the detector shows it`() = runTest {
+        val store = CalibrationStore(MemoryStorage())
+        val d = FakeDevice(store, full)
+        val c = fitted(d, store)
+        d.dropDuringWrite = true; d.applyBeforeDrop = true
+        c.onAskWrite(); c.onConfirmWrite(); runCurrent()
+        assertThat(d.written).hasSize(1)
+        assertThat(c.ui.value.device.result).isEqualTo(WriteResult.UNCONFIRMED)
+        assertThat(c.ui.value.device.busy).isFalse()
+        assertThat(store.of(d.serial).deviceOriginal).containsExactly(*wrongDevice.toTypedArray()).inOrder() // backup kept
+        assertThat(store.of(d.serial).history).isEmpty() // nothing believed yet
+        c.onClearResult()
+        assertThat(c.ui.value.device.result).isEqualTo(WriteResult.UNCONFIRMED) // not dismissible
+        c.onAskWrite(); c.onConfirmWrite(); runCurrent()
+        assertThat(d.written).hasSize(1) // no second write on top of an unknown one
+        assertThat(c.ui.value.page).isEqualTo(CalibrationPage.FIT)
+        d.link(LinkState.CONNECTED); runCurrent()
+        assertThat(c.ui.value.device.result).isEqualTo(WriteResult.WRITTEN)
+        assertThat(store.of(d.serial).history.last().origin).isEqualTo(CalibrationOrigin.DEVICE_WRITE)
+        assertThat(store.of(d.serial).deviceOriginal).containsExactly(*wrongDevice.toTypedArray()).inOrder()
+        assertThat(c.ui.value.device.deviceCoefficients).isEqualTo(d.deviceCalibration)
+    }
+
+    @Test fun `an unconfirmed write the detector did not take drops its backup and reports no change`() = runTest {
+        val store = CalibrationStore(MemoryStorage())
+        val d = FakeDevice(store, full)
+        val c = fitted(d, store)
+        d.dropDuringWrite = true; d.applyBeforeDrop = false
+        c.onAskWrite(); c.onConfirmWrite(); runCurrent()
+        assertThat(c.ui.value.device.result).isEqualTo(WriteResult.UNCONFIRMED)
+        assertThat(store.of(d.serial).deviceOriginal).isNotNull()
+        d.link(LinkState.CONNECTED); runCurrent()
+        assertThat(c.ui.value.device.result).isEqualTo(WriteResult.FAILED)
+        assertThat(store.of(d.serial).deviceOriginal).isNull()
+        assertThat(store.of(d.serial).history).isEmpty()
+        // The write can be tried again now.
+        c.onAskWrite()
+        assertThat(c.ui.value.device.dialog).isEqualTo(WriteDialog.WRITE)
+    }
+
+    @Test fun `an unconfirmed write that finds other values reports a mismatch and keeps the backup`() = runTest {
+        val store = CalibrationStore(MemoryStorage())
+        val d = FakeDevice(store, full)
+        val c = fitted(d, store)
+        d.dropDuringWrite = true; d.applyBeforeDrop = false
+        c.onAskWrite(); c.onConfirmWrite(); runCurrent()
+        d.deviceCalibration = listOf(1.0, 2.0, 0.0) // changed elsewhere meanwhile
+        d.link(LinkState.CONNECTED); runCurrent()
+        assertThat(c.ui.value.device.result).isEqualTo(WriteResult.MISMATCH)
+        assertThat(store.of(d.serial).deviceOriginal).containsExactly(*wrongDevice.toTypedArray()).inOrder()
+        assertThat(store.of(d.serial).history).isEmpty()
+    }
+
+    @Test fun `a restore whose link drops is settled by reading the detector`() = runTest {
+        val store = CalibrationStore(MemoryStorage())
+        val d = FakeDevice(store, full)
+        val c = fitted(d, store)
+        c.onAskWrite(); c.onConfirmWrite(); runCurrent()
+        assertThat(c.ui.value.device.result).isEqualTo(WriteResult.WRITTEN)
+        d.dropDuringWrite = true; d.applyBeforeDrop = true
+        c.onAskRestore(); c.onConfirmRestore(); runCurrent()
+        assertThat(c.ui.value.device.result).isEqualTo(WriteResult.UNCONFIRMED)
+        assertThat(store.of(d.serial).history.last().origin).isEqualTo(CalibrationOrigin.DEVICE_WRITE)
+        d.link(LinkState.CONNECTED); runCurrent()
+        assertThat(c.ui.value.device.result).isEqualTo(WriteResult.RESTORED)
+        assertThat(store.of(d.serial).history.last().origin).isEqualTo(CalibrationOrigin.DEVICE_RESTORE)
+        assertThat(store.of(d.serial).deviceOriginal).isNull()
+    }
+
+    // ---- saved run ---------------------------------------------------------------------------------------
+
+    @Test fun `a run survives the app being closed mid-capture and continues with the same detector`() = runTest {
+        val store = CalibrationStore(MemoryStorage())
+        val draft = MemoryStorage()
+        val d = FakeDevice(store, readOnly)
+        val scopeA = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + kotlinx.coroutines.Job())
+        val a = CalibrationController(scopeA, d, store, { 1_000_000L }, pollMs = 1_000, draftStorage = draft, draftEveryMs = 0)
+        runCurrent()
+        for (s in listOf(ReferenceSource.CS137, ReferenceSource.TH232)) a.onToggleSource(s)
+        a.onContinueToMeasure()
+        d.source = ReferenceSource.TH232
+        a.onStartCapture(); runCurrent()
+        advanceTimeBy(60_000); runCurrent()
+        a.onStopCapture(); runCurrent() // Th-232 is first in list order
+        a.onChartSource(ReferenceSource.TH232)
+        a.onSelectPeak(583.2)
+        a.onPlacePeak(truth.channel(583.2)!! + 1.0); runCurrent()
+        d.source = ReferenceSource.CS137
+        a.onStartCapture(); runCurrent()
+        advanceTimeBy(20_000); runCurrent()
+        val was = a.ui.value
+        assertThat(was.capture!!.running).isTrue()
+        scopeA.cancel() // FieldTick closed by the system
+        assertThat(draft.text).isNotEmpty()
+
+        val b = CalibrationController(backgroundScope, d, store, { 1_000_000L + 60_000 }, pollMs = 1_000, draftStorage = draft)
+        assertThat(b.ui.value.page).isEqualTo(CalibrationPage.MEASURE)
+        assertThat(b.ui.value.resumedFromMs).isEqualTo(1_000_000L)
+        assertThat(b.ui.value.capture!!.source).isEqualTo(ReferenceSource.CS137)
+        assertThat(b.ui.value.capture!!.totalCounts).isAtLeast(1L)
+        assertThat(b.ui.value.sources.filter { it.selected }.map { it.source }).containsExactly(ReferenceSource.CS137, ReferenceSource.TH232)
+        runCurrent()
+        advanceTimeBy(3_000); runCurrent()
+        assertThat(b.ui.value.linkLost).isFalse()
+        assertThat(b.ui.value.capture!!.totalCounts).isGreaterThan(was.capture!!.totalCounts)
+        b.onStopCapture(); runCurrent()
+        assertThat(b.ui.value.page).isEqualTo(CalibrationPage.PEAKS)
+        assertThat(b.ui.value.sources.filter { it.captured }.map { it.source }).containsExactly(ReferenceSource.CS137, ReferenceSource.TH232)
+        val placed = b.ui.value.peaks.single { it.energyKeV == 583.2 }
+        assertThat(placed.manual).isTrue()
+        // Leaving on purpose drops it.
+        while (b.back()) Unit
+        b.leave(); runCurrent()
+        assertThat(draft.text).isEmpty()
+    }
+
+    @Test fun `a saved run of another detector waits for its own and can be dropped`() = runTest {
+        val store = CalibrationStore(MemoryStorage())
+        val draft = MemoryStorage()
+        val d = FakeDevice(store, readOnly)
+        val scopeA = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + kotlinx.coroutines.Job())
+        val a = CalibrationController(scopeA, d, store, { 1_000_000L }, pollMs = 1_000, draftStorage = draft)
+        runCurrent()
+        measure(a, d, ReferenceSource.CS137)
+        runCurrent()
+        scopeA.cancel()
+        d.connectAs("RC-110-000999")
+        val b = CalibrationController(backgroundScope, d, store, { 1_000_000L }, pollMs = 1_000, draftStorage = draft)
+        runCurrent()
+        assertThat(b.ui.value.otherUnit).isEqualTo("RC-110 · RC-110-000999")
+        assertThat(b.ui.value.page).isEqualTo(CalibrationPage.PEAKS)
+        val saved = draft.text
+        b.onStartOver(); runCurrent()
+        assertThat(b.ui.value.capturedAny).isFalse()
+        assertThat(draft.text).isEmpty()
+        // A run saved more than a day ago is not offered.
+        draft.text = saved
+        val c2 = CalibrationController(backgroundScope, d, store, { 1_000_000L + 25 * 3_600_000L }, pollMs = 1_000, draftStorage = draft)
+        runCurrent()
+        assertThat(c2.ui.value.resumedFromMs).isNull()
+        assertThat(c2.ui.value.capturedAny).isFalse()
+        assertThat(c2.ui.value.otherUnit).isNull()
+    }
+
+    @Test fun `switching detectors before anything was measured just follows the new one`() = runTest {
+        val store = CalibrationStore(MemoryStorage())
+        val draft = MemoryStorage()
+        val d = FakeDevice(store, readOnly)
+        val c = CalibrationController(backgroundScope, d, store, { 1_000_000L }, pollMs = 1_000, draftStorage = draft)
+        runCurrent()
+        c.onToggleSource(ReferenceSource.CS137)
+        c.onGoToPage(CalibrationPage.HISTORY); c.back(); runCurrent()
+        assertThat(draft.text.isNullOrEmpty()).isTrue() // nothing worth keeping is saved
+        d.surveyStopped(); runCurrent()
+        assertThat(c.ui.value.linkLost).isFalse()
+        assertThat(c.ui.value.connected).isFalse()
+        d.deviceCalibration = listOf(1.0, 2.5, 0.0)
+        d.connectAs("RC-110-000999"); runCurrent()
+        assertThat(c.ui.value.otherUnit).isNull()
+        assertThat(c.ui.value.detectorReady).isTrue()
+        assertThat(c.ui.value.deviceLabel).isEqualTo("RC-110 · RC-110-000999")
+        assertThat(c.ui.value.oldCoefficients).containsExactly(1.0, 2.5, 0.0).inOrder()
+        c.onContinueToMeasure(); d.source = ReferenceSource.CS137
+        c.onStartCapture(); runCurrent()
+        advanceTimeBy(2_000); runCurrent()
+        assertThat(c.ui.value.capture!!.running).isTrue()
+    }
+
+    @Test fun `leaving with a write still unconfirmed keeps it, and the next visit settles it`() = runTest {
+        val store = CalibrationStore(MemoryStorage())
+        val draft = MemoryStorage()
+        val d = FakeDevice(store, full)
+        val scopeA = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + kotlinx.coroutines.Job())
+        val a = CalibrationController(scopeA, d, store, { 1_000_000L }, pollMs = 1_000, draftStorage = draft)
+        runCurrent()
+        measure(a, d, ReferenceSource.CS137, ReferenceSource.TH232, ReferenceSource.RA226)
+        a.onGoToPage(CalibrationPage.FIT)
+        d.dropDuringWrite = true; d.applyBeforeDrop = true
+        a.onAskWrite(); a.onConfirmWrite(); runCurrent()
+        assertThat(a.ui.value.device.result).isEqualTo(WriteResult.UNCONFIRMED)
+        while (a.back()) Unit
+        a.leave(); scopeA.cancel(); runCurrent()
+        assertThat(draft.text).isNotEmpty()
+        d.link(LinkState.CONNECTED)
+        val b = CalibrationController(backgroundScope, d, store, { 1_000_000L }, pollMs = 1_000, draftStorage = draft)
+        assertThat(b.ui.value.device.result).isEqualTo(WriteResult.UNCONFIRMED)
+        b.onStartOver() // refused until settled
+        assertThat(b.ui.value.capturedAny).isTrue()
+        runCurrent()
+        assertThat(b.ui.value.device.result).isEqualTo(WriteResult.WRITTEN)
+        assertThat(store.of(d.serial).history.last().origin).isEqualTo(CalibrationOrigin.DEVICE_WRITE)
     }
 }

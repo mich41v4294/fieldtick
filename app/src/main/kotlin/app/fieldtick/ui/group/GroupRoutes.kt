@@ -147,7 +147,9 @@ fun GroupDetailRoute(
     val vm: GroupDetailViewModel = viewModel(key = "group-$groupId", factory = viewModelFactory { initializer { GroupDetailViewModel(g.groupUi, groupId) } })
     val state by vm.state.collectAsStateWithLifecycle()
     val gone by vm.gone.collectAsStateWithLifecycle()
-    LaunchedEffect(gone) { if (gone) onBack() }
+    // A group left elsewhere closes its page, once the page has finished sliding in (see LocalAwaitPageShown).
+    val awaitShown = app.fieldtick.ui.nav.LocalAwaitPageShown.current
+    LaunchedEffect(gone) { if (gone) { awaitShown(); onBack() } }
     val askNearby = rememberNearbyPermissionRequest(withNotifications = true)
     val askForOuting = rememberNearbyPermissionRequest(withNotifications = true, withLocation = true)
     val surveying by g.engine.state.collectAsStateWithLifecycle()
@@ -241,7 +243,10 @@ fun GroupSettingsRoute(onBack: () -> Unit) {
     val vm: GroupSettingsViewModel = viewModel(factory = viewModelFactory { initializer { GroupSettingsViewModel(g.groupSettings, g.groupUi) } })
     val state by vm.state.collectAsStateWithLifecycle()
     val manual by vm.manualResult.collectAsStateWithLifecycle()
-    GroupSettingsScreen(state, onBack, vm::update, onRequestNearbyPermission = { onRequestNearbyPermission {} }, onManualConnect = vm::manualConnect, manualResult = manual, onClearPhotos = vm::clearPhotos)
+    GroupSettingsScreen(
+        state, onBack, vm::update, onRequestNearbyPermission = { onRequestNearbyPermission {} }, onManualConnect = vm::manualConnect, manualResult = manual,
+        onClearPhotos = vm::clearPhotos, lanDiagnostics = { runCatching { g.groupRuntime.lan.diagnostics.snapshot() }.getOrDefault(emptyList()) },
+    )
 }
 
 /** Outing and group leaderboards. Exports (CSV and image) contain shared finds only and go through the system share sheet. */

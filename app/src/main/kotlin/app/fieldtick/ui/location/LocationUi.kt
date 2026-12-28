@@ -66,11 +66,13 @@ val LocalShareLocation = staticCompositionLocalOf<(ShareLocationRequest) -> Unit
 
 /** Holds the share sheet once for the whole app so every screen just calls [LocalShareLocation]. */
 @Composable
-fun ShareLocationHost(content: @Composable () -> Unit) {
+fun ShareLocationHost(hidden: Boolean = false, content: @Composable () -> Unit) {
     var request by remember { mutableStateOf<ShareLocationRequest?>(null) }
     val open = remember { { r: ShareLocationRequest -> request = r } }
     CompositionLocalProvider(LocalShareLocation provides open) { content() }
-    request?.let { ShareLocationSheet(it, onDismiss = { request = null }) }
+    // [hidden]: the app is a picture-in-picture window. The sheet is its own window and would cover the live view; the
+    // request is kept and the sheet comes back when the app is full size again.
+    if (!hidden) request?.let { ShareLocationSheet(it, onDismiss = { request = null }) }
 }
 
 @Composable

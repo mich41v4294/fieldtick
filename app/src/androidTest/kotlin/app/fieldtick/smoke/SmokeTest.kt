@@ -26,8 +26,9 @@ import java.util.regex.Pattern
 /**
  * Smoke journey over the simulated detector (no hardware, no network service). The tests share one app process and
  * one data set, so they run in name order and each builds on the previous one (onboarding -> connected survey ->
- * ... -> stopped survey -> its record). Start from fresh data (`pm clear`) for the onboarding test to see the
- * first-run flow; on an already onboarded install that step is skipped.
+ * ... -> stopped survey -> its record -> picture-in-picture with a second simulator survey, stopped again at the end).
+ * Start from fresh data (`pm clear`) for the onboarding test to see the first-run flow; on an already onboarded install
+ * that step is skipped.
  *
  * Every screen the journey visits is also run through the Accessibility Test Framework ([A11y.check]).
  */
@@ -157,6 +158,9 @@ class SmokeTest {
         // Recovery: the simulator resumes after 20 s, the banner goes away.
         val gone = d.device.wait(androidx.test.uiautomator.Until.gone(banner), 90_000)
         assertTrue("banner still shown 90 s after the simulated link loss", gone == true)
+        // The first reading after the link is back can take a moment (reconnect, then the next 1 s frame).
+        val back = android.os.SystemClock.uptimeMillis() + 15_000
+        while (heroDescription() == null && android.os.SystemClock.uptimeMillis() < back) d.pause(500)
         assertNotNull("readings are back", heroDescription())
     }
 
@@ -249,6 +253,183 @@ class SmokeTest {
             }
         } finally {
             d.shell("settings put system font_scale 1.0")
+        }
+    }
+
+    // ---- picture-in-picture (YouTube style: Home shrinks the app into a small window while a survey runs) ------
+
+    @Test
+    fun t11_pipHomeWithoutSurveyKeepsHomeNormal() {
+        assumeTrue("device without picture-in-picture", PipProbe.deviceSupports())
+        // The survey was stopped in t06: Live offers to connect.
+        ensureTab("ft_tab_live")
+        assertNotNull("survey stopped (Live offers to connect)", d.find(By.text(d.str("live_connect")), 15_000))
+        d.device.pressHome()
+        assertTrue("launcher in front after Home", PipProbe.waitFor(15_000, "launcher") { d.device.currentPackageName != d.ctx.packageName })
+        assertTrue(
+            "no picture-in-picture window without a survey",
+            PipProbe.holdsFor(4_000) { !PipProbe.mainInPip() && !PipProbe.systemHasPinnedTask(d::shell) },
+        )
+    }
+
+    @Test
+    fun t12_pipSurveyHomeShrinksAndReopeningRestoresTheSameScreen() {
+        assumeTrue("device without picture-in-picture", PipProbe.deviceSupports())
+        startSimulatorSurvey()
+        // A page deeper than a tab root, so "the same screen" means something.
+        openSettingsPage("display_title")
+        val before = checkNotNull(PipProbe.activity(PipProbe.MAIN)) { "MainActivity" }.first
+        d.device.pressHome()
+        assertTrue("MainActivity in picture-in-picture after Home", PipProbe.waitFor(20_000, "picture-in-picture") { PipProbe.mainInPip() })
+        assertTrue("the system lists a pinned task", PipProbe.waitFor(10_000, "pinned task") { PipProbe.systemHasPinnedTask(d::shell) })
+        // The window shows the compact live view (test tag live_pip), not the settings page.
+        assertNotNull("live view in the small window", d.find(By.res("live_pip"), 10_000))
+        A11y.save("pip-window")
+
+        // Reopen from the launcher icon (no CLEAR_TASK): the same activity comes back full size on the same page.
+        val reopen = d.ctx.packageManager.getLaunchIntentForPackage(d.ctx.packageName)!!
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        d.ctx.startActivity(reopen)
+        assertTrue("full size again", PipProbe.waitFor(20_000, "leave picture-in-picture") {
+            !PipProbe.mainInPip() && PipProbe.activity(PipProbe.MAIN)?.second == androidx.test.runner.lifecycle.Stage.RESUMED
+        })
+        assertTrue("no pinned task once expanded", PipProbe.waitFor(10_000, "no pinned task") { !PipProbe.systemHasPinnedTask(d::shell) })
+        val after = checkNotNull(PipProbe.activity(PipProbe.MAIN)) { "MainActivity" }.first
+        assertTrue("the same activity instance came back (not a fresh start)", after === before)
+        assertNotNull("still on Settings › Display", d.find(By.desc(d.str("action_back")), 10_000))
+        assertNotNull("Display page title", d.find(By.text(d.str("display_title")), 5_000))
+        assertFalse("no live_pip layout at full size", d.has(By.res("live_pip"), 1_000))
+        assertNotNull("bottom bar back", d.find(By.res("tab_live"), 5_000))
+        d.device.pressBack()
+        d.device.waitForIdle()
+    }
+
+    @Test
+    fun t13_pipOpeningCarModeDuringASurveyDoesNotShrinkTheApp() {
+        assumeTrue("device without picture-in-picture", PipProbe.deviceSupports())
+        ensureTab("ft_tab_live")
+        assertNotNull("survey still running from t12", d.find(By.desc(d.str("live_stop_survey")), 15_000))
+        // The recording card's menu holds "Car mode"; the card sits below the chart.
+        val options = By.desc(d.str("live_record_options"))
+        scrollTo(options)
+        var b = findInContent(options)?.visibleBounds
+        // Clear of the floating toolbar at the bottom.
+        if (b != null && b.centerY() > d.device.displayHeight * 0.6) {
+            dragExactly(-(d.device.displayHeight * 0.3).toInt())
+            b = findInContent(options)?.visibleBounds
+        }
+        checkNotNull(b) { "step failed: Recording options" }
+        d.device.click(b.centerX(), b.centerY())
+        d.device.waitForIdle()
+        d.tapRequired(By.text(d.str("live_open_car_mode")), "Car mode")
+        assertTrue("car mode in front", PipProbe.waitFor(20_000, "car mode resumed") {
+            PipProbe.activity(PipProbe.CAR)?.second == androidx.test.runner.lifecycle.Stage.RESUMED
+        })
+        // Car mode runs in the app's own task: no task switch, so no picture-in-picture window may appear.
+        assertTrue(
+            "MainActivity must not shrink into picture-in-picture when the app opens car mode",
+            PipProbe.holdsFor(5_000) { !PipProbe.mainInPip() && !PipProbe.systemHasPinnedTask(d::shell) },
+        )
+        A11y.save("pip-car-mode")
+        val car = checkNotNull(PipProbe.activity(PipProbe.CAR)) { "car mode" }.first
+        d.inst.runOnMainSync { car.finish() }
+        assertTrue("back from car mode", PipProbe.waitFor(15_000, "MainActivity resumed") {
+            PipProbe.activity(PipProbe.MAIN)?.second == androidx.test.runner.lifecycle.Stage.RESUMED
+        })
+        assertFalse("still full size after car mode", PipProbe.mainInPip())
+    }
+
+    @Test
+    fun t14_pipOpeningAnotherAppDuringASurveyDoesNotShrinkTheApp() {
+        assumeTrue("device without picture-in-picture", PipProbe.deviceSupports())
+        ensureTab("ft_tab_live")
+        assertNotNull("survey running", d.find(By.desc(d.str("live_stop_survey")), 15_000))
+        val main = checkNotNull(PipProbe.activity(PipProbe.MAIN)) { "MainActivity" }.first
+        // What "Fix" (alarm notifications, location, Bluetooth settings) does: the app opens the system settings in a task of
+        // their own. Started through MainActivity, like the app's own launches. Without the launch guard, Android 13+
+        // treats this task switch as the user leaving and shrinks FieldTick into the small window.
+        d.inst.runOnMainSync {
+            main.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        assertTrue("system settings in front", PipProbe.waitFor(20_000, "settings in front") { d.device.currentPackageName == "com.android.settings" })
+        assertTrue(
+            "MainActivity must not shrink into picture-in-picture when the app opens another app",
+            PipProbe.holdsFor(5_000) { !PipProbe.mainInPip() && !PipProbe.systemHasPinnedTask(d::shell) },
+        )
+        A11y.save("pip-other-app")
+        // Back to the app: the survey is still there, full size.
+        d.device.pressBack()
+        if (!PipProbe.waitFor(10_000, "MainActivity resumed") { PipProbe.activity(PipProbe.MAIN)?.second == androidx.test.runner.lifecycle.Stage.RESUMED }) {
+            d.launchApp()
+        }
+        assertFalse("still full size", PipProbe.mainInPip())
+    }
+
+    @Test
+    fun t15_pipClosingTheWindowKeepsTheSurveyRunning() {
+        assumeTrue("device without picture-in-picture", PipProbe.deviceSupports())
+        ensureTab("ft_tab_live")
+        assertNotNull("survey running", d.find(By.desc(d.str("live_stop_survey")), 15_000))
+        d.device.pressHome()
+        assertTrue("MainActivity in picture-in-picture after Home", PipProbe.waitFor(20_000, "picture-in-picture") { PipProbe.mainInPip() })
+        closePipWindow()
+        assertTrue("no pinned task after closing", PipProbe.waitFor(15_000, "no pinned task") { !PipProbe.systemHasPinnedTask(d::shell) })
+        // The window's activity is gone from the screen: finished, or stopped in the background (the platform decides which).
+        assertTrue(
+            "MainActivity off screen after closing the window (stage ${PipProbe.activity(PipProbe.MAIN)?.second})",
+            PipProbe.waitFor(20_000, "MainActivity off screen") { PipProbe.mainClosed() },
+        )
+        // The survey lives in the foreground service, not in the window: it keeps running.
+        assertTrue("survey service still in the foreground", PipProbe.holdsFor(5_000) { PipProbe.surveyServiceInForeground(d::shell) })
+        // And the app opens on the running survey.
+        d.launchApp()
+        ensureTab("ft_tab_live")
+        assertNotNull("Live shows the running survey", d.find(By.desc(d.str("live_stop_survey")), 15_000))
+        // Leave the survey stopped, as the suite found it.
+        d.tapRequired(By.desc(d.str("live_stop_survey")), "Disconnect and stop survey")
+        d.tapRequired(By.text(d.str("live_stop_survey_confirm")), "Stop survey (confirm)")
+        assertNotNull("Live screen back to 'connect'", d.find(By.text(d.str("live_connect")), 15_000))
+    }
+
+    /** Live › Connect detector › Simulator tab › Simulator: the built-in simulated detector, then waits for the survey. */
+    private fun startSimulatorSurvey() {
+        ensureTab("ft_tab_live")
+        val stop = By.desc(d.str("live_stop_survey"))
+        if (d.has(stop, 2_000)) return
+        d.tapRequired(By.text(d.str("live_connect")), "Connect detector")
+        // The transport tabs scroll sideways; Simulator is the last one, off screen on a phone. The sheet is a window of
+        // its own without test tags as resource ids: go by the labels.
+        val tab = By.text(d.str("ft_connect_tab_simulator"))
+        for (i in 0 until 4) {
+            // The tab row scrolls without the events that refresh UiAutomation's node cache: read the live tree.
+            A11y.dropCache()
+            if (d.has(tab, 1_500)) break
+            val labels = d.anyOf(d.str("ft_connect_tab_bluetooth"), d.str("ft_connect_tab_usb"), d.str("ft_connect_tab_network"), d.str("ft_connect_tab_audio"))
+            val row = checkNotNull(d.find(labels, 8_000)) { "connect sheet tabs" }.visibleBounds
+            d.device.swipe((d.device.displayWidth * 0.85).toInt(), row.centerY(), (d.device.displayWidth * 0.15).toInt(), row.centerY(), 20)
+            d.device.waitForIdle()
+        }
+        A11y.dropCache()
+        d.tapRequired(tab, "Simulator tab")
+        A11y.dropCache()
+        d.tapRequired(By.text(d.str("ft_setup_connect_simulator_summary")), "Simulator row")
+        val deadline = SystemClock.uptimeMillis() + 30_000
+        while (!d.has(stop, 1_000) && SystemClock.uptimeMillis() < deadline) d.allowPermissionDialogs(maxDialogs = 1, waitMs = 1_000)
+        assertNotNull("simulator survey running", d.find(stop, 5_000))
+    }
+
+    /**
+     * Closes the picture-in-picture window like a user does: drags it onto the close target that appears at the bottom of
+     * the screen while the window is dragged. Retried while the window is still there.
+     */
+    private fun closePipWindow() {
+        repeat(3) { attempt ->
+            val window = d.find(By.res("live_pip"), 10_000) ?: return
+            val b = window.visibleBounds
+            Log.i("FieldTickSmoke", "closing the picture-in-picture window at $b (attempt ${attempt + 1})")
+            // About 1.5 s of slow drag, so the system shows the target and magnetises the window to it.
+            d.device.swipe(b.centerX(), b.centerY(), d.device.displayWidth / 2, (d.device.displayHeight * 0.92).toInt(), 300)
+            if (PipProbe.waitFor(10_000, "window closed") { PipProbe.mainClosed() }) return
         }
     }
 

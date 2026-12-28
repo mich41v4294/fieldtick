@@ -105,6 +105,8 @@ class SimulatedRadiacode(
 
     /** Simulate a configuration read failure (exercises the bundled/legacy fallbacks). */
     var serveConfiguration = true
+    /** Configuration text served instead of the bundled 4.15 one (e.g. a bilingual 4.14-style menu). */
+    var configurationText: String? = null
     /** Application firmware version reported by GET_VERSION. */
     var firmwareMinor = 15
     /** VS.TEXT_MESSAGE content. */
@@ -224,7 +226,7 @@ class SimulatedRadiacode(
     private fun virtualString(id: Int): ByteArray = when (id) {
         VS.SERIAL_NUMBER -> vs(SERIAL.toByteArray())
         VS.CONFIGURATION -> if (serveConfiguration) {
-            vs(DeviceConfig.bundled415().rawText.toByteArray(DeviceConfig.CP1251))
+            vs((configurationText ?: DeviceConfig.bundled415().rawText).toByteArray(DeviceConfig.CP1251))
         } else {
             ByteWriter().i32(0).i32(0).toByteArray()
         }

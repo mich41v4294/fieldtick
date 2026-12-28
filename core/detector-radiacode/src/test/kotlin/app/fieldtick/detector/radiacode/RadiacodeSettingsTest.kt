@@ -3,6 +3,7 @@ package app.fieldtick.detector.radiacode
 import app.fieldtick.detector.AlertSource
 import app.fieldtick.detector.ConfirmationRequiredException
 import app.fieldtick.detector.CountRateUnit
+import app.fieldtick.detector.Capability
 import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorEvent
@@ -14,6 +15,7 @@ import app.fieldtick.detector.DisplayOrientation
 import app.fieldtick.detector.DoseUnit
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.RestoreStatus
+import app.fieldtick.detector.SettingKeys
 import app.fieldtick.detector.SettingGroup
 import app.fieldtick.detector.SettingVerifyException
 import app.fieldtick.protocol.Cmd
@@ -34,8 +36,15 @@ class RadiacodeSettingsTest {
         override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
     }
 
-    private suspend fun TestScope.connect(): Pair<RadiacodeSimulatedDetector, RadiacodeConnection> {
+    /** The bundled 4.15 configuration with the menu labelled in English and Russian, as bilingual firmware does. */
+    private val bilingualConfig: String = app.fieldtick.protocol.DeviceConfig.bundled415().rawText.replace(
+        Regex("VSFR_DISP_OFF_TIME=.*"),
+        "VSFR_DISP_OFF_TIME=5 s|5 с;10 s|10 с;15 s|15 с;30 s|30 с;2 min|2 мин;5 min|5 мин",
+    )
+
+    private suspend fun TestScope.connect(bilingual: Boolean = true): Pair<RadiacodeSimulatedDetector, RadiacodeConnection> {
         val d = RadiacodeSimulatedDetector(clock(), 40.0)
+        if (bilingual) d.sim.configurationText = bilingualConfig
         val c = RadiacodeDriver().create(d.transport, DriverEnvironment(clock())) as RadiacodeConnection
         c.handshake()
         d.sim.writeLog.clear()
@@ -68,6 +77,22 @@ class RadiacodeSettingsTest {
         assertThat(a.countRateCps!!.max).isWithin(1e-9).of(50_000.0)
         assertThat(a.countRateCps!!.defaults).containsExactly(20.0, 60.0).inOrder()
         assertThat(caps.deviceLanguages).containsExactly("en", "ru")
+        assertThat(Capability.DEVICE_LANGUAGE in caps.supported).isTrue()
+    }
+
+    @Test
+    fun englishOnlyFirmwareOffersNoLanguageChoice() = runTest {
+        // fw 4.15 as shipped: "5 s;10 s;…" and Language=English. The register exists but a write doesn't stick
+        // (owner report, RC-103 4.15: wrote en, read back ru), so the option is not offered and not restored.
+        val (d, c) = connect(bilingual = false)
+        val caps = c.capabilities!!
+        assertThat(caps.deviceLanguages).isEmpty()
+        assertThat(Capability.DEVICE_LANGUAGE in caps.supported).isFalse()
+        assertThat(caps.display!!.autoOffChoicesS).containsExactly(5, 10, 15, 30, 120, 300).inOrder()
+        assertThat(runCatching { c.execute(DetectorCommand.SetDeviceLanguage("en")) }.exceptionOrNull())
+            .isInstanceOf(app.fieldtick.detector.UnsupportedCapabilityException::class.java)
+        assertThat(c.execute(DetectorCommand.ReadDeviceSettings).language).isNull()
+        assertThat(d.writes()).isEmpty()
     }
 
     @Test
@@ -298,6 +323,23 @@ class RadiacodeSettingsTest {
         d.sim.writeLog.clear()
         assertThat(c.execute(DetectorCommand.RestoreSettings(snapshot)).written).isEqualTo(0)
         assertThat(d.writes()).isEmpty()
+    }
+
+    @Test
+    fun aBackupWithALanguageRestoresTheRestOnEnglishOnlyFirmware() = runTest {
+        // Backups from 0.1.0 carry device.language; on English-only firmware it is skipped, not an error.
+        val (_, bilingual) = connect(bilingual = true)
+        val withLanguage = bilingual.execute(DetectorCommand.ReadSettingsSnapshot)
+        assertThat(withLanguage.values).containsKey(SettingKeys.LANGUAGE)
+        val edited = DeviceSettingsSnapshot(withLanguage.identity, withLanguage.takenAtWallMs, LinkedHashMap(withLanguage.values).apply {
+            put(SettingKeys.LANGUAGE, "ru")
+            put("display.brightness", "2")
+        })
+        val (d, c) = connect(bilingual = false)
+        val r = c.execute(DetectorCommand.RestoreSettings(edited)).results.associateBy { it.key }
+        assertThat(r.getValue(SettingKeys.LANGUAGE).status).isEqualTo(RestoreStatus.SKIPPED)
+        assertThat(r.getValue("display.brightness").status).isEqualTo(RestoreStatus.WRITTEN)
+        assertThat(d.writes().map { it.first }).doesNotContain(Vsfr.DEVICE_LANG)
     }
 
     @Test

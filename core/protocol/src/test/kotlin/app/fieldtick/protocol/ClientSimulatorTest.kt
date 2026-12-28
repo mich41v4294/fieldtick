@@ -195,4 +195,43 @@ class ClientSimulatorTest {
         now += 500
         assertThat(second.readDataBuf().records.filterIsInstance<DataRecord.RealTime>()).hasSize(1)
     }
+
+    /** Loses the next request (like a reply that never comes back), then behaves. */
+    private class LosingTransport(private val inner: SimulatedRadiacode) : RadiacodeTransport {
+        var loseNext = false
+        override suspend fun write(chunk: ByteArray) {
+            if (loseNext) { loseNext = false; return }
+            inner.write(chunk)
+        }
+        override fun setNotificationHandler(handler: (ByteArray) -> Unit) = inner.setNotificationHandler(handler)
+    }
+
+    @Test
+    fun aLostLivePollFailsFastInsteadOfFreezingTheReadingForTheCommandTimeout() = runTest {
+        val t = LosingTransport(sim())
+        val client = RadiacodeClient(t)
+        client.handshake()
+        t.loseNext = true
+        val started = testScheduler.currentTime
+        val failure = runCatching { client.readDataBufRaw() }.exceptionOrNull()
+        assertThat(failure).isInstanceOf(ResponseTimeoutException::class.java)
+        val took = testScheduler.currentTime - started
+        // (The client measures its own elapsed time on the real clock, so allow for a few real milliseconds.)
+        assertThat(took).isIn(com.google.common.collect.Range.closed(RadiacodeClient.POLL_FIRST_BYTE_TIMEOUT_MS - 200, RadiacodeClient.POLL_FIRST_BYTE_TIMEOUT_MS))
+        // Well inside the 5 s no-data warning, with the next poll's quiet period included.
+        assertThat(took + RadiacodeClient.QUIET_MAX_MS).isLessThan(RadiacodeClient.FIRST_BYTE_TIMEOUT_MS)
+        now += 1_000
+        assertThat(client.readDataBuf().records.filterIsInstance<DataRecord.RealTime>()).isNotEmpty()
+    }
+
+    @Test
+    fun otherCommandsKeepTheLongReplyTimeout() = runTest {
+        val t = LosingTransport(sim())
+        val client = RadiacodeClient(t)
+        client.handshake()
+        t.loseNext = true
+        val started = testScheduler.currentTime
+        assertThat(runCatching { client.readVsfr(Vsfr.DEVICE_TIME) }.exceptionOrNull()).isInstanceOf(ResponseTimeoutException::class.java)
+        assertThat(testScheduler.currentTime - started).isAtLeast(RadiacodeClient.FIRST_BYTE_TIMEOUT_MS - 200)
+    }
 }

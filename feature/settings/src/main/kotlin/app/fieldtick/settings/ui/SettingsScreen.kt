@@ -3,13 +3,13 @@
 package app.fieldtick.settings.ui
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.DisplaySettings
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Hub
@@ -135,7 +135,7 @@ fun SettingsScreen(
                         append(soundModeName(au.soundMode))
                         if (au.announceEnabled) append(" · ").append(stringResource(R.string.settings_sound_speech_every, intervalLabel(au.announceIntervalS)))
                     }
-                    TopRow(it, SettingsDestination.SOUND, actions, Icons.Rounded.GraphicEq, MaterialShapes.Square, stringResource(R.string.sound_title), summary, tone = 1)
+                    TopRow(it, SettingsDestination.SOUND, actions, Icons.AutoMirrored.Rounded.VolumeUp, MaterialShapes.Square, stringResource(R.string.sound_title), summary, tone = 1)
                 }
                 row {
                     TopRow(

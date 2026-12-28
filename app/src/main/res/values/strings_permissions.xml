@@ -17,7 +17,7 @@
     <string name="jit_notifications_why">To show alarms and the running survey while the app is in the background.</string>
     <string name="jit_notifications_blocked">Notifications are off for FieldTick, so you will not see alarms or the survey status in the background. Turn them on in the app settings.</string>
     <string name="jit_nearby_title">Nearby devices</string>
-    <string name="jit_nearby_why">To find friends\u2019 phones in a group outing. Without it, group members cannot find each other nearby.</string>
+    <string name="jit_nearby_why">To find friends\u2019 phones in a group outing, over Bluetooth or on the same Wi-Fi or hotspot. Without it, group members cannot find each other nearby.</string>
     <string name="jit_nearby_blocked">Nearby devices is off for FieldTick, so the group cannot find friends\u2019 phones. Turn it on in the app settings.</string>
     <string name="jit_microphone_title">Microphone</string>
     <string name="jit_microphone_why">Only for detectors that click through the audio input, and for voice notes.</string>

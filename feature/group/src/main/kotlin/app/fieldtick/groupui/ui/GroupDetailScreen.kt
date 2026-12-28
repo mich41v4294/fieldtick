@@ -371,22 +371,35 @@ private fun SyncCard(d: GroupDetailUi, a: GroupDetailActions) {
         if (d.sync.otherMembers > 0 && d.sync.reachableMembers == 0) {
             Text(stringResource(R.string.ft_grp_sync_offline_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        d.sync.transports.filter { it.kind == TransportKind.NEARBY && it.problem == TransportProblem.NOT_AVAILABLE }.firstOrNull()?.let {
-            Text(stringResource(R.string.ft_grp_nearby_missing_short), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Which way the phones look for each other when Nearby cannot be used (GrapheneOS without Play services): said plainly.
+        transportSummaryText(d.sync.transports)?.let { res ->
+            Text(stringResource(res), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // Why friends' phones cannot be found right now, with the way out where the app has one.
         for (t in d.sync.transports) transportNoteText(t)?.let { res ->
             Text(stringResource(res), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (d.sync.transports.any { it.kind == TransportKind.NEARBY && it.problem == TransportProblem.NEEDS_PERMISSION }) {
+        // one "Allow" for both: the group's permission request covers Nearby and, on Android 17, the local network
+        if (d.sync.transports.any { it.problem == TransportProblem.NEEDS_PERMISSION }) {
             FilledTonalButton(onClick = a.onAllowNearby, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_grp_nearby_allow)) }
         }
     }
 }
 
+/**
+ * The line about Nearby being unavailable: "connecting over the local network" while the LAN transport can work, else the hint
+ * to use Wi-Fi or a hotspot. Null while Nearby is available.
+ */
+internal fun transportSummaryText(transports: List<TransportStatusUi>): Int? {
+    val nearby = transports.firstOrNull { it.kind == TransportKind.NEARBY } ?: return null
+    if (nearby.problem != TransportProblem.NOT_AVAILABLE) return null
+    val lan = transports.firstOrNull { it.kind == TransportKind.LAN }
+    return if (lan?.problem == TransportProblem.NONE) R.string.ft_grp_lan_only_active else R.string.ft_grp_nearby_missing_short
+}
+
 /** The short line the sync card shows for a transport that cannot work now; null when there is nothing to say. */
 internal fun transportNoteText(t: TransportStatusUi): Int? = when (t.problem) {
-    TransportProblem.NEEDS_PERMISSION -> if (t.kind == TransportKind.NEARBY) R.string.ft_grp_transport_needs_permission else null
+    TransportProblem.NEEDS_PERMISSION -> if (t.kind == TransportKind.NEARBY) R.string.ft_grp_transport_needs_permission else R.string.ft_grp_transport_lan_needs_permission
     TransportProblem.RADIO_OFF -> R.string.ft_grp_transport_radio_off
     TransportProblem.NO_NETWORK -> R.string.ft_grp_transport_no_network
     TransportProblem.ISOLATED -> R.string.ft_grp_transport_isolated

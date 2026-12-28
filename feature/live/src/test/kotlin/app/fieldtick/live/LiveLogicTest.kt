@@ -250,6 +250,18 @@ class LiveVisualsTest {
         assertThat(m(LinkState.CONNECTED, false, AlarmLevel.NONE)).isEqualTo(LiveVisuals.HeroMode.WAITING)
     }
 
+    @Test fun aBriefReconnectKeepsTheFreshValueButALongerOneShowsReconnecting() {
+        val m = { ageMs: Long? -> LiveVisuals.heroMode(LinkState.RECONNECTING, true, AlarmLevel.NONE, readingAgeMs = ageMs) }
+        assertThat(m(800)).isEqualTo(LiveVisuals.HeroMode.VALUE)
+        assertThat(m(LiveVisuals.RECONNECT_HOLD_MS)).isEqualTo(LiveVisuals.HeroMode.VALUE)
+        assertThat(m(LiveVisuals.RECONNECT_HOLD_MS + 1)).isEqualTo(LiveVisuals.HeroMode.RECONNECTING)
+        assertThat(m(null)).isEqualTo(LiveVisuals.HeroMode.RECONNECTING)
+        // Never without a reading, and never over a connection-lost alarm.
+        assertThat(LiveVisuals.heroMode(LinkState.RECONNECTING, false, AlarmLevel.NONE, readingAgeMs = 500)).isEqualTo(LiveVisuals.HeroMode.RECONNECTING)
+        assertThat(LiveVisuals.heroMode(LinkState.RECONNECTING, true, AlarmLevel.CONNECTION_LOST, readingAgeMs = 500)).isEqualTo(LiveVisuals.HeroMode.NO_DATA)
+        assertThat(LiveVisuals.RECONNECT_HOLD_MS).isLessThan(LiveVisuals.DEFAULT_STALE_MS)
+    }
+
     @Test fun staleReadingBecomesNoData() {
         val m = LiveVisuals.heroMode(LinkState.CONNECTED, true, AlarmLevel.NONE, readingAgeMs = 4_000)
         assertThat(m).isEqualTo(LiveVisuals.HeroMode.VALUE)

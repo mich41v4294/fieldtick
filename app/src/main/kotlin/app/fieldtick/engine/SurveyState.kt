@@ -126,6 +126,8 @@ data class LinkInfo(
     val lastError: String? = null,
     /** A problem retrying can't fix (e.g. the phone can't negotiate the MTU the detector needs). */
     val problem: app.fieldtick.session.LinkProblem? = null,
+    /** The BLE detector is paired in Android's Bluetooth settings although it uses no pairing (link drops every 30 s). */
+    val unneededPairing: Boolean = false,
     /** Time since the last sample, ms (null before the survey started). */
     val dataAgeMs: Long? = null,
     /**

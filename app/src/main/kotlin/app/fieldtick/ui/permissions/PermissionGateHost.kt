@@ -133,7 +133,9 @@ fun rememberPermissionGate(): PermissionGateState {
 
                 override fun markAsked(permissions: Collection<String>) = SurveyPermissions.markAsked(permissions)
             },
-            nearby = { NearbyPermissions.required(it) },
+            // Group mode: Nearby's own permissions plus, on Android 17, the local network one the LAN transport (Wi-Fi, hotspot)
+            // needs. Same "Nearby devices" group, so one system dialog; without it a phone hotspot found nobody (design 3.3).
+            nearby = { PermissionLogic.groupNearby(it) { s -> NearbyPermissions.required(s) } },
         )
         true // remember() must not return Unit
     }

@@ -25,6 +25,8 @@ internal object BugReport {
         val crashes = runCatching { crash.combinedText() }.getOrDefault("")
         if (crashes.isNotBlank()) texts["crashes.txt"] = r.text(crashes)
         if (watch is WatchCrashFetch.Reply) texts["watch-crashes.txt"] = r.text(WatchCrashFormat.text(watch.report))
+        val bt = runCatching { files.bluetoothLog() }.getOrDefault("")
+        if (bt.isNotBlank()) texts["bluetooth-app-log.txt"] = BluetoothAppLog.HEADER + r.text(bt)
         return files.writeBundle(texts)
     }
 

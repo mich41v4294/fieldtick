@@ -64,6 +64,19 @@ object PermissionLogic {
         JitFeature.CAMERA -> listOf("android.permission.CAMERA")
     }
 
+    /** Android 17: local network protection (apps targeting API 37); in the "Nearby devices" group but never granted implicitly. */
+    const val ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+
+    /**
+     * What group mode asks for as "Nearby devices": Nearby's own permissions ([nearby]) plus, on API 37+, [ACCESS_LOCAL_NETWORK] for the
+     * LAN transport (same Wi-Fi or a phone hotspot). Holding the rest of the group does not grant it; it must be requested, and the
+     * shared group means the user sees one dialog (or none). Without it no LAN traffic passes and a hotspot finds nobody (design 13.3).
+     * Revocation tracking keeps Nearby's own list, so an update does not report "Nearby devices was turned off" for a permission that
+     * was simply never asked yet.
+     */
+    fun groupNearby(sdk: Int, nearby: (Int) -> List<String> = ::defaultNearby): List<String> =
+        nearby(sdk) + if (sdk >= 37) listOf(ACCESS_LOCAL_NETWORK) else emptyList()
+
     private fun defaultNearby(sdk: Int): List<String> =
         listOf("android.permission.BLUETOOTH_ADVERTISE", "android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_SCAN") +
             if (sdk >= 33) listOf("android.permission.NEARBY_WIFI_DEVICES") else listOf(LOCATION_FINE, LOCATION_COARSE)

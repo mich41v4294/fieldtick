@@ -20,7 +20,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <!-- Android 17 (API 37) local network protection: required for LAN TCP/UDP/HTTP/mDNS; auto-granted when NEARBY_DEVICES is held. -->
+    <!-- Android 17 (API 37) local network protection: required for LAN TCP/UDP/HTTP/mDNS (LAN detectors, printers, group mode over
+         Wi-Fi or a hotspot). It must be REQUESTED: holding another NEARBY_DEVICES permission only means no second prompt. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
@@ -92,6 +93,7 @@
             android:exported="true"
             android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
+            android:supportsPictureInPicture="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

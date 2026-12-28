@@ -35,7 +35,15 @@ object WatchNotifications {
     const val ID_GUARD_STOPPED = 21
     const val ID_CRASH_HINT = 22
 
+    /**
+     * Application instance and locale whose channels exist already: creating them is 5 system calls, needed once
+     * per process (and again after a language change, for the channel names).
+     */
+    @Volatile private var channelsReadyFor: String? = null
+
     fun ensureChannels(context: Context) {
+        val key = "${System.identityHashCode(context.applicationContext ?: context)}/${context.resources.configuration.locales}"
+        if (channelsReadyFor == key) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.deleteNotificationChannel(LEGACY_CHANNEL_ALARM)
         nm.createNotificationChannel(
@@ -59,6 +67,7 @@ object WatchNotifications {
                 enableVibration(false)
             },
         )
+        channelsReadyFor = key
     }
 
     /**

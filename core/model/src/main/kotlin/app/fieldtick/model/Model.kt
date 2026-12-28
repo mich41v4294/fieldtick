@@ -172,6 +172,11 @@ data class DisplayConfig(
     val dynamicColor: Boolean = true,
     /** Explicit appearance override; AUTO preserves the system-following behaviour for existing users. */
     val appearance: AppearanceMode = AppearanceMode.AUTO,
+    /**
+     * While a survey runs, going home shrinks the app into a picture-in-picture window with the live reading (like a
+     * video player). The system's own per-app picture-in-picture switch still wins.
+     */
+    val pictureInPicture: Boolean = true,
 )
 
 data class WatchConfig(

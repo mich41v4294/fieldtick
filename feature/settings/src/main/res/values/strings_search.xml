@@ -21,6 +21,7 @@
     <string name="restore_defaults_undone">Your previous settings are back</string>
 
     <!-- Search keywords: extra words that find a setting or page (comma-separated; translate the idea, not word for word) -->
+    <string name="search_kw_display_pictureInPicture">pip, picture in picture, floating window, mini window, overlay, home button</string>
     <string name="search_kw_display_keepScreenOn">keep screen on, screen awake, stay awake, sleep, screen timeout</string>
     <string name="search_kw_display_gloveMode">gloves, big buttons, large buttons, touch targets</string>
     <string name="search_kw_display_doseRateUnit">units, dose unit, nSv/h, mrem, rem, measurement unit</string>

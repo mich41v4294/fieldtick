@@ -32,6 +32,7 @@ import app.fieldtick.car.toCarSettings
 import app.fieldtick.car.withCarSettings
 import app.fieldtick.model.DisplayConfig
 import app.fieldtick.model.DoseRateUnit
+import app.fieldtick.prefs.CarTheme
 import app.fieldtick.prefs.UiPrefs
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -62,8 +63,8 @@ data class CarScreenUi(
     val busy: Boolean = false,
     /** The start was blocked by a walk recording: ask before replacing it. */
     val confirmReplace: Boolean = false,
-    /** Car mode keeps the dark theme whatever the system theme is (night driving). */
-    val alwaysDark: Boolean = true,
+    /** The car screen's own theme (dark by default for night driving); DARK and LIGHT beat the app's appearance. */
+    val theme: CarTheme = CarTheme.DARK,
     /** The most severe active engine alarm, shown on the car screen instead of the app's heads-up notification. */
     val alarm: CarAlarmUi? = null,
     /** Pins of the finished drive ("to revisit"), for the summary. */
@@ -152,7 +153,7 @@ class CarViewModel(
             display = v[1] as DisplayConfig,
             busy = v[4] as Boolean,
             confirmReplace = v[5] as Boolean,
-            alwaysDark = prefs.carAlwaysDark,
+            theme = prefs.carTheme,
             alarm = v[6] as CarAlarmUi?,
             spots = @Suppress("UNCHECKED_CAST") (v[7] as List<RevisitPin>),
             trim = (v[2] as Pair<*, *>).first as TrimSpec,
@@ -198,9 +199,12 @@ class CarViewModel(
 
     fun acknowledgeAlarms() = app.graph.commands.acknowledgeAlarms()
 
-    fun setAlwaysDark(on: Boolean) {
-        viewModelScope.launch { runCatching { app.graph.uiPrefs.update { it.copy(carAlwaysDark = on) } } }
+    fun setTheme(theme: CarTheme) {
+        viewModelScope.launch { runCatching { app.graph.uiPrefs.update { it.copy(carTheme = theme) } } }
     }
+
+    /** The quick switch: flips what the screen shows now ([showingDark]) to an explicit light or dark theme. */
+    fun toggleTheme(showingDark: Boolean) = setTheme(if (showingDark) CarTheme.LIGHT else CarTheme.DARK)
 
     fun export(format: CarExportFormat, trim: ShareTrim = ShareTrim.OFF) {
         val id = hub.state.value.sessionId ?: return

@@ -166,8 +166,14 @@ fun LiveRoute(
         val batteryCard = rememberBatteryRecommendation()
         // A permission turned off in the system settings while the app was away: one notice, with a "Fix" that asks again.
         val revokedCard = rememberPermissionRevokedNotice(locationGate)
+        // The detector is paired in Bluetooth settings although it uses no pairing: the link drops every 30 s.
+        val pairingCard = rememberUnneededPairingNotice()
+        // The Bluetooth LE link keeps dropping: offer the guide to the system Bluetooth logs.
+        val btDebugCard = rememberBluetoothDebugHint()
         // The car-mode suggestion lives in the Live card column (above the battery card), never as an overlay.
         val contextSlot: @Composable () -> Unit = {
+            pairingCard?.invoke()
+            btDebugCard?.invoke()
             revokedCard?.invoke()
             CarSuggestionBanner(onOpen = { context.startActivity(CarModeActivity.intent(context)) })
             batteryCard?.invoke()

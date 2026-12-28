@@ -75,4 +75,16 @@
     <string name="ft_connect_transport_unavailable">Tento prenos v tomto zostavení ešte nie je aktívny.</string>
     <string name="ft_connect_ble_mac_label">Adresa BLE MAC</string>
     <string name="ft_connect_lg_profile_first">Najprv uložte profil textových riadkov</string>
+    <string name="ft_link_unneeded_pairing_title">Detektor je spárovaný v nastaveniach Bluetooth</string>
+    <string name="ft_link_unneeded_pairing_body">%1$s je spárovaný v nastaveniach Bluetooth Androidu, ale párovanie nepoužíva. Android potom každých 30\u00A0sekúnd preruší spojenie. Otvorte nastavenia Bluetooth, vyberte %1$s a ťuknite na Zabudnúť. FieldTick sa pripojí bez párovania.</string>
+    <string name="ft_link_unneeded_pairing_action">Nastavenia Bluetooth</string>
+    <string name="ft_link_unneeded_pairing_fallback_name">Detektor</string>
+    <string name="ft_bt_debug_title">Ladiť spojenie Bluetooth?</string>
+    <string name="ft_bt_debug_body">Systémové logy Bluetooth ukazujú, čo sa dialo medzi telefónom a detektorom; to FieldTick sám nevidí.\n\n1. Otvorte Možnosti pre vývojárov (ak sú skryté, ťuknite sedemkrát na Číslo zostavy v Nastavenia › Informácie o telefóne).\n2. Zapnite „Zapnúť denník Bluetooth HCI snoop“ (zvoľte „Zapnuté“), potom vypnite a zapnite Bluetooth.\n3. Používajte FieldTick, kým sa problém znova neobjaví.\n4. V Možnostiach pre vývojárov ťuknite na „Vytvoriť hlásenie chyby“ (úplné hlásenie) a zdieľajte ho spolu s hlásením chyby FieldTicku z Diagnostiky.\n\nSystémové hlásenie chyby obsahuje údaje o telefóne: zdieľajte ho len s ľuďmi, ktorým dôverujete, a denník snoop potom vypnite.</string>
+    <string name="ft_bt_debug_open_developer">Možnosti pre vývojárov</string>
+    <string name="ft_bt_debug_export_now">Exportovať bez nich</string>
+    <string name="ft_bt_debug_close">Zavrieť</string>
+    <string name="ft_bt_debug_hint_title">Detektor sa stále odpája</string>
+    <string name="ft_bt_debug_hint_body">Spojenie Bluetooth sa počas tohto merania prerušilo %1$d\u00A0krát. Chcete ho ladiť?</string>
+    <string name="ft_bt_debug_hint_action">Ladiť Bluetooth</string>
 </resources>

@@ -17,7 +17,7 @@
     <string name="jit_notifications_why">Aby sa na pozadí zobrazovali alarmy a prebiehajúce meranie.</string>
     <string name="jit_notifications_blocked">Upozornenia sú pre FieldTick vypnuté, takže alarmy a\u00A0stav merania na pozadí neuvidíte. Zapnite ich v\u00A0nastaveniach aplikácie.</string>
     <string name="jit_nearby_title">Zariadenia v\u00A0okolí</string>
-    <string name="jit_nearby_why">Aby FieldTick našiel telefóny priateľov pri skupinovej vychádzke. Bez toho sa členovia skupiny v\u00A0okolí nenájdu.</string>
+    <string name="jit_nearby_why">Aby FieldTick našiel telefóny priateľov pri skupinovej vychádzke, cez Bluetooth alebo na rovnakej Wi-Fi či hotspote. Bez toho sa členovia skupiny v\u00A0okolí nenájdu.</string>
     <string name="jit_nearby_blocked">Oprávnenie Zariadenia v\u00A0okolí je pre FieldTick vypnuté, takže skupina nenájde telefóny priateľov. Zapnite ho v\u00A0nastaveniach aplikácie.</string>
     <string name="jit_microphone_title">Mikrofón</string>
     <string name="jit_microphone_why">Len pre detektory, ktoré cvakajú cez zvukový vstup, a\u00A0pre hlasové poznámky.</string>

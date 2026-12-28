@@ -67,6 +67,11 @@
     <string name="sp_stat_time">Elapsed</string>
     <string name="sp_stat_live">Live</string>
     <string name="sp_stat_counts">Counts</string>
+    <string name="sp_stat_energy">Total energy</string>
+    <string name="sp_stat_energy_gross_note">Whole spectrum, before background subtraction</string>
+    <string name="sp_stat_energy_rate">Energy rate</string>
+    <string name="sp_info_energy_title">Total energy</string>
+    <string name="sp_info_energy_body">Sum of counts × energy for every channel, using the energy calibration. It is the energy the radiation deposited in the crystal, not a dose; the dose rate comes from the detector itself. The rate is per second of live time. Like Counts and cps, it covers the whole measured spectrum: every channel, before any background subtraction, whatever the zoom. Channels whose calibrated energy is below 0\u00A0keV are left out.</string>
     <string name="sp_source">Source</string>
     <string name="sp_source_accumulated">Accumulated</string>
     <string name="sp_source_since_reset">Since reset</string>

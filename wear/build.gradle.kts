@@ -7,6 +7,9 @@ plugins {
     alias(libs.plugins.licensee)
 }
 
+// `-Pfieldtick.releaseTest=true`: local test of the shrunk release build, signed with the debug key (see :app).
+val releaseTest = providers.gradleProperty("fieldtick.releaseTest").map { it.toBoolean() }.getOrElse(false)
+
 android {
     namespace = "app.fieldtick.wear"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -35,8 +38,6 @@ android {
         }
     }
 
-    // `-Pfieldtick.releaseTest=true`: local test of the shrunk release build, signed with the debug key (see :app).
-    val releaseTest = providers.gradleProperty("fieldtick.releaseTest").map { it.toBoolean() }.getOrElse(false)
     if (releaseTest) testBuildType = "release"
 
     buildTypes {
@@ -88,6 +89,12 @@ androidComponents {
             variant.sources.res?.addStaticSourceDirectory("src/sideload/res")
             variant.sources.manifests.addStaticManifestFile("src/sideload/AndroidManifest.xml")
         }
+        // Local release-test builds (debug-signed, never distributed) also get the shell-only demo feed, so the
+        // shrunk build can be driven and profiled on an emulator without a paired phone (docs: src/debug).
+        if (releaseTest && variant.buildType == "release") {
+            variant.sources.kotlin?.addStaticSourceDirectory("src/debug/kotlin")
+            variant.sources.manifests.addStaticManifestFile("src/debug/AndroidManifest.xml")
+        }
     }
 }
 
@@ -110,6 +117,8 @@ dependencies {
     // wear-sdk (Compose Foundation's own ambient manager needs wear-sdk unconditionally).
     implementation(libs.wear)
     implementation(libs.androidx.fragment)
+    // BridgingManager: keeps the phone's survey notification off the watch while this app shows its own.
+    implementation(libs.wear.phone.interactions)
 
     // Tile + complications (watch-face surfaces).
     implementation(libs.wear.tiles)

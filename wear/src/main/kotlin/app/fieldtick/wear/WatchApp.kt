@@ -18,8 +18,12 @@ class WatchApp : Application() {
         runCatching {
             CrashHandler.install(CrashStore(crashDir(this)), header = { header() })
         }
-        // After a crash, tell the wearer (once per set of records) where to find the bug report.
-        Thread { runCatching { hintAboutUnseenCrashes() } }.start()
+        Thread {
+            // No second, phone-bridged copy of the survey notification next to the guard's own (see WatchBridging).
+            WatchBridging.apply(this)
+            // After a crash, tell the wearer (once per set of records) where to find the bug report.
+            runCatching { hintAboutUnseenCrashes() }
+        }.start()
     }
 
     private fun hintAboutUnseenCrashes() {

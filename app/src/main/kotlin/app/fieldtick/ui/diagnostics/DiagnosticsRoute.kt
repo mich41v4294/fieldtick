@@ -42,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -122,6 +123,13 @@ fun DiagnosticsRoute(
         onPauseOrDispose { }
     }
 
+    var showBtDebug by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (showBtDebug) {
+        BluetoothDebugDialog(
+            onDismiss = { showBtDebug = false },
+            onContinue = { showBtDebug = false; vm.exportBundle() },
+        )
+    }
     val actions = remember(vm) {
         object : DiagnosticsActions {
             override fun onBack() = back()
@@ -140,7 +148,10 @@ fun DiagnosticsRoute(
             }
             override fun onDeleteCapture(name: String) = vm.deleteCapture(name)
             override fun onCaptureChange(enabled: Boolean) = vm.setCapture(enabled)
-            override fun onExportDebugBundle() = vm.exportBundle()
+            override fun onExportDebugBundle() {
+                // A Bluetooth LE detector dropped: first offer the guide to the system Bluetooth logs.
+                if (BluetoothDebugPrompt.offerBeforeExport(context.app.graph.state.value.link)) showBtDebug = true else vm.exportBundle()
+            }
             override fun onSimulatorChange(enabled: Boolean) = vm.setSimulator(enabled)
             override fun onDeveloperModeChange(enabled: Boolean) = vm.setDeveloperMode(enabled)
             override fun onSimulatorHotspotsChange(enabled: Boolean) = vm.setSimulatorHotspots(enabled)
@@ -182,7 +193,22 @@ fun DiagnosticsRoute(
         onNoBrowser = { scope.launch { snackbar.showSnackbar(noBrowser) } },
     )
 
-    Box(Modifier.fillMaxSize()) {
+    // The floating buttons slide away while the list is scrolled down and come back when it is scrolled up, so they
+    // never sit on top of the rows being read.
+    var fabsShown by rememberSaveable { mutableStateOf(true) }
+    val hideOnScroll = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: androidx.compose.ui.geometry.Offset,
+                available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+            ): androidx.compose.ui.geometry.Offset {
+                if (consumed.y < -1f) fabsShown = false else if (consumed.y > 1f) fabsShown = true
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+        }
+    }
+    Box(Modifier.fillMaxSize().nestedScroll(hideOnScroll)) {
         // Reserve the FAB column below the list. Measured, not assumed: at large font scales the extended FABs grow
         // taller than 56 dp and would otherwise cover the last rows of text.
         var fabColumnPx by remember { mutableIntStateOf(0) }
@@ -194,33 +220,40 @@ fun DiagnosticsRoute(
             bottomContentPadding = maxOf(fabColumnDp, (68 * fabCount + 16).dp),
         )
         Column(
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)
-                .onSizeChanged { fabColumnPx = it.height },
+            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp),
             horizontalAlignment = Alignment.End,
         ) {
             FtSnackbarHost(snackbar)
-            if (survey.device?.has(app.fieldtick.detector.Capability.DIAGNOSTICS) == true) {
-                DiagFab(
-                    onClick = onOpenDetectorDetails,
-                    icon = Icons.Rounded.Memory,
-                    label = stringResource(app.fieldtick.settings.R.string.device_details),
-                    modifier = Modifier.padding(bottom = 12.dp).semantics { testTag = "open_detector_details" },
-                )
-            }
-            // Visible for everyone (also in the Play build), not only in developer mode.
-            DiagFab(
-                onClick = { detectorRequest() },
-                icon = Icons.Rounded.Add,
-                label = stringResource(R.string.dreq_title),
-                modifier = Modifier.padding(bottom = 12.dp).semantics { testTag = "open_detector_request" },
-            )
-            if (state.developerMode) {
-                DiagFab(
-                    onClick = onOpenDebug,
-                    icon = Icons.Rounded.BugReport,
-                    label = stringResource(R.string.ft_setup_diag_debug_screen),
-                    modifier = Modifier.semantics { testTag = "open_debug" },
-                )
+            androidx.compose.animation.AnimatedVisibility(
+                visible = fabsShown,
+                enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+            ) {
+                Column(Modifier.onSizeChanged { fabColumnPx = it.height }, horizontalAlignment = Alignment.End) {
+                    if (survey.device?.has(app.fieldtick.detector.Capability.DIAGNOSTICS) == true) {
+                        DiagFab(
+                            onClick = onOpenDetectorDetails,
+                            icon = Icons.Rounded.Memory,
+                            label = stringResource(app.fieldtick.settings.R.string.device_details),
+                            modifier = Modifier.padding(bottom = 12.dp).semantics { testTag = "open_detector_details" },
+                        )
+                    }
+                    // Visible for everyone (also in the Play build), not only in developer mode.
+                    DiagFab(
+                        onClick = { detectorRequest() },
+                        icon = Icons.Rounded.Add,
+                        label = stringResource(R.string.dreq_title),
+                        modifier = Modifier.padding(bottom = 12.dp).semantics { testTag = "open_detector_request" },
+                    )
+                    if (state.developerMode) {
+                        DiagFab(
+                            onClick = onOpenDebug,
+                            icon = Icons.Rounded.BugReport,
+                            label = stringResource(R.string.ft_setup_diag_debug_screen),
+                            modifier = Modifier.semantics { testTag = "open_debug" },
+                        )
+                    }
+                }
             }
         }
     }

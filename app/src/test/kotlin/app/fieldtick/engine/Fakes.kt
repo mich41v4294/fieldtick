@@ -192,7 +192,15 @@ class FakeStore(settings: AppSettings = AppSettings()) : SurveyStore {
 class FakeLocation : LocationPort {
     override val status = MutableStateFlow(GpsInfo(GpsStatus.WAITING_FOR_FIX))
     override val lastFix = MutableStateFlow<GeoFix?>(null)
-    override fun fixes(): Flow<GeoFix> = flow { awaitCancellation() }
+    /** Fixes the test pushes ([emitFix]); none by default (the flow then just waits, like without a GNSS fix). */
+    private val fixFlow = kotlinx.coroutines.flow.MutableSharedFlow<GeoFix>(extraBufferCapacity = 256)
+    override fun fixes(): Flow<GeoFix> = fixFlow
+
+    /** Delivers [fix] to collectors of [fixes] and makes it the [lastFix]. */
+    fun emitFix(fix: GeoFix) {
+        lastFix.value = fix
+        fixFlow.tryEmit(fix)
+    }
 }
 
 class FakeBattery : PhoneBatteryPort {

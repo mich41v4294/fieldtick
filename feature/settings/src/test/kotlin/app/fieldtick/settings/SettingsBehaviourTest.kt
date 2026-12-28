@@ -132,6 +132,47 @@ class SettingsBehaviourTest {
         assertThat(r.changes.last().display.gloveMode).isTrue()
     }
 
+    /** Display › Quick access › Picture-in-picture: on by default, listed first under the Quick access header. */
+    @Test fun displayPictureInPictureSwitchSitsUnderQuickAccess() {
+        rule.setContent { SettingsPreviewTheme { DisplaySettingsScreen(Samples.settings, Recorder()) } }
+        scrollTo("Picture-in-picture")
+        val header = rule.onNodeWithText("Quick access").fetchSemanticsNode().boundsInRoot
+        val pip = rule.onNodeWithText("Picture-in-picture").fetchSemanticsNode().boundsInRoot
+        val widget = rule.onNodeWithText("Home screen widget").fetchSemanticsNode().boundsInRoot
+        assertThat(pip.top).isGreaterThan(header.top)
+        assertThat(widget.top).isGreaterThan(pip.top)
+        rule.onNodeWithText("While a survey runs", substring = true).assertExists()
+        rule.onNode(hasText("Picture-in-picture") and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState), useUnmergedTree = false)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, androidx.compose.ui.state.ToggleableState.On))
+    }
+
+    /** Toggling the switch emits settings with only `display.pictureInPicture` changed, and the row follows the new state. */
+    @Test fun displayPictureInPictureSwitchToggles() {
+        val r = Recorder()
+        var state by mutableStateOf(Samples.settings)
+        val actions = object : SettingsActions by r {
+            override fun onSettingsChange(settings: AppSettings) {
+                r.onSettingsChange(settings)
+                state = state.copy(settings = settings)
+            }
+        }
+        rule.setContent { SettingsPreviewTheme { DisplaySettingsScreen(state, actions) } }
+        scrollTo("Picture-in-picture")
+        val row = rule.onNode(hasText("Picture-in-picture") and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
+        row.performClick()
+        rule.waitForIdle()
+        assertThat(r.changes).hasSize(1)
+        assertThat(r.changes.last().display.pictureInPicture).isFalse()
+        assertThat(r.changes.last()).isEqualTo(
+            Samples.settings.settings.copy(display = Samples.settings.settings.display.copy(pictureInPicture = false)),
+        )
+        row.assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, androidx.compose.ui.state.ToggleableState.Off))
+        row.performClick()
+        rule.waitForIdle()
+        assertThat(r.changes.map { it.display.pictureInPicture }).containsExactly(false, true).inOrder()
+        row.assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, androidx.compose.ui.state.ToggleableState.On))
+    }
+
     @Test fun displayCpsSelectedShowsCompareNote() {
         val note = "you can\u2019t compare cps between different detectors"
         val cps = Samples.settings.copy(settings = Samples.settings.settings.copy(display = Samples.settings.settings.display.copy(hero = HeroValue.CPS)))

@@ -37,6 +37,17 @@ class SparklineBuffer(val capacity: Int = 720) {
         size = 0
     }
 
+    /** Samples with `t >= fromMs`, oldest first. */
+    fun since(fromMs: Long): List<SparkPoint> {
+        val out = ArrayList<SparkPoint>(min(size, 512))
+        for (i in 0 until size) {
+            val idx = (head - size + i + capacity) % capacity
+            val ti = t[idx]
+            if (ti >= fromMs) out += SparkPoint(ti, dose[idx], cps[idx])
+        }
+        return out
+    }
+
     /** Samples with `nowMs - windowMs <= t <= nowMs`, oldest first. */
     fun window(nowMs: Long, windowMs: Long): List<SparkPoint> {
         val from = nowMs - windowMs

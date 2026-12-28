@@ -136,6 +136,12 @@ object EventKinds {
     const val REVISIT = "revisit"
     /** The peak locator's estimate after a hotspot (payload JSON: lat, lon, radiusM, peakCps, backgroundCps, peakWallMs). */
     const val PEAK_ESTIMATE = "peak_estimate"
+
+    /**
+     * Samples in this session were recorded by the detector itself during a link gap and added after the reconnect
+     * (payload JSON: `count`, `fromWallMs`, `toWallMs`, `positioned` = how many got a phone position).
+     */
+    const val BACKFILLED = "backfilled"
 }
 
 /**

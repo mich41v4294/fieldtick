@@ -121,6 +121,8 @@
     <string name="ft_grp_transport_no_network">Telefón nie je pripojený k\u00A0Wi-Fi ani hotspotu, takže priatelia v\u00A0miestnej sieti nie sú dostupní.</string>
     <string name="ft_grp_transport_isolated">Táto sieť Wi-Fi zrejme telefóny od seba oddeľuje. Použite namiesto nej hotspot niektorého telefónu.</string>
     <string name="ft_grp_transport_needs_permission">Nearby nemá povolenie hľadať zariadenia v\u00A0okolí, takže telefóny priateľov sa cez Bluetooth nenájdu.</string>
+    <string name="ft_grp_lan_only_active">Nearby na tomto telefóne nie je k\u00A0dispozícii, skupina sa preto spája cez miestnu sieť: priatelia musia byť na rovnakej Wi-Fi alebo na hotspote jedného z\u00A0telefónov.</string>
+    <string name="ft_grp_transport_lan_needs_permission">Oprávnenie Zariadenia v\u00A0okolí nie je povolené, takže telefóny na rovnakej Wi-Fi alebo hotspote nie sú dosiahnuteľné.</string>
     <string name="ft_grp_invite_starting">Pripravuje sa pozvánka…</string>
     <string name="ft_grp_invite_new">Nová pozvánka</string>
     <string name="ft_grp_join_title">Pripojiť sa ku skupine</string>
@@ -174,6 +176,8 @@
     <string name="ft_grp_debug_connect">Pripojiť</string>
     <string name="ft_grp_debug_ok">Pripojené</string>
     <string name="ft_grp_debug_fail">Nepodarilo sa</string>
+    <string name="ft_grp_debug_lan_log">Protokol miestnej siete</string>
+    <string name="ft_grp_debug_copy">Kopírovať</string>
     <string name="ft_grp_strip_expand">Zobraziť členov skupiny</string>
     <string name="ft_grp_strip_collapse">Skryť členov skupiny</string>
     <string name="ft_grp_strip_alone">Zatiaľ sa k vychádzke nikto ďalší nepripojil.</string>

@@ -72,6 +72,9 @@ import app.fieldtick.map.HeatHistoryPrefs
 import app.fieldtick.map.HeatSessionChoice
 import app.fieldtick.map.HistoryHeatSource
 import app.fieldtick.map.CustomPointInfo
+import app.fieldtick.map.CustomPointLookup
+import androidx.core.net.toUri
+import app.fieldtick.ui.settings.startSafely
 import app.fieldtick.map.ui.CustomMapPlugin
 import app.fieldtick.map.ui.HistoryHeatPlugin
 import app.fieldtick.map.ui.RevisitMapPlugin
@@ -230,6 +233,9 @@ sealed interface MapFocus {
      * callout opens, once the map knows their position; no navigate card.
      */
     data class Member(val memberId: String) : MapFocus
+
+    /** A waypoint of an imported layer picked in the map search: its details card opens ([ref] = the search item id). */
+    data class Waypoint(val ref: String?, val lat: Double, val lon: Double, val name: String) : MapFocus
 }
 
 /** Inputs of the map surface (the MapLibre map in the app; a placeholder in Robolectric tests). */
@@ -727,6 +733,8 @@ internal fun MapContent(
             }
             // framed further down, where the group state and the member callout are known
             is MapFocus.Member -> follow = false
+            // Opened straight from the search (never a stored focus).
+            is MapFocus.Waypoint -> Unit
             is MapFocus.Community -> {
                 follow = false
                 // Like Area: retried until the map is ready, then the layer opens "near" that place.
@@ -789,6 +797,18 @@ internal fun MapContent(
     // Per-layer "show areas" switch: a style filter, so it is applied instantly and never rebuilds a layer.
     customPlugin.hiddenAreaLayers = hiddenAreaLayers
     var customPoint by remember { mutableStateOf<CustomPointInfo?>(null) }
+    val pointContext = LocalContext.current
+    val pointScope = androidx.compose.runtime.rememberCoroutineScope()
+    // Photos an imported file links to: fetched from the file's own host only when a point's details are open.
+    val importedPhotos = remember(pointContext) { CommunityGraph.importedPhotoLoader(pointContext.applicationContext) }
+    val openPointLink: (String) -> Unit = { url ->
+        // Only http(s) ever reaches here (PointLinks.safeUrl); the browser, not the app, makes the request.
+        if (app.fieldtick.export.PointLinks.safeUrl(url) != null) {
+            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri())
+                .addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+            pointContext.startSafely(intent)
+        }
+    }
     SideEffect { customPlugin.onPointTap = { customPoint = it } }
     LaunchedEffect(customPlugin, state.customLayers, layers.custom) {
         customPlugin.update(if (layers.custom) state.customLayers else emptyList())
@@ -1163,6 +1183,24 @@ internal fun MapContent(
                                 // A saved sweep area: fit the map to its whole outline.
                                 is MapFocus.Area -> { follow = false; controller.fitBounds(picked.bounds) }
                                 is MapFocus.Community, is MapFocus.Member -> Unit
+                                // An imported waypoint opens its details card (Navigate is a button there), and the map shows it.
+                                is MapFocus.Waypoint -> {
+                                    val info = CustomPointLookup.fromSearchRef(picked.ref, state.customLayers, state.indexedCustomLayers)
+                                    if (info == null) {
+                                        onNavigateTo(NavTargets.waypoint(picked.lat, picked.lon, picked.name))
+                                    } else {
+                                        follow = false
+                                        customPoint = info
+                                        val at = LatLon(info.lat, info.lon)
+                                        pointScope.launch {
+                                            if (controller.flyTo(at, maxOf(controller.zoom, 15.0))) {
+                                                delay(800)
+                                                val (top, bottom) = if (wideScreen) 0.12f to 0.08f else 0.24f to 0.58f
+                                                controller.reveal(at, topFraction = top, bottomFraction = bottom)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         },
                         onClose = { searchOpen = false; communityActions.onSearchClose() },
@@ -1313,6 +1351,9 @@ internal fun MapContent(
                             val p = customPoint!!
                             shareLocation(app.fieldtick.ui.location.ShareLocationRequest(p.lat, p.lon, p.name.ifBlank { null }))
                         },
+                        onOpenLink = openPointLink,
+                        photoLoader = importedPhotos,
+                        maxHeight = sheetMax,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                     )
                     selectedFind != null -> FindCallout(
@@ -1735,8 +1776,12 @@ private fun MapSearchHost(
     val finds by androidx.compose.runtime.produceState(emptyList<app.fieldtick.geosearch.LocalItem>()) {
         graph.dataAsync().finds.observeFinds(app.fieldtick.data.FindSort.NEWEST).collect { value = MapSearchSources.finds(it) }
     }
-    val local = remember(finds, state.customLayers, coverage?.ui?.areas, group) {
-        finds + MapSearchSources.waypoints(state.customLayers) + MapSearchSources.areas(coverage?.ui?.areas.orEmpty()) + MapSearchSources.members(group)
+    // Waypoint details are parsed (HTML descriptions, extension fields) off the main thread, once per layer set.
+    val waypointItems by androidx.compose.runtime.produceState(emptyList<app.fieldtick.geosearch.LocalItem>(), state.customLayers) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { MapSearchSources.waypoints(state.customLayers) }
+    }
+    val local = remember(finds, waypointItems, coverage?.ui?.areas, group) {
+        finds + waypointItems + MapSearchSources.areas(coverage?.ui?.areas.orEmpty()) + MapSearchSources.members(group)
     }
     val near = (center ?: state.position?.let { LatLon(it.lat, it.lon) })?.let { app.fieldtick.model.coverage.GeoPoint(it.lat, it.lon) }
     UnifiedMapSearch(
@@ -1752,7 +1797,7 @@ private fun MapSearchHost(
             onPick(
                 when (r.kind) {
                     app.fieldtick.geosearch.ResultKind.FIND -> NavTargets.find(r.lat, r.lon, r.title)
-                    app.fieldtick.geosearch.ResultKind.WAYPOINT -> NavTargets.waypoint(r.lat, r.lon, r.title)
+                    app.fieldtick.geosearch.ResultKind.WAYPOINT -> MapFocus.Waypoint(r.ref, r.lat, r.lon, r.title)
                     app.fieldtick.geosearch.ResultKind.MEMBER -> NavTargets.member(r.ref.orEmpty(), r.title, LatLon(r.lat, r.lon))
                     // A sweep area flies to its whole outline, not to the mean of its vertices.
                     app.fieldtick.geosearch.ResultKind.AREA ->

@@ -1,30 +1,23 @@
 package app.fieldtick.community.ui
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Directions
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.LocalFireDepartment
@@ -34,7 +27,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,22 +35,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.fieldtick.designsystem.StaticChip
 import app.fieldtick.community.R
 import app.fieldtick.map.MapBand
@@ -313,48 +299,14 @@ private fun LabelChip(text: String, colorArgb: Int?) {
     )
 }
 
-/** Horizontally scrolling photo thumbnails; tap opens a full-screen pager. */
+/** Horizontally scrolling photo thumbnails; tap opens a full-screen pager (the shared [PhotoGallery]). */
 @Composable
 private fun PhotoStrip(photos: List<CommunityPhoto>, title: String, info: SourceInfo) {
-    var open by rememberSaveable { mutableStateOf<Int?>(null) }
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        photos.forEachIndexed { i, ph ->
-            CommunityImage(
-                url = ph.thumbUrl,
-                maxPx = 480,
-                contentDescription = stringResource(R.string.cm_photo_n, i + 1, title),
-                modifier = Modifier
-                    .height(140.dp)
-                    .aspectRatio(if (photos.size == 1) 16f / 9f else 1.2f)
-                    .clip(MaterialTheme.shapes.extraLarge)
-                    .clickable { open = i },
-            )
-        }
-    }
-    open?.let { start -> PhotoViewer(photos, start, title, info) { open = null } }
-}
-
-@Composable
-private fun PhotoViewer(photos: List<CommunityPhoto>, start: Int, title: String, info: SourceInfo, onClose: () -> Unit) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(color = MaterialTheme.colorScheme.scrim, contentColor = Color.White, modifier = Modifier.fillMaxSize()) {
-            Box {
-                val pager = rememberPagerState(initialPage = start) { photos.size }
-                HorizontalPager(pager, Modifier.fillMaxSize()) { i ->
-                    CommunityImage(photos[i].largeUrl, 1600, stringResource(R.string.cm_photo_n, i + 1, title), Modifier.fillMaxSize(), ContentScale.Fit)
-                }
-                IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)) {
-                    Icon(Icons.Rounded.Close, stringResource(R.string.cm_close), tint = Color.White)
-                }
-                Text(
-                    stringResource(R.string.cm_photo_credit, info.displayName),
-                    color = Color.White.copy(alpha = 0.8f),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
-                )
-            }
-        }
-    }
+    PhotoGallery(
+        photos = photos.map { GalleryPhoto(it.thumbUrl, it.largeUrl) },
+        title = title,
+        credit = stringResource(R.string.cm_photo_credit, info.displayName),
+    )
 }
 
 /** The user's own finds near this place (provided by the host), with a value comparison. */

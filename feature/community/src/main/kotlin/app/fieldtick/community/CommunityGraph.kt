@@ -12,6 +12,7 @@ import java.io.File
 /** Process-wide plumbing shared by every community source (photo loader, layer prefs). */
 object CommunityGraph {
     @Volatile private var images: CommunityImageLoader? = null
+    @Volatile private var importedImages: CommunityImageLoader? = null
     @Volatile private var prefs: CommunityPrefs? = null
 
     fun userAgent(context: Context): String = PoliteHttpClient.userAgent(appVersion(context))
@@ -23,6 +24,19 @@ object CommunityGraph {
             userAgent(context),
             hosts = sources.flatMap { it.info.photoHosts }.toSet(),
         ).also { images = it }
+    }
+
+    /**
+     * Loader for photos that imported map files (GPX) link to: any https host, fetched only when the user opens a
+     * point's details, cached in its own capped folder.
+     */
+    fun importedPhotoLoader(context: Context): CommunityImageLoader = importedImages ?: synchronized(this) {
+        importedImages ?: CachingImageLoader(
+            File(context.applicationContext.cacheDir, "imported/photos"),
+            userAgent(context),
+            anyHttpsHost = true,
+            maxDiskBytes = 64L * 1024 * 1024,
+        ).also { importedImages = it }
     }
 
     fun prefs(context: Context): CommunityPrefs = prefs ?: synchronized(this) {

@@ -21,6 +21,10 @@ adb shell settings put global hide_error_dialogs 1   # no "isn't responding" dia
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
 sleep 20
 
+# The emulator comes from a cached snapshot that may still hold a build signed with another runner's debug key:
+# remove it first, or the install fails with INSTALL_FAILED_UPDATE_INCOMPATIBLE.
+adb uninstall app.fieldtick >/dev/null 2>&1 || true
+adb uninstall app.fieldtick.test >/dev/null 2>&1 || true
 adb install -r -t -g "$APK" >/dev/null || exit 2
 adb install -r -t -g "$TEST_APK" >/dev/null || exit 2
 adb shell pm clear app.fieldtick >/dev/null   # fresh first run: the onboarding test needs it

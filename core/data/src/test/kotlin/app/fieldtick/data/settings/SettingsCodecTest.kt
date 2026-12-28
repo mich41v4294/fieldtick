@@ -39,7 +39,7 @@ class SettingsCodecTest {
             announceMinChangePct = 10, announceItems = setOf(AnnounceItem.CPS, AnnounceItem.SESSION_DOSE),
             headsetButtonAnnounces = false, alarmsOnPhoneSpeaker = true, ttsLanguageTag = "cs-CZ", speechRate = 1.3f,
         ),
-        display = DisplayConfig(HeroValue.CPS, DoseRateUnit.NANO_SV_H, sunlightMode = true, gloveMode = true, keepScreenOn = true, dynamicColor = false, appearance = AppearanceMode.DARK),
+        display = DisplayConfig(HeroValue.CPS, DoseRateUnit.NANO_SV_H, sunlightMode = true, gloveMode = true, keepScreenOn = true, dynamicColor = false, appearance = AppearanceMode.DARK, pictureInPicture = false),
         watch = WatchConfig(hapticGeiger = true, relayHz = 2, speaker = WatchSpeakerMode.ALARMS_AND_READINGS, speakerChangedAtMs = 1_766_000_000_000),
         map = MapConfig(MapStyle.SATELLITE, heatCellMeters = 8, recordTrack = false),
         sharing = SharingConfig(privateByDefault = false, sharePrivateFindsViaMqtt = true, blurMeters = 100, observerName = "Alex N."),

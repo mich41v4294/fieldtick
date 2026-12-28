@@ -39,6 +39,7 @@
     <string name="live_tile_background">× pozadí</string>
     <string name="live_tile_sigma">Jistota nálezu (σ)</string>
     <string name="live_tile_session_dose">dávka %1$s</string>
+    <string name="live_pip_session_dose">Dávka %1$s</string>
     <string name="live_tile_no_bg">bez pozadí</string>
 
     <!-- Status row -->

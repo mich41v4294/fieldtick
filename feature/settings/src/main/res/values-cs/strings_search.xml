@@ -23,6 +23,7 @@
     <string name="restore_defaults_undone">Vaše předchozí nastavení je zpět</string>
 
     <!-- Search keywords -->
+    <string name="search_kw_display_pictureInPicture">pip, plovoucí okno, malé okno, překryv, tlačítko plocha</string>
     <string name="search_kw_display_keepScreenOn">nevypínat displej, displej svítí, zhasínání, spánek, časový limit displeje</string>
     <string name="search_kw_display_gloveMode">rukavice, velká tlačítka, velké ovládací prvky, dotyk</string>
     <string name="search_kw_display_doseRateUnit">jednotky, jednotka dávky, nSv/h, mrem, rem, měrná jednotka</string>

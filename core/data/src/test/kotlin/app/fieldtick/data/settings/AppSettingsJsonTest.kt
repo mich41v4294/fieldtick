@@ -22,7 +22,7 @@ class AppSettingsJsonTest {
         val original = AppSettings(
             alarm = AlarmConfig(doseRateNotice = 2.5, doseRateWarning = 15.0, doseRateDanger = 120.0, hotspotSigma = 5.0),
             audio = AudioConfig(soundMode = SoundMode.VARIO, volume = 0.45f, announceIntervalS = 120, ttsLanguageTag = "cs-CZ"),
-            display = DisplayConfig(doseRateUnit = DoseRateUnit.NANO_SV_H, sunlightMode = true, gloveMode = true, appearance = AppearanceMode.DARK),
+            display = DisplayConfig(doseRateUnit = DoseRateUnit.NANO_SV_H, sunlightMode = true, gloveMode = true, appearance = AppearanceMode.DARK, pictureInPicture = false),
             watch = app.fieldtick.model.WatchConfig(hapticGeiger = true, relayHz = 4, speaker = WatchSpeakerMode.ALARMS),
             map = app.fieldtick.model.MapConfig(style = MapStyle.SATELLITE, heatCellMeters = 8, recordTrack = false),
             sharing = app.fieldtick.model.SharingConfig(privateByDefault = true, sharePrivateFindsViaMqtt = true, blurMeters = 1000, observerName = "Alex"),

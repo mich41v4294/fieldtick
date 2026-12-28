@@ -163,7 +163,7 @@ class DebugRedactor(private val salt: String) {
             "audio.ttsLanguageTag", "audio.volume",
             "device.autoResume",
             "display.appearance", "display.doseRateUnit", "display.dynamicColor", "display.gloveMode", "display.hero",
-            "display.keepScreenOn", "display.sunlightMode",
+            "display.keepScreenOn", "display.pictureInPicture", "display.sunlightMode",
             "map.heatCellMeters", "map.recordTrack", "map.style",
             "sharing.blurMeters", "sharing.privateByDefault",
             "watch.hapticGeiger", "watch.relayHz",

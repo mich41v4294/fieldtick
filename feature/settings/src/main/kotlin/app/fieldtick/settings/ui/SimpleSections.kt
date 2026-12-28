@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.ScreenLockPortrait
@@ -169,6 +170,12 @@ fun DisplaySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
             }
         }
         group("quick", header = { stringResource(R.string.quick_header) }) {
+            row {
+                SwitchRow(
+                    it, stringResource(R.string.display_pip), d.pictureInPicture, { v -> set(d.copy(pictureInPicture = v)) },
+                    summary = stringResource(R.string.display_pip_summary), leading = { RowIcon(Icons.Rounded.PictureInPictureAlt) },
+                )
+            }
             row {
                 NavRow(
                     it, stringResource(R.string.quick_widget),

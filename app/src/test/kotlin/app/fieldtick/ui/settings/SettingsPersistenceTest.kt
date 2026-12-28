@@ -84,4 +84,34 @@ class SettingsPersistenceTest {
             collector.cancel()
         }
     }
+
+    /** Display › Quick access › Picture-in-picture: turning it off (and on again) is stored and read back. */
+    @Test fun pictureInPictureSwitchIsPersisted() = runBlocking {
+        val repo = FieldTickData.get(ApplicationProvider.getApplicationContext()).settings
+        repo.update { AppSettings() }
+        val vm = SettingsViewModel(
+            SettingsDestination.DISPLAY,
+            SettingsDeps(
+                settings = repo.settings,
+                persistSettings = { s -> repo.update { s } },
+                writeScope = writeScope,
+                survey = MutableStateFlow(SurveyState()),
+            ),
+        )
+        val collector = CoroutineScope(Dispatchers.Main).launch { vm.state.collect {} }
+        try {
+            val first = withTimeout(10_000) { vm.state.filterNotNull().first() }.settings
+            assertThat(first.display.pictureInPicture).isTrue()
+            vm.onSettingsChange(first.copy(display = first.display.copy(pictureInPicture = false)))
+            withTimeout(10_000) { while (repo.current().display.pictureInPicture) delay(20) }
+            // Nothing else changed with it.
+            assertThat(repo.current()).isEqualTo(AppSettings().copy(display = AppSettings().display.copy(pictureInPicture = false)))
+            val shown = vm.state.value!!.settings
+            vm.onSettingsChange(shown.copy(display = shown.display.copy(pictureInPicture = true)))
+            withTimeout(10_000) { while (!repo.current().display.pictureInPicture) delay(20) }
+            assertThat(repo.current()).isEqualTo(AppSettings())
+        } finally {
+            collector.cancel()
+        }
+    }
 }

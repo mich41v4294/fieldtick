@@ -130,21 +130,23 @@ internal fun StatusRow(
     }
 }
 
+/** Detector battery icon: charging, unknown, low, or a bar count from the level (status row and picture-in-picture). */
+internal fun batteryIcon(d: DetectorUiState): ImageVector = when {
+    d.charging -> Icons.Rounded.BatteryChargingFull
+    d.batteryPct == null -> Icons.AutoMirrored.Rounded.BatteryUnknown
+    d.batteryLow -> Icons.Rounded.BatteryAlert
+    d.batteryPct >= 90 -> Icons.Rounded.BatteryFull
+    d.batteryPct >= 50 -> Icons.Rounded.Battery5Bar
+    d.batteryPct >= 25 -> Icons.Rounded.Battery3Bar
+    else -> Icons.Rounded.Battery1Bar
+}
+
 @Composable
 private fun StatusIcons(state: LiveUiState, onChip: (StatusChipKind) -> Unit) {
         val d = state.detector
         if (state.link.state == LinkState.CONNECTED || d.batteryPct != null) {
-            val batteryIcon = when {
-                d.charging -> Icons.Rounded.BatteryChargingFull
-                d.batteryPct == null -> Icons.AutoMirrored.Rounded.BatteryUnknown
-                d.batteryLow -> Icons.Rounded.BatteryAlert
-                d.batteryPct >= 90 -> Icons.Rounded.BatteryFull
-                d.batteryPct >= 50 -> Icons.Rounded.Battery5Bar
-                d.batteryPct >= 25 -> Icons.Rounded.Battery3Bar
-                else -> Icons.Rounded.Battery1Bar
-            }
             StatusChip(
-                icon = batteryIcon,
+                icon = batteryIcon(d),
                 text = d.batteryPct?.let { "$it%" },
                 description = d.batteryPct?.let { stringResource(R.string.live_status_battery, it) }
                     ?: stringResource(R.string.live_status_battery_unknown),

@@ -109,6 +109,7 @@ object AppSettingsJson {
             .put("keepScreenOn", settings.display.keepScreenOn)
             .put("dynamicColor", settings.display.dynamicColor)
             .put("appearance", settings.display.appearance.name)
+            .put("pictureInPicture", settings.display.pictureInPicture)
 
         val watch = JSONObject()
             .put("hapticGeiger", settings.watch.hapticGeiger)
@@ -263,6 +264,7 @@ object AppSettingsJson {
                 keepScreenOn = dObj.optBool("keepScreenOn", d.keepScreenOn),
                 dynamicColor = dObj.optBool("dynamicColor", d.dynamicColor),
                 appearance = dObj.optEnum("appearance", d.appearance),
+                pictureInPicture = dObj.optBool("pictureInPicture", d.pictureInPicture),
             )
         }
 
@@ -368,6 +370,7 @@ object AppSettingsJson {
         cmp("display", "keepScreenOn", current.display.keepScreenOn, incoming.display.keepScreenOn)
         cmp("display", "dynamicColor", current.display.dynamicColor, incoming.display.dynamicColor)
         cmp("display", "appearance", current.display.appearance, incoming.display.appearance)
+        cmp("display", "pictureInPicture", current.display.pictureInPicture, incoming.display.pictureInPicture)
 
         cmp("watch", "hapticGeiger", current.watch.hapticGeiger, incoming.watch.hapticGeiger)
         cmp("watch", "relayHz", current.watch.relayHz, incoming.watch.relayHz)
@@ -453,7 +456,7 @@ object AppSettingsJson {
         "soundMode", "volume", "announceEnabled", "announceIntervalS", "announceMinChangePct",
         "announceItems", "headsetButtonAnnounces", "alarmsOnPhoneSpeaker", "ttsLanguageTag", "speechRate",
     )
-    private val DISPLAY_KEYS = setOf("hero", "doseRateUnit", "sunlightMode", "gloveMode", "keepScreenOn", "dynamicColor", "appearance")
+    private val DISPLAY_KEYS = setOf("hero", "doseRateUnit", "sunlightMode", "gloveMode", "keepScreenOn", "dynamicColor", "appearance", "pictureInPicture")
     private val WATCH_KEYS = setOf("hapticGeiger", "relayHz", "speaker")
     private val MAP_KEYS = setOf("style", "heatCellMeters", "recordTrack")
     private val SHARING_KEYS = setOf("privateByDefault", "sharePrivateFindsViaMqtt", "blurMeters", "observerName")

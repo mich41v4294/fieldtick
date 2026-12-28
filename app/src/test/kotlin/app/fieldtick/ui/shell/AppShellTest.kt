@@ -189,7 +189,60 @@ class AppShellTest {
         assertThat(navigator.current).isEqualTo(Route.Settings)
     }
 
+    /** The shell with a switchable picture-in-picture flag (what MainActivity's PiP mode feeds it). */
+    private fun setShellWithPip(pip: androidx.compose.runtime.State<Boolean>) {
+        compose.setContent {
+            CompositionLocalProvider(LocalMapSurface provides { _, m -> FakeMap(m) }) {
+                FieldTickTheme(colorScheme = FieldTickPalettes.light) {
+                    ProvideTickingNow {
+                        navigator = rememberAppNavigator()
+                        ProvideAdaptiveInfo {
+                            AppShell(ShellState(loaded = true), navigator = navigator, inPictureInPicture = pip.value)
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `picture-in-picture shows only the live view and expanding returns to the same page`() {
+        graph()
+        val pip = androidx.compose.runtime.mutableStateOf(false)
+        setShellWithPip(pip)
+        compose.runOnIdle { navigator.navigateIn(Tab.SETTINGS, Route.Device) }
+        compose.waitForIdle()
+
+        compose.runOnIdle { pip.value = true }
+        compose.waitForIdle()
+        compose.onNodeWithTag("live_pip").assertExists()
+        // No navigation, toolbars or pages in the small window.
+        compose.onNodeWithTag("tab_settings").assertDoesNotExist()
+        compose.onNodeWithTag("tab_live").assertDoesNotExist()
+
+        compose.runOnIdle { pip.value = false }
+        compose.waitForIdle()
+        compose.onNodeWithTag("live_pip").assertDoesNotExist()
+        compose.onNodeWithTag("tab_settings").assertExists()
+        assertThat(navigator.tab).isEqualTo(Tab.SETTINGS)
+        assertThat(navigator.current).isEqualTo(Route.Device)
+        // Back still walks the same stack it did before the window shrank.
+        compose.runOnIdle { navigator.back() }
+        compose.waitForIdle()
+        assertThat(navigator.current).isEqualTo(Route.Settings)
+    }
+
     // ---- screenshots --------------------------------------------------------------------------------
+
+    @Test
+    @Config(qualifiers = "w240dp-h180dp-xxhdpi")
+    fun `shot picture-in-picture window`() {
+        graph()
+        setShellWithPip(androidx.compose.runtime.mutableStateOf(true))
+        compose.onNodeWithTag("live_pip").assertExists()
+        shot("pip")
+    }
 
     @Test
     fun `shot live tab simulator`() {

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="quick_header">Rýchly prístup</string>
+    <string name="display_pip">Obraz v obraze</string>
+    <string name="display_pip_summary">Keď beží meranie a prejdete na plochu, dávkový príkon a graf zostanú v malom plávajúcom okne</string>
     <string name="quick_widget">Miniaplikácia na domovskej obrazovke</string>
     <string name="quick_widget_summary">Dávkový príkon, úroveň a tlačidlá merania na domovskej obrazovke</string>
     <string name="quick_tile_survey">Dlaždica merania</string>

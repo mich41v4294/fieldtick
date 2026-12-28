@@ -31,20 +31,33 @@ import app.fieldtick.ui.location.LocationIntents
 import app.fieldtick.ui.shell.AppRequest
 import app.fieldtick.ui.shell.FieldTickAppRoot
 import app.fieldtick.ui.shell.ShellViewModel
+import app.fieldtick.ui.pip.PipParamsController
+import app.fieldtick.ui.pip.PipPolicy
+import app.fieldtick.ui.pip.PipSupport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
  * The single activity. Hosts [FieldTickAppRoot]; translates intents (notification taps, "Enable audio")
- * into [AppRequest]s; resumes the remembered detector on a cold start.
+ * into [AppRequest]s; resumes the remembered detector on a cold start; shrinks into a picture-in-picture window
+ * on Home while a survey runs (see [PipPolicy]).
  */
 class MainActivity : ComponentActivity() {
 
     private val shell: ShellViewModel by viewModels { ShellViewModel.factory(app) }
     private val requests = Channel<AppRequest>(Channel.BUFFERED)
+
+    /** The system's per-app picture-in-picture switch; read again on every resume (the user may have changed it). */
+    private val pipAllowedBySystem = MutableStateFlow(false)
+
+    /** Auto-enter wiring; also tells [startActivityForResult] whether auto-enter is armed. Null until [onCreate]. */
+    internal var pip: PipParamsController? = null
+        private set
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -57,6 +70,7 @@ class MainActivity : ComponentActivity() {
             )
         }
         if (savedInstanceState == null) handleIntent(intent)
+        keepPictureInPictureParamsCurrent()
         // Once per process — also after process death, when the activity comes back with saved state.
         if (!app.resumeAttempted) {
             app.resumeAttempted = true
@@ -69,6 +83,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // A permission can be turned off in the system settings while the app is away: look again, so Live can say so.
         PermissionWatch.refresh(this)
+        pipAllowedBySystem.value = PipSupport.systemAllows(this)
         // A survey started in the background (CDM presence, restart) waits for a visible moment to start audio:
         // opening the app is that moment.
         val s = app.graph.state.value
@@ -150,6 +165,42 @@ class MainActivity : ComponentActivity() {
             app.graph.usbMonitor.onAttachIntent()
             requests.trySend(AppRequest.OpenLive)
         }
+    }
+
+    /**
+     * Keeps the picture-in-picture parameters in step with the survey: auto-enter (Home shrinks the app into the window,
+     * as a video player does while it plays) is on only while [PipPolicy] says so. Closing the window only finishes this
+     * activity, like swiping the app away: the survey runs in [RadiacodeService], which does not stop with the task.
+     */
+    private fun keepPictureInPictureParamsCurrent() {
+        pipAllowedBySystem.value = PipSupport.systemAllows(this)
+        val controller = PipParamsController(
+            shell = shell.state,
+            surveyRunning = app.graph.state.map { it.isRunning },
+            systemAllows = pipAllowedBySystem,
+            // Without the feature the system never enters picture-in-picture; there is nothing to keep in step.
+            deviceSupports = PipSupport.deviceSupports(this),
+            apply = { autoEnter, muted ->
+                setPictureInPictureParams(PipSupport.params(autoEnter, listOf(PipSupport.muteAction(this, muted))))
+            },
+            log = { app.graph.session.log(it) },
+            muted = app.graph.state.map { it.audio.muted },
+        )
+        pip = controller
+        lifecycleScope.launch { controller.run() }
+    }
+
+    /**
+     * Every activity this one starts (`startActivity`, the ActivityResult launchers) passes here. While auto-enter is
+     * armed, the launch is marked as not the user leaving, so another app or the system settings (behind "Fix") open
+     * without shrinking FieldTick into picture-in-picture; only Home and Recents do that (see [PipSupport.launchFlags]).
+     */
+    @Deprecated("Deprecated in ComponentActivity; overridden only to mark launches, see the KDoc")
+    @Suppress("DEPRECATION")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        val flags = PipSupport.launchFlags(intent.flags, pip?.armed == true)
+        val marked = if (flags == intent.flags) intent else Intent(intent).setFlags(flags)
+        super.startActivityForResult(marked, requestCode, options)
     }
 
     /** Counts a launch for the one-time "Found a problem? Report it on GitHub" tip (shown from the third start). */

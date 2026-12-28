@@ -150,6 +150,7 @@ fun FieldTickAppRoot(
     onMapFocus: (MapFocus) -> Unit = {},
 ) {
     val state by shell.state.collectAsStateWithLifecycle()
+    val inPictureInPicture = app.fieldtick.ui.pip.rememberInPictureInPicture()
     FieldTickTheme(display = state.display) {
         SystemBarsFollowTheme()
         ProvideTickingNow {
@@ -157,7 +158,9 @@ fun FieldTickAppRoot(
                 when {
                     !state.loaded -> Box(Modifier.fillMaxSize())
                     !state.onboardingDone -> OnboardingRoute(onFinished = shell::finishOnboarding, onTrySimulator = shell::trySimulator)
-                    else -> ProvideAdaptiveInfo { app.fieldtick.ui.location.ShareLocationHost { AppShell(state, requests, onMapFocus) } }
+                    else -> ProvideAdaptiveInfo {
+                        app.fieldtick.ui.location.ShareLocationHost { AppShell(state, requests, onMapFocus, inPictureInPicture = inPictureInPicture) }
+                    }
                 }
             }
         }
@@ -207,6 +210,12 @@ internal fun AppShell(
     onMapFocus: (MapFocus) -> Unit = {},
     navigator: AppNavigator = rememberAppNavigator(),
     connectFlow: ConnectFlow = rememberConnectFlow(),
+    /**
+     * The activity is shown in a picture-in-picture window: only the compact live view is drawn, without navigation,
+     * dialogs or sheets. The navigator, the pages' saved state and their ViewModels stay as they were, so expanding the
+     * window returns to the same screen.
+     */
+    inPictureInPicture: Boolean = false,
 ) {
     val focus by rememberUpdatedState(onMapFocus)
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -248,6 +257,13 @@ internal fun AppShell(
                 }
             }
         }
+    }
+    // The pages' decorators (saved state, ViewModels) live here, outside the picture-in-picture switch below: dropping the
+    // NavDisplay while the window is small keeps every page's state, as on a tab switch.
+    val shown = rememberAppEntries(navigator, connectFlow, onMapFocus = focus)
+    if (inPictureInPicture) {
+        app.fieldtick.ui.pip.LivePipRoute()
+        return
     }
     // Bar on phones in portrait; a rail from the medium width (landscape phone, foldable, small tablet), so a
     // short landscape window keeps its height for the reading; a labelled rail on large windows.
@@ -293,7 +309,7 @@ internal fun AppShell(
         },
     ) {
         Box(Modifier.fillMaxSize().keyboardOverlapPadding().shellKeyboardShortcuts(navigator)) {
-            AppNavDisplay(navigator, connectFlow, onMapFocus = focus)
+            AppNavDisplay(navigator, shown)
             app.fieldtick.crash.CrashPromptHost(Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
         }
     }
@@ -339,11 +355,19 @@ internal fun AppShell(
     )
 }
 
+/** Every tab's decorated pages (see [rememberShownEntries]) for [AppNavDisplay]. */
+@Composable
+private fun rememberAppEntries(nav: AppNavigator, connectFlow: ConnectFlow, onMapFocus: (MapFocus) -> Unit): List<NavEntry<Route>> {
+    val back: () -> Unit = { nav.back() }
+    val provider = appEntryProvider(nav, connectFlow, onMapFocus, back)
+    val paneProvider = remember(nav, provider) { withPaneMetadata(nav, provider) }
+    return rememberShownEntries(nav, paneProvider)
+}
+
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-private fun AppNavDisplay(navigator: AppNavigator, connectFlow: ConnectFlow, onMapFocus: (MapFocus) -> Unit) {
+private fun AppNavDisplay(navigator: AppNavigator, shown: List<NavEntry<Route>>) {
     val nav = navigator
-    val back: () -> Unit = { nav.back() }
     // "Add a printer" in the label sheet jumps to Settings › Printers.
     val printContext = androidx.compose.ui.platform.LocalContext.current
     DisposableEffect(nav) {
@@ -354,9 +378,6 @@ private fun AppNavDisplay(navigator: AppNavigator, connectFlow: ConnectFlow, onM
     val tabSwitch: () -> ContentTransform = {
         fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(90))
     }
-    val provider = appEntryProvider(nav, connectFlow, onMapFocus, back)
-    val paneProvider = remember(nav, provider) { withPaneMetadata(nav, provider) }
-    val shown = rememberShownEntries(nav, paneProvider)
     // Wide windows: a list and its detail share one pane scaffold (Records, Settings, Group); narrow ones ignore it.
     val listDetail = rememberListDetailSceneStrategy<Route>(
         // One entry per back: the detail pane may fall back to its placeholder, which is not a "value change" for the scaffold.

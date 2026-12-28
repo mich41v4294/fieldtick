@@ -219,6 +219,7 @@ object SettingsRegistry {
         app("display.keepScreenOn", SettingType.BOOLEAN, d.display.keepScreenOn, display + "display_outdoor_header", "display_keep_on", "display_keep_on_summary") { it.display.keepScreenOn },
         app("display.appearance", SettingType.ENUM, d.display.appearance, display + "display_appearance_header", "display_appearance", "display_appearance_summary") { it.display.appearance },
         app("display.dynamicColor", SettingType.BOOLEAN, d.display.dynamicColor, display + "display_appearance_header", "display_dynamic", "display_dynamic_summary") { it.display.dynamicColor },
+        app("display.pictureInPicture", SettingType.BOOLEAN, d.display.pictureInPicture, display + "quick_header", "display_pip", "display_pip_summary") { it.display.pictureInPicture },
         // ---- Watch
         app("watch.hapticGeiger", SettingType.BOOLEAN, d.watch.hapticGeiger, watch + "watch_on_watch_header", "watch_haptic_geiger") { it.watch.hapticGeiger },
         app("watch.relayHz", SettingType.INT, d.watch.relayHz, watch + "watch_on_watch_header", "watch_relay", unit = "Hz") { it.watch.relayHz },

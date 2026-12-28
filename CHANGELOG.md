@@ -3,6 +3,13 @@
 ## [0.1.0](https://github.com/mich41v4294/fieldtick/compare/v0.1.0...v0.1.0) (2026-12-28)
 
 
+### Bug fixes
+
+* keep group mode and dose notices from crashing the app at start-up; deflake two tests ([ba987c6](https://github.com/mich41v4294/fieldtick/commit/ba987c6d4e843b2d629481a4acdda09a83273e58))
+
+## [0.1.0](https://github.com/mich41v4294/fieldtick/compare/v0.1.0...v0.1.0) (2026-12-28)
+
+
 ### Features
 
 * co-organizers, history sharing, R8, settings search and UI audit fixes ([14757c9](https://github.com/mich41v4294/fieldtick/commit/14757c97d9d6e56a474b787adc79447c6cb2e260))

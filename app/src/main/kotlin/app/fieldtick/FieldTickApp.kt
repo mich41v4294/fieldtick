@@ -26,6 +26,7 @@ import app.fieldtick.crash.CrashReportsAccess
 import app.fieldtick.backup.FolderBackupWorker
 import app.fieldtick.ui.checksource.CheckSourceReminderWorker
 import app.fieldtick.detector.linegeiger.LineGeigerDriver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import app.fieldtick.session.Target
 import app.fieldtick.ui.records.SharedRecordsPrefs
@@ -72,16 +73,21 @@ class FieldTickApp : Application() {
         // Detector request flow: the real (read-only) capture engine.
         DetectorCaptureEngine.factory = { AndroidDetectorCapturePort(it) }
         graph.appScope.launch(Dispatchers.IO) {
-            // Group mode builds its engine (database, Keystore) off the main thread.
-            if (graph.groupCore != null) graph.groupRuntime.start()
-            graph.groupNotifier?.start(graph.appScope)
+            // Group mode builds its engine (database, Keystore) off the main thread. A failure here (Keystore, storage)
+            // must not take the whole app down from the app scope: group mode then stays unavailable, the rest works.
+            runCatching {
+                if (graph.groupCore != null) graph.groupRuntime.start()
+                graph.groupNotifier?.start(graph.appScope)
+            }.onFailure { if (it is CancellationException) throw it else Log.e(TAG, "group mode start-up failed", it) }
         }
         graph.appScope.launch(Dispatchers.IO) {
             // Personal dose log: one notice per period when a reference level the user set is reached (idle while none is set).
-            val d = graph.data
-            DoseLevelNotifier(
-                this@FieldTickApp, d.settings.settings.map { it.doseLog }, { d.doseLog.changes() }, { zone -> d.doseLog.inputs(zone) },
-            ).start(graph.appScope)
+            runCatching {
+                val d = graph.data
+                DoseLevelNotifier(
+                    this@FieldTickApp, d.settings.settings.map { it.doseLog }, { d.doseLog.changes() }, { zone -> d.doseLog.inputs(zone) },
+                ).start(graph.appScope)
+            }.onFailure { if (it is CancellationException) throw it else Log.w(TAG, "dose level notices unavailable", it) }
         }
         graph.appScope.launch(Dispatchers.IO) {
             // Warm the SharedPreferences the UI reads (remembered detector), so the main thread never waits on disk.

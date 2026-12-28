@@ -14,6 +14,7 @@ import app.fieldtick.qr.label.LabelContent
 import app.fieldtick.sessions.model.BrotherJobUi
 import app.fieldtick.sessions.model.PrinterReadiness
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -311,17 +312,18 @@ class BrotherPrintControllerTest {
                 },
             )
             printers.forEach { controller.refreshStatus(it.id) }
-            // Wait for the state itself, not a wall-clock budget: on a loaded machine (parallel test JVMs) eight IO threads
-            // meeting at the barrier can take longer than a few seconds, which made a fixed 10 s wait flaky. A lost update
-            // never settles, so it still fails (at the generous bound).
+            // Wait until every printer has a result. [printers] is combined on an IO thread and can lag the refreshes: its
+            // first snapshot (all Unknown, taken before any refresh) has no "Checking" in it either, so "none Checking"
+            // alone accepted that snapshot on a loaded machine. A lost update stays on Checking and fails at the bound.
             val settled = runBlocking {
                 kotlinx.coroutines.withTimeoutOrNull(60_000) {
-                    controller.printers.first { list -> list.size == n && list.none { it.readiness == PrinterReadiness.Checking } }
+                    controller.printers.first { list ->
+                        list.size == n && list.none { it.readiness == PrinterReadiness.Checking || it.readiness == PrinterReadiness.Unknown }
+                    }
                 }
             }
-            assertThat(settled).isNotNull()
-            assertThat(controller.printers.value.map { it.readiness }).hasSize(n)
-            controller.printers.value.forEach { assertThat(it.readiness).isInstanceOf(PrinterReadiness.Ready::class.java) }
+            assertWithMessage("round $round: ${controller.printers.value.map { it.readiness }}").that(settled).isNotNull()
+            settled!!.forEach { assertWithMessage("round $round: ${it.name}").that(it.readiness).isInstanceOf(PrinterReadiness.Ready::class.java) }
         }
     }
 

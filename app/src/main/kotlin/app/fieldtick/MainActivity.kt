@@ -6,6 +6,7 @@ import app.fieldtick.ui.map.NavKind
 import app.fieldtick.ui.map.MapFocus
 import android.content.Context
 import android.content.Intent
+import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.hardware.usb.UsbManager
 import android.os.Bundle
@@ -81,6 +82,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        ownLaunch = false
         // A permission can be turned off in the system settings while the app is away: look again, so Live can say so.
         PermissionWatch.refresh(this)
         pipAllowedBySystem.value = PipSupport.systemAllows(this)
@@ -198,9 +200,42 @@ class MainActivity : ComponentActivity() {
     @Deprecated("Deprecated in ComponentActivity; overridden only to mark launches, see the KDoc")
     @Suppress("DEPRECATION")
     override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        ownLaunch = true
         val flags = PipSupport.launchFlags(intent.flags, pip?.armed == true)
         val marked = if (flags == intent.flags) intent else Intent(intent).setFlags(flags)
         super.startActivityForResult(marked, requestCode, options)
+    }
+
+    /**
+     * Launches through an IntentSender (the companion-device chooser of the Connect flow, `StartIntentSenderForResult`)
+     * do not pass [startActivityForResult]: mark them the same way.
+     */
+    @Deprecated("Deprecated in ComponentActivity; overridden only to mark launches, see startActivityForResult")
+    @Suppress("DEPRECATION")
+    override fun startIntentSenderForResult(
+        intent: IntentSender,
+        requestCode: Int,
+        fillInIntent: Intent?,
+        flagsMask: Int,
+        flagsValues: Int,
+        extraFlags: Int,
+        options: Bundle?,
+    ) {
+        ownLaunch = true
+        val add = PipSupport.launchFlags(0, pip?.armed == true)
+        super.startIntentSenderForResult(intent, requestCode, fillInIntent, flagsMask or add, flagsValues or add, extraFlags, options)
+    }
+
+    /** One of this activity's own launches is under way (reset when the activity is back in front). */
+    private var ownLaunch = false
+
+    /** Android 12/12L: Home while a survey runs shrinks the app here (see [PipSupport.systemAutoEnter]). */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (PipSupport.enterOnUserLeave(pip?.armed == true, ownLaunch)) {
+            runCatching { enterPictureInPictureMode(PipSupport.params(autoEnter = false, listOf(PipSupport.muteAction(this, app.graph.state.value.audio.muted)))) }
+                .onFailure { app.graph.session.log("picture-in-picture: ${it.message}") }
+        }
     }
 
     /** Counts a launch for the one-time "Found a problem? Report it on GitHub" tip (shown from the third start). */

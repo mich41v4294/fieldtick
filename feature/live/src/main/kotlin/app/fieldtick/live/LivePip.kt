@@ -74,9 +74,16 @@ fun LivePip(state: LiveUiState, modifier: Modifier = Modifier) {
         // The window is tiny: text grows with the font scale only a little, or the value would not fit at all.
         FtCapFontScale(1.15f) {
             val mode = LiveVisuals.heroMode(state)
-            // Any alarm (and a lost connection) turns the whole window into the alarm colour: it must stand out on the home screen.
-            val loud = state.level != AlarmLevel.NONE
-            val palette = levelPalette(state.level)
+            // Any alarm (and a lost connection) turns the whole window into the alarm colour: it must stand out on the home
+            // screen. Same rule as the Live hero (HeroReading): no data = connection lost, whatever level was held over;
+            // while connecting or reconnecting an old alarm level does not colour the window.
+            val level = when (mode) {
+                LiveVisuals.HeroMode.NO_DATA -> AlarmLevel.CONNECTION_LOST
+                LiveVisuals.HeroMode.VALUE -> state.level
+                else -> AlarmLevel.NONE
+            }
+            val loud = level != AlarmLevel.NONE
+            val palette = levelPalette(level)
             val background = if (loud) palette.strong else MaterialTheme.colorScheme.surface
             val content = if (loud) palette.onStrong else MaterialTheme.colorScheme.onSurface
             Surface(modifier.fillMaxSize(), color = background, contentColor = content) {
@@ -183,7 +190,7 @@ private fun PipValue(state: LiveUiState, mode: LiveVisuals.HeroMode, content: Co
     val value = if (cpsHero) LiveFormat.cps(r.cps) else (if (r.doseRateEstimated) "≈" else "") + LiveFormat.doseRate(r.doseRateMicroSvH, unit)
     val unitText = if (cpsHero) stringResource(R.string.live_cps) else LiveFormat.doseRateUnit(r.doseRateMicroSvH, unit)
     val levelLabel = stringResource(levelText(state.level))
-    val description = "$value $unitText, $levelLabel"
+    val description = "$value\u00A0$unitText, $levelLabel"
     Row(
         modifier.height(valueHeight).semantics(mergeDescendants = true) { contentDescription = description },
         verticalAlignment = Alignment.CenterVertically,

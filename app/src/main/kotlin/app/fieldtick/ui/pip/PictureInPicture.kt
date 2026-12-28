@@ -92,10 +92,10 @@ object PipSupport {
      * Any app action replaces them (WM Shell `PhonePipMenuController.resolveMenuActions`), so the app always passes
      * [muteAction]. Deactivating that session instead would cost the earbud gestures while the window shows.
      */
-    fun params(autoEnter: Boolean, actions: List<RemoteAction> = emptyList()): PictureInPictureParams =
+    fun params(autoEnter: Boolean, actions: List<RemoteAction> = emptyList(), sdk: Int = Build.VERSION.SDK_INT): PictureInPictureParams =
         PictureInPictureParams.Builder()
             .setAspectRatio(Rational(PipPolicy.ASPECT_WIDTH, PipPolicy.ASPECT_HEIGHT))
-            .setAutoEnterEnabled(autoEnter)
+            .setAutoEnterEnabled(systemAutoEnter(autoEnter, sdk))
             .setSeamlessResizeEnabled(false)
             .setActions(actions)
             .build()
@@ -133,6 +133,21 @@ object PipSupport {
      * lacks the `userLeaving &&`), so the flag would shrink the app on every launch, car mode included; 12 auto-enters
      * on a task switch whatever the flag says. Nothing is added while auto-enter is off.
      */
+    /**
+     * The system's own auto-enter is used from Android 13 only. On 12 and 12L it also fires on the app's own launches into
+     * another task (the settings behind "Fix", a navigation app, a share target) and no launch flag prevents that, so
+     * there the activity enters picture-in-picture itself on Home ([enterOnUserLeave]).
+     */
+    fun systemAutoEnter(autoEnter: Boolean, sdk: Int = Build.VERSION.SDK_INT): Boolean =
+        autoEnter && sdk >= Build.VERSION_CODES.TIRAMISU
+
+    /**
+     * Android 12/12L: enter picture-in-picture from `onUserLeaveHint` (Home, Recents) while auto-enter is [armed], but not
+     * when the hint comes from one of the app's own launches ([ownLaunch]), which the system reports as user leaving too.
+     */
+    fun enterOnUserLeave(armed: Boolean, ownLaunch: Boolean, sdk: Int = Build.VERSION.SDK_INT): Boolean =
+        armed && !ownLaunch && sdk < Build.VERSION_CODES.TIRAMISU
+
     fun launchFlags(flags: Int, armed: Boolean, sdk: Int = Build.VERSION.SDK_INT): Int =
         if (armed && sdk >= Build.VERSION_CODES.TIRAMISU) flags or Intent.FLAG_ACTIVITY_NO_USER_ACTION else flags
 }
@@ -162,4 +177,17 @@ fun LivePipRoute(modifier: Modifier = Modifier) {
     val vm: LiveViewModel = viewModel(key = "picture-in-picture", factory = LiveViewModel.factory(app))
     val state by vm.state.collectAsStateWithLifecycle()
     LivePip(state, modifier.semantics { testTag = "live_pip" })
+}
+
+/**
+ * Keeps the window's [LiveViewModel] subscribed while a survey runs, so the window's first frame (and the system's entry
+ * snapshot) already shows the current reading and alarm colours instead of the model's empty start state. Call it on
+ * every composition of the shell while a survey runs, outside the picture-in-picture switch; [LivePipRoute] then uses
+ * the same model (same key, the activity's store).
+ */
+@Composable
+fun PipLiveWarmUp() {
+    val app = LocalContext.current.app
+    val vm: LiveViewModel = viewModel(key = "picture-in-picture", factory = LiveViewModel.factory(app))
+    vm.state.collectAsStateWithLifecycle()
 }

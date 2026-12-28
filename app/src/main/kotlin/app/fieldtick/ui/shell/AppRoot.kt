@@ -1,5 +1,7 @@
 package app.fieldtick.ui.shell
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import android.graphics.Color as AndroidColor
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -159,7 +161,7 @@ fun FieldTickAppRoot(
                     !state.loaded -> Box(Modifier.fillMaxSize())
                     !state.onboardingDone -> OnboardingRoute(onFinished = shell::finishOnboarding, onTrySimulator = shell::trySimulator)
                     else -> ProvideAdaptiveInfo {
-                        app.fieldtick.ui.location.ShareLocationHost { AppShell(state, requests, onMapFocus, inPictureInPicture = inPictureInPicture) }
+                        app.fieldtick.ui.location.ShareLocationHost(hidden = inPictureInPicture) { AppShell(state, requests, onMapFocus, inPictureInPicture = inPictureInPicture) }
                     }
                 }
             }
@@ -261,6 +263,13 @@ internal fun AppShell(
     // The pages' decorators (saved state, ViewModels) live here, outside the picture-in-picture switch below: dropping the
     // NavDisplay while the window is small keeps every page's state, as on a tab switch.
     val shown = rememberAppEntries(navigator, connectFlow, onMapFocus = focus)
+    // While a survey runs (when Home can shrink the app) the window's Live model stays subscribed: the window opens on
+    // the current reading, not on an empty start state.
+    val pipContext = androidx.compose.ui.platform.LocalContext.current
+    val surveyRunning by androidx.compose.runtime.remember(pipContext) {
+        pipContext.app.graph.state.map { it.isRunning }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = false)
+    if (surveyRunning || inPictureInPicture) app.fieldtick.ui.pip.PipLiveWarmUp()
     if (inPictureInPicture) {
         app.fieldtick.ui.pip.LivePipRoute()
         return

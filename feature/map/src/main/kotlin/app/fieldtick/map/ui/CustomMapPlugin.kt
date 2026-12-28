@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import app.fieldtick.export.PointDetails
+import app.fieldtick.export.PointRecord
 import app.fieldtick.map.ClusterLabels
 import app.fieldtick.map.CustomMapGeoJson
 import app.fieldtick.map.CustomPointInfo
@@ -19,7 +21,9 @@ import app.fieldtick.model.CustomMapStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.withContext
@@ -39,6 +43,9 @@ import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonOptions
 import org.maplibre.android.style.sources.GeoJsonSource
+
+/** Refresh signals of the indexed layers: one at once on subscription, then every [refresh] (camera idle, map attached). */
+internal fun indexedRefreshes(refresh: MutableSharedFlow<Unit>): Flow<Unit> = refresh.onSubscription { emit(Unit) }
 
 /** Reusable renderer for imported/user-created points, areas, routes and tracks. */
 class CustomMapPlugin : MapOverlayPlugin {
@@ -98,8 +105,9 @@ class CustomMapPlugin : MapOverlayPlugin {
             setIndexedPayload(GeoJsonBuilder.EMPTY)
             return
         }
-        refresh.tryEmit(Unit)
-        refresh.debounce(DEBOUNCE_MS).collectLatest { renderIndexed() }
+        // The first slice is asked for on subscription: a tryEmit before collecting would be dropped (the flow has no
+        // replay), and the layer then stayed blank until the user moved the map.
+        indexedRefreshes(refresh).debounce(DEBOUNCE_MS).collectLatest { renderIndexed() }
     }
 
     private suspend fun renderIndexed() {
@@ -154,8 +162,9 @@ class CustomMapPlugin : MapOverlayPlugin {
 
     /** Builds off the main thread, then atomically replaces the retained payload. */
     suspend fun update(newLayers: List<CustomMapLayer>) {
-        layers = newLayers
         val json = withContext(Dispatchers.Default) { CustomMapGeoJson.layers(newLayers) }
+        // Swapped together with the payload: a tapped feature's point reference always indexes the list it was built from.
+        layers = newLayers
         setPayload(json)
     }
 
@@ -174,6 +183,8 @@ class CustomMapPlugin : MapOverlayPlugin {
             this.map?.removeOnCameraIdleListener(idleListener)
             this.map = map
             map.addOnCameraIdleListener(idleListener)
+            // A query that ran before the map was attached had no viewport: ask again now.
+            if (indexed.isNotEmpty()) refresh.tryEmit(Unit)
         }
         if (!style.isFullyLoaded || style.getSource(SRC) != null) return
         for ((k, bmp) in badges) style.addImage(k, bmp)
@@ -323,9 +334,15 @@ class CustomMapPlugin : MapOverlayPlugin {
             IndexedLayerGeoJson.parseId(id) != null ->
                 IndexedLayerGeoJson.point(indexed, id)?.let(onPointTap) ?: return false
             else -> {
-                val name = if (hit.hasProperty(CustomMapGeoJson.P_POINT_NAME)) hit.getStringProperty(CustomMapGeoJson.P_POINT_NAME).orEmpty() else ""
-                val desc = if (hit.hasProperty(CustomMapGeoJson.P_POINT_DESC)) hit.getStringProperty(CustomMapGeoJson.P_POINT_DESC).orEmpty() else ""
-                onPointTap(CustomPointInfo(layerName, name, desc, latLng.latitude, latLng.longitude))
+                val ref = if (hit.hasProperty(CustomMapGeoJson.P_POINT_REF)) hit.getStringProperty(CustomMapGeoJson.P_POINT_REF) else null
+                // The map applies a new GeoJSON asynchronously: a ref of the previous payload could index a changed list, so
+                // the point must also sit where the tapped feature is.
+                val at = hit.geometry() as? org.maplibre.geojson.Point
+                val point = CustomMapGeoJson.parsePointRef(ref)?.let { (li, wi) -> layers.getOrNull(li)?.waypoints?.getOrNull(wi) }
+                    ?.takeIf { at == null || (Math.abs(it.lat - at.latitude()) < 1e-5 && Math.abs(it.lon - at.longitude()) < 1e-5) }
+                val details = point?.let { PointRecord.of(it.name, it.description, it.comment, it.type, it.links, it.extensions).details() }
+                    ?: PointDetails.EMPTY
+                onPointTap(CustomPointInfo(layerName, details, point?.lat ?: latLng.latitude, point?.lon ?: latLng.longitude))
                 onFeatureClick(id, layerName)
             }
         }

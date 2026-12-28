@@ -18,7 +18,8 @@
     <string name="ft_map_locate_no_permission">Poloha je pro FieldTick vypnutá, mapa proto neukáže, kde jste.</string>
     <string name="ft_map_locate_waiting">Čekám na GPS. Vyjděte ven nebo chvíli počkejte.</string>
     <string name="ft_map_custom_indexing">Připravuji vrstvu „%1$s“ pro mapu (%2$d&#160;%%)</string>
-    <string name="ft_map_custom_point_unnamed">Bezejmenný bod</string>
+    <string name="ft_map_point_photos_from">Fotky z %1$s</string>
+    <string name="ft_map_point_links_open">Odkazy se otevřou v prohlížeči: %1$s</string>
     <string name="ft_map_load_problem">Mapa se nenačte (jste offline?)</string>
     <string name="ft_map_load_problem_offline">Mapu tady nejde načíst z offline balíčků</string>
     <string name="ft_map_load_use_pack">Použít offline balíček</string>

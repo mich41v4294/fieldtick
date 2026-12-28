@@ -1,35 +1,23 @@
 package app.fieldtick.community.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BrokenImage
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -58,25 +46,9 @@ import kotlin.math.roundToInt
 /** Photo loader used by [CommunityImage]. The route installs the caching loader; tests install a fake. */
 val LocalCommunityImageLoader = staticCompositionLocalOf<CommunityImageLoader> { CommunityImageLoader { _, _ -> null } }
 
-private sealed interface Img {
-    data object Loading : Img
-    data class Ok(val bmp: ImageBitmap) : Img
-    data object Failed : Img
-}
-
 @Composable
 fun CommunityImage(url: String, maxPx: Int, contentDescription: String?, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
-    val loader = LocalCommunityImageLoader.current
-    val state by produceState<Img>(Img.Loading, url, maxPx, loader) {
-        value = loader.load(url, maxPx)?.let { Img.Ok(it.asImageBitmap()) } ?: Img.Failed
-    }
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-        when (val s = state) {
-            is Img.Ok -> Image(s.bmp, contentDescription, Modifier.fillMaxSize(), contentScale = contentScale)
-            Img.Loading -> Icon(Icons.Rounded.Image, null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(32.dp))
-            Img.Failed -> Icon(Icons.Rounded.BrokenImage, contentDescription, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(32.dp))
-        }
-    }
+    GalleryImage(url, maxPx, contentDescription, modifier, LocalCommunityImageLoader.current, contentScale)
 }
 
 /** Station history: area + line, coloured by the latest value; min/max labels. */

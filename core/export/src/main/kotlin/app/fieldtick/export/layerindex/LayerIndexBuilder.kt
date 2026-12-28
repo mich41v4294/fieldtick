@@ -3,10 +3,12 @@ package app.fieldtick.export.layerindex
 import app.fieldtick.export.ExportFormatException
 import app.fieldtick.export.GpxAreas
 import app.fieldtick.export.GpxReader
+import app.fieldtick.export.PointRecord
 import app.fieldtick.model.CustomMapPathKind
 import app.fieldtick.model.CustomMapPoint
 import app.fieldtick.model.CustomMapStyle
 import java.io.BufferedOutputStream
+import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.io.FilterInputStream
@@ -16,18 +18,22 @@ import java.io.InputStream
  * Builds the on-disk spatial index ([LayerIndex]) of one GPX layer in a single streaming pass over the file.
  *
  * Memory is bounded by the point count, not by the file: about 24 bytes per waypoint (E7 coordinates, name
- * offset, colour/type ids, sort key) and 8 + 4 bytes per path point live on the heap while building; names and
- * descriptions are spooled to a temporary file, never held. For 1M waypoints that is ~25 MB.
+ * offset, colour/type ids, sort key) and 8 + 4 bytes per path point live on the heap while building; each point's
+ * details (see [PointRecord]) are parsed once and spooled to a temporary file, never held. For 1M waypoints that is ~25 MB.
  *
  * File layout (big endian, version [VERSION]):
  * ```
  * header (128 B) | points N x 20 B (morton, lat, lon, nameOff, colour) sorted by morton
- * | names blob | palette | cluster directory + per-level cells (16 B: key,count,lat,lon)
+ * | records blob | palette | cluster directory + per-level cells (16 B: key,count,lat,lon)
  * | segments (32 B) | segment points (12 B: lat, lon, Douglas-Peucker importance)
  * ```
+ * A record (version 2 and later) is the parsed details of one waypoint, every string UTF-8 with an u16 byte length, name first
+ * so a search reads only that: `name | type | text | u16 fields, (label, value)* | u16 links, (u8 flags, url, label)*`.
+ * Version 1 kept the raw description clipped to 1200 bytes, which cut OsmAnd HTML in mid-tag; version 3 adds OsmAnd data
+ * extensions to the fields and shows plain decimals without trailing zeros.
  */
 object LayerIndexBuilder {
-    const val VERSION = 1
+    const val VERSION = 3
     const val MAGIC = 0x46544C58 // "FTLX"
     internal const val HEADER = 128
     internal const val POINT_BYTES = 20
@@ -36,8 +42,9 @@ object LayerIndexBuilder {
     internal const val SEGPT_BYTES = 12
     internal const val MAX_LEVEL = 15
 
-    private const val MAX_NAME_BYTES = 240
-    private const val MAX_DESC_BYTES = 1200
+    /** Most bytes stored per waypoint record; fields and links beyond it are left out whole, never cut. */
+    internal const val MAX_RECORD_BYTES = 24_000
+    private const val MAX_STRING_BYTES = 8_000
 
     data class Stats(val points: Int, val segments: Int, val pathPoints: Int, val clusterLevels: Int, val fileBytes: Long, val areas: Int = 0)
 
@@ -165,21 +172,51 @@ object LayerIndexBuilder {
             lon[n] = Geo.e7(point.lon)
             colorId[n] = colors.id(point.style.color).toShort()
             typeId[n] = types.id(point.type).toShort()
-            nameOff[n] = writeText(point.name, point.description.ifBlank { point.comment })
+            nameOff[n] = writeRecord(
+                PointRecord.of(point.name, point.description, point.comment, point.type, point.links, point.extensions),
+            )
             n++
         }
 
-        private fun writeText(name: String, desc: String): Int {
-            if (name.isBlank() && desc.isBlank()) return -1
-            val nb = clip(name.trim(), MAX_NAME_BYTES)
-            val db = clip(desc.trim(), MAX_DESC_BYTES)
-            val size = 4 + nb.size + db.size
+        private val recordBytes = ByteArrayOutputStream(1024)
+        private val record = DataOutputStream(recordBytes)
+
+        private fun writeRecord(r: PointRecord): Int {
+            if (r.isEmpty) return -1
+            recordBytes.reset()
+            str(r.name); str(r.type); str(r.text)
+            // Counts are written after the items that fit, so build the item runs first.
+            var budget = MAX_RECORD_BYTES - recordBytes.size() - 4
+            val fields = ArrayList<Pair<ByteArray, ByteArray>>()
+            for (f in r.fields) {
+                val k = clip(f.label, MAX_STRING_BYTES); val v = clip(f.value, MAX_STRING_BYTES)
+                val cost = 4 + k.size + v.size
+                if (cost > budget) break
+                budget -= cost; fields += k to v
+            }
+            val links = ArrayList<Triple<Boolean, ByteArray, ByteArray>>()
+            for (l in r.links) {
+                val u = clip(l.url, MAX_STRING_BYTES); val t = clip(l.label, MAX_STRING_BYTES)
+                val cost = 5 + u.size + t.size
+                if (cost > budget) break
+                budget -= cost; links += Triple(l.image, u, t)
+            }
+            record.writeShort(fields.size)
+            for ((k, v) in fields) { record.writeShort(k.size); record.write(k); record.writeShort(v.size); record.write(v) }
+            record.writeShort(links.size)
+            for ((img, u, t) in links) { record.writeByte(if (img) 1 else 0); record.writeShort(u.size); record.write(u); record.writeShort(t.size); record.write(t) }
+            record.flush()
+            val size = recordBytes.size()
             if (namesFull || namesLen + size > Int.MAX_VALUE / 2) { namesFull = true; return -1 }
             val off = namesLen.toInt()
-            namesOut.writeShort(nb.size); namesOut.write(nb)
-            namesOut.writeShort(db.size); namesOut.write(db)
+            recordBytes.writeTo(namesOut)
             namesLen += size
             return off
+        }
+
+        private fun str(v: String) {
+            val b = clip(v, MAX_STRING_BYTES)
+            record.writeShort(b.size); record.write(b)
         }
 
         override fun beginSegment(kind: CustomMapPathKind, name: String, style: CustomMapStyle) {

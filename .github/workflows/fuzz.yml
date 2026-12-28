@@ -14,8 +14,8 @@ name: Fuzz
 
 on:
   schedule:
-    # Weekly while the repo is private (Actions minutes quota); switch to nightly ("17 2 * * *") once public.
-    - cron: "17 2 * * 0"
+    # Nightly (the repository is public, so Actions minutes are free).
+    - cron: "17 2 * * *"
   workflow_dispatch:
 
 permissions:

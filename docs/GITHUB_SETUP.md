@@ -23,7 +23,9 @@ JSON
 ```
 
 Code scanning needs no setup: `codeql.yml` uploads the results (Security > Code scanning). The dependency graph is on by default
-for public repositories, which `dependency-review.yml` needs. Do not enable CodeQL "default setup" as well; the workflow is the
+for public repositories, which `dependency-review.yml` needs. `dependency-graph.yml` submits the resolved Gradle
+dependencies (GitHub cannot resolve them from the Gradle files), so Dependabot alerts (Settings > Code security > Dependabot
+alerts, on) and the review cover transitive Android and Kotlin libraries too. Do not enable CodeQL "default setup" as well; the workflow is the
 configuration (two setups conflict).
 
 ## 3. Actions permissions
@@ -66,6 +68,7 @@ Check names are the job names shown in the pull request checks:
 | `Analyze (java-kotlin)` | `codeql.yml` | yes (after its first successful run, so GitHub knows the name; the CodeQL jobs only run once the repository is public) |
 | `Analyze (actions)` | `codeql.yml` | yes (same) |
 | `Dependency review` | `dependency-review.yml` | yes |
+| `Submit the Gradle dependency graph` | `dependency-graph.yml` | no (the review waits for its snapshot) |
 | `Compare screenshots with the main baseline` | `ci.yml` | **no**, informational by design |
 
 ```sh

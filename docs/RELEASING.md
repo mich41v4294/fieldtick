@@ -612,11 +612,9 @@ The policy is [`PRIVACY.md`](../PRIVACY.md) (+ `PRIVACY.cs.md`, `PRIVACY.sk.md`)
 policy, with an "Open online version" link.
 
 **Public URL (Play Console › App content › Privacy policy).** https://github.com/mich41v4294/fieldtick/blob/main/PRIVACY.md
-(`privacy_policy_url` in `feature/settings/src/main/res/values/privacy_url.xml` is the single place the app reads it from). Released builds point there; before the repository goes public the in-app "Open online version" link 404s for testers, which is acceptable because the app shows the bundled policy text first.
-The repository becomes public with the first release; until then it is private and that URL is not reachable, so pre-release
-Play tracks (internal/closed testing) use the interim copy published as an unlisted gist: https://gist.github.com/<user>/<gist-id>
-(update it with `gh gist edit <gist-id> -f <file> <file>` if a policy file changes before release).
-At release: make the repository public, switch the Play Console privacy URL to the repository URL, then delete the gist.
+(`privacy_policy_url` in `feature/settings/src/main/res/values/privacy_url.xml` is the single place the app reads it from).
+The repository is public since the first release (0.1.0), so this URL is reachable; use it in Play Console. The interim
+gist used for pre-release testing tracks is no longer needed and can be deleted.
 
 ### Data safety answers (default build, Play)
 

@@ -32,3 +32,7 @@ jobs:
           fail-on-severity: high
           comment-summary-in-pr: on-failure
           license-check: false
+          # Wait for the Gradle snapshot of this pull request (dependency-graph.yml): without it only the statically
+          # parsed manifests are compared and transitive Android/Kotlin libraries are missed.
+          retry-on-snapshot-warnings: true
+          retry-on-snapshot-warnings-timeout: 900

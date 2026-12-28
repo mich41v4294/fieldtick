@@ -1,0 +1,36 @@
+# Baseline profile of the watch app (ART: compile these ahead of time at install / first background dexopt).
+#
+# The watch app is usually installed by the phone or by adb, not by Google Play, so it gets no cloud profile: without
+# this file all of its own code would run interpreted/JIT until the watch's idle-and-charging background dexopt.
+# Compose, Wear Compose and the other AndroidX libraries ship their own profiles, which AGP merges with this one;
+# profileinstaller (pulled in by Compose) writes the result on first launch.
+#
+# Hand-written with wildcards: the whole first-party code is small and on the hot paths (start-up, LIVE / ACTIONS /
+# STATUS, the Data Layer frame path, guard service, tile and complications), so all of it is listed.
+
+# First-party code: the watch app and the modules it shares with the phone.
+HSPLapp/fieldtick/wear/**->**(**)**
+Lapp/fieldtick/wear/**;
+HSPLapp/fieldtick/wearbridge/**->**(**)**
+Lapp/fieldtick/wearbridge/**;
+HSPLapp/fieldtick/model/*->**(**)**
+Lapp/fieldtick/model/*;
+HSPLapp/fieldtick/model/crash/**->**(**)**
+Lapp/fieldtick/model/crash/**;
+HSPLapp/fieldtick/audio/**->**(**)**
+Lapp/fieldtick/audio/**;
+
+# Libraries without a profile of their own that run on our hot paths: the Ongoing Activity (guard notification), the
+# tile and complication builders (each tile or complication request may start the process cold).
+HSPLandroidx/wear/ongoing/**->**(**)**
+Landroidx/wear/ongoing/**;
+HSPLandroidx/wear/tiles/*->**(**)**
+Landroidx/wear/tiles/*;
+HSPLandroidx/wear/protolayout/*->**(**)**
+Landroidx/wear/protolayout/*;
+HSPLandroidx/wear/protolayout/material3/**->**(**)**
+Landroidx/wear/protolayout/material3/**;
+HSPLandroidx/wear/watchface/complications/data/**->**(**)**
+Landroidx/wear/watchface/complications/data/**;
+HSPLandroidx/wear/watchface/complications/datasource/**->**(**)**
+Landroidx/wear/watchface/complications/datasource/**;

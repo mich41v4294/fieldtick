@@ -11,7 +11,7 @@ Generated from the merged release manifests (including library manifests) and `d
 |---|---|---|---|---|---|
 | `ACCESS_COARSE_LOCATION` | yes | yes | - | - | Approximate position for the optional GPS track and finds; asked at runtime, the survey works without it. |
 | `ACCESS_FINE_LOCATION` | yes | yes | - | - | Precise position for the optional GPS track, finds and the map; asked at runtime, the survey works without it. |
-| `ACCESS_LOCAL_NETWORK` | yes | yes | - | - | Android 17 local network protection: LAN and Wi-Fi detectors (TCP/HTTP), mDNS discovery and the optional local MQTT broker, and printing sample labels on a Brother printer you set up (raw port 9100). |
+| `ACCESS_LOCAL_NETWORK` | yes | yes | - | - | Android 17 local network protection: LAN and Wi-Fi detectors (TCP/HTTP), mDNS discovery and the optional local MQTT broker, printing sample labels on a Brother printer you set up (raw port 9100), and group mode with friends on the same Wi-Fi or a phone hotspot (asked together with Nearby devices). |
 | `ACCESS_NETWORK_STATE` | yes | yes | - | - | Detect whether a network is up before connecting to a LAN detector, map tiles or an MQTT broker. |
 | `ACCESS_WIFI_STATE` | yes | yes | - | - | Show which Wi-Fi network a LAN detector is reached on, and let group mode check the local network. |
 | `BLUETOOTH_ADVERTISE` | yes | yes | - | - | Group mode: let friends' phones in the same group find yours over Bluetooth during an outing you started or joined (low-power advertisement, no names; asked only when you create or join a group). |

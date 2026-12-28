@@ -118,4 +118,26 @@ class DoseFormatTest {
         assertThat(DoseRateUnit.MICRO_SV_H.exportLabel).isEqualTo("\u00B5Sv/h")
         assertThat(DoseRateUnit.MICRO_R_H.fromMicroSvH(1.0)).isEqualTo(100.0)
     }
+
+    @Test fun energyScalesFromKeVUpToPeV() {
+        assertThat(DoseFormat.energy(0.0, en)).isEqualTo(Measure("0.000", "keV"))
+        assertThat(DoseFormat.energy(661.7, en)).isEqualTo(Measure("662", "keV"))
+        assertThat(DoseFormat.energy(999.4, en)).isEqualTo(Measure("999", "keV"))
+        assertThat(DoseFormat.energy(999.5, en)).isEqualTo(Measure("1.00", "MeV"))
+        assertThat(DoseFormat.energy(12_345.0, en)).isEqualTo(Measure("12.3", "MeV"))
+        assertThat(DoseFormat.energy(4.56e7, en)).isEqualTo(Measure("45.6", "GeV"))
+        // A day at ~100 cps × 300 keV: still three significant digits, not "2 590 GeV".
+        assertThat(DoseFormat.energy(2.59e9, en)).isEqualTo(Measure("2.59", "TeV"))
+        assertThat(DoseFormat.energy(7.8e11, en)).isEqualTo(Measure("780", "TeV"))
+        assertThat(DoseFormat.energy(3.2e12, en)).isEqualTo(Measure("3.20", "PeV"))
+        assertThat(DoseFormat.energy(12_345.0, cs)).isEqualTo(Measure("12,3", "MeV"))
+        assertThat(DoseFormat.energy(Double.NaN, en)).isEqualTo(Measure(DoseFormat.DASH, "keV"))
+    }
+
+    @Test fun energyRateScalesFromKeVPerSecond() {
+        assertThat(DoseFormat.energyRate(41.04, en)).isEqualTo(Measure("41.0", "keV/s"))
+        assertThat(DoseFormat.energyRate(999.5, en)).isEqualTo(Measure("1.00", "MeV/s"))
+        assertThat(DoseFormat.energyRate(1.5e8, en)).isEqualTo(Measure("150", "GeV/s"))
+        assertThat(DoseFormat.energyRate(2.5e9, cs)).isEqualTo(Measure("2,50", "TeV/s"))
+    }
 }

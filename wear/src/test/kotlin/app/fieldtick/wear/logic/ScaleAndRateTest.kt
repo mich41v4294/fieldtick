@@ -115,4 +115,16 @@ class AlarmPolicyTest {
         t.reset()
         assertThat(t.offer("c", 10_001)).isTrue()
     }
+
+    @Test fun statusThrottleKindsAndLongerIntervalWhileUnseen() {
+        val t = StatusThrottle(5_000)
+        assertThat(t.offer("0.21", 0, kind = "value")).isTrue()
+        // Screen off: value updates wait a minute ...
+        assertThat(t.offer("0.22", 30_000, kind = "value") { 60_000 }).isFalse()
+        assertThat(t.offer("0.22", 60_000, kind = "value") { 60_000 }).isTrue()
+        // ... but a state change is never held back.
+        assertThat(t.offer("Phone silent 16 s", 60_500, kind = "silent") { 60_000 }).isTrue()
+        assertThat(t.offer("Phone silent 17 s", 61_500, kind = "silent")).isFalse()
+        assertThat(t.offer("0.30", 62_000, kind = "value") { 60_000 }).isTrue()
+    }
 }

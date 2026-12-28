@@ -1,7 +1,7 @@
 {
   "android.permission.ACCESS_COARSE_LOCATION": "Approximate position for the optional GPS track and finds; asked at runtime, the survey works without it.",
   "android.permission.ACCESS_FINE_LOCATION": "Precise position for the optional GPS track, finds and the map; asked at runtime, the survey works without it.",
-  "android.permission.ACCESS_LOCAL_NETWORK": "Android 17 local network protection: LAN and Wi-Fi detectors (TCP/HTTP), mDNS discovery and the optional local MQTT broker, and printing sample labels on a Brother printer you set up (raw port 9100).",
+  "android.permission.ACCESS_LOCAL_NETWORK": "Android 17 local network protection: LAN and Wi-Fi detectors (TCP/HTTP), mDNS discovery and the optional local MQTT broker, printing sample labels on a Brother printer you set up (raw port 9100), and group mode with friends on the same Wi-Fi or a phone hotspot (asked together with Nearby devices).",
   "android.permission.ACCESS_NETWORK_STATE": "Detect whether a network is up before connecting to a LAN detector, map tiles or an MQTT broker.",
   "android.permission.ACCESS_WIFI_STATE": "Show which Wi-Fi network a LAN detector is reached on, and let group mode check the local network.",
   "android.permission.BLUETOOTH_ADVERTISE": "Group mode: let friends' phones in the same group find yours over Bluetooth during an outing you started or joined (low-power advertisement, no names; asked only when you create or join a group).",

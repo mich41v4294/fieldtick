@@ -6,7 +6,9 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -48,6 +50,7 @@ import app.fieldtick.wear.GuardState
 import app.fieldtick.wear.LiveStore
 import app.fieldtick.wear.PhoneLink
 import app.fieldtick.wear.R
+import app.fieldtick.wear.Received
 import app.fieldtick.wear.SendResult
 import app.fieldtick.wear.WatchGuardService
 import app.fieldtick.wear.WatchPrefs
@@ -84,13 +87,14 @@ object WatchActions {
 }
 
 @Composable
-fun ActionsScreen(prefs: WatchPrefs) {
+fun ActionsScreen(prefs: WatchPrefs, inFront: Boolean = true) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
-    val latest by LiveStore.latest.collectAsStateWithLifecycle()
+    // Only the few frame fields the buttons show: a new frame (1 Hz) recomposes the list only when one changes.
+    val latestState = LiveStore.latest.collectAsStateWithLifecycle()
+    val f by remember { derivedStateOf { ActionsFrameUi.of(latestState.value) } }
     val geiger by prefs.hapticGeiger.collectAsStateWithLifecycle()
     val guard by LiveStore.guardState.collectAsStateWithLifecycle()
-    val f = latest?.frame
 
     val alarm by AlarmCenter.active.collectAsStateWithLifecycle()
     val busy by WatchActions.busy.collectAsStateWithLifecycle()
@@ -115,12 +119,15 @@ fun ActionsScreen(prefs: WatchPrefs) {
     }
     LaunchedEffect(pending) { if (pending != Pending.NONE) shownPending = pending }
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1_000)
+    LaunchedEffect(inFront) {
+        while (inFront) {
             now = SystemClock.elapsedRealtime()
+            delay(1_000)
         }
     }
+
+    // Re-judged every second and on every frame, but the list only recomposes when the answer flips.
+    val lost by remember { derivedStateOf { latestState.value != null && (LiveStore.phoneLost(now) || AlarmCenter.localAlarmActive) } }
 
     fun send(action: WatchAction) = WatchActions.send(context, action)
 
@@ -152,7 +159,6 @@ fun ActionsScreen(prefs: WatchPrefs) {
                     )
                 }
             }
-            val lost = latest != null && (LiveStore.phoneLost(now) || AlarmCenter.localAlarmActive)
             if (lost && guard == GuardState.RUNNING) {
                 item {
                     ActionButton(this, spec, R.drawable.ic_shield, R.string.action_stop_guard, R.string.action_stop_guard_secondary, enabled = true) {
@@ -174,7 +180,7 @@ fun ActionsScreen(prefs: WatchPrefs) {
                 )
             }
             item {
-                val muted = f?.muted == true
+                val muted = f.muted
                 ActionButton(
                     this, spec,
                     if (muted) R.drawable.ic_volume_up else R.drawable.ic_volume_off,
@@ -183,15 +189,15 @@ fun ActionsScreen(prefs: WatchPrefs) {
                 ) { send(WatchAction.MUTE_TOGGLE) }
             }
             item {
-                val rock = f?.rockProgress ?: -1f
-                if (rock >= 0f) {
+                val rockPct = f.rockPct
+                if (rockPct != null) {
                     Button(
                         onClick = {},
                         enabled = false,
                         modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
                         transformation = SurfaceTransformation(spec),
                         icon = { Icon(painterResource(R.drawable.ic_gem), contentDescription = null) },
-                        label = { Text(stringResource(R.string.action_rock_running, (rock * 100).toInt().coerceIn(0, 100))) },
+                        label = { Text(stringResource(R.string.action_rock_running, rockPct)) },
                     )
                 } else {
                     ActionButton(this, spec, R.drawable.ic_gem, R.string.action_rock, R.string.action_rock_secondary, enabled = !busy) {
@@ -200,7 +206,7 @@ fun ActionsScreen(prefs: WatchPrefs) {
                 }
             }
             item {
-                val rec = f?.recording == true
+                val rec = f.recording
                 ActionButton(
                     this, spec,
                     if (rec) R.drawable.ic_stop else R.drawable.ic_record,
@@ -216,7 +222,7 @@ fun ActionsScreen(prefs: WatchPrefs) {
                 }
             }
             item {
-                ActionButton(this, spec, R.drawable.ic_bell, R.string.action_locator, R.string.action_locator_secondary, enabled = !busy && f?.link == LinkState.CONNECTED) {
+                ActionButton(this, spec, R.drawable.ic_bell, R.string.action_locator, R.string.action_locator_secondary, enabled = !busy && f.connected) {
                     send(WatchAction.LOCATOR_BEEP)
                 }
             }
@@ -290,6 +296,23 @@ fun ActionsScreen(prefs: WatchPrefs) {
 }
 
 private fun stopGuard(context: Context) = WatchGuardService.stopByUser(context)
+
+/** The frame fields the ACTIONS page shows (equal frames → no recomposition). */
+@Immutable
+private data class ActionsFrameUi(val muted: Boolean, val rockPct: Int?, val recording: Boolean, val connected: Boolean) {
+    companion object {
+        fun of(rx: Received?): ActionsFrameUi {
+            val f = rx?.frame
+            val rock = f?.rockProgress ?: -1f
+            return ActionsFrameUi(
+                muted = f?.muted == true,
+                rockPct = if (rock >= 0f) (rock * 100).toInt().coerceIn(0, 100) else null,
+                recording = f?.recording == true,
+                connected = f?.link == LinkState.CONNECTED,
+            )
+        }
+    }
+}
 
 @Composable
 private fun ActionButton(

@@ -20,6 +20,7 @@ import app.fieldtick.export.N42Writer
 import app.fieldtick.export.RcTrackWriter
 import app.fieldtick.export.SpectrumXmlWriter
 import app.fieldtick.model.SharingConfig
+import app.fieldtick.signal.spectrum.SpectrumEnergy
 import app.fieldtick.sessions.format.SharePrivacy
 import app.fieldtick.sessions.model.FindExportFormat
 import app.fieldtick.sessions.model.FindItem
@@ -227,6 +228,7 @@ object RecordsExports {
      * lower edge, first channel at 0.0), the same values the N42 and RadiaCode XML exports carry, followed by where
      * they came from (`calibration_source=`, see [app.fieldtick.model.CalibrationProvenance.summary]). An uncalibrated
      * spectrum (stored `[0, 1]`) has no energy column and `calibration=none`: its numbers are channels, never keV.
+     * A calibrated one gets an informational `# total_energy_kev=…,energy_rate_kev_s=…` line ([totalEnergyLine]).
      */
     fun writeSpectrumCsv(s: ExportSpectrum, w: Writer) {
         val bg = s.background
@@ -245,6 +247,7 @@ object RecordsExports {
         w.write("\r\n")
         // The note (the user's own, plus the indicative isotope analysis when there is one) rides along like in N42/XML.
         if (uncal) w.write("# uncalibrated: the x axis is the channel number, not keV; run an energy calibration to get energies\r\n")
+        else totalEnergyLine(s)?.let { w.write(it) }
         for (line in s.note.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }) w.write("# note: $line\r\n")
         val energyColumn = if (uncal) "" else "energy_center_kev,"
         w.write(if (bg != null) "channel,${energyColumn}counts,background_counts\r\n" else "channel,${energyColumn}counts\r\n")
@@ -255,6 +258,19 @@ object RecordsExports {
             if (bg != null) { w.write(","); w.write(bg.counts.getOrElse(ch) { 0 }.toString()) }
             w.write("\r\n")
         }
+    }
+
+    /**
+     * `# total_energy_kev=…,energy_rate_kev_s=…`: Σ counts × channel-centre energy of the whole (gross) spectrum and its
+     * rate per live second (real time when live time is unknown), as the Spectrum screen shows them ([SpectrumEnergy]).
+     * Informational only; the rate is left out when no time is known, the line when the sum is not finite.
+     */
+    internal fun totalEnergyLine(s: ExportSpectrum): String? {
+        val counts = DoubleArray(s.counts.size) { s.counts[it].toDouble() }
+        val e = SpectrumEnergy.ofStored(counts, s.coefficients, s.liveTimeS, s.realTimeS)
+        if (!e.totalKeV.isFinite()) return null
+        val rate = e.rateKeVPerS?.takeIf { it.isFinite() }?.let { ",energy_rate_kev_s=${ExportFormat.decimal(it, 3)}" } ?: ""
+        return "# total_energy_kev=${ExportFormat.decimal(e.totalKeV, 1)}$rate\r\n"
     }
 
     // ---------------------------------------------------------------------------------------------

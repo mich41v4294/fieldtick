@@ -64,6 +64,10 @@ class LanTransport(
     private val nowMs: () -> Long = System::currentTimeMillis,
     private val random: Random = Random.Default,
     private val serverSocketFactory: (Int) -> ServerSocket = { port -> ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(port)) } },
+    /** What the transport did, for reports from real phones (Group settings > Developer options, logcat `FtGroupLan`). */
+    val diagnostics: LanDiagnostics = LanDiagnostics(),
+    /** How often a missing local network permission is checked again (granted in the system settings, or by the group's request). */
+    private val permissionPollMs: Long = 2_000,
 ) : GroupTransport {
 
     override val id: TransportId = TransportId.LAN
@@ -114,10 +118,32 @@ class LanTransport(
             if (!openServer(s)) return@withLock
             s.launch { discovery.peers.collect { onDiscovered(it) } }
             s.launch { network.changes.collect { onNetworkChange() } }
+            s.launch { permissionWatch() }
             config.debugPeersFile?.let { file -> s.launch { debugPeersLoop(file) } }
+            val missing = network.missingPermissions()
+            diagnostics.log(
+                "started: listening on port $listeningPort, local network ${if (network.hasLocalNetwork()) "yes" else "no"}" +
+                    (if (missing.isEmpty()) "" else ", permission missing: ${missing.joinToString { it.substringAfterLast('.') }}"),
+            )
         }
-        if (_status.value is TransportStatus.Stopped || _status.value is TransportStatus.Unavailable) _status.value = baseStatus()
+        val st = _status.value
+        if (st is TransportStatus.Stopped || st is TransportStatus.Unavailable || st is TransportStatus.PermissionsMissing) _status.value = baseStatus()
         applyMode()
+    }
+
+    /**
+     * Android 17: without `ACCESS_LOCAL_NETWORK` nothing on the LAN works and nothing says why. The transport reports
+     * [TransportStatus.PermissionsMissing] (the group screens offer "Allow") and starts as soon as the permission is there, also
+     * when it is granted in the system settings, without a restart (a restart would end an open invitation).
+     */
+    private suspend fun permissionWatch() {
+        while (currentCoroutineContext().isActive) {
+            delay(permissionPollMs)
+            if (_status.value is TransportStatus.PermissionsMissing && network.missingPermissions().isEmpty()) {
+                diagnostics.log("local network permission granted: starting discovery")
+                onNetworkChange()
+            }
+        }
     }
 
     /**
@@ -129,14 +155,19 @@ class LanTransport(
         announcedAt.clear()
         lock.withLock {
             if (scope == null) return@withLock
-            if (_status.value is TransportStatus.Unavailable || _status.value == TransportStatus.Ready) _status.value = baseStatus()
+            diagnostics.throttled("net-change", 2_000) { "network changed: re-advertising, rediscovering, redialling" }
+            val st = _status.value
+            if (st is TransportStatus.Unavailable || st == TransportStatus.Ready || st is TransportStatus.PermissionsMissing) _status.value = baseStatus()
             runCatching { discovery.stopDiscovery(); discovery.stopAdvertising() }
             applyMode()
         }
     }
 
-    private fun baseStatus(): TransportStatus =
-        if (network.hasLocalNetwork()) TransportStatus.Ready else TransportStatus.Unavailable(TransportStatus.Unavailable.Reason.NO_NETWORK)
+    private fun baseStatus(): TransportStatus {
+        val missing = network.missingPermissions()
+        if (missing.isNotEmpty()) return TransportStatus.PermissionsMissing(missing)
+        return if (network.hasLocalNetwork()) TransportStatus.Ready else TransportStatus.Unavailable(TransportStatus.Unavailable.Reason.NO_NETWORK)
+    }
 
     private fun openServer(s: CoroutineScope): Boolean {
         val ss = try {
@@ -162,7 +193,8 @@ class LanTransport(
         dutyJob?.cancel()
         val s = scope ?: return
         val l = local ?: return
-        if (mode == DutyMode.IDLE) {
+        if (mode == DutyMode.IDLE || _status.value is TransportStatus.PermissionsMissing) {
+            // without the local network permission every send fails (EPERM) and NSD refuses; started by permissionWatch()
             discovery.stopAdvertising(); discovery.stopDiscovery()
             return
         }
@@ -209,6 +241,7 @@ class LanTransport(
         val l = local ?: return
         if (ad.hint !in hints) return
         if (ad.port == listeningPort && ad.memberHint.contentEquals(l.memberHint) && ad.hint == l.hint) return // ourselves
+        diagnostics.throttled("found:${ad.dialId}") { "peer of this group found at ${ad.dialId}" }
         val peerId = ad.dialId
         val now = nowMs()
         discoveredAt[peerId] = now
@@ -274,20 +307,29 @@ class LanTransport(
     private suspend fun tryDial(host: String, port: Int, peerId: String): Socket? = withContext(io) {
         // e2e E2E-3: on Android the socket is bound to the Wi-Fi `Network` when it is created, and that throws once the network is
         // gone; it used to be outside the try, so the exception ended the dial loop
-        val socket = try { network.socketFactory().createSocket() } catch (e: IOException) { return@withContext null } catch (e: RuntimeException) { return@withContext null }
+        val socket = try {
+            network.socketFactoryFor(host).createSocket()
+        } catch (e: IOException) {
+            dialFailed(peerId, e); return@withContext null
+        } catch (e: RuntimeException) {
+            dialFailed(peerId, e); return@withContext null
+        }
         try {
             socket.connect(InetSocketAddress(host, port), config.connectTimeoutMs.toInt())
             isolationTimeouts.clear()
             socket
         } catch (e: SocketTimeoutException) {
+            dialFailed(peerId, e)
             noteConnectTimeout(peerId)
             runCatching { socket.close() }
             null
         } catch (e: IOException) {
             // Refused / unreachable: the host answered or the route is missing; not isolation.
+            dialFailed(peerId, e)
             runCatching { socket.close() }
             null
         } catch (e: RuntimeException) {
+            dialFailed(peerId, e)
             runCatching { socket.close() }
             null
         }
@@ -302,11 +344,15 @@ class LanTransport(
         withTimeoutOrNull(config.readTimeoutMs) { _events.emit(ev) } ?: throw IOException("events not taken")
     }
 
+    private fun dialFailed(peerId: String, e: Throwable) =
+        diagnostics.throttled("dial-fail:$peerId", 30_000) { "dial $peerId failed: ${LanDiagnostics.describe(e)}" }
+
     /** Heuristic: several distinct discovered peers whose SYN is silently dropped, and no link ever worked. */
     private fun noteConnectTimeout(peerId: String) {
         if (everLinked || manualPeers.contains(peerId)) return
         isolationTimeouts += peerId
         if (isolationTimeouts.size >= config.isolationSuspectAfter) {
+            diagnostics.throttled("isolation") { "client isolation suspected: ${isolationTimeouts.size} peers time out" }
             _status.value = TransportStatus.Unavailable(
                 TransportStatus.Unavailable.Reason.CLIENT_ISOLATION_SUSPECTED,
                 "${isolationTimeouts.size} phones were found on this network but none accepted a connection",
@@ -381,6 +427,7 @@ class LanTransport(
                 emitBounded(TransportEvent.PeerFound(PeerRef(TransportId.LAN, peerId, parsePeerId(peerId)?.first), hello.hint, hello.memberHint))
             }
             val peer = PeerRef(TransportId.LAN, peerId, null)
+            diagnostics.log("link up ${if (outgoing) "to" else "from"} $peerId")
             emitBounded(TransportEvent.LinkUp(linkId, peer, incoming = !outgoing, authDigits = null))
             val writer = s.launch { link.writeLoop() }
             try {
@@ -407,7 +454,9 @@ class LanTransport(
             helloDeadline.cancel(); releasePending()
             link.closeSocket()
             links.remove(linkId.value)
+            if (!up && reason != "closed" && reason != "stopped") diagnostics.throttled("hello:$peerId", 30_000) { "link with $peerId refused before it came up: $reason" }
             if (up) {
+                diagnostics.log("link down with $peerId: $reason")
                 val down = TransportEvent.LinkDown(linkId, reason)
                 // a lost LinkDown leaves the core with a dead link until its heartbeat timeout (up to a minute)
                 if (!_events.tryEmit(down)) withContext(kotlinx.coroutines.NonCancellable) { withTimeoutOrNull(2_000) { _events.emit(down) } }

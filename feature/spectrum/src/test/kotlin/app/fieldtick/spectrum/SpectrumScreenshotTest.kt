@@ -206,4 +206,14 @@ class SpectrumScreenshotTest {
         val st = stateFor(s, background = bg).copy(live = false, mode = SpectrumMode.SNAPSHOT, snapshotWallMs = 1_766_413_200_000, snapshotName = "Uraninit, Jáchymov")
         shot("v_snapshot_dark_cs_360", TestTheme.DARK) { SpectrumScreen(st, SpectrumActions.None, onBack = {}) }
     }
+
+    // ---- Total energy tile: "with background" while the plot shows the net spectrum, longest (Slovak) labels at 360 dp ----
+
+    @Test
+    @Config(qualifiers = "sk-w360dp-h1000dp-xhdpi")
+    fun w_total_energy_net_view_sk_360() {
+        val s = series("u", SyntheticSpectra.uraninite(), "Uraninit")
+        val st = stateFor(s, background = bg, view = SpectrumViewOptions(subtractBackground = true, yScale = YScale.LINEAR))
+        shot("w_total_energy_net_view_sk_360", TestTheme.LIGHT) { SpectrumScreen(st, SpectrumActions.None) }
+    }
 }

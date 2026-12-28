@@ -37,6 +37,11 @@ object LiveVisuals {
     ): HeroMode = when {
         level == AlarmLevel.CONNECTION_LOST -> HeroMode.NO_DATA
         link == LinkState.NO_DATA -> HeroMode.NO_DATA
+        // Display-only hold: a link that drops and is being re-established while the last reading is still only a
+        // moment old keeps showing that value instead of flashing "reconnecting" for a blip. Bounded well below the
+        // no-data warning; the alarms (msSinceLastData) and the session's link state are not affected.
+        link == LinkState.RECONNECTING && hasReading && readingAgeMs != null && readingAgeMs in 0..RECONNECT_HOLD_MS ->
+            HeroMode.VALUE
         link == LinkState.RECONNECTING -> HeroMode.RECONNECTING
         link == LinkState.SCANNING || link == LinkState.CONNECTING -> HeroMode.CONNECTING
         link == LinkState.DISCONNECTED -> HeroMode.DISCONNECTED
@@ -54,6 +59,9 @@ object LiveVisuals {
     )
 
     const val DEFAULT_STALE_MS = 5_000L
+
+    /** How old the last reading may be for the hero to ride out a reconnect without leaving the value (see [heroMode]). */
+    const val RECONNECT_HOLD_MS = 2_500L
 
     /**
      * Hysteresis for the hero's polite live region: re-announce the value only when it moved

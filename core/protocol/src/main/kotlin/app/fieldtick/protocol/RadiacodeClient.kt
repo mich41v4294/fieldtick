@@ -54,6 +54,12 @@ class RadiacodeClient(
         private set
     @Volatile private var decoder = DataBufDecoder(null)
 
+    /** DATA_BUF as drained by the last [handshake] (null = the drain failed or no handshake yet). */
+    class Backlog(val raw: ByteArray, val result: DataBufResult)
+
+    @Volatile var backlog: Backlog? = null
+        private set
+
     init {
         // Transports must hand over a private copy of every notification.
         transport.setNotificationHandler { inbox.trySend(it) }
@@ -84,11 +90,15 @@ class RadiacodeClient(
         dirty = false
     }
 
-    /** Sends one command and returns the payload after the echo header. */
+    /**
+     * Sends one command and returns the payload after the echo header. [firstByteTimeoutMs]: how long to wait for
+     * the start of the reply (the clock starts once this command holds the link, not while it queues behind another).
+     */
     suspend fun execute(
         cmd: Int,
         args: ByteArray = ByteArray(0),
         bulk: Boolean = false,
+        firstByteTimeoutMs: Long = FIRST_BYTE_TIMEOUT_MS,
     ): ByteArray = mutex.withLock {
         lostReason?.let { throw LinkLostException(it) }
         if (dirty) quiesce()
@@ -110,7 +120,7 @@ class RadiacodeClient(
         try {
             for (chunk in Framing.chunk(Framing.buildRequest(cmd, mySeq, args))) transport.write(chunk)
             while (true) {
-                val wait = if (!assembler.started) FIRST_BYTE_TIMEOUT_MS - elapsedMs()
+                val wait = if (!assembler.started) firstByteTimeoutMs - elapsedMs()
                 else minOf(STALL_TIMEOUT_MS, totalMs - elapsedMs())
                 val chunk = (if (wait > 0) receiveOrNull(wait) else null) ?: throw ResponseTimeoutException(
                     if (!assembler.started) "${Cmd.name(cmd)}: no reply"
@@ -147,10 +157,14 @@ class RadiacodeClient(
         val id = DeviceIdentity(serial, fw)
         identity = id
         loadConfiguration(fw)
-        // Records buffered while we were away carry stale alarms/readings: read and discard them.
+        // Records buffered while we were away: drained here so stale alarms/readings never reach the live stream.
+        // Reading DATA_BUF empties it, so they are kept ([backlog]) for the caller to backfill from, not thrown away.
+        backlog = null
         try {
-            val r = decodeDataBuf(readVirtualString(VS.DATA_BUF, bulk = true))
-            log("discarded backlog: ${r.records.size} record(s), ${r.stopReason}")
+            val raw = readVirtualString(VS.DATA_BUF, bulk = true)
+            val r = decodeDataBuf(raw)
+            backlog = Backlog(raw, r)
+            log("drained backlog: ${r.records.size} record(s), ${r.stopReason}")
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: LinkLostException) {
@@ -191,8 +205,8 @@ class RadiacodeClient(
         execute(Cmd.SET_TIME, args)
     }
 
-    suspend fun readVirtualString(id: Int, bulk: Boolean = false): ByteArray {
-        val payload = execute(Cmd.RD_VIRT_STRING, ByteWriter(4).i32(id).toByteArray(), bulk = bulk)
+    suspend fun readVirtualString(id: Int, bulk: Boolean = false, firstByteTimeoutMs: Long = FIRST_BYTE_TIMEOUT_MS): ByteArray {
+        val payload = execute(Cmd.RD_VIRT_STRING, ByteWriter(4).i32(id).toByteArray(), bulk = bulk, firstByteTimeoutMs = firstByteTimeoutMs)
         return Framing.parseVirtualString(payload)
     }
 
@@ -209,7 +223,12 @@ class RadiacodeClient(
     }
 
     /** Raw DATA_BUF bytes (records accumulated since the previous read). */
-    suspend fun readDataBufRaw(): ByteArray = readVirtualString(VS.DATA_BUF)
+    /**
+     * Raw DATA_BUF bytes (records accumulated since the previous read). A live poll: the reply normally starts within
+     * a few hundred ms, so a lost reply fails after [POLL_FIRST_BYTE_TIMEOUT_MS] and the next poll goes out, instead of
+     * leaving the live reading frozen for the 10 s command timeout (longer than the 5 s no-data warning).
+     */
+    suspend fun readDataBufRaw(): ByteArray = readVirtualString(VS.DATA_BUF, firstByteTimeoutMs = POLL_FIRST_BYTE_TIMEOUT_MS)
 
     fun decodeDataBuf(raw: ByteArray): DataBufResult = decoder.decode(raw)
 
@@ -241,6 +260,8 @@ class RadiacodeClient(
 
     companion object {
         const val FIRST_BYTE_TIMEOUT_MS = 10_000L
+        /** First-byte timeout of the live DATA_BUF poll (see [readDataBufRaw]). */
+        const val POLL_FIRST_BYTE_TIMEOUT_MS = 2_500L
         const val DEFAULT_TIMEOUT_MS = 10_000L
         const val BULK_TIMEOUT_MS = 30_000L
         const val STALL_TIMEOUT_MS = 3_000L

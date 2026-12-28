@@ -24,6 +24,8 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -74,10 +76,12 @@ private val ROCK_BLUE = Color(0xFF7FD3FF)
 fun LiveScreen(prefs: WatchPrefs) {
     val amb = LocalAmbient.current
     val surfacesContext = androidx.compose.ui.platform.LocalContext.current
-    val latestLive by LiveStore.latest.collectAsStateWithLifecycle()
+    // A new frame (1 Hz) recomposes the screen; the 1-s clock does not: it is read only by the freshness class (which
+    // invalidates when the class changes), the "phone silent" age text and the sparkline drawing.
+    val latestLiveState = LiveStore.latest.collectAsStateWithLifecycle()
     val heroCps by prefs.heroCps.collectAsStateWithLifecycle()
     val window by prefs.sparkWindow.collectAsStateWithLifecycle()
-    val reachableLive by LiveStore.phoneReachable.collectAsStateWithLifecycle()
+    val reachableLiveState = LiveStore.phoneReachable.collectAsStateWithLifecycle()
 
     var nowLive by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(amb.ambient) {
@@ -87,20 +91,24 @@ fun LiveScreen(prefs: WatchPrefs) {
             delay(1_000)
         }
     }
-    // Ambient: freeze on the snapshot taken at the last ambient update (~1/min).
-    val latest = if (amb.ambient) remember(amb.tick) { LiveStore.latest.value } else latestLive
-    val reachable = if (amb.ambient) remember(amb.tick) { LiveStore.phoneReachable.value } else reachableLive
+    // Ambient: freeze on the snapshot taken at the last ambient update (~1/min); interactive frames are not even read.
+    val latest = if (amb.ambient) remember(amb.tick) { LiveStore.latest.value } else latestLiveState.value
+    val reachable = if (amb.ambient) remember(amb.tick) { LiveStore.phoneReachable.value } else reachableLiveState.value
+    val ambientNow = if (amb.ambient) remember(amb.tick) { SystemClock.elapsedRealtime() } else 0L
     // The newest frame may be younger than the 1-s ticker: never let "now" lag behind it.
-    val now = if (amb.ambient) {
-        remember(amb.tick) { SystemClock.elapsedRealtime() }
-    } else {
-        maxOf(nowLive, latest?.atElapsed ?: 0L)
+    val nowState = remember(amb.ambient, ambientNow, latest) {
+        derivedStateOf { if (amb.ambient) ambientNow else maxOf(nowLive, latest?.atElapsed ?: 0L) }
     }
 
     val f = latest?.frame
-    val age = latest?.let { now - it.atElapsed } ?: Long.MAX_VALUE
-    val readingAge = latest?.let { now - it.readingSinceElapsed }
-    val freshness = FreshnessRules.classify(f?.link, age, phoneReachable = reachable, readingAgeMs = readingAge)
+    val freshness by remember(latest, reachable, nowState) {
+        derivedStateOf {
+            val now = nowState.value
+            val age = latest?.let { now - it.atElapsed } ?: Long.MAX_VALUE
+            val readingAge = latest?.let { now - it.readingSinceElapsed }
+            FreshnessRules.classify(f?.link, age, phoneReachable = reachable, readingAgeMs = readingAge)
+        }
+    }
     val level = FreshnessRules.displayLevel(freshness, f?.alarm)
     val color = levelColor(level)
     val valueShown = freshness == Freshness.LIVE || freshness == Freshness.LAGGING
@@ -170,7 +178,8 @@ fun LiveScreen(prefs: WatchPrefs) {
                         textAlign = TextAlign.Center,
                         style = if (amb.ambient) TextStyle(drawStyle = Stroke(width = 2f)) else TextStyle.Default,
                     )
-                    Text(stringResource(R.string.live_phone_silent, Fmt.age(age)), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                    // The only text that changes with the clock: it alone recomposes every second.
+                    PhoneSilentAge { nowState.value - latest.atElapsed }
                     Text(
                         stringResource(R.string.live_last_value, "${SurfaceFormat.rate(f.doseRateMicroSvH)}"),
                         style = MaterialTheme.typography.bodySmall,
@@ -209,9 +218,7 @@ fun LiveScreen(prefs: WatchPrefs) {
                         // sparkline is squeezed and clipped; the readable value matters more, so drop it there.
                         val roomy = androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.2f
                         if (!amb.ambient && roomy) {
-                            // Recompose on every new sample (interactive mode only).
-                            LiveStore.sparkVersion.collectAsStateWithLifecycle().value
-                            SparkBlock(now, window, heroCps, color, f)
+                            SparkBlock(nowState, window, heroCps, color, f)
                         }
                     },
                 )
@@ -419,8 +426,18 @@ private fun StatusRow(f: LiveFrame, freshness: Freshness, reachable: Boolean?, a
 }
 
 @Composable
-private fun SparkBlock(now: Long, window: SparkWindow, heroCps: Boolean, color: Color, f: LiveFrame) {
-    val points = LiveStore.sparkWindow(now, window.ms)
+private fun PhoneSilentAge(ageMs: () -> Long) {
+    Text(stringResource(R.string.live_phone_silent, Fmt.age(ageMs())), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+}
+
+@Composable
+private fun SparkBlock(now: State<Long>, window: SparkWindow, heroCps: Boolean, color: Color, f: LiveFrame) {
+    // Re-read the buffer only when a sample arrives (interactive mode only), a little further back than the window;
+    // the sparkline cuts the exact window at draw time, so the 1-s clock only redraws it.
+    val version by LiveStore.sparkVersion.collectAsStateWithLifecycle()
+    val points = remember(version, window) {
+        LiveStore.sparkSince(SystemClock.elapsedRealtime() - window.ms - SPARK_FETCH_SLACK_MS)
+    }
     val label = stringResource(
         when (window) {
             SparkWindow.S30 -> R.string.spark_30s
@@ -444,7 +461,7 @@ private fun SparkBlock(now: Long, window: SparkWindow, heroCps: Boolean, color: 
     ) {
         Sparkline(
             points = points,
-            nowMs = now,
+            nowMs = { now.value },
             windowMs = window.ms,
             useCps = heroCps,
             color = color,
@@ -455,6 +472,9 @@ private fun SparkBlock(now: Long, window: SparkWindow, heroCps: Boolean, color: 
         if (!isCompactScreen()) Text(label, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
     }
 }
+
+/** How much older than the window the sparkline buffer is read (the clock state may trail the wall clock by < 1 s). */
+private const val SPARK_FETCH_SLACK_MS = 5_000L
 
 /** Small round watches (< 210 dp, e.g. 40 mm): tighter hero and sparkline so nothing touches the gauge. */
 @Composable

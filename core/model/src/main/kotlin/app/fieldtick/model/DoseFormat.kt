@@ -67,6 +67,19 @@ object DoseFormat {
     fun dose(microSv: Double, locale: Locale = Locale.getDefault()): Measure =
         scaled(microSv, listOf("Sv", "mSv", "\u03BCSv"), 2, locale)
 
+    private val ENERGY = listOf("PeV", "TeV", "GeV", "MeV", "keV")
+    private val ENERGY_RATE = listOf("PeV/s", "TeV/s", "GeV/s", "MeV/s", "keV/s")
+
+    /**
+     * Energy given in keV (e.g. the total energy deposited in a spectrum): keV -> MeV -> GeV -> TeV -> PeV, so it keeps
+     * three significant digits even for a weeks-long accumulation (a day at 100 cps is about 2.6 TeV).
+     */
+    fun energy(keV: Double, locale: Locale = Locale.getDefault()): Measure = scaled(keV, ENERGY, ENERGY.lastIndex, locale)
+
+    /** Energy rate given in keV/s: keV/s -> MeV/s -> GeV/s -> TeV/s -> PeV/s. */
+    fun energyRate(keVPerS: Double, locale: Locale = Locale.getDefault()): Measure =
+        scaled(keVPerS, ENERGY_RATE, ENERGY_RATE.lastIndex, locale)
+
     /** Count rate: one decimal below 100, then whole numbers up to 999, then 1.23k, 12.3k, 123k, 1.23M. */
     fun cps(cps: Double, locale: Locale = Locale.getDefault()): Measure {
         if (!cps.isFinite()) return Measure(DASH, "cps")

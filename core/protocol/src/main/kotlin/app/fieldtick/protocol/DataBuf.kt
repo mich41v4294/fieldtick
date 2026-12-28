@@ -17,7 +17,11 @@ sealed interface DataRecord {
         val countRate: Double, val doseRate: Double,
         val countRateErrPct: Double, val doseRateErrPct: Double,
         val flags: Int, val realTimeFlags: Int,
-    ) : DataRecord { override val eid = 0; override val gid = 0 }
+    ) : DataRecord {
+        override val eid = 0; override val gid = 0
+        /** Flag bit 15, "old data": replayed history rather than a current measurement (see [OLD_DATA_FLAG]). */
+        val oldData: Boolean get() = flags and OLD_DATA_FLAG != 0
+    }
 
     data class Raw(
         override val seq: Int, override val tsOffset10ms: Int,
@@ -27,7 +31,23 @@ sealed interface DataRecord {
     data class DoseRateDb(
         override val seq: Int, override val tsOffset10ms: Int,
         val count: Long, val countRate: Double, val doseRate: Double, val doseRateErrPct: Double, val flags: Int,
-    ) : DataRecord { override val eid = 0; override val gid = 2 }
+    ) : DataRecord {
+        override val eid = 0; override val gid = 2
+        /** Flag bit 15, "old data": replayed history rather than a current measurement (see [OLD_DATA_FLAG]). */
+        val oldData: Boolean get() = flags and OLD_DATA_FLAG != 0
+    }
+
+    /**
+     * A multi-sample block of DoseRateDB samples (`eid = 1, gid = 2`), expanded: sample i is stamped
+     * `tsOffset10ms + i × periodTicks` (10 ms units, oldest first). This is how the detector replays the history it
+     * recorded while no client was reading (reverse-engineered: cdump/radiacode PR #67 `docs/PROTOCOL.md` §8; the
+     * period's unit is not confirmed on hardware).
+     */
+    data class DoseRateDbBlock(
+        override val seq: Int, override val tsOffset10ms: Int,
+        val periodTicks: Long,
+        val samples: List<DoseRateDb>,
+    ) : DataRecord { override val eid = 1; override val gid = 2 }
 
     data class Rare(
         override val seq: Int, override val tsOffset10ms: Int,
@@ -55,6 +75,9 @@ sealed interface DataRecord {
         val name: String,
     ) : DataRecord
 }
+
+/** Record flag bit 15: the record is replayed history ("old data"), not a current measurement. */
+const val OLD_DATA_FLAG = 0x8000
 
 data class DataBufResult(
     val records: List<DataRecord>,
@@ -106,9 +129,26 @@ class DataBufDecoder(private val config: DeviceConfig?) {
 
     private fun decodeOne(r: ByteReader, seq: Int, eid: Int, gid: Int, ts: Int): Any? {
         if (eid == 1) {
-            val sampleSize = when (gid) { 1 -> 8; 2 -> 16; 3 -> 14; else -> return null }
+            // Fixed sizes as in cdump for the long-known kinds; others (fw 4.15 DoseCounter gid 4, MeasData gid 5 …)
+            // take the size the device declares for that group — the same layout as a single record (PROTOCOL.md §8).
+            // Before, an unknown kind stopped decoding the rest of the buffer (owner log: unknown_record(eid=1,gid=4)).
+            val sampleSize = when (gid) {
+                1 -> 8; 2 -> 16; 3 -> 14
+                else -> config?.groups?.get(gid)?.takeIf { it.supported && !it.isEvent && it.channels.isNotEmpty() }
+                    ?.channels?.sumOf { it.type.size } ?: return null
+            }
             val n = r.u16()
-            r.u32() // sample period, ms
+            val period = r.u32() // sample period (10 ms units per PROTOCOL.md §8)
+            if (gid == 2) {
+                // DoseRateDB samples: count u32, count rate f32, dose rate f32, dose-rate error u16 (‰), flags u16.
+                // Exactly n × 16 bytes, as for the skipped kinds: the block can't desynchronise what follows.
+                val samples = List(n) { i ->
+                    DataRecord.DoseRateDb(
+                        seq, (ts + i * period).toInt(), r.u32(), r.f32().toDouble(), r.f32().toDouble(), r.u16() / 10.0, r.u16(),
+                    )
+                }
+                return DataRecord.DoseRateDbBlock(seq, ts, period, samples)
+            }
             r.skip(n * sampleSize)
             return DataRecord.Skipped(seq, eid, gid, ts, "samples")
         }

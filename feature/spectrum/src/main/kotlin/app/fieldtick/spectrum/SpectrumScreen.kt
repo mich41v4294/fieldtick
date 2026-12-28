@@ -107,6 +107,9 @@ import java.util.Locale
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtInfoButton
+import app.fieldtick.model.DoseFormat
+import app.fieldtick.signal.spectrum.SpectrumEnergy
 
 /**
  * Spectrum screen: plot with isotope markers / peaks / ROIs, view toggles, isotope-hint card, statistics and
@@ -228,7 +231,7 @@ private fun subtitle(s: SpectrumUiState): String {
 @Composable
 private fun SidePanel(state: SpectrumUiState, actions: SpectrumActions, colors: SpectrumColors, onReset: () -> Unit, onSave: () -> Unit) {
     val sp = state.spectrum ?: return
-    StatsRow(sp)
+    StatsRow(sp, showEnergy = !state.uncalibrated, gross = state.view.subtractBackground && state.subtractionAvailable)
     // Channel numbers are not energies: no isotope hint or K/U/Th card until the energy calibration is done.
     if (state.uncalibrated) { ControlsCard(state, actions, onReset, onSave); return }
     ClassificationCard(
@@ -583,8 +586,13 @@ internal fun seriesShort(s: Series): String = when (s) {
 // Stats & controls
 // ---------------------------------------------------------------------------------------------------
 
+/**
+ * Elapsed, live time, counts and cps, plus (on an energy axis) the total deposited energy and its rate. All of them
+ * describe the whole measured spectrum: gross counts, every channel, whatever the zoom, smoothing or "−bkg" view shows.
+ * [gross]: the plot shows the net spectrum, so the energy tile says that it is computed before subtraction.
+ */
 @Composable
-private fun StatsRow(sp: SpectrumSeries) {
+private fun StatsRow(sp: SpectrumSeries, showEnergy: Boolean, gross: Boolean) {
     val d = sp.data
     val real = sp.realTimeS ?: d.liveTimeS
     val cps = if (d.liveTimeS > 0) d.totalCounts / d.liveTimeS else 0.0
@@ -601,6 +609,39 @@ private fun StatsRow(sp: SpectrumSeries) {
             StatTile(stringResource(R.string.sp_stat_live), Fmt.clock(d.liveTimeS), Modifier.weight(1f))
             StatTile(stringResource(R.string.sp_stat_counts), countsText(d.totalCounts), Modifier.weight(1f))
             StatTile("cps", Fmt.decimal(Fmt.rate(cps), uiLocale()), Modifier.weight(1f))
+            if (showEnergy) EnergyTile(sp, gross, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/**
+ * Total deposited energy (Σ counts × channel energy) and its rate per live second, with an info button: the energy the
+ * radiation left in the crystal, not a dose. See [SpectrumEnergy].
+ */
+@Composable
+private fun EnergyTile(sp: SpectrumSeries, gross: Boolean, modifier: Modifier) {
+    val energy = remember(sp) { SpectrumEnergy.of(sp.data, sp.realTimeS) } ?: return
+    val scheme = MaterialTheme.colorScheme
+    val locale = uiLocale()
+    val total = DoseFormat.energy(energy.totalKeV, locale).toString()
+    val rate = energy.rateKeVPerS?.let { DoseFormat.energyRate(it, locale).toString() } ?: DoseFormat.DASH
+    Surface(modifier = modifier, shape = RoundedCornerShape(18.dp), color = scheme.surfaceContainer, border = cardBorder()) {
+        Column(Modifier.padding(start = 10.dp, bottom = if (gross) 10.dp else 0.dp)) {
+            val pad = Modifier.padding(top = 10.dp, bottom = if (gross) 2.dp else 10.dp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatValue(stringResource(R.string.sp_stat_energy), total, Modifier.weight(1f).then(pad))
+                StatValue(stringResource(R.string.sp_stat_energy_rate), rate, Modifier.weight(1f).then(pad))
+                FtInfoButton(stringResource(R.string.sp_info_energy_title), stringResource(R.string.sp_info_energy_body))
+            }
+            // The plot shows the net spectrum, these numbers do not: say so where they are read.
+            if (gross) {
+                Text(
+                    stringResource(R.string.sp_stat_energy_gross_note),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 10.dp),
+                )
+            }
         }
     }
 }
@@ -608,18 +649,25 @@ private fun StatsRow(sp: SpectrumSeries) {
 @Composable
 private fun StatTile(label: String, value: String, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    Surface(modifier = modifier.semantics(mergeDescendants = true) {}, shape = RoundedCornerShape(18.dp), color = scheme.surfaceContainer, border = cardBorder()) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
-            Text(
-                value,
-                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.SemiBold,
-                color = scheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+    Surface(modifier = modifier, shape = RoundedCornerShape(18.dp), color = scheme.surfaceContainer, border = cardBorder()) {
+        StatValue(label, value, Modifier.padding(horizontal = 10.dp, vertical = 10.dp))
+    }
+}
+
+/** A tile's label over its value, read as one item by TalkBack. */
+@Composable
+private fun StatValue(label: String, value: String, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier.semantics(mergeDescendants = true) {}) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            value,
+            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

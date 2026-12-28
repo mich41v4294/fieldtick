@@ -31,6 +31,9 @@ import app.fieldtick.model.HeroValue
 import app.fieldtick.model.LinkState
 import app.fieldtick.session.autoResumeAllowed
 import app.fieldtick.widget.WidgetUpdater
+import app.fieldtick.wear.WearBridge
+import app.fieldtick.wearbridge.GuardStatus
+import app.fieldtick.wearbridge.WearPaths
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -320,6 +323,7 @@ class RadiacodeService : LifecycleService() {
             b.setRequestPromotedOngoing(true)
             b.setShortCriticalText(chip)
         }
+        b.surveyWatchBridging(WearBridge.guardFlow.value?.status)
         return b.build()
     }
 
@@ -354,6 +358,25 @@ class RadiacodeService : LifecycleService() {
         }
     }
 }
+
+/**
+ * Keeps the survey notification off a watch that runs the FieldTick watch app, which shows the same live value in
+ * its own guard notification (Ongoing Activity). Live Updates are bridged to Wear OS although they are ongoing, so
+ * the wrist would otherwise show two notifications that update every second.
+ *
+ * - The bridge tag lets the watch app switch bridging off for this notification only (`BridgingConfig` on the
+ *   watch). A watch without the app has no such config: the notification is bridged as before.
+ * - While the watch reports its guard running, the notification is also local-only, for bridges that ignore
+ *   bridge tags.
+ *
+ * Alarms are separate notifications ([AndroidAlarmNotifier]) with their own bridging rule and are not affected.
+ */
+internal fun NotificationCompat.Builder.surveyWatchBridging(watchGuard: GuardStatus?): NotificationCompat.Builder =
+    extend(NotificationCompat.WearableExtender().setBridgeTag(WearPaths.SURVEY_NOTIFICATION_BRIDGE_TAG))
+        .setLocalOnly(surveyNotificationLocalOnly(watchGuard))
+
+/** The watch's own guard notification is up (see [surveyWatchBridging]). */
+internal fun surveyNotificationLocalOnly(watchGuard: GuardStatus?): Boolean = watchGuard == GuardStatus.RUNNING
 
 /**
  * Status details for the ongoing notification. The detector serial is intentionally not an input:

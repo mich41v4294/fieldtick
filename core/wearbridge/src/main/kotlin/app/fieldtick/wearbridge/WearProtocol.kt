@@ -54,6 +54,13 @@ object WearPaths {
     /** Capability the phone app advertises (see res/values/wear.xml). */
     const val PHONE_CAPABILITY = "fieldtick_phone"
     const val WATCH_CAPABILITY = "fieldtick_watch"
+
+    /**
+     * Wear bridge tag of the phone's survey notification (`NotificationCompat.WearableExtender.setBridgeTag`). The
+     * watch app excludes this tag from bridging (`BridgingConfig`), because its own guard notification already shows
+     * the live value; without the watch app the phone's notification is bridged as before. Never put it on alarms.
+     */
+    const val SURVEY_NOTIFICATION_BRIDGE_TAG = "fieldtick_survey"
 }
 
 /**

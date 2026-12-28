@@ -18,7 +18,12 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
     private val cfg get() = e.config
     private val crypto get() = e.crypto
     private val kdf get() = e.kdf
-    private val scope: CoroutineScope get() = e.scope!!
+    /**
+     * The engine's scope, or an already cancelled one after the engine stopped: late calls (an invite screen closed
+     * after group mode shut down, a transport event in flight) then launch nothing instead of crashing on a null scope.
+     */
+    private val stoppedScope = CoroutineScope(kotlinx.coroutines.Job().apply { cancel() })
+    private val scope: CoroutineScope get() = e.scope ?: stoppedScope
     private val jobs = ArrayList<Job>()
     private val conns = HashMap<String, Conn>()
     private val invites = ArrayList<InviteImpl>()

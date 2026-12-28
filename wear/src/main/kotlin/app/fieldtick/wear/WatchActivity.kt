@@ -134,11 +134,14 @@ fun WatchApp(prefs: WatchPrefs) {
         } else {
             HorizontalPagerScaffold(pagerState = pagerState) {
                 HorizontalPager(state = pagerState) { page ->
+                    // The pager keeps a neighbour page composed: only the page in front runs its 1-s clock, and every
+                    // page while a swipe is under way (so it is up to date by the time it shows).
+                    val inFront = pagerState.currentPage == page || pagerState.isScrollInProgress
                     AnimatedPage(pageIndex = page, pagerState = pagerState) {
                         when (page) {
                             0 -> ScreenScaffold { _ -> CapFontScale { LiveScreen(prefs) } }
-                            1 -> ActionsScreen(prefs)
-                            else -> StatusScreen()
+                            1 -> ActionsScreen(prefs, inFront)
+                            else -> StatusScreen(inFront)
                         }
                     }
                 }

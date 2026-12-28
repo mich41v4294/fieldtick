@@ -113,6 +113,17 @@ call (biased centroid). Tests: `calibration/PeakFitTest` (pull distribution of c
   a detector reset during a capture keeps what was gathered (accumulation time going backwards = restarted from zero,
   otherwise the next segment starts at that read; `restarted` stays set). A new or discarded capture of a source drops
   the user's peak edits made on the old one.
+  `snapshot()`/`restore()` carry the captures, the user's placements/switches and a running capture (continued from its
+  last read, so nothing is counted twice) into a new session of the same size.
+- Link losses (`app/.../ui/calibration/CalibrationController`): a run belongs to one detector (storage key). RECONNECTING,
+  NO_DATA (5 s without a reading) or a stopped survey keep the page, sources, captures, peaks and a running capture
+  (banner "Detector disconnected"; the capture shows as paused and reads nothing; time is the detector's accumulation
+  time, so it does not advance). Reads that span a link loss are dropped. Another unit connecting never feeds the run
+  (`otherUnit`, "Start over"). Writes and restores are refused while the link is down; a write or restore that ends
+  without an answer is `UNCONFIRMED`: the backup is kept, nothing goes into the history, and the detector is read on
+  reconnect (written values → recorded; values from before → backup dropped, FAILED; anything else → MISMATCH). The run
+  (and a pending write) is saved to `calibration-wizard.json` at every step and every 15 s of a capture, restored for
+  the same detector within 24 h, and dropped when the user leaves from the first page or starts over.
 - `DriftCheck`: K-40 offset of a spectrum read with a given calibration (window ±max(2 FWHM, 8 %), ≥ 4σ peak; drifted =
   offset > 2σ and > 0.5 %).
 

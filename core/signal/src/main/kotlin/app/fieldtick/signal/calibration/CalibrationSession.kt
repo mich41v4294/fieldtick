@@ -44,6 +44,34 @@ class FinishedCapture(
 )
 
 /**
+ * Everything a [CalibrationSession] holds that the user would lose (captures, peak edits, a running capture), to keep a
+ * run across the app being closed by the system. See [CalibrationSession.snapshot] and [CalibrationSession.restore].
+ */
+class SessionSnapshot(
+    val captures: List<CaptureSnapshot>,
+    /** Peaks the user placed: line energy → the channel tapped. */
+    val placed: Map<Double, Double>,
+    /** Peaks the user switched in or out: line energy → enabled. */
+    val toggled: Map<Double, Boolean>,
+    val running: RunningSnapshot?,
+) {
+    class CaptureSnapshot(val source: ReferenceSource, val counts: DoubleArray, val durationS: Double)
+
+    /**
+     * A capture that was running: what it had gathered ([net], [netDurationS]) up to the detector read [lastCounts] /
+     * [lastDurationS], which becomes the zero point when it continues.
+     */
+    class RunningSnapshot(
+        val source: ReferenceSource,
+        val lastCounts: LongArray,
+        val lastDurationS: Double,
+        val net: DoubleArray,
+        val netDurationS: Double,
+        val restarted: Boolean,
+    )
+}
+
+/**
  * The state of one calibration run, independent of the UI: which sources are chosen, what has been captured
  * from each, which peaks were found (and edited by the user), and the resulting fit.
  *
@@ -69,10 +97,13 @@ class CalibrationSession(
     private var carried = DoubleArray(channels)
     private var carriedDuration = 0.0
     private var wasReset = false
+    /** The latest read of the running capture (its zero point when it is continued after [restore]). */
+    private var last: SpectrumReading? = null
     private val finished = LinkedHashMap<ReferenceSource, FinishedCapture>()
     private val peaksBySource = LinkedHashMap<ReferenceSource, List<AssignedPeak>>()
     private val manual = LinkedHashMap<Double, AssignedPeak>() // energy → user-placed or user-toggled peaks (win over auto)
     private val toggled = HashMap<Double, Boolean>()
+    private val placedAt = LinkedHashMap<Double, Double>() // energy → channel the user tapped (for [snapshot])
 
     val capturing: ReferenceSource? get() = current
     val captured: Set<ReferenceSource> get() = finished.keys
@@ -83,6 +114,7 @@ class CalibrationSession(
         require(reading.counts.size == channels) { "channel count changed" }
         current = source
         baseline = reading
+        last = reading
         net = DoubleArray(channels)
         netDuration = 0.0
         carried = DoubleArray(channels)
@@ -113,8 +145,12 @@ class CalibrationSession(
         val b = baseline ?: return null
         for (i in 0 until channels) net[i] = carried[i] + max(0L, reading.counts[i] - b.counts[i]).toDouble()
         netDuration = carriedDuration + max(0.0, reading.durationS - b.durationS)
+        last = reading
         return progress(source, wasReset)
     }
+
+    /** How the running capture stands, without a new read (null when none runs). */
+    fun progress(): CaptureProgress? = current?.let { progress(it, wasReset) }
 
     private fun progress(source: ReferenceSource, restarted: Boolean): CaptureProgress {
         val anchor = ReferenceLine(source.anchorKeV, "")
@@ -138,6 +174,7 @@ class CalibrationSession(
         val source = current ?: return emptyList()
         current = null
         baseline = null
+        last = null
         val counts = net.copyOf()
         net = DoubleArray(channels)
         carried = DoubleArray(channels)
@@ -148,18 +185,21 @@ class CalibrationSession(
         return found
     }
 
+    /** Abandons the running capture (nothing is kept; finished captures stay). */
+    fun cancelCapture() { current = null; baseline = null; last = null }
+
     /** Throws away the capture of [source] and its peaks. */
     fun discard(source: ReferenceSource) {
         finished.remove(source)
         peaksBySource.remove(source)
         clearEdits(source)
-        if (current == source) { current = null; baseline = null }
+        if (current == source) { current = null; baseline = null; last = null }
     }
 
     /** A new or discarded capture of [source] makes the user's placements on the old one meaningless. */
     private fun clearEdits(source: ReferenceSource) {
         manual.entries.removeAll { it.value.source == source }
-        for (l in source.lines) toggled.remove(l.energyKeV)
+        for (l in source.lines) { toggled.remove(l.energyKeV); placedAt.remove(l.energyKeV) }
     }
 
     /** Loads a capture made earlier or elsewhere (tests, saved snapshot): counts per channel and duration. */
@@ -197,12 +237,51 @@ class CalibrationSession(
         val cap = p.source?.let { finished[it] } ?: return null
         val placed = PeakAssigner.refit(cap.counts, p.source, p.line, channel.coerceIn(0.0, channels - 1.0), old, cap.resolution)
         manual[energyKeV] = placed
+        placedAt[energyKeV] = channel
         toggled.remove(energyKeV)
         return placed
     }
 
     /** Drops the user's edits of one line and goes back to what the search found. */
-    fun resetPeak(energyKeV: Double) { manual.remove(energyKeV); toggled.remove(energyKeV) }
+    fun resetPeak(energyKeV: Double) { manual.remove(energyKeV); placedAt.remove(energyKeV); toggled.remove(energyKeV) }
+
+    /** The captures, the user's peak edits and a running capture, for [restore] in a new session of the same detector. */
+    fun snapshot(): SessionSnapshot {
+        val src = current
+        val l = last
+        return SessionSnapshot(
+            finished.values.map { SessionSnapshot.CaptureSnapshot(it.source, it.counts.copyOf(), it.durationS) },
+            LinkedHashMap(placedAt), HashMap(toggled),
+            if (src != null && l != null) SessionSnapshot.RunningSnapshot(src, l.counts.copyOf(), l.durationS, net.copyOf(), netDuration, wasReset) else null,
+        )
+    }
+
+    /**
+     * Loads [snap] (from [snapshot] of a session with the same channel count and calibration): the captures are searched
+     * again, the user's placements and switches re-applied, and a running capture continues from its last read (what
+     * it had gathered is kept; the detector's counts since then are added by the next [update]). A snapshot with
+     * another channel count is refused (false) and nothing changes.
+     */
+    fun restore(snap: SessionSnapshot): Boolean {
+        if (snap.captures.any { it.counts.size != channels }) return false
+        val r = snap.running
+        if (r != null && (r.lastCounts.size != channels || r.net.size != channels)) return false
+        for (c in snap.captures) addCapture(c.source, c.counts, c.durationS)
+        for ((e, ch) in snap.placed) place(e, ch)
+        for ((e, on) in snap.toggled) setEnabled(e, on)
+        if (r != null) {
+            current = r.source
+            val zero = SpectrumReading(r.lastCounts.copyOf(), r.lastDurationS)
+            baseline = zero
+            last = zero
+            net = r.net.copyOf()
+            netDuration = r.netDurationS
+            carried = r.net.copyOf()
+            carriedDuration = r.netDurationS
+            wasReset = r.restarted
+        }
+        return true
+    }
 
     /** Points the fit would use. */
     val points: List<CalibrationPoint> get() = peaks.filter { it.enabled }.mapNotNull { it.point }

@@ -36,6 +36,11 @@ data class CaptureUi(
     val channelsChangedTo: Int? = null,
     /** Sources already captured in this run (a restart discards them, they have the old channel count). */
     val earlierCaptures: Int = 0,
+    /**
+     * The capture runs but the detector is not connected: nothing is read and the time does not advance until it is
+     * back (the detector's own accumulation time drives [elapsedS]). Stopping keeps what was gathered.
+     */
+    val paused: Boolean = false,
 )
 
 @Immutable
@@ -110,9 +115,15 @@ data class CurrentCalibrationUi(
 
 enum class WriteDialog { WRITE, RESTORE }
 
-enum class WriteProblem { NOT_SUPPORTED, UNIT_UNKNOWN, NO_BACKUP, DEGREE_UNSUPPORTED, INVALID, POOR_FIT }
+/** Why the fit cannot be written now; [DISCONNECTED] = the detector of this run is not connected (nothing is sent). */
+enum class WriteProblem { NOT_SUPPORTED, UNIT_UNKNOWN, NO_BACKUP, DEGREE_UNSUPPORTED, INVALID, POOR_FIT, DISCONNECTED }
 
-enum class WriteResult { WRITTEN, RESTORED, FAILED, MISMATCH }
+/**
+ * Outcome of a write or restore. [UNCONFIRMED]: the connection dropped while writing (or reading back), so the detector
+ * may or may not hold the new values; nothing was recorded, the backup is kept, and the detector is read and compared
+ * as soon as it is back ([CalibrationActions.onCheckWrite] tries again). Not dismissible and blocks further writes.
+ */
+enum class WriteResult { WRITTEN, RESTORED, FAILED, MISMATCH, UNCONFIRMED }
 
 @Immutable
 data class DeviceWriteUi(
@@ -147,6 +158,18 @@ data class CalibrationUiState(
     val nothingMeasured: Boolean = false,
     val deviceLabel: String? = null,
     val connected: Boolean = false,
+    /**
+     * The detector of this run lost its link (or the survey stopped) while the wizard holds its progress: the page,
+     * sources, captures and peaks are kept and a banner says it waits for the detector. Detector actions are disabled.
+     */
+    val linkLost: Boolean = false,
+    /**
+     * Another detector than the one this run was measured with is connected (its label): its spectra are never mixed
+     * in. The user can start over with it ([CalibrationActions.onStartOver]) or reconnect the first one.
+     */
+    val otherUnit: String? = null,
+    /** The run was restored after FieldTick was closed (wall time it was last saved), for a banner with "Start over". */
+    val resumedFromMs: Long? = null,
     val noSpectrometer: Boolean = false,
     val sources: List<CalSourceUi> = ReferenceSource.entries.map { CalSourceUi(it, selected = false, captured = false) },
     val capture: CaptureUi? = null,
@@ -185,6 +208,10 @@ data class CalibrationUiState(
     val saveFailed: Boolean = false,
 ) {
     val capturedAny: Boolean get() = sources.any { it.captured }
+    /** The wizard holds a run of a detector that is not (or not the one) connected now. */
+    val held: Boolean get() = linkLost || otherUnit != null
+    /** Commands to the detector of this run can be sent now. */
+    val detectorReady: Boolean get() = connected && !held
     val selectedSources: List<ReferenceSource> get() = sources.filter { it.selected }.map { it.source }
 }
 
@@ -218,6 +245,12 @@ interface CalibrationActions {
     fun onRestartCapture() {}
     /** Try saving the calibration file again after [CalibrationUiState.saveFailed]. */
     fun onRetrySave() {}
+    /** Drop this run (another detector is connected, or a restored run is not wanted) and start from the sources. */
+    fun onStartOver() {}
+    /** Read the detector again to settle an [WriteResult.UNCONFIRMED] write. */
+    fun onCheckWrite() {}
+    /** The "continued from earlier" note was read. */
+    fun onDismissResumed() {}
 
     object None : CalibrationActions
 }

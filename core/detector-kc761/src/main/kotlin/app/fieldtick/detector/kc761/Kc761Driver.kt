@@ -304,7 +304,7 @@ class Kc761Connection(
                 data.receiveWithin(NOMINAL_INTERVAL_MS) ?: continue
             } catch (e: ClosedReceiveChannelException) { checkUsable(); throw DetectorLinkLostException("closed") }
             val now = env.clock.elapsedMs()
-            val wall = env.clock.wallMs()
+            val wall = env.clock.nowMs()
             when (item) {
                 is Item.Bad -> emit(DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, "KC761: ${item.reason}"))
                 is Item.Status -> {
@@ -379,7 +379,7 @@ class Kc761Connection(
             values["cal.custom"] = "${c.custom}"
             values["cal.gamma"] = "${c.gammaLow} | ${c.gammaMiddle} | ${c.gammaHigh} @ ${c.node1},${c.node2}"
         }
-        return DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), values)
+        return DeviceSettingsSnapshot(identity!!, env.clock.nowMs(), values)
     }
 
     private suspend fun diagnostics(): DetectorDiagnostics {
@@ -444,7 +444,7 @@ class Kc761Connection(
                     },
                 )),
             ),
-            firmware = firmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.wallMs(),
+            firmware = firmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.nowMs(),
         )
     }
 

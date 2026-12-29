@@ -1,5 +1,6 @@
 package app.fieldtick
 
+import app.fieldtick.android.AndroidClock
 import app.fieldtick.ui.group.PrefsPastGroupRecords
 import app.fieldtick.calibration.FileCalibrationStorage
 import app.fieldtick.detector.calibration.CalibrationStore
@@ -41,7 +42,6 @@ import app.fieldtick.engine.EngineTexts
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyEngine
 import app.fieldtick.engine.SurveyState
-import app.fieldtick.engine.SystemSurveyClock
 import app.fieldtick.engine.android.AndroidAlarmNotifier
 import app.fieldtick.engine.android.AndroidAudioPort
 import app.fieldtick.engine.android.AndroidLocationPort
@@ -442,7 +442,7 @@ open class AppGraph(private val app: FieldTickApp) {
             notifier = AndroidAlarmNotifier(app),
             location = AndroidLocationPort(location, appScope),
             phoneBattery = PhoneBatteryMonitor(app),
-            clock = SystemSurveyClock,
+            clock = AndroidClock,
             parentScope = appScope,
             texts = engineTexts,
             spectrumCalibration = calibrationStore,

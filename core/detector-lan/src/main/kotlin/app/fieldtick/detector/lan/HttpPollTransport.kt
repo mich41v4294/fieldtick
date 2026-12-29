@@ -1,13 +1,14 @@
 package app.fieldtick.detector.lan
 
 import app.fieldtick.detector.Channel
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorProtocolException
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.InboundPacket
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.TransportEvent
+import app.fieldtick.model.Clock
+import app.fieldtick.model.SystemClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +46,7 @@ class HttpPollTransport(
     override val link: LinkProfile.HttpPoll,
     private val client: OkHttpClient = LanTransportSupport.newLanOkHttpClient(),
     val minPollPeriodMs: Long = DEFAULT_MIN_POLL_PERIOD_MS,
-    private val clock: DetectorClock = DetectorClock.SYSTEM,
+    private val clock: Clock = SystemClock,
     private val permissionCheck: () -> Boolean = { true },
     private val maxConsecutiveFailures: Int = DEFAULT_MAX_CONSECUTIVE_FAILURES,
     override val peerName: String? = link.name,
@@ -58,7 +59,7 @@ class HttpPollTransport(
         link: LinkProfile.HttpPoll,
         socketFactory: SocketFactory,
         minPollPeriodMs: Long = DEFAULT_MIN_POLL_PERIOD_MS,
-        clock: DetectorClock = DetectorClock.SYSTEM,
+        clock: Clock = SystemClock,
         permissionCheck: () -> Boolean = { true },
         maxConsecutiveFailures: Int = DEFAULT_MAX_CONSECUTIVE_FAILURES,
         peerName: String? = link.name,

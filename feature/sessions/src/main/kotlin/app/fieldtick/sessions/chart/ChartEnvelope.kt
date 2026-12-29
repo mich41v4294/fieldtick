@@ -5,12 +5,8 @@ import app.fieldtick.model.chart.Axis
 import app.fieldtick.model.chart.BucketStats
 import app.fieldtick.model.chart.Series
 import app.fieldtick.model.chart.bucket
-import kotlin.math.ceil
-import kotlin.math.floor
-import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
 
 /** One drawable column of the min/avg/max envelope. */
 data class EnvelopePoint(val tMs: Long, val min: Double, val avg: Double, val max: Double, val n: Int)
@@ -100,8 +96,8 @@ object ChartEnvelope {
         val vals = points.flatMap { listOf(it.min, it.max) }.filter { it > 0 } +
             include.filterNotNull().filter { it > 0 && it.isFinite() }
         if (vals.isEmpty()) return 0.01 to 1.0
-        val lo = 10.0.pow(floor(log10(vals.min())))
-        var hi = 10.0.pow(ceil(log10(vals.max())))
+        val lo = Axis.decadeFloor(vals.min())
+        var hi = Axis.decadeCeil(vals.max())
         if (hi <= lo) hi = lo * 10
         return lo to hi
     }

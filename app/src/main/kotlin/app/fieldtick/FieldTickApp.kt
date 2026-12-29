@@ -1,6 +1,6 @@
 package app.fieldtick
 
-import app.fieldtick.engine.android.registerBroadcast
+import app.fieldtick.android.registerBroadcast
 import app.fieldtick.protocol.sim.SimulatorOptions
 import app.fieldtick.widget.FieldTickWidgetReceiver
 import app.fieldtick.prefs.KnownDetector

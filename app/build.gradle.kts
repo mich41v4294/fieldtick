@@ -239,6 +239,7 @@ dependencies {
     constraints {
         implementation(libs.guava.android) { because("GHSA-xxph-c9ww-hj94: CameraX and Media3 pull in an affected Guava (fixed in 33.7.2)") }
     }
+    implementation(project(":core:android"))
     implementation(project(":core:model"))
     implementation(project(":core:terrain"))
     implementation(project(":core:geosearch"))

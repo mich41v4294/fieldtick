@@ -25,6 +25,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":core:android"))
     api(project(":core:model"))
     // Spatial index of big custom layers (pure JVM); the map only needs its read side.
     api(project(":core:export"))

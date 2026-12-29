@@ -17,7 +17,7 @@ import app.fieldtick.detector.DiscoveredEndpoint
 import app.fieldtick.detector.DriverRegistry
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.UsbInterfaceInfo
-import app.fieldtick.engine.android.registerBroadcast
+import app.fieldtick.android.registerBroadcast
 import app.fieldtick.lan.LocalNetworkPermission
 import app.fieldtick.lan.NsdDiscoveryHelper
 import app.fieldtick.ui.connect.SurveyPermissions

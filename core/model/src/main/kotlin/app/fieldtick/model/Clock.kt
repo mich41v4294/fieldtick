@@ -15,3 +15,9 @@ object SystemClock : Clock {
     override fun nowMs(): Long = System.currentTimeMillis()
     override fun elapsedMs(): Long = System.nanoTime() / 1_000_000L
 }
+
+/** A [Clock] that reads [now] (a test's virtual time, a skewed clock) for both wall and elapsed time. */
+fun Clock(now: () -> Long): Clock = object : Clock {
+    override fun nowMs(): Long = now()
+    override fun elapsedMs(): Long = now()
+}

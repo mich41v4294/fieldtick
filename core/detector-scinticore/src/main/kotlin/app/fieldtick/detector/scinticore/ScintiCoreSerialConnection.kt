@@ -355,7 +355,7 @@ class ScintiCoreSerialConnection(
             }
             // 1 Hz poll: counts + device dose rate; every 5 s the temperature.
             val pollAt = env.clock.elapsedMs()
-            val wall = env.clock.wallMs()
+            val wall = env.clock.nowMs()
             nextPollMs = pollAt + ScintiCoreCommon.NOMINAL_INTERVAL_MS
             polls++
             var cps: Int? = null
@@ -409,10 +409,10 @@ class ScintiCoreSerialConnection(
                 try {
                     val t = request(ScintiCoreProtocol.CMD_RDT).expect<ScintiCoreProtocol.Temperature>(ScintiCoreProtocol.CMD_RDT).celsius
                     lastTemperatureC = t
-                    emit(DetectorEvent.Status(tempAt, env.clock.wallMs(), temperatureC = t))
+                    emit(DetectorEvent.Status(tempAt, env.clock.nowMs(), temperatureC = t))
                 } catch (e: DetectorException) {
                     if (e is DetectorLinkLostException) throw e
-                    emit(DetectorEvent.LinkDiagnostic(tempAt, env.clock.wallMs(), LinkDiagnosticKind.POLL_FAILED, "\$RDT failed: ${e.message}"))
+                    emit(DetectorEvent.LinkDiagnostic(tempAt, env.clock.nowMs(), LinkDiagnosticKind.POLL_FAILED, "\$RDT failed: ${e.message}"))
                 }
             }
         }
@@ -422,7 +422,7 @@ class ScintiCoreSerialConnection(
     private fun drainInbound(item: SerialInbound? = null): DetectorEvent? {
         val i = item ?: data.tryReceive().getOrNull() ?: return null
         val now = env.clock.elapsedMs()
-        val wall = env.clock.wallMs()
+        val wall = env.clock.nowMs()
         return when (i) {
             is SerialInbound.Bad -> DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, "ScintiCore DPU: ${i.reason}")
             is SerialInbound.Unsolicited -> DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.INFO, "unsolicited \$${i.response.command} frame")
@@ -438,7 +438,7 @@ class ScintiCoreSerialConnection(
         is DetectorCommand.SetSoundEnabled -> setPeripheral(vibrator = null, buzzer = command.on) as R
         is DetectorCommand.SetVibrationEnabled -> setPeripheral(vibrator = command.on, buzzer = null) as R
         DetectorCommand.ReadDeviceSettings -> readDeviceSettings() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), readDeviceSettings().toValues()) as R
+        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.nowMs(), readDeviceSettings().toValues()) as R
         DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
         is DetectorCommand.ReadDiagnostics -> diagnostics() as R
         is DetectorCommand.RestoreSettings -> restoreSettings(command) as R
@@ -740,7 +740,7 @@ class ScintiCoreSerialConnection(
             firmware = firmwareInfo(),
             registers = null,
             configurationText = null,
-            collectedAtWallMs = env.clock.wallMs(),
+            collectedAtWallMs = env.clock.nowMs(),
             errors = errors,
         )
     }

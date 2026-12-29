@@ -5,11 +5,13 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
+import app.fieldtick.android.AndroidClock
 import app.fieldtick.audiopulse.android.AudioInputInfo
 import app.fieldtick.audiopulse.android.AudioInputTransport
 import app.fieldtick.ble.BtSppTransport
 import app.fieldtick.ble.GattTransport
-import app.fieldtick.ui.permissions.isGranted
+import app.fieldtick.android.isGranted
+import app.fieldtick.model.Clock
 import app.fieldtick.usb.OpenableTransport
 import app.fieldtick.usb.UsbBulkTransport
 import app.fieldtick.usb.UsbDeviceMonitor
@@ -17,7 +19,6 @@ import app.fieldtick.usb.UsbProbeTables
 import app.fieldtick.usb.UsbSerialTransport
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.Channel as LinkChannel
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorConnection
 import app.fieldtick.detector.DetectorEvent
@@ -53,8 +54,6 @@ import app.fieldtick.detector.lan.URadMonitorProtocol
 import app.fieldtick.lan.LocalNetworkPermission
 import app.fieldtick.lan.WifiStreamLock
 import app.fieldtick.engine.PositionChoice
-import app.fieldtick.engine.SurveyClock
-import app.fieldtick.engine.SystemSurveyClock
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.Sample
@@ -332,12 +331,6 @@ sealed interface DeviceUpdate {
     data class DevicePosition(val fix: GeoFix, val hdop: Double?) : DeviceUpdate
 }
 
-/** [SurveyClock] as the drivers' [DetectorClock]. */
-private class SessionDetectorClock(private val clock: SurveyClock) : DetectorClock {
-    override fun elapsedMs() = clock.elapsedMs()
-    override fun wallMs() = clock.wallMs()
-}
-
 /**
  * Owns the connection to one detector through its driver ([DriverRegistry]): connect → handshake → collect
  * the driver's events (the driver polls or receives pushes), reconnecting with backoff until [stop].
@@ -358,7 +351,7 @@ private class SessionDetectorClock(private val clock: SurveyClock) : DetectorClo
 class DeviceSession(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val clock: SurveyClock = SystemSurveyClock,
+    private val clock: Clock = AndroidClock,
     /** Every known driver; a [Target] names its driver by id. */
     private val drivers: DriverRegistry,
     /** Link to a simulated device (tests inject a controllable one); default: the driver's own loopback. */
@@ -414,7 +407,6 @@ class DeviceSession(
     @Volatile private var shutdownGen = -1
     @Volatile private var lastSampleElapsed: Long? = null
     @Volatile private var capturedLines = 0
-    private val detectorClock = SessionDetectorClock(clock)
 
     private val bulkLock = Any()
     /** Start times of bulk commands in progress. */
@@ -478,7 +470,7 @@ class DeviceSession(
 
     fun log(msg: String) {
         runCatching { android.util.Log.i(TAG, logcatLine(msg, logcatUnscrubbed)) }
-        val line = "${TIME.format(Instant.ofEpochMilli(clock.wallMs()))} $msg"
+        val line = "${TIME.format(Instant.ofEpochMilli(clock.nowMs()))} $msg"
         _log.update { (it + line).takeLast(300) }
     }
 
@@ -901,7 +893,7 @@ class DeviceSession(
                             link = http,
                             socketFactory = sf,
                             minPollPeriodMs = minPeriod,
-                            clock = detectorClock,
+                            clock = clock,
                             permissionCheck = lanPermissionCheck,
                             peerName = target.name,
                             onStreamingChanged = onStreaming,
@@ -1059,7 +1051,7 @@ class DeviceSession(
                 // Before open(): the connection installs its inbound handler and link listener, so a push device's
                 // first notification and a drop during setup both reach it.
                 val env = DriverEnvironment(
-                    detectorClock,
+                    clock,
                     experimentalFeatures = experimentalFeatures,
                     log = { log(it) },
                     rawFrames = { capture(it) },
@@ -1433,7 +1425,7 @@ class DeviceSession(
         if (capturedLines >= MAX_CAPTURES && !interesting) return
         if (capturedLines >= MAX_CAPTURES * 5) return
         capturedLines++
-        val line = "${clock.wallMs()}\t${frame.note}\t${frame.bytes.toHex()}\n"
+        val line = "${clock.nowMs()}\t${frame.note}\t${frame.bytes.toHex()}\n"
         scope.launch(Dispatchers.IO) {
             runCatching { dir.mkdirs(); File(dir, "${frame.stream}-${LocalDate.now()}.log").appendText(line) }
         }

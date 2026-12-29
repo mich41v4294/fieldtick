@@ -3,7 +3,6 @@ package app.fieldtick.location
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
@@ -11,6 +10,7 @@ import androidx.core.location.GnssStatusCompat
 import androidx.core.location.LocationListenerCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.location.LocationRequestCompat
+import app.fieldtick.android.isGranted
 import app.fieldtick.model.GeoFix
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -92,8 +92,7 @@ class LocationTracker(
 
     /** True when ACCESS_FINE_LOCATION is granted. */
     fun hasPermission(): Boolean =
-        ContextCompat.checkSelfPermission(appContext, Manifest.permission.ACCESS_FINE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
+        appContext.isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
 
     /** True when the location master switch is on and the GPS provider is enabled. */
     fun isLocationEnabled(): Boolean {

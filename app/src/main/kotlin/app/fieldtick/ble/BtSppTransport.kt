@@ -14,7 +14,7 @@ import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.InboundPacket
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.TransportEvent
-import app.fieldtick.ui.permissions.isGranted
+import app.fieldtick.android.isGranted
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

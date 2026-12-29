@@ -1,5 +1,6 @@
 package app.fieldtick.group
 
+import app.fieldtick.model.Clock
 import app.fieldtick.model.GeoFix
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -333,7 +334,7 @@ class SimNode(val net: SimNetwork, val name: String, var skewMs: Long, val confi
     lateinit var transports: List<SimTransport>
     var running = false
         private set
-    val clock = GroupClock { net.wallNow(skewMs) }
+    val clock = Clock { net.wallNow(skewMs) }
     val repo: GroupRepository get() = engine
     val feed: GroupFeed get() = engine
     val id: MemberId get() = crypto.identity().memberId

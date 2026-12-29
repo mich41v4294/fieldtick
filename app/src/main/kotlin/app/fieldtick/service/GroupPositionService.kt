@@ -16,7 +16,7 @@ import app.fieldtick.notify.NotificationChannels
 import app.fieldtick.app
 import app.fieldtick.engine.android.AndroidAlarmNotifier
 import app.fieldtick.group.GroupFeed
-import app.fieldtick.ui.permissions.isGranted
+import app.fieldtick.android.isGranted
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

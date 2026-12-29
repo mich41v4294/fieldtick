@@ -337,7 +337,7 @@ class OpenGammaConnection(
                 throw DetectorLinkLostException("closed")
             }
             val now = env.clock.elapsedMs()
-            val wall = env.clock.wallMs()
+            val wall = env.clock.nowMs()
             when (item) {
                 is InboundItem.Bad -> emit(
                     DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, "OpenGamma: ${item.reason}")
@@ -406,7 +406,7 @@ class OpenGammaConnection(
         DetectorCommand.ResetSpectrum -> resetSpectrum() as R
         DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
         is DetectorCommand.ReadDiagnostics -> diagnostics() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), settings) as R
+        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.nowMs(), settings) as R
         else -> throw IllegalStateException("${command.name} reached perform() without capability")
     }
 
@@ -473,7 +473,7 @@ class OpenGammaConnection(
             firmware = firmwareInfo(),
             registers = null,
             configurationText = if (settings.isEmpty()) null else settings.entries.joinToString("\n") { "${it.key}: ${it.value}" },
-            collectedAtWallMs = env.clock.wallMs(),
+            collectedAtWallMs = env.clock.nowMs(),
         )
     }
 

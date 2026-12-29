@@ -203,7 +203,7 @@ class MultiGeigerConnection(
             checkUsable()
             val item = try { data.receive() } catch (e: ClosedReceiveChannelException) { checkUsable(); throw DetectorLinkLostException("closed") }
             val now = env.clock.elapsedMs()
-            val wall = env.clock.wallMs()
+            val wall = env.clock.nowMs()
             when (item) {
                 is Item.Bad -> emit(DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, "MultiGeiger: ${item.reason}"))
                 is Item.Ok -> {
@@ -226,7 +226,7 @@ class MultiGeigerConnection(
     override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
         DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
         is DetectorCommand.ReadDiagnostics -> diagnostics() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), mapOf("tube.index" to "${tubeIndex ?: "unread"}")) as R
+        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.nowMs(), mapOf("tube.index" to "${tubeIndex ?: "unread"}")) as R
         else -> throw IllegalStateException("${command.name} reached perform() without capability")
     }
 
@@ -260,7 +260,7 @@ class MultiGeigerConnection(
                     DiagnosticEntry("link.bad", "Malformed updates", "$bad"),
                 )),
             ),
-            firmware = firmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.wallMs(),
+            firmware = firmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.nowMs(),
         )
     }
 }

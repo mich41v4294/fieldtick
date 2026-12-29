@@ -1,5 +1,6 @@
 package app.fieldtick.group
 
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -50,9 +51,9 @@ class LinkManagerCancellationTest {
         val scope = CoroutineScope(StandardTestDispatcher(sched) + SupervisorJob())
         val t1 = FakeTransport(TransportId.SIM)
         val t2 = FakeTransport(TransportId.LAN)
-        val engine = GroupEngine(InMemoryGroupStore(), JdkGroupCrypto(7), GroupConfig(), GroupClock { sched.currentTime })
+        val engine = GroupEngine(InMemoryGroupStore(), JdkGroupCrypto(7), GroupConfig(), Clock { sched.currentTime })
         init {
-            engine.attach(scope, listOf(t1, t2), GroupClock { sched.currentTime })
+            engine.attach(scope, listOf(t1, t2), Clock { sched.currentTime })
             settle()
         }
         fun settle() { sched.advanceTimeBy(50); sched.runCurrent() }

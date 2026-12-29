@@ -1,6 +1,5 @@
 package app.fieldtick.wear.surfaces
 
-import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -9,12 +8,12 @@ import android.content.SharedPreferences
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
-import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import android.provider.Settings
 import app.fieldtick.wear.LiveStore
 import androidx.wear.tiles.TileService
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
+import app.fieldtick.android.registerBroadcast
 import app.fieldtick.model.LinkState
 import app.fieldtick.wear.AlarmCenter
 import app.fieldtick.wear.WatchPrefs
@@ -185,17 +184,10 @@ object Surfaces {
             screenReceiverRegistered = true
         }
         runCatching {
-            ContextCompat.registerReceiver(
-                context,
-                object : BroadcastReceiver() {
-                    override fun onReceive(c: Context, intent: Intent) {
-                        val m = model(c)
-                        if (m.status != SurfaceStatus.NO_DATA) push(c.applicationContext, force = true)
-                    }
-                },
-                IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) },
-                ContextCompat.RECEIVER_NOT_EXPORTED,
-            )
+            context.registerBroadcast(IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }) {
+                val m = model(context)
+                if (m.status != SurfaceStatus.NO_DATA) push(context.applicationContext, force = true)
+            }
         }.onFailure { Log.w(TAG, "screen receiver failed", it) }
     }
 

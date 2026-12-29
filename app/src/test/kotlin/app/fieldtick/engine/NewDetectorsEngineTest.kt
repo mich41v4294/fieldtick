@@ -14,6 +14,7 @@ import app.fieldtick.detector.bgeigie.BGeigieDriver
 import app.fieldtick.detector.bgeigie.FakeBGeigie
 import app.fieldtick.detector.kc761.FakeKc761
 import app.fieldtick.detector.kc761.Kc761Driver
+import app.fieldtick.model.Clock
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.LinkState
 import app.fieldtick.session.DeviceSession
@@ -55,9 +56,9 @@ private class LoopbackDriver(
 class NewDetectorsEngineTest {
 
     private inner class H(val ts: TestScope, driver: LoopbackDriver) {
-        val clock = object : SurveyClock {
+        val clock = object : Clock {
             override fun elapsedMs() = 5_000_000L + ts.testScheduler.currentTime
-            override fun wallMs() = 1_766_000_000_000L + ts.testScheduler.currentTime
+            override fun nowMs() = 1_766_000_000_000L + ts.testScheduler.currentTime
         }
         val session = DeviceSession(
             ApplicationProvider.getApplicationContext(), ts.backgroundScope, clock, drivers = DriverRegistry(listOf(driver)), captureDir = { null },
@@ -132,7 +133,7 @@ class NewDetectorsEngineTest {
         assertThat(h.store.finds.single { it.id == id }.lat!!).isWithin(1e-3).of(50.0755)
 
         // A fresh, accurate phone fix wins again.
-        h.location.lastFix.value = GeoFix(h.clock.wallMs(), h.clock.elapsedMs(), 49.1951, 16.6068, 4f)
+        h.location.lastFix.value = GeoFix(h.clock.nowMs(), h.clock.elapsedMs(), 49.1951, 16.6068, 4f)
         h.advance(5_000)
         assertThat(h.state.gps.fromDetector).isFalse()
         val id2 = h.engine.markFind("phone")!!

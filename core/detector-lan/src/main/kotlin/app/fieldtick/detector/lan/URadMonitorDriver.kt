@@ -248,7 +248,7 @@ class URadMonitorConnection(
                 throw DetectorLinkLostException("stream closed")
             }
             val now = env.clock.elapsedMs()
-            val wall = env.clock.wallMs()
+            val wall = env.clock.nowMs()
             when (item) {
                 is Item.Bad -> emit(DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, item.reason))
                 is Item.Ok -> {
@@ -276,7 +276,7 @@ class URadMonitorConnection(
         is DetectorCommand.ReadDiagnostics -> diagnostics() as R
         DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(
             identity!!,
-            env.clock.wallMs(),
+            env.clock.nowMs(),
             mapOf("poll_period_ms" to "$effectivePeriodMs"),
         ) as R
         else -> throw IllegalStateException("${command.name} reached perform() without capability")
@@ -327,7 +327,7 @@ class URadMonitorConnection(
             firmware = firmwareInfo(),
             registers = null,
             configurationText = null,
-            collectedAtWallMs = env.clock.wallMs(),
+            collectedAtWallMs = env.clock.nowMs(),
         )
     }
 

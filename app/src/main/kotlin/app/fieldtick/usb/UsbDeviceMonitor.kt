@@ -7,8 +7,8 @@ import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
-import app.fieldtick.engine.android.BroadcastRegistration
-import app.fieldtick.engine.android.registerBroadcast
+import app.fieldtick.android.BroadcastRegistration
+import app.fieldtick.android.registerBroadcast
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

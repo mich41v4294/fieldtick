@@ -1,4 +1,4 @@
-package app.fieldtick.engine.android
+package app.fieldtick.android
 
 import android.content.BroadcastReceiver
 import android.content.Context

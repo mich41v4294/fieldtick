@@ -21,7 +21,7 @@ import app.fieldtick.detector.UsbId
 import app.fieldtick.detector.testkit.LoopbackStreamTransport
 import app.fieldtick.detector.testkit.SimulatedStreamPeer
 import app.fieldtick.detector.testkit.StreamPeerLink
-import app.fieldtick.engine.SurveyClock
+import app.fieldtick.model.Clock
 import app.fieldtick.model.LinkState
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
@@ -84,9 +84,9 @@ class DeviceSessionLinkDiagnosticsTest {
         }
     }
 
-    private fun TestScope.clock() = object : SurveyClock {
+    private fun TestScope.clock() = object : Clock {
         override fun elapsedMs() = 1_000_000L + testScheduler.currentTime
-        override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
+        override fun nowMs() = 1_798_027_200_000L + testScheduler.currentTime
     }
 
     private fun TestScope.advance(ms: Long) {

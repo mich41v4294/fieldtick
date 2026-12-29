@@ -120,7 +120,7 @@ class ScintiCoreBleConnection(
                         data.trySend(Inbound.Bad("bad telemetry (${p.bytes.size} B)"))
                     } else {
                         lastTelemetry = t
-                        data.trySend(Inbound.Telemetry(t, env.clock.elapsedMs(), env.clock.wallMs()))
+                        data.trySend(Inbound.Telemetry(t, env.clock.elapsedMs(), env.clock.nowMs()))
                     }
                 }
                 ScintiCoreWim.SPEC_DATA -> {
@@ -323,7 +323,7 @@ class ScintiCoreBleConnection(
                 throw DetectorLinkLostException("closed")
             }
             val now = env.clock.elapsedMs()
-            val wall = env.clock.wallMs()
+            val wall = env.clock.nowMs()
             when (item) {
                 is Inbound.Bad -> emit(DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, item.reason))
                 is Inbound.Telemetry -> {
@@ -372,7 +372,7 @@ class ScintiCoreBleConnection(
         DetectorCommand.ResetSpectrum -> resetSpectrum() as R
         is DetectorCommand.SetSoundEnabled -> setSoundEnabled(command.on) as R
         DetectorCommand.ReadDeviceSettings -> readDeviceSettings() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), readDeviceSettings().toValues()) as R
+        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.nowMs(), readDeviceSettings().toValues()) as R
         DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
         is DetectorCommand.ReadDiagnostics -> diagnostics() as R
         is DetectorCommand.RestoreSettings -> restoreSettings(command) as R
@@ -649,7 +649,7 @@ class ScintiCoreBleConnection(
             firmware = firmwareInfo(),
             registers = null,
             configurationText = null,
-            collectedAtWallMs = env.clock.wallMs(),
+            collectedAtWallMs = env.clock.nowMs(),
         )
     }
 

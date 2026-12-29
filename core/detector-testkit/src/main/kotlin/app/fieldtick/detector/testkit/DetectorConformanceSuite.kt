@@ -3,7 +3,6 @@ package app.fieldtick.detector.testkit
 import app.fieldtick.detector.Advertisement
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.ConfirmationRequiredException
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorConnection
 import app.fieldtick.detector.DetectorDriver
@@ -21,6 +20,7 @@ import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.MatchConfidence
 import app.fieldtick.detector.UnsupportedCapabilityException
 import app.fieldtick.detector.UsbId
+import app.fieldtick.model.Clock
 import app.fieldtick.model.chart.Series
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -73,7 +73,7 @@ interface SimulatedDetector {
  * ```kotlin
  * class MyDriverConformanceTest : DetectorConformanceSuite() {
  *     override val driver = MyDriver()
- *     override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = MySimulatedDetector(clock, scope)
+ *     override fun newDetector(clock: Clock, scope: CoroutineScope) = MySimulatedDetector(clock, scope)
  * }
  * ```
  *
@@ -84,7 +84,7 @@ interface SimulatedDetector {
 abstract class DetectorConformanceSuite {
     abstract val driver: DetectorDriver
 
-    abstract fun newDetector(clock: DetectorClock, scope: CoroutineScope): SimulatedDetector
+    abstract fun newDetector(clock: Clock, scope: CoroutineScope): SimulatedDetector
 
     /** Link profile under test; defaults to the driver's first declared link. */
     open val linkProfile: LinkProfile get() = driver.links.first()
@@ -110,9 +110,9 @@ abstract class DetectorConformanceSuite {
 
     protected class Rig(val device: SimulatedDetector, val connection: DetectorConnection, val log: MutableList<String>)
 
-    protected fun TestScope.clock(): DetectorClock = object : DetectorClock {
+    protected fun TestScope.clock(): Clock = object : Clock {
         override fun elapsedMs() = testScheduler.currentTime
-        override fun wallMs() = WALL_BASE + testScheduler.currentTime
+        override fun nowMs() = WALL_BASE + testScheduler.currentTime
     }
 
     protected fun TestScope.rig(): Rig {

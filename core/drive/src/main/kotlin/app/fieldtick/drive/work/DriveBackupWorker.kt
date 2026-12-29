@@ -5,17 +5,16 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import app.fieldtick.android.isGranted
 import app.fieldtick.drive.DriveBackupException
 import app.fieldtick.drive.DriveBackupManager
 import app.fieldtick.drive.DriveBackupState
@@ -146,7 +145,7 @@ class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineW
 
         private fun canNotify(context: Context): Boolean =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                context.isGranted(Manifest.permission.POST_NOTIFICATIONS)
             } else {
                 NotificationManagerCompat.from(context).areNotificationsEnabled()
             }

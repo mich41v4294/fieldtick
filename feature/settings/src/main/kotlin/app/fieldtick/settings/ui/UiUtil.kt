@@ -1,12 +1,10 @@
 package app.fieldtick.settings.ui
 
-import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.stringResource
-import app.fieldtick.settings.R
+import app.fieldtick.designsystem.ftAgoText
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -24,18 +22,9 @@ internal fun currentLocale(): Locale = LocalConfiguration.current.locales[0] ?: 
 @Composable
 internal fun nowWallMs(): Long = LocalNowWallMs.current ?: System.currentTimeMillis()
 
-/**
- * "5 minutes ago", "yesterday" … in the current locale, lower-case: it is always used inside a sentence
- * ("Last backup %1$s"), and Czech/Slovak ICU capitalise it ("Před 3 h").
- */
+/** "just now", "5 min ago", "3 h ago", "2 days ago": the shared [ftAgoText] rule (days after 24 h), used inside a sentence ("Last backup %1$s"). */
 @Composable
-internal fun relativeTime(wallMs: Long): String {
-    val now = nowWallMs()
-    if (kotlin.math.abs(now - wallMs) < DateUtils.MINUTE_IN_MILLIS) return stringResource(R.string.time_just_now)
-    val locale = currentLocale()
-    return DateUtils.getRelativeTimeSpanString(wallMs, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE)
-        .toString().replaceFirstChar { it.lowercase(locale) }
-}
+internal fun relativeTime(wallMs: Long): String = ftAgoText(wallMs, nowWallMs())
 
 /** Medium date + short time in the current locale. */
 @Composable

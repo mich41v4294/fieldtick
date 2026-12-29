@@ -299,7 +299,7 @@ class GenericJsonHttpConnection(
                 throw DetectorLinkLostException("stream closed")
             }
             val now = env.clock.elapsedMs()
-            val wall = env.clock.wallMs()
+            val wall = env.clock.nowMs()
             when (item) {
                 is Item.Bad -> emit(DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, item.reason))
                 is Item.Ok -> {
@@ -347,7 +347,7 @@ class GenericJsonHttpConnection(
         is DetectorCommand.ReadDiagnostics -> diagnostics() as R
         DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(
             identity!!,
-            env.clock.wallMs(),
+            env.clock.nowMs(),
             buildMap {
                 put("url", displayUrl)
                 put("poll_period_ms", "$effectivePeriodMs")
@@ -386,6 +386,6 @@ class GenericJsonHttpConnection(
         firmware = FirmwareInfo(identity!!.firmware, updatePath = FirmwareUpdatePath.Unknown),
         registers = null,
         configurationText = null,
-        collectedAtWallMs = env.clock.wallMs(),
+        collectedAtWallMs = env.clock.nowMs(),
     )
 }

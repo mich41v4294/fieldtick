@@ -1,4 +1,4 @@
-package app.fieldtick.ui.permissions
+package app.fieldtick.android
 
 import android.content.Context
 import android.content.pm.PackageManager

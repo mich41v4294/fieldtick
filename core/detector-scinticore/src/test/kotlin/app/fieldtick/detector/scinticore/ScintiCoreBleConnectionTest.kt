@@ -1,7 +1,6 @@
 package app.fieldtick.detector.scinticore
 
 import app.fieldtick.detector.Capability
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorIdentity
@@ -15,6 +14,7 @@ import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.RestoreStatus
 import app.fieldtick.detector.SettingVerifyException
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -31,9 +31,9 @@ class ScintiCoreBleConnectionTest {
     private class Rig(val scope: TestScope, cps: Double = 40.0, mtu: Int = 512) {
         val fake = ScintiCoreWimSimulator(scope.backgroundScope, cps, Random(2))
         val transport = LoopbackGattTransport(ScintiCoreWim.profile(), fake, mtu = mtu, peerAddress = "D0:00:00:00:00:42")
-        val clock = object : DetectorClock {
+        val clock = object : Clock {
             override fun elapsedMs() = scope.testScheduler.currentTime
-            override fun wallMs() = 1_798_027_200_000L + scope.testScheduler.currentTime
+            override fun nowMs() = 1_798_027_200_000L + scope.testScheduler.currentTime
         }
         val connection = ScintiCoreDriver().create(transport, DriverEnvironment(clock))
         val events = mutableListOf<DetectorEvent>()
@@ -297,9 +297,9 @@ class ScintiCoreBleConnectionTest {
     fun aHungTemperatureReadDoesNotHoldBackLiveTelemetry() = runTest {
         val fake = ScintiCoreWimSimulator(backgroundScope, 40.0, Random(2))
         val transport = SlowHwStatsTransport(LoopbackGattTransport(ScintiCoreWim.profile(), fake, mtu = 512, peerAddress = "D0:00:00:00:00:42"))
-        val clock = object : DetectorClock {
+        val clock = object : Clock {
             override fun elapsedMs() = testScheduler.currentTime
-            override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
+            override fun nowMs() = 1_798_027_200_000L + testScheduler.currentTime
         }
         val connection = ScintiCoreDriver().create(transport, DriverEnvironment(clock))
         connection.handshake()

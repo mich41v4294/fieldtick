@@ -2,7 +2,6 @@ package app.fieldtick.wear.ui
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.ActivityNotFoundException
 import androidx.core.net.toUri
 import android.os.Build
@@ -44,7 +43,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
@@ -63,6 +61,7 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
+import app.fieldtick.android.isGranted
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.UnitFormat
@@ -123,7 +122,7 @@ fun StatusScreen(inFront: Boolean = true) {
     // System calls: asked again when the page resumes or the permission dialog returns, not on every recomposition.
     val notificationsDenied = remember(permTick) {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            !context.isGranted(Manifest.permission.POST_NOTIFICATIONS)
     }
     val fsiDenied = remember(permTick) { !WatchNotifications.canUseFullScreenIntent(context) }
 

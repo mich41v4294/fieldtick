@@ -278,7 +278,7 @@ class RadProConnection(
             try {
                 val rateResp = query(RadProProtocol.CMD_TUBE_RATE)
                 val now = env.clock.elapsedMs()
-                val wall = env.clock.wallMs()
+                val wall = env.clock.nowMs()
                 if (rateResp !is RadProProtocol.Response.Ok) {
                     errors++
                     consecutiveFailures++
@@ -344,7 +344,7 @@ class RadProConnection(
             } catch (e: DetectorTimeoutException) {
                 errors++
                 consecutiveFailures++
-                emit(DetectorEvent.LinkDiagnostic(env.clock.elapsedMs(), env.clock.wallMs(), LinkDiagnosticKind.POLL_FAILED, "Rad Pro: ${e.message}"))
+                emit(DetectorEvent.LinkDiagnostic(env.clock.elapsedMs(), env.clock.nowMs(), LinkDiagnosticKind.POLL_FAILED, "Rad Pro: ${e.message}"))
                 if (consecutiveFailures >= RadProDriver.MAX_CONSECUTIVE_FAILURES) throw e
             }
             val elapsed = env.clock.elapsedMs() - started
@@ -356,7 +356,7 @@ class RadProConnection(
     override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
         DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
         is DetectorCommand.ReadDiagnostics -> diagnostics() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), emptyMap()) as R
+        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.nowMs(), emptyMap()) as R
         else -> throw IllegalStateException("${command.name} reached perform() without capability")
     }
 
@@ -425,7 +425,7 @@ class RadProConnection(
             firmware = firmwareInfo(),
             registers = null,
             configurationText = null,
-            collectedAtWallMs = env.clock.wallMs(),
+            collectedAtWallMs = env.clock.nowMs(),
         )
     }
 

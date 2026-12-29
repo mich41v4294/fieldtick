@@ -6,6 +6,7 @@ import app.fieldtick.capture.GattServiceInfo
 import app.fieldtick.capture.hexToBytesOrNull
 import app.fieldtick.detector.FrameDirection
 import app.fieldtick.detector.UsbId
+import app.fieldtick.model.Clock
 import java.io.File
 
 /** Names derived from the user's `-Pname`. */
@@ -368,7 +369,7 @@ import org.junit.Test
  *
  *     class ${n.pascal}ConformanceTest : DetectorConformanceSuite() {
  *         override val driver: DetectorDriver = ${n.pascal}Driver()
- *         override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = TODO("your SimulatedDetector")
+ *         override fun newDetector(clock: Clock, scope: CoroutineScope) = TODO("your SimulatedDetector")
  *     }
  */
 class ${n.pascal}ConformanceStubTest {

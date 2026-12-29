@@ -9,7 +9,7 @@ import app.fieldtick.AppGraph
 import app.fieldtick.detector.DriverRegistry
 import app.fieldtick.detector.lan.GenericJsonHttpDriver
 import app.fieldtick.detector.lan.URadMonitorDriver
-import app.fieldtick.engine.SurveyClock
+import app.fieldtick.model.Clock
 import app.fieldtick.session.DeviceSession
 import app.fieldtick.session.LinkKind
 import app.fieldtick.session.LinkProblem
@@ -109,9 +109,9 @@ class LanAndroidHelpersTest {
             override fun createSocket(host: InetAddress?, port: Int): Socket = fail()
             override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket = fail()
         }
-        val clock = object : SurveyClock {
+        val clock = object : Clock {
             override fun elapsedMs() = 1_000_000L + testScheduler.currentTime
-            override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
+            override fun nowMs() = 1_798_027_200_000L + testScheduler.currentTime
         }
         val session = DeviceSession(
             context = app,
@@ -157,9 +157,9 @@ class LanAndroidHelpersTest {
             override fun createSocket(host: InetAddress?, port: Int): Socket = fail()
             override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket = fail()
         }
-        val clock = object : SurveyClock {
+        val clock = object : Clock {
             override fun elapsedMs() = 1_000_000L + testScheduler.currentTime
-            override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
+            override fun nowMs() = 1_798_027_200_000L + testScheduler.currentTime
         }
         val session = DeviceSession(
             context = app,

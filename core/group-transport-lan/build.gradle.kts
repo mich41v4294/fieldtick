@@ -20,6 +20,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":core:android"))
     api(project(":core:group"))
     implementation(libs.kotlinx.coroutines.android)
 

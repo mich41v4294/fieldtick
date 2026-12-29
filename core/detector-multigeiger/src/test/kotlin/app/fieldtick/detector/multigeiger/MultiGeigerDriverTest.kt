@@ -2,7 +2,6 @@ package app.fieldtick.detector.multigeiger
 
 import app.fieldtick.detector.Advertisement
 import app.fieldtick.detector.Capability
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DriverEnvironment
@@ -12,6 +11,7 @@ import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.MatchConfidence
 import app.fieldtick.detector.testkit.DetectorConformanceSuite
 import app.fieldtick.detector.testkit.SimulatedDetector
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -34,13 +34,13 @@ class MultiGeigerSimulatedDetector(scope: CoroutineScope, cps: Double = 25.0, tu
 
 class MultiGeigerConformanceTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = MultiGeigerDriver()
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = MultiGeigerSimulatedDetector(scope)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = MultiGeigerSimulatedDetector(scope)
 }
 
 class MultiGeigerTest {
-    private fun TestScope.clock() = object : DetectorClock {
+    private fun TestScope.clock() = object : Clock {
         override fun elapsedMs() = testScheduler.currentTime
-        override fun wallMs() = testScheduler.currentTime
+        override fun nowMs() = testScheduler.currentTime
     }
 
     @Test

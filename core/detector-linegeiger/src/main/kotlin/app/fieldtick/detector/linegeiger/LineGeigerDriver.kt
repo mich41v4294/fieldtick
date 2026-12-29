@@ -269,7 +269,7 @@ class LineGeigerConnection(
                         throw DetectorLinkLostException("closed")
                     }
                     val now = env.clock.elapsedMs()
-                    val wall = env.clock.wallMs()
+                    val wall = env.clock.nowMs()
                     when (item) {
                         is Item.Bad -> emit(
                             DetectorEvent.LinkDiagnostic(
@@ -313,7 +313,7 @@ class LineGeigerConnection(
     @Suppress("UNCHECKED_CAST")
     override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
         is DetectorCommand.ReadDiagnostics -> diagnostics() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), emptyMap()) as R
+        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.nowMs(), emptyMap()) as R
         else -> throw IllegalStateException("${command.name} reached perform() without capability")
     }
 
@@ -383,7 +383,7 @@ class LineGeigerConnection(
             firmware = null,
             registers = null,
             configurationText = config.encodeConfigJson(),
-            collectedAtWallMs = env.clock.wallMs(),
+            collectedAtWallMs = env.clock.nowMs(),
         )
     }
 }

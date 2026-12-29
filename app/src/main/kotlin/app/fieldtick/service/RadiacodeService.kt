@@ -29,7 +29,7 @@ import app.fieldtick.model.DisplayConfig
 import app.fieldtick.model.HeroValue
 import app.fieldtick.model.LinkState
 import app.fieldtick.session.autoResumeAllowed
-import app.fieldtick.ui.permissions.isGranted
+import app.fieldtick.android.isGranted
 import app.fieldtick.widget.WidgetUpdater
 import app.fieldtick.wear.WearBridge
 import app.fieldtick.wearbridge.GuardStatus

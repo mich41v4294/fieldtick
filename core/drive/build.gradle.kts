@@ -53,6 +53,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":core:android"))
     api(project(":core:drive-api"))
     implementation(project(":core:data"))
     implementation(libs.androidx.core.ktx)

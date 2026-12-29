@@ -311,7 +311,7 @@ class ShprotoConnection(
     override fun events(): Flow<DetectorEvent> = flow {
         // Emit initial temperature from -inf if present.
         info.primaryTemperatureC?.let { temp ->
-            emit(DetectorEvent.Status(env.clock.elapsedMs(), env.clock.wallMs(), temperatureC = temp))
+            emit(DetectorEvent.Status(env.clock.elapsedMs(), env.clock.nowMs(), temperatureC = temp))
         }
         while (true) {
             checkUsable()
@@ -322,7 +322,7 @@ class ShprotoConnection(
                 throw DetectorLinkLostException("closed")
             }
             val now = env.clock.elapsedMs()
-            val wall = env.clock.wallMs()
+            val wall = env.clock.nowMs()
             when (item) {
                 is InboundItem.Bad -> emit(
                     DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, "shproto: ${item.reason}")
@@ -347,7 +347,7 @@ class ShprotoConnection(
         DetectorCommand.ResetSpectrum -> resetSpectrum() as R
         DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
         is DetectorCommand.ReadDiagnostics -> diagnostics() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), info.fields) as R
+        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.nowMs(), info.fields) as R
         else -> throw IllegalStateException("${command.name} reached perform() without capability")
     }
 
@@ -418,7 +418,7 @@ class ShprotoConnection(
             firmware = firmwareInfo(),
             registers = null,
             configurationText = info.rawText.ifEmpty { null },
-            collectedAtWallMs = env.clock.wallMs(),
+            collectedAtWallMs = env.clock.nowMs(),
         )
     }
 

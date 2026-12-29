@@ -6,12 +6,10 @@
     <string name="cm_stat_ratio_typical">× běžné pozadí (%1$s)</string>
     <string name="cm_info_device">Přístroj</string>
     <string name="cm_near_anchor">V okolí tohoto místa</string>
-    <string name="cm_back">Zpět</string>
     <string name="cm_close">Zavřít</string>
     <string name="cm_by">Autor: %1$s</string>
     <string name="cm_ago_now">právě teď</string>
     <string name="cm_search_hint">Hledat místa, trasy, spektra…</string>
-    <string name="cm_search_open">Hledat</string>
     <string name="cm_search_close">Zavřít hledání</string>
     <string name="cm_search_online">Hledat na webu %1$s</string>
     <string name="cm_search_online_for">Hledat „%1$s“ na webu %2$s</string>
@@ -19,7 +17,6 @@
     <string name="cm_search_local">Na mapě (offline)</string>
     <string name="cm_search_nothing">Nic nenalezeno.</string>
     <string name="cm_search_type_more">Napište aspoň 2 písmena. Místa z mapy se ukážou hned; tlačítkem Hledat prohledáte web %1$s.</string>
-    <string name="cm_filters">Filtry</string>
     <string name="cm_filter_dose">Dávkový příkon</string>
     <string name="cm_filter_dose_any">jakýkoli</string>
     <string name="cm_filter_types">Zobrazit</string>
@@ -32,8 +29,6 @@
     <string name="cm_device_any">Jakýkoli</string>
     <string name="cm_filter_device_note">Seznam míst pro mapu neobsahuje názvy přístrojů, filtr proto platí jen pro trasy.</string>
     <string name="cm_only_photos">Jen místa s fotkou</string>
-    <string name="cm_only_photos_short">Fotky</string>
-    <string name="cm_heatmap">Tepelná mapa</string>
     <string name="cm_heatmap_long">Tepelná mapa místo shluků</string>
     <string name="cm_filter_reset">Zrušit filtry</string>
     <string name="cm_type_points">Místa</string>
@@ -56,8 +51,6 @@
     <string name="cm_routes_need_zoom">Přibližte mapu, ať se ukážou zde nahrané trasy.</string>
     <string name="cm_routes_none">Žádné veřejné trasy v okolí.</string>
     <string name="cm_routes_limit">Zobrazeno prvních 30 tras; pro další přibližte.</string>
-    <string name="cm_zoom_in">Přiblížit</string>
-    <string name="cm_zoom_out">Oddálit</string>
     <string name="cm_near_me">V okolí</string>
     <string name="cm_near_center">Kolem středu mapy</string>
     <string name="cm_near_center_hint">Poloha GPS zatím není, vzdálenosti se měří od středu mapy.</string>
@@ -97,8 +90,6 @@
     <string name="cm_untitled_point">Měření</string>
     <string name="cm_untitled_point_dated">Měření · %1$s</string>
     <string name="cm_other_not_shown">Tento typ záznamu FieldTick nekreslí; otevřete ho na webu %1$s.</string>
-    <string name="cm_ratio_own_bg">≈\u00A0×%1$s vašeho změřeného pozadí</string>
-    <string name="cm_ratio_typical_bg">≈\u00A0×%1$s běžného pozadí (%2$s\u00A0μSv/h)</string>
     <string name="cm_unit_not_convertible">Četnost impulzů závisí na detektoru, nelze ji převést na μSv/h.</string>
     <string name="cm_flag_temporary">Dočasné</string>
     <string name="cm_flag_obsolete">Zastaralé</string>
@@ -161,7 +152,6 @@
     <string name="cm_converted_from">Zveřejněno jako %1$s %2$s; převedeno: %3$s.</string>
     <string name="cm_show_route">Ukázat celou jízdu</string>
     <string name="cm_licence">Licence: %1$s</string>
-    <string name="cm_layer_filters">Filtry</string>
     <string name="cm_layer_on">Zapnuto</string>
     <string name="cm_layer_off">Vypnuto</string>
     <plurals name="cm_readings_count">

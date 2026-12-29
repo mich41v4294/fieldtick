@@ -4,7 +4,6 @@
     <string name="lg_subtitle">Serial, Bluetooth SPP, and BLE UART</string>
     <string name="lg_no_autoclaim_title">Manual selection only</string>
     <string name="lg_no_autoclaim_body">Unknown serial, SPP, or BLE UART devices are never claimed automatically. Pick a preset or regex and test a sample line below.</string>
-    <string name="lg_no_spp_devices">No paired Classic Bluetooth devices. Pair a detector in Android Bluetooth settings first.</string>
 
     <string name="lg_profile_header">Profile</string>
     <string name="lg_name_label">Display name</string>

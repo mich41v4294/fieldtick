@@ -109,9 +109,6 @@ class SignalProcessor(
     /** Restore a persisted background; false if it is for another detector. */
     fun restoreBackground(state: BackgroundState): Boolean = background.restore(state)
 
-    /** Drop the automatic background history (new site). */
-    fun resetAutoBackground() = background.resetAuto()
-
     /**
      * Start a rock measurement now, freezing the current background as reference. Returns false if the
      * processor has not seen a sample yet. [rockConfig] overrides the tuning (e.g. [RockProtocol.config]).

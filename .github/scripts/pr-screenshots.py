@@ -39,10 +39,23 @@ FILE_RE = re.compile(r"^images/(\d{3})-[A-Za-z0-9._-]{1,80}\.png$")
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
+def describe(args):
+    """The command for error messages, without "-c <config>" pairs (they carry the encoded token)."""
+    shown, skip = [], False
+    for a in args:
+        if skip:
+            skip = False
+        elif a == "-c":
+            skip = True
+        else:
+            shown.append(a)
+    return " ".join(shown[:4])
+
+
 def run(args, cwd=None, check=True, input=None):
     r = subprocess.run(args, cwd=cwd, check=False, text=True, input=input, capture_output=True)
     if check and r.returncode != 0:
-        raise SystemExit("command failed: %s\n%s" % (" ".join(args[:4]), r.stderr.strip()[-500:]))
+        raise SystemExit("command failed: %s\n%s" % (describe(args), r.stderr.strip()[-500:]))
     return r
 
 
@@ -50,8 +63,15 @@ def gh_json(*args, stdin=None):
     return json.loads(run(["gh", "api", *args], input=stdin).stdout or "null")
 
 
+_masked = False
+
+
 def git(cwd, *args, check=True):
+    global _masked
     auth = base64.b64encode(("x-access-token:%s" % TOKEN).encode()).decode()
+    if not _masked:
+        print("::add-mask::" + auth)   # GitHub masks the raw token, not its base64 form
+        _masked = True
     return run(["git", "-c", "http.https://github.com/.extraheader=AUTHORIZATION: basic " + auth,
                 "-c", "user.name=" + BOT, "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
                 *args], cwd=cwd, check=check)
@@ -207,6 +227,10 @@ def publish():
         for it in items:
             shutil.copyfile(os.path.join(report, it["file"]), os.path.join(folder, sha7, it["file"].split("/", 1)[1]))
         git(repo, "add", "-A")
+        if git(repo, "diff", "--cached", "--quiet", check=False).returncode == 0:
+            # A re-run for the same head SHA: the images are already on the branch.
+            commit = git(repo, "rev-parse", "HEAD").stdout.strip()
+            break
         git(repo, "commit", "--quiet", "-m", "Screenshots of #%d at %s" % (pr, sha7))
         if git(repo, "push", "--quiet", "origin", "HEAD:refs/heads/" + BRANCH, check=False).returncode == 0:
             commit = git(repo, "rev-parse", "HEAD").stdout.strip()
@@ -238,12 +262,15 @@ def cleanup():
     if not removed and not squash:
         print("Nothing to remove.")
         return
+    cloned = git(repo, "rev-parse", "HEAD").stdout.strip()
     git(repo, "add", "-A")
     if squash:
         git(repo, "checkout", "--quiet", "--orphan", "squashed")
         git(repo, "add", "-A")
         git(repo, "commit", "--quiet", "--allow-empty", "-m", "Squash screenshots history")
-        git(repo, "push", "--quiet", "--force", "origin", "squashed:refs/heads/" + BRANCH)
+        # Only replace the branch if nothing was published since the clone; otherwise try again next time.
+        git(repo, "push", "--quiet", "--force-with-lease=refs/heads/%s:%s" % (BRANCH, cloned),
+            "origin", "squashed:refs/heads/" + BRANCH)
     else:
         git(repo, "commit", "--quiet", "-m", "Remove screenshots of closed pull requests")
         git(repo, "push", "--quiet", "origin", "HEAD:refs/heads/" + BRANCH)

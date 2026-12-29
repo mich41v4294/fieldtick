@@ -4,8 +4,8 @@ import app.fieldtick.detector.Capabilities
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorIdentity
+import app.fieldtick.detector.DetectorProfile
 import app.fieldtick.detector.HandshakeResult
-import app.fieldtick.model.DetectorProfile
 import app.fieldtick.model.Sample
 import app.fieldtick.signal.SignalProcessor
 import com.google.common.truth.Truth.assertThat
@@ -17,7 +17,7 @@ class DeviceSessionToSampleTest {
     private fun hs(vararg caps: Capability) = HandshakeResult(
         identity = DetectorIdentity("test", "Test", "T-1", "T-1-000001", emptyList(), storageKey = "test:T-1-000001"),
         capabilities = Capabilities(supported = caps.toSet(), nominalReadingIntervalMs = 1_000),
-        profile = DetectorProfile("T-1", "T-1-000001", 30.0),
+        profile = DetectorProfile(cpsPerMicroSvH = 30.0),
     )
 
     /** A 1 s counting detector (ScintiCore-like): exact counts, a 1 s window, no device error. */
@@ -28,7 +28,7 @@ class DeviceSessionToSampleTest {
         assertThat(s.cpsErrPct).isWithin(1e-9).of(100.0 / sqrt(25.0))
         assertThat(s.doseRateErrPct).isWithin(1e-9).of(100.0 / sqrt(25.0))
         // The smoother's counting time follows from that error: N = (100/err)^2 = 25 counts over cps = 25 -> 1 s, not the 2 s fallback.
-        val snap = SignalProcessor(h.profile).onSample(s)!!
+        val snap = SignalProcessor(h.profile.toModelProfile(h.identity)).onSample(s)!!
         assertThat(snap.countingTimeS).isWithin(1e-9).of(1.0)
     }
 

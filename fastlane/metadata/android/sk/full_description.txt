@@ -1,4 +1,4 @@
-Prospektujte s priateľmi: FieldTick ukazuje na jednej mape polohy, trasy a nálezy vašej skupiny, šifrované end-to-end medzi telefónmi a bez servera. Funguje s 38 modelmi detektorov z 15 rodín, napríklad RadiaCode, Raysid, GQ GMC, Rad Pro, ScintiCore a KC761, a telefón vám zostane vo vrecku: hodnoty počujete ako tikanie alebo hlasové hlásenie v slúchadlách, hodinky ukazujú dávkový príkon a pri alarme vibrujú, všetko sa ukladá do zariadenia.
+Prospekcia s priateľmi: FieldTick ukazuje na jednej mape polohy, trasy a nálezy vašej skupiny, šifrované end-to-end medzi telefónmi a bez servera. Funguje s 38 modelmi detektorov z 15 typových radov, napríklad RadiaCode, Raysid, GQ GMC, Rad Pro, ScintiCore a KC761, a telefón vám zostane vo vrecku: hodnoty počujete ako tikanie alebo hlasové hlásenie v slúchadlách, hodinky ukazujú dávkový príkon a pri alarme vibrujú, všetko sa ukladá do zariadenia.
 
 FieldTick nie je certifikovaný dozimeter ani bezpečnostný prístroj. Nepoužívajte ho na rozhodnutie, či je miesto bezpečné. Ukazuje iba to, čo nameria detektor.
 
@@ -9,24 +9,24 @@ Skupinový režim
 - Rebríčky pre každú vychádzku aj pre celú skupinu
 
 Detektory (38 modelov)
-- Rodiny (15): Atom (AtomFast / AtomSwift / AtomTag), Atom Spectra (shproto), Audio input, Generic JSON HTTP detector, GQ GMC, KC761 (A / B / C / CN), MultiGeiger, Open Gamma Detector, Rad Pro, RadiaCode (RC-101/102/103/103G/110), Raysid, Safecast bGeigie, ScintiCore, Text-line Geiger, uRADMonitor
+- Typové rady (15): Atom (AtomFast / AtomSwift / AtomTag), Atom Spectra (shproto), Audio input, Generic JSON HTTP detector, GQ GMC, KC761 (A / B / C / CN), MultiGeiger, Open Gamma Detector, Rad Pro, RadiaCode (RC-101/102/103/103G/110), Raysid, Safecast bGeigie, ScintiCore, Text-line Geiger, uRADMonitor
 - Pripojenie: Bluetooth LE a Classic, USB OTG, LAN alebo Wi-Fi a zvukový vstup, podľa detektora
-Niektoré ovládače sú iba na čítanie. Čo ktorý ovládač dokáže a nedokáže, uvádza zoznam v README projektu.
+Niektoré ovládače sú len na čítanie. Čo ktorý ovládač dokáže a čo nie, uvádza zoznam v README projektu.
 
 Meranie naživo
 - Dávkový príkon v µSv/h s násobkom pozadia, štatistickou významnosťou a trendom
-- Alarmy pri zvýšení žiarenia podľa významnosti, osobitne úroveň varovania a nebezpečenstva
+- Alarmy pri zvýšenom žiarení podľa významnosti, s osobitnou úrovňou varovania a nebezpečenstva
 - Tikanie, hlasové hlásenie a vibrácie; reproduktor telefónu mlčí, kým ho nezapnete
 
 Spektrum a merania
-- Gama spektrum s píkmi a značkami čiar U, Th a K
-- Orientačná nápoveda k izotopom a štandardné meranie horniny, ktoré počíta, kým sa výsledok neustáli
-- Katalóg hornín s fotkami, filtrami, porovnaním vedľa seba a tlačiteľným listom minerálu
+- Gama spektrum s vrcholmi a značkami čiar U, Th a K
+- Orientačná nápoveda k izotopom a štandardné meranie horniny, ktoré beží, kým sa výsledok neustáli
+- Katalóg hornín s fotkami, filtrami, porovnaním vedľa seba a minerálnym listom na tlač
 
 Mapy, záznamy a nálezy
-- Vaša trasa a nálezy na mape s podporou offline, voliteľne komunitné vrstvy
+- Vaša trasa a nálezy na mape s podporou offline režimu, voliteľne komunitné vrstvy
 - Prekryvná vrstva terénu z LiDARu pre 15 oblastí, napríklad Česko, Slovensko, Poľsko a Nemecko
-- Záznamy s grafom dávkového príkonu, horúcimi miestami a trasou a s časovou osou, ktorá prehrá prechod na mape
+- Záznamy s grafom dávkového príkonu, horúcimi miestami a trasou a s časovou osou, ktorá prehrá trasu na mape
 - Nálezy s fotkou, poznámkou a kartou na zdieľanie, na ktorej je miesto rozmazané
 - Rýchly záznam na obrazovke Naživo: fotka, hlasová poznámka a názov bez opustenia merania
 - Import a export GPX, CSV a ďalších bežných formátov
@@ -35,7 +35,7 @@ Wear OS
 - Aktuálna hodnota a ukazovateľ, rýchle akcie, dlaždica, komplikácie a ciferníky
 
 Súkromie
-- FieldTick nezhromažďuje žiadne dáta. Nemá účet, analytiku ani reklamy. Čokoľvek opustí zariadenie, napríklad export, záloha, zdieľanie alebo skupinový režim, sa stane len vtedy, keď to spustíte vy.
+- FieldTick nezhromažďuje žiadne dáta. Nemá účet, analytiku ani reklamy. Všetko, čo opustí zariadenie, napríklad export, záloha, zdieľanie alebo skupinový režim, sa deje len vtedy, keď to spustíte vy.
 
 Jazyky aplikácie: angličtina, čeština a slovenčina
 

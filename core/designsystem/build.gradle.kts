@@ -15,6 +15,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+    testFixtures { enable = true }
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
@@ -36,6 +37,14 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
+    testFixturesApi(libs.junit)
+    testFixturesApi(libs.robolectric)
+    testFixturesApi(libs.roborazzi)
+    testFixturesApi(libs.roborazzi.compose)
+    testFixturesApi(platform(libs.compose.bom))
+    testFixturesApi(libs.compose.ui.test.junit4)
+    testFixturesImplementation(libs.compose.ui)
+    testFixturesImplementation(libs.compose.material3)
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.robolectric)

@@ -1,5 +1,6 @@
 package app.fieldtick.ui.diagnostics
 
+import app.fieldtick.testutil.FakeUiPrefs
 import android.net.Uri
 import app.fieldtick.R
 import app.fieldtick.engine.DeviceInfo
@@ -16,9 +17,7 @@ import app.fieldtick.ui.device.fakeText
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -102,12 +101,6 @@ class DiagnosticsViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(main)
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private class FakePrefs(p: UiPrefs = UiPrefs()) : UiPrefsAccess {
-        val flow = MutableStateFlow(p)
-        override val prefs: Flow<UiPrefs> get() = flow
-        override suspend fun update(transform: (UiPrefs) -> UiPrefs) = flow.update(transform)
-    }
-
     private class FakeFiles : DiagnosticsFiles {
         val captures = mutableListOf(CaptureFile("databuf-2026-12-23.log", 100, 1), CaptureFile("config-x.txt", 10, 0))
         var bundles = 0
@@ -127,7 +120,7 @@ class DiagnosticsViewModelTest {
         val dev = DeviceInfo("s", "RC-110", "4.15", "", 77.0, recordCounts = mapOf("RealTime" to 0))
         val survey = MutableStateFlow(SurveyState(phase = SurveyPhase.RUNNING, target = Target.Simulator, device = dev, log = listOf("10:00:00 poll failed (1): timeout")))
         val commands = FakeSurveyCommands()
-        val prefs = FakePrefs(UiPrefs(simulatorEnabled = true, rawCapture = true))
+        val prefs = FakeUiPrefs(UiPrefs(simulatorEnabled = true, rawCapture = true))
         val files = FakeFiles()
         val memory = FakeMemory(Target.Simulator)
         var cleared = 0

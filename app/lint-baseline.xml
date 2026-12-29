@@ -1,0 +1,3359 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.5.3" type="baseline" client="gradle" dependencies="false" name="AGP (9.5.3)" variant="all" version="9.5.3">
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `op` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        runCatching { op(&quot;mtu&quot;, 3_000) { g.requestMtu(247) } }"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/capture/AndroidGattCapturePort.kt"
+            line="95"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `update` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        runCatching { uiPrefs.update { it.withCarSettings(settings) } }"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/car/AppCarEnginePort.kt"
+            line="43"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `withTimeoutOrNull` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="    override suspend fun startDriveRecording(params: CarParams): Result&lt;Long> = runCatching {"
+        errorLine2="                                                                                ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/car/AppCarEnginePort.kt"
+            line="48"
+            column="81"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `addEvent` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        return runCatching { data().sessions.addEvent(sessionId, EventKinds.REVISIT, payload = DrivePayloads.pin(pin), wallMs = pin.wallMs) }.getOrNull()"
+        errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/car/AppCarEnginePort.kt"
+            line="67"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `addEvent` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        runCatching { data().sessions.addEvent(sessionId, kind, payload = payload, wallMs = wallMs) }"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/car/AppCarEnginePort.kt"
+            line="71"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `sessionIdsWithKind` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        runCatching { data().database.eventDao().sessionIdsWithKind(EventKinds.DRIVE).maxOrNull() }.getOrNull()"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/car/AppCarEnginePort.kt"
+            line="75"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `samples` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        runCatching { data().sessions.samples(sessionId).map { it.toDriveSample() } }.getOrDefault(emptyList())"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/car/AppCarEnginePort.kt"
+            line="78"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `events` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        runCatching { data().sessions.events(sessionId).count { it.kind == EventKinds.REVISIT } }.getOrDefault(0)"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/car/AppCarEnginePort.kt"
+            line="81"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `collect` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            appScope.launch { runCatching { settings.collect { unit.set(it.display.doseRateUnit) } } }"
+        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/AppGraph.kt"
+            line="288"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `dataAsync` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                val saved = target.configId?.let { id -> runCatching { dataAsync().detectorConfigs.get(id) }.getOrNull() }"
+        errorLine2="                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/AppGraph.kt"
+            line="362"
+            column="58"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `dataAsync` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                    ?: runCatching { dataAsync().detectorConfigs.get(AudioConfigCodec.DEFAULT_CONFIG_ID) }.getOrNull()"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/AppGraph.kt"
+            line="363"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `collect` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        appScope.launch { runCatching { settings.collect { alarmDoseRateUnit = it.display.doseRateUnit } } }"
+        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/AppGraph.kt"
+            line="421"
+            column="27"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `first` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                    val find = runCatching { graph.groupMap.first().finds.firstOrNull { it.id == r.uuid } }.getOrNull()"
+        errorLine2="                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/shell/AppRoot.kt"
+            line="248"
+            column="32"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `dataAsync` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                    runCatching {"
+        errorLine2="                    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/shell/AppRoot.kt"
+            line="337"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `get` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                runCatching { configStore().get(configId) }.getOrNull()"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/audiopulse/AudioPulseSetupViewModel.kt"
+            line="119"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `save` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            runCatching { configStore().save(AudioConfigCodec.toCustomConfig(next, id = configId)) }"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/audiopulse/AudioPulseSetupViewModel.kt"
+            line="243"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `settingsSnapshot` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        val settingsJson = runCatching { r.settings(files.settingsSnapshot()) }.getOrElse { &quot;{\&quot;error\&quot;:\&quot;settings unavailable\&quot;}&quot; }"
+        errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/diagnostics/BugReport.kt"
+            line="13"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `watchCrashes` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        val watch = runCatching { crash.watchCrashes() }.getOrDefault(WatchCrashFetch.Unreachable)"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/diagnostics/BugReport.kt"
+            line="15"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `combinedText` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        val crashes = runCatching { crash.combinedText() }.getOrDefault(&quot;&quot;)"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/diagnostics/BugReport.kt"
+            line="25"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `bluetoothLog` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        val bt = runCatching { files.bluetoothLog() }.getOrDefault(&quot;&quot;)"
+        errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/diagnostics/BugReport.kt"
+            line="28"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `withContext` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        val ok = runCatching {"
+        errorLine2="                 ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/car/CarModeActivity.kt"
+            line="124"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `markSpot` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val result = runCatching { port.markSpot() }.getOrDefault(CarMarkResult.FAILED)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/auto/kotlin/app/fieldtick/carapp/CarScreens.kt"
+            line="105"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `current` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val first = runCatching { uiPrefs.current() }.getOrNull()"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/car/CarSuggestionMonitor.kt"
+            line="44"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `update` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        scope.launch { runCatching { uiPrefs.update { it.withCarSuggestionMemory(memory) } } }"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/car/CarSuggestionMonitor.kt"
+            line="78"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `collect` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        scope.launch { runCatching { graph.settings.collect { unit.set(it.display.doseRateUnit) } } }"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/auto/kotlin/app/fieldtick/carapp/CarSurveyPorts.kt"
+            line="28"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `dataAsync` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="    private suspend fun loadTrimWalk(sessionId: Long): TrimWalk? = runCatching {"
+        errorLine2="                                                                   ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/car/CarViewModel.kt"
+            line="118"
+            column="68"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `dataAsync` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="    private suspend fun loadSpots(sessionId: Long): List&lt;RevisitPin> = runCatching {"
+        errorLine2="                                                                       ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/car/CarViewModel.kt"
+            line="124"
+            column="72"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `update` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        viewModelScope.launch { runCatching { app.graph.uiPrefs.update { it.copy(carTheme = theme) } } }"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/car/CarViewModel.kt"
+            line="203"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `export` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                val result = runCatching { exporter.export(id, format, trim) }"
+        errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/car/CarViewModel.kt"
+            line="215"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `update` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        viewModelScope.launch { runCatching { app.graph.uiPrefs.update { it.withCarSettings(transform(it.toCarSettings())) } } }"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/car/CarViewModel.kt"
+            line="227"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `dataAsync` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        val repo = runCatching { app.graph.dataAsync().checkSources }.getOrElse {"
+        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/checksource/CheckSourceReminderWorker.kt"
+            line="31"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `get` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                runCatching { storeFn().get(AudioConfigCodec.DEFAULT_CONFIG_ID) }.getOrNull()"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/connect/ConnectFlowViewModel.kt"
+            line="254"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `union` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                        runCatching { g.union(CoverageGrid.GRID_ID) }.getOrNull()?.let { u ->"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/CoverageSweepController.kt"
+            line="431"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `addRemoteCells` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        runCatching { repo().addRemoteCells(member.hex, cells) }"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/CoverageSweepController.kt"
+            line="474"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `measure` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                val result = runCatching { repo().measure(polygon, null, remoteLookup()) }.getOrNull() ?: continue"
+        errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/CoverageSweepController.kt"
+            line="873"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `cached` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val t = runCatching { terrain.cached(id, polygon, area.elevationSamples) }.getOrDefault(TerrainLoad(null, null))"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/CoverageSweepController.kt"
+            line="890"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `fetch` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val t = runCatching { terrain.fetch(p.areaId, polygon, area.elevationSamples) { src -> updatePlan { it.copy(fetchProgress = src) } } }"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/CoverageSweepController.kt"
+            line="917"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `lookupFor` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        val covered = runCatching { UnionCoverage(listOf(repo().lookupFor(polygon, null), remoteLookup())) }.getOrNull()"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/CoverageSweepController.kt"
+            line="942"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `measure` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        val percent = runCatching { repo().measure(polygon, null, remoteLookup()).percent }.getOrNull()"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/CoverageSweepController.kt"
+            line="947"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `acceptPlan` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        proposals.pending?.let { p -> scope.launch { runCatching { group.value?.acceptPlan(p.planId, false) } } }"
+        errorLine2="                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/CoverageSweepController.kt"
+            line="1095"
+            column="54"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `acceptPlan` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        scope.launch { runCatching { group.value?.acceptPlan(plan.planId, true) } }"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/CoverageSweepController.kt"
+            line="1157"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `sweepHighlights` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        val hi = since?.let { runCatching { repo().sweepHighlights(it) }.getOrNull() }"
+        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/CoverageSweepController.kt"
+            line="1205"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `sessionCells` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val existing = runCatching { r.sessionCells(sid) }.getOrNull()"
+        errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/CoverageSweepController.kt"
+            line="1354"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `catchUp` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        runCatching { r.catchUp(params(), sink = g?.sink, publishSessionId = sid) }"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/CoverageSweepController.kt"
+            line="1361"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `measure` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        val result = runCatching { repo().measure(polygon, null, remoteLookup()) }.getOrNull() ?: return"
+        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/CoverageSweepController.kt"
+            line="1491"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `markSeen` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        viewModelScope.launch { runCatching { reports.markSeen() } }"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/crash/CrashPromptViewModel.kt"
+            line="93"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `markSeen` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            runCatching {"
+        errorLine2="            ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/crash/CrashPromptViewModel.kt"
+            line="106"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `fetch` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        runCatching { watch().fetch() }.getOrDefault(WatchCrashFetch.Unreachable)"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/crash/CrashReports.kt"
+            line="67"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `deleteAll` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="    override suspend fun deleteWatchCrashes(): Boolean = runCatching { watch().deleteAll() }.getOrDefault(false)"
+        errorLine2="                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/crash/CrashReports.kt"
+            line="69"
+            column="58"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `pingWatch` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val rtt = runCatching { commands.pingWatch() }.getOrNull()"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/diagnostics/DebugViewModel.kt"
+            line="45"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `markFind` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        viewModelScope.launch { runCatching { commands.markFind() } }"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/diagnostics/DebugViewModel.kt"
+            line="59"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `execute` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        CoroutineScope(scope.coroutineContext + parent).launch { runCatching { execute(command, name) } }"
+        errorLine2="                                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/session/DeviceSession.kt"
+            line="692"
+            column="66"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `close` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                c?.let { conn -> withContext(NonCancellable) { runCatching { conn.close() } } }"
+        errorLine2="                                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/session/DeviceSession.kt"
+            line="1200"
+            column="64"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `savedTarget` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            saved.value = runCatching { memory.savedTarget() }.getOrNull()"
+        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/device/DeviceViewModel.kt"
+            line="445"
+            column="27"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `saveDisplay` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        runCatching { memory.saveDisplay(serial, next) }"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/device/DeviceViewModel.kt"
+            line="553"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `forget` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            runCatching { memory.forget() }"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/device/DeviceViewModel.kt"
+            line="756"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `disassociate` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            if (address != null) runCatching { companion.disassociate(address) }"
+        errorLine2="                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/device/DeviceViewModel.kt"
+            line="757"
+            column="34"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `isAssociated` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        val ok = address != null &amp;&amp; companion.supported &amp;&amp; runCatching { companion.isAssociated(address) }.getOrDefault(false)"
+        errorLine2="                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/device/DeviceViewModel.kt"
+            line="825"
+            column="60"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `check` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            }.collect { c -> runCatching { check(c) } }"
+        errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/doselog/DoseLevelNotifier.kt"
+            line="62"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `inputs` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            runCatching {"
+        errorLine2="            ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/FieldTickApp.kt"
+            line="85"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `first` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            runCatching {"
+        errorLine2="            ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/FieldTickApp.kt"
+            line="98"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `onAppStart` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            runCatching { graph.data.onAppStart() }.onFailure { Log.e(TAG, &quot;data start-up failed&quot;, it) }"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/FieldTickApp.kt"
+            line="106"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `setWidgetPreviews` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                runCatching { androidx.glance.appwidget.GlanceAppWidgetManager(this@FieldTickApp).setWidgetPreviews(FieldTickWidgetReceiver::class) }"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/FieldTickApp.kt"
+            line="113"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `ensureFirstSeen` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            runCatching { BackupPrefsStore.get(this@FieldTickApp).ensureFirstSeen(System.currentTimeMillis()) }"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/FieldTickApp.kt"
+            line="126"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `current` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                        runCatching {"
+        errorLine2="                        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/FieldTickApp.kt"
+            line="141"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `collect` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            runCatching {"
+        errorLine2="            ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/FieldTickApp.kt"
+            line="158"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `rememberDevice` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                runCatching { graph.data.settings.rememberDevice(t.address, t.name, t.driverId) }"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/FieldTickApp.kt"
+            line="377"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `rememberDevice` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                runCatching { graph.data.settings.rememberDevice(t.address, t.name, t.driverId) }"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/FieldTickApp.kt"
+            line="380"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `getSession` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        val start = if (r.resumed) runCatching { sessions.getSession(r.sessionId)?.startWallMs }.getOrNull() else null"
+        errorLine2="                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/engine/android/FieldTickStore.kt"
+            line="73"
+            column="36"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `onSnapshot` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            }.collect { snap -> runCatching { onSnapshot(snap) } }"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/FriendFindNotifier.kt"
+            line="87"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `readBlob` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        val thumb = f.photoBlobs.firstOrNull()?.let { runCatching { core.readBlob(it.blobId) }.getOrNull() }?.let(::decodeThumbnail)"
+        errorLine2="                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/FriendFindNotifier.kt"
+            line="121"
+            column="55"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `op` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val s = runCatching { op(&quot;mtu&quot;, GattOpQueue.Kind.MTU, null) { g.requestMtu(wantMtu) } }"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ble/GattTransport.kt"
+            line="248"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `op` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        return runCatching { op(&quot;rssi&quot;, GattOpQueue.Kind.RSSI, null, timeoutMs = 2_000) { g.readRemoteRssi() } }"
+        errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ble/GattTransport.kt"
+            line="364"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `addPhoto` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val ref = runCatching { api.addPhoto(id, thumb, thumbnailer.full(file)) }.getOrNull() ?: continue"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupBlobs.kt"
+            line="105"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `blobInfos` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        return groups.flatMap { g -> runCatching { s.blobInfos(g.group.id) }.getOrDefault(emptyList()) }.filter { !it.own &amp;&amp; !it.evicted &amp;&amp; it.received > 0 }"
+        errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupBlobs.kt"
+            line="154"
+            column="38"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `snapshot` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        runCatching {"
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupFeedSink.kt"
+            line="102"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `snapshot` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            runCatching {"
+        errorLine2="            ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupFeedSink.kt"
+            line="196"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `coverage` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        coverageOf = { id -> runCatching { store().coverage(id, CoverageGrid.GRID_ID) }.getOrDefault(emptyMap()) },"
+        errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupLeaderboards.kt"
+            line="112"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `save` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            return runCatching { d.outingArchives.save(a) }.isSuccess"
+        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupLeaderboards.kt"
+            line="142"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `idForUuid` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="    override suspend fun localFindId(findUuid: String): Long? = runCatching { data().finds.idForUuid(findUuid) }.getOrNull()"
+        errorLine2="                                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupLeaderboards.kt"
+            line="147"
+            column="65"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `sendAlarm` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        if (cfg.mirrorToWatch) runCatching { watch?.sendAlarm(AlarmMessage(AlarmLevel.NOTICE, &quot;$name: $text&quot;)) }"
+        errorLine2="                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupNotifier.kt"
+            line="149"
+            column="32"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `withContext` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val ok = runCatching {"
+        errorLine2="                     ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRoutes.kt"
+            line="265"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `connect` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="    suspend fun manualConnect(host: String, port: Int): Boolean = runCatching {"
+        errorLine2="                                                                  ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRuntime.kt"
+            line="146"
+            column="67"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `checkGroupDataOnStart` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                runCatching { checkGroupDataOnStart() }.onFailure { Log.w(TAG, &quot;group data check failed&quot;, it) }"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRuntime.kt"
+            line="165"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `compact` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            runCatching { engine.compact(OutingId(&quot;0&quot;.repeat(32))) }"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRuntime.kt"
+            line="170"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `coverage` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        runCatching {"
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRuntime.kt"
+            line="192"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `coverage` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val builder = GroupArchiveBuilder(engine, coverageOf = { id -> runCatching { store.coverage(id, app.fieldtick.model.coverage.CoverageGrid.GRID_ID) }.getOrDefault(emptyMap()) }, viewerFinds = { emptyList() })"
+        errorLine2="                                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRuntime.kt"
+            line="195"
+            column="76"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `coverage` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        val builder = GroupArchiveBuilder(engine, coverageOf = { id -> runCatching { store.coverage(id, app.fieldtick.model.coverage.CoverageGrid.GRID_ID) }.getOrDefault(emptyMap()) }, viewerFinds = { emptyList() })"
+        errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRuntime.kt"
+            line="235"
+            column="72"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `setProfile` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                        runCatching { engine.setProfile(name, colour) }"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRuntime.kt"
+            line="283"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `setAllowsPublicSharing` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            runCatching { engine.setAllowsPublicSharing(p.groupAllowPublicSharing) }"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRuntime.kt"
+            line="289"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `getSession` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                runCatching {"
+        errorLine2="                ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRuntime.kt"
+            line="299"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `sendUnsentFinds` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                scope.launch(Dispatchers.IO) { runCatching { sendUnsentFinds(sessionId) }.onFailure { Log.w(TAG, &quot;unsent finds check failed&quot;, it) } }"
+        errorLine2="                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRuntime.kt"
+            line="304"
+            column="48"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `executeDetector` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="    suspend fun begin(): Result&lt;File> = runCatching {"
+        errorLine2="                                        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/HandOffCoordinator.kt"
+            line="135"
+            column="41"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `executeDetector` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        val fwAfter = runCatching { commands().executeDetector(DetectorCommand.ReadFirmwareInfo).getOrThrow() }"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/HandOffCoordinator.kt"
+            line="192"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `update` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                runCatching { prefsStore.update { it.copy(haDiscoveryTopics = topics) } }"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/integrations/IntegrationHub.kt"
+            line="64"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `rockRank` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                val rank = runCatching { records.rockRank(id) }.getOrNull()"
+        errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/live/LiveViewModel.kt"
+            line="184"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `markFind` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                val id = runCatching { commands.markFind() }.getOrNull()"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/live/LiveViewModel.kt"
+            line="225"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `discardRock` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                    runCatching { records.discardRock(rock.savedRockId, createdFind, rock.savedSpectrumId, result.startedAtWallMs) }"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/live/LiveViewModel.kt"
+            line="263"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `markPeakFind` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                val id = runCatching { commands.markPeakFind() }.getOrNull()"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/live/LiveViewModel.kt"
+            line="279"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `markFind` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                val id = runCatching { commands.markFind() }.getOrNull()"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/live/LiveViewModel.kt"
+            line="290"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `update` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            runCatching { app.graph.uiPrefs.update { it.copy(appStarts = minOf(it.appStarts + 1, 99)) } }"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/MainActivity.kt"
+            line="244"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `current` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                runCatching { app.graph.uiPrefs.current().developerMode }.getOrDefault(false)"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/MainActivity.kt"
+            line="255"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `update` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            onTerrain3d = { on, strength -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.copy(map3dEnabled = on, map3dExaggeration = strength) } } } },"
+        errorLine2="                                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="524"
+            column="64"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `update` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            onLayerPrefs = { change -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.withMapLayerPrefs(change(it.mapLayerPrefs())) } } } },"
+        errorLine2="                                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="525"
+            column="59"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `updateSettings` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            onBaseMapStyle = { style -> heatScope.launch { runCatching { context.app.graph.updateSettings { it.copy(map = it.map.copy(style = style)) } } } },"
+        errorLine2="                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="527"
+            column="60"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `update` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            onHeat = { next -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.withHeatHistory(next) } } } },"
+        errorLine2="                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="529"
+            column="51"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `dataAsync` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            runCatching {"
+        errorLine2="            ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="953"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `markPeakFind` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                                val id = runCatching { locateContext.app.graph.commands.markPeakFind() }.getOrNull()"
+        errorLine2="                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="1463"
+            column="42"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `update` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        onOnlineEnabled = { on -> scope.launch { runCatching { graph.uiPrefs.update { it.copy(mapOnlineSearch = on) } } } },"
+        errorLine2="                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="1864"
+            column="50"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `samplesAfter` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val page = runCatching { sources.samplesAfter(sessionId, after, PAGE) }.getOrDefault(emptyList())"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapViewModel.kt"
+            line="207"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `createFind` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val id = runCatching { sources.createFind(find) }.getOrNull()"
+        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapViewModel.kt"
+            line="265"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `deleteFind` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            if (runCatching { sources.deleteFind(findId) }.getOrDefault(false)) _messages.trySend(MapMessage.FindUndone)"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapViewModel.kt"
+            line="273"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `update` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        viewModelScope.launch { runCatching { prefs.update { it.copy(ttsEngine = packageName) } } }"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/onboarding/PermissionsViewModel.kt"
+            line="219"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `pingWatch` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val rtt = runCatching { commands.pingWatch() }.getOrNull()"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/onboarding/PermissionsViewModel.kt"
+            line="230"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `rename` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        return writeScope.launch { runCatching { ports.rename(id, text.trim()) } }"
+        errorLine2="                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/live/QuickCaptureViewModel.kt"
+            line="208"
+            column="36"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `setVisibility` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        writeScope.launch { runCatching { ports.setVisibility(id, visibility) } }"
+        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/live/QuickCaptureViewModel.kt"
+            line="217"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `undo` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val ok = runCatching { ports.undo(id) }.getOrDefault(false)"
+        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/live/QuickCaptureViewModel.kt"
+            line="228"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `withContext` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val file = runCatching {"
+        errorLine2="                       ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/live/QuickCaptureViewModel.kt"
+            line="247"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `addPhoto` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        val ok = runCatching { ports.addPhoto(id, file) }.getOrElse {"
+        errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/live/QuickCaptureViewModel.kt"
+            line="271"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `markFind` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                runCatching { app.graph.commands.markFind() }"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/service/RadiacodeService.kt"
+            line="82"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `collect` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            launch { runCatching { app.graph.settings.collect { display = it.display } } }"
+        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/service/RadiacodeService.kt"
+            line="197"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `onState` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                runCatching { widgetUpdater.onState(s, display, resources.configuration.locales[0] ?: Locale.getDefault()) }"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/service/RadiacodeService.kt"
+            line="202"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `onStopped` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            app.graph.appScope.launch { runCatching { widgetUpdater.onStopped() } }"
+        errorLine2="                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/service/RadiacodeService.kt"
+            line="244"
+            column="41"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `onStopped` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        app.graph.appScope.launch { runCatching { widgetUpdater.onStopped() } }"
+        errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/service/RadiacodeService.kt"
+            line="259"
+            column="37"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `withContext` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                    val uri = runCatching { withContext(Dispatchers.IO) { files.uriFor(e.file) } }"
+        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/records/RecordsUi.kt"
+            line="202"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `withContext` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                    val ok = runCatching {"
+        errorLine2="                             ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/records/RecordsUi.kt"
+            line="218"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `standardRank` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                val r = runCatching { records.standardRank(id, geometry) }.getOrNull() ?: return@launch"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/rock/RockWizardViewModel.kt"
+            line="176"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `nameFind` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            runCatching { records.nameFind(findId, name) }"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/rock/RockWizardViewModel.kt"
+            line="382"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `discardRock` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                runCatching { records.discardRock(rock.savedRockId, createdFind, rock.savedSpectrumId, result.startedAtWallMs) }"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/rock/RockWizardViewModel.kt"
+            line="401"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `inventory` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="    override suspend fun inventory(): TtsInventory? = runCatching { probe.inventory(announcer) }.getOrNull()"
+        errorLine2="                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsPorts.kt"
+            line="210"
+            column="55"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `dataAsync` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                val ok = runCatching {"
+        errorLine2="                         ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsRoutes.kt"
+            line="143"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `update` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                scope.launch { runCatching { app.graph.uiPrefs.update { it.copy(feedbackTipDismissed = true) } } }"
+        errorLine2="                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsRoutes.kt"
+            line="279"
+            column="32"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `withContext` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val d = runCatching { withContext(deps.io) { get() } }.getOrNull()"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsViewModel.kt"
+            line="166"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `probe` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val r = runCatching { probe.probe() }.getOrElse { WatchProbeResult(unavailable = true) }"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsViewModel.kt"
+            line="504"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `probe` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                val r = runCatching { deps.watchProbe.probe() }.getOrNull()"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsViewModel.kt"
+            line="533"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `withContext` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        runCatching { withContext(deps.io) { d.disconnect() } }"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsViewModel.kt"
+            line="578"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `withContext` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        runCatching { withContext(deps.io) { d.scheduleBackupNow() } }"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsViewModel.kt"
+            line="584"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `withContext` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        runCatching { withContext(deps.io) { d.updateSchedule(d.schedule.value.copy(periodicEnabled = enabled)) } }"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsViewModel.kt"
+            line="617"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `withContext` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val d = driveInstance ?: deps.drive?.let { get -> runCatching { withContext(deps.io) { get() } }.getOrNull() }"
+        errorLine2="                                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsViewModel.kt"
+            line="623"
+            column="63"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `first` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                    val current = runCatching { deps.backupPrefs?.first()?.folder?.treeUri }.getOrNull()"
+        errorLine2="                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsViewModel.kt"
+            line="755"
+            column="35"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `status` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val status = runCatching { port.status() }.getOrNull() ?: return@launch"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsViewModel.kt"
+            line="818"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `blockedByDataAt` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val blockedAt = if (status == PendingRestoreStatus.BLOCKED) runCatching { port.blockedByDataAt() }.getOrNull() else null"
+        errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsViewModel.kt"
+            line="819"
+            column="73"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `discard` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val ok = runCatching { port.discard() }.getOrDefault(false)"
+        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsViewModel.kt"
+            line="829"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `confirm` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="    suspend fun confirmPendingRestore(): Boolean = runCatching { deps.pendingRestore?.confirm() ?: false }.getOrDefault(false)"
+        errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsViewModel.kt"
+            line="839"
+            column="52"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `update` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        viewModelScope.launch { runCatching { uiPrefs.update { it.copy(onboardingDone = true) } } }"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/shell/ShellViewModel.kt"
+            line="57"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `update` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            runCatching { uiPrefs.update { it.copy(onboardingDone = true, simulatorEnabled = true) } }"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/shell/ShellViewModel.kt"
+            line="63"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `update` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        viewModelScope.launch { runCatching { uiPrefs.update(transform) } }"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/shell/ShellViewModel.kt"
+            line="69"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `spectrum` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="                        runCatching {"
+        errorLine2="                        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/records/SpectrumViewModels.kt"
+            line="543"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `markFind` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        return runCatching { graph.commands.markFind() }.getOrNull() != null"
+        errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/widget/SurveyShortcuts.kt"
+            line="42"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `surveyAreas` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            areas = if (options.includeAreas) TripBuilder.areasUsedBy(runCatching { store.surveyAreas() }.getOrDefault(emptyList()), sources) else emptyList(),"
+        errorLine2="                                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/records/TripExport.kt"
+            line="103"
+            column="71"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `withTimeoutOrNull` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        runCatching {"
+        errorLine2="        ^">
+        <location
+            file="src/sideload/kotlin/app/fieldtick/wear/WatchApkInstaller.kt"
+            line="262"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `updateAll` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        if (hasWidgets(app)) runCatching { FieldTickWidget().updateAll(app) }"
+        errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/widget/WidgetUpdater.kt"
+            line="46"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="ToastInCompose"
+        message="`Toast.makeText` in Compose UI: show the message with the design-system snackbar host instead"
+        errorLine1="            onCopy = { copyReport(context, report); Toast.makeText(context, copied, Toast.LENGTH_SHORT).show() },"
+        errorLine2="                                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/feedback/BugReportSheet.kt"
+            line="65"
+            column="53"/>
+    </issue>
+
+    <issue
+        id="ToastInCompose"
+        message="`Toast.makeText` in Compose UI: show the message with the design-system snackbar host instead"
+        errorLine1="                        is CarEffect.Message -> Toast.makeText(this@CarModeActivity, e.text, Toast.LENGTH_SHORT).show()"
+        errorLine2="                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/car/CarModeActivity.kt"
+            line="85"
+            column="49"/>
+    </issue>
+
+    <issue
+        id="ToastInCompose"
+        message="`Toast.makeText` in Compose UI: show the message with the design-system snackbar host instead"
+        errorLine1="        lineGeigerVm.messages.collect { message -> Toast.makeText(context, message, Toast.LENGTH_LONG).show() }"
+        errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/connect/ConnectFlow.kt"
+            line="210"
+            column="52"/>
+    </issue>
+
+    <issue
+        id="ToastInCompose"
+        message="`Toast.makeText` in Compose UI: show the message with the design-system snackbar host instead"
+        errorLine1="    GitHubReportDialog(github, onDismiss = vm::dismissGitHub, onNoBrowser = { android.widget.Toast.makeText(context, noBrowser, android.widget.Toast.LENGTH_SHORT).show() })"
+        errorLine2="                                                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/crash/CrashPromptBanner.kt"
+            line="53"
+            column="79"/>
+    </issue>
+
+    <issue
+        id="ToastInCompose"
+        message="`Toast.makeText` in Compose UI: show the message with the design-system snackbar host instead"
+        errorLine1="            android.widget.Toast.makeText(context, noBrowser, android.widget.Toast.LENGTH_SHORT).show()"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/feedback/GitHubReportDialog.kt"
+            line="113"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="ToastInCompose"
+        message="`Toast.makeText` in Compose UI: show the message with the design-system snackbar host instead"
+        errorLine1="            if (!ok) android.widget.Toast.makeText(context, app.fieldtick.groupui.R.string.ft_grp_lb_export_failed, android.widget.Toast.LENGTH_LONG).show()"
+        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRoutes.kt"
+            line="288"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="ToastInCompose"
+        message="`Toast.makeText` in Compose UI: show the message with the design-system snackbar host instead"
+        errorLine1="                android.widget.Toast.makeText(context, resources.getString(R.string.ft_gh_no_browser), android.widget.Toast.LENGTH_SHORT).show()"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/importer/ImportHubRoute.kt"
+            line="118"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="ToastInCompose"
+        message="`Toast.makeText` in Compose UI: show the message with the design-system snackbar host instead"
+        errorLine1="    fun done(ok: Boolean) { if (ok) onDismiss() else Toast.makeText(context, noApp, Toast.LENGTH_SHORT).show() }"
+        errorLine2="                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/location/LocationUi.kt"
+            line="89"
+            column="54"/>
+    </issue>
+
+    <issue
+        id="ToastInCompose"
+        message="`Toast.makeText` in Compose UI: show the message with the design-system snackbar host instead"
+        errorLine1="                            if (ok) Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()"
+        errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/location/LocationUi.kt"
+            line="126"
+            column="37"/>
+    </issue>
+
+    <issue
+        id="ToastInCompose"
+        message="`Toast.makeText` in Compose UI: show the message with the design-system snackbar host instead"
+        errorLine1="                        { scope.launch { val ok = h.onSaveFind(loc, findName, note); Toast.makeText(context, if (ok) saved else saveFailed, Toast.LENGTH_SHORT).show() } },"
+        errorLine2="                                                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/location/LocationUi.kt"
+            line="275"
+            column="86"/>
+    </issue>
+
+    <issue
+        id="ToastInCompose"
+        message="`Toast.makeText` in Compose UI: show the message with the design-system snackbar host instead"
+        errorLine1="                            if (actions.copy(p, actions.lastStyle())) Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()"
+        errorLine2="                                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/location/LocationUi.kt"
+            line="287"
+            column="71"/>
+    </issue>
+
+    <issue
+        id="ToastInCompose"
+        message="`Toast.makeText` in Compose UI: show the message with the design-system snackbar host instead"
+        errorLine1="                                android.widget.Toast.makeText("
+        errorLine2="                                ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="1464"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="ToastInCompose"
+        message="`Toast.makeText` in Compose UI: show the message with the design-system snackbar host instead"
+        errorLine1="            android.widget.Toast.makeText(context, findGone, android.widget.Toast.LENGTH_SHORT).show()"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/records/RecordsRoutes.kt"
+            line="473"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val pendingImports by context.app.graph.pendingImportUris.collectAsStateWithLifecycle()"
+        errorLine2="                                      ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/shell/AppRoot.kt"
+            line="225"
+            column="39"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="                    val graph = context.app.graph"
+        errorLine2="                                            ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/shell/AppRoot.kt"
+            line="247"
+            column="45"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="                    val id = context.app.graph.data.finds.idForUuid(r.link.uuid)"
+        errorLine2="                                         ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/shell/AppRoot.kt"
+            line="258"
+            column="42"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="        pipContext.app.graph.state.map { it.isRunning }.distinctUntilChanged()"
+        errorLine2="                       ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/shell/AppRoot.kt"
+            line="271"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="                        context.app.graph.dataAsync().finds.create(app.fieldtick.ui.location.findFromReceived(loc, name, note, System.currentTimeMillis()))"
+        errorLine2="                                    ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/shell/AppRoot.kt"
+            line="338"
+            column="37"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="        val graph = printContext.app.graph"
+        errorLine2="                                     ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/shell/AppRoot.kt"
+            line="385"
+            column="38"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val survey by context.app.graph.state.collectAsStateWithLifecycle()"
+        errorLine2="                              ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/live/BatteryRecommendation.kt"
+            line="51"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val survey by context.app.graph.state.collectAsStateWithLifecycle()"
+        errorLine2="                              ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/live/BluetoothDebugHint.kt"
+            line="27"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="        val survey = runCatching { context.app.graph.state.value }.getOrNull()"
+        errorLine2="                                               ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/feedback/BugReportSheet.kt"
+            line="56"
+            column="48"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val monitor = LocalContext.current.app.graph.carSuggestion"
+        errorLine2="                                           ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/car/CarSuggestion.kt"
+            line="23"
+            column="44"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="                    if (t != null) gate.runFor(t) { connected(t) } else context.app.graph.session.kick()"
+        errorLine2="                                                                                    ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/connect/ConnectFlow.kt"
+            line="352"
+            column="85"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="        CompanionLinker(context, { launcher.launch(it) }, { msg -> runCatching { context.app.graph.session.log(msg) } })"
+        errorLine2="                                                                                             ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/connect/ConnectLaunchers.kt"
+            line="295"
+            column="94"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val pendingSettings by context.app.graph.pendingDetectorSettings.collectAsStateWithLifecycle()"
+        errorLine2="                                       ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/device/DeviceRoute.kt"
+            line="109"
+            column="40"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="            context.app.graph.pendingDetectorSettings.value = null"
+        errorLine2="                        ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/device/DeviceRoute.kt"
+            line="114"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val survey by context.app.graph.state.collectAsStateWithLifecycle()"
+        errorLine2="                              ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/diagnostics/DiagnosticsRoute.kt"
+            line="84"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="            DebugScreen(state = state, scanning = scan.scanning, found = found, actions = actions, groupPower = context.app.graph.groupPower)"
+        errorLine2="                                                                                                                            ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/diagnostics/DiagnosticsRoute.kt"
+            line="330"
+            column="125"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val finds = context.app.graph.data.finds"
+        errorLine2="                            ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/live/FindVisibilityButton.kt"
+            line="37"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val appScope = context.app.graph.appScope"
+        errorLine2="                               ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/live/FindVisibilityButton.kt"
+            line="40"
+            column="32"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val graph = LocalContext.current.app.graph"
+        errorLine2="                                         ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRoutes.kt"
+            line="68"
+            column="42"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val graph = context.app.graph"
+        errorLine2="                            ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRoutes.kt"
+            line="83"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val g = LocalContext.current.app.graph"
+        errorLine2="                                     ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRoutes.kt"
+            line="116"
+            column="38"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val g = LocalContext.current.app.graph"
+        errorLine2="                                     ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRoutes.kt"
+            line="127"
+            column="38"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val g = LocalContext.current.app.graph"
+        errorLine2="                                     ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRoutes.kt"
+            line="146"
+            column="38"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val g = LocalContext.current.app.graph"
+        errorLine2="                                     ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRoutes.kt"
+            line="215"
+            column="38"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val g = LocalContext.current.app.graph"
+        errorLine2="                                     ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRoutes.kt"
+            line="229"
+            column="38"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val g = LocalContext.current.app.graph"
+        errorLine2="                                     ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRoutes.kt"
+            line="242"
+            column="38"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val g = context.app.graph"
+        errorLine2="                        ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/group/GroupRoutes.kt"
+            line="257"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val pending by app.graph.pendingImportUris.collectAsStateWithLifecycle()"
+        errorLine2="                       ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/importer/ImportHubRoute.kt"
+            line="94"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="        val strip by app.graph.groupUi.liveStrip.collectAsStateWithLifecycle(initialValue = null)"
+        errorLine2="                         ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/live/LiveRoute.kt"
+            line="162"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val blurSetting by remember(context) { context.app.graph.settings.map { it.sharing.blurMeters } }.collectAsState(SharingConfig.DEFAULT_BLUR_M)"
+        errorLine2="                                                       ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/location/LocationUi.kt"
+            line="82"
+            column="56"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="                onMapFocus = { app.graph.mapFocus.value = it },"
+        errorLine2="                                   ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/MainActivity.kt"
+            line="70"
+            column="36"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val graph = LocalContext.current.app.graph"
+        errorLine2="                                         ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapLayers.kt"
+            line="279"
+            column="42"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val groupGraph = LocalContext.current.app.graph"
+        errorLine2="                                              ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="346"
+            column="47"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="            context.app.graph.pendingImportUris.value = listOf(IncomingImportUri(uri, mime))"
+        errorLine2="                        ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="381"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val uiPrefs by context.app.graph.uiPrefs.prefs.collectAsStateWithLifecycle(initialValue = UiPrefs())"
+        errorLine2="                               ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="386"
+            column="32"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="        DataHistoryHeatSource({ context.app.graph.dataAsync().heatHistory })"
+        errorLine2="                                            ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="394"
+            column="45"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="        context.app.graph.dataAsync().sessions.observeSessions().collect { list ->"
+        errorLine2="                    ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="398"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="        value = context.app.graph.dataAsync().heatHistory.detectors().map {"
+        errorLine2="                            ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="407"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="        context.app.graph.dataAsync().mapLayers.observeOptions().collect { opts ->"
+        errorLine2="                    ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="485"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="            lidarController = context.app.graph.lidarLayer,"
+        errorLine2="                                          ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="517"
+            column="43"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="            satelliteController = context.app.graph.satelliteLayer,"
+        errorLine2="                                              ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="518"
+            column="47"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="            terrainController = context.app.graph.terrainLayer,"
+        errorLine2="                                            ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="519"
+            column="45"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="            touristController = context.app.graph.touristLayer,"
+        errorLine2="                                            ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="520"
+            column="45"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="            onTerrain3d = { on, strength -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.copy(map3dEnabled = on, map3dExaggeration = strength) } } } },"
+        errorLine2="                                                                                         ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="524"
+            column="90"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="            onLayerPrefs = { change -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.withMapLayerPrefs(change(it.mapLayerPrefs())) } } } },"
+        errorLine2="                                                                                    ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="525"
+            column="85"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="            onBaseMapStyle = { style -> heatScope.launch { runCatching { context.app.graph.updateSettings { it.copy(map = it.map.copy(style = style)) } } } },"
+        errorLine2="                                                                                     ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="527"
+            column="86"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="            onHeat = { next -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.withHeatHistory(next) } } } },"
+        errorLine2="                                                                            ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="529"
+            column="77"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val pendingFindFlow = LocalContext.current.app.graph.pendingGroupFind"
+        errorLine2="                                                   ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="931"
+            column="52"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="                val rows = locateContext.app.graph.dataAsync().database.eventDao().payloadsOfKind(EventKinds.REVISIT)"
+        errorLine2="                                             ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="954"
+            column="46"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="        locateContext.app.graph.state"
+        errorLine2="                          ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="971"
+            column="27"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="                                val id = runCatching { locateContext.app.graph.commands.markPeakFind() }.getOrNull()"
+        errorLine2="                                                                         ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="1463"
+            column="74"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val lidarState by context.app.graph.lidarLayer.state.collectAsStateWithLifecycle()"
+        errorLine2="                                  ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="1774"
+            column="35"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val satelliteState by context.app.graph.satelliteLayer.state.collectAsStateWithLifecycle()"
+        errorLine2="                                      ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="1775"
+            column="39"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val terrainState by context.app.graph.terrainLayer.state.collectAsStateWithLifecycle()"
+        errorLine2="                                    ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="1776"
+            column="37"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val touristState by context.app.graph.touristLayer.state.collectAsStateWithLifecycle()"
+        errorLine2="                                    ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="1777"
+            column="37"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val layerPrefs = context.app.graph.uiPrefs.prefs.collectAsStateWithLifecycle(initialValue = UiPrefs()).value.mapLayerPrefs()"
+        errorLine2="                                 ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="1778"
+            column="34"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val graph = context.app.graph"
+        errorLine2="                            ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="1842"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val graph = context.app.graph"
+        errorLine2="                            ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/offlinepack/OfflinePacksScreen.kt"
+            line="95"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val survey by context.app.graph.state.collectAsStateWithLifecycle()"
+        errorLine2="                              ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/permissions/PermissionRevocation.kt"
+            line="116"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val tipPrefs by app.graph.uiPrefs.prefs.collectAsStateWithLifecycle(initialValue = null)"
+        errorLine2="                        ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsRoutes.kt"
+            line="104"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="                    val data = context.app.graph.dataAsync()"
+        errorLine2="                                           ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsRoutes.kt"
+            line="144"
+            column="44"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="            context.app.graph.pendingImportUris.value = listOf("
+        errorLine2="                        ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsRoutes.kt"
+            line="168"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="                val wasRunning = context.app.graph.state.value.isRunning"
+        errorLine2="                                             ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsRoutes.kt"
+            line="200"
+            column="46"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="                    kotlinx.coroutines.withTimeoutOrNull(RESTART_STOP_TIMEOUT_MS) { context.app.graph.engine.stopSurvey().join() }"
+        errorLine2="                                                                                                ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsRoutes.kt"
+            line="202"
+            column="97"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val survey by context.app.graph.state.collectAsStateWithLifecycle()"
+        errorLine2="                              ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/live/UnneededPairingNotice.kt"
+            line="26"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="GraphFromComposable"
+        message="Composable reads `app.graph`: take what the screen needs from its ViewModel or a port interface instead"
+        errorLine1="    val voice = context.app.graph.voiceNotes"
+        errorLine2="                            ~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/live/VoiceNoteSheet.kt"
+            line="110"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        AlertDialog("
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/AreaListUi.kt"
+            line="140"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        AlertDialog("
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/layers/BaseMapPage.kt"
+            line="292"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    AlertDialog("
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/diagnostics/BluetoothDebug.kt"
+            line="68"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `ModalBottomSheet`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {"
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/feedback/BugReportSheet.kt"
+            line="59"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        AlertDialog("
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/car/CarScreen.kt"
+            line="187"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    AlertDialog("
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/checksource/CheckSourceScreens.kt"
+            line="340"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    if (deleting) AlertDialog("
+        errorLine2="                  ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/checksource/CheckSourceScreens.kt"
+            line="473"
+            column="19"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        AlertDialog("
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/checksource/CheckSourceScreens.kt"
+            line="481"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    if (confirmCancel) AlertDialog("
+        errorLine2="                       ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/checksource/CheckSourceScreens.kt"
+            line="590"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `ModalBottomSheet`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    ModalBottomSheet("
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/connect/ConnectFlow.kt"
+            line="267"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    AlertDialog("
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/connect/ConnectFlow.kt"
+            line="861"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    androidx.compose.material3.AlertDialog("
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/connect/ConnectFlow.kt"
+            line="1374"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    AlertDialog("
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/CoverageSweepUi.kt"
+            line="255"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        AlertDialog("
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/CoverageSweepUi.kt"
+            line="310"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    AlertDialog("
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/CoverageSweepUi.kt"
+            line="393"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        AlertDialog("
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/detectoradd/DetectorRequestRoute.kt"
+            line="244"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        AlertDialog("
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/detectoradd/DetectorRequestScreen.kt"
+            line="426"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        AlertDialog("
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/detectoradd/DetectorRequestScreen.kt"
+            line="459"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        GitHubReportState.Saving -> AlertDialog("
+        errorLine2="                                    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/feedback/GitHubReportDialog.kt"
+            line="49"
+            column="37"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        GitHubReportState.Failed -> AlertDialog("
+        errorLine2="                                    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/feedback/GitHubReportDialog.kt"
+            line="61"
+            column="37"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="            AlertDialog("
+        errorLine2="            ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/feedback/GitHubReportDialog.kt"
+            line="69"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        AlertDialog("
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/GroupPhotoBlock.kt"
+            line="122"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        AlertDialog("
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/GroupSweepUi.kt"
+            line="58"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    AlertDialog("
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/HeatHistoryUi.kt"
+            line="234"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `ModalBottomSheet`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {"
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/location/LocationUi.kt"
+            line="91"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        AlertDialog("
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/location/LocationUi.kt"
+            line="208"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="            AlertDialog("
+        errorLine2="            ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/location/LocationUi.kt"
+            line="229"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        AlertDialog("
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/location/LocationUi.kt"
+            line="239"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `ModalBottomSheet`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    ModalBottomSheet(onDismissRequest = h.onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {"
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/location/LocationUi.kt"
+            line="260"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        androidx.compose.material3.AlertDialog("
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapLayers.kt"
+            line="389"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    AlertDialog("
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/map/MapRoute.kt"
+            line="1743"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        AlertDialog("
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/offlinepack/OfflinePacksScreen.kt"
+            line="169"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="            AlertDialog("
+        errorLine2="            ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/onboarding/OnboardingRoutes.kt"
+            line="323"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `ModalBottomSheet`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {"
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/permissions/PermissionGateHost.kt"
+            line="164"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        AlertDialog("
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/printers/PrintersRoute.kt"
+            line="182"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `ModalBottomSheet`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        ModalBottomSheet(onDismissRequest = { vm.stopDiscovery(); sheet = Sheet.NONE }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {"
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/printers/PrintersRoute.kt"
+            line="193"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `ModalBottomSheet`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {"
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/printers/PrintersRoute.kt"
+            line="232"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    AlertDialog("
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/printers/PrintersRoute.kt"
+            line="413"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `ModalBottomSheet`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    ModalBottomSheet("
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/records/RecordsMaps.kt"
+            line="370"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        AlertDialog("
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/labels/ScanLabel.kt"
+            line="103"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    AlertDialog("
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/labels/ScanLabel.kt"
+            line="130"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    AlertDialog("
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/labels/ScanLabel.kt"
+            line="151"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        AlertDialog("
+        errorLine2="        ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/settings/SettingsRoutes.kt"
+            line="370"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `ModalBottomSheet`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {"
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/live/VoiceNoteSheet.kt"
+            line="62"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="                    AlertDialog("
+        errorLine2="                    ^">
+        <location
+            file="src/sideload/kotlin/app/fieldtick/ui/settings/WatchInstallHost.kt"
+            line="99"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    AlertDialog("
+        errorLine2="    ^">
+        <location
+            file="src/sideload/kotlin/app/fieldtick/ui/settings/WatchInstallHost.kt"
+            line="125"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    AlertDialog("
+        errorLine2="    ^">
+        <location
+            file="src/sideload/kotlin/app/fieldtick/ui/settings/WatchInstallHost.kt"
+            line="234"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… ms&quot;"
+        errorLine1="            withTimeoutOrNull(timeoutMs) { p.await() } ?: error(&quot;$kind: no answer in ${timeoutMs} ms&quot;)"
+        errorLine2="                                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/capture/AndroidGattCapturePort.kt"
+            line="171"
+            column="65"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… µSv/h&quot;"
+        errorLine1="                appendLine(&quot;doseRateLevels=${a?.doseRateLevelsMicroSvH} µSv/h&quot;)"
+        errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/diagnostics/BugReport.kt"
+            line="53"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… m&quot;"
+        errorLine1="                stringResource(R.string.dbg_gps_audio_line, s.gps.status.toString(), s.gps.accuracyM?.let { &quot; ±${it.toInt()} m&quot; } ?: &quot;&quot;, s.audio.outputRoute.toString()) +"
+        errorLine2="                                                                                                            ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/debug/DebugScreen.kt"
+            line="363"
+            column="109"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… s&quot;"
+        errorLine1="                    log(&quot;reconnected ${secs(lastConnectedElapsed - lost)} s after the link was lost&quot;)"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/session/DeviceSession.kt"
+            line="1137"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… s&quot;"
+        errorLine1="                            &quot;link lost after ${secs(now - lastConnectedElapsed)} s connected&quot; +"
+        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/session/DeviceSession.kt"
+            line="1186"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… s&quot;"
+        errorLine1="                            &quot;link lost after ${secs(now - lastConnectedElapsed)} s connected&quot; +"
+        errorLine2="                            ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/session/DeviceSession.kt"
+            line="1186"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… s&quot;"
+        errorLine1="                            &quot;link lost after ${secs(now - lastConnectedElapsed)} s connected&quot; +"
+        errorLine2="                            ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/session/DeviceSession.kt"
+            line="1186"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… s&quot;"
+        errorLine1="                            &quot;link lost after ${secs(now - lastConnectedElapsed)} s connected&quot; +"
+        errorLine2="                            ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/session/DeviceSession.kt"
+            line="1186"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… s&quot;"
+        errorLine1="                                (lastData?.let { &quot;; last reading ${secs(now - it)} s ago&quot; } ?: &quot;; no reading yet&quot;) +"
+        errorLine2="                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/session/DeviceSession.kt"
+            line="1187"
+            column="50"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… s&quot;"
+        errorLine1="                    throw DetectorTimeoutException(&quot;no data for ${(now - lastData) / 1000} s, forcing reconnect&quot;)"
+        errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/session/DeviceSession.kt"
+            line="1275"
+            column="52"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… s&quot;"
+        errorLine1="                &quot;backfilled $backfillAccepted reading(s) the detector kept during the ${w?.let { secs(it.last - it.first) } ?: &quot;?&quot;} s gap&quot; +"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/session/DeviceSession.kt"
+            line="1362"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… s&quot;"
+        errorLine1="            log(&quot;data resumed after ${secs(nowElapsed - since)} s without a reading&quot;)"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/session/DeviceSession.kt"
+            line="1385"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… s&quot;"
+        errorLine1="            if (flaggedAge >= 0) log(&quot;no reading for ${secs(flaggedAge)} s on a connected link: showing NO DATA (link still up)&quot;)"
+        errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/session/DeviceSession.kt"
+            line="1419"
+            column="38"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… s&quot;"
+        errorLine1="            val upFor = connectedAtMs.takeIf { it > 0 }?.let { &quot; after ${&quot;%.1f&quot;.format(java.util.Locale.ROOT, (monotonicMs() - it) / 1000.0)} s connected&quot; }.orEmpty()"
+        errorLine2="                                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ble/GattTransport.kt"
+            line="114"
+            column="64"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… ms&quot;"
+        errorLine1="                log(&quot;GATT: no disconnect confirmation within $timeoutMs ms; closing anyway (the stack may keep the link a while)&quot;)"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ble/GattTransport.kt"
+            line="383"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… ms&quot;"
+        errorLine1="                log(&quot;GATT: link down ${monotonicMs() - started} ms after disconnect()&quot;)"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ble/GattTransport.kt"
+            line="385"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;2 μSv/h&quot;"
+        errorLine1="            uuid = TEST_UUID, name = &quot;FieldTick ▲ test&quot;, dateText = now, doseText = &quot;0,12 μSv/h&quot;, note = &quot;&quot;, person = &quot;&quot;, locationText = &quot;&quot;, chainText = &quot;&quot;,"
+        errorLine2="                                                                                    ~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/ui/printers/PrintersViewModel.kt"
+            line="90"
+            column="85"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… s&quot;"
+        errorLine1="            log(&quot;spectrum along the walk: read failed (${e.message}), next try in ${(nextDueElapsed - elapsedMs()) / 1000} s&quot;)"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/engine/SpectralTrackRecorder.kt"
+            line="80"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… ms&quot;"
+        errorLine1="                log(&quot;spectrum along the walk: a read took $tookMs ms, reading every ${effectiveIntervalMs() / 1000} s from now on&quot;)"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/engine/SpectralTrackRecorder.kt"
+            line="104"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… cps&quot;"
+        errorLine1="                log(&quot;background restored for ${id.storageKey}: ${fmt(saved.cps)} cps&quot;)"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/engine/SurveyEngine.kt"
+            line="737"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… cps&quot;"
+        errorLine1="        log(&quot;background captured: ${fmt(b.cps)} ± ${fmt(b.cpsSigma)} cps, ${fmt(b.doseRateMicroSvH)} µSv/h, χ²/dof ${fmt(b.chi2PerDof)}${if (b.unsteady) &quot; (unsteady)&quot; else &quot;&quot;}&quot;)"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/engine/SurveyEngine.kt"
+            line="904"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… m&quot;"
+        errorLine1="                log(&quot;peak estimated: radius ${fmt(e.radiusM)} m, ${e.readings} readings, ${e.fixes} fixes&quot;)"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/engine/SurveyEngine.kt"
+            line="1559"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… cps&quot;"
+        errorLine1="        log(&quot;find #$findsCount saved (id $id${if (find.lat == null) &quot;, no GPS fix&quot; else &quot;&quot;}), peak ${fmt(find.peakCps)} cps&quot;)"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/engine/SurveyEngine.kt"
+            line="1835"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… µSv/h&quot;"
+        errorLine1="        log(&quot;rock settled: ${fmt(final.grossMicroSvH)} µSv/h gross, net ${fmt(final.netMicroSvH)} ± ${fmt(final.netMicroSvHSigma)}&quot;)"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/engine/SurveyEngine.kt"
+            line="2015"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… min&quot;"
+        errorLine1="            Log.i(TAG, &quot;Wearable Data Layer not available on this phone; watch updates paused, re-checking every ${API_UNAVAILABLE_RECHECK_MS / 60_000} min&quot;)"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/wear/WearBridge.kt"
+            line="133"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;%1$d %%&quot;"
+        errorLine1="    &lt;string name=&quot;ft_adbinstall_installing&quot;>Odesílání aplikace do hodinek… %1$d %%&lt;/string>"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/sideload/res/values-cs/strings_watch_install.xml"
+            line="38"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;%1$d %%&quot;"
+        errorLine1="    &lt;string name=&quot;ft_adbinstall_installing&quot;>Odosielanie aplikácie do hodiniek… %1$d %%&lt;/string>"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/sideload/res/values-sk/strings_watch_install.xml"
+            line="38"
+            column="5"/>
+    </issue>
+
+</issues>

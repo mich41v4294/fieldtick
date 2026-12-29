@@ -2,7 +2,8 @@ package app.fieldtick.wear.surfaces
 
 import android.content.Context
 import android.util.Log
-import androidx.core.content.edit
+import app.fieldtick.prefs.PrefsFiles
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
 import androidx.annotation.StringRes
 import androidx.wear.protolayout.material3.MaterialScope
 import androidx.wear.tiles.EventBuilders
@@ -45,15 +46,16 @@ class DoseTileService : Material3TileService() {
 
     companion object {
         private const val TAG = "FieldTick"
-        private const val PREFS = "tile_clicks"
         private const val KEY_SEEN = "seen"
         /** The tile must answer within a few seconds; PhoneLink itself retries once inside this. */
         private const val SEND_TIMEOUT_MS = 6_000L
 
         @Volatile private var deduper: ClickDeduper? = null
 
+        private fun prefs(context: Context) = SharedPreferencesKeyValueStore.open(context, PrefsFiles.WATCH_TILE_CLICKS)
+
         private fun deduper(context: Context): ClickDeduper = deduper ?: synchronized(this) {
-            deduper ?: ClickDeduper.decode(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SEEN, null))
+            deduper ?: ClickDeduper.decode(prefs(context).getString(KEY_SEEN))
                 .also { deduper = it }
         }
 
@@ -62,7 +64,7 @@ class DoseTileService : Material3TileService() {
             val action = TileClicks.parse(clickableId) ?: return null
             val d = deduper(context)
             if (!d.firstTime(clickableId!!)) return null
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY_SEEN, d.encode()) }
+            prefs(context).edit { putString(KEY_SEEN, d.encode()) }
             val app = context.applicationContext
             val result = withTimeoutOrNull(SEND_TIMEOUT_MS) { PhoneLink.send(app, action) }
             Log.i(TAG, "tile $action → ${result ?: "timeout"}")

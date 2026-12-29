@@ -1,5 +1,7 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtBarSize
+import app.fieldtick.designsystem.FtScreenScaffold
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.animation.animateContentSize
 import androidx.activity.compose.BackHandler
@@ -28,16 +30,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Hiking
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
@@ -59,7 +58,6 @@ import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -69,7 +67,6 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -87,14 +84,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -212,44 +207,25 @@ fun SessionsScreen(
     val selectionMode = selected.isNotEmpty()
     BackHandler(enabled = selectionMode) { selection = emptySet() }
 
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    Scaffold(
-        modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
-        snackbarHost = { FtSnackbarHost(snackbar) },
-        topBar = {
-            Column {
-                if (selectionMode) {
-                    AdaptiveTopAppBar(
-                        title = { Text(pluralStringResource(R.plurals.st_trip_selected, selected.size, selected.size)) },
-                        navigationIcon = {
-                            IconButton(onClick = { selection = emptySet() }) {
-                                Icon(Icons.Rounded.Close, stringResource(R.string.st_trip_cancel_selection))
-                            }
-                        },
-                        actions = {
-                            IconButton(onClick = { actions.onShareTrip(selected); selection = emptySet() }) {
-                                Icon(Icons.Rounded.IosShare, stringResource(R.string.st_trip_title))
-                            }
-                        },
-                        scrollBehavior = scroll,
-                    )
-                } else {
-                    AdaptiveTopAppBar(
-                        large = true,
-                        title = { Text(stringResource(R.string.st_sessions_title), modifier = Modifier.semantics { heading() }) },
-                        subtitle = {
-                            // Always present once loaded, so the bar keeps the same height for an empty list.
-                            if (remainingCount > 0 || !state.loading) Text(pluralStringResource(R.plurals.st_sessions_count, remainingCount, remainingCount))
-                        },
-                        actions = {
-                            IconButton(onClick = actions::onOpenDoseLog) { Icon(Icons.Rounded.BarChart, stringResource(R.string.st_dose_log)) }
-                        },
-                        scrollBehavior = scroll,
-                    )
-                }
-                RecordsTabRow(RecordsTab.SESSIONS, actions::onTabSelected)
+    FtScreenScaffold(
+        title = if (selectionMode) pluralStringResource(R.plurals.st_trip_selected, selected.size, selected.size) else stringResource(R.string.st_sessions_title),
+        modifier = modifier,
+        // Always present once loaded, so the bar keeps the same height for an empty list.
+        subtitle = if (!selectionMode && (remainingCount > 0 || !state.loading)) pluralStringResource(R.plurals.st_sessions_count, remainingCount, remainingCount) else null,
+        barSize = if (selectionMode) FtBarSize.Medium else FtBarSize.Large,
+        containerColor = MaterialTheme.colorScheme.surface,
+        navigationIcon = if (selectionMode) {
+            { IconButton(onClick = { selection = emptySet() }) { Icon(Icons.Rounded.Close, stringResource(R.string.st_trip_cancel_selection)) } }
+        } else null,
+        actions = {
+            if (selectionMode) {
+                IconButton(onClick = { actions.onShareTrip(selected); selection = emptySet() }) { Icon(Icons.Rounded.IosShare, stringResource(R.string.st_trip_title)) }
+            } else {
+                IconButton(onClick = actions::onOpenDoseLog) { Icon(Icons.Rounded.BarChart, stringResource(R.string.st_dose_log)) }
             }
         },
+        snackbarHost = { FtSnackbarHost(snackbar) },
+        topBarFooter = { RecordsTabRow(RecordsTab.SESSIONS, actions::onTabSelected) },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -386,15 +362,6 @@ internal fun AdaptiveTopAppBar(
             actions = actions,
             scrollBehavior = scrollBehavior,
         )
-    }
-}
-
-@Composable
-internal fun BackButton(onBack: (() -> Unit)?) {
-    if (onBack != null) {
-        IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.st_back))
-        }
     }
 }
 

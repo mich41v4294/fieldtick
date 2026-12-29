@@ -1,6 +1,7 @@
 package app.fieldtick.sessions.chart
 
 import app.fieldtick.data.db.ChartPoint
+import app.fieldtick.model.chart.Axis
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
@@ -111,19 +112,7 @@ object ChartEnvelope {
     }
 
     /** 1, 2, 2.5, 5 × 10ⁿ ceiling. */
-    fun niceCeil(v: Double): Double {
-        if (v <= 0 || !v.isFinite()) return 1.0
-        val e = 10.0.pow(floor(log10(v)))
-        val f = v / e
-        val n = when {
-            f <= 1.0 -> 1.0
-            f <= 2.0 -> 2.0
-            f <= 2.5 -> 2.5
-            f <= 5.0 -> 5.0
-            else -> 10.0
-        }
-        return n * e
-    }
+    fun niceCeil(v: Double): Double = Axis.niceCeil(v)
 
     /** Up to ~[count] evenly spaced nice ticks in [0, max]. */
     fun linearTicks(max: Double, count: Int = 4): List<Double> {
@@ -153,11 +142,7 @@ object ChartEnvelope {
     fun timeTicks(fromMs: Long, toMs: Long, count: Int = 4, zoneOffsetMs: Long = 0): List<Long> {
         if (toMs <= fromMs) return listOf(fromMs)
         val span = toMs - fromMs
-        val candidates = longArrayOf(
-            60_000, 2 * 60_000, 5 * 60_000, 10 * 60_000, 15 * 60_000, 30 * 60_000,
-            3_600_000, 2 * 3_600_000, 3 * 3_600_000, 6 * 3_600_000, 12 * 3_600_000, 24 * 3_600_000,
-        )
-        val step = candidates.firstOrNull { span / it <= count } ?: candidates.last()
+        val step = Axis.timeStepMs(span.toDouble(), count, wholeSteps = true).toLong()
         val first = ((fromMs + zoneOffsetMs + step - 1) / step) * step - zoneOffsetMs
         val out = ArrayList<Long>()
         var t = first

@@ -6,16 +6,9 @@
     <string name="action_save">Uložiť</string>
     <string name="action_more">Ďalšie možnosti</string>
     <string name="action_restore">Obnoviť</string>
-    <string name="action_retry">Skúsiť znova</string>
-    <string name="action_open">Otvoriť</string>
-    <string name="action_fix">Opraviť</string>
     <string name="action_done">Hotovo</string>
-    <string name="action_continue">Pokračovať</string>
-    <string name="action_share">Zdieľať</string>
-    <string name="action_export">Exportovať</string>
     <string name="action_delete">Odstrániť</string>
     <string name="action_copy">Kopírovať</string>
-    <string name="action_play">Prehrať</string>
 
     <string name="error_not_a_number">Zadajte číslo</string>
     <string name="value_unknown">—</string>

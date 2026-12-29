@@ -175,7 +175,6 @@
     <string name="imp_msg_gpx_oom">Not enough memory to import GPX. Try a smaller file.</string>
     <string name="imp_msg_gpx_failed">Failed to import GPX</string>
     <string name="imp_msg_gpx_invalid">Not a valid GPX file: the XML is damaged or incomplete.</string>
-    <string name="imp_msg_gpx_oom_mib">This device does not have enough memory to import a %1$d MiB GPX. Try a smaller file.</string>
     <string name="imp_msg_gpx_too_large">GPX file exceeds the %1$d MiB limit (%2$d bytes); this file is %3$d MiB.</string>
     <string name="imp_msg_gpx_empty">GPX contains no importable geographic items</string>
     <string name="imp_msg_img_find_missing">Selected find no longer exists.</string>

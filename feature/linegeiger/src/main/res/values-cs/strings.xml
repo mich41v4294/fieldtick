@@ -4,7 +4,6 @@
     <string name="lg_subtitle">Sériový port, Bluetooth SPP a BLE UART</string>
     <string name="lg_no_autoclaim_title">Pouze ruční výběr</string>
     <string name="lg_no_autoclaim_body">Neznámá sériová, SPP ani BLE UART zařízení se nikdy nepřipojují automaticky. Vyberte předvolbu nebo regulární výraz a otestujte vzorový řádek níže.</string>
-    <string name="lg_no_spp_devices">Žádná spárovaná zařízení s klasickým Bluetooth. Nejprve spárujte detektor v nastavení Bluetooth Androidu.</string>
 
     <string name="lg_profile_header">Profil</string>
     <string name="lg_name_label">Zobrazovaný název</string>

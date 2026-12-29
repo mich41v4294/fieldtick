@@ -3,8 +3,6 @@ package app.fieldtick.data.settings
 import android.content.Context
 import android.util.Log
 import androidx.datastore.core.DataStore
-import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
@@ -14,7 +12,6 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStoreFile
 import app.fieldtick.model.AppSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -141,9 +138,6 @@ class SettingsRepository internal constructor(
             p.toMutablePreferences().also { it.remove(stringPreferencesKey(key)) }.toPreferences()
         }
     }
-
-    /** Resets settings to defaults (device memory kept). */
-    suspend fun resetSettings() = update { AppSettings() }
 
     /**
      * Portable JSON snapshot of every stored key (including unknown ones), for backups:

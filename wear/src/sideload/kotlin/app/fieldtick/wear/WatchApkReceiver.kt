@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import androidx.core.content.IntentCompat
 import app.fieldtick.wearbridge.ApkAssembler
 import app.fieldtick.wearbridge.ApkChunk
 import app.fieldtick.wearbridge.ApkStatus
@@ -202,11 +203,7 @@ class ApkInstallResultReceiver : BroadcastReceiver() {
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             // Not an outcome yet: the system wants the wearer's confirmation, shown by the intent it attached.
             // The final result arrives as a second broadcast; keep the pending bookkeeping until then.
-            val confirm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
-            } else {
-                @Suppress("DEPRECATION") intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-            }
+            val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
             if (confirm != null) {
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 // Background activity starts can be dropped silently; the notification is the reliable path.

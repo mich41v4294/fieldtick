@@ -107,10 +107,10 @@ class FormattingTest {
     }
 
     @Test fun bytes() {
-        assertThat(Fmt.bytes(512, en)).isEqualTo("512 B")
-        assertThat(Fmt.bytes(3_400, en)).isEqualTo("3.4 kB")
-        assertThat(Fmt.bytes(12_000_000, en)).isEqualTo("12 MB")
-        assertThat(Fmt.bytes(1_234_000_000, cs)).isEqualTo("1,2 GB")
+        assertThat(Fmt.bytes(512, en)).isEqualTo("512\u00A0B")
+        assertThat(Fmt.bytes(3_400, en)).isEqualTo("3.40\u00A0kB")
+        assertThat(Fmt.bytes(12_000_000, en)).isEqualTo("12.0\u00A0MB")
+        assertThat(Fmt.bytes(1_234_000_000, cs)).isEqualTo("1,23\u00A0GB")
     }
 
     @Test fun duration() {

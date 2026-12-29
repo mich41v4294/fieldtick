@@ -70,7 +70,7 @@ class GroupBlobsTest {
             eventsIn = 5, eventsOut = 6, eventsPerSecond = 0.5, signs = 7, verifies = 8, aeadOps = 9,
         )
         val text = GroupPowerFormat.text(s, nowMs = 3_600_000)
-        assertThat(text).contains("Nearby: tx 2.0 KiB (3 frames), rx 10 B (4 frames)")
+        assertThat(text).contains("Nearby: tx 2.05 kB (3 frames), rx 10 B (4 frames)")
         assertThat(text).contains("link up 1:02:05, wakeups 12")
         assertThat(text).contains("modes: DUTY 1:00")
         assertThat(text).contains("events in 5, out 6, 0.50/s; signs 7, verifies 8, AEAD 9")

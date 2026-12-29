@@ -891,11 +891,7 @@ private fun sectionLabelRes(section: String): Int = when (section) {
     else -> R.string.imp_kind_app_settings
 }
 
-private fun formatBytes(bytes: Long, locale: Locale): String = when {
-    bytes >= 1024L * 1024L -> "%.1f\u00A0MB".format(locale, bytes / (1024.0 * 1024.0))
-    bytes >= 1024L -> "%.0f\u00A0kB".format(locale, bytes / 1024.0)
-    else -> "$bytes\u00A0B"
-}
+private fun formatBytes(bytes: Long, locale: Locale): String = app.fieldtick.model.UnitFormat.bytes(bytes, locale)
 
 private fun formatDate(wallMs: Long): String =
     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(wallMs))

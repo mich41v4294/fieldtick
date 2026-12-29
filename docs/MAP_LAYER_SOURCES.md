@@ -45,6 +45,27 @@ tiles resume from GKÚ when the maintenance window ends. The ZBGIS WMTS variant 
 Slovak source selection, the WMS request contract and the style bounds/zoom window
 (`MapProxyTest`, `StyleComposerTest`).
 
+## Geology overlay and tap-to-identify
+
+Research checked on **2026-12-29**. The overlay is a separate switch under Layers › Prospecting › Geology (off by default); it is
+not a `MapLayerProvider` kind: `GeologyMapPlugin` installs one raster layer, below the terrain hillshade and LiDAR layers when
+the style has them, and a tap on the map asks for the unit under the finger. Code: `feature/map/.../geology/`.
+
+| Source | Status | Licence / terms found | Use in FieldTick |
+|---|---|---|---|
+| **Macrostrat** global bedrock geology | **Shipped** | Tiles and API are **CC BY 4.0** (<https://tiles.macrostrat.org/>, API answers carry `"license":"CC-BY 4.0"`). The tiles page requires citing Macrostrat **and** the original data providers (`source_id` references); no rate limit or caching rule is published. | Tiles: `https://tiles.macrostrat.org/carto/{z}/{x}/{y}.png`, TileJSON zoom 0–22; FieldTick requests z0–14 and over-zooms (self-imposed limit, the data are compiled from regional maps). The single-scale tilesets (`tiny`…`large`) are currently disabled upstream, so only the blended `carto` set is used. Identify: `https://macrostrat.org/api/v2/mobile/map_query?lat=&lng=&z=` (name, lithology, interval names and ages in Ma, description, reference title/authors/year and link). The card shows the reference as the credit and links to its URL (http/https only). |
+| **ČGS** geological map 1:50 000 (`mapy.geology.cz/arcgis/services/Geologie/G50_rastr`) | **Not shipped (unverified)** | Datasets are CC BY 4.0, but <https://cgs.gov.cz/en/copyright> says use or reproduction of website material needs written permission and does not address web services or caching; the metadata record says "no conditions apply" yet also "Copyright (All Rights Reserved)" and "Charges applied: yes, agreement needed". | Kept in `GeologySource.CGS_CZ` with `shipped = false`; no code path requests it. Needs a written answer from ČGS (secretar@geology.cz) before enabling. |
+| **ŠGÚDŠ** geological map of Slovakia 1:50 000 (`ags.geology.sk/arcgis`, app.geology.sk/gm50) | **Not shipped (unverified)** | No explicit licence for the GM50 service was found (a citation format is published on <https://www.geology.sk/service-sharing/?lang=en>, which could not be fetched automatically); the related hydrogeochemical service is free to the public with a copyright notice. | Kept in `GeologySource.SGUDS_SK` with `shipped = false`. Ask the institute before enabling. `ArcGisIdentifyParser` (REST `identify` JSON) is ready for both national services. |
+
+Offline: geology tiles are **not** part of offline regions or packs (no stated offline permission and no usage policy, so the
+conservative choice); MapLibre's ambient cache keeps viewed tiles. Identify answers are cached per place (coordinates rounded to
+about 10 m, four zoom buckets, 30 days fresh, at most 300 files in `cacheDir/geology`); a stale cached answer is shown when the
+service cannot be reached, and a tap with no connection and no cached answer says so. Nothing is ever prefetched.
+
+Radiation hint: a keyword match on unit name, lithology and description (granite, pegmatite, black/alum shale, phosphorite,
+uranium/thorium minerals, plus Czech/Slovak terms) adds the neutral line "Rock of this kind often has elevated natural
+radioactivity. Only a measurement tells." It never states a level.
+
 ## Offline style behavior
 
 `MapProxy.styleUrl` accepts a `MapLayerSelection`. Offline region definitions add `offline=1`; style

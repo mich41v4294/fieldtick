@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pinpoint_waiting">Waiting for a reading</string>
+    <string name="pinpoint_hotter">Hotter</string>
+    <string name="pinpoint_colder">Colder</string>
+    <string name="pinpoint_steady">Steady</string>
+    <string name="pinpoint_at_peak">At the peak</string>
+    <string name="pinpoint_hold">Max %1$d %%</string>
+    <string name="pinpoint_exit">Back</string>
+    <string name="pinpoint_cd">%1$d percent of the peak, %2$s</string>
+</resources>

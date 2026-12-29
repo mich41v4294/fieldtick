@@ -157,6 +157,8 @@ data class MapLayerPrefs(
     val terrain: Boolean = false,
     val tourist: Boolean = false,
     val lidarOpacity: Float = LIDAR_DEFAULT,
+    val geology: Boolean = false,
+    val geologyOpacity: Float = GEOLOGY_DEFAULT,
     val quickChips: Boolean = true,
     val pinned: List<ProspectingLayer> = QuickChips.DEFAULT,
     val sections: Map<String, Boolean> = emptyMap(),
@@ -175,6 +177,7 @@ data class MapLayerPrefs(
     companion object {
         const val LIDAR_DEFAULT = 0.65f
         const val LIDAR_MIN = 0.2f
+        const val GEOLOGY_DEFAULT = 0.6f
 
         fun parseSections(stored: String): Map<String, Boolean> = stored.split(',').mapNotNull {
             val (id, v) = it.split(':').takeIf { p -> p.size == 2 } ?: return@mapNotNull null
@@ -189,6 +192,7 @@ fun UiPrefs.mapLayerPrefs() = MapLayerPrefs(
     track = mapShowTrack, heat = mapShowHeat, finds = mapShowFinds, custom = mapShowCustom,
     lidar = mapShowLidar, terrain = mapShowTerrain, tourist = mapShowTourist,
     lidarOpacity = mapLidarOpacity.coerceIn(MapLayerPrefs.LIDAR_MIN, 1f),
+    geology = mapShowGeology, geologyOpacity = mapGeologyOpacity.coerceIn(MapLayerPrefs.LIDAR_MIN, 1f),
     quickChips = mapQuickChips, pinned = QuickChips.parse(mapPinnedLayers),
     sections = MapLayerPrefs.parseSections(mapSections), legendOpen = mapLegendOpen,
 )
@@ -197,6 +201,7 @@ fun UiPrefs.withMapLayerPrefs(p: MapLayerPrefs) = copy(
     mapShowTrack = p.track, mapShowHeat = p.heat, mapShowFinds = p.finds, mapShowCustom = p.custom,
     mapShowLidar = p.lidar, mapShowTerrain = p.terrain, mapShowTourist = p.tourist,
     mapLidarOpacity = p.lidarOpacity.coerceIn(MapLayerPrefs.LIDAR_MIN, 1f),
+    mapShowGeology = p.geology, mapGeologyOpacity = p.geologyOpacity.coerceIn(MapLayerPrefs.LIDAR_MIN, 1f),
     mapQuickChips = p.quickChips, mapPinnedLayers = QuickChips.serialize(p.pinned),
     mapSections = MapLayerPrefs.serializeSections(p.sections), mapLegendOpen = p.legendOpen,
 )

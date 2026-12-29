@@ -128,6 +128,9 @@ interface RecordsStore {
 
     /** Makes [id] the background spectrum of its detector (clears the flag on that detector's other spectra). */
     suspend fun setBackgroundSpectrum(id: Long): Boolean
+    // ---- spectrum along the walk ----------------------------------------------------------------
+    /** The slices of the detector's spectrum recorded along the session, oldest first (empty when it recorded none). */
+    suspend fun sessionSpectra(sessionId: Long): List<app.fieldtick.data.db.SessionSpectrumRow> = emptyList()
 }
 
 /** [RecordsStore] over the process-wide [FieldTickData]. */
@@ -196,6 +199,7 @@ class FieldTickRecordsStore(
     override fun observeRocksForFind(findId: Long) = data.rocks.observeForFind(findId)
 
     override fun observeSpectra() = data.spectra.observeList()
+    override suspend fun sessionSpectra(sessionId: Long) = data.sessionSpectra.forSession(sessionId)
     override suspend fun spectrum(id: Long) = data.spectra.get(id)
     override suspend fun latestBackground(deviceKey: String?) = data.spectra.latestBackground(deviceKey)
     override suspend fun saveSpectrum(s: SpectrumSnapshot) = data.spectra.save(s)

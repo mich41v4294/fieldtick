@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_sound_chip">Zvukový profil: %1$s. %2$s</string>
+    <string name="live_sound_chip_muted">Zvukový profil: %1$s, ztlumeno. %2$s</string>
+    <string name="live_sound_choose">Vybrat zvukový profil</string>
+    <string name="live_sound_mute">Ztlumit vše</string>
+    <string name="live_sound_unmute">Zrušit ztlumení</string>
+    <string name="live_sound_settings">Nastavení zvuku</string>
+    <string name="live_sound_alarms_off">Zvuky alarmů jsou v profilu „%1$s“ vypnuté. Hlášení na displeji a oznámení dál upozorní.</string>
+    <string name="live_sound_alarms_off_fix">Změnit</string>
+    <string name="live_sound_muted_warning">Ztlumeno: ani alarmy nezazní. Hlášení na displeji a oznámení dál upozorní.</string>
+</resources>

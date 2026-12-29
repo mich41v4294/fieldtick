@@ -59,6 +59,15 @@ interface ImportBackend {
     /** Persists a spectrum snapshot and returns its row id. */
     suspend fun saveSpectrum(snapshot: SpectrumSnapshot): Long
 
+    /** The recorded sessions overlapping `[fromMs, toMs]` (an imported spectrogram joins the walk it was recorded with). */
+    suspend fun sessionsOverlapping(fromMs: Long, toMs: Long): List<app.fieldtick.data.db.SessionTimesRow> = emptyList()
+
+    /** How many spectrum slices [sessionId] already holds in `[fromMs, toMs]`. */
+    suspend fun sessionSpectraInRange(sessionId: Long, fromMs: Long, toMs: Long): Int = 0
+
+    /** Adds slices of the spectrum along a walk; returns how many were stored. */
+    suspend fun addSessionSpectra(rows: List<app.fieldtick.data.db.SessionSpectrumRow>): Int = 0
+
     /** Marks spectrum [id] as the only background for its detector. */
     suspend fun setOnlyBackgroundSpectrum(id: Long): Boolean
 

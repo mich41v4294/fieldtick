@@ -3,7 +3,10 @@ package app.fieldtick.wear
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AlarmSounds
 import app.fieldtick.model.AnnounceItem
+import app.fieldtick.model.SoundProfiles
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.WatchSpeakerMode
 import app.fieldtick.wear.logic.SparkWindow
@@ -54,8 +57,21 @@ class WatchPrefs private constructor(private val sp: SharedPreferences) {
     )
         private set
 
+    /** What the phone's sound profile and mute allow (mirrored; everything until the phone says otherwise). */
+    @Volatile var ticksAllowed: Boolean = sp.getBoolean(KEY_ALLOW_TICKS, true)
+        private set
+    @Volatile var voiceAllowed: Boolean = sp.getBoolean(KEY_ALLOW_VOICE, true)
+        private set
+    @Volatile var alarmSounds: AlarmSounds = AlarmSounds.fromCode(sp.getString(KEY_ALLOW_ALARMS, null)?.firstOrNull())
+        private set
+
+    /** Whether an alarm of [level] may sound or buzz on the watch under the phone's profile / mute. */
+    fun alarmSoundAllowed(level: AlarmLevel): Boolean = SoundProfiles.allows(alarmSounds, level)
+
     /** Settings mirrored from the phone ([WatchSettingsMessage]): the mode only if newer, the rest always. */
     fun applyPhone(m: WatchSettingsMessage) {
+        ticksAllowed = m.ticks; voiceAllowed = m.voice; alarmSounds = m.alarms
+        sp.edit { putBoolean(KEY_ALLOW_TICKS, m.ticks); putBoolean(KEY_ALLOW_VOICE, m.voice); putString(KEY_ALLOW_ALARMS, m.alarms.code.toString()) }
         WatchSpeakerRules.mergePhoneMode(speakerChangedAtMs, m)?.let { (mode, at) ->
             _speaker.value = mode
             sp.edit { putInt(KEY_SPEAKER, mode.ordinal); putLong(KEY_SPEAKER_AT, at) }
@@ -91,6 +107,9 @@ class WatchPrefs private constructor(private val sp: SharedPreferences) {
         private const val KEY_ANN_CHANGE = "announce_min_change_pct"
         private const val KEY_ANN_ITEMS = "announce_items"
         private const val KEY_ANN_UNIT = "announce_unit"
+        private const val KEY_ALLOW_TICKS = "allow_ticks"
+        private const val KEY_ALLOW_VOICE = "allow_voice"
+        private const val KEY_ALLOW_ALARMS = "allow_alarms"
 
         @Volatile private var instance: WatchPrefs? = null
 

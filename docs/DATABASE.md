@@ -16,8 +16,24 @@ rebuilds everything. Measured on a synthetic 1 000 000-sample database
 (JVM, in-memory): full build 0.75 s, 1 000 new samples 3.4 ms, any viewport query under 2 ms
 (`HeatHistoryRepositoryTest.benchmarkSyntheticSurveys`, `FIELDTICK_HEAT_BENCH_SAMPLES=1000000`).
 
+## The spectrum along the walk
+
+`session_spectra` (schema v21) holds one row per slice (default 20 s) of a recording while the detector reads spectra: the counts gathered in the slice (the
+difference of two spectrum reads) as a compressed BLOB (`SpectrumCodec`), the slice's times and live time, the calibration in effect and a flag for a detector
+spectrum reset. It is linked to the session by its times only (a spectrum has no position) and goes with the session (foreign key CASCADE); it travels in backups
+with the database file and is not part of trip files. A session keeps at most 6 000 slices. Measured size for 1024 channels with the default 20 s slices, about 90 bytes
+of row overhead included (`SessionSpectrumSizeTest`, synthetic ground spectra):
+
+| Count rate | Slice | Rows per hour | Per hour | 4 h walk |
+|---|---|---|---|---|
+| 5 cps (quiet ground) | 20 s | 180 | 40 KB | 160 KB |
+| 40 cps | 20 s | 180 | 72 KB | 290 KB |
+| 300 cps (hot site) | 20 s | 180 | 111 KB | 445 KB |
+| 5 cps | 10 s | 360 | 67 KB | 270 KB |
+| 5 cps | 60 s | 60 | 18 KB | 74 KB |
+
 <!-- BEGIN GENERATED: room-schema -->
-Schema **version 20** (`core/data/schemas/app.fieldtick.data.db.FieldTickDatabase/20.json`), 31 tables. Generated from the exported Room schema; do not edit by hand. Run `./gradlew generateDocs` after a schema change.
+Schema **version 21** (`core/data/schemas/app.fieldtick.data.db.FieldTickDatabase/21.json`), 32 tables. Generated from the exported Room schema; do not edit by hand. Run `./gradlew generateDocs` after a schema change.
 
 ### `check_runs`
 
@@ -451,6 +467,27 @@ Indices: `findId`; `sessionId`; `score`; `wallMs`; `uuid` (unique)
 | `pressureHpa` | REAL | yes |  |
 
 Indices: `sessionId, wallMs`
+
+### `session_spectra`
+
+| Column | Type | Null | Key |
+|---|---|---|---|
+| `id` | INTEGER | no | primary |
+| `sessionId` | INTEGER | no |  |
+| `startWallMs` | INTEGER | no |  |
+| `endWallMs` | INTEGER | no |  |
+| `liveTimeS` | REAL | no |  |
+| `a0` | REAL | no |  |
+| `a1` | REAL | no |  |
+| `a2` | REAL | no |  |
+| `a3` | REAL | no |  |
+| `channels` | INTEGER | no |  |
+| `totalCounts` | INTEGER | no |  |
+| `flags` | INTEGER | no |  |
+| `calSource` | TEXT | yes |  |
+| `counts` | BLOB | no |  |
+
+Indices: `sessionId, startWallMs`
 
 ### `sessions`
 

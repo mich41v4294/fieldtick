@@ -158,16 +158,16 @@ class DebugRedactor(private val salt: String) {
         /** Settings that hold no personal data (no names, addresses, positions or per-detector values). */
         val SETTINGS_ALLOW: Set<String> = setOf(
             "alarm.detectorBatteryCriticalPct", "alarm.detectorBatteryWarnPct", "alarm.doseRateDanger", "alarm.doseRateNotice",
-            "alarm.doseRateWarning", "alarm.hotspotEnabled", "alarm.hotspotSigma", "alarm.noDataAlarmMs", "alarm.noDataWarnMs",
+            "alarm.doseRateWarning", "alarm.hotspotEnabled", "alarm.hotspotSigma", "alarm.noDataAlarmMs", "alarm.noDataWarnMs", "alarm.connectionAlertsEnabled", "alarm.connectionAlertsOnWatch", "alarm.connectionReAlertMs", "alarm.announceReconnect",
             "alarm.phoneBatteryCriticalPct", "alarm.phoneBatteryWarnPct", "alarm.relativeEnabled", "alarm.relativeHot",
-            "alarm.relativeInteresting", "alarm.sessionDoseEnabled", "alarm.sessionDoseMicroSv", "alarm.writeDeviceAlarms",
+            "alarm.relativeInteresting", "alarm.sessionDoseEnabled", "alarm.sessionDoseMicroSv", "alarm.writeDeviceAlarms", "alarm.peakLocatorAvailable", "alarm.peakLocatorEnabled", "alarm.peakLocatorSpeak",
             "audio.alarmsOnPhoneSpeaker", "audio.announceEnabled", "audio.announceIntervalS", "audio.announceItems",
             "audio.announceMinChangePct", "audio.headsetButtonAnnounces", "audio.soundMode", "audio.speechRate",
             "audio.ttsLanguageTag", "audio.volume",
             "device.autoResume",
             "display.appearance", "display.doseRateUnit", "display.dynamicColor", "display.gloveMode", "display.hero",
             "display.keepScreenOn", "display.pictureInPicture", "display.sunlightMode",
-            "map.heatCellMeters", "map.recordTrack", "map.style",
+            "map.heatCellMeters", "map.recordTrack", "map.style", "map.spectraAlongWalk", "map.spectraIntervalS",
             "sharing.blurMeters", "sharing.privateByDefault",
             "watch.hapticGeiger", "watch.relayHz",
         )

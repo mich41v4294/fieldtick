@@ -67,6 +67,7 @@ class FieldTickData internal constructor(
     val checkSources: CheckSourceRepository = CheckSourceRepository(this.database, io, nowWallMs)
     val rocks: RockRepository = RockRepository(this.database, io)
     val spectra: SpectrumRepository = SpectrumRepository(this.database, io)
+    val sessionSpectra: SessionSpectraRepository = SessionSpectraRepository(this.database, io)
     val trips: TripRepository = TripRepository(this.database, sessions, io)
     val heatHistory: HeatHistoryRepository = HeatHistoryRepository(this.database, io)
     val coverage: CoverageRepository = CoverageRepository(this.database, io, nowWallMs)

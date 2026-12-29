@@ -253,6 +253,49 @@ class SettingsBehaviourTest {
         assertThat(r.events).containsExactly("test:CONNECTION_LOST")
     }
 
+    @Test fun connectionAlertSwitchesEmitTheirSettings() {
+        val r = Recorder()
+        rule.setContent { SettingsPreviewTheme { AlarmsSettingsScreen(Samples.settings, r) } }
+        scrollTo("Alert on the phone when the detector disconnects")
+        rule.onNodeWithText("Alert on the phone when the detector disconnects").performClick()
+        assertThat(r.changes.last().alarm.connectionAlertsEnabled).isFalse()
+        assertThat(r.changes.last().alarm.connectionAlertsOnWatch).isTrue()
+        scrollTo("Alert on the watch when the detector disconnects")
+        rule.onNodeWithText("Alert on the watch when the detector disconnects").performClick()
+        assertThat(r.changes.last().alarm.connectionAlertsOnWatch).isFalse()
+        assertThat(r.changes.last().alarm.connectionAlertsEnabled).isTrue()
+        scrollTo("Announce when the detector connects again")
+        rule.onNodeWithText("Announce when the detector connects again").performClick()
+        assertThat(r.changes.last().alarm.announceReconnect).isFalse()
+        scrollTo("1\u00A0min")
+        rule.onNodeWithText("1\u00A0min").performClick()
+        assertThat(r.changes.last().alarm.connectionReAlertMs).isEqualTo(60_000L)
+    }
+
+    @Test fun peakLocatorMasterSwitchEmitsAndDisablesTheOtherRows() {
+        val r = Recorder()
+        rule.setContent { SettingsPreviewTheme { AlarmsSettingsScreen(Samples.settings, r) } }
+        scrollTo("Peak locator and precision finding")
+        rule.onNodeWithText("Peak locator and precision finding").performClick()
+        assertThat(r.changes.last().alarm.peakLocatorAvailable).isFalse()
+    }
+
+    @Test fun peakLocatorUnavailableDisablesTheOtherPeakRows() {
+        val off = Samples.settings.let { it.copy(settings = it.settings.copy(alarm = it.settings.alarm.copy(peakLocatorAvailable = false))) }
+        rule.setContent { SettingsPreviewTheme { AlarmsSettingsScreen(off, Recorder()) } }
+        scrollTo("Estimate where the peak was")
+        rule.onNodeWithText("Estimate where the peak was").assertIsNotEnabled()
+        rule.onNodeWithText("Say it in the earbuds").assertIsNotEnabled()
+    }
+
+    @Test fun switchingLinkAlertsOffShowsTheSafetyWarningAndDisablesRepeat() {
+        val off = Samples.settings.let { it.copy(settings = it.settings.copy(alarm = it.settings.alarm.copy(connectionAlertsEnabled = false, connectionAlertsOnWatch = false))) }
+        rule.setContent { SettingsPreviewTheme { AlarmsSettingsScreen(off, Recorder()) } }
+        scrollTo("Link alerts are off")
+        rule.onNodeWithText("Link alerts are off").assertExists()
+        rule.onNodeWithText("Off").assertExists()
+    }
+
     @Test fun testVibrationButtons() {
         val r = Recorder()
         rule.setContent { SettingsPreviewTheme { AlarmsSettingsScreen(Samples.settings, r) } }

@@ -17,6 +17,7 @@
     <string name="rec_error_no_browser">Nie je nainštalovaný žiadny prehliadač</string>
     <string name="rec_error_no_camera">Nie je k dispozícii fotoaparát ani výber fotiek</string>
     <string name="rec_export_no_gps">Táto vychádzka nemá polohy GPS, exportovať sa dá len CSV</string>
+    <string name="rec_export_trim_all">Po orezaní začiatku a konca by z tejto vychádzky nič nezostalo. Zvoľte menšie orezanie.</string>
 
     <string name="rec_session_recording_cant_delete">Pred odstránením vychádzky ukončite nahrávanie</string>
 

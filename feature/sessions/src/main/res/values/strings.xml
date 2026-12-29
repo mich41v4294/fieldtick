@@ -102,6 +102,7 @@
     <string name="st_ev_device">Detector event</string>
     <string name="st_ev_ack">Alarms acknowledged</string>
     <string name="st_ev_drive">Car survey started</string>
+    <string name="st_ev_peak">Estimated peak position</string>
     <string name="st_ev_revisit">Spot to revisit</string>
     <string name="st_ev_imported">Session imported</string>
     <string name="st_dev_dose_rate_alarm1">Detector dose rate alarm, level 1</string>
@@ -433,4 +434,24 @@
     <string name="st_analysis_conf_medium">medium confidence</string>
     <string name="st_analysis_conf_high">high confidence</string>
     <string name="st_rock_net_explain">The signal is the measurement minus the background. “Total” is everything the detector counted, background included.</string>
+    <string name="st_trim_title">Trim start and end</string>
+    <string name="st_trim_hint">Drag the handles to leave out the part near where the walk started and ended, such as your home, car or cottage. Only the shared copy is trimmed and its statistics are recomputed from what is left; your record stays whole.</string>
+    <string name="st_trim_loading">Loading the track…</string>
+    <string name="st_trim_no_data">This walk has no readings to trim.</string>
+    <string name="st_trim_none">The whole walk is shared, from where it started to where it ended.</string>
+    <string name="st_trim_cut">Cuts %1$s / %2$s from the start and %3$s / %4$s from the end.</string>
+    <string name="st_trim_blocked">Too little of the track would be left to share. Move the handles apart.</string>
+    <string name="st_trim_default_nothing">Your default trim (Settings › Sharing) would leave nothing of this walk. Move the handles to choose what to share.</string>
+    <string name="st_trim_thumb_start">Start of the shared part</string>
+    <string name="st_trim_thumb_end">End of the shared part</string>
+    <string name="st_trim_thumb_start_state">%1$s cut from the start</string>
+    <string name="st_trim_thumb_end_state">%1$s cut from the end</string>
+    <string name="st_trim_legend_start">New start</string>
+    <string name="st_trim_legend_end">New end</string>
+    <string name="st_trim_legend_cut">Left out</string>
+    <string name="st_trim_map_cd">Map of the walk: the left-out start and end are dashed grey, the new start and end are marked</string>
+    <plurals name="st_trim_finds">
+        <item quantity="one">%1$d find in the left-out parts is not shared.</item>
+        <item quantity="other">%1$d finds in the left-out parts are not shared.</item>
+    </plurals>
 </resources>

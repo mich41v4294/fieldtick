@@ -94,6 +94,9 @@ object SettingsRegistry {
         const val MAP_SHOW_TOURIST = false
         /** Map tab: LiDAR opacity (the layers sheet's slider); 0.65 is what the layer was always drawn with. */
         const val MAP_LIDAR_OPACITY = 0.65f
+        /** Map tab: the geology overlay (Macrostrat bedrock) and its opacity; off until switched on. */
+        const val MAP_SHOW_GEOLOGY = false
+        const val MAP_GEOLOGY_OPACITY = 0.6f
         /** Map tab: the row of quick switches under the top bar. */
         const val MAP_QUICK_CHIPS = true
         /** Map tab: the pinned quick switches, comma-separated layer ids (at most four; empty = none pinned). */
@@ -193,13 +196,22 @@ object SettingsRegistry {
         app("alarm.sessionDoseMicroSv", SettingType.DOUBLE, d.alarm.sessionDoseMicroSv, alarms + "alarms_session_header", "alarms_session_limit", unit = "µSv") { it.alarm.sessionDoseMicroSv },
         app("alarm.noDataWarnMs", SettingType.LONG, d.alarm.noDataWarnMs, alarms + "alarms_watchdog_header", "alarms_watchdog_warn", unit = "ms") { it.alarm.noDataWarnMs },
         app("alarm.noDataAlarmMs", SettingType.LONG, d.alarm.noDataAlarmMs, alarms + "alarms_watchdog_header", "alarms_watchdog_alarm", unit = "ms") { it.alarm.noDataAlarmMs },
+        app("alarm.connectionAlertsEnabled", SettingType.BOOLEAN, d.alarm.connectionAlertsEnabled, alarms + "alarms_watchdog_header", "alarms_watchdog_alerts", "alarms_watchdog_alerts_summary") { it.alarm.connectionAlertsEnabled },
+        app("alarm.connectionAlertsOnWatch", SettingType.BOOLEAN, d.alarm.connectionAlertsOnWatch, alarms + "alarms_watchdog_header", "alarms_watchdog_alerts_watch", "alarms_watchdog_alerts_watch_summary") { it.alarm.connectionAlertsOnWatch },
+        app("alarm.connectionReAlertMs", SettingType.LONG, d.alarm.connectionReAlertMs, alarms + "alarms_watchdog_header", "alarms_watchdog_realert", "alarms_watchdog_realert_summary", unit = "ms") { it.alarm.connectionReAlertMs },
+        app("alarm.announceReconnect", SettingType.BOOLEAN, d.alarm.announceReconnect, alarms + "alarms_watchdog_header", "alarms_watchdog_reconnect", "alarms_watchdog_reconnect_summary") { it.alarm.announceReconnect },
         app("alarm.detectorBatteryWarnPct", SettingType.INT, d.alarm.detectorBatteryWarnPct, alarms + "alarms_battery_header", "alarms_battery_detector", unit = "% (warning)") { it.alarm.detectorBatteryWarnPct },
         app("alarm.detectorBatteryCriticalPct", SettingType.INT, d.alarm.detectorBatteryCriticalPct, alarms + "alarms_battery_header", "alarms_battery_detector", unit = "% (critical)") { it.alarm.detectorBatteryCriticalPct },
         app("alarm.phoneBatteryWarnPct", SettingType.INT, d.alarm.phoneBatteryWarnPct, alarms + "alarms_battery_header", "alarms_battery_phone", unit = "% (warning)") { it.alarm.phoneBatteryWarnPct },
         app("alarm.phoneBatteryCriticalPct", SettingType.INT, d.alarm.phoneBatteryCriticalPct, alarms + "alarms_battery_header", "alarms_battery_phone", unit = "% (critical)") { it.alarm.phoneBatteryCriticalPct },
         app("alarm.writeDeviceAlarms", SettingType.BOOLEAN, d.alarm.writeDeviceAlarms, alarms + "alarms_device_header", "alarms_device_write") { it.alarm.writeDeviceAlarms },
+        app("alarm.peakLocatorAvailable", SettingType.BOOLEAN, d.alarm.peakLocatorAvailable, alarms + "alarms_peak_header", "alarms_peak_available", "alarms_peak_available_summary") { it.alarm.peakLocatorAvailable },
+        app("alarm.peakLocatorEnabled", SettingType.BOOLEAN, d.alarm.peakLocatorEnabled, alarms + "alarms_peak_header", "alarms_peak_enabled", "alarms_peak_enabled_summary") { it.alarm.peakLocatorEnabled },
+        app("alarm.peakLocatorSpeak", SettingType.BOOLEAN, d.alarm.peakLocatorSpeak, alarms + "alarms_peak_header", "alarms_peak_speak", "alarms_peak_speak_summary") { it.alarm.peakLocatorSpeak },
         // ---- Sound & speech
         app("audio.soundMode", SettingType.ENUM, d.audio.soundMode, sound + "sound_mode_header", "sound_mode_header") { it.audio.soundMode },
+        app("audio.soundProfile", SettingType.STRING, d.audio.soundProfile, sound + "sound_profiles_header", "sound_profiles_active", "sound_profiles_active_summary") { it.audio.soundProfile },
+        app("audio.soundProfiles", SettingType.STRING, d.audio.soundProfiles, sound + "sound_profiles_header", "sound_profiles_edits", "sound_profiles_edits_summary") { it.audio.soundProfiles },
         app("audio.volume", SettingType.FLOAT, d.audio.volume, sound, "sound_volume", unit = "0–1") { it.audio.volume },
         app("audio.announceEnabled", SettingType.BOOLEAN, d.audio.announceEnabled, sound + "sound_announce_header", "sound_announce_enabled") { it.audio.announceEnabled },
         app("audio.announceIntervalS", SettingType.INT, d.audio.announceIntervalS, sound + "sound_announce_header", "sound_announce_interval", unit = "s") { it.audio.announceIntervalS },
@@ -228,10 +240,14 @@ object SettingsRegistry {
         app("map.style", SettingType.ENUM, d.map.style, map, "map_style", "map_style_summary") { it.map.style },
         app("map.heatCellMeters", SettingType.INT, d.map.heatCellMeters, map, "map_heat_cell", "map_heat_cell_summary", "m") { it.map.heatCellMeters },
         app("map.recordTrack", SettingType.BOOLEAN, d.map.recordTrack, map, "map_record_track", "map_record_track_summary") { it.map.recordTrack },
+        app("map.spectraAlongWalk", SettingType.BOOLEAN, d.map.spectraAlongWalk, map, "map_spectra_walk", "map_spectra_walk_summary") { it.map.spectraAlongWalk },
+        app("map.spectraIntervalS", SettingType.INT, d.map.spectraIntervalS, map, "map_spectra_interval", "map_spectra_interval_summary", "s") { it.map.spectraIntervalS },
         // ---- Sharing
         app("sharing.privateByDefault", SettingType.BOOLEAN, d.sharing.privateByDefault, sharing + "sharing_privacy_header", "sharing_private_default", "sharing_private_default_summary") { it.sharing.privateByDefault },
         app("sharing.sharePrivateFindsViaMqtt", SettingType.BOOLEAN, d.sharing.sharePrivateFindsViaMqtt, sharing + "sharing_privacy_header", "sharing_private_finds_mqtt", "sharing_private_finds_mqtt_summary") { it.sharing.sharePrivateFindsViaMqtt },
         app("sharing.blurMeters", SettingType.INT, d.sharing.blurMeters, sharing + "sharing_privacy_header", "sharing_blur", "sharing_blur_summary", "m") { it.sharing.blurMeters },
+        app("sharing.trimStartEndMeters", SettingType.INT, d.sharing.trimStartEndMeters, sharing + "sharing_privacy_header", "sharing_trim_distance", "sharing_trim_distance_summary", "m") { it.sharing.trimStartEndMeters },
+        app("sharing.trimStartEndMinutes", SettingType.INT, d.sharing.trimStartEndMinutes, sharing + "sharing_privacy_header", "sharing_trim_time", "sharing_trim_time_summary", "min") { it.sharing.trimStartEndMinutes },
         app("sharing.observerName", SettingType.STRING, d.sharing.observerName, sharing + "sharing_identity_header", "sharing_observer", "sharing_observer_summary") { it.sharing.observerName },
         // ---- Dose log (Records › Dose log, also reachable from Settings); the log itself is derived from the sessions in the database
         app("doseLog.startDate", SettingType.STRING, d.doseLog.startDate, doseLog + "ft_dl_set_header_counting", "ft_dl_set_start", "ft_dl_set_start_summary") { it.doseLog.startDate },
@@ -301,6 +317,8 @@ object SettingsRegistry {
         ui("mapShowTerrain", SettingType.BOOLEAN, UiDefaults.MAP_SHOW_TERRAIN, emptyList(), "settings_title"),
         ui("mapShowTourist", SettingType.BOOLEAN, UiDefaults.MAP_SHOW_TOURIST, emptyList(), "settings_title"),
         ui("mapLidarOpacity", SettingType.FLOAT, UiDefaults.MAP_LIDAR_OPACITY, emptyList(), "settings_title"),
+        ui("mapShowGeology", SettingType.BOOLEAN, UiDefaults.MAP_SHOW_GEOLOGY, emptyList(), "settings_title"),
+        ui("mapGeologyOpacity", SettingType.FLOAT, UiDefaults.MAP_GEOLOGY_OPACITY, emptyList(), "settings_title"),
         ui("mapQuickChips", SettingType.BOOLEAN, UiDefaults.MAP_QUICK_CHIPS, emptyList(), "settings_title"),
         ui("mapPinnedLayers", SettingType.STRING, UiDefaults.MAP_PINNED_LAYERS, emptyList(), "settings_title"),
         ui("mapSections", SettingType.STRING, UiDefaults.MAP_SECTIONS, emptyList(), "settings_title"),

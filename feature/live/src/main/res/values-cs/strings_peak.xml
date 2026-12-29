@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_peak_behind">Vrchol asi %1$s za vámi</string>
+    <string name="live_peak_ahead">Vrchol asi %1$s před vámi</string>
+    <string name="live_peak_left">Vrchol asi %1$s vlevo</string>
+    <string name="live_peak_right">Vrchol asi %1$s vpravo</string>
+    <string name="live_peak_away">Vrchol asi %1$s daleko</string>
+    <string name="live_peak_estimated">Odhad, s přesností asi %1$s.</string>
+    <string name="live_peak_inside">Jste uvnitř této oblasti: zaměřte přesně.</string>
+    <string name="live_peak_navigate">Navigovat</string>
+    <string name="live_peak_pinpoint">Zaměřit</string>
+    <string name="live_peak_mark">Označit nález</string>
+    <string name="live_peak_dismiss">Zavřít odhad vrcholu</string>
+    <string name="live_peak_retry">Zkusit znovu</string>
+    <string name="live_peak_na_title">Vrchol se nepodařilo odhadnout</string>
+    <string name="live_peak_na_data">V poslední minutě a půl je málo měření nebo GPS pozic.</string>
+    <string name="live_peak_na_gps">GPS je příliš nepřesná na určení vrcholu.</string>
+    <string name="live_peak_na_still">Skoro jste se nepohnuli, takže není podél čeho odhadovat.</string>
+    <string name="live_peak_na_nopeak">Žádné měření nevyčnívalo z pozadí.</string>
+    <string name="live_peak_na_uncertain">Poloha je příliš nejistá. Projděte místem znovu, pomalu.</string>
+    <string name="live_peak_chip_on">Hledač vrcholu zapnutý</string>
+    <string name="live_peak_chip_off">Hledač vrcholu vypnutý</string>
+    <string name="live_peak_chip_on_click">Vypnout hledač vrcholu</string>
+    <string name="live_peak_chip_off_click">Zapnout hledač vrcholu</string>
+    <string name="live_peak_chip_long_click">Odhadnout vrchol teď</string>
+    <string name="live_pinpoint_title">Přesné hledání</string>
+    <string name="live_pinpoint_exit">Zpět na Živě</string>
+    <string name="live_pinpoint_of_peak">vrcholu, který spustil alarm</string>
+    <string name="live_pinpoint_percent_cd">%1$d procent vrcholu</string>
+    <string name="live_pinpoint_waiting">Čekám na měření</string>
+    <string name="live_pinpoint_hotter">Tepleji</string>
+    <string name="live_pinpoint_colder">Chladněji</string>
+    <string name="live_pinpoint_steady">Beze změny</string>
+    <string name="live_pinpoint_at_peak">Výš už to asi nepůjde</string>
+    <string name="live_pinpoint_hold">Držení maxima %1$s (%2$d\u00A0%% vrcholu)</string>
+    <string name="live_pinpoint_sound">Výška tónu sleduje měření</string>
+    <string name="live_pinpoint_sound_cd">Zvuk: výška tónu sleduje měření</string>
+    <string name="live_pinpoint_hint">Pohybujte se pomalu a mírně kývejte detektorem do stran. Nejlepší místo je tam, kde je procento nejvyšší.</string>
+    <string name="live_pinpoint_reset">Vynulovat maximum</string>
+    <string name="live_pinpoint_mark">Označit nález zde</string>
+</resources>

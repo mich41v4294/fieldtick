@@ -93,9 +93,10 @@ class AndroidAudioPort(private val context: Context, private val scope: Coroutin
                 outputs = o
                 if (voiceNoteHold) o.setVoiceNoteHold(true)
                 statusJob = scope.launch {
-                    combine(o.engineState, o.announcerState, o.headsetState) { e, a, h ->
+                    combine(o.engineState, o.announcerState, o.headsetState, o.allMutedState) { e, a, h, allMuted ->
                         AudioStatus(
-                            running = e.running, muted = e.muted, outputRoute = e.route.name,
+                            // The user's mute (everything), not the tick-only mute the feedback guard also uses.
+                            running = e.running, muted = allMuted, outputRoute = e.route.name,
                             headsetConnected = e.headsetConnected, ticksSuspended = e.ticksSuspended,
                             ttsReady = a.ready, ttsFailed = a.failed, speechLanguage = a.resolvedLanguage.tag,
                             speechLanguageFallback = a.languageFallback, headsetButtonsActive = h.active,
@@ -208,8 +209,8 @@ class AndroidAudioPort(private val context: Context, private val scope: Coroutin
         ensure().onAlert(a)
     }
     override fun announceNow(): Boolean = outputs?.announceNow() ?: false
-    override fun setMuted(muted: Boolean) = ensure().setMuted(muted)
-    override val isMuted: Boolean get() = outputs?.isMuted ?: false
+    override fun setMuted(muted: Boolean) = ensure().setAllMuted(muted)
+    override val isMuted: Boolean get() = outputs?.isAllMuted ?: false
     override fun onFindMarked(number: Int?) { outputs?.onFindMarked(number) }
     override fun onRockProgress(elapsedS: Int, relErrPct: Double?) { outputs?.onRockProgress(elapsedS, relErrPct) }
     override fun onRockSettled(doseRateMicroSvH: Double, backgroundRatio: Double?, relErrPct: Double?) {

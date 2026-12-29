@@ -28,6 +28,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -63,6 +64,8 @@ import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.MapStyle
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.playback.LocalSessionPlayback
+import app.fieldtick.sessions.spectra.LocalSessionTrackColouring
+import app.fieldtick.sessions.spectra.TrackColour
 import app.fieldtick.sessions.playback.PlaybackMapBar
 import app.fieldtick.sessions.ui.LocalSessionChartSelection
 import app.fieldtick.sessions.ui.LocalSessionChartSelectionSink
@@ -86,6 +89,33 @@ private const val CHART_SELECTION_FIND_ID = "chart-selection"
  * zoom controls and a tappable track) on tap. The chart selection is supplied by [SessionDetailScreen]
  * through [LocalSessionChartSelection].
  */
+/**
+ * The map of the share sheets' "Trim start and end" control: the kept part of the walks as the usual dose-coloured track, the
+ * left-out start and end dashed grey with the real ends as hollow dots, and the new start and end marked where the shared track
+ * begins and ends. A still preview framed on the whole walk (it does not move while the handles are dragged).
+ */
+@Composable
+internal fun TrimMapPreview(style: MapStyle, walks: List<app.fieldtick.sessions.model.TrimMapWalk>, colorScale: DoseColorScale, modifier: Modifier = Modifier) {
+    fun mp(p: app.fieldtick.sessions.model.TrimMapPoint) = MapTrackPoint(p.lat, p.lon, p.doseRate, wallMs = p.wallMs)
+    fun ll(p: app.fieldtick.sessions.model.TrimMapPoint) = LatLon(p.lat, p.lon)
+    val all = remember(walks.map { it.all }) { walks.flatMap { w -> w.all.map(::mp) } }
+    val kept = walks.flatMap { w -> w.kept.map(::mp) }
+    val plugin = remember { app.fieldtick.map.ui.TrimMapPlugin() }
+    val trimState = app.fieldtick.map.ui.TrimMapPlugin.State(
+        cut = walks.flatMap { w -> listOf(w.cutStart.map(::ll), w.cutEnd.map(::ll)) }.filter { it.size >= 2 },
+        newStarts = walks.mapNotNull { it.newStart?.let(::ll) },
+        newEnds = walks.mapNotNull { it.newEnd?.let(::ll) },
+        realEnds = walks.flatMap { w -> listOfNotNull(w.realStart, w.realEnd).map(::ll) },
+    )
+    // Updated while composing (not in an effect): the schematic map of previews and tests reads the plugin in this same pass.
+    remember(trimState) { plugin.update(trimState); trimState }
+    RecordsMapPreviewContent(
+        style = style, track = kept, heat = emptyList(), finds = emptyList(), colorScale = colorScale,
+        description = "", modifier = modifier, interactive = false, doseUnit = app.fieldtick.model.DoseRateUnit.MICRO_SV_H,
+        selection = null, selectedPoint = null, allowFullscreen = false, extraPlugins = listOf(plugin), fitTo = all,
+    )
+}
+
 @Composable
 internal fun RecordsMapPreview(
     style: MapStyle,
@@ -105,6 +135,19 @@ internal fun RecordsMapPreview(
     val chartSelection = LocalSessionChartSelection.current
     val selection = if (interactive) (if (playback != null) playback.mapSelection else chartSelection) else null
     val selectedPoint = selection?.let { nearestTrackPoint(track, it.timeMs) }
+    // "Track colour: U / Th / K" of the session screen: the walk's own line recoloured by its spectra (the dose colours stay below it).
+    val colouring = LocalSessionTrackColouring.current
+    val chainPlugin = remember { app.fieldtick.map.ui.ChainTrackPlugin() }
+    val chainSegments = remember(colouring) {
+        if (colouring?.mode != TrackColour.CHAIN) emptyList() else colouring.stretches.map { st ->
+            app.fieldtick.map.ui.ChainTrackPlugin.Segment(List(st.lat.size) { LatLon(st.lat[it], st.lon[it]) }, st.argb)
+        }
+    }
+    SideEffect { chainPlugin.update(chainSegments) }
+    // The peak locator's estimates of this session: dashed circle and pin, as on the live map.
+    val peaks = app.fieldtick.sessions.ui.LocalSessionPeaks.current
+    val peakPlugin = remember { app.fieldtick.map.ui.PeakMapPlugin() }
+    SideEffect { peakPlugin.updateAll(peaks.map { app.fieldtick.map.ui.PeakPin(it.lat, it.lon, it.radiusM) }) }
     RecordsMapPreviewContent(
         style = style,
         track = track,
@@ -119,6 +162,7 @@ internal fun RecordsMapPreview(
         selectedPoint = selectedPoint,
         allowFullscreen = true,
         friendTracks = friendTracks,
+        extraPlugins = listOf(chainPlugin, peakPlugin),
     )
 }
 
@@ -139,8 +183,13 @@ private fun RecordsMapPreviewContent(
     friendTracks: List<GroupMapMember> = emptyList(),
     /** Full-screen only: a tap on the track reports the sample, shown in a bottom sheet. */
     onTrackPointClick: (MapTrackPoint) -> Unit = {},
+    /** More overlays (the trim control's cut parts and ends). */
+    extraPlugins: List<app.fieldtick.map.ui.MapOverlayPlugin> = emptyList(),
+    /** Frame these points instead of [track] (the trim map frames the whole walk while only the kept part is the track). */
+    fitTo: List<MapTrackPoint>? = null,
 ) {
-    val bounds = remember(track, finds, friendTracks) { boundsOf(track, finds, friendTracks) } ?: return
+    val framed = fitTo ?: track
+    val bounds = remember(framed, finds, friendTracks) { boundsOf(framed, finds, friendTracks) } ?: return
     // The friends' tracks of a group outing: the group overlay of the Map tab, with nobody "live" (faded end markers).
     val friendPlugin = if (friendTracks.isNotEmpty()) {
         rememberGroupPlugin(GroupMapState(members = friendTracks, hideAfterMin = 0), visible = true, onSelect = {})
@@ -212,7 +261,7 @@ private fun RecordsMapPreviewContent(
                 initialCenter = bounds.center,
                 initialZoom = if (finds.size == 1 && track.isEmpty()) 16.0 else 15.0,
                 controller = controller,
-                plugins = listOfNotNull(friendPlugin),
+                plugins = listOfNotNull(friendPlugin) + extraPlugins,
             )
         }
         // Keep the old preview behaviour for find details: the parent column keeps scrolling.
@@ -231,7 +280,7 @@ private fun RecordsMapPreviewContent(
     }
 
     val density = LocalDensity.current
-    if (!schematic && (track.isNotEmpty() || finds.size > 1 || friendTracks.isNotEmpty())) {
+    if (!schematic && (framed.isNotEmpty() || finds.size > 1 || friendTracks.isNotEmpty())) {
         // The attribution band (bottom) and the fullscreen map's close button / bars cover the map's edges:
         // keep the track ends and find markers clear of them (a marker's pin extends above its point).
         val side = with(density) { 48.dp.roundToPx() }

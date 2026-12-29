@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_peak_behind">Peak about %1$s behind you</string>
+    <string name="live_peak_ahead">Peak about %1$s ahead</string>
+    <string name="live_peak_left">Peak about %1$s to your left</string>
+    <string name="live_peak_right">Peak about %1$s to your right</string>
+    <string name="live_peak_away">Peak about %1$s away</string>
+    <string name="live_peak_estimated">Estimated, within about %1$s.</string>
+    <string name="live_peak_inside">You are inside that area: pinpoint it.</string>
+    <string name="live_peak_navigate">Navigate to</string>
+    <string name="live_peak_pinpoint">Pinpoint</string>
+    <string name="live_peak_mark">Mark as find</string>
+    <string name="live_peak_dismiss">Dismiss the peak estimate</string>
+    <string name="live_peak_retry">Try again</string>
+    <string name="live_peak_na_title">Peak not estimated</string>
+    <string name="live_peak_na_data">Not enough readings or GPS fixes in the last minute and a half.</string>
+    <string name="live_peak_na_gps">The GPS is too inaccurate to place the peak.</string>
+    <string name="live_peak_na_still">You have hardly moved, so there is no path to estimate along.</string>
+    <string name="live_peak_na_nopeak">No reading stood out of the background.</string>
+    <string name="live_peak_na_uncertain">The position is too uncertain to show. Walk across the spot again, slowly.</string>
+    <string name="live_peak_chip_on">Peak locator on</string>
+    <string name="live_peak_chip_off">Peak locator off</string>
+    <string name="live_peak_chip_on_click">Switch the peak locator off</string>
+    <string name="live_peak_chip_off_click">Switch the peak locator on</string>
+    <string name="live_peak_chip_long_click">Estimate the peak now</string>
+    <string name="live_pinpoint_title">Pinpoint</string>
+    <string name="live_pinpoint_exit">Back to Live</string>
+    <string name="live_pinpoint_of_peak">of the peak that raised the alarm</string>
+    <string name="live_pinpoint_percent_cd">%1$d percent of the peak</string>
+    <string name="live_pinpoint_waiting">Waiting for a reading</string>
+    <string name="live_pinpoint_hotter">Hotter</string>
+    <string name="live_pinpoint_colder">Colder</string>
+    <string name="live_pinpoint_steady">Steady</string>
+    <string name="live_pinpoint_at_peak">This is about as high as it gets</string>
+    <string name="live_pinpoint_hold">Peak hold %1$s (%2$d\u00A0%% of the peak)</string>
+    <string name="live_pinpoint_sound">Pitch follows the reading</string>
+    <string name="live_pinpoint_sound_cd">Sound: pitch follows the reading</string>
+    <string name="live_pinpoint_hint">Move slowly and sweep a little to each side. The best spot is where the percentage is highest.</string>
+    <string name="live_pinpoint_reset">Reset hold</string>
+    <string name="live_pinpoint_mark">Mark find here</string>
+</resources>

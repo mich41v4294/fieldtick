@@ -32,7 +32,8 @@ class SettingsCodecTest {
             relativeInteresting = 2.5, relativeHot = 8.0, hotspotEnabled = false, hotspotSigma = 5.0,
             sessionDoseEnabled = false, sessionDoseMicroSv = 20.0, noDataWarnMs = 3_000, noDataAlarmMs = 9_000,
             detectorBatteryWarnPct = 30, detectorBatteryCriticalPct = 5, phoneBatteryWarnPct = 25,
-            phoneBatteryCriticalPct = 7, writeDeviceAlarms = false,
+            phoneBatteryCriticalPct = 7, writeDeviceAlarms = false, peakLocatorAvailable = false,
+            connectionAlertsEnabled = false, connectionAlertsOnWatch = false, connectionReAlertMs = 300_000, announceReconnect = false,
         ),
         audio = AudioConfig(
             soundMode = SoundMode.VARIO, volume = 0.3f, announceEnabled = false, announceIntervalS = 30,
@@ -41,8 +42,8 @@ class SettingsCodecTest {
         ),
         display = DisplayConfig(HeroValue.CPS, DoseRateUnit.NANO_SV_H, sunlightMode = true, gloveMode = true, keepScreenOn = true, dynamicColor = false, appearance = AppearanceMode.DARK, pictureInPicture = false),
         watch = WatchConfig(hapticGeiger = true, relayHz = 2, speaker = WatchSpeakerMode.ALARMS_AND_READINGS, speakerChangedAtMs = 1_766_000_000_000),
-        map = MapConfig(MapStyle.SATELLITE, heatCellMeters = 8, recordTrack = false),
-        sharing = SharingConfig(privateByDefault = false, sharePrivateFindsViaMqtt = true, blurMeters = 100, observerName = "Alex N."),
+        map = MapConfig(MapStyle.SATELLITE, heatCellMeters = 8, recordTrack = false, spectraAlongWalk = false, spectraIntervalS = 40),
+        sharing = SharingConfig(privateByDefault = false, sharePrivateFindsViaMqtt = true, blurMeters = 100, observerName = "Alex N.", trimStartEndMeters = 250, trimStartEndMinutes = 10),
         doseLog = app.fieldtick.model.DoseLogConfig(startDate = "2026-01-15", includeImported = true, backgroundMicroSvH = 0.12, dayLevelMicroSv = 5.0, monthLevelMicroSv = 100.0, yearLevelMicroSv = 1_000.0),
     )
 

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Spectrum along the walk (session screen) -->
+    <string name="rec_stretch_spectrum_name">Úsek %1$s</string>
+</resources>

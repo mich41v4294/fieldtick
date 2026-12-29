@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import app.fieldtick.sessions.ui.TrimStartEndSection
+import app.fieldtick.sessions.ui.rememberShareTrimState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -118,7 +120,7 @@ class CarScreenActions(
     val onSetPassenger: (Boolean) -> Unit = {},
     val onClose: () -> Unit = {},
     val onDismissSummary: () -> Unit = {},
-    val onExport: (CarExportFormat) -> Unit = {},
+    val onExport: (CarExportFormat, app.fieldtick.export.ShareTrim) -> Unit = { _, _ -> },
     val onSetBinDistance: (Int) -> Unit = {},
     val onSetTooFast: (Int) -> Unit = {},
     val onSetVoiceCues: (Boolean) -> Unit = {},
@@ -606,24 +608,30 @@ private fun SummaryPane(ui: CarScreenUi, actions: CarScreenActions, modifier: Mo
                 }
             }
             FtSection(header = stringResource(R.string.car_export)) {
+                // "Trim start and end" (often a driveway): the drive's ends stay out of every export, as dragged here.
+                val trimSource = remember(ui.trimWalk) { ui.trimWalk?.let { w -> suspend { listOf(w) } } }
+                val trimState = rememberShareTrimState(ui.trim, trimSource)
+                if (trimSource != null) {
+                    TrimStartEndSection(trimState, trimMapSlotFor(ui.mapStyle))
+                    Spacer(Modifier.size(8.dp))
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ExportButton(R.string.car_export_gpx, CarExportFormat.GPX, ui, actions)
-                    ExportButton(R.string.car_export_kml, CarExportFormat.KML, ui, actions)
-                    ExportButton(R.string.car_export_csv, CarExportFormat.CSV, ui, actions)
-                    ExportButton(R.string.car_export_safecast, CarExportFormat.SAFECAST, ui, actions)
+                    for ((label, format) in listOf(
+                        R.string.car_export_gpx to CarExportFormat.GPX, R.string.car_export_kml to CarExportFormat.KML,
+                        R.string.car_export_csv to CarExportFormat.CSV, R.string.car_export_safecast to CarExportFormat.SAFECAST,
+                    )) {
+                        OutlinedButton(
+                            onClick = { actions.onExport(format, trimState.choice) },
+                            enabled = !ui.busy && !trimState.blocked,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text(stringResource(label)) }
+                    }
                 }
                 Spacer(Modifier.size(8.dp))
                 Text(stringResource(R.string.car_export_safecast_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         BigButton(stringResource(R.string.car_done), Icons.Rounded.Close, actions.onDismissSummary, ButtonDefaults.buttonColors(), modifier = Modifier.heightIn(min = 72.dp))
-    }
-}
-
-@Composable
-private fun ExportButton(label: Int, format: CarExportFormat, ui: CarScreenUi, actions: CarScreenActions) {
-    OutlinedButton(onClick = { actions.onExport(format) }, enabled = !ui.busy, modifier = Modifier.heightIn(min = 48.dp)) {
-        Text(stringResource(label))
     }
 }
 
@@ -678,4 +686,11 @@ internal fun durationText(ms: Long): String {
     val m = (total % 3600) / 60
     val sec = total % 60
     return if (h > 0) String.format(Locale.ROOT, "%d:%02d:%02d", h, m, sec) else String.format(Locale.ROOT, "%d:%02d", m, sec)
+}
+
+
+/** The trim map of the car summary: the same MapLibre preview as the share sheets. */
+@Composable
+private fun trimMapSlotFor(style: app.fieldtick.model.MapStyle): app.fieldtick.sessions.ui.TrimMapSlot = remember(style) {
+    { walks, modifier -> app.fieldtick.ui.records.TrimMapPreview(style, walks, app.fieldtick.map.DoseColorScale(), modifier) }
 }

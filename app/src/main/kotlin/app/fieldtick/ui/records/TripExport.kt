@@ -13,9 +13,11 @@ import app.fieldtick.importer.trip.TripGroup
 import app.fieldtick.importer.trip.TripPhotoProcessor
 import app.fieldtick.importer.trip.TripPhotoSource
 import app.fieldtick.importer.trip.TripSource
+import app.fieldtick.importer.trip.TripTrim
 import app.fieldtick.importer.trip.TripVoiceSource
 import app.fieldtick.sessions.model.ExportTarget
 import app.fieldtick.sessions.model.TripShareOptions
+import app.fieldtick.sessions.model.TrimWalk
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
@@ -38,9 +40,26 @@ internal class TripExportJob(
 ) {
     suspend fun export(ids: List<Long>, options: TripShareOptions): RecordsEffect {
         val sources = ArrayList<TripSource>()
+        // The user's own finds a trim left out: the group's copy of them (a Group or Shareable find) must not bring them back.
+        val trimmedAwayFinds = HashSet<String>()
+        // The time span kept of the user's own walks: friends' tracks of the outing are clipped to it (they started together).
+        var clipFrom = Long.MAX_VALUE
+        var clipTo = Long.MIN_VALUE
+        var anyTrimmed = false
         for (id in ids.distinct()) {
             val session = store.observeSession(id).first() ?: continue
-            val finds = store.observeSessionFinds(id).first()
+            val samples = withContext(dispatchers.io) { store.samples(id) }
+            // "Trim start and end": each walk loses the part near where it started and ended, with the finds made there (and so
+            // their photos, spectra and voice notes). Nothing is ever trimmed away entirely: the share is refused instead.
+            val window = TripTrim.window(samples, options.trim, id)
+            if (window.blocked) return RecordsEffect.Message(R.string.rec_export_trim_all)
+            val kept = TripTrim.keep(samples, window)
+            if (window.trimmed) anyTrimmed = true
+            kept.firstOrNull()?.let { clipFrom = minOf(clipFrom, kept.minOf { s -> s.wallMs }) }
+            kept.lastOrNull()?.let { clipTo = maxOf(clipTo, kept.maxOf { s -> s.wallMs }) }
+            val (inWindow, cut) = store.observeSessionFinds(id).first().partition { window.keeps(it.find.wallMs) }
+            cut.mapTo(trimmedAwayFinds) { it.find.uuid.lowercase() }
+            val finds = inWindow
                 // Finds set to Private (only me) stay out unless the user ticked "Include private finds". Rounded positions are
                 // for wider sharing (a public destination): then only Shareable finds go in, unless that switch is on
                 // (my own finds follow their own visibility, GROUP_MODE.md section 15.1).
@@ -59,7 +78,10 @@ internal class TripExportJob(
             } else {
                 emptyMap()
             }
-            sources += TripSource(session, withContext(dispatchers.io) { store.samples(id) }, finds, spectra, voice)
+            sources += TripSource(
+                session, kept, finds, spectra, voice,
+                trimmed = if (window.trimmed) TripTrim.keptStats(session, samples, kept) else null,
+            )
         }
         if (sources.isEmpty()) return RecordsEffect.Message(R.string.rec_export_no_gps)
         val title = options.title.trim().ifEmpty { SessionExportJob.title(sources.first().session, untitled) }
@@ -86,7 +108,11 @@ internal class TripExportJob(
         if (options.includeGroup) {
             for (outingId in sources.mapNotNull { it.session.groupOutingId }.distinct()) {
                 val export = group.tripExport(outingId) ?: continue
-                content = TripGroup.extend(content, GroupShare.tripForDestination(export, publicOnly = options.roundMeters > 0), options.roundMeters.coerceAtLeast(0))
+                content = TripGroup.extend(
+                    content, GroupShare.tripForDestination(export, publicOnly = options.roundMeters > 0), options.roundMeters.coerceAtLeast(0), options.trim.spec,
+                    excludeFindUuids = trimmedAwayFinds,
+                    clip = if (anyTrimmed && clipFrom <= clipTo) app.fieldtick.export.KeptRange(clipFrom, clipTo) else null,
+                )
             }
         }
         val start = sources.minOf { it.session.startWallMs }
@@ -118,4 +144,40 @@ internal object TripSharePrefs {
     fun appVersion(context: Context): String = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     }.getOrDefault("")
+}
+
+/**
+ * Loads walks for the "Trim start and end" slider and map ([TrimWalk]): the stored samples sorted by time, the user's finds'
+ * times and the stored totals. Read only; nothing is changed.
+ */
+internal class TrimWalks(
+    private val store: RecordsStore,
+    private val dispatchers: RecordsDispatchers,
+    private val untitled: (Long) -> String,
+) {
+    suspend fun load(ids: List<Long>): List<TrimWalk> = ids.distinct().mapNotNull { id ->
+        val session = store.observeSession(id).first() ?: return@mapNotNull null
+        val samples = withContext(dispatchers.io) { store.samples(id) }
+        val finds = store.observeSessionFinds(id).first().map { it.find.wallMs }
+        withContext(dispatchers.compute) { of(session, SessionExportJob.title(session, untitled), samples, finds) }
+    }
+
+    companion object {
+        fun of(session: app.fieldtick.data.db.Session, title: String, samples: List<app.fieldtick.data.db.SamplePoint>, findTimes: List<Long>): TrimWalk {
+            val s = samples.sortedBy { it.wallMs }
+            return TrimWalk(
+                sessionId = session.id,
+                title = title,
+                wallMs = LongArray(s.size) { s[it].wallMs },
+                lat = DoubleArray(s.size) { s[it].lat ?: Double.NaN },
+                lon = DoubleArray(s.size) { s[it].lon ?: Double.NaN },
+                accuracyM = DoubleArray(s.size) { s[it].accuracyM?.toDouble() ?: Double.NaN },
+                doseRate = DoubleArray(s.size) { s[it].doseRateMicroSvH },
+                cps = DoubleArray(s.size) { s[it].cps },
+                findTimes = findTimes.toLongArray(),
+                storedDoseMicroSv = session.sessionDoseMicroSv,
+                storedDistanceM = session.distanceM,
+            )
+        }
+    }
 }

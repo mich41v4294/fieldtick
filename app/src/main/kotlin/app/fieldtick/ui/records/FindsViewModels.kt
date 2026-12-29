@@ -127,6 +127,11 @@ class FindsViewModel(
         }
     }
     override fun onShareTrip(sessionIds: List<Long>) { if (sessionIds.isNotEmpty()) _tripFor.value = sessionIds }
+
+    private val trimWalks = TrimWalks(store, dispatchers, untitled)
+
+    /** The walks [ids] for the trip sheet's "Trim start and end" slider and map. */
+    suspend fun trimWalks(ids: List<Long>): List<app.fieldtick.sessions.model.TrimWalk> = trimWalks.load(ids)
     fun dismissTrip() { _tripFor.value = null }
 
     fun shareTrip(ids: List<Long>, options: app.fieldtick.sessions.model.TripShareOptions) {

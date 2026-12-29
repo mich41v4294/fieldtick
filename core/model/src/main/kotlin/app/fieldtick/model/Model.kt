@@ -112,12 +112,30 @@ data class AlarmConfig(
     val sessionDoseMicroSv: Double = 10.0,
     val noDataWarnMs: Long = 5_000,
     val noDataAlarmMs: Long = 15_000,
+    /**
+     * Phone sound, vibration, voice and heads-up alerts for a silent detector link (no-data WARNING and
+     * CONNECTION_LOST). Off = the link state is still shown (Live banner, notification) but the phone does not alert;
+     * dose alarms cannot sound while the link is down either.
+     */
+    val connectionAlertsEnabled: Boolean = true,
+    /** Same for the watch: vibration, full-screen alarm card and its speaker. Independent of the phone switch. */
+    val connectionAlertsOnWatch: Boolean = true,
+    /** Repeat an unacknowledged connection-lost alert this often; 0 = never. */
+    val connectionReAlertMs: Long = 30_000,
+    /** Say / play "connection restored" when readings return after a connection alert. */
+    val announceReconnect: Boolean = true,
     val detectorBatteryWarnPct: Int = 20,
     val detectorBatteryCriticalPct: Int = 10,
     val phoneBatteryWarnPct: Int = 20,
     val phoneBatteryCriticalPct: Int = 10,
     /** Also write dose-rate thresholds to the detector as a backup alarm (clicks off, alarm beep/vibration on). */
     val writeDeviceAlarms: Boolean = true,
+    /** Master switch: the peak locator exists at all (Live chip, card, pinpoint, estimates). Off hides it and turns it off. */
+    val peakLocatorAvailable: Boolean = true,
+    /** After a hotspot, estimate where the peak was (card, map pin, pinpoint mode). */
+    val peakLocatorEnabled: Boolean = true,
+    /** Say the estimate in the earbuds (respects mute). */
+    val peakLocatorSpeak: Boolean = true,
 )
 
 enum class AnnounceItem { DOSE_RATE, CPS, BACKGROUND_RATIO, TREND, SESSION_DOSE }
@@ -138,6 +156,10 @@ data class AudioConfig(
     /** BCP-47 tag, null = phone default. */
     val ttsLanguageTag: String? = null,
     val speechRate: Float = 1.0f,
+    /** Active quick sound profile (id of [SoundProfileIds]); an overlay on the settings above, see [SoundProfiles.effective]. */
+    val soundProfile: String = SoundProfileIds.TICKS_VOICE,
+    /** The profiles' edits (components, names, order, hidden) in [SoundProfiles.encode] form; empty = the defaults. */
+    val soundProfiles: String = "",
 )
 
 /** App-wide light/dark appearance. [AppearanceMode.AUTO] follows the system; sunlight mode overrides either explicit choice. */
@@ -191,7 +213,16 @@ data class MapConfig(
     val style: MapStyle = MapStyle.TOPO,
     val heatCellMeters: Int = 4,
     val recordTrack: Boolean = true,
-)
+    /** While a session records, save the detector's spectrum every [spectraIntervalS] seconds (detectors with spectra only). */
+    val spectraAlongWalk: Boolean = true,
+    val spectraIntervalS: Int = DEFAULT_SPECTRA_INTERVAL_S,
+) {
+    companion object {
+        const val DEFAULT_SPECTRA_INTERVAL_S: Int = 20
+        const val MIN_SPECTRA_INTERVAL_S: Int = 10
+        const val MAX_SPECTRA_INTERVAL_S: Int = 60
+    }
+}
 
 data class SharingConfig(
     /** New finds/sessions are private unless explicitly shared. */
@@ -205,6 +236,14 @@ data class SharingConfig(
     val observerName: String = "",
     /** Explicitly allow finds already marked private to be published by the MQTT integration. */
     val sharePrivateFindsViaMqtt: Boolean = false,
+    /**
+     * "Hide the start and end of shared tracks": where the "Trim start and end" control of every share and export sheet
+     * starts. Metres around the start and end point (`0` = off; see `TrimSpec` in `:core:export`). Off by default: an
+     * export is often the user's own copy, and every sheet shows the control.
+     */
+    val trimStartEndMeters: Int = 0,
+    /** The same in minutes from each end (`0` = off). */
+    val trimStartEndMinutes: Int = 0,
 ) {
     companion object {
         /** Default blur: Žhavá místa asks not to publish small U/Th occurrences or mine workings precisely. */
@@ -215,6 +254,12 @@ data class SharingConfig(
 
         /** The blur choices every selector offers (`0` = exact, confirmed per share). */
         val BLUR_CHOICES: List<Int> = listOf(0, 100, 500, 1_000, 5_000)
+
+        /** The "Trim start and end" distance levels (metres around the start and end point, `0` = off). */
+        val TRIM_METER_CHOICES: List<Int> = listOf(0, 100, 250, 500, 1_000)
+
+        /** The "Trim start and end" time levels (minutes from each end, `0` = off). */
+        val TRIM_MINUTE_CHOICES: List<Int> = listOf(0, 1, 5, 10)
 
         /**
          * The blur a publish path actually applies: [requested] clamped to at least [MIN_PUBLISH_BLUR_M], or

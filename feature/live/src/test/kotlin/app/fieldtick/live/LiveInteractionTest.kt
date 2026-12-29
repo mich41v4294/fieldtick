@@ -230,7 +230,8 @@ class LiveInteractionTest {
     @Test fun muteIsAToggleWithState() {
         show(LiveSamples.calm().let { it.copy(audio = it.audio.copy(muted = true)) })
         compose.onNodeWithContentDescription("Mute").assertIsOn()
-        compose.onNodeWithContentDescription("Audio muted").assertExists()
+        // The sound chip names the sound profile first, then where the sound goes ("Audio muted").
+        compose.onNode(hasContentDescription("Audio muted", substring = true)).assertExists()
     }
 
     @Test fun setBackgroundDisabledWhileCapturingOrDisconnected() {

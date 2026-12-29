@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_ds_profile_silent">Silent</string>
+    <string name="ft_ds_profile_alerts">Alerts only</string>
+    <string name="ft_ds_profile_ticks">Ticks</string>
+    <string name="ft_ds_profile_ticks_voice">Ticks + voice</string>
+    <string name="ft_ds_profile_part_ticks">Ticks</string>
+    <string name="ft_ds_profile_part_voice">Voice readings</string>
+    <string name="ft_ds_profile_part_nothing">Nothing sounds</string>
+    <string name="ft_ds_profile_alarms_all">All alarms</string>
+    <string name="ft_ds_profile_alarms_critical">High alarms only</string>
+    <string name="ft_ds_profile_alarms_off">No alarm sounds</string>
+</resources>

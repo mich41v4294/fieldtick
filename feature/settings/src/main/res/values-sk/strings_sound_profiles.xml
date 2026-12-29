@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sound_profiles_header">Rýchle profily</string>
+    <string name="sound_profiles_footer">Vyberáte ich ikonou zvuku na karte Naživo. Profil len zapína a vypína jednotlivé časti: štýl cvakania, hlasitosť a hlásenia nižšie zostávajú, ako ich nastavíte. Stlmenie (dlhé podržanie ikony, oznámenie, hodinky) je samostatné: stlmí všetko vrátane alarmov, na telefóne aj na hodinkách, kým ho nezrušíte.</string>
+    <string name="sound_profiles_active">Aktívny profil</string>
+    <string name="sound_profiles_active_summary">Čo ukazuje ikona zvuku na karte Naživo</string>
+    <string name="sound_profiles_edits">Úpravy profilov</string>
+    <string name="sound_profiles_edits_summary">Ktoré časti profily zapínajú, názvy, poradie a skryté profily</string>
+    <string name="sound_profiles_reset">Obnoviť profily</string>
+    <string name="sound_profiles_reset_summary">Späť na štyri vstavané profily</string>
+    <string name="sound_profile_edit">Upraviť profil %1$s</string>
+    <string name="sound_profile_summary_hidden">%1$s · skrytý vo výbere</string>
+    <string name="sound_profile_dialog_title">Úprava profilu</string>
+    <string name="sound_profile_name">Názov</string>
+    <string name="sound_profile_name_hint">Prázdne pole = „%1$s“</string>
+    <string name="sound_profile_ticks">Cvakanie</string>
+    <string name="sound_profile_ticks_summary">V štýle zvolenom nižšie; „Vypnuté“ tam zostane ticho</string>
+    <string name="sound_profile_voice">Hlásenie hodnôt</string>
+    <string name="sound_profile_voice_summary">Pravidelné hlásenia. Tlačidlo Ohlásiť a ťuknutie na slúchadlo naďalej hovoria</string>
+    <string name="sound_profile_alarms">Zvuky alarmov</string>
+    <string name="sound_profile_alarms_summary">Tón alarmu a hovorený alarm v aplikácii a zvuk a vibrácie alarmu na hodinkách. Hlásenia na displeji a oznámenia sa nemenia</string>
+    <string name="sound_profile_alarms_off_warning">Aplikácia ani hodinky nevydajú žiadny zvuk ani vibráciu alarmu. Upozorní len hlásenie na displeji, oznámenie alarmu (pozri Upozornenia) a displej hodiniek. Používajte len vtedy, keď stále sledujete displej.</string>
+    <string name="sound_profile_show">Zobraziť vo výbere</string>
+    <string name="sound_profile_show_summary">Aktívny profil sa zobrazuje vždy</string>
+    <string name="sound_profile_order">Poradie vo výbere</string>
+    <string name="sound_profile_move_up">Posunúť hore</string>
+    <string name="sound_profile_move_down">Posunúť dole</string>
+</resources>

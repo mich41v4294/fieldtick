@@ -39,6 +39,11 @@
     <string name="map_heat_cell_summary">Menší buňky ukazují víc detailů, ale vyžadují pomalejší a hustší přejíždění</string>
     <string name="map_record_track">Zaznamenávat trasu GPS</string>
     <string name="map_record_track_summary">Během měření kreslí vaši trasu obarvenou podle dávkového příkonu</string>
+    <string name="map_spectra_walk">Spektrum po trase</string>
+    <string name="map_spectra_walk_summary">Během měření ukládá spektrum detektoru pro spektrogram, spektrum úseku a trasu obarvenou podle U, Th a K. Detektorů bez spekter se to netýká</string>
+    <string name="map_spectra_interval">Interval spektra</string>
+    <string name="map_spectra_interval_summary">Kratší úseky lépe rozlišují trasu, ale čtou detektor častěji; výchozí hodnota drží živá data a alarmy plynulé</string>
+    <string name="map_spectra_interval_value">%1$d s</string>
     <string name="map_offline_header">Offline</string>
     <string name="map_offline">Offline mapy</string>
     <string name="map_offline_none">Nic není stažené. Stáhněte si svou oblast dřív, než ztratíte signál.</string>
@@ -61,6 +66,12 @@
     <string name="sharing_blur">Rozmazat sdílenou polohu</string>
     <string name="sharing_blur_summary">Zaokrouhlí souřadnice ve sdílených souhrnech, kartách a exportech. „Přesně“ se při každém sdílení znovu ptá; fotokarty zaokrouhlují vždy aspoň na 100\u00A0m. Vaše vlastní záznamy si ponechají přesnou polohu.</string>
     <string name="sharing_blur_exact">Přesně</string>
+    <string name="sharing_trim_distance">Skrýt začátek a konec sdílených tras</string>
+    <string name="sharing_trim_distance_summary">Výchozí volba kroku „Oříznout začátek a konec“ při každém sdílení a exportu: vynechá část procházky v této vzdálenosti od místa, kde začala a kde skončila, aby sdílená trasa nevedla k vašemu domu, autu nebo chatě. Vaše vlastní záznamy se nikdy nemění.</string>
+    <string name="sharing_trim_time">Skrýt také první a poslední minuty</string>
+    <string name="sharing_trim_time_summary">Vynechá na každém konci také tolik času; z každého konce zmizí delší z obou částí.</string>
+    <string name="sharing_trim_off">Vypnuto</string>
+    <string name="sharing_trim_minutes">%1$d\u00A0min</string>
     <string name="sharing_identity_header">Profil</string>
     <string name="sharing_observer">Jméno pozorovatele</string>
     <string name="sharing_observer_summary">Zobrazuje se na sdílených kartách nálezů a v exportech</string>

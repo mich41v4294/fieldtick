@@ -13,6 +13,8 @@ import app.fieldtick.model.MapConfig
 import app.fieldtick.model.MapStyle
 import app.fieldtick.model.SharingConfig
 import app.fieldtick.model.SoundMode
+import app.fieldtick.model.SoundProfileIds
+import app.fieldtick.model.SoundProfiles
 import app.fieldtick.model.WatchConfig
 import app.fieldtick.model.WatchSpeakerMode
 import org.json.JSONArray
@@ -83,11 +85,18 @@ object AppSettingsJson {
             .put("sessionDoseMicroSv", settings.alarm.sessionDoseMicroSv)
             .put("noDataWarnMs", settings.alarm.noDataWarnMs)
             .put("noDataAlarmMs", settings.alarm.noDataAlarmMs)
+            .put("connectionAlertsEnabled", settings.alarm.connectionAlertsEnabled)
+            .put("connectionAlertsOnWatch", settings.alarm.connectionAlertsOnWatch)
+            .put("connectionReAlertMs", settings.alarm.connectionReAlertMs)
+            .put("announceReconnect", settings.alarm.announceReconnect)
             .put("detectorBatteryWarnPct", settings.alarm.detectorBatteryWarnPct)
             .put("detectorBatteryCriticalPct", settings.alarm.detectorBatteryCriticalPct)
             .put("phoneBatteryWarnPct", settings.alarm.phoneBatteryWarnPct)
             .put("phoneBatteryCriticalPct", settings.alarm.phoneBatteryCriticalPct)
             .put("writeDeviceAlarms", settings.alarm.writeDeviceAlarms)
+            .put("peakLocatorAvailable", settings.alarm.peakLocatorAvailable)
+            .put("peakLocatorEnabled", settings.alarm.peakLocatorEnabled)
+            .put("peakLocatorSpeak", settings.alarm.peakLocatorSpeak)
 
         val audio = JSONObject()
             .put("soundMode", settings.audio.soundMode.name)
@@ -99,6 +108,8 @@ object AppSettingsJson {
             .put("headsetButtonAnnounces", settings.audio.headsetButtonAnnounces)
             .put("alarmsOnPhoneSpeaker", settings.audio.alarmsOnPhoneSpeaker)
             .put("speechRate", settings.audio.speechRate.toDouble())
+            .put("soundProfile", settings.audio.soundProfile)
+            .put("soundProfiles", settings.audio.soundProfiles)
         settings.audio.ttsLanguageTag?.takeIf { it.isNotBlank() }?.let { audio.put("ttsLanguageTag", it) }
 
         val display = JSONObject()
@@ -120,12 +131,16 @@ object AppSettingsJson {
             .put("style", settings.map.style.name)
             .put("heatCellMeters", settings.map.heatCellMeters)
             .put("recordTrack", settings.map.recordTrack)
+            .put("spectraAlongWalk", settings.map.spectraAlongWalk)
+            .put("spectraIntervalS", settings.map.spectraIntervalS)
 
         val sharing = JSONObject()
             .put("privateByDefault", settings.sharing.privateByDefault)
             .put("sharePrivateFindsViaMqtt", settings.sharing.sharePrivateFindsViaMqtt)
             .put("blurMeters", settings.sharing.blurMeters)
             .put("observerName", settings.sharing.observerName)
+            .put("trimStartEndMeters", settings.sharing.trimStartEndMeters)
+            .put("trimStartEndMinutes", settings.sharing.trimStartEndMinutes)
 
         val doseLog = JSONObject()
             .put("startDate", settings.doseLog.startDate)
@@ -219,11 +234,18 @@ object AppSettingsJson {
                 sessionDoseMicroSv = aObj.posDouble("sessionDoseMicroSv", d.sessionDoseMicroSv),
                 noDataWarnMs = aObj.posLong("noDataWarnMs", d.noDataWarnMs),
                 noDataAlarmMs = aObj.posLong("noDataAlarmMs", d.noDataAlarmMs),
+                connectionAlertsEnabled = aObj.optBool("connectionAlertsEnabled", d.connectionAlertsEnabled),
+                connectionAlertsOnWatch = aObj.optBool("connectionAlertsOnWatch", d.connectionAlertsOnWatch),
+                connectionReAlertMs = aObj.optLong("connectionReAlertMs", d.connectionReAlertMs).takeIf { it >= 0 } ?: d.connectionReAlertMs,
+                announceReconnect = aObj.optBool("announceReconnect", d.announceReconnect),
                 detectorBatteryWarnPct = aObj.optIntIn("detectorBatteryWarnPct", d.detectorBatteryWarnPct, 0, 100),
                 detectorBatteryCriticalPct = aObj.optIntIn("detectorBatteryCriticalPct", d.detectorBatteryCriticalPct, 0, 100),
                 phoneBatteryWarnPct = aObj.optIntIn("phoneBatteryWarnPct", d.phoneBatteryWarnPct, 0, 100),
                 phoneBatteryCriticalPct = aObj.optIntIn("phoneBatteryCriticalPct", d.phoneBatteryCriticalPct, 0, 100),
                 writeDeviceAlarms = aObj.optBool("writeDeviceAlarms", d.writeDeviceAlarms),
+                peakLocatorAvailable = aObj.optBool("peakLocatorAvailable", d.peakLocatorAvailable),
+                peakLocatorEnabled = aObj.optBool("peakLocatorEnabled", d.peakLocatorEnabled),
+                peakLocatorSpeak = aObj.optBool("peakLocatorSpeak", d.peakLocatorSpeak),
             )
         }
 
@@ -251,6 +273,8 @@ object AppSettingsJson {
                 alarmsOnPhoneSpeaker = uObj.optBool("alarmsOnPhoneSpeaker", d.alarmsOnPhoneSpeaker),
                 ttsLanguageTag = ttsLang,
                 speechRate = uObj.optFloatIn("speechRate", d.speechRate, 0.25f, 4f),
+                soundProfile = uObj.optString("soundProfile", d.soundProfile).takeIf { it in SoundProfileIds.builtIn } ?: d.soundProfile,
+                soundProfiles = SoundProfiles.encode(SoundProfiles.decode(uObj.optString("soundProfiles", d.soundProfiles))),
             )
         }
 
@@ -284,6 +308,8 @@ object AppSettingsJson {
                 style = mObj.optEnum("style", d.style),
                 heatCellMeters = mObj.optIntIn("heatCellMeters", d.heatCellMeters, 1, 1_000),
                 recordTrack = mObj.optBool("recordTrack", d.recordTrack),
+                spectraAlongWalk = mObj.optBool("spectraAlongWalk", d.spectraAlongWalk),
+                spectraIntervalS = mObj.optIntIn("spectraIntervalS", d.spectraIntervalS, MapConfig.MIN_SPECTRA_INTERVAL_S, MapConfig.MAX_SPECTRA_INTERVAL_S),
             )
         }
 
@@ -296,6 +322,8 @@ object AppSettingsJson {
                 observerName = if (shObj.has("observerName") && !shObj.isNull("observerName")) {
                     shObj.optString("observerName").take(80)
                 } else d.observerName,
+                trimStartEndMeters = shObj.optIntIn("trimStartEndMeters", d.trimStartEndMeters, 0, 10_000),
+                trimStartEndMinutes = shObj.optIntIn("trimStartEndMinutes", d.trimStartEndMinutes, 0, 120),
             )
         }
 
@@ -346,11 +374,18 @@ object AppSettingsJson {
         cmp("alarm", "sessionDoseMicroSv", current.alarm.sessionDoseMicroSv, incoming.alarm.sessionDoseMicroSv)
         cmp("alarm", "noDataWarnMs", current.alarm.noDataWarnMs, incoming.alarm.noDataWarnMs)
         cmp("alarm", "noDataAlarmMs", current.alarm.noDataAlarmMs, incoming.alarm.noDataAlarmMs)
+        cmp("alarm", "connectionAlertsEnabled", current.alarm.connectionAlertsEnabled, incoming.alarm.connectionAlertsEnabled)
+        cmp("alarm", "connectionAlertsOnWatch", current.alarm.connectionAlertsOnWatch, incoming.alarm.connectionAlertsOnWatch)
+        cmp("alarm", "connectionReAlertMs", current.alarm.connectionReAlertMs, incoming.alarm.connectionReAlertMs)
+        cmp("alarm", "announceReconnect", current.alarm.announceReconnect, incoming.alarm.announceReconnect)
         cmp("alarm", "detectorBatteryWarnPct", current.alarm.detectorBatteryWarnPct, incoming.alarm.detectorBatteryWarnPct)
         cmp("alarm", "detectorBatteryCriticalPct", current.alarm.detectorBatteryCriticalPct, incoming.alarm.detectorBatteryCriticalPct)
         cmp("alarm", "phoneBatteryWarnPct", current.alarm.phoneBatteryWarnPct, incoming.alarm.phoneBatteryWarnPct)
         cmp("alarm", "phoneBatteryCriticalPct", current.alarm.phoneBatteryCriticalPct, incoming.alarm.phoneBatteryCriticalPct)
         cmp("alarm", "writeDeviceAlarms", current.alarm.writeDeviceAlarms, incoming.alarm.writeDeviceAlarms)
+        cmp("alarm", "peakLocatorAvailable", current.alarm.peakLocatorAvailable, incoming.alarm.peakLocatorAvailable)
+        cmp("alarm", "peakLocatorEnabled", current.alarm.peakLocatorEnabled, incoming.alarm.peakLocatorEnabled)
+        cmp("alarm", "peakLocatorSpeak", current.alarm.peakLocatorSpeak, incoming.alarm.peakLocatorSpeak)
 
         cmp("audio", "soundMode", current.audio.soundMode, incoming.audio.soundMode)
         cmp("audio", "volume", current.audio.volume, incoming.audio.volume)
@@ -362,6 +397,8 @@ object AppSettingsJson {
         cmp("audio", "alarmsOnPhoneSpeaker", current.audio.alarmsOnPhoneSpeaker, incoming.audio.alarmsOnPhoneSpeaker)
         cmp("audio", "ttsLanguageTag", current.audio.ttsLanguageTag, incoming.audio.ttsLanguageTag)
         cmp("audio", "speechRate", current.audio.speechRate, incoming.audio.speechRate)
+        cmp("audio", "soundProfile", current.audio.soundProfile, incoming.audio.soundProfile)
+        cmp("audio", "soundProfiles", current.audio.soundProfiles, incoming.audio.soundProfiles)
 
         cmp("display", "hero", current.display.hero, incoming.display.hero)
         cmp("display", "doseRateUnit", current.display.doseRateUnit, incoming.display.doseRateUnit)
@@ -379,11 +416,15 @@ object AppSettingsJson {
         cmp("map", "style", current.map.style, incoming.map.style)
         cmp("map", "heatCellMeters", current.map.heatCellMeters, incoming.map.heatCellMeters)
         cmp("map", "recordTrack", current.map.recordTrack, incoming.map.recordTrack)
+        cmp("map", "spectraAlongWalk", current.map.spectraAlongWalk, incoming.map.spectraAlongWalk)
+        cmp("map", "spectraIntervalS", current.map.spectraIntervalS, incoming.map.spectraIntervalS)
 
         cmp("sharing", "privateByDefault", current.sharing.privateByDefault, incoming.sharing.privateByDefault)
         cmp("sharing", "sharePrivateFindsViaMqtt", current.sharing.sharePrivateFindsViaMqtt, incoming.sharing.sharePrivateFindsViaMqtt)
         cmp("sharing", "blurMeters", current.sharing.blurMeters, incoming.sharing.blurMeters)
         cmp("sharing", "observerName", current.sharing.observerName, incoming.sharing.observerName)
+        cmp("sharing", "trimStartEndMeters", current.sharing.trimStartEndMeters, incoming.sharing.trimStartEndMeters)
+        cmp("sharing", "trimStartEndMinutes", current.sharing.trimStartEndMinutes, incoming.sharing.trimStartEndMinutes)
 
         cmp("doseLog", "startDate", current.doseLog.startDate, incoming.doseLog.startDate)
         cmp("doseLog", "includeImported", current.doseLog.includeImported, incoming.doseLog.includeImported)
@@ -448,18 +489,20 @@ object AppSettingsJson {
         "doseRateNotice", "doseRateWarning", "doseRateDanger",
         "relativeEnabled", "relativeInteresting", "relativeHot",
         "hotspotEnabled", "hotspotSigma", "sessionDoseEnabled", "sessionDoseMicroSv",
-        "noDataWarnMs", "noDataAlarmMs",
+        "noDataWarnMs", "noDataAlarmMs", "connectionAlertsEnabled", "connectionAlertsOnWatch", "connectionReAlertMs", "announceReconnect",
         "detectorBatteryWarnPct", "detectorBatteryCriticalPct",
         "phoneBatteryWarnPct", "phoneBatteryCriticalPct", "writeDeviceAlarms",
+        "peakLocatorAvailable", "peakLocatorEnabled", "peakLocatorSpeak",
     )
     private val AUDIO_KEYS = setOf(
         "soundMode", "volume", "announceEnabled", "announceIntervalS", "announceMinChangePct",
         "announceItems", "headsetButtonAnnounces", "alarmsOnPhoneSpeaker", "ttsLanguageTag", "speechRate",
+        "soundProfile", "soundProfiles",
     )
     private val DISPLAY_KEYS = setOf("hero", "doseRateUnit", "sunlightMode", "gloveMode", "keepScreenOn", "dynamicColor", "appearance", "pictureInPicture")
     private val WATCH_KEYS = setOf("hapticGeiger", "relayHz", "speaker")
-    private val MAP_KEYS = setOf("style", "heatCellMeters", "recordTrack")
-    private val SHARING_KEYS = setOf("privateByDefault", "sharePrivateFindsViaMqtt", "blurMeters", "observerName")
+    private val MAP_KEYS = setOf("style", "heatCellMeters", "recordTrack", "spectraAlongWalk", "spectraIntervalS")
+    private val SHARING_KEYS = setOf("privateByDefault", "sharePrivateFindsViaMqtt", "blurMeters", "observerName", "trimStartEndMeters", "trimStartEndMinutes")
     /** Keys of removed settings: old backups still carry them, so they are dropped without being reported as unknown. */
     private val RETIRED_KEYS = setOf("doseLog.includeStation")
     private val DOSE_LOG_KEYS = setOf(

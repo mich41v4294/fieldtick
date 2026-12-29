@@ -253,4 +253,10 @@
     <string name="imp_gpx_areas_found">Uzavřené obrysy rozpoznané jako plochy: %1$d; ostatních linií: %2$d. Vypnutím plochy přeskočíte (menší a rychlejší vrstva).</string>
     <string name="imp_gpx_only_areas">Tento soubor obsahuje jen plochy. Zapněte „Importovat plochy (polygony)“, aby šel importovat.</string>
     <string name="imp_action_report_file">Nahlásit problém se souborem na GitHubu</string>
+    <string name="imp_msg_rcspg_format">Spektrogram RadiaCode</string>
+    <string name="imp_msg_rcspg_empty">Spektrogram nemá žádné řádky.</string>
+    <string name="imp_msg_rcspg_no_session">Žádná zaznamenaná trasa se s tímto spektrogramem časově nepřekrývá. Nejdřív importujte trasu (.rctrk), potom spektrogram.</string>
+    <string name="imp_msg_rcspg_exists">Tato trasa už má pro tento čas spektra.</string>
+    <string name="imp_msg_rcspg_title">Spektrogram importován</string>
+    <string name="imp_msg_rcspg_saved">Ke trase přidáno řádků spektrogramu: %1$d.</string>
 </resources>

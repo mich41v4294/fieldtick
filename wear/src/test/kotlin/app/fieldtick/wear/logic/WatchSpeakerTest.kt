@@ -73,7 +73,9 @@ class WatchSpeakerRulesTest {
         assertThat(WatchSpeakerRules.playsTicks(theater)).isFalse()
         val muted = env(EVERYTHING).copy(phoneMuted = true)
         assertThat(WatchSpeakerRules.playsTicks(muted)).isFalse()
-        assertThat(WatchSpeakerRules.speaksReadings(muted, ttsReady = true)).isTrue()
+        // The phone's mute silences the watch completely (readings and alarms too); see WatchSoundProfileTest.
+        assertThat(WatchSpeakerRules.speaksReadings(muted, ttsReady = true)).isFalse()
+        assertThat(WatchSpeakerRules.soundsAlarms(muted)).isFalse()
         val noSpeaker = env(EVERYTHING).copy(hasOutput = false)
         assertThat(WatchSpeakerRules.soundsAlarms(noSpeaker)).isFalse()
         assertThat(WatchSpeakerRules.playsTicks(noSpeaker)).isFalse()

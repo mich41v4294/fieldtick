@@ -1,5 +1,6 @@
 package app.fieldtick.wear.logic
 
+import app.fieldtick.model.AlarmSounds
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.WatchSpeakerMode
 import app.fieldtick.wearbridge.WatchSettingsMessage
@@ -12,7 +13,8 @@ import app.fieldtick.wearbridge.WatchSettingsMessage
  * @property hasOutput the watch has a speaker or a connected Bluetooth headset.
  * @property quiet Do Not Disturb or the watch's sound mode is vibrate/mute: no ticks or readings.
  * @property theater theater mode: nothing audible at all (haptics still work).
- * @property phoneMuted the user muted ticks on the phone (applies to the watch's ticks too).
+ * @property phoneMuted the user muted the phone (applies to everything on the watch too).
+ * @property ticksAllowed / [voiceAllowed] / [alarms] what the phone's sound profile (and mute) lets the watch play.
  */
 data class SpeakerEnv(
     val mode: WatchSpeakerMode,
@@ -22,6 +24,9 @@ data class SpeakerEnv(
     val quiet: Boolean = false,
     val theater: Boolean = false,
     val phoneMuted: Boolean = false,
+    val ticksAllowed: Boolean = true,
+    val voiceAllowed: Boolean = true,
+    val alarms: AlarmSounds = AlarmSounds.ALL,
 )
 
 /**
@@ -43,15 +48,16 @@ object WatchSpeakerRules {
         if (phoneAudioOnHeadset == true && mode > WatchSpeakerMode.ALARMS) WatchSpeakerMode.ALARMS else mode
 
     /** Alarm earcons (and alarm speech, with a voice): in every mode but OFF, also outside a live survey. */
-    fun soundsAlarms(env: SpeakerEnv): Boolean = env.mode != WatchSpeakerMode.OFF && env.hasOutput && !env.theater
+    fun soundsAlarms(env: SpeakerEnv): Boolean =
+        env.mode != WatchSpeakerMode.OFF && env.hasOutput && !env.theater && env.alarms != AlarmSounds.OFF && !env.phoneMuted
 
     /** Periodic readings are spoken (needs a working TTS voice, [ttsReady]). */
     fun speaksReadings(env: SpeakerEnv, ttsReady: Boolean): Boolean =
-        ttsReady && audibleNonAlarm(env) && effectiveMode(env.mode, env.phoneAudioOnHeadset) >= WatchSpeakerMode.ALARMS_AND_READINGS
+        ttsReady && env.voiceAllowed && !env.phoneMuted && audibleNonAlarm(env) && effectiveMode(env.mode, env.phoneAudioOnHeadset) >= WatchSpeakerMode.ALARMS_AND_READINGS
 
     /** Geiger ticks play. */
     fun playsTicks(env: SpeakerEnv): Boolean =
-        audibleNonAlarm(env) && !env.phoneMuted && effectiveMode(env.mode, env.phoneAudioOnHeadset) == WatchSpeakerMode.EVERYTHING
+        audibleNonAlarm(env) && !env.phoneMuted && env.ticksAllowed && effectiveMode(env.mode, env.phoneAudioOnHeadset) == WatchSpeakerMode.EVERYTHING
 
     private fun audibleNonAlarm(env: SpeakerEnv) = env.sessionLive && env.hasOutput && !env.quiet && !env.theater
 

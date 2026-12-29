@@ -12,6 +12,8 @@ import app.fieldtick.map.MapTrackPoint
 import app.fieldtick.location.TrackBuilder
 import app.fieldtick.location.TrackConfig
 import app.fieldtick.location.TrackStep
+import app.fieldtick.export.ShareTrim
+import app.fieldtick.importer.trip.TripTrim
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.profile.ElevationProfiles
@@ -142,13 +144,18 @@ class SessionsViewModel(
         }
     }
 
-    fun export(format: SessionExportFormat, target: ExportTarget) {
+    private val trimWalks = TrimWalks(store, dispatchers, untitled)
+
+    /** The walks [ids] for the export and trip sheets' "Trim start and end" slider and map. */
+    suspend fun trimWalks(ids: List<Long>): List<app.fieldtick.sessions.model.TrimWalk> = trimWalks.load(ids)
+
+    fun export(format: SessionExportFormat, target: ExportTarget, trim: ShareTrim = ShareTrim.OFF) {
         val id = _exportFor.value ?: return
         if (_exporting.value != null) return
         _exporting.value = format
         launchApp(R.string.rec_error_export) {
             try {
-                val effect = SessionExportJob(store, files, dispatchers, zone, clock, untitled).export(id, format, target, blurMeters = 0, publish = false)
+                val effect = SessionExportJob(store, files, dispatchers, zone, clock, untitled).export(id, format, target, blurMeters = 0, publish = false, trim = trim)
                 emit(effect)
                 _exportFor.value = null
             } finally {
@@ -176,16 +183,20 @@ internal class SessionExportJob(
         blurMeters: Int,
         publish: Boolean,
         exactConfirmed: Boolean = false,
+        /** "Trim start and end" of the sheet: only the exported copy is trimmed. */
+        trim: ShareTrim = ShareTrim.OFF,
     ): RecordsEffect {
         val session = store.observeSession(id).first() ?: error("Session $id not found")
         val settings = store.settings.first()
         val finds = store.observeSessionFinds(id).first().map { SessionsMapper.find(RecordsViewModel.withRockScore(it), { n -> RecordsViewModel.photoPath(files, n) }, session, settings.alarm) }
         val group = session.groupOutingId?.let { groupShare.snapshot(it) }
+        var trimmedAway = false
         val file = withContext(dispatchers.io) {
             val samples = store.samples(id)
             if (format != SessionExportFormat.CSV && RecordsExports.trackPoints(samples).isEmpty()) return@withContext null
-            RecordsExports.writeSession(files, format, session, title(session, untitled), samples, finds, blurMeters, zone, publish, exactConfirmed, group)
-        } ?: return RecordsEffect.Message(R.string.rec_export_no_gps)
+            if (TripTrim.window(samples, trim, session.id).blocked) { trimmedAway = true; return@withContext null }
+            RecordsExports.writeSession(files, format, session, title(session, untitled), samples, finds, blurMeters, zone, publish, exactConfirmed, group, trim)
+        } ?: return RecordsEffect.Message(if (trimmedAway) R.string.rec_export_trim_all else R.string.rec_export_no_gps)
         return when (target) {
             ExportTarget.SHARE -> RecordsEffect.ShareFile(file, format.mime, subject = title(session, untitled))
             ExportTarget.SAVE -> RecordsEffect.SaveFile(file, RecordsExports.sessionMime(format, forSaf = true))
@@ -277,6 +288,18 @@ class SessionDetailViewModel(
         }
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
+    private val spectraJobs = SpectrogramJobs(store, files, dispatchers)
+
+    /** The walk's spectrum slices (re-read while it records); null when it has none. */
+    private val spectra = sessionFlow.filterNotNull()
+        .map { DataKey(it.startWallMs, it.endWallMs, it.sampleCount) }
+        .distinctUntilChanged()
+        .conflate()
+        .transform { k ->
+            emit(spectraJobs.load(sessionId))
+            if (k.end == null) delay(activeRefreshMs)
+        }
+
     private val findItems = combine(store.observeSessionFinds(sessionId), sessionFlow, store.settings) { finds, s, settings ->
         finds.map { SessionsMapper.find(RecordsViewModel.withRockScore(it), { n -> photoPath(files, n) }, s, settings.alarm) }
     }
@@ -304,8 +327,9 @@ class SessionDetailViewModel(
         chart.onStart { emit(emptyList()) },
         trackSummary.map<TrackSummary, TrackSummary?> { it }.onStart { emit(null) },
         exporting,
-        groupOuting.onStart { emit(null) },
-    ) { d, chartPoints, track, exp, group ->
+        combine(groupOuting.onStart { emit(null) }, spectra.onStart { emit(null) }) { g, sp -> g to sp },
+    ) { d, chartPoints, track, exp, groupAndSpectra ->
+        val (group, spectraUi) = groupAndSpectra
         val s = d.session
         val display = display(d.settings).let { disp -> d.blur?.let { disp.copy(defaultBlurMeters = it) } ?: disp }
         SessionDetailUiState(
@@ -327,6 +351,7 @@ class SessionDetailViewModel(
             display = display,
             group = group,
             playbackTrack = track?.playback,
+            spectra = spectraUi,
             profile = track?.profile?.let { p ->
                 val scale = DoseColorScale(alarm = d.settings.alarm, backgroundMicroSvH = s?.backgroundMicroSvH)
                 ElevationProfileUi(p, p.points.map { scale.colorArgb(scale.band(it.doseRateMicroSvH)) })
@@ -355,6 +380,20 @@ class SessionDetailViewModel(
     }.flowOn(dispatchers.compute)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SessionMapData())
 
+    /** Saves the stretch as a spectrum of this walk and returns its id (for the route to open); null when there is nothing in it. */
+    suspend fun saveStretchSpectrum(fromMs: Long, toMs: Long, name: String): Long? {
+        val session = sessionFlow.first() ?: return null
+        return spectraJobs.saveStretch(session, fromMs, toMs, name)
+    }
+
+    override fun onExportSpectrogram() {
+        launchApp(R.string.rec_error_export) {
+            val session = sessionFlow.first() ?: return@launchApp
+            val file = spectraJobs.exportRcspg(session, SessionExportJob.title(session, untitled))
+            if (file == null) message(app.fieldtick.sessions.R.string.swalk_export_empty) else emit(RecordsEffect.ShareFile(file, "text/plain", subject = SessionExportJob.title(session, untitled)))
+        }
+    }
+
     override fun onRename(name: String, note: String) { launchApp { store.renameSession(sessionId, name.trim(), note.trim()) } }
     override fun onSetPrivate(isPrivate: Boolean) { launchApp { store.setSessionPrivate(sessionId, isPrivate) } }
 
@@ -368,20 +407,27 @@ class SessionDetailViewModel(
         }
     }
 
-    override fun onExport(format: SessionExportFormat, target: ExportTarget) = runExport(format, target, blurMeters = 0, publish = false)
+    override fun onExport(format: SessionExportFormat, target: ExportTarget, trim: ShareTrim) =
+        runExport(format, target, blurMeters = 0, publish = false, trim = trim)
 
     /**
      * Žhavá místa: a publish. Blurred by `SharingConfig.publishBlur(blurMeters, exactConfirmed)` — at least
      * 100 m unless the user confirmed "Exact location" for this share — without serial, notes or private finds.
      */
-    override fun onExportForSharing(format: SessionExportFormat, blurMeters: Int, exactConfirmed: Boolean) =
-        runExport(format, ExportTarget.SHARE, blurMeters = blurMeters.coerceAtLeast(0), publish = true, exactConfirmed = exactConfirmed)
+    override fun onExportForSharing(format: SessionExportFormat, blurMeters: Int, exactConfirmed: Boolean, trim: ShareTrim) =
+        runExport(format, ExportTarget.SHARE, blurMeters = blurMeters.coerceAtLeast(0), publish = true, exactConfirmed = exactConfirmed, trim = trim)
 
-    private fun runExport(format: SessionExportFormat, target: ExportTarget, blurMeters: Int, publish: Boolean, exactConfirmed: Boolean = false) {
+    private val trimWalks = TrimWalks(store, dispatchers, untitled)
+
+    override suspend fun trimWalks(): List<app.fieldtick.sessions.model.TrimWalk> = trimWalks.load(listOf(sessionId))
+
+    private fun runExport(
+        format: SessionExportFormat, target: ExportTarget, blurMeters: Int, publish: Boolean, exactConfirmed: Boolean = false, trim: ShareTrim = ShareTrim.OFF,
+    ) {
         if (!exporting.compareAndSet(null, format)) return
         launchApp(R.string.rec_error_export) {
             try {
-                emit(SessionExportJob(store, files, dispatchers, zone, clock, untitled, groupShare).export(sessionId, format, target, blurMeters, publish, exactConfirmed))
+                emit(SessionExportJob(store, files, dispatchers, zone, clock, untitled, groupShare).export(sessionId, format, target, blurMeters, publish, exactConfirmed, trim))
             } finally {
                 exporting.value = null
             }

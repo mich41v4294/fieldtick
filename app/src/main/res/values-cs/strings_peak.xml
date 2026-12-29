@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_nav_name_peak">Odhadnutý vrchol</string>
+    <string name="ft_nav_sub_peak">Odhad: skutečné maximum je uvnitř kruhu</string>
+    <string name="ft_peak_mark_find">Označit nález</string>
+    <string name="ft_peak_find_marked">Nález označen na odhadnutém vrcholu</string>
+    <string name="ft_live_peak_on">Hledač vrcholu zapnutý</string>
+    <string name="ft_live_peak_off">Hledač vrcholu vypnutý</string>
+</resources>

@@ -65,6 +65,15 @@ class AppImportBackend(
     override suspend fun saveSpectrum(snapshot: SpectrumSnapshot): Long =
         graph.dataAsync().spectra.save(snapshot)
 
+    override suspend fun sessionsOverlapping(fromMs: Long, toMs: Long) =
+        graph.dataAsync().sessionSpectra.sessionsOverlapping(fromMs, toMs)
+
+    override suspend fun sessionSpectraInRange(sessionId: Long, fromMs: Long, toMs: Long) =
+        graph.dataAsync().sessionSpectra.countInRange(sessionId, fromMs, toMs)
+
+    override suspend fun addSessionSpectra(rows: List<app.fieldtick.data.db.SessionSpectrumRow>) =
+        graph.dataAsync().sessionSpectra.addAll(rows)
+
     override suspend fun setOnlyBackgroundSpectrum(id: Long): Boolean =
         graph.dataAsync().spectra.setOnlyBackground(id)
 

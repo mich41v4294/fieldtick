@@ -82,6 +82,7 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
     val locale = currentLocale()
     val set: (AudioConfig) -> Unit = { actions.onSettingsChange(settings.copy(audio = it)) }
     var dialog by rememberSaveable { mutableStateOf<SoundDialog?>(null) }
+    var editingProfile by rememberSaveable { mutableStateOf<String?>(null) }
 
     SettingsScaffold(
         title = stringResource(R.string.sound_title), onBack = actions::onBack, modifier = modifier,
@@ -101,6 +102,10 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                 )
             }
         }
+        group("profiles", header = { stringResource(R.string.sound_profiles_header) }, footer = { stringResource(R.string.sound_profiles_footer) }) {
+            soundProfileRows(au, set, onEdit = { editingProfile = it })
+        }
+
         group("mode", header = { stringResource(R.string.sound_mode_header) }, footer = { stringResource(R.string.sound_mode_footer) }) {
             SoundModeOrder.forEach { mode ->
                 // What this row's button shows: play (idle), pause (its sample playing) or resume (paused).
@@ -283,6 +288,14 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
         if (TtsGuidanceText.needsAction(tts.guidance)) {
             block("tts_guidance") { TtsGuidanceCard(tts.guidance, actions) }
         }
+    }
+
+    editingProfile?.let { id ->
+        SoundProfileDialog(
+            au, id,
+            onSave = { updated, move -> set(au.withEditedProfile(updated, move)) },
+            onDismiss = { editingProfile = null },
+        )
     }
 
     when (dialog) {

@@ -2,6 +2,7 @@ package app.fieldtick.live
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -32,6 +34,8 @@ import androidx.compose.material.icons.automirrored.rounded.BatteryUnknown
 import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.GpsFixed
+import androidx.compose.material.icons.rounded.LocationDisabled
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.GpsNotFixed
 import androidx.compose.material.icons.rounded.GpsOff
 import androidx.compose.material.icons.rounded.Headphones
@@ -110,12 +114,13 @@ internal fun StatusRow(
     modifier: Modifier = Modifier,
     onOpenStatus: () -> Unit = {},
     onChip: (StatusChipKind) -> Unit = {},
+    actions: LiveActions? = null,
 ) {
     // One line on normal font sizes (the pill ellipsizes); wraps only for very large fonts.
     if (LocalDensity.current.fontScale <= 1.3f) {
         Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { LinkPill(state.link, onOpenStatus) }
-            Row(verticalAlignment = Alignment.CenterVertically) { StatusIcons(state, onChip) }
+            Row(verticalAlignment = Alignment.CenterVertically) { StatusIcons(state, onChip, actions) }
         }
     } else {
         FlowRow(
@@ -125,7 +130,7 @@ internal fun StatusRow(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             LinkPill(state.link, onOpenStatus)
-            StatusIcons(state, onChip)
+            StatusIcons(state, onChip, actions)
         }
     }
 }
@@ -142,7 +147,7 @@ internal fun batteryIcon(d: DetectorUiState): ImageVector = when {
 }
 
 @Composable
-private fun StatusIcons(state: LiveUiState, onChip: (StatusChipKind) -> Unit) {
+private fun StatusIcons(state: LiveUiState, onChip: (StatusChipKind) -> Unit, actions: LiveActions? = null) {
         val d = state.detector
         if (state.link.state == LinkState.CONNECTED || d.batteryPct != null) {
             StatusChip(
@@ -184,19 +189,26 @@ private fun StatusIcons(state: LiveUiState, onChip: (StatusChipKind) -> Unit) {
             WatchLinkUi.NONE -> StatusChip(Icons.Rounded.WatchOff, null, stringResource(R.string.live_status_watch_none), tint = MaterialTheme.colorScheme.onSurfaceVariant, onTap = watchClick, onClickLabel = watchLabel)
             WatchLinkUi.PROBLEM -> StatusChip(Icons.Rounded.WatchOff, null, stringResource(R.string.live_status_watch_problem), tint = MaterialTheme.colorScheme.error, onTap = watchClick, onClickLabel = watchLabel)
         }
-        val a = state.audio
-        val (audioIcon, audioDesc) = when {
-            a.muted -> Icons.AutoMirrored.Rounded.VolumeOff to stringResource(R.string.live_status_audio_muted)
-            a.route == AudioRoute.BLUETOOTH -> Icons.Rounded.Headphones to stringResource(R.string.live_status_audio_bt, a.routeName ?: stringResource(R.string.live_bluetooth))
-            a.route == AudioRoute.WIRED -> Icons.Rounded.Headset to stringResource(R.string.live_status_audio_wired)
-            a.route == AudioRoute.PHONE_SPEAKER -> Icons.AutoMirrored.Rounded.VolumeUp to stringResource(R.string.live_status_audio_speaker)
-            else -> Icons.AutoMirrored.Rounded.VolumeOff to stringResource(R.string.live_status_audio_none)
-        }
-        StatusChip(
-            audioIcon, null, audioDesc,
-            tint = if (a.muted) MaterialTheme.colorScheme.error else null,
-            onTap = { onChip(StatusChipKind.SOUND) }, onClickLabel = stringResource(R.string.live_status_open_sound),
+        // The sound chip is the quick sound-profile picker (tap) and the plain mute switch (long press); see SoundProfilePicker.kt.
+        SoundProfileChip(
+            audio = state.audio,
+            onSelect = { actions?.onSelectSoundProfile?.invoke(it) },
+            onToggleMute = { actions?.onToggleMute?.invoke() },
+            onOpenSettings = { onChip(StatusChipKind.SOUND) },
         )
+        // The peak locator's quick switch: tap toggles it (same preference as Settings), long press estimates now.
+        if (actions != null && state.surveying && state.peak.available) {
+            val on = state.peak.enabled
+            StatusChip(
+                if (on) Icons.Rounded.MyLocation else Icons.Rounded.LocationDisabled, null,
+                stringResource(if (on) R.string.live_peak_chip_on else R.string.live_peak_chip_off),
+                tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                onTap = { actions.onPeakEnabledChange(!on) },
+                onClickLabel = stringResource(if (on) R.string.live_peak_chip_on_click else R.string.live_peak_chip_off_click),
+                onLongTap = if (on) actions.onPeakLocate else null,
+                onLongClickLabel = stringResource(R.string.live_peak_chip_long_click),
+            )
+        }
 }
 
 @Composable
@@ -238,14 +250,16 @@ private fun LinkPill(link: LinkUiState, onOpenStatus: () -> Unit) {
             .semantics { role = Role.Button },
     ) {
         Row(
-            Modifier.padding(start = 10.dp, end = 14.dp).heightIn(min = if (tokens.glove) tokens.touch else 36.dp),
+            // Symmetric padding with the gaps inside the text slot: when the status chips squeeze the pill down to its icon the
+            // icon sits in the middle of the pill instead of off to one side.
+            Modifier.padding(horizontal = 10.dp).heightIn(min = if (tokens.glove) tokens.touch else 36.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.Center,
         ) {
             Icon(icon, null, Modifier.size(18.dp))
             // One line always: when the name does not fit it loses its middle ("RC-110-…001"), never wraps. The full
             // name stays in the content description above.
-            BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+            BoxWithConstraints(Modifier.weight(1f, fill = false).padding(start = 4.dp, end = 4.dp)) {
                 val chosen = if (!constraints.hasBoundedWidth) label else LiveFormat.middleEllipsis(label) { candidate ->
                     measurer.measure(candidate, textStyle, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth
                 }
@@ -278,7 +292,7 @@ private fun LinkPill(link: LinkUiState, onOpenStatus: () -> Unit) {
 }
 
 @Composable
-private fun StatusChip(
+internal fun StatusChip(
     icon: ImageVector,
     text: String?,
     description: String,
@@ -286,12 +300,15 @@ private fun StatusChip(
     /** Tapping opens the settings page behind the chip (a 48 dp target); null = an information-only chip. */
     onTap: (() -> Unit)? = null,
     onClickLabel: String? = null,
+    /** Optional long press (a second, less common action); needs [onTap]. */
+    onLongTap: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
 ) {
     val color = tint ?: MaterialTheme.colorScheme.onSurface
     Row(
         Modifier
             .then(
-                if (onTap != null) Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clip(CircleShape).clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onTap)
+                if (onTap != null) Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clip(CircleShape).combinedClickable(onClickLabel = onClickLabel, role = Role.Button, onLongClickLabel = onLongClickLabel, onLongClick = onLongTap, onClick = onTap)
                 else Modifier.heightIn(min = 36.dp),
             )
             .clearAndSetSemantics {
@@ -299,6 +316,7 @@ private fun StatusChip(
                 if (onTap != null) {
                     role = Role.Button
                     onClick(label = onClickLabel) { onTap(); true }
+                    if (onLongTap != null) onLongClick(label = onLongClickLabel) { onLongTap(); true }
                 }
             }
             .padding(horizontal = if (onTap != null) 8.dp else 2.dp),

@@ -32,9 +32,14 @@
     <string name="search_kw_alarm_doseRateNotice">threshold, limit, level, alert</string>
     <string name="search_kw_alarm_doseRateWarning">threshold, limit, level, alert</string>
     <string name="search_kw_alarm_doseRateDanger">threshold, limit, level, alert</string>
+    <string name="search_kw_alarm_peakLocatorAvailable">pinpoint, locate, find source, hide, button, switch, master</string>
     <string name="search_kw_alarm_hotspotSigma">sigma, statistics, sensitivity</string>
     <string name="search_kw_alarm_noDataWarnMs">watchdog, connection lost, silence, timeout</string>
     <string name="search_kw_alarm_noDataAlarmMs">watchdog, connection lost, silence, timeout</string>
+    <string name="search_kw_alarm_connectionAlertsEnabled">watchdog, connection lost, disconnect, silence, alert, notification, mute</string>
+    <string name="search_kw_alarm_connectionAlertsOnWatch">watch, wrist, vibration, watchdog, connection lost, disconnect</string>
+    <string name="search_kw_alarm_connectionReAlertMs">watchdog, connection lost, repeat, snooze, reminder</string>
+    <string name="search_kw_alarm_announceReconnect">reconnected, connection restored, announce, voice</string>
     <string name="search_kw_alarm_sessionDoseMicroSv">dose limit, total dose, accumulated dose</string>
     <string name="search_kw_audio_volume">loudness, volume</string>
     <string name="search_kw_audio_soundMode">clicks, beeps, tones, Geiger</string>
@@ -45,8 +50,12 @@
     <string name="search_kw_watch_hapticGeiger">vibration, haptic, wrist, clicks</string>
     <string name="search_kw_map_style">satellite, topo, base map, layers</string>
     <string name="search_kw_map_recordTrack">GPS, track, path, location</string>
+    <string name="search_kw_map_spectraAlongWalk">spectrum, spectrogram, walk, interval, uranium, thorium, potassium</string>
+    <string name="search_kw_map_spectraIntervalS">spectrum, spectrogram, walk, interval, uranium, thorium, potassium</string>
     <string name="search_kw_sharing_privateByDefault">private, public, share, finds privacy</string>
     <string name="search_kw_sharing_blurMeters">location blur, fuzzy, coordinates, precision</string>
+    <string name="search_kw_sharing_trimStartEndMeters">trim, crop, cut, home, start, end, track privacy</string>
+    <string name="search_kw_sharing_trimStartEndMinutes">trim, crop, cut, minutes, start, end, track privacy</string>
     <string name="search_kw_sharing_observerName">author, who found it</string>
     <string name="search_kw_doseLog_startDate">personal dose, exposure, yearly dose</string>
     <string name="search_kw_mapOnlineSearch">offline, internet, geocoder, network</string>
@@ -67,4 +76,6 @@
     <string name="search_kw_page_privacy_title">internet, tracking, data, offline</string>
     <string name="search_kw_page_watch_title">watch, wear os, galaxy watch, wrist</string>
     <string name="search_kw_page_map_title">maps, offline maps, tiles</string>
+    <string name="search_kw_audio_soundProfile">silent, quiet, mute, profile, sound profile, ticks, alerts only</string>
+    <string name="search_kw_audio_soundProfiles">profiles, silent, mute, ticks, alerts, voice</string>
 </resources>

@@ -66,6 +66,21 @@ interface EngineCommands {
     /** Speaks a step prompt of the standard measurement (earbuds / speaker), if speech is available. */
     fun speakRockPrompt(prompt: RockPrompt) {}
 
+    // ---- peak locator ------------------------------------------------------------------------
+    /** Estimates the peak now from the last minute and a half of the walk (a hotspot's end does this by itself). */
+    fun requestPeakEstimate() {}
+    /** Forgets the current estimate (pin and card go away). */
+    fun dismissPeak() {}
+    /** Marks a find at the estimated peak position (its accuracy is the estimate's radius); null without an estimate. */
+    suspend fun markPeakFind(): Long? = null
+    /** Starts the pinpoint mode against the current estimate's peak (or the recent maximum). */
+    fun startPinpoint() {}
+    fun stopPinpoint() {}
+    /** Forgets the peak hold of the pinpoint mode. */
+    fun resetPinpointHold() {}
+    /** Plays (or not) the pinpoint pitch in the audio while the pinpoint mode runs. */
+    fun setPinpointAudio(on: Boolean) {}
+
     // ---- spectrum ----------------------------------------------------------------------------
     /** Reads the current (or accumulated) spectrum into [SurveyState.spectrum], with an isotope hint. */
     suspend fun readSpectrum(accumulated: Boolean = false): Result<Spectrum>

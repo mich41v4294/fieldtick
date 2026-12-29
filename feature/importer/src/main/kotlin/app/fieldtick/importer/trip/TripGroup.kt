@@ -1,5 +1,9 @@
 package app.fieldtick.importer.trip
 
+import app.fieldtick.export.KeptRange
+import app.fieldtick.export.SessionTrim
+import app.fieldtick.export.TrimSpec
+import app.fieldtick.export.TrimWindow
 import app.fieldtick.export.TripContent
 import app.fieldtick.export.TripFind
 import app.fieldtick.export.TripPrivacy
@@ -90,21 +94,49 @@ object TripGroup {
 
     fun memberSessionUuid(outingId: String, memberId: String): String = uuidV5("fieldtick-group:$outingId:$memberId")
 
-    /** [base] plus the other members' sessions and finds ([roundMeters] applies to them exactly as to the user's own data). */
-    fun extend(base: TripContent, group: GroupTripExport, roundMeters: Int): TripContent {
+    /**
+     * [base] plus the other members' sessions and finds ([roundMeters] applies to them exactly as to the user's own data).
+     * Trimming: each member's track is trimmed at its own start and end by [trim] (the Settings rule) and kept only inside
+     * [clip] (the time span the user kept of their own walks: an outing usually starts and ends together); their finds outside
+     * the kept part are left out, and a member with fewer than two fixes left is left out with their finds. [excludeFindUuids]:
+     * finds that must stay out whatever the group holds, i.e. the user's own finds that the trim of their own walks left out
+     * (the group's copy of them would otherwise bring them back).
+     */
+    fun extend(
+        base: TripContent,
+        group: GroupTripExport,
+        roundMeters: Int,
+        trim: TrimSpec = TrimSpec.OFF,
+        excludeFindUuids: Set<String> = emptySet(),
+        clip: KeptRange? = null,
+    ): TripContent {
         val haveSessions = base.tracks.map { it.uuid }.toHashSet()
         val haveFinds = base.finds.map { it.uuid }.toHashSet()
         val nameOf = group.members.associate { it.id to it.name.trim() }
+        val windows = group.members.associate { m ->
+            m.id to SessionTrim.window(m.points, trim, { it.tMs }, { it.lat }, { it.lon }, { it.accuracyM })
+        }
+        fun keeps(memberId: String, t: Long): Boolean {
+            val w = windows[memberId] ?: TrimWindow.ALL
+            return !w.blocked && w.keeps(t) && (clip == null || t in clip.fromMs..clip.toMs)
+        }
+        val left = HashSet<String>()
         val tracks = ArrayList(base.tracks)
         for (m in group.members) {
             if (m.isMe || m.points.isEmpty()) continue
+            val trimmed = clip != null || windows[m.id]?.trimmed == true
+            val pts = if (trimmed) m.points.filter { keeps(m.id, it.tMs) } else m.points
+            if (trimmed && pts.size < 2) { left += m.id; continue }
             val uuid = memberSessionUuid(group.outingId, m.id)
             if (!haveSessions.add(uuid)) continue
-            tracks += TripPrivacy.round(track(uuid, group.outingName, m), roundMeters)
+            val kept = if (trimmed) GroupTripMember(m.id, m.name, m.isMe, pts, m.allowsPublicSharing) else m
+            tracks += TripPrivacy.round(track(uuid, group.outingName, kept), roundMeters)
         }
         val finds = ArrayList(base.finds)
         for (f in group.finds) {
             val uuid = f.uuid.lowercase()
+            if (f.memberId in left || !keeps(f.memberId, f.tMs)) continue
+            if (uuid in excludeFindUuids) continue
             if (app.fieldtick.export.TripFormat.normalizeUuid(uuid) == null || !haveFinds.add(uuid)) continue
             val memberUuid = group.members.firstOrNull { it.id == f.memberId && !it.isMe && it.points.isNotEmpty() }
                 ?.let { memberSessionUuid(group.outingId, it.id) }

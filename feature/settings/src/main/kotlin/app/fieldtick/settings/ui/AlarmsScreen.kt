@@ -13,14 +13,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -60,6 +65,7 @@ import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.settings.SettingsActions
 import app.fieldtick.settings.SettingsUiState
 import app.fieldtick.settings.components.ConfirmDialog
+import app.fieldtick.settings.components.ChoiceRow
 import app.fieldtick.settings.components.ContentRow
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
@@ -204,6 +210,32 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
             }
         }
 
+        group("peak", header = { stringResource(R.string.alarms_peak_header) }) {
+            row {
+                SwitchRow(
+                    it, stringResource(R.string.alarms_peak_available), a.peakLocatorAvailable, { v -> set(a.copy(peakLocatorAvailable = v)) },
+                    summary = stringResource(R.string.alarms_peak_available_summary),
+                    leading = { RowIcon(Icons.Rounded.MyLocation) },
+                )
+            }
+            row {
+                SwitchRow(
+                    it, stringResource(R.string.alarms_peak_enabled), a.peakLocatorEnabled, { v -> set(a.copy(peakLocatorEnabled = v)) },
+                    summary = stringResource(R.string.alarms_peak_enabled_summary),
+                    enabled = a.peakLocatorAvailable,
+                    leading = { RowIcon(Icons.Rounded.MyLocation) },
+                )
+            }
+            row {
+                SwitchRow(
+                    it, stringResource(R.string.alarms_peak_speak), a.peakLocatorSpeak, { v -> set(a.copy(peakLocatorSpeak = v)) },
+                    summary = stringResource(R.string.alarms_peak_speak_summary),
+                    enabled = a.peakLocatorAvailable && a.peakLocatorEnabled,
+                    leading = { RowIcon(Icons.Rounded.RecordVoiceOver) },
+                )
+            }
+        }
+
         group("session", header = { stringResource(R.string.alarms_session_header) }) {
             row {
                 SwitchRow(
@@ -247,6 +279,50 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     valueLabel = { v -> Fmt.secondsFromMs(v.roundToInt() * 1000L, locale) },
                     leading = { RowIcon(Icons.Rounded.WarningAmber) },
                     error = issues.firstOrNull { i -> i.field == AlarmField.NO_DATA_ALARM }?.let { i -> issueText(i) },
+                )
+            }
+            row {
+                SwitchRow(
+                    it, stringResource(R.string.alarms_watchdog_alerts), a.connectionAlertsEnabled,
+                    { v -> set(a.copy(connectionAlertsEnabled = v)) },
+                    summary = stringResource(R.string.alarms_watchdog_alerts_summary),
+                    leading = { RowIcon(Icons.Rounded.NotificationsActive) },
+                )
+            }
+            row {
+                SwitchRow(
+                    it, stringResource(R.string.alarms_watchdog_alerts_watch), a.connectionAlertsOnWatch,
+                    { v -> set(a.copy(connectionAlertsOnWatch = v)) },
+                    summary = stringResource(R.string.alarms_watchdog_alerts_watch_summary),
+                    leading = { RowIcon(Icons.Rounded.Watch) },
+                )
+            }
+            row {
+                ChoiceRow(
+                    it, stringResource(R.string.alarms_watchdog_realert),
+                    options = CONNECTION_REALERT_OPTIONS_MS,
+                    selected = nearestReAlert(a.connectionReAlertMs),
+                    onSelect = { v -> set(a.copy(connectionReAlertMs = v)) },
+                    label = { v -> reAlertLabel(v) },
+                    summary = stringResource(R.string.alarms_watchdog_realert_summary),
+                    enabled = a.connectionAlertsEnabled || a.connectionAlertsOnWatch,
+                )
+            }
+            row {
+                SwitchRow(
+                    it, stringResource(R.string.alarms_watchdog_reconnect), a.announceReconnect,
+                    { v -> set(a.copy(announceReconnect = v)) },
+                    summary = stringResource(R.string.alarms_watchdog_reconnect_summary),
+                    leading = { RowIcon(Icons.Rounded.Link) },
+                )
+            }
+        }
+        if (!a.connectionAlertsEnabled && !a.connectionAlertsOnWatch) {
+            block("watchdog_off_warning") {
+                NoticeCard(
+                    kind = NoticeKind.WARNING,
+                    title = stringResource(R.string.alarms_watchdog_off_title),
+                    body = stringResource(R.string.alarms_watchdog_off_body),
                 )
             }
         }
@@ -635,4 +711,19 @@ private fun SigmaExplainer(sigma: Double) {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+/** Re-alert choices for a lost link, ms; 0 = never. */
+internal val CONNECTION_REALERT_OPTIONS_MS = listOf(0L, 30_000L, 60_000L, 300_000L)
+
+/** A stored or imported value that is not one of the choices shows as the nearest one (0 stays "Off"). */
+internal fun nearestReAlert(ms: Long): Long =
+    if (ms <= 0L) 0L else CONNECTION_REALERT_OPTIONS_MS.drop(1).minBy { kotlin.math.abs(it - ms) }
+
+@Composable
+private fun reAlertLabel(ms: Long): String = when (ms) {
+    0L -> stringResource(R.string.alarms_watchdog_realert_off)
+    30_000L -> stringResource(R.string.alarms_watchdog_realert_30s)
+    60_000L -> stringResource(R.string.alarms_watchdog_realert_1m)
+    else -> stringResource(R.string.alarms_watchdog_realert_5m)
 }

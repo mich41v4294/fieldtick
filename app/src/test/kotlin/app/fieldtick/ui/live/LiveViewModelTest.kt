@@ -336,6 +336,22 @@ class LiveViewModelTest {
     }
 
     @Test
+    fun `sound profile picker lists the visible profiles and picking one is saved in the settings`() = runTest(dispatcher) {
+        val vm = vm()
+        val a = vm.actions({}, {}, {})
+        observe(vm) {
+            assertThat(current(vm).audio.profileId).isEqualTo(app.fieldtick.model.SoundProfileIds.TICKS_VOICE)
+            assertThat(current(vm).audio.profiles.map { it.id }).containsExactlyElementsIn(app.fieldtick.model.SoundProfileIds.builtIn).inOrder()
+        }
+        a.onSelectSoundProfile(app.fieldtick.model.SoundProfileIds.SILENT)
+        advanceUntilIdle()
+        assertThat(settings.value.audio.soundProfile).isEqualTo(app.fieldtick.model.SoundProfileIds.SILENT)
+        // The sound settings themselves are untouched: a profile is an overlay.
+        assertThat(settings.value.audio.soundMode).isEqualTo(app.fieldtick.model.AudioConfig().soundMode)
+        observe(vm) { assertThat(current(vm).audio.profileId).isEqualTo(app.fieldtick.model.SoundProfileIds.SILENT) }
+    }
+
+    @Test
     fun `rock result sheet shows rank, then closes on save and deletes on discard`() = runTest(dispatcher) {
         val result = rockResult()
         survey.update { it.copy(rock = RockInfo(running = false, phase = SignalRockPhase.SETTLED, progress = 1f, result = result, savedRockId = 5, savedFindId = 9)) }

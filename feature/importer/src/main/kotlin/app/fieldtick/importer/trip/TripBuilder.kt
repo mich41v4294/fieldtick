@@ -29,6 +29,11 @@ class TripSource(
     val spectra: Map<Long, SpectrumSnapshot> = emptyMap(),
     /** Voice notes by find id; loaded by the caller only when voice notes are shared. */
     val voiceNotes: Map<Long, List<VoiceNote>> = emptyMap(),
+    /**
+     * Set when the start and end were trimmed for the share ([TripTrim]): [samples] and [finds] are already the kept part, and
+     * the track's times and statistics are these instead of the session's stored ones. Null = the whole walk.
+     */
+    val trimmed: app.fieldtick.export.TrimStats? = null,
 )
 
 /** What the user chose in the "Share trip" sheet. */
@@ -124,7 +129,7 @@ object TripBuilder {
         for (src in sources.sortedBy { it.session.startWallMs }) {
             val s = src.session
             val model = publicModel(s.deviceModel, s.deviceSerial)
-            tracks += TripPrivacy.round(track(s, src.samples, model), options.roundMeters)
+            tracks += TripPrivacy.round(track(s, src.samples, model, src.trimmed), options.roundMeters)
             for (fw in src.finds) {
                 val f = fw.find
                 if (!seenFinds.add(f.uuid)) continue
@@ -196,7 +201,7 @@ object TripBuilder {
         )
     }
 
-    private fun track(s: Session, samples: List<SamplePoint>, model: String): TripTrack {
+    private fun track(s: Session, samples: List<SamplePoint>, model: String, trimmed: app.fieldtick.export.TrimStats? = null): TripTrack {
         val sorted = samples.sortedBy { it.wallMs }
         val n = sorted.size
         fun d(f: (SamplePoint) -> Double?) = DoubleArray(n) { i -> f(sorted[i])?.takeIf { it.isFinite() } ?: Double.NaN }
@@ -210,21 +215,23 @@ object TripBuilder {
             }
         }
         val end = s.endWallMs ?: sorted.lastOrNull()?.wallMs ?: s.startWallMs
+        // A trimmed walk starts and ends where the kept part does (real times), with its statistics recomputed.
+        val startMs = trimmed?.firstMs ?: s.startWallMs
         return TripTrack(
             uuid = s.uuid,
             name = s.name,
             note = s.note,
-            startMs = s.startWallMs,
-            endMs = maxOf(end, s.startWallMs),
+            startMs = startMs,
+            endMs = maxOf(trimmed?.lastMs ?: end, startMs),
             deviceModel = model,
             deviceDriver = s.deviceDriver,
             backgroundCps = s.backgroundCps?.takeIf { it.isFinite() },
             backgroundMicroSvH = s.backgroundMicroSvH?.takeIf { it.isFinite() },
             backgroundCapturedAtMs = s.backgroundCapturedAt,
-            maxDoseRate = s.maxDoseRate.finiteOr(0.0),
-            maxCps = s.maxCps.finiteOr(0.0),
-            sessionDoseMicroSv = s.sessionDoseMicroSv.finiteOr(0.0),
-            distanceM = s.distanceM.finiteOr(0.0),
+            maxDoseRate = (trimmed?.maxDoseRate ?: s.maxDoseRate).finiteOr(0.0),
+            maxCps = (trimmed?.maxCps ?: s.maxCps).finiteOr(0.0),
+            sessionDoseMicroSv = (trimmed?.doseMicroSv ?: s.sessionDoseMicroSv).finiteOr(0.0),
+            distanceM = (trimmed?.distanceM ?: s.distanceM).finiteOr(0.0),
             wallMs = LongArray(n) { sorted[it].wallMs },
             cps = d { it.cps }.also { a -> for (i in a.indices) if (a[i].isNaN()) a[i] = 0.0 },
             cpsErrPct = d { it.cpsErrPct }.also { a -> for (i in a.indices) if (a[i].isNaN()) a[i] = 0.0 },

@@ -28,6 +28,42 @@ class AlarmRoutingTest {
     }
 
     @Test
+    fun connectionAlertsOffSilencesNoDataAndLostButNotOtherAlarms() {
+        val off = ctx.copy(connectionAlerts = false)
+        assertThat(AlarmRouting.audioAlert(ev(AlarmEventType.RAISED, AlarmKind.CONNECTION, AlarmLevel.WARNING), off)).isNull()
+        assertThat(AlarmRouting.audioAlert(ev(AlarmEventType.ESCALATED, AlarmKind.CONNECTION, AlarmLevel.CONNECTION_LOST), off)).isNull()
+        assertThat(AlarmRouting.audioAlert(ev(AlarmEventType.REALERT, AlarmKind.CONNECTION, AlarmLevel.CONNECTION_LOST), off)).isNull()
+        assertThat(AlarmRouting.audioAlert(ev(AlarmEventType.RAISED, AlarmKind.DOSE_RATE, AlarmLevel.DANGER, 150.0), off)?.kind)
+            .isEqualTo(AlertKind.DOSE_RATE)
+        assertThat(AlarmRouting.audioAlert(ev(AlarmEventType.ESCALATED, AlarmKind.CONNECTION, AlarmLevel.CONNECTION_LOST), ctx)?.kind)
+            .isEqualTo(AlertKind.CONNECTION_LOST)
+    }
+
+    @Test
+    fun reconnectAnnouncementHasItsOwnSwitch() {
+        val clear = ev(AlarmEventType.CLEARED, AlarmKind.CONNECTION, AlarmLevel.NONE)
+        assertThat(AlarmRouting.audioAlert(clear, ctx.copy(announceReconnect = false))).isNull()
+        assertThat(AlarmRouting.audioAlert(clear, ctx.copy(connectionAlerts = false))?.kind).isEqualTo(AlertKind.CONNECTION_RESTORED)
+        assertThat(AlarmRouting.audioAlerts(listOf(clear), ctx.copy(announceReconnect = false))).isEmpty()
+    }
+
+    @Test
+    fun alertViewDropsTheConnectionAlarmOnlyWhenAlertsAreOff() {
+        fun active(kind: AlarmKind, level: AlarmLevel) = app.fieldtick.alarms.ActiveAlarm(kind, level, null, null, 0, 0, false)
+        val lost = app.fieldtick.alarms.AlarmState(AlarmLevel.CONNECTION_LOST, listOf(active(AlarmKind.CONNECTION, AlarmLevel.CONNECTION_LOST)))
+        assertThat(AlarmRouting.alertView(lost, connectionAlerts = true)).isEqualTo(lost)
+        val v = AlarmRouting.alertView(lost, connectionAlerts = false)
+        assertThat(v.level).isEqualTo(AlarmLevel.NONE)
+        assertThat(v.active).isEmpty()
+        val mixed = app.fieldtick.alarms.AlarmState(
+            AlarmLevel.CONNECTION_LOST,
+            listOf(active(AlarmKind.CONNECTION, AlarmLevel.CONNECTION_LOST), active(AlarmKind.DOSE_RATE, AlarmLevel.WARNING)),
+        )
+        assertThat(AlarmRouting.alertView(mixed, false).level).isEqualTo(AlarmLevel.WARNING)
+        assertThat(lost.level).isEqualTo(AlarmLevel.CONNECTION_LOST) // the real state is untouched
+    }
+
+    @Test
     fun otherClearIsBackToNormalOnlyWhenEverythingCleared() {
         val e = ev(AlarmEventType.CLEARED, AlarmKind.HOTSPOT, AlarmLevel.NONE)
         assertThat(AlarmRouting.audioAlert(e, ctx)?.kind).isEqualTo(AlertKind.BACK_TO_NORMAL)

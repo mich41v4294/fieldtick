@@ -23,6 +23,12 @@ import app.fieldtick.live.HistoryPoint
 import app.fieldtick.live.LinkUiState
 import app.fieldtick.live.LiveUiState
 import app.fieldtick.live.LiveVisuals
+import app.fieldtick.live.PeakEstimateUi
+import app.fieldtick.live.PeakSideUi
+import app.fieldtick.live.PeakUiState
+import app.fieldtick.live.PeakUnavailableUi
+import app.fieldtick.live.PinpointTrendUi
+import app.fieldtick.live.PinpointUi
 import app.fieldtick.live.ReadingUiState
 import app.fieldtick.live.RecordingUiState
 import app.fieldtick.live.RockPhase
@@ -73,6 +79,8 @@ data class LiveExtras(
     val dismissedUnsteadyBackgroundWallMs: Long? = null,
     /** Finds stored for the running recording (database); overrides the engine's in-memory counter when known. */
     val sessionFindsCount: Int? = null,
+    /** The phone's compass heading while a peak estimate is shown (null = none; the direction of travel is used). */
+    val compassHeadingDeg: Float? = null,
 )
 
 /**
@@ -157,6 +165,8 @@ object LiveMapping {
                 route = route(s.audio.outputRoute),
                 routeName = null,
                 announcing = false,
+                profiles = app.fieldtick.model.SoundProfiles.picker(settings.audio),
+                profileId = app.fieldtick.model.SoundProfiles.resolve(settings.audio).id,
             ),
             gps = if (s.gps.fromDetector && running) {
                 GpsUiState(GpsStatus.FIX, s.gps.detectorFix?.accuracyM, fromDetector = true)
@@ -202,8 +212,56 @@ object LiveMapping {
             reduceMotion = x.reduceMotion,
             staleAfterMs = staleAfter,
             alarmNotificationsBlocked = x.alarmNotificationsBlocked,
+            peak = if (running) peak(s, x) else PeakUiState(enabled = settings.alarm.peakLocatorAvailable && settings.alarm.peakLocatorEnabled, available = settings.alarm.peakLocatorAvailable),
         )
     }
+
+    /** Peak locator state for the Live screen: the estimate seen from where the user stands now. */
+    internal fun peak(s: SurveyState, x: LiveExtras): PeakUiState {
+        val p = s.peak
+        if (!p.enabled) return PeakUiState(enabled = false, available = p.available)
+        val fix = s.gps.lastFix
+        val e = p.estimate
+        val estimate = if (e != null && fix != null) {
+            val moving = (fix.speedMps ?: 0f) >= MOVING_MPS && fix.bearingDeg != null
+            val heading = x.compassHeadingDeg?.toDouble() ?: fix.bearingDeg?.toDouble().takeIf { moving } ?: p.travelHeadingDeg
+            val g = app.fieldtick.signal.peak.PeakGuidance.from(e, fix.lat, fix.lon, heading)
+            PeakEstimateUi(
+                distanceM = g.distanceM,
+                side = when (g.side) {
+                    app.fieldtick.signal.peak.PeakSide.AHEAD -> PeakSideUi.AHEAD
+                    app.fieldtick.signal.peak.PeakSide.RIGHT -> PeakSideUi.RIGHT
+                    app.fieldtick.signal.peak.PeakSide.BEHIND -> PeakSideUi.BEHIND
+                    app.fieldtick.signal.peak.PeakSide.LEFT -> PeakSideUi.LEFT
+                    null -> null
+                },
+                radiusM = e.radiusM, inside = g.inside, ageMs = (x.nowWallMs - p.estimatedAtWallMs).coerceAtLeast(0),
+            )
+        } else null
+        val pin = if (p.pinpointActive) {
+            val st = p.pinpoint
+            val sens = s.device?.cpsPerMicroSvH?.takeIf { it > 0 }
+            PinpointUi(
+                percent = st?.percent ?: 0, holdPercent = st?.holdPercent ?: 0, barFill = st?.barFill ?: 0f,
+                trend = when (st?.trend) {
+                    app.fieldtick.signal.peak.PinpointTrend.HOTTER -> PinpointTrendUi.HOTTER
+                    app.fieldtick.signal.peak.PinpointTrend.COLDER -> PinpointTrendUi.COLDER
+                    else -> PinpointTrendUi.STEADY
+                },
+                atPeak = st?.atPeak == true,
+                holdCps = st?.holdCps ?: 0.0,
+                holdDoseRateMicroSvH = st?.let { h -> sens?.let { h.holdCps / it } },
+                audio = p.pinpointAudio, waiting = st == null,
+            )
+        } else null
+        return PeakUiState(
+            enabled = true, estimate = estimate, pinpoint = pin,
+            unavailable = p.unavailable?.let { u -> PeakUnavailableUi.valueOf(u.name) },
+        )
+    }
+
+    private const val MOVING_MPS = 0.8f
+
 
     private fun deviceName(s: SurveyState, strings: LiveStrings): String? {
         val d = s.device

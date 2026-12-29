@@ -56,6 +56,8 @@ data class LiveUiState(
      * channel blocked): a persistent warning with a "Fix" button ([LiveActions.onFixAlarmNotifications]).
      */
     val alarmNotificationsBlocked: Boolean = false,
+    /** Peak locator and pinpoint mode (docs/design/PEAK_LOCATOR.md). */
+    val peak: PeakUiState = PeakUiState(),
 )
 
 @Immutable
@@ -190,6 +192,9 @@ data class AudioUiState(
     /** e.g. "Bluetooth earbuds". */
     val routeName: String? = null,
     val announcing: Boolean = false,
+    /** The quick sound profiles the picker lists (visible ones, in the user's order), and the active one's id. */
+    val profiles: List<app.fieldtick.model.SoundProfile> = app.fieldtick.model.SoundProfiles.defaults(),
+    val profileId: String = app.fieldtick.model.SoundProfileIds.TICKS_VOICE,
 )
 
 enum class GpsStatus { OFF, SEARCHING, FIX }
@@ -247,4 +252,55 @@ data class HistoryPoint(
     val cpsErrPct: Double,
     val doseRateMicroSvH: Double,
     val doseRateErrPct: Double,
+)
+
+enum class PeakSideUi { AHEAD, RIGHT, BEHIND, LEFT }
+
+enum class PinpointTrendUi { HOTTER, COLDER, STEADY }
+
+/** Why an on-demand peak estimate found nothing. */
+enum class PeakUnavailableUi { TOO_LITTLE_DATA, POOR_GPS, STATIONARY, NO_PEAK, TOO_UNCERTAIN }
+
+/** Where the estimated peak is, seen from the user right now. */
+@Immutable
+data class PeakEstimateUi(
+    val distanceM: Double,
+    /** Relative to the heading (compass, else the direction of travel); null when no heading is known. */
+    val side: PeakSideUi?,
+    /** Confidence radius, m. */
+    val radiusM: Double,
+    /** The user stands inside the confidence circle: pinpoint rather than walk. */
+    val inside: Boolean,
+    /** Time since the estimate was made, ms. */
+    val ageMs: Long = 0,
+)
+
+@Immutable
+data class PinpointUi(
+    /** The share of the episode peak, whole percent. */
+    val percent: Int = 0,
+    val holdPercent: Int = 0,
+    /** Bar fill 0..1. */
+    val barFill: Float = 0f,
+    val trend: PinpointTrendUi = PinpointTrendUi.STEADY,
+    val atPeak: Boolean = false,
+    /** Highest dose rate since the hold was reset, µSv/h; null when the detector has none. */
+    val holdDoseRateMicroSvH: Double? = null,
+    val holdCps: Double = 0.0,
+    /** The pitch of the sound follows the reading. */
+    val audio: Boolean = true,
+    /** No reading has arrived since the mode started. */
+    val waiting: Boolean = true,
+)
+
+@Immutable
+data class PeakUiState(
+    /** The peak locator is switched on (Settings and the chip in the status row). */
+    val enabled: Boolean = true,
+    /** The master switch in Settings: when false the chip, card and pinpoint are not offered at all. */
+    val available: Boolean = true,
+    val estimate: PeakEstimateUi? = null,
+    val unavailable: PeakUnavailableUi? = null,
+    /** Non-null while the pinpoint mode runs. */
+    val pinpoint: PinpointUi? = null,
 )

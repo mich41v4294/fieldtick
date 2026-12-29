@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import app.fieldtick.model.SearchEntry
 import app.fieldtick.model.SettingsSearch
@@ -132,5 +133,25 @@ class SettingsFeatureRendersTest {
         compose.waitForIdle()
         compose.onNodeWithText("Obnovit výchozí hodnoty: Zobrazení?").assertExists()
         save("restore_dialog_cs_dark", dialog = true)
+    }
+
+    @Test @Config(qualifiers = "cs-w360dp-h900dp-xhdpi")
+    fun connectionWatchdogCs() {
+        val off = Samples.settings.let { it.copy(settings = it.settings.copy(alarm = it.settings.alarm.copy(connectionAlertsEnabled = false, connectionAlertsOnWatch = false))) }
+        compose.setContent { SettingsPreviewTheme { AlarmsSettingsScreen(off, NoSettingsActions) } }
+        compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction())
+            .performScrollToNode(androidx.compose.ui.test.hasText("Upozornit v telefonu při odpojení detektoru"))
+        compose.waitForIdle()
+        save("connection_watchdog_cs")
+    }
+
+    @Test @Config(qualifiers = "cs-w360dp-h900dp-xhdpi")
+    fun peakLocatorUnavailableCs() {
+        val off = Samples.settings.let { it.copy(settings = it.settings.copy(alarm = it.settings.alarm.copy(peakLocatorAvailable = false))) }
+        compose.setContent { SettingsPreviewTheme { AlarmsSettingsScreen(off, NoSettingsActions) } }
+        compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction())
+            .performScrollToNode(androidx.compose.ui.test.hasText("Hledač vrcholu a přesné hledání"))
+        compose.waitForIdle()
+        save("peak_locator_unavailable_cs")
     }
 }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_ds_profile_silent">Ticho</string>
+    <string name="ft_ds_profile_alerts">Len alarmy</string>
+    <string name="ft_ds_profile_ticks">Cvakanie</string>
+    <string name="ft_ds_profile_ticks_voice">Cvakanie + hlas</string>
+    <string name="ft_ds_profile_part_ticks">Cvakanie</string>
+    <string name="ft_ds_profile_part_voice">Hlásenie hodnôt</string>
+    <string name="ft_ds_profile_part_nothing">Nič nezaznie</string>
+    <string name="ft_ds_profile_alarms_all">Všetky alarmy</string>
+    <string name="ft_ds_profile_alarms_critical">Len vysoké alarmy</string>
+    <string name="ft_ds_profile_alarms_off">Bez zvuku alarmov</string>
+</resources>

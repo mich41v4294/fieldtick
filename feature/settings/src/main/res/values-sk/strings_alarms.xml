@@ -59,6 +59,20 @@
     <string name="alarms_watchdog_footer">Keď nepríde žiadny údaj, dostanete najprv varovanie a potom plný alarm, takže výpadok spojenia nikdy nevyzerá ako „všetko v poriadku“.</string>
     <string name="alarms_watchdog_warn">Varovať po</string>
     <string name="alarms_watchdog_alarm">Alarm po</string>
+    <string name="alarms_watchdog_alerts">Upozorniť v telefóne pri odpojení detektora</string>
+    <string name="alarms_watchdog_alerts_summary">Zvuk, vibrácia, hlas a vyskakovacie upozornenie v telefóne pri stíchnutom spojení. Obrazovka Naživo a oznámenie merania ho naďalej ukazujú. Kanál alarmov môžete stlmiť aj v nastaveniach systému.</string>
+    <string name="alarms_watchdog_alerts_watch">Upozorniť na hodinkách pri odpojení detektora</string>
+    <string name="alarms_watchdog_alerts_watch_summary">Vibrácia a celoobrazovkový alarm na hodinkách. Vypnite, ak chcete upozornenie len v telefóne.</string>
+    <string name="alarms_watchdog_realert">Opakovať upozornenie na stratu spojenia</string>
+    <string name="alarms_watchdog_realert_summary">Kým spojenie chýba a nepotvrdíte ho</string>
+    <string name="alarms_watchdog_realert_off">Vypnuté</string>
+    <string name="alarms_watchdog_realert_30s">30\u00A0s</string>
+    <string name="alarms_watchdog_realert_1m">1\u00A0min</string>
+    <string name="alarms_watchdog_realert_5m">5\u00A0min</string>
+    <string name="alarms_watchdog_reconnect">Oznámiť opätovné pripojenie detektora</string>
+    <string name="alarms_watchdog_reconnect_summary">Prehrá alebo povie „spojenie obnovené“, keď sa vrátia údaje</string>
+    <string name="alarms_watchdog_off_title">Upozornenia na spojenie sú vypnuté</string>
+    <string name="alarms_watchdog_off_body">Keď je detektor odpojený, nemôže zaznieť žiadny alarm dávky, pretože nie sú žiadne údaje. Sledujte obrazovku Naživo: zastaraný údaj je tam označený, ale nič vás nevaruje.</string>
 
     <string name="alarms_battery_header">Batéria</string>
     <string name="alarms_battery_detector">Batéria detektora</string>
@@ -67,6 +81,13 @@
     <string name="alarms_battery_critical">Kritická pri</string>
 
     <string name="alarms_device_header">Záložný alarm v detektore</string>
+    <string name="alarms_peak_header">Hľadač vrcholu</string>
+    <string name="alarms_peak_available">Hľadač vrcholu a presné hľadanie</string>
+    <string name="alarms_peak_available_summary">Zobraziť hľadač vrcholu na obrazovke Naživo. Vypnutím sa skryje jeho tlačidlo a funkcia sa vypne.</string>
+    <string name="alarms_peak_enabled">Odhadnúť, kde bol vrchol</string>
+    <string name="alarms_peak_enabled_summary">Po anomálii odhadne, kde na vašej trase bolo maximum (s korekciou oneskorenia detektora), a ponúkne špendlík na mape, navigáciu a režim presného hľadania</string>
+    <string name="alarms_peak_speak">Povedať to v slúchadlách</string>
+    <string name="alarms_peak_speak_summary">Oznámi „vrchol asi 6 metrov za vami“ raz za anomáliu; pri stlmení mlčí</string>
     <string name="alarms_device_write">Zapísať alarmy do detektora</string>
 
     <string name="alarms_test_header">Vyskúšajte</string>

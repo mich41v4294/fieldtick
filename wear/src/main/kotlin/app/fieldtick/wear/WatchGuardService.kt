@@ -214,7 +214,7 @@ class WatchGuardService : Service() {
             val fresh = f != null &&
                 FreshnessRules.classify(f.link, LiveStore.ageMs(now), readingAgeMs = LiveStore.readingAgeMs(now)) == Freshness.LIVE
             val alarmBusy = AlarmCenter.needsScreen(AlarmCenter.active.value) || now < Haptics.alarmPlayingUntil
-            if (!prefs.hapticGeiger.value || !fresh || alarmBusy) {
+            if (!prefs.hapticGeiger.value || !prefs.ticksAllowed || !fresh || alarmBusy) {
                 delay(1_000)
                 continue
             }

@@ -67,6 +67,9 @@ import app.fieldtick.sessions.model.BlurChoices
 import app.fieldtick.sessions.model.ExportTarget
 import app.fieldtick.sessions.model.GroupShareLines
 import app.fieldtick.sessions.model.SessionExportFormat
+import app.fieldtick.sessions.model.TrimWalkSource
+import app.fieldtick.export.ShareTrim
+import app.fieldtick.export.TrimSpec
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import app.fieldtick.designsystem.FtDialogConfirmButton
@@ -111,20 +114,31 @@ private fun info(f: SessionExportFormat) = when (f) {
 /** Formats that need GPS points to be meaningful. */
 internal fun SessionExportFormat.needsTrack(): Boolean = this != SessionExportFormat.CSV
 
-/** Export choices for a session; each row has Share and Save actions. */
+/**
+ * Export choices for a session; each row has Share and Save actions. "Trim start and end" above them applies to every format
+ * (Share and Save alike) and starts on the Settings default ([trimDefault]).
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExportSheetContent(
     hasTrack: Boolean,
     exporting: SessionExportFormat?,
-    onExport: (SessionExportFormat, ExportTarget) -> Unit,
+    onExport: (SessionExportFormat, ExportTarget, ShareTrim) -> Unit,
     modifier: Modifier = Modifier,
     /** When set, a "Share trip…" row (one `.fieldtick` file with finds, photos and spectra) leads the list. */
     onShareTrip: (() -> Unit)? = null,
     /** Group outing with other members: private destinations include everyone, so the line lists them all. */
     groupLines: GroupShareLines? = null,
+    /** Settings › Sharing › "Hide the start and end of shared tracks": where the trim choice starts. */
+    trimDefault: TrimSpec = TrimSpec.OFF,
+    /** Loads the walk for the trim slider and map; null = no control, the export applies [trimDefault]. */
+    trimWalks: TrimWalkSource? = null,
+    /** The app's map preview for the trim control (null = a plain sketch). */
+    trimMap: TrimMapSlot? = null,
 ) {
-    Column(modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+    val trimState = rememberShareTrimState(trimDefault, trimWalks)
+    val trimBlocked = trimState.blocked
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
         Text(stringResource(R.string.st_export_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() })
         Text(
             stringResource(R.string.st_export_subtitle),
@@ -133,6 +147,7 @@ fun ExportSheetContent(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
         )
         groupLines?.let { GroupShareLinesText(it, Modifier.padding(horizontal = 24.dp)) }
+        if (trimWalks != null) TrimStartEndSection(trimState, trimMap, Modifier.padding(horizontal = 24.dp).padding(top = 8.dp))
         Spacer(Modifier.size(8.dp))
         if (onShareTrip != null) {
             Row(
@@ -156,7 +171,7 @@ fun ExportSheetContent(
         }
         for (f in SessionExportFormat.entries) {
             val i = info(f)
-            val enabled = (hasTrack || !f.needsTrack()) && exporting == null
+            val enabled = (hasTrack || !f.needsTrack()) && exporting == null && !trimBlocked
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -179,10 +194,10 @@ fun ExportSheetContent(
                         }
                     }
                 }
-                IconButton(onClick = { onExport(f, ExportTarget.SAVE) }, enabled = enabled) {
+                IconButton(onClick = { onExport(f, ExportTarget.SAVE, trimState.choice) }, enabled = enabled) {
                     Icon(Icons.Rounded.Download, stringResource(R.string.st_export_save) + " " + stringResource(i.title))
                 }
-                FilledTonalIconButton(onClick = { onExport(f, ExportTarget.SHARE) }, enabled = enabled) {
+                FilledTonalIconButton(onClick = { onExport(f, ExportTarget.SHARE, trimState.choice) }, enabled = enabled) {
                     Icon(Icons.Rounded.IosShare, stringResource(R.string.st_export_share) + " " + stringResource(i.title))
                 }
             }
@@ -195,13 +210,16 @@ fun ExportSheetContent(
 fun ExportSheet(
     hasTrack: Boolean,
     exporting: SessionExportFormat?,
-    onExport: (SessionExportFormat, ExportTarget) -> Unit,
+    onExport: (SessionExportFormat, ExportTarget, ShareTrim) -> Unit,
     onDismiss: () -> Unit,
     onShareTrip: (() -> Unit)? = null,
     groupLines: GroupShareLines? = null,
+    trimDefault: TrimSpec = TrimSpec.OFF,
+    trimWalks: TrimWalkSource? = null,
+    trimMap: TrimMapSlot? = null,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        ExportSheetContent(hasTrack, exporting, onExport, Modifier.navigationBarsPadding(), onShareTrip, groupLines)
+        ExportSheetContent(hasTrack, exporting, onExport, Modifier.navigationBarsPadding(), onShareTrip, groupLines, trimDefault, trimWalks, trimMap)
     }
 }
 
@@ -297,6 +315,10 @@ fun ZhavaMistaContent(
     blockedMessage: String? = null,
     /** GPX with the tracks and finds of the members who allowed public sharing (shown only when there are any). */
     onExportGroupTrack: ((exactConfirmed: Boolean) -> Unit)? = null,
+    /** A walk's "Trim start and end" control ([TrimStartEndSection]); the summary and the exports follow it. Null for a find. */
+    trimSection: (@Composable () -> Unit)? = null,
+    /** The trim would leave nothing of the walk: nothing can be published until a smaller one is chosen. */
+    trimBlocked: Boolean = false,
 ) {
     var ack by rememberSaveable { mutableStateOf(false) }
     val copy = rememberCopier()
@@ -327,6 +349,7 @@ fun ZhavaMistaContent(
             color = if (blurMeters > 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
         )
         if (onBlurChange != null) BlurSelector(blurMeters, onBlurChange)
+        trimSection?.invoke()
         if (isPrivate) {
             Text(stringResource(R.string.st_zhava_private_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -339,18 +362,18 @@ fun ZhavaMistaContent(
             Text(stringResource(R.string.st_zhava_ack), style = MaterialTheme.typography.bodyLarge)
         }
         if (onExportTrack != null) {
-            OutlinedButton(onClick = { guard.run(blurMeters, onExportTrack) }, enabled = ack, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { guard.run(blurMeters, onExportTrack) }, enabled = ack && !trimBlocked, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Route, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
                 Text(stringResource(R.string.st_zhava_step_export))
             }
         }
         if (onExportGroupTrack != null) {
-            OutlinedButton(onClick = { guard.run(blurMeters, onExportGroupTrack) }, enabled = ack, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { guard.run(blurMeters, onExportGroupTrack) }, enabled = ack && !trimBlocked, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Groups, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
                 Text(stringResource(R.string.st_zhava_export_group))
             }
         }
-        OutlinedButton(onClick = { guard.run(blurMeters) { exact -> copy(copyLabel, summary(exact)) } }, enabled = ack, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { guard.run(blurMeters) { exact -> copy(copyLabel, summary(exact)) } }, enabled = ack && !trimBlocked, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
             Text(if (onExportTrack != null) stringResource(R.string.st_zhava_step_copy) else copyLabel)
         }
@@ -358,7 +381,7 @@ fun ZhavaMistaContent(
         if (blockedMessage == null) {
             Button(
                 onClick = { guard.run(blurMeters) { exact -> copy(copyLabel, summary(exact)); onOpenMap(exact) } },
-                enabled = ack,
+                enabled = ack && !trimBlocked,
                 modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
             ) {
                 Icon(Icons.Rounded.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
@@ -381,11 +404,17 @@ fun ZhavaMistaSheet(
     groupLines: GroupShareLines? = null,
     blockedMessage: String? = null,
     onExportGroupTrack: ((exactConfirmed: Boolean) -> Unit)? = null,
+    trimSection: (@Composable () -> Unit)? = null,
+    trimBlocked: Boolean = false,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
             Text(stringResource(R.string.st_zhava_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 12.dp))
-            ZhavaMistaContent(blurMeters, onBlurChange, summary, isPrivate, onOpenMap, Modifier.weight(1f, fill = false), onExportTrack = onExportTrack, groupLines = groupLines, blockedMessage = blockedMessage, onExportGroupTrack = onExportGroupTrack)
+            ZhavaMistaContent(
+                blurMeters, onBlurChange, summary, isPrivate, onOpenMap, Modifier.weight(1f, fill = false), onExportTrack = onExportTrack,
+                groupLines = groupLines, blockedMessage = blockedMessage, onExportGroupTrack = onExportGroupTrack,
+                trimSection = trimSection, trimBlocked = trimBlocked,
+            )
         }
     }
 }

@@ -528,6 +528,7 @@ private fun appEntryProvider(
                     key.sessionId, onBack = back, onOpenFind = { nav.openDetail(Route.FindDetail(it)) },
                     onShowCommunityNearby = { lat, lon -> onMapFocus(MapFocus.Community(lat, lon)); nav.navigateIn(Tab.MAP, Route.Map) },
                     onOpenGroupLeaderboard = { outingHex -> nav.navigateIn(Tab.SETTINGS, Route.GroupLeaderboard(null, app.fieldtick.model.board.ArchiveKeys.outing(outingHex))) },
+                    onOpenSpectrum = { nav.navigate(Route.SpectrumSnapshot(it)) },
                 )
             }
             entry<Route.FindDetail> { key ->

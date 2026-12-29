@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Geology overlay (Macrostrat bedrock map) and the tap-to-identify card. -->
+<resources>
+    <string name="ft_geo_layer_title">Geologie</string>
+    <string name="ft_geo_layer_description">Celosvětová geologie podloží z Macrostratu. Klepnutím na mapu zjistíte horninovou jednotku v daném bodě. Jen online; zobrazené dlaždice zůstanou chvíli v mezipaměti.</string>
+    <string name="ft_geo_opacity">Neprůhlednost geologie: %1$d&#160;%%</string>
+    <string name="ft_geo_opacity_label">Neprůhlednost geologie</string>
+    <string name="ft_geo_attribution">Geologie: Macrostrat (CC BY 4.0) a původní zdroje map</string>
+    <string name="ft_geo_legend_link">Mapa a legenda Macrostratu</string>
+    <string name="ft_geo_card_label">Horninová jednotka v klepnutém bodě: %1$s</string>
+    <string name="ft_geo_loading">Zjišťuji horninovou jednotku…</string>
+    <string name="ft_geo_none">V tomto bodě není zakreslená žádná horninová jednotka.</string>
+    <string name="ft_geo_offline">Bez připojení a toto místo ještě není uložené. Zkuste to znovu online.</string>
+    <string name="ft_geo_failed">Geologická služba neodpověděla. Zkuste to později.</string>
+    <string name="ft_geo_retry">Zkusit znovu</string>
+    <string name="ft_geo_close">Zavřít</string>
+    <string name="ft_geo_saved">Uložená odpověď</string>
+    <string name="ft_geo_rock_types">Typy hornin</string>
+    <string name="ft_geo_age">Stáří</string>
+    <string name="ft_geo_source">Zdroj</string>
+    <string name="ft_geo_open_source">Otevřít záznam zdroje</string>
+    <string name="ft_geo_hint">Hornina tohoto druhu má často zvýšenou přirozenou radioaktivitu. Jistotu dá jen měření.</string>
+</resources>

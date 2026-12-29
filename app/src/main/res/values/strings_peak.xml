@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_nav_name_peak">Estimated peak</string>
+    <string name="ft_nav_sub_peak">Estimate: the real maximum is inside the circle</string>
+    <string name="ft_peak_mark_find">Mark as find</string>
+    <string name="ft_peak_find_marked">Find marked at the estimated peak</string>
+    <string name="ft_live_peak_on">Peak locator on</string>
+    <string name="ft_live_peak_off">Peak locator off</string>
+</resources>

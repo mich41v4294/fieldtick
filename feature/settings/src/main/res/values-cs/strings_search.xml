@@ -34,9 +34,14 @@
     <string name="search_kw_alarm_doseRateNotice">práh, limit, úroveň, výstraha</string>
     <string name="search_kw_alarm_doseRateWarning">práh, limit, úroveň, výstraha</string>
     <string name="search_kw_alarm_doseRateDanger">práh, limit, úroveň, výstraha</string>
+    <string name="search_kw_alarm_peakLocatorAvailable">hledání, přesné hledání, lokalizace, skrýt, tlačítko, vypínač</string>
     <string name="search_kw_alarm_hotspotSigma">sigma, statistika, citlivost</string>
     <string name="search_kw_alarm_noDataWarnMs">hlídač, ztráta spojení, ticho, časový limit</string>
     <string name="search_kw_alarm_noDataAlarmMs">hlídač, ztráta spojení, ticho, časový limit</string>
+    <string name="search_kw_alarm_connectionAlertsEnabled">hlídač, ztráta spojení, odpojení, ticho, upozornění, oznámení, ztlumit</string>
+    <string name="search_kw_alarm_connectionAlertsOnWatch">hodinky, zápěstí, vibrace, ztráta spojení, odpojení</string>
+    <string name="search_kw_alarm_connectionReAlertMs">hlídač, ztráta spojení, opakování, odložit, připomenutí</string>
+    <string name="search_kw_alarm_announceReconnect">znovu připojeno, spojení obnoveno, oznámit, hlas</string>
     <string name="search_kw_alarm_sessionDoseMicroSv">limit dávky, celková dávka, nasbíraná dávka</string>
     <string name="search_kw_audio_volume">hlasitost, hlasitě</string>
     <string name="search_kw_audio_soundMode">cvakání, pípání, tóny, Geiger</string>
@@ -47,8 +52,12 @@
     <string name="search_kw_watch_hapticGeiger">vibrace, haptika, zápěstí, cvakání</string>
     <string name="search_kw_map_style">satelit, turistická, podkladová mapa, vrstvy</string>
     <string name="search_kw_map_recordTrack">GPS, trasa, stopa, poloha</string>
+    <string name="search_kw_map_spectraAlongWalk">spektrum, spektrogram, trasa, interval, uran, thorium, draslík</string>
+    <string name="search_kw_map_spectraIntervalS">spektrum, spektrogram, trasa, interval, uran, thorium, draslík</string>
     <string name="search_kw_sharing_privateByDefault">soukromé, veřejné, sdílet, soukromí nálezů</string>
     <string name="search_kw_sharing_blurMeters">rozostření polohy, nepřesná poloha, souřadnice, přesnost</string>
+    <string name="search_kw_sharing_trimStartEndMeters">oříznout, zkrátit, domov, začátek, konec, soukromí trasy</string>
+    <string name="search_kw_sharing_trimStartEndMinutes">oříznout, zkrátit, minuty, začátek, konec, soukromí trasy</string>
     <string name="search_kw_sharing_observerName">autor, kdo našel</string>
     <string name="search_kw_doseLog_startDate">osobní dávka, expozice, roční dávka</string>
     <string name="search_kw_mapOnlineSearch">offline, internet, vyhledávač míst, síť</string>
@@ -69,4 +78,6 @@
     <string name="search_kw_page_privacy_title">internet, sledování, data, offline</string>
     <string name="search_kw_page_watch_title">hodinky, wear os, galaxy watch, zápěstí</string>
     <string name="search_kw_page_map_title">mapy, offline mapy, dlaždice</string>
+    <string name="search_kw_audio_soundProfile">ticho, tichý, ztlumit, ztlumení, profil, zvukový profil, cvakání, jen alarmy</string>
+    <string name="search_kw_audio_soundProfiles">profily, ticho, ztlumit, cvakání, alarmy, hlas</string>
 </resources>

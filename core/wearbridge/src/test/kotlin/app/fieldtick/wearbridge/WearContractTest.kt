@@ -67,7 +67,7 @@ class WearContractTest {
         ).inOrder()
         assertThat(WatchAction.entries.map { it.name to it.ordinal }).containsExactly(
             "ANNOUNCE" to 0, "MUTE_TOGGLE" to 1, "MARK_FIND" to 2, "ACK_ALARM" to 3, "SET_BACKGROUND" to 4,
-            "LOCATOR_BEEP" to 5, "TOGGLE_RECORDING" to 6, "START_ROCK_MEASUREMENT" to 7,
+            "LOCATOR_BEEP" to 5, "TOGGLE_RECORDING" to 6, "START_ROCK_MEASUREMENT" to 7, "EXIT_PINPOINT" to 8,
         ).inOrder()
         assertThat(GuardStatus.entries.map { it.name to it.ordinal }).containsExactly(
             "IDLE" to 0, "RUNNING" to 1, "REFUSED" to 2, "STOPPED_BY_USER" to 3, "AUTO_STOPPED" to 4,
@@ -319,7 +319,7 @@ class WearContractTest {
             announceItems = setOf(AnnounceItem.DOSE_RATE, AnnounceItem.TREND), unit = DoseRateUnit.NANO_SV_H,
         )
         assertThat(m.encode()).hasLength(WatchSettingsMessage.SIZE)
-        assertThat(hex(m.encode())).isEqualTo("0103" + "0807060504030201" + "3c00" + "14" + "09" + "01")
+        assertThat(hex(m.encode())).isEqualTo("0103" + "0807060504030201" + "3c00" + "14" + "09" + "01" + "0b")
         assertThat(WatchSettingsMessage.decode(m.encode())).isEqualTo(m)
     }
 

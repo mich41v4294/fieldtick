@@ -11,8 +11,11 @@ import app.fieldtick.audio.speech.PhraseBuilder
 import app.fieldtick.audio.speech.SpeechLanguage
 import app.fieldtick.audio.synth.Earcon
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AlarmSounds
 import app.fieldtick.model.AudioConfig
 import app.fieldtick.model.DoseRateUnit
+import app.fieldtick.model.SoundProfiles
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -83,7 +86,14 @@ class AudioOutputs(
     )
 
     private val scheduler = AnnouncementScheduler(config)
-    @Volatile private var config = config
+    @Volatile private var config = SoundProfiles.effective(config)
+    /** Which alarms the active quick sound profile lets sound (see [SoundProfile.alarms]). */
+    @Volatile private var alarmSounds = SoundProfiles.resolve(config).alarms
+    private var profileId = config.soundProfile
+    private val _allMuted = MutableStateFlow(false)
+    /** The user's mute: silences everything (ticks, voice and alarm sounds). Unsaved. */
+    val allMutedState: StateFlow<Boolean> get() = _allMuted
+    val isAllMuted: Boolean get() = _allMuted.value
     private var pendingAlarmSpeech = 0
     @Volatile private var unit = unit
     private var lastReading: AudioReading? = null
@@ -136,7 +146,15 @@ class AudioOutputs(
     }
 
     /** Applies settings. Cheap; call on every settings change. */
-    fun applyConfig(config: AudioConfig, unit: DoseRateUnit): Unit = synchronized(lock) {
+    fun applyConfig(settings: AudioConfig, unit: DoseRateUnit): Unit = synchronized(lock) {
+        // The active quick sound profile masks the settings: ticks/voice may be switched off, never forced on.
+        val config = SoundProfiles.effective(settings)
+        alarmSounds = SoundProfiles.resolve(settings).alarms
+        // Picking another profile ends a temporary mute (the picker is the explicit choice).
+        if (settings.soundProfile != profileId) {
+            profileId = settings.soundProfile
+            if (_allMuted.value) setAllMuted(false) else if (engine.isMuted) setMuted(false)
+        }
         this.config = config
         this.unit = unit
         scheduler.config = config
@@ -163,6 +181,7 @@ class AudioOutputs(
         // With the headset gone (ticks suspended), don't chatter from the pocket speaker.
         if (engine.state.value.ticksSuspended) return
         if (PhoneWatchAudioRules.phoneDefersReadings(route, watchCoverage)) return
+        if (_allMuted.value) return
         if (scheduler.onReading(r.elapsedMs, spoken)) {
             if (isCallMode(audioManager?.mode ?: AudioManager.MODE_NORMAL)) return
             val items = config.announceItems
@@ -174,7 +193,9 @@ class AudioOutputs(
     }
 
     /** An alarm transition (raise, escalate, clear). Call once per transition, not per reading. */
-    fun onAlert(a: AudioAlert): Unit = synchronized(lock) {
+    fun onAlert(a: AudioAlert, force: Boolean = false): Unit = synchronized(lock) {
+        // [force]: a preview the user asked for (Settings) sounds even while muted or with alarm sounds off.
+        if (!force && (_allMuted.value || !alarmAllowed(a))) return
         val earcon = earconFor(a)
         val safety = isSafety(a)
         var leadIn = 0L
@@ -207,6 +228,7 @@ class AudioOutputs(
      * @return false if debounced or speech unavailable.
      */
     fun announceNow(): Boolean = synchronized(lock) {
+        if (_allMuted.value) return false
         val now = clock()
         if (!scheduler.requestNow(now)) return false
         val active = sessionActive
@@ -228,6 +250,7 @@ class AudioOutputs(
 
     /** A find was marked: earcon plus a short confirmation. */
     fun onFindMarked(number: Int? = null): Unit = synchronized(lock) {
+        if (_allMuted.value) return
         if (sessionActive) engine.playEarcon(Earcon.FIND_MARKED)
         scheduler.markOtherSpeech(clock())
         val u = unit
@@ -238,6 +261,7 @@ class AudioOutputs(
 
     /** Rock measurement progress, e.g. every 10 s while measuring. */
     fun onRockProgress(elapsedS: Int, relErrPct: Double?): Unit = synchronized(lock) {
+        if (_allMuted.value) return
         scheduler.markOtherSpeech(clock())
         val u = unit
         announcer.speak(SpeechPriority.REQUESTED) { lang -> PhraseBuilder(lang, u).rockProgress(elapsedS, relErrPct) }
@@ -245,6 +269,7 @@ class AudioOutputs(
 
     /** Rock measurement settled: earcon plus the result. */
     fun onRockSettled(doseRateMicroSvH: Double, backgroundRatio: Double?, relErrPct: Double?): Unit = synchronized(lock) {
+        if (_allMuted.value) return
         if (sessionActive) engine.playEarcon(Earcon.ROCK_SETTLED)
         scheduler.markOtherSpeech(clock())
         val u = unit
@@ -255,12 +280,14 @@ class AudioOutputs(
 
     /** A step prompt of the standard rock measurement (wizard / hands-free). */
     fun onRockPrompt(prompt: app.fieldtick.audio.speech.RockPrompt): Unit = synchronized(lock) {
+        if (_allMuted.value) return
         scheduler.markOtherSpeech(clock())
         announcer.speak(SpeechPriority.REQUESTED) { lang -> app.fieldtick.audio.speech.RockPrompts.text(prompt, lang) }
     }
 
     /** Sweep-helper / navigate-to guidance: short sentences, spoken at "requested" priority (never over an alarm). */
     fun speakGuidance(speech: app.fieldtick.audio.speech.GuidanceSpeech): Unit = synchronized(lock) {
+        if (_allMuted.value) return
         scheduler.markOtherSpeech(clock())
         announcer.speak(SpeechPriority.REQUESTED) { lang -> app.fieldtick.audio.speech.GuidancePhrases.text(speech, lang) }
     }
@@ -273,6 +300,18 @@ class AudioOutputs(
     }
 
     val isMuted: Boolean get() = engine.isMuted
+
+    /**
+     * The user's mute: ticks, voice (routine and alarm speech) and alarm sounds all go quiet, until unmuted. Visual alarm
+     * indications are unaffected. Unlike [setMuted] (ticks only, also used by the tick feedback guard) this is the one
+     * every mute button calls.
+     */
+    fun setAllMuted(muted: Boolean): Unit = synchronized(lock) {
+        if (muted == _allMuted.value) return
+        _allMuted.value = muted
+        if (muted) announcer.stop()
+        setMuted(muted)
+    }
 
     /**
      * Pauses ticks and routine speech while a voice note is recorded or played, without an earcon and without
@@ -298,7 +337,17 @@ class AudioOutputs(
         onHeadsetGesture(g)
     }
 
+    private fun alarmAllowed(a: AudioAlert): Boolean = alarmAllowed(alarmSounds, a)
+
     companion object {
+        /** The quick sound profile's alarm rule; a lost or restored link counts as critical. */
+        internal fun alarmAllowed(sounds: AlarmSounds, a: AudioAlert): Boolean = when (sounds) {
+            AlarmSounds.ALL -> true
+            AlarmSounds.OFF -> false
+            AlarmSounds.CRITICAL -> SoundProfiles.allows(sounds, a.level) || a.kind in CRITICAL_KINDS
+        }
+
+        private val CRITICAL_KINDS = setOf(AlertKind.NO_DATA, AlertKind.CONNECTION_LOST, AlertKind.CONNECTION_RESTORED)
         private const val EARCON_GAP_MS = 120L
         private const val STALE_READING_MS = 5_000L
 

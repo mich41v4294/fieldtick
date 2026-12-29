@@ -1,7 +1,9 @@
 package app.fieldtick.engine
 
 import app.fieldtick.audio.OutputRoute
+import app.fieldtick.model.AlarmSounds
 import app.fieldtick.model.AppSettings
+import app.fieldtick.model.SoundProfiles
 import app.fieldtick.wearbridge.WatchSettingsMessage
 
 /*
@@ -12,7 +14,18 @@ import app.fieldtick.wearbridge.WatchSettingsMessage
  */
 
 /** The watch-speaker settings message for [s]. Equal settings give equal messages (used to detect changes). */
-internal fun watchSettingsMessage(s: AppSettings) = WatchSettingsMessage(
+internal fun watchSettingsMessage(s: AppSettings, muted: Boolean = false): WatchSettingsMessage {
+    // The active sound profile and the mute decide what the watch may play: ticks (speaker + haptic Geiger), readings
+    // and alarm sounds (speaker earcon + alarm buzz). Mute silences everything. The visual alarm still shows.
+    val profile = SoundProfiles.resolve(s.audio)
+    return watchSettingsMessageRaw(s).copy(
+        ticks = profile.ticks && !muted,
+        voice = profile.voice && !muted,
+        alarms = if (muted) AlarmSounds.OFF else profile.alarms,
+    )
+}
+
+private fun watchSettingsMessageRaw(s: AppSettings) = WatchSettingsMessage(
     speaker = s.watch.speaker,
     speakerChangedAtMs = s.watch.speakerChangedAtMs,
     announceIntervalS = s.audio.announceIntervalS.takeIf { s.audio.announceEnabled } ?: 0,

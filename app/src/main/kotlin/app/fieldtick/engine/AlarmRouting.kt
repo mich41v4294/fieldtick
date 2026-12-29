@@ -31,18 +31,25 @@ object AlarmRouting {
         val doseRateMicroSvH: Double?,
         val ratio: Double?,
         val detectorBatteryPct: Int?,
+        /** `AlarmConfig.connectionAlertsEnabled`: off = no audible/spoken alert for the no-data warning or lost link. */
+        val connectionAlerts: Boolean = true,
+        /** `AlarmConfig.announceReconnect`: say / play "connection restored". */
+        val announceReconnect: Boolean = true,
     )
 
     fun audioAlert(e: AlarmEvent, ctx: Context): AudioAlert? {
         if (!e.announce) return null
         if (e.type == AlarmEventType.CLEARED) {
             return when {
-                e.kind == AlarmKind.CONNECTION -> AudioAlert(AlertKind.CONNECTION_RESTORED, AlarmLevel.NONE)
+                e.kind == AlarmKind.CONNECTION ->
+                    if (ctx.announceReconnect) AudioAlert(AlertKind.CONNECTION_RESTORED, AlarmLevel.NONE) else null
                 ctx.overallAfter == AlarmLevel.NONE ->
                     AudioAlert(AlertKind.BACK_TO_NORMAL, AlarmLevel.NONE, doseRateMicroSvH = ctx.doseRateMicroSvH)
                 else -> null
             }
         }
+        // The link state stays visible (banner, notification); only the audible/spoken alert is the user's choice.
+        if (e.kind == AlarmKind.CONNECTION && !ctx.connectionAlerts) return null
         val v = e.value?.takeIf { it.isFinite() }
         return when (e.kind) {
             AlarmKind.CONNECTION -> AudioAlert(
@@ -76,6 +83,17 @@ object AlarmRouting {
         val raises = alerts.filter { it.kind != AlertKind.BACK_TO_NORMAL && it.kind != AlertKind.CONNECTION_RESTORED }
             .sortedByDescending { app.fieldtick.audio.AudioOutputs.severityOf(it) } // stable: ties keep engine order
         return raises + clears
+    }
+
+    /**
+     * The alarm state as phone alerts and the watch see it: with connection alerts off the CONNECTION rule is
+     * left out, so a silent link raises no heads-up, vibration or watch card (the Live screen and the survey
+     * notification still show it from the real state).
+     */
+    fun alertView(state: AlarmState, connectionAlerts: Boolean): AlarmState {
+        if (connectionAlerts) return state
+        val active = state.active.filter { it.kind != AlarmKind.CONNECTION }
+        return AlarmState(active.maxOfOrNull { it.level } ?: AlarmLevel.NONE, active)
     }
 
     /** Text for the watch alarm card / notification: the most urgent active alarm. */

@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import app.fieldtick.designsystem.FtTonalButton
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
@@ -71,6 +73,9 @@ fun NavigateToFindCard(
     /** Spoken guidance switch (null = the card has none); [onVoiceGuidance] receives the new state. */
     voiceGuidance: Boolean? = null,
     onVoiceGuidance: (Boolean) -> Unit = {},
+    /** An extra action under the card (e.g. "Mark as find" for the estimated peak); null = none. */
+    actionLabel: String? = null,
+    onAction: () -> Unit = {},
 ) {
     val g: Guidance? = Navigation.guidance(position, target, headingDeg)
     // Short-way-round animation of the arrow rotation (the target direction on screen).
@@ -85,6 +90,7 @@ fun NavigateToFindCard(
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
+        Column {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(
                 shape = MaterialShapes.Cookie9Sided.toShape(),
@@ -152,6 +158,12 @@ fun NavigateToFindCard(
                     Icon(MapIcons.Close, contentDescription = stringResource(R.string.nav_stop))
                 }
             }
+        }
+        if (actionLabel != null) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.End) {
+                FtTonalButton(onClick = onAction) { Text(actionLabel) }
+            }
+        }
         }
     }
 }

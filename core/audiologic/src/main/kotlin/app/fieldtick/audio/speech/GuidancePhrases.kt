@@ -27,6 +27,9 @@ sealed interface GuidanceSpeech {
 
     data object NavArrived : GuidanceSpeech
 
+    /** Peak locator: the estimated peak is about [distanceM] metres away, [turn] relative to the user's heading. */
+    data class PeakLocated(val distanceM: Int, val turn: GuideTurn) : GuidanceSpeech
+
     /** A short sentence another feature built per language (the car-mode voice cues): [textFor] returns the words. */
     class Phrase(val textFor: (SpeechLanguage) -> String) : GuidanceSpeech
 }
@@ -59,10 +62,29 @@ object GuidancePhrases {
         }
         is GuidanceSpeech.NavDistance -> "${distance(s.distanceM, lang)}${turn(s.turn, lang)}"
         is GuidanceSpeech.Phrase -> s.textFor(lang)
+        is GuidanceSpeech.PeakLocated -> peak(s, lang)
         GuidanceSpeech.NavArrived -> when (lang) {
             SpeechLanguage.EN -> "You have arrived."
             SpeechLanguage.CS -> "Jste na místě."
             SpeechLanguage.SK -> "Ste na mieste."
+        }
+    }
+
+    private fun peak(s: GuidanceSpeech.PeakLocated, lang: SpeechLanguage): String {
+        val d = metres(s.distanceM.coerceAtLeast(1), lang)
+        return when (lang) {
+            SpeechLanguage.EN -> "Peak about $d " + when (s.turn) {
+                GuideTurn.STRAIGHT -> "ahead."; GuideTurn.LEFT -> "to your left."; GuideTurn.RIGHT -> "to your right."
+                GuideTurn.BEHIND -> "behind you."; GuideTurn.UNKNOWN -> "away."
+            }
+            SpeechLanguage.CS -> "Vrchol asi $d " + when (s.turn) {
+                GuideTurn.STRAIGHT -> "před vámi."; GuideTurn.LEFT -> "vlevo."; GuideTurn.RIGHT -> "vpravo."
+                GuideTurn.BEHIND -> "za vámi."; GuideTurn.UNKNOWN -> "daleko."
+            }
+            SpeechLanguage.SK -> "Vrchol približne $d " + when (s.turn) {
+                GuideTurn.STRAIGHT -> "pred vami."; GuideTurn.LEFT -> "vľavo."; GuideTurn.RIGHT -> "vpravo."
+                GuideTurn.BEHIND -> "za vami."; GuideTurn.UNKNOWN -> "ďaleko."
+            }
         }
     }
 

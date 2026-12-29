@@ -139,7 +139,14 @@ internal fun SessionsRoute(onOpenSession: (Long) -> Unit, onTabSelected: (Record
         SessionsScreen(state, actions)
     }
     if (exportFor != null) {
-        ExportSheet(hasTrack = true, exporting = exporting, onExport = vm::export, onDismiss = vm::dismissExport, onShareTrip = vm::openTripFromExport)
+        val id = exportFor
+        ExportSheet(
+            hasTrack = true, exporting = exporting, onExport = { f, t, trim -> vm.export(f, t, trim) }, onDismiss = vm::dismissExport,
+            onShareTrip = vm::openTripFromExport,
+            trimDefault = remember { trimDefaultOf(shareSettings) },
+            trimWalks = remember(id) { { vm.trimWalks(listOfNotNull(id)) } },
+            trimMap = trimMapSlot(shareSettings),
+        )
     }
     tripFor?.let { ids ->
         val picked = state.items.filter { it.id in ids }
@@ -160,6 +167,9 @@ internal fun SessionsRoute(onOpenSession: (Long) -> Unit, onTabSelected: (Record
             onConfirm = { options -> TripSharePrefs.saveAuthor(context, options.author); vm.shareTrip(ids, options) },
             onDismiss = vm::dismissTrip,
             groupPeople = picked.mapNotNull { it.group?.people }.maxOrNull() ?: 0,
+            trimDefault = remember { trimDefaultOf(shareSettings) },
+            trimWalks = remember(ids) { { vm.trimWalks(ids) } },
+            trimMap = trimMapSlot(shareSettings),
         )
     }
     RecordsEffects(vm.effects, snackbar, deps.files, onBack = {})
@@ -172,6 +182,8 @@ fun SessionDetailRoute(
     onOpenFind: (Long) -> Unit,
     onShowCommunityNearby: ((Double, Double) -> Unit)? = null,
     onOpenGroupLeaderboard: ((outingId: String) -> Unit)? = null,
+    /** Opens a saved spectrum (a stretch of the walk saved from its spectrogram). */
+    onOpenSpectrum: (Long) -> Unit = {},
 ) {
     val deps = rememberRecordsDeps()
     val context = LocalContext.current
@@ -197,8 +209,21 @@ fun SessionDetailRoute(
     val openBoard by rememberUpdatedState(onOpenGroupLeaderboard)
     val shareLocation by rememberUpdatedState(app.fieldtick.ui.location.LocalShareLocation.current)
     val sessionPrivate by rememberUpdatedState(state.header?.isPrivate ?: true)
+    val openSpectrum by rememberUpdatedState(onOpenSpectrum)
+    val stretchScope = rememberCoroutineScope()
+    val resourcesNow by rememberUpdatedState(androidx.compose.ui.platform.LocalResources.current)
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val localeNow by rememberUpdatedState(locale)
     val actions = remember(vm) {
         object : SessionDetailActions by vm {
+            override fun onOpenStretchSpectrum(fromMs: Long, toMs: Long) {
+                stretchScope.launch {
+                    val zone = java.time.ZoneId.systemDefault()
+                    val title = app.fieldtick.sessions.format.SessionFormat.timeRange(fromMs, toMs, localeNow, zone)
+                    val id = vm.saveStretchSpectrum(fromMs, toMs, resourcesNow.getString(R.string.rec_stretch_spectrum_name, title))
+                    if (id != null) openSpectrum(id)
+                }
+            }
             override fun onBack() = back()
             override fun onOpenFind(id: Long) = openFind(id)
             override fun onOpenGroupLeaderboard(outingId: String) { openBoard?.invoke(outingId) }
@@ -209,6 +234,7 @@ fun SessionDetailRoute(
             }
             override fun savedTripAuthor(): String = TripSharePrefs.author(context)
             override fun savedTripBlurMeters(): Int = settingsNow.sharing.blurMeters.coerceAtLeast(0)
+            override fun savedTrim(): app.fieldtick.export.TrimSpec = trimDefaultOf(settingsNow)
             override fun onShareTrip(options: app.fieldtick.sessions.model.TripShareOptions) {
                 TripSharePrefs.saveAuthor(context, options.author)
                 vm.onShareTrip(options)
@@ -220,6 +246,7 @@ fun SessionDetailRoute(
         SessionDetailScreen(
             state = state,
             actions = actions,
+            trimMapSlot = trimMapSlot(settings),
             mapSlot = if (state.hasTrack && map.track.isNotEmpty()) {
                 { m ->
                     val c = app.fieldtick.map.GeoBounds.of(map.track.map { app.fieldtick.map.LatLon(it.lat, it.lon) })?.center
@@ -287,6 +314,9 @@ fun FindsRoute(onOpenFind: (Long) -> Unit, onOpenRockHelp: () -> Unit = {}, onTa
             defaultBlurMeters = shareSettings.sharing.blurMeters.coerceAtLeast(0),
             onConfirm = { options -> TripSharePrefs.saveAuthor(context, options.author); vm.shareTrip(ids, options) },
             onDismiss = vm::dismissTrip,
+            trimDefault = remember { trimDefaultOf(shareSettings) },
+            trimWalks = remember(ids) { { vm.trimWalks(ids) } },
+            trimMap = trimMapSlot(shareSettings),
         )
     }
     RecordsEffects(vm.effects, snackbar, deps.files, onBack = {})
@@ -595,4 +625,18 @@ internal fun hintText(context: Context, h: IsotopeHint): String? {
         HintConfidence.HIGH -> R.string.rec_conf_high
     }
     return context.getString(R.string.rec_hint_format, context.getString(name), context.getString(conf))
+}
+
+/** Settings › Sharing › "Hide the start and end of shared tracks": where every sheet's trim choice starts. */
+internal fun trimDefaultOf(settings: AppSettings): app.fieldtick.export.TrimSpec =
+    app.fieldtick.export.TrimSpec.of(settings.sharing.trimStartEndMeters, settings.sharing.trimStartEndMinutes)
+
+/** The share sheets' trim map: the app's MapLibre preview with the cut parts and new ends ([TrimMapPreview]). */
+@Composable
+internal fun trimMapSlot(settings: AppSettings): app.fieldtick.sessions.ui.TrimMapSlot {
+    val style = settings.map.style
+    val alarm = settings.alarm
+    return remember(style, alarm) {
+        { walks, modifier -> TrimMapPreview(style, walks, app.fieldtick.map.DoseColorScale(alarm = alarm), modifier) }
+    }
 }

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Spectrum along the walk: spectrogram, spectrum of a stretch, track colouring by U / Th / K (docs/design/SPECTRUM_ANALYSIS.md). -->
+    <string name="swalk_title">Spectrum along the walk</string>
+    <string name="swalk_hint">Energy runs upwards, time to the right, brightness is the count rate on a log scale. Tap or drag to move the cursor.</string>
+    <string name="swalk_a11y">Spectrogram of the walk: %1$d slices of about %2$d s, up to %3$d keV</string>
+    <string name="swalk_summary">%1$d slices of about %2$d s each</string>
+    <string name="swalk_low">Few counts</string>
+    <string name="swalk_high">Many counts</string>
+    <string name="swalk_pick">Pick a stretch</string>
+    <string name="swalk_pick_hint">Drag across the spectrogram to mark a stretch, or move the scrubber and use Start here and End here. The map shows the cursor too.</string>
+    <string name="swalk_start_here">Start here</string>
+    <string name="swalk_end_here">End here</string>
+    <string name="swalk_open_stretch">Spectrum of the stretch</string>
+    <string name="swalk_whole">Whole walk</string>
+    <string name="swalk_clear">Clear the stretch</string>
+    <string name="swalk_moment_title">Spectrum at the cursor</string>
+    <string name="swalk_moment">%1$s · %2$d s · %3$s counts</string>
+    <string name="swalk_no_moment">Tap the spectrogram to see the spectrum of a moment.</string>
+    <string name="swalk_plot_a11y">Spectrum, counts per channel on a log scale against energy up to %1$d keV, %2$s counts in total</string>
+    <string name="swalk_sheet_title">Spectrum of this stretch</string>
+    <string name="swalk_sheet_range">%1$s – %2$s</string>
+    <string name="swalk_live">Live time</string>
+    <string name="swalk_counts">Counts</string>
+    <string name="swalk_rate">Count rate</string>
+    <string name="swalk_slices_used">%1$d slices</string>
+    <string name="swalk_chain_title">Series in this stretch</string>
+    <string name="swalk_chain_k">K-40</string>
+    <string name="swalk_chain_u">U series</string>
+    <string name="swalk_chain_th">Th series</string>
+    <string name="swalk_chain_none">Too few counts to tell the series apart.</string>
+    <string name="swalk_chain_share">%1$s %2$d %%</string>
+    <string name="swalk_chain_note">Indicative only: window counts without a background, rough built-in sensitivities, secular equilibrium assumed.</string>
+    <string name="swalk_open_spectrum">Open in Spectrum</string>
+    <string name="swalk_empty_stretch">No slices in this stretch.</string>
+    <string name="swalk_colour_title">Track colour</string>
+    <string name="swalk_colour_dose">Dose rate</string>
+    <string name="swalk_colour_chain">U / Th / K</string>
+    <string name="swalk_colour_hint">Blue is potassium, orange uranium series, pink thorium series; grey means too few counts. Indicative only.</string>
+    <string name="swalk_colour_grey">Too few counts</string>
+    <string name="swalk_export">Export spectrogram (.rcspg)</string>
+    <string name="swalk_export_empty">This walk has no spectrogram to export.</string>
+</resources>

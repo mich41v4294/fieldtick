@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Geology overlay (Macrostrat bedrock map) and the tap-to-identify card. -->
+<resources>
+    <string name="ft_geo_layer_title">Geology</string>
+    <string name="ft_geo_layer_description">Worldwide bedrock geology from Macrostrat. Tap the map to see the rock unit at that point. Online only; tiles you viewed stay cached for a while.</string>
+    <string name="ft_geo_opacity">Geology opacity: %1$d&#160;%%</string>
+    <string name="ft_geo_opacity_label">Geology opacity</string>
+    <string name="ft_geo_attribution">Geology: Macrostrat (CC BY 4.0) and the original map sources</string>
+    <string name="ft_geo_legend_link">Macrostrat map and legend</string>
+    <string name="ft_geo_card_label">Rock unit at the tapped point: %1$s</string>
+    <string name="ft_geo_loading">Looking up the rock unit…</string>
+    <string name="ft_geo_none">No mapped rock unit at this point.</string>
+    <string name="ft_geo_offline">No connection, and this place is not saved yet. Try again when you are online.</string>
+    <string name="ft_geo_failed">The geology service could not answer. Try again later.</string>
+    <string name="ft_geo_retry">Try again</string>
+    <string name="ft_geo_close">Close</string>
+    <string name="ft_geo_saved">Saved answer</string>
+    <string name="ft_geo_rock_types">Rock types</string>
+    <string name="ft_geo_age">Age</string>
+    <string name="ft_geo_source">Source</string>
+    <string name="ft_geo_open_source">Open source record</string>
+    <string name="ft_geo_hint">Rock of this kind often has elevated natural radioactivity. Only a measurement tells.</string>
+</resources>

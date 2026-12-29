@@ -288,13 +288,17 @@ class CommunityViewModel(
             namesJob?.cancel()
         }
         val unnamedIds = layer(sourceId)?.allPoints.orEmpty().filter { it.title == null }.map { it.id }.toSet()
-        val todo = ids.distinct().filter { it in unnamedIds && namesTried.add(sourceId to it) }.take(namesBudget)
+        val todo = ids.distinct().filter { it in unnamedIds && (sourceId to it) !in namesTried }.take(namesBudget)
+        namesTried.addAll(todo.map { sourceId to it }) // only what is really asked; ids beyond the budget stay askable
         if (todo.isEmpty()) return
         namesBudget -= todo.size
         val prev = namesJob
         namesJob = viewModelScope.launch {
             prev?.join()
-            for (id in todo) (s.pointDetail(id, false) as? LoadResult.Ok)?.let { learnTitle(sourceId, id, it.value.data.title) }
+            for (id in todo) {
+                val ok = s.pointDetail(id, false) as? LoadResult.Ok
+                if (ok != null) learnTitle(sourceId, id, ok.value.data.title) else namesTried.remove(sourceId to id) // a failed (offline) lookup may be retried
+            }
         }
     }
 

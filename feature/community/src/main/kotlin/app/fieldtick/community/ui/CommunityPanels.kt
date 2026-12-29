@@ -222,8 +222,9 @@ internal fun NearMeContent(state: CommunityUiState, colors: CommunityColors, act
                 // Viewport sources only know what has been loaded around the map: say so.
                 state.enabledLayers.filter { it.isViewport }.forEach { l -> Hint(stringResource(R.string.cm_near_loaded_only, l.info.displayName)) }
                 val unnamed = n.items.filter { it.kind == RecordKind.POINT && it.title == null }
+                val openingKey = remember { "near:${System.nanoTime()}" } // a new key each time Near me is opened: fresh name budget
                 LaunchedEffect(unnamed.map { it.sourceId to it.id }) {
-                    unnamed.groupBy { it.sourceId }.forEach { (src, items) -> actions.onNeedNames(src, items.map { it.id }, "near") }
+                    unnamed.groupBy { it.sourceId }.forEach { (src, items) -> actions.onNeedNames(src, items.map { it.id }, openingKey) }
                 }
                 for (item in n.items) {
                     val info = state.info(item.sourceId)

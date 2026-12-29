@@ -1,5 +1,6 @@
 package app.fieldtick.community.vm
 
+import app.fieldtick.community.data.LoadError
 import app.fieldtick.community.data.AreaQuery
 import app.fieldtick.community.data.Capability
 import app.fieldtick.community.data.CommunityArea
@@ -64,8 +65,9 @@ class CommunityAreasViewModelTest {
         val areaCalls = ArrayList<Boolean>()
         private val stamp = now
         val detailCalls = ArrayList<Long>()
+        var detailOffline = false
         override suspend fun pointDetail(id: Long, force: Boolean): LoadResult<app.fieldtick.community.data.CommunityPointDetail> =
-            LoadResult.Ok(Loaded(app.fieldtick.community.data.CommunityPointDetail(id.also { detailCalls += it }, "Skutečný název", null, null, null, null, null, null, null, null, null, null, null, emptyList(), emptyList(), false, false), stamp, fromCache = false, stale = false))
+            if (detailOffline) LoadResult.Failed(LoadError.OFFLINE).also { detailCalls += id } else LoadResult.Ok(Loaded(app.fieldtick.community.data.CommunityPointDetail(id.also { detailCalls += it }, "Skutečný název", null, null, null, null, null, null, null, null, null, null, null, emptyList(), emptyList(), false, false), stamp, fromCache = false, stale = false))
         override suspend fun points(area: AreaQuery?, force: Boolean) = LoadResult.Ok(Loaded(points, stamp, fromCache = false, stale = false))
         override suspend fun areas(force: Boolean): LoadResult<List<CommunityArea>> {
             areaCalls += force
@@ -170,6 +172,29 @@ class CommunityAreasViewModelTest {
         runCurrent()
         assertThat(source.detailCalls).hasSize(20)
         assertThat(source.detailCalls.toSet()).hasSize(20)
+    }
+
+    @Test
+    fun `a failed name lookup is retried and a reopened list gets a fresh budget`() = runTest(dispatcher) {
+        val many = (1L..30L).map { place.copy(id = it, title = null, lat = 50.0 + it * 0.0005) }
+        source = Source(listOf(dump), many, now, setOf(Capability.POINTS, Capability.AREAS))
+        val vm = CommunityViewModel(listOf(source), CommunityPrefs.InMemory(enabled = setOf("s")), now = { now }).also { runCurrent() }
+        source.detailOffline = true
+        vm.requestPointNames("s", listOf(1L, 2L), "near:1")
+        runCurrent()
+        assertThat(source.detailCalls).containsExactly(1L, 2L).inOrder()
+        // Back online: the same ids are asked again (failures are not remembered) and succeed.
+        source.detailOffline = false
+        vm.requestPointNames("s", listOf(1L, 2L), "near:2")
+        runCurrent()
+        assertThat(source.detailCalls).containsExactly(1L, 2L, 1L, 2L).inOrder()
+        assertThat(vm.state.value.layer("s")!!.allPoints.first { it.id == 1L }.title).isEqualTo("Skutečný název")
+        // A new opening key (Near me reopened) restores the full budget of 20.
+        vm.requestPointNames("s", (3L..30L).toList(), "near:3")
+        runCurrent()
+        vm.requestPointNames("s", (3L..30L).toList(), "near:4")
+        runCurrent()
+        assertThat(source.detailCalls.drop(4).toSet().size).isEqualTo(28)
     }
 
     @Test

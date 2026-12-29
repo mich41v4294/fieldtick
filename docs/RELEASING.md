@@ -678,5 +678,5 @@ reasonably expects the data to be shared"**, and anonymised data; on-device-only
 **Decision (2026-12-26): declare "No data collected".** Nothing is collected unless the user opts in for debugging
 (*Capture raw data*, off by default, and the bug-report ZIP), and even then the files stay on the device until the user shares
 them; nothing is shared automatically. Requests the user triggers straight to third-party services (map tiles, Žhavá místa,
-Safecast reads, photos linked in an imported GPX point the user opens, the user's own MQTT broker) go to those services, never to the developer, and the policy (section 3) lists them.
+Safecast reads (the map area, plus individual point details by id for the rows of an open list, at most 20 per list, to show real names), photos linked in an imported GPX point the user opens, the user's own MQTT broker) go to those services, never to the developer, and the policy (section 3) lists them.
 Safecast/Žhavá místa are read-only; the app uploads no measurements anywhere.

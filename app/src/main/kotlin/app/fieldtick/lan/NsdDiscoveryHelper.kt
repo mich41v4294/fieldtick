@@ -31,7 +31,7 @@ interface NsdDiscoveryBackend {
 }
 
 /**
- * mDNS / NSD discovery helper that gates `DiscoveryRequest.FLAG_SHOW_PICKER` on `SDK_INT >= 37`
+ * mDNS / NSD discovery helper that gates `DiscoveryRequest.FLAG_SHOW_PICKER` on `SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN`
  * and falls back to standard DNS-SD discovery on API ≤ 36.
  */
 class NsdDiscoveryHelper(

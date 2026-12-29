@@ -315,7 +315,7 @@ internal fun LazyListScope.deviceValueDisplaySection(state: DeviceUiState, actio
                 it, stringResource(R.string.device_value_display), ValueDisplay.entries, state.valueDisplay,
                 actions::onValueDisplayChange,
                 label = { v -> stringResource(if (v == ValueDisplay.SMOOTHED) R.string.device_value_smoothed else R.string.device_value_detector) },
-                summary = stringResource(R.string.device_value_display_summary), leading = { RowIcon(Icons.Rounded.FilterAlt) },
+                summary = stringResource(R.string.device_value_display_summary), leading = { FtRowIcon(Icons.Rounded.FilterAlt) },
             )
         }
     }

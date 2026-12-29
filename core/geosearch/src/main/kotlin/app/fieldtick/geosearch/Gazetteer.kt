@@ -145,7 +145,7 @@ class Gazetteer private constructor(private val buf: ByteBuffer) {
      * cells instead of every place; null where nothing qualifies.
      */
     fun nearestLarger(targets: List<GazetteerPlace>, minPopulation: Int = GRID_MIN_POPULATION, maxM: Double = 80_000.0): List<GazetteerPlace?> {
-        val kLat = Math.toRadians(1.0) * 6_371_008.8
+        val kLat = app.fieldtick.geo.Geo.METERS_PER_DEG_LAT
         val minPop = maxOf(minPopulation, GRID_MIN_POPULATION)
         return targets.map { target ->
             val cosLat = Math.cos(Math.toRadians(target.lat)).coerceAtLeast(0.01)

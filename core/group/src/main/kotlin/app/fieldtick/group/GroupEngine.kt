@@ -2293,7 +2293,8 @@ class GroupEngine(
     }
 
     private fun distanceM(la1: Double, lo1: Double, la2: Double, lo2: Double): Double {
-        val dy = (la2 - la1) * 111_195.0; val dx = (lo2 - lo1) * 111_195.0 * Math.cos(Math.toRadians((la1 + la2) / 2))
+        val dy = (la2 - la1) * app.fieldtick.geo.Geo.METERS_PER_DEG_LAT
+        val dx = (lo2 - lo1) * app.fieldtick.geo.Geo.metersPerDegLon((la1 + la2) / 2)
         return Math.hypot(dx, dy)
     }
 

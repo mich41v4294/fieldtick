@@ -33,7 +33,7 @@ internal object PreviewData {
             val t = i / 400.0
             val lat = LAT0 + t * 0.0006
             val lon = LON0 + 0.0008 * sin(t * 18) + 0.00005 * cos(t * 90)
-            val dLat = (lat - hot.lat) * 111_320
+            val dLat = (lat - hot.lat) * app.fieldtick.geo.Geo.METERS_PER_DEG_LAT
             val dLon = (lon - hot.lon) * 71_000
             val dose = 0.12 + 2.4 * exp(-(dLat * dLat + dLon * dLon) / 200.0)
             val level = when {

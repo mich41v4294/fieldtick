@@ -147,7 +147,7 @@ internal fun SchematicMap(
             }
             position?.let {
                 val c = p(it.lat, it.lon)
-                val accPx = (it.accuracyM / 111_320.0 * proj.scale).toFloat()
+                val accPx = (it.accuracyM / app.fieldtick.geo.Geo.METERS_PER_DEG_LAT * proj.scale).toFloat()
                 drawCircle(Color(0x221A73E8), accPx, c)
                 drawCircle(Color(0x661A73E8), accPx, c, style = Stroke(1.dp.toPx()))
                 drawCircle(Color.White, 11.dp.toPx(), c)

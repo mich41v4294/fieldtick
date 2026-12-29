@@ -37,41 +37,17 @@ object TrackSimplifier {
     }
 
     /**
-     * Douglas–Peucker: returns a keep-mask for points so that no dropped point deviates more than
-     * [epsilonMeters] from the simplified line. Iterative (no recursion depth issues at 30 k points).
+     * Douglas–Peucker (the shared `:core:geo` implementation) on a local projection: returns a keep-mask so that no
+     * dropped point deviates more than [epsilonMeters] from the simplified line.
      */
     fun douglasPeucker(lats: DoubleArray, lons: DoubleArray, epsilonMeters: Double): BooleanArray {
         val n = lats.size
         require(lons.size == n)
-        val keep = BooleanArray(n)
-        if (n == 0) return keep
-        keep[0] = true
-        keep[n - 1] = true
         if (n <= 2 || epsilonMeters <= 0.0) return BooleanArray(n) { true }
         val proj = LocalProjection(lats[0], lons[0])
         val xs = DoubleArray(n) { proj.x(lons[it]) }
         val ys = DoubleArray(n) { proj.y(lats[it]) }
-        val stack = ArrayDeque<Long>()
-        stack.addLast(pack(0, n - 1))
-        val eps2 = epsilonMeters * epsilonMeters
-        while (stack.isNotEmpty()) {
-            val p = stack.removeLast()
-            val a = (p ushr 32).toInt()
-            val b = (p and 0xFFFFFFFFL).toInt()
-            if (b - a < 2) continue
-            var maxD = -1.0
-            var idx = -1
-            for (i in a + 1 until b) {
-                val d = segDist2(xs[i], ys[i], xs[a], ys[a], xs[b], ys[b])
-                if (d > maxD) { maxD = d; idx = i }
-            }
-            if (maxD > eps2) {
-                keep[idx] = true
-                stack.addLast(pack(a, idx))
-                stack.addLast(pack(idx, b))
-            }
-        }
-        return keep
+        return app.fieldtick.geo.Simplify.mask(xs, ys, epsilonMeters)
     }
 
     /** Simplify with DP, increasing the tolerance until at most [maxPoints] remain. */
@@ -84,19 +60,6 @@ object TrackSimplifier {
             mask = douglasPeucker(lats, lons, eps)
         }
         return mask
-    }
-
-    private fun pack(a: Int, b: Int): Long = (a.toLong() shl 32) or (b.toLong() and 0xFFFFFFFFL)
-
-    /** Squared distance from (px,py) to segment (ax,ay)-(bx,by). */
-    internal fun segDist2(px: Double, py: Double, ax: Double, ay: Double, bx: Double, by: Double): Double {
-        val dx = bx - ax
-        val dy = by - ay
-        val len2 = dx * dx + dy * dy
-        val t = if (len2 == 0.0) 0.0 else (((px - ax) * dx + (py - ay) * dy) / len2).coerceIn(0.0, 1.0)
-        val ex = ax + t * dx - px
-        val ey = ay + t * dy - py
-        return ex * ex + ey * ey
     }
 }
 

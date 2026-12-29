@@ -57,15 +57,10 @@ object SweepPlanCodec {
         val pts = l.points.map { proj.toPoint(it) }
         val open = if (l.closed) pts.dropLast(1) else pts
         val keep = BooleanArray(open.size)
-        fun dp(s: Int, e: Int) {
-            if (e <= s + 1) return
-            var best = -1.0
-            var idx = -1
-            for (i in s + 1 until e) {
-                val d = segDist(open[i], open[s], open[e % open.size])
-                if (d > best) { best = d; idx = i }
-            }
-            if (best > tol) { keep[idx] = true; dp(s, idx); dp(idx, e) }
+        fun mark(ptsIdx: List<Int>) {
+            // DP over the chain of vertices [ptsIdx]; the shared implementation keeps its ends.
+            val m = app.fieldtick.geo.Simplify.mask(DoubleArray(ptsIdx.size) { open[ptsIdx[it]].x }, DoubleArray(ptsIdx.size) { open[ptsIdx[it]].y }, tol)
+            for (k in ptsIdx.indices) if (m[k]) keep[ptsIdx[k]] = true
         }
         if (l.closed) {
             if (open.size <= 3) return l
@@ -75,12 +70,10 @@ object SweepPlanCodec {
                 val d = Math.hypot(open[i].x - open[0].x, open[i].y - open[0].y)
                 if (d > fd) { fd = d; far = i }
             }
-            keep[0] = true; keep[far] = true
-            dp(0, far)
-            dp(far, open.size) // wraps to vertex 0
+            mark((0..far).toList())
+            mark((far until open.size).toList() + 0) // wraps to vertex 0
         } else {
-            keep[0] = true; keep[open.size - 1] = true
-            dp(0, open.size - 1)
+            mark(open.indices.toList())
         }
         val kept = l.points.filterIndexed { i, _ -> i < open.size && keep[i] }
         val out = if (l.closed) {
@@ -88,14 +81,6 @@ object SweepPlanCodec {
             kept + kept.first()
         } else kept
         return l.copy(points = out, lengthM = Polyline.lengthM(out))
-    }
-
-    private fun segDist(p: LocalProjection.Pt, a: LocalProjection.Pt, b: LocalProjection.Pt): Double {
-        val dx = b.x - a.x
-        val dy = b.y - a.y
-        val l2 = dx * dx + dy * dy
-        val t = if (l2 <= 1e-12) 0.0 else (((p.x - a.x) * dx + (p.y - a.y) * dy) / l2).coerceIn(0.0, 1.0)
-        return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
     }
 
     private fun write(plan: SweepPlan, ref: GeoPoint): String {

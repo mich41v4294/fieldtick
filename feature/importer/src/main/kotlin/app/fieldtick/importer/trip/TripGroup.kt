@@ -1,6 +1,7 @@
 package app.fieldtick.importer.trip
 
 import app.fieldtick.export.KeptRange
+import app.fieldtick.geo.Geo
 import app.fieldtick.export.SessionTrim
 import app.fieldtick.export.TrimSpec
 import app.fieldtick.export.TrimWindow
@@ -10,11 +11,7 @@ import app.fieldtick.export.TripPrivacy
 import app.fieldtick.export.TripTrack
 import java.security.MessageDigest
 import java.util.UUID
-import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 /** One fix of a group member's track (plain data: the importer module knows nothing of `:core:group`). */
 class GroupTripPoint(
@@ -213,13 +210,5 @@ object TripGroup {
         )
     }
 
-    private fun meters(a: GroupTripPoint, b: GroupTripPoint): Double {
-        val r = 6_371_000.0
-        val p1 = Math.toRadians(a.lat)
-        val p2 = Math.toRadians(b.lat)
-        val dp = p2 - p1
-        val dl = Math.toRadians(b.lon - a.lon)
-        val h = sin(dp / 2) * sin(dp / 2) + cos(p1) * cos(p2) * sin(dl / 2) * sin(dl / 2)
-        return 2 * r * atan2(sqrt(h), sqrt(1 - h))
-    }
+    private fun meters(a: GroupTripPoint, b: GroupTripPoint): Double = Geo.distanceM(a.lat, a.lon, b.lat, b.lon)
 }

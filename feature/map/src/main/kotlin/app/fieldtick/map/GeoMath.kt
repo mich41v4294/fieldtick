@@ -1,51 +1,37 @@
 package app.fieldtick.map
 
+import app.fieldtick.geo.Geo
+import app.fieldtick.geo.GeoPoint
 import java.util.Locale
 import kotlin.math.PI
-import kotlin.math.asin
 import kotlin.math.atan
-import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.math.sqrt
 import kotlin.math.tan
 
 /** Small, allocation-free geodesy helpers. Accuracy is ample for walking-scale distances. */
 object GeoMath {
-    const val EARTH_RADIUS_M = 6_371_008.8
+    const val EARTH_RADIUS_M = Geo.EARTH_RADIUS_M
 
     /** Metres per degree of latitude (mean); also the equatorial metres per degree of longitude. */
-    const val METERS_PER_DEG_LAT = 111_320.0
+    const val METERS_PER_DEG_LAT = Geo.METERS_PER_DEG_LAT
 
     private const val DEG = PI / 180.0
 
-    fun metersPerDegLon(latDeg: Double): Double = METERS_PER_DEG_LAT * cos(latDeg * DEG).coerceAtLeast(1e-6)
+    fun metersPerDegLon(latDeg: Double): Double = Geo.metersPerDegLon(latDeg)
 
     /** Great-circle (haversine) distance in metres. */
-    fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        val p1 = lat1 * DEG
-        val p2 = lat2 * DEG
-        val dp = (lat2 - lat1) * DEG
-        val dl = (lon2 - lon1) * DEG
-        val a = sin(dp / 2).let { it * it } + cos(p1) * cos(p2) * sin(dl / 2).let { it * it }
-        return 2 * EARTH_RADIUS_M * asin(sqrt(a.coerceIn(0.0, 1.0)))
-    }
+    fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double = Geo.distanceM(lat1, lon1, lat2, lon2)
 
     fun distanceMeters(a: LatLon, b: LatLon): Double = distanceMeters(a.lat, a.lon, b.lat, b.lon)
 
     /** Initial great-circle bearing from 1 to 2, degrees clockwise from true north in [0, 360). */
-    fun bearingDeg(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        val p1 = lat1 * DEG
-        val p2 = lat2 * DEG
-        val dl = (lon2 - lon1) * DEG
-        val y = sin(dl) * cos(p2)
-        val x = cos(p1) * sin(p2) - sin(p1) * cos(p2) * cos(dl)
-        return normalizeDeg(atan2(y, x) / DEG)
-    }
+    fun bearingDeg(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double =
+        Geo.bearingDeg(GeoPoint(lat1, lon1), GeoPoint(lat2, lon2))
 
     fun bearingDeg(from: LatLon, to: LatLon): Double = bearingDeg(from.lat, from.lon, to.lat, to.lon)
 
@@ -64,13 +50,8 @@ object GeoMath {
 
     /** Destination after travelling [distanceM] on [bearingDeg] (spherical). */
     fun destination(lat: Double, lon: Double, bearingDeg: Double, distanceM: Double): LatLon {
-        val d = distanceM / EARTH_RADIUS_M
-        val b = bearingDeg * DEG
-        val p1 = lat * DEG
-        val l1 = lon * DEG
-        val p2 = asin(sin(p1) * cos(d) + cos(p1) * sin(d) * cos(b))
-        val l2 = l1 + atan2(sin(b) * sin(d) * cos(p1), cos(d) - sin(p1) * sin(p2))
-        return LatLon(p2 / DEG, normalizeLon(l2 / DEG))
+        val d = Geo.destination(GeoPoint(lat, lon), bearingDeg, distanceM)
+        return LatLon(d.lat, d.lon)
     }
 
     fun normalizeLon(lon: Double): Double {

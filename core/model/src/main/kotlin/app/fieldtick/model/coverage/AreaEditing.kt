@@ -256,38 +256,9 @@ object BoundaryWalk {
         return kept.dropLast(1).map { open[it] }
     }
 
-    /** Indices (ascending, including both ends) of the points that stay. Iterative, so long walks cannot overflow the stack. */
-    fun douglasPeucker(p: List<LocalProjection.Pt>, tolM: Double): List<Int> {
-        val n = p.size
-        if (n <= 2) return List(n) { it }
-        val keep = BooleanArray(n)
-        keep[0] = true; keep[n - 1] = true
-        val stack = ArrayDeque<IntArray>()
-        stack.addLast(intArrayOf(0, n - 1))
-        while (stack.isNotEmpty()) {
-            val (a, b) = stack.removeLast().let { it[0] to it[1] }
-            if (b <= a + 1) continue
-            var worst = -1.0
-            var at = -1
-            for (i in a + 1 until b) {
-                val d = distToSegment(p[i], p[a], p[b])
-                if (d > worst) { worst = d; at = i }
-            }
-            if (worst > tolM && at > 0) {
-                keep[at] = true
-                stack.addLast(intArrayOf(a, at)); stack.addLast(intArrayOf(at, b))
-            }
-        }
-        return (0 until n).filter { keep[it] }
-    }
-
-    private fun distToSegment(p: LocalProjection.Pt, a: LocalProjection.Pt, b: LocalProjection.Pt): Double {
-        val dx = b.x - a.x
-        val dy = b.y - a.y
-        val len2 = dx * dx + dy * dy
-        val t = if (len2 <= 1e-12) 0.0 else (((p.x - a.x) * dx + (p.y - a.y) * dy) / len2).coerceIn(0.0, 1.0)
-        return hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
-    }
+    /** Indices (ascending, including both ends) of the points that stay (the shared `:core:geo` Douglas-Peucker). */
+    fun douglasPeucker(p: List<LocalProjection.Pt>, tolM: Double): List<Int> =
+        app.fieldtick.geo.Simplify.indices(DoubleArray(p.size) { p[it].x }, DoubleArray(p.size) { p[it].y }, tolM)
 }
 
 /** A circle around a point as a polygon. */

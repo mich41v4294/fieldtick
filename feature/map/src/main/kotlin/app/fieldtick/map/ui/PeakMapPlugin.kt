@@ -93,8 +93,8 @@ class PeakMapPlugin : GeoJsonOverlayPlugin() {
 
         /** The circle as lon/lat pairs (closed ring), 48 points, flat-earth metres. */
         fun circle(lat: Double, lon: Double, radiusM: Double): List<Pair<Double, Double>> {
-            val mPerLat = 111_195.0
-            val mPerLon = mPerLat * cos(Math.toRadians(lat)).coerceAtLeast(1e-6)
+            val mPerLat = app.fieldtick.geo.Geo.METERS_PER_DEG_LAT
+            val mPerLon = app.fieldtick.geo.Geo.metersPerDegLon(lat)
             return (0..48).map { i ->
                 val a = Math.PI * 2 * i / 48
                 Pair(lon + radiusM * sin(a) / mPerLon, lat + radiusM * cos(a) / mPerLat)

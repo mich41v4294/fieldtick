@@ -33,6 +33,10 @@ import app.fieldtick.model.coverage.GeoPoint
 import app.fieldtick.model.coverage.GeoPolygon
 import app.fieldtick.model.coverage.LocalProjection
 import app.fieldtick.model.terrain.DemGrid
+import app.fieldtick.R
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertIsNotEnabled
 import app.fieldtick.model.terrain.TerrainInfo
 import app.fieldtick.model.terrain.TerrainKind
 import app.fieldtick.prefs.UiPrefs
@@ -228,6 +232,30 @@ class MapCoverageScreenshotTest {
         compose.waitForIdle()
         snap("plan_expanded")
         compose.onNodeWithText("Line spacing", useUnmergedTree = true).assertExists()
+    }
+
+    private fun str(id: Int) = ApplicationProvider.getApplicationContext<Context>().getString(id)
+
+    @Test fun theDirectionControlIsGreyedOutWhenAutomaticFollowsTheTerrain() {
+        RuntimeEnvironment.setQualifiers("+cs-w360dp-h800dp-xhdpi")
+        plan() // the hillside: Automatic resolves to terrain-following lines
+        setCards()
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithContentDescription(str(R.string.ft_cov_sheet_expand)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(str(R.string.ft_cov_dir_manual)).assertIsNotEnabled()
+        compose.onNodeWithText(str(R.string.ft_cov_dir_manual)).performScrollTo()
+        compose.waitForIdle()
+        snap("plan_direction_automatic")
+        c.setPlanMode(app.fieldtick.model.coverage.SweepMode.STRAIGHT)
+        waitFor("straight") { c.ui.plan?.computation?.preview?.plan?.mode == app.fieldtick.model.coverage.SweepMode.STRAIGHT }
+        compose.waitForIdle()
+        compose.onNodeWithText(str(R.string.ft_cov_dir_manual)).assertIsEnabled()
+        c.setPlanBearing(40f)
+        compose.waitForIdle()
+        compose.onNodeWithText(str(R.string.ft_cov_dir_manual)).performScrollTo()
+        compose.waitForIdle()
+        snap("plan_direction_manual")
     }
 
     @Test fun theRunningSweepSheetPeeksFirstAndKeepsStopOnScreen() {

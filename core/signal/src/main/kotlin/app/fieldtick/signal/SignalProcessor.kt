@@ -45,6 +45,16 @@ data class SignalSnapshot(
     val rock: RockProgress?,
     /** True when this sample followed a data gap longer than `gapResetMs` (short-term state was reset). */
     val afterGap: Boolean,
+    /** Device (or Poisson) relative 1σ error of the dose rate of this sample, % (NaN = unknown or dose unknown). */
+    val doseRateErrPct: Double = Double.NaN,
+    /**
+     * Relative 1σ errors of [smoothedCps] / [smoothedDoseRateMicroSvH], %: the raw error of the sample scaled by
+     * `√(teff / T)`, where `teff` is the counting time behind one record and `T` the effective time of the average of
+     * the records smoothed so far ([Stats.combinedTimeS] of `teff` and the smoothing span). Equal to the raw error right
+     * after a reset; for independent 1 s records it shrinks as 1/√n, for already-filtered records (RadiaCode) less.
+     */
+    val smoothedCpsErrPct: Double = Double.NaN,
+    val smoothedDoseRateErrPct: Double = Double.NaN,
 )
 
 /**
@@ -161,6 +171,7 @@ class SignalProcessor(
         val sigma = hs.state.sigma
         val intensity = vario.map(sigma, ratio)
         val rock = rockMeasurement?.update(clean, teff)
+        val smErrFactor = kotlin.math.sqrt(teff / Stats.combinedTimeS(teff, sm.spanMs / 1000.0)).coerceIn(0.0, 1.0)
         val cpsSigma = if (clean.cpsErrPct.isFinite() && clean.cpsErrPct > 0) clean.cps * clean.cpsErrPct / 100.0
         else kotlin.math.sqrt(clean.cps.coerceAtLeast(Stats.MIN_RATE) / teff)
 
@@ -187,6 +198,9 @@ class SignalProcessor(
             backgroundCaptured = captured,
             rock = rock,
             afterGap = afterGap,
+            doseRateErrPct = if (doseKnown) clean.doseRateErrPct else Double.NaN,
+            smoothedCpsErrPct = clean.cpsErrPct * smErrFactor,
+            smoothedDoseRateErrPct = if (doseKnown) clean.doseRateErrPct * smErrFactor else Double.NaN,
         ).also { snapshot = it }
     }
 

@@ -129,7 +129,9 @@ class AppShellTest {
         compose.runOnIdle { navigator.navigateIn(Tab.SETTINGS, Route.Settings) }
         compose.waitForIdle()
         compose.runOnIdle { navigator.navigateIn(Tab.RECORDS, Route.FindDetail(Long.MAX_VALUE)) }
-        compose.waitForIdle()
+        // "Not found" arrives from the database on its own executor (Compose idling does not cover it), then the page waits
+        // for its enter transition before it leaves: wait for the navigation itself, not for an idle moment.
+        compose.waitUntil(10_000) { navigator.current == Route.Records }
         compose.runOnIdle { assertThat(navigator.current).isEqualTo(Route.Records) }
     }
 

@@ -157,7 +157,7 @@ Register the driver in `AppGraph.DRIVERS` (the original Phase 2 design is retain
 Configurable drivers (generic text-line serial/SPP counters, audio click counters and generic JSON HTTP endpoints) store user-created profiles via `CustomDetectorConfig` and `DetectorConfigStore` (`:core:detector`), implemented in `:core:data` by `SettingsDetectorConfigStore` (`FieldTickData.detectorConfigs`).
 
 - Entries are stored in the `fieldtick_settings` Preferences DataStore under `device.custom.<id>`, so they are **automatically included** in local ZIP backups, folder backups, and Google Drive backup & restore without a Room schema migration.
-- Single-file import/export uses the `fieldtick.detector-config` v1 JSON envelope (`CustomDetectorConfig.encode` / `decode`):
+- Single-file import/export uses the `fieldtick.detector-config` v1 JSON envelope (`CustomDetectorConfig.encode` / `decode`, the single codec also used by the Import Hub; the validation rules are listed in [IMPORT_FORMATS.md](../IMPORT_FORMATS.md)):
 
 ```json
 {

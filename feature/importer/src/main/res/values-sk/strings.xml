@@ -215,9 +215,12 @@
     <string name="imp_msg_cfgdec_too_large">Konfigurácia detektora presahuje %1$d bajtov</string>
     <string name="imp_msg_cfgdec_not_json">Neplatný objekt JSON</string>
     <string name="imp_msg_cfgdec_not_config">Toto nie je konfiguračný súbor detektora FieldTick</string>
-    <string name="imp_msg_cfgdec_version">Nepodporovaná verzia konfigurácie detektora: %1$d</string>
+    <string name="imp_msg_cfgdec_version">Nepodporovaná verzia konfigurácie detektora (podporovaná je len verzia 1)</string>
     <string name="imp_msg_cfgdec_driver">Chýbajúce alebo neplatné driverId</string>
     <string name="imp_msg_cfgdec_no_config">Chýba objekt „config“</string>
+    <string name="imp_msg_cfgdec_name">Chýba alebo je prázdny názov detektora</string>
+    <string name="imp_msg_cfgdec_deep">Konfigurácia detektora je vnorená príliš hlboko</string>
+    <string name="imp_msg_cfgdec_string">Konfigurácia detektora obsahuje text dlhší ako %1$d znakov</string>
     <!-- Shared trips (*.fieldtick) -->
     <string name="imp_kind_trip">Zdieľaný výlet</string>
     <string name="imp_trip_from">Od: %1$s</string>

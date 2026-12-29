@@ -216,7 +216,7 @@ private fun MidpointHandle(c: CoverageSweepController, edge: Int, total: Int, x:
 private fun DirectionHandle(c: CoverageSweepController) {
     val plan = c.ui.plan ?: return
     val preview = plan.computation?.preview ?: return
-    if (preview.plan.mode == SweepMode.FOLLOW_CONTOURS) return // contours have no single direction
+    if (!directionApplies(plan.options.mode, preview.plan.mode)) return // contours and along-the-slope lines follow the terrain
     val anchor = c.planAnchor() ?: return
     val centre = c.plugin.toScreen(anchor) ?: return
     val d = LocalDensity.current

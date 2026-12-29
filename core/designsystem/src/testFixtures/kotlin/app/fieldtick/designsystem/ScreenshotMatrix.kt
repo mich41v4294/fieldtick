@@ -63,7 +63,7 @@ object ScreenshotMatrix {
         rule.setContent {
             val v = current
             val base = LocalContext.current
-            val config = Configuration(base.resources.configuration).apply {
+            val config = Configuration(LocalConfiguration.current).apply {
                 setLocale(Locale.forLanguageTag(v.language))
                 fontScale = v.fontScale
             }

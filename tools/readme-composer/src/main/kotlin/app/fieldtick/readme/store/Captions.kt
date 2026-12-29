@@ -8,12 +8,15 @@ internal data class Caption(val headline: String, val sub: String)
  *
  * @param raw candidate raw capture names (first one that exists wins; `_dark` variants render on the dark scheme)
  * @param optional skipped, with a note, when none of [raw] was rendered (features whose screenshot test does not exist yet)
+ * @param enabled false keeps the entry (and its captions, which are still checked) in the list but out of the listing; Play takes at
+ *   most eight phone screenshots, so a ninth candidate waits here until the owner picks which shot it replaces
  * @param perLocaleRaw a different raw capture for a locale (the Czech UI shot, where one exists)
  */
 internal data class Shot(
     val raw: List<String>,
     val captions: Map<String, Caption>,
     val optional: Boolean = false,
+    val enabled: Boolean = true,
     val perLocaleRaw: Map<String, String> = emptyMap(),
 )
 
@@ -87,20 +90,21 @@ internal object Listing {
                 "sk" to c("Čítajte gama spektrum", "Detekcia vrcholov a značky čiar U, Th a K"),
             ),
         ),
+        // Replaced "Review every session" (phone_session_detail): the same session screen, scrolled to the spectrogram.
+        Shot(
+            raw = listOf("phone_session_spectrogram"),
+            captions = mapOf(
+                "en-US" to c("See the spectrum along your walk", "Spectrogram, spectrum of any stretch and track colour by U, Th and K"),
+                "cs-CZ" to c("Spektrum po celé trase", "Spektrogram, spektrum úseku a barva trasy podle U, Th a K"),
+                "sk" to c("Spektrum po celej trase", "Spektrogram, spektrum úseku a farba trasy podľa U, Th a K"),
+            ),
+        ),
         Shot(
             raw = listOf("phone_finds_dark", "phone_finds"),
             captions = mapOf(
                 "en-US" to c("Keep every find with its place", "Photos, notes and a share card that blurs the exact spot"),
                 "cs-CZ" to c("Každý nález i s jeho místem", "Fotky, poznámky a karta ke sdílení s rozostřeným místem"),
                 "sk" to c("Každý nález aj s jeho miestom", "Fotky, poznámky a karta na zdieľanie s rozmazaným miestom"),
-            ),
-        ),
-        Shot(
-            raw = listOf("phone_session_detail"),
-            captions = mapOf(
-                "en-US" to c("Review every session", "Dose-rate chart, hotspots and the track you walked"),
-                "cs-CZ" to c("Projděte si každý záznam", "Graf dávkového příkonu, horká místa a vaše trasa"),
-                "sk" to c("Prejdite si každý záznam", "Graf dávkového príkonu, horúce miesta a vaša trasa"),
             ),
         ),
     )

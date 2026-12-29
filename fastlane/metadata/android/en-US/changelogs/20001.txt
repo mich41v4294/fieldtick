@@ -1,0 +1,10 @@
+New in 0.2.0
+- Spectra recorded along the walk: spectrogram, spectrum of any stretch, track coloured by U, Th and K
+- Peak locator with precision finding, also on the watch
+- Quick sound profiles; mute silences everything
+- Geology overlay: tap the map to see the rock unit
+- Details and photos for imported GPX points
+- Trim the start and end when sharing a walk
+- More robust detector link; RadiaCode fills gaps after a drop
+- Picture-in-picture live window
+- Bug fixes and security updates

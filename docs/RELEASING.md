@@ -535,6 +535,7 @@ The Google Play listing (texts and images) lives in the standard fastlane `suppl
 | What | Where | Tracked in git |
 |---|---|---|
 | Title, short description (80 characters), full description (4000) | `<locale>/title.txt`, `short_description.txt`, `full_description.txt` | yes, edit by hand |
+| Release notes (500 characters) | `<locale>/changelogs/<versionCode>.txt` | yes, generated from `store-listing/<locale>/changelogs/<version>.txt` |
 | Feature graphic 1024 x 500, icon 512 x 512 | `<locale>/images/featureGraphic.png`, `icon.png` | no, generated |
 | Phone screenshots 1080 x 2160 (2 to 8) | `<locale>/images/phoneScreenshots/1.png` ... | no, generated |
 | Wear OS screenshots 512 x 512 | `<locale>/images/wearScreenshots/1.png` ... | no, generated |
@@ -562,9 +563,10 @@ container colour, with a wide safe margin. The Wear OS images are the Robolectri
 captures (`docs/screenshots/emulator`), round on black. Captions are localised; the app UI inside the screenshots is English
 (one Czech Live shot exists but is a different scene, so it is not substituted).
 
-Listing texts are templates in `tools/readme-composer/store-listing/<locale>/` (the tracked `fastlane/.../*.txt` are generated from them by `generateDocs`). Captions, the order of the shots and the taglines are in `tools/readme-composer/.../store/Captions.kt`. **Group mode:** the list has
+Listing texts are templates in `tools/readme-composer/store-listing/<locale>/`, and the release notes in its `changelogs/` folder (see [Release notes](#release-notes-whats-new)); the tracked `fastlane/.../*.txt` are generated from them by `generateDocs`. Captions, the order of the shots and the taglines are in `tools/readme-composer/.../store/Captions.kt`. **Group mode:** the list has
 an entry `phone_group` (image 2), rendered by `GroupReadmeShots` (`phone_group` / `phone_group_dark`). It is marked optional, so it is skipped with a note
 if a raw image of that name is ever missing.
+A shot with `enabled = false` stays in the list (its captions are still checked) but is not rendered into the listing: use it for a candidate while the list is at Play's limit of eight.
 
 ### Generating
 
@@ -620,8 +622,25 @@ Either upload by hand in the Play Console (Main store listing, and Translations 
 
 ```sh
 fastlane supply --package_name <application id> --metadata_path <download>/android --skip_upload_apk --skip_upload_aab \
-  --skip_upload_changelogs --json_key <service-account.json>
+  --json_key <service-account.json>
 ```
+
+### Release notes ("What's new")
+
+The notes of each release live in the repository, like the other listing texts: one file per release and language,
+`tools/readme-composer/store-listing/<locale>/changelogs/<versionName>.txt` (for example `en-US/changelogs/0.2.0.txt`), at most
+**500 characters**, written for users (what they can now do, not commit subjects). `generateDocs` copies them to
+`fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt` for the phone app (`…0`) and the watch app (`…1`), which are
+uploaded to the same listing and release, so `fastlane supply` finds the notes of every bundle it uploads. (Upload the watch
+faces, which are their own apps, with `--metadata_path` of a folder whose `changelogs/<versionCode>.txt` is the same text under the
+face's code `…2`, or paste the notes in the Play Console.) Without `--skip_upload_changelogs` supply sends them with the bundles
+or to the track you name; for a release already on Play, upload only the notes with `--skip_upload_metadata --skip_upload_images
+--skip_upload_screenshots --skip_upload_apk --skip_upload_aab` and `--version_code`.
+
+**Each release adds one file per language.** `checkDocs` fails when a text is over 500 characters, when the languages differ, when
+a tracked `changelogs/<versionCode>.txt` is stale, and when the newest notes are older than `version.txt`, so the release pull
+request (which bumps `version.txt`) cannot pass CI without notes for its version. Write the notes ahead of the bump, in the
+documentation pass of the release (see AGENTS.md), and run `./gradlew generateDocs`.
 
 Before a release, re-read the listing texts and the captions against the shipped features (group mode, spectra along the walk, geology overlay, sound profiles).
 

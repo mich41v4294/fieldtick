@@ -2,7 +2,6 @@ package app.fieldtick.designsystem
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -13,24 +12,16 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,14 +37,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /** Test tags of [FtMapSheet]. */
@@ -90,9 +75,9 @@ fun FtMapSheet(
 ) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val enterPx = with(density) { 48.dp.toPx() }
-    val exitPx = with(density) { 160.dp.toPx() }
-    val dismissPx = with(density) { 96.dp.toPx() }
+    val enterPx = with(density) { FtSize.touch.toPx() }
+    val exitPx = with(density) { (FtSpacing.xxl * 5).toPx() }
+    val dismissPx = with(density) { (FtSpacing.xl * 4).toPx() }
     val inspection = LocalInspectionMode.current
     val enter = remember { Animatable(if (inspection) 1f else 0f) }
     val drag = remember { Animatable(0f) }
@@ -108,22 +93,19 @@ fun FtMapSheet(
     }
     val dragState = rememberDraggableState { delta -> if (!closing && onClose != null) scope.launch { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) } }
     val pullLabel = stringResource(R.string.ft_ds_sheet_pull_down)
-    val touch = ftMinTouchTarget()
-    val closeButton = @Composable { mod: Modifier ->
-        IconButton(onClick = ::dismiss, modifier = mod.size(touch)) { Icon(Icons.Rounded.Close, contentDescription = closeLabel) }
-    }
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp)
+            .padding(horizontal = FtSpacing.s)
             .heightIn(max = maxHeight)
             .graphicsLayer { translationY = (1f - enter.value) * enterPx + drag.value }
             .alpha(enter.value * (1f - (drag.value / exitPx).coerceIn(0f, 1f)))
             .semantics { testTag = FtMapSheetTags.SHEET },
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 2.dp,
-        shadowElevation = 8.dp,
+        color = FtSheetChrome.containerColor,
+        tonalElevation = FtElevation.tonal,
+        // Non-modal: no scrim separates it from the map, so it casts a shadow (the modal sheet does not need one).
+        shadowElevation = FtElevation.sheet,
     ) {
         Box {
             Column(Modifier.fillMaxWidth()) {
@@ -136,39 +118,25 @@ fun FtMapSheet(
                         },
                     ),
                 ) {
-                    if (onClose == null) Spacer(Modifier.height(12.dp)) else Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(32.dp)
-                            .clickable(onClick = ::dismiss)
-                            .semantics {
-                                contentDescription = pullLabel
-                                role = Role.Button
-                                testTag = FtMapSheetTags.HANDLE
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.size(width = 36.dp, height = 4.dp)) {}
-                    }
-                    if (header != null) {
-                        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.Top) {
-                            header()
-                            if (onClose != null) closeButton(Modifier)
-                        }
-                    }
+                    if (onClose == null) Spacer(Modifier.height(FtSpacing.m)) else FtSheetHandle(
+                        label = pullLabel,
+                        onClick = ::dismiss,
+                        modifier = Modifier.semantics { testTag = FtMapSheetTags.HANDLE },
+                    )
+                    if (header != null) FtSheetHeader(onClose = if (onClose != null) ::dismiss else null, closeLabel = closeLabel, content = header)
                 }
                 val body = Modifier.weight(1f, fill = false).let { if (scrollContent) it.verticalScroll(rememberScrollState()) else it }
                 Column(body) { content() }
                 if (actions != null) {
                     FlowRow(
-                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        Modifier.fillMaxWidth().padding(start = FtSheetChrome.sidePadding, end = FtSheetChrome.sidePadding, top = FtSpacing.s, bottom = FtSpacing.l),
+                        horizontalArrangement = Arrangement.spacedBy(FtSpacing.s),
+                        verticalArrangement = Arrangement.spacedBy(FtSpacing.xs),
                         itemVerticalAlignment = Alignment.CenterVertically,
                     ) { actions() }
                 }
             }
-            if (header == null && onClose != null) closeButton(Modifier.align(Alignment.TopEnd).padding(6.dp))
+            if (header == null && onClose != null) FtSheetCloseButton(::dismiss, closeLabel, Modifier.align(Alignment.TopEnd).padding(FtSpacing.xs + FtSpacing.xxs))
         }
     }
 }
@@ -195,18 +163,8 @@ fun FtMapDetailSheet(
         maxHeight = maxHeight,
         closeLabel = closeLabel,
         actions = actions,
-        header = {
-            if (leading != null) {
-                Box(Modifier.padding(top = 4.dp, end = 12.dp)) { leading() }
-            }
-            Column(Modifier.weight(1f).padding(top = 6.dp).semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (!subtitle.isNullOrBlank()) {
-                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        },
+        header = { FtSheetTitle(title, subtitle, leading) },
     ) {
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+        Column(Modifier.padding(start = FtSheetChrome.sidePadding, end = FtSheetChrome.sidePadding, top = FtSpacing.xs), verticalArrangement = Arrangement.spacedBy(FtSpacing.s)) { content() }
     }
 }

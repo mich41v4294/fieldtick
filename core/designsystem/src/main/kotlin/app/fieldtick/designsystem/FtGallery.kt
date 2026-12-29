@@ -22,6 +22,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -143,6 +144,14 @@ private fun GallerySheets() {
                 FtDialogConfirmButton(onClick = {}) { Text("Open") }
             },
         ) { Text("Free text of the point, scrolling when it is long.", style = MaterialTheme.typography.bodyMedium) }
+    }
+    FtSection(header = "Modal sheet header") {
+        Surface(color = FtSheetChrome.containerColor, shape = MaterialTheme.shapes.extraLarge) {
+            Column {
+                FtSheetHandle(label = "Pull down to close", onClick = null)
+                FtSheetHeader(onClose = null, closeLabel = "Close") { FtSheetTitle("Pick a unit") }
+            }
+        }
     }
     FtSection(header = "Info dialog") { FtInfoButton("Residual", "How far a peak ends up from the fit.") }
 }

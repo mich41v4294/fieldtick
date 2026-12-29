@@ -98,6 +98,7 @@ import app.fieldtick.community.data.MarkerShape
 import app.fieldtick.community.data.NearbyItem
 import app.fieldtick.community.data.RecordKind
 import app.fieldtick.community.data.SourceInfo
+import app.fieldtick.designsystem.FtElevation
 import app.fieldtick.designsystem.FtMapSheet
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.designsystem.LocalSunlightMode
@@ -151,7 +152,7 @@ fun CommunityUiState.attributions(): List<Attribution> = enabledLayers.map { it.
 /** A map panel (intro, near me, legend...) in the shared map window ([FtMapSheet]); null [onClose] hides the close button. */
 @Composable
 fun SheetCard(maxHeight: Dp, onClose: (() -> Unit)?, content: @Composable () -> Unit) {
-    FtMapSheet(onClose = onClose ?: {}, maxHeight = maxHeight, closeLabel = stringResource(R.string.cm_close)) { content() }
+    FtMapSheet(onClose = onClose, maxHeight = maxHeight, closeLabel = stringResource(R.string.cm_close)) { content() }
 }
 
 /**
@@ -178,7 +179,7 @@ fun CommunityStatusRow(state: CommunityUiState, actions: CommunityActions, nowMs
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (sunlight) 1f else 0.94f),
-                shadowElevation = 2.dp,
+                shadowElevation = FtElevation.chip,
                 onClick = actions.onRefresh,
                 modifier = Modifier.heightIn(min = chipHeight),
             ) {
@@ -223,7 +224,7 @@ fun CommunityStatusRow(state: CommunityUiState, actions: CommunityActions, nowMs
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (sunlight) 1f else 0.94f),
-                shadowElevation = 2.dp,
+                shadowElevation = FtElevation.chip,
                 onClick = { actions.onPanel(Panel.ROUTES) },
                 modifier = Modifier.heightIn(min = chipHeight),
             ) {
@@ -244,7 +245,7 @@ fun CommunityStatusRow(state: CommunityUiState, actions: CommunityActions, nowMs
             shape = CircleShape,
             color = if (nearOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = if (sunlight) 1f else 0.94f),
             contentColor = if (nearOn) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onTertiaryContainer,
-            shadowElevation = 2.dp,
+            shadowElevation = FtElevation.chip,
             onClick = { actions.onPanel(Panel.NEAR_ME) },
             modifier = Modifier.heightIn(min = chipHeight).widthIn(min = chipHeight),
         ) {
@@ -361,7 +362,7 @@ internal fun LoadingDot() {
 fun CommunitySearchResults(state: CommunityUiState, colors: CommunityColors, actions: CommunityActions, modifier: Modifier = Modifier) {
     val s = state.search
     val multi = state.enabledLayers.size > 1
-    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 6.dp, modifier = modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = FtElevation.floating, modifier = modifier.fillMaxWidth()) {
         LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
             if (s.query.trim().length < 2) {
                 item {

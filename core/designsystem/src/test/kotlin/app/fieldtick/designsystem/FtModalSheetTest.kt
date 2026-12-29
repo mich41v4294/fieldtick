@@ -2,7 +2,9 @@ package app.fieldtick.designsystem
 
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,5 +24,14 @@ class FtModalSheetTest {
         rule.waitForIdle()
         rule.onNodeWithText("Pick a unit").assertExists()
         rule.onNodeWithText("Body").assertExists()
+    }
+
+    @Test fun handleSharesTheMapSheetLabelAndDismisses() {
+        var dismissed = false
+        rule.setContent { FieldTickTheme { FtModalSheet(onDismissRequest = { dismissed = true }) { Text("Body") } } }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Pull down to close").performClick()
+        rule.waitForIdle()
+        assert(dismissed)
     }
 }

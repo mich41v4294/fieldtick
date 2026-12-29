@@ -1,5 +1,6 @@
 package app.fieldtick.ui.car
 
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.ui.share.ShareChooser
 import android.content.ClipData
 import app.fieldtick.MainActivity
@@ -121,7 +122,7 @@ class CarModeActivity : ComponentActivity() {
     }
 
     private suspend fun share(e: CarEffect.Share) {
-        val ok = runCatching {
+        val ok = runCatchingCancellable {
             val uri = withContext(Dispatchers.IO) { app.graph.data.files.uriFor(e.file) }
             val send = Intent(Intent.ACTION_SEND)
                 .setType(e.mime)

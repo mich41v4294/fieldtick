@@ -15,6 +15,7 @@ import app.fieldtick.detector.linegeiger.SavedLineGeigerConfig
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.model.LinkState
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.prefs.UiPrefs
 import app.fieldtick.session.LinkProblem
 import app.fieldtick.session.Target
@@ -251,7 +252,7 @@ class ConnectFlowViewModel(
         val storeFn = configStore ?: return
         viewModelScope.launch {
             val savedCfg = withContext(Dispatchers.IO) {
-                runCatching { storeFn().get(AudioConfigCodec.DEFAULT_CONFIG_ID) }.getOrNull()
+                runCatchingCancellable { storeFn().get(AudioConfigCodec.DEFAULT_CONFIG_ID) }.getOrNull()
             }?.let(AudioConfigCodec::fromCustomConfig)
             extras.update { it.copy(audioConfig = savedCfg) }
         }

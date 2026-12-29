@@ -2,6 +2,7 @@ package app.fieldtick.ui.records
 
 import androidx.lifecycle.viewModelScope
 import app.fieldtick.R
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.spectrum.R as SpR
 import app.fieldtick.data.db.SpectrumSnapshot
 import app.fieldtick.data.db.calibrationProvenance
@@ -540,8 +541,8 @@ class SpectrumListViewModel(
                     val key = hintKey(s, list)
                     if (key in hints.value) continue
                     val hint = withContext(dispatchers.compute) {
-                        runCatching {
-                            val sp = store.spectrum(s.id) ?: return@runCatching null
+                        runCatchingCancellable {
+                            val sp = store.spectrum(s.id) ?: return@runCatchingCancellable null
                             FindDetailViewModel.classify(sp, key.second?.let { store.spectrum(it) })
                         }.getOrNull()
                     }

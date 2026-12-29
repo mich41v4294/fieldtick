@@ -40,7 +40,6 @@ import app.fieldtick.detector.WriteType
 import app.fieldtick.detector.framing.FramerOutput
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
@@ -168,9 +167,7 @@ class Kc761Connection(
     }
 
     override fun onAbort(reason: String) {
-        val e = DetectorLinkLostException(reason)
-        replies.close(e)
-        data.close(e)
+        failChannels(reason, replies, data)
     }
 
     override suspend fun onClose() { replies.close(); data.close() }
@@ -195,7 +192,7 @@ class Kc761Connection(
         while (true) {
             val left = deadline - env.clock.elapsedMs()
             if (left <= 0) return null
-            val r = try { replies.receiveWithin(left) } catch (e: ClosedReceiveChannelException) { throw DetectorLinkLostException("closed") }
+            val r = receiveOrLinkLost(recheck = false) { replies.receiveWithin(left) }
                 ?: return null
             if (r.sync == sync && r.flag == flag) return r
         }
@@ -293,9 +290,7 @@ class Kc761Connection(
                 } finally { linkLock.unlock() }
                 lastStatusAtMs = now0 - POLL_AFTER_MS + NOMINAL_INTERVAL_MS // next poll in ≥ 1 s if still nothing
             }
-            val item = try {
-                data.receiveWithin(NOMINAL_INTERVAL_MS) ?: continue
-            } catch (e: ClosedReceiveChannelException) { checkUsable(); throw DetectorLinkLostException("closed") }
+            val item = receiveOrLinkLost { data.receiveWithin(NOMINAL_INTERVAL_MS) } ?: continue
             val now = env.clock.elapsedMs()
             val wall = env.clock.wallMs()
             when (item) {
@@ -323,7 +318,6 @@ class Kc761Connection(
     @Suppress("UNCHECKED_CAST")
     override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
         is DetectorCommand.ReadSpectrum -> readSpectrum() as R
-        DetectorCommand.ReadSettingsSnapshot -> settingsSnapshot() as R
         else -> super.perform(command)
     }
 
@@ -354,7 +348,7 @@ class Kc761Connection(
         )
     }
 
-    private fun settingsSnapshot(): DeviceSettingsSnapshot {
+    override suspend fun settingsValues(): Map<String, String> {
         val values = LinkedHashMap<String, String>()
         lastStatus?.let {
             values["sensor_status"] = "0x%02x".format(it.sensorStatus)
@@ -370,7 +364,7 @@ class Kc761Connection(
             values["cal.custom"] = "${c.custom}"
             values["cal.gamma"] = "${c.gammaLow} | ${c.gammaMiddle} | ${c.gammaHigh} @ ${c.node1},${c.node2}"
         }
-        return DeviceSettingsSnapshot(ident, env.clock.wallMs(), values)
+        return values
     }
 
     override suspend fun readDiagnostics(experimental: Boolean): DetectorDiagnostics {
@@ -382,12 +376,7 @@ class Kc761Connection(
         return DetectorDiagnostics(
             identity = id,
             sections = listOf(
-                DiagnosticSection(DiagnosticSectionId.IDENTITY, listOf(
-                    DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", id.vendor),
-                    DiagnosticEntry(DiagnosticKeys.MODEL, "Model", id.model, raw = "${i.model}"),
-                    DiagnosticEntry(DiagnosticKeys.SERIAL, "Device ID", id.serial, sensitive = true),
-                    DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
-                )),
+                identitySection("Device ID", modelRaw = "${i.model}"),
                 DiagnosticSection(DiagnosticSectionId.FIRMWARE, listOf(
                     DiagnosticEntry(DiagnosticKeys.FW_APPLICATION, "Firmware", i.firmwareText, raw = "${i.firmwareVersion}"),
                     DiagnosticEntry("fw.coprocessor", "Coprocessor firmware", i.coprocessorText, raw = "${i.coprocessorVersion}", noteKey = NoteKeys.ENCODING_UNVERIFIED,

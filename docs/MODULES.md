@@ -174,8 +174,10 @@ graph LR
   core_group --> core_spake2
   core_group_transport_nearby[":core:group-transport-nearby"]
   core_group_transport_nearby --> core_group
+  core_group_transport_nearby --> core_lang
   core_group_transport_lan[":core:group-transport-lan"]
   core_group_transport_lan --> core_group
+  core_group_transport_lan --> core_lang
   core_adb[":core:adb"]
   core_adb --> core_spake2
   core_fuzz[":core:fuzz"]
@@ -297,8 +299,8 @@ graph LR
 | `:core:qr` | `:core:brother` |
 | `:core:spake2` | none |
 | `:core:group` | `:core:codec`, `:core:geo`, `:core:model`, `:core:spake2` |
-| `:core:group-transport-nearby` | `:core:group` |
-| `:core:group-transport-lan` | `:core:group` |
+| `:core:group-transport-nearby` | `:core:group`, `:core:lang` |
+| `:core:group-transport-lan` | `:core:group`, `:core:lang` |
 | `:core:adb` | `:core:spake2` |
 | `:core:fuzz` | none |
 | `:app` | `:core:adb`, `:core:alarms`, `:core:audio`, `:core:audiopulse`, `:core:audiopulse-android`, `:core:capture`, `:core:car`, `:core:codec`, `:core:data`, `:core:designsystem`, `:core:detector`, `:core:detector-atom`, `:core:detector-bgeigie`, `:core:detector-gqgmc`, `:core:detector-kc761`, `:core:detector-lan`, `:core:detector-linegeiger`, `:core:detector-multigeiger`, `:core:detector-opengamma`, `:core:detector-radiacode`, `:core:detector-radpro`, `:core:detector-raysid`, `:core:detector-scinticore`, `:core:detector-shproto`, `:core:drive`, `:core:drive-api`, `:core:export`, `:core:geosearch`, `:core:group`, `:core:group-transport-lan`, `:core:group-transport-nearby`, `:core:integration-mqtt`, `:core:integration-schema`, `:core:location`, `:core:model`, `:core:qr`, `:core:signal`, `:core:terrain`, `:core:wearbridge`, `:feature:audiopulse`, `:feature:community`, `:feature:detectorinfo`, `:feature:group`, `:feature:importer`, `:feature:linegeiger`, `:feature:live`, `:feature:map`, `:feature:safecast`, `:feature:sessions`, `:feature:settings`, `:feature:spectrum`, `:feature:zhava` |

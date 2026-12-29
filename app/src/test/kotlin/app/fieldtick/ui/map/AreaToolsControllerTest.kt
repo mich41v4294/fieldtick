@@ -171,6 +171,18 @@ class AreaToolsControllerTest {
         waitFor("back to idle") { c.ui.mode == CoverageMode.Idle && c.ui.plan == null }
     }
 
+    @Test fun planFromTheOpenAreaPanelWorksOnTheFirstTap() {
+        val id = runBlocking { repo.saveAreaOf("A", rect(100.0, 40.0), AreaKind.DRAWN)!! }
+        waitFor("listed") { c.ui.areas.size == 1 }
+        c.openArea(id)
+        c.openPlan(id) // one tap, straight after the panel opened (its measuring is still running)
+        assertThat(c.ui.mode).isEqualTo(CoverageMode.Planning(id))
+        assertThat(c.ui.plan?.areaId).isEqualTo(id)
+        waitFor("preview") { c.ui.plan?.computation?.preview != null }
+        assertThat(c.ui.mode).isEqualTo(CoverageMode.Planning(id))
+        assertThat(c.ui.plan).isNotNull()
+    }
+
     // ---- group: proposals and claims
 
     private fun joinOuting(): InMemoryGroupCoverage {

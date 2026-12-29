@@ -109,7 +109,7 @@ class FieldTickApp : Application() {
             // Drive backup: registers itself as the data layer's backup transport and re-applies the schedule.
             runCatching { DriveSupport.install(this@FieldTickApp) }.onFailure { Log.w(TAG, "Drive backup unavailable", it) }
             // Widget picker preview drawn by the real layout (Android 15+; older versions use the static preview layout).
-            if (android.os.Build.VERSION.SDK_INT >= 35) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 runCatching { androidx.glance.appwidget.GlanceAppWidgetManager(this@FieldTickApp).setWidgetPreviews(FieldTickWidgetReceiver::class) }
                     .onFailure { Log.w(TAG, "widget preview", it) }
             }

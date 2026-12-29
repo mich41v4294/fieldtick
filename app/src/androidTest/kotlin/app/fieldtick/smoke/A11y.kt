@@ -40,7 +40,7 @@ internal object A11y {
      * marked "not visible to user". Needs API 34; older devices keep the cache.
      */
     fun dropCache() {
-        if (android.os.Build.VERSION.SDK_INT >= 34) inst.uiAutomation.clearCache()
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) inst.uiAutomation.clearCache()
     }
 
     /** Result lines of the findings of [screen] (empty = clean). */

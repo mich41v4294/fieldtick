@@ -1,5 +1,6 @@
 package app.fieldtick.brother
 
+import app.fieldtick.model.FakeClock
 import java.io.IOException
 
 /** Builds a 32-byte status frame the way the references lay it out. */
@@ -46,7 +47,7 @@ object FakeMeter : TextMeter {
  * whenever a read finds nothing, so timeouts are simulated without sleeping.
  */
 class FakeLink(
-    private val clock: FakeClock = FakeClock(),
+    private val clock: FakeClock = FakeClock(wallMs = 1_000L),
     private val respond: (written: ByteArray, all: List<ByteArray>) -> List<ByteArray> = { _, _ -> emptyList() },
 ) : PrinterLink {
     val writes = ArrayList<ByteArray>()
@@ -65,7 +66,7 @@ class FakeLink(
         if (eofOnRead) throw IOException("printer closed the connection")
         val next = inbox.removeFirstOrNull()
         if (next != null) return next
-        clock.now += timeoutMs
+        clock.advance(timeoutMs.toLong())
         return ByteArray(0)
     }
 
@@ -73,5 +74,3 @@ class FakeLink(
 
     fun all(): ByteArray = writes.fold(ByteArray(0)) { a, b -> a + b }
 }
-
-class FakeClock { var now = 1_000L }

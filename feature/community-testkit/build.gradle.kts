@@ -23,6 +23,7 @@ kotlin {
 dependencies {
     api(project(":feature:community"))
     api(project(":feature:map"))
+    api(testFixtures(project(":core:model")))
     api(libs.junit)
     api(libs.truth)
     api(libs.kotlinx.coroutines.test)

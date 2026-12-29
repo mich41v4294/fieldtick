@@ -57,7 +57,7 @@ abstract class SurveyTileBase : TileService() {
     /** Opens FieldTick from the tile (collapsing the panel); the API changed in Android 14. */
     protected fun openApp() {
         val intent = launchIntent()
-        if (Build.VERSION.SDK_INT >= 34) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         } else {
             @Suppress("DEPRECATION")

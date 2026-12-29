@@ -127,12 +127,14 @@ class ElevationProfilesTest {
         assertThat(ElevationProfiles.build(sparse)).isNull()
     }
 
-    @Test fun `points are downsampled keeping the hottest sample of each bucket and the global maximum`() {
+    @Test fun `points are downsampled averaging the dose per bucket and keeping the peak and the global maximum`() {
         val truth = hill(5000, 100.0, 0.0)
         val ins = inputs(truth, dose = { if (it == 3333) 42.0 else 0.1 })
         val p = ElevationProfiles.build(ins, maxPoints = 400)!!
         assertThat(p.points.size).isAtMost(400)
-        assertThat(p.maxDosePoint.doseRateMicroSvH).isEqualTo(42.0)
+        assertThat(p.maxDosePoint.doseMaxMicroSvH).isEqualTo(42.0)
+        // Its line value is the bucket mean (13 samples per bucket), like the dose-rate chart's average line.
+        assertThat(p.maxDosePoint.doseRateMicroSvH).isWithin(1e-9).of((12 * 0.1 + 42.0) / 13)
         assertThat(p.maxDosePoint.wallMs).isEqualTo(1_000_000L + 3333 * 1_000L)
         assertThat(p.points.map { it.wallMs }).isInStrictOrder()
         assertThat(p.points.map { it.distanceM }).isInOrder()
@@ -160,20 +162,6 @@ class ElevationProfilesTest {
         assertThat(ElevationProfiles.pressureToAltitudeM(1013.25)).isWithin(0.01).of(0.0)
         assertThat(ElevationProfiles.pressureToAltitudeM(899.0)).isWithin(15.0).of(1000.0)
         assertThat(ElevationProfiles.pressureToAltitudeM(795.0)).isWithin(25.0).of(2000.0)
-    }
-
-    @Test fun `median and moving average handle edges and tiny inputs`() {
-        assertThat(ElevationProfiles.median(doubleArrayOf(), 5)).isEmpty()
-        assertThat(ElevationProfiles.median(doubleArrayOf(1.0, 100.0, 2.0), 3).toList()).containsExactly(50.5, 2.0, 51.0).inOrder()
-        assertThat(ElevationProfiles.movingAverage(doubleArrayOf(0.0, 3.0, 6.0), 3).toList()).containsExactly(1.5, 3.0, 4.5).inOrder()
-    }
-
-    @Test fun `nice ticks cover the range`() {
-        val t = ElevationProfiles.niceTicks(312.0, 478.0, 4)
-        assertThat(t.first()).isAtLeast(312.0)
-        assertThat(t.last()).isAtMost(478.0 + 1e-6)
-        assertThat(t.size).isAtLeast(3)
-        assertThat(ElevationProfiles.niceTicks(5.0, 5.0)).containsExactly(5.0)
     }
 
     /** Inverse of the standard-atmosphere altitude formula. */

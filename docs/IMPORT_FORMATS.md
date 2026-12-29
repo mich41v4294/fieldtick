@@ -18,7 +18,7 @@ All incoming files are copied to app-private cache (`cacheDir/import_staging/`),
 | **RadiaCode spectrogram** (`.rcspg`) | Text whose first line starts with `Spectrogram:` | Adds the rows to the recorded walk that overlaps it most in time (a spectrogram has no position: import the `.rctrk` first) as the walk's spectrum along the walk. Refused when no walk overlaps or the walk already has slices for that time. |
 | **Images** (JPEG, PNG, WebP, GIF, HEIC, AVIF) | Magic bytes | Reads EXIF GPS/timestamp; lets user attach to an existing find or create a new find at EXIF GPS. Strips EXIF metadata by default when privacy-by-default is enabled. |
 | **App settings** (`fieldtick.app-settings` v1) | JSON object with `"schema"` or `"format": "fieldtick.app-settings"` | Shows field-level diff preview, supports selective section import, ignores secret-like/unknown keys. Exported via Settings › Backup (`.fieldtick-app-settings.json`). |
-| **Detector config envelope** (`fieldtick.detector-config` v1) | JSON object with `"schema"` or `"format": "fieldtick.detector-config"` | Validates and applies through the `DetectorConfigPlugin` mechanism used by audio-input, configurable text-line and generic JSON HTTP driver profiles. |
+| **Detector config envelope** (`fieldtick.detector-config` v1) | JSON object with `"schema": "fieldtick.detector-config"` | Validates and applies through the `DetectorConfigPlugin` mechanism used by audio-input, configurable text-line and generic JSON HTTP driver profiles. |
 
 ## Size limits
 
@@ -384,6 +384,16 @@ Extensible envelope for custom detector drivers (`audio-input`, `line-geiger`, `
 ```
 
 Drivers register a `DetectorConfigPlugin` into `AppGraph.detectorConfigRegistry` to validate and apply envelopes.
+
+One codec (`CustomDetectorConfig.decode` / `encode` in `:core:detector`) reads and writes this format for the importer, the settings store and every driver; it rejects (nothing is truncated or defaulted) a file that:
+
+- is larger than 64 KiB (UTF-8; a leading BOM is ignored);
+- is not a JSON object, or whose `schema` is not exactly `fieldtick.detector-config` (no `format` alias);
+- has a `version` other than `1` (newer files are refused rather than read partially);
+- has a `driverId` or `displayName` that is blank after trimming, or longer than 64 / 120 characters;
+- has no `config` object, nests it deeper than 8 levels, or holds a key or string value longer than 2048 characters.
+
+`createdAt` is optional (default 0) and unknown top-level keys are ignored. The generic 1 MiB cap in the table above only bounds what is read from disk before this codec runs.
 
 ### `fieldtick.detector-settings` v1
 

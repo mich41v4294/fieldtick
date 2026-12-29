@@ -6,7 +6,6 @@
     <string name="sp_delete">Smazat</string>
     <string name="sp_rename">Přejmenovat</string>
     <string name="sp_name">Název</string>
-    <string name="sp_back">Zpět</string>
     <string name="sp_export">Export</string>
     <string name="sp_export_format">Exportovat %1$s</string>
     <string name="sp_use_as_background">Použít jako pozadí</string>

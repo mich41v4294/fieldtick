@@ -2,10 +2,10 @@ package app.fieldtick.settings.logic
 
 import app.fieldtick.settings.LogLevel
 import app.fieldtick.settings.LogLine
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.TimeZone
 
 /** Pure filtering/formatting of the diagnostics log. */
 object LogFilter {
@@ -25,9 +25,9 @@ object LogFilter {
 
     /** Plain-text export in chronological order, UTC timestamps, one line per entry. */
     fun toText(lines: List<LogLine>): String {
-        val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }
+        val fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT).withZone(ZoneOffset.UTC)
         return lines.sortedBy { it.wallMs }.joinToString("\n") { l ->
-            "${fmt.format(Date(l.wallMs))} ${l.level.name.first()} ${l.tag}: ${l.message}"
+            "${fmt.format(Instant.ofEpochMilli(l.wallMs))} ${l.level.name.first()} ${l.tag}: ${l.message}"
         }
     }
 }

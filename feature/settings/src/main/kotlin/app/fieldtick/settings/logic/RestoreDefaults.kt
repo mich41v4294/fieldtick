@@ -47,7 +47,8 @@ object RestoreDefaults {
      */
     fun copyPage(page: SettingsDestination, from: AppSettings, into: AppSettings, nowMs: Long): AppSettings = when (page) {
         SettingsDestination.ALARMS -> into.copy(alarm = from.alarm)
-        SettingsDestination.DISPLAY -> into.copy(display = from.display)
+        // The value-display choice sits on the Detector screen, not on this page: it stays.
+        SettingsDestination.DISPLAY -> into.copy(display = from.display.copy(valueDisplay = into.display.valueDisplay))
         SettingsDestination.MAP -> into.copy(map = from.map)
         SettingsDestination.SOUND -> into.copy(
             audio = from.audio,

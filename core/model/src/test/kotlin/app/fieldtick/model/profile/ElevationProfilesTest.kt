@@ -127,12 +127,14 @@ class ElevationProfilesTest {
         assertThat(ElevationProfiles.build(sparse)).isNull()
     }
 
-    @Test fun `points are downsampled keeping the hottest sample of each bucket and the global maximum`() {
+    @Test fun `points are downsampled averaging the dose per bucket and keeping the peak and the global maximum`() {
         val truth = hill(5000, 100.0, 0.0)
         val ins = inputs(truth, dose = { if (it == 3333) 42.0 else 0.1 })
         val p = ElevationProfiles.build(ins, maxPoints = 400)!!
         assertThat(p.points.size).isAtMost(400)
-        assertThat(p.maxDosePoint.doseRateMicroSvH).isEqualTo(42.0)
+        assertThat(p.maxDosePoint.doseMaxMicroSvH).isEqualTo(42.0)
+        // Its line value is the bucket mean (13 samples per bucket), like the dose-rate chart's average line.
+        assertThat(p.maxDosePoint.doseRateMicroSvH).isWithin(1e-9).of((12 * 0.1 + 42.0) / 13)
         assertThat(p.maxDosePoint.wallMs).isEqualTo(1_000_000L + 3333 * 1_000L)
         assertThat(p.points.map { it.wallMs }).isInStrictOrder()
         assertThat(p.points.map { it.distanceM }).isInOrder()

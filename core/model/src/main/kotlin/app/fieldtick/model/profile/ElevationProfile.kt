@@ -31,7 +31,11 @@ data class ProfileInput(
 
 enum class ElevationSource { GNSS, BAROMETER }
 
-/** One chart point (one bucket of consecutive samples; the dose is the bucket's peak, so a hot spot is never averaged away). */
+/**
+ * One chart point (one bucket of consecutive samples). [doseRateMicroSvH] is the bucket's mean, exactly like the
+ * dose-rate chart's average line (SQL `AVG` per bucket), so the line is smooth; [doseMaxMicroSvH] is the bucket's
+ * peak (the dose chart's band top), so a hot spot is never averaged away: peak marker and tooltips use it.
+ */
 data class ProfilePoint(
     val wallMs: Long,
     val distanceM: Double,
@@ -41,6 +45,8 @@ data class ProfilePoint(
     val lon: Double,
     /** True when a long recording gap (link lost, resumed session) precedes this point: the chart line breaks here. */
     val gapBefore: Boolean = false,
+    /** Highest dose rate of the bucket; equals [doseRateMicroSvH] for an unaveraged point. */
+    val doseMaxMicroSvH: Double = doseRateMicroSvH,
 )
 
 /** Tuning of the altitude smoothing. */
@@ -69,7 +75,7 @@ data class TrackProfile(
     val minElevationM: Double,
     val maxElevationM: Double,
     val totalDistanceM: Double,
-    /** Index into [points] of the hottest point (the global maximum is always the peak of its bucket). */
+    /** Index into [points] of the point with the highest peak dose (the global maximum is always the peak of its bucket). */
     val maxDoseIndex: Int,
     /** False when the elevation is relative to the first sample (barometer without any GNSS altitude to anchor on). */
     val absolute: Boolean = true,
@@ -96,7 +102,8 @@ data class TrackProfile(
 }
 
 object ElevationProfiles {
-    const val MAX_POINTS = 400
+    /** Same resolution as the dose-rate chart's SQL buckets; the chart merges them further to its width. */
+    const val MAX_POINTS = 600
 
     /** Fewer samples with an altitude than this: no profile (a handful of fixes is not a track). */
     const val MIN_SAMPLES = 10
@@ -263,7 +270,9 @@ object ElevationProfiles {
         // altitude to anchor it) says nothing about elevation: "no profile", never a row of zeros.
         if (!absolute && hi - lo < CONSTANT_SPAN_M) return null
 
-        // One point per bucket of consecutive samples: the bucket's hottest sample with its smoothed elevation.
+        // One point per bucket of consecutive samples: the bucket's mean dose rate (the dose-rate chart averages per
+        // bucket too, so both lines are equally smooth) at the hottest sample's position, its peak kept in doseMaxMicroSvH.
+        // Bucketing is by sample order, so the values are the same whichever x axis (distance or time) draws them.
         val perBucket = max(1, (n + maxPoints - 1) / maxPoints)
         val points = ArrayList<ProfilePoint>(min(n, maxPoints))
         var maxIdx = 0
@@ -273,10 +282,12 @@ object ElevationProfiles {
         while (i < n) {
             val end = min(n, i + perBucket)
             var hot = i
-            for (k in i until end) if (dose(inputs[k]) > dose(inputs[hot])) hot = k
+            var sum = 0.0
+            for (k in i until end) { sum += dose(inputs[k]); if (dose(inputs[k]) > dose(inputs[hot])) hot = k }
             val s = inputs[hot]
+            val mean = sum / (end - i)
             val gap = prevEnd >= 0 && inputs[i].wallMs - inputs[prevEnd].wallMs > GAP_MS
-            points += ProfilePoint(s.wallMs, s.distanceM, smooth[hot], dose(s), s.lat, s.lon, gapBefore = gap)
+            points += ProfilePoint(s.wallMs, s.distanceM, smooth[hot], mean, s.lat, s.lon, gapBefore = gap, doseMaxMicroSvH = dose(s))
             if (dose(s) > maxDose) { maxDose = dose(s); maxIdx = points.lastIndex }
             prevEnd = end - 1
             i = end

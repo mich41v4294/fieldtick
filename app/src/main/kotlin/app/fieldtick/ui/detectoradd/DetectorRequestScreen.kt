@@ -416,7 +416,7 @@ private fun DiscoverStep(state: DetectorRequestState, actions: DetectorRequestAc
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                c.signalDbm?.let { Text(stringResource(R.string.dreq_signal, it), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
+                c.signalDbm?.let { Text(stringResource(R.string.dreq_signal, app.fieldtick.model.DoseFormat.fixed(it.toDouble(), 0, java.util.Locale.getDefault())), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
             }
         }
     }

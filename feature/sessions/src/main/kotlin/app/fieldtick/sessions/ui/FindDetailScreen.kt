@@ -589,28 +589,30 @@ private fun RockBlock(rock: RockUi?, older: Int, doseUnit: DoseRateUnit, onStart
             return@Surface
         }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val large = LocalDensity.current.fontScale >= 1.5f
+            // At large fonts the pairs stack into one column: two weighted columns cut the values ("1,84 ±").
+            StatPair(large, verticalAlignment = Alignment.CenterVertically) {
                 Stat(
                     stringResource(R.string.st_rock_net),
                     SessionFormat.withSigma(rock.netMicroSvH, rock.netMicroSvHSigma, locale, doseUnit),
                     unit = doseUnit.label,
                     emphasized = true,
                     valueColor = MaterialTheme.colorScheme.tertiary,
-                    modifier = Modifier.weight(1f),
+                    modifier = if (large) Modifier else Modifier.weight(1f),
                 )
                 RockStateChip(rock)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            StatPair(large) {
                 Stat(
                     stringResource(R.string.st_ratio),
                     rock.ratio?.let { r -> "×" + (rock.ratioSigma?.let { SessionFormat.withSigma(r, it, locale) } ?: SessionFormat.ratio(r, locale).removePrefix("×")) } ?: SessionFormat.DASH,
-                    Modifier.weight(1f),
+                    if (large) Modifier else Modifier.weight(1f),
                 )
-                Stat(stringResource(R.string.st_rock_significance), SessionFormat.sigma(rock.significance, locale), Modifier.weight(1f))
+                Stat(stringResource(R.string.st_rock_significance), SessionFormat.sigma(rock.significance, locale), if (large) Modifier else Modifier.weight(1f))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                Stat(stringResource(R.string.st_rock_gross), SessionFormat.cps(rock.grossCps, locale), Modifier.weight(1f), unit = "cps")
-                Stat(stringResource(R.string.st_rock_duration), SessionFormat.duration((rock.durationS * 1000).toLong()), Modifier.weight(1f))
+            StatPair(large) {
+                Stat(stringResource(R.string.st_rock_gross), SessionFormat.cps(rock.grossCps, locale), if (large) Modifier else Modifier.weight(1f), unit = "cps")
+                Stat(stringResource(R.string.st_rock_duration), SessionFormat.duration((rock.durationS * 1000).toLong()), if (large) Modifier else Modifier.weight(1f))
             }
             Text(
                 stringResource(R.string.st_rock_net_explain),
@@ -794,4 +796,11 @@ private fun NoteBlock(f: FindItem) {
     if (f.note.isBlank()) return
     SectionTitle(stringResource(R.string.st_note))
     Text(f.note, style = MaterialTheme.typography.bodyLarge)
+}
+
+/** Two stats side by side, or one under the other ([stacked], at large font scales). */
+@Composable
+private fun StatPair(stacked: Boolean, verticalAlignment: Alignment.Vertical = Alignment.Top, content: @Composable () -> Unit) {
+    if (stacked) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    else Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = verticalAlignment) { content() }
 }

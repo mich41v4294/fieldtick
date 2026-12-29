@@ -10,4 +10,13 @@
     <string name="ft_mqtt_err_topic_wildcard">Základná téma nesmie obsahovať zástupné znaky</string>
     <string name="ft_mqtt_err_ca_empty">Vlastný CA certifikát (PEM) nie je vyplnený</string>
     <string name="ft_mqtt_err_pin_empty">Odtlačok SHA-256 na pripnutie nie je vyplnený</string>
+    <string name="ft_bcast_sent_open">Odoslaný otvorený broadcast (%1$s)</string>
+    <string name="ft_bcast_no_targets">V zozname povolených nie je žiadny cieľový balík</string>
+    <string name="ft_bcast_sent_permission">Odoslaný broadcast chránený oprávnením (%1$s)</string>
+    <string name="ft_mqtt_connected">Pripojené k %1$s (%2$d ms)</string>
+    <plurals name="ft_bcast_sent_explicit">
+        <item quantity="one">Odoslaný cielený broadcast na %1$d balík</item>
+        <item quantity="few">Odoslaný cielený broadcast na %1$d balíky</item>
+        <item quantity="other">Odoslaný cielený broadcast na %1$d balíkov</item>
+    </plurals>
 </resources>

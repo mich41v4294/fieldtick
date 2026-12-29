@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -116,21 +118,40 @@ internal fun StatusRow(
     onChip: (StatusChipKind) -> Unit = {},
     actions: LiveActions? = null,
 ) {
-    // One line on normal font sizes (the pill ellipsizes); wraps only for very large fonts.
-    if (LocalDensity.current.fontScale <= 1.3f) {
-        Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { LinkPill(state.link, onOpenStatus) }
-            Row(verticalAlignment = Alignment.CenterVertically) { StatusIcons(state, onChip, actions) }
-        }
-    } else {
-        FlowRow(
-            modifier = modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
+    // The pill and the icon cluster share one line only when the whole pill fits next to them; otherwise the cluster wraps
+    // below it, so the pill is never ellipsised to "Recon…ing" (long names still lose their middle on their own line).
+    // intrinsic width): 18 dp icon + paddings + the text + a transport badge allowance.
+    val measurer = rememberTextMeasurer()
+    val textStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+    val label = linkLabel(state.link)
+    val density = LocalDensity.current
+    val pillNatural = remember(label, textStyle, density) {
+        measurer.measure(label, textStyle, maxLines = 1, softWrap = false).size.width + with(density) { (18 + 20 + 8 + 44).dp.roundToPx() }
+    }
+    Layout(
+        content = {
             LinkPill(state.link, onOpenStatus)
-            StatusIcons(state, onChip, actions)
+            Row(verticalAlignment = Alignment.CenterVertically) { StatusIcons(state, onChip, actions) }
+        },
+        modifier = modifier.fillMaxWidth(),
+    ) { measurables, constraints ->
+        val gap = 4.dp.roundToPx()
+        val width = constraints.maxWidth
+        val icons = measurables[1].measure(Constraints())
+        val natural = pillNatural.coerceAtMost(width)
+        val sameLine = icons.width < width && width - icons.width - gap >= natural
+        val pill = measurables[0].measure(Constraints(maxWidth = if (sameLine) width - icons.width - gap else width))
+        if (sameLine) {
+            val h = maxOf(pill.height, icons.height)
+            layout(width, h) {
+                pill.placeRelative(0, (h - pill.height) / 2)
+                icons.placeRelative(width - icons.width, (h - icons.height) / 2)
+            }
+        } else {
+            layout(width, pill.height + gap + icons.height) {
+                pill.placeRelative(0, 0)
+                icons.placeRelative(0, pill.height + gap)
+            }
         }
     }
 }
@@ -209,6 +230,16 @@ private fun StatusIcons(state: LiveUiState, onChip: (StatusChipKind) -> Unit, ac
                 onLongClickLabel = stringResource(R.string.live_peak_chip_long_click),
             )
         }
+}
+
+@Composable
+private fun linkLabel(link: LinkUiState): String = when (link.state) {
+    LinkState.CONNECTED -> link.deviceName ?: stringResource(R.string.live_status_connected)
+    LinkState.SCANNING -> stringResource(R.string.live_link_scanning)
+    LinkState.CONNECTING -> stringResource(R.string.live_link_connecting)
+    LinkState.RECONNECTING -> stringResource(R.string.live_link_reconnecting)
+    LinkState.NO_DATA -> stringResource(R.string.live_link_no_data)
+    LinkState.DISCONNECTED -> stringResource(R.string.live_link_disconnected)
 }
 
 @Composable

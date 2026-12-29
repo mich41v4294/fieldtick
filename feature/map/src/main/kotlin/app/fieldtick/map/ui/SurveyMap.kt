@@ -98,6 +98,8 @@ fun SurveyMap(
     showHeat: Boolean = true,
     followPosition: Boolean = true,
     onFollowPositionChange: (Boolean) -> Unit = {},
+    /** Non-null: [position] is a replayed marker; the camera follows it with [PlaybackFollow] (no zoom change, dead zone). */
+    playbackInsets: FollowInsets? = null,
     orientation: MapOrientation = MapOrientation.NORTH_UP,
     onOrientationChange: (MapOrientation) -> Unit = {},
     onLongPress: (LatLon) -> Unit = {},
@@ -138,7 +140,7 @@ fun SurveyMap(
                 baseMap, track, heatCells, finds, position, selectedFindId, detectorLastKnown, navigationTarget, colorScale,
                 showTrack, showHeat, followPosition, onFollowPositionChange, orientation, onLongPress, onFindClick,
                 onDetectorClick, onViewportChange, controller, initialCenter ?: position?.let { LatLon(it.lat, it.lon) }, initialZoom, initialBearing,
-                plugins, onMapClick, nightMode, selection, onTrackClick, gesturesEnabled,
+                plugins, onMapClick, nightMode, selection, onTrackClick, gesturesEnabled, playbackInsets,
             )
         }
         val band = attributionBand(gloveMode)
@@ -194,6 +196,9 @@ private class MapHolder {
     var style: Style? = null
     var lastOrientation: MapOrientation? = null
     var lastFollow: Boolean? = null
+
+    /** Uptime until which a playback pan of ours is running (not restarted while the marker is still well in view). */
+    var panUntilMs: Long = 0
     var reloadTick: Int = 0
 
     /** Ids of the base style's data layers (before any overlay or night veil), to tell a blank map from a drawn one. */
@@ -233,6 +238,7 @@ private fun MapLibreSurface(
     layerSelection: MapLayerSelection,
     onTrackClick: ((MapTrackPoint) -> Unit)?,
     gesturesEnabled: Boolean,
+    playbackInsets: FollowInsets?,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current.density
@@ -522,6 +528,10 @@ private fun MapLibreSurface(
     // Camera: follow the position, keep heading-up when asked.
     LaunchedEffect(mapReady, position, followPosition, orientation) {
         val map = mapReady ?: return@LaunchedEffect
+        if (playbackInsets != null) {
+            followPlayback(map, holder, position, followPosition, playbackInsets)
+            return@LaunchedEffect
+        }
         val cur = map.cameraPosition
         val heading = position?.headingDeg?.toDouble()?.takeIf { it.isFinite() }
         val orientationChanged = holder.lastOrientation != orientation
@@ -557,6 +567,40 @@ private fun MapLibreSurface(
     // A freshly created MapView must be (re)attached: key the AndroidView on it.
     key(mapView) {
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+    }
+}
+
+/**
+ * Camera of a replayed walk: keeps zoom, bearing and tilt, and moves only by what [PlaybackFollow] decides (a dead zone
+ * instead of an eased animation per position update). The padding is constant, so the marker is never hidden behind the
+ * transport bar.
+ */
+private fun followPlayback(map: MapLibreMap, holder: MapHolder, position: MapPosition?, follow: Boolean, insets: FollowInsets) {
+    val target = position?.takeIf { LatLon(it.lat, it.lon).isValid }
+    val recenter = follow && target != null && holder.lastFollow != true
+    holder.lastFollow = follow && target != null
+    if (target == null) return
+    val w = map.width.toInt()
+    val h = map.height.toInt()
+    val proj = map.projection
+    val at = proj.toScreenLocation(LatLng(target.lat, target.lon))
+    val now = android.os.SystemClock.uptimeMillis()
+    val action = PlaybackFollow.decide(
+        followEnabled = follow, pointX = at.x, pointY = at.y, viewWidth = w, viewHeight = h, insets = insets,
+        recenter = recenter, panInFlight = now < holder.panUntilMs,
+    )
+    if (action == FollowAction.Hold) return
+    // The camera centre that puts the marker in the middle of the free area (screen offsets follow the bearing).
+    val (tx, ty) = PlaybackFollow.targetScreen(w, h, insets)
+    val centre = proj.fromScreenLocation(android.graphics.PointF(w / 2f + (at.x - tx), h / 2f + (at.y - ty))) ?: return
+    val update = CameraUpdateFactory.newLatLng(centre) // zoom, bearing and tilt are kept by construction
+    when (action) {
+        is FollowAction.Pan -> {
+            holder.panUntilMs = now + action.durationMs
+            map.animateCameraOrJump(update, action.durationMs)
+        }
+        FollowAction.Jump -> { holder.panUntilMs = 0; map.moveCamera(update) }
+        FollowAction.Hold -> Unit
     }
 }
 

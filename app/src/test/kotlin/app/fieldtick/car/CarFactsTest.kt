@@ -83,8 +83,13 @@ class CarFactsTest {
         assertThat(f.fix!!.lat).isEqualTo(1.0)
     }
 
+    @Test fun theAppWideMuteIsAFact() {
+        assertThat(running.toCarFacts().muted).isFalse()
+        assertThat(running.copy(audio = running.audio.copy(muted = true)).toCarFacts().muted).isTrue()
+    }
+
     @Test fun prefsRoundTripThroughCarSettings() {
-        val s = CarSettings(binDistanceM = 50, tooFastKmh = 60, voiceCues = false, suggestEnter = false, passenger = true, muted = true)
+        val s = CarSettings(binDistanceM = 50, tooFastKmh = 60, voiceCues = false, suggestEnter = false, passenger = true)
         assertThat(UiPrefs().withCarSettings(s).toCarSettings()).isEqualTo(s)
         assertThat(UiPrefs().toCarSettings()).isEqualTo(CarSettings())
     }

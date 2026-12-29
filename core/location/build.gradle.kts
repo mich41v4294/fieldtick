@@ -21,6 +21,7 @@ kotlin {
 
 dependencies {
     api(project(":core:model"))
+    implementation(project(":core:geo"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
 

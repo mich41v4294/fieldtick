@@ -25,10 +25,8 @@ import org.maplibre.android.style.sources.GeoJsonSource
  * The cells are chosen per viewport by the caller (see `HistoryHeatSource`); this class only turns
  * them into GeoJSON off the main thread and keeps the payload across base-map switches.
  */
-class HistoryHeatPlugin : MapOverlayPlugin {
-    private var style: Style? = null
+class HistoryHeatPlugin : GeoJsonOverlayPlugin() {
     private var payload: String = GeoJsonBuilder.EMPTY
-    private var anchorId: String? = null
 
     var visible: Boolean = true
         set(value) {
@@ -59,17 +57,15 @@ class HistoryHeatPlugin : MapOverlayPlugin {
     private fun setPayload(json: String) {
         if (payload == json) return
         payload = json
-        val st = style ?: return
-        if (!st.isFullyLoaded) return
-        st.getSourceAs<GeoJsonSource>(SRC)?.setGeoJson(json)
+        setSourceJson(SRC, json)
     }
 
-    override fun install(map: MapLibreMap, style: Style, belowLayerId: String) {
-        this.style = style
-        if (!style.isFullyLoaded || style.getSource(SRC) != null) return
+    override val sourceIds = listOf(SRC)
+    override val layerIds = listOf(LAYER)
+
+    override fun addContent(style: Style, belowLayerId: String) {
         // Cells tile the plane exactly: no simplification, a small buffer against seams between tiles.
         style.addSource(GeoJsonSource(SRC, payload, GeoJsonOptions().withTolerance(0f).withBuffer(16)))
-        anchorId = belowLayerId
         addFillLayer(style)
         applyVisibility()
     }
@@ -95,18 +91,13 @@ class HistoryHeatPlugin : MapOverlayPlugin {
         // Above every raster overlay and below everything else of ours (track, finds, point/line plugins that
         // were installed after the rasters); with no raster overlay, just above the base map.
         val topRaster = style.layers.lastOrNull { it is RasterLayer || it is HillshadeLayer }
-        val below = anchorId?.takeIf { style.getLayer(it) != null }
+        val below = belowId?.takeIf { style.getLayer(it) != null }
         when {
             topRaster != null -> style.addLayerAbove(layer, topRaster.id)
             style.getLayer(MapOverlays.L_HEAT) != null -> style.addLayerBelow(layer, MapOverlays.L_HEAT)
             below != null -> style.addLayerBelow(layer, below)
             else -> style.addLayer(layer)
         }
-    }
-
-    override fun detach() {
-        style = null
-        anchorId = null
     }
 
     private fun opacityExpression(): Expression =

@@ -24,8 +24,7 @@ data class PeakPin(val lat: Double, val lon: Double, val radiusM: Double)
  * The peak locator's pin: a dashed circle (the confidence radius) with a ringed pin in its middle. Dashed on purpose:
  * it is an estimate, not a find. A tap on the pin reports it so the host can start "Navigate to". Nothing is stored.
  */
-class PeakMapPlugin : MapOverlayPlugin {
-    private var style: Style? = null
+class PeakMapPlugin : GeoJsonOverlayPlugin() {
     private var pins: List<PeakPin> = emptyList()
     private var image: Bitmap? = null
 
@@ -37,15 +36,15 @@ class PeakMapPlugin : MapOverlayPlugin {
     /** Several estimates at once (a recorded session has one per hotspot). */
     fun updateAll(newPins: List<PeakPin>) {
         pins = newPins
-        val st = style ?: return
-        if (!st.isFullyLoaded) return
-        st.getSourceAs<GeoJsonSource>(SRC_AREA)?.setGeoJson(areaJson(newPins))
-        st.getSourceAs<GeoJsonSource>(SRC_PIN)?.setGeoJson(pinJson(newPins))
+        setSourceJson(SRC_AREA, areaJson(newPins))
+        setSourceJson(SRC_PIN, pinJson(newPins))
     }
 
-    override fun install(map: MapLibreMap, style: Style, belowLayerId: String) {
-        this.style = style
-        if (!style.isFullyLoaded || style.getSource(SRC_PIN) != null) return
+    override val sourceIds = listOf(SRC_PIN, SRC_AREA)
+    override val layerIds = listOf(L_FILL, L_LINE, L_PIN)
+    override fun imageIds() = listOf(IMAGE)
+
+    override fun addContent(style: Style, belowLayerId: String) {
         style.addImage(IMAGE, image ?: drawPin(density).also { image = it })
         style.addSource(GeoJsonSource(SRC_AREA, areaJson(pins)))
         style.addSource(GeoJsonSource(SRC_PIN, pinJson(pins)))
@@ -58,11 +57,8 @@ class PeakMapPlugin : MapOverlayPlugin {
             PropertyFactory.iconImage(IMAGE), PropertyFactory.iconAnchor(Property.ICON_ANCHOR_CENTER),
             PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true),
         )
-        val anchor = belowLayerId.takeIf { style.getLayer(it) != null }
-        for (l in listOf(fill, line, symbol)) if (anchor != null) style.addLayerBelow(l, anchor) else style.addLayer(l)
+        for (l in listOf(fill, line, symbol)) addBelow(style, l, belowLayerId)
     }
-
-    override fun detach() { style = null }
 
     override fun onMapClick(map: MapLibreMap, latLng: LatLng, density: Float): Boolean {
         if (style == null || pins.isEmpty()) return false

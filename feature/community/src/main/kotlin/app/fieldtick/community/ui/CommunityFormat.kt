@@ -50,11 +50,7 @@ object CommunityFormat {
     fun ratio(r: Double, locale: Locale = Locale.getDefault()): String =
         if (r < 10) String.format(locale, "%.1f", r) else r.roundToInt().toString()
 
-    fun distance(m: Double, locale: Locale = Locale.getDefault()): String = when {
-        m < 1_000 -> "${m.roundToInt()} m"
-        m < 10_000 -> String.format(locale, "%.1f km", m / 1000)
-        else -> "${(m / 1000).roundToInt()} km"
-    }
+    fun distance(m: Double, locale: Locale = Locale.getDefault()): String = app.fieldtick.model.UnitFormat.distance(m, locale)
 
     /** Size of an area: "850 m²", "2.4 ha", "1.8 km²" (no-break space before the unit). */
     fun areaSize(m2: Double, locale: Locale = Locale.getDefault()): String = when {

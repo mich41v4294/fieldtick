@@ -48,9 +48,7 @@ import org.maplibre.android.style.sources.GeoJsonSource
 internal fun indexedRefreshes(refresh: MutableSharedFlow<Unit>): Flow<Unit> = refresh.onSubscription { emit(Unit) }
 
 /** Reusable renderer for imported/user-created points, areas, routes and tracks. */
-class CustomMapPlugin : MapOverlayPlugin {
-    private var style: Style? = null
-    private var anchorId: String? = null
+class CustomMapPlugin : GeoJsonOverlayPlugin() {
     private var payload: String = GeoJsonBuilder.EMPTY
     private var layers: List<CustomMapLayer> = emptyList()
 
@@ -155,9 +153,7 @@ class CustomMapPlugin : MapOverlayPlugin {
 
     private fun setIndexedPayload(json: String) {
         indexedPayload = json
-        val st = style ?: return
-        if (!st.isFullyLoaded) return
-        st.getSourceAs<GeoJsonSource>(SRC_INDEXED)?.setGeoJson(json)
+        setSourceJson(SRC_INDEXED, json)
     }
 
     /** Builds off the main thread, then atomically replaces the retained payload. */
@@ -171,14 +167,17 @@ class CustomMapPlugin : MapOverlayPlugin {
     fun setPayload(json: String) {
         if (payload == json) return
         payload = json
-        val st = style ?: return
-        if (!st.isFullyLoaded) return
-        st.getSourceAs<GeoJsonSource>(SRC)?.setGeoJson(json)
+        setSourceJson(SRC, json)
     }
 
-    override fun install(map: MapLibreMap, style: Style, belowLayerId: String) {
-        this.style = style
-        anchorId = belowLayerId
+    override val sourceIds = listOf(SRC, SRC_INDEXED)
+    override val layerIds = listOf(
+        L_AREA_FILL, L_AREA_OUTLINE, L_LINE_SOLID, L_LINE_DASHED, L_LINE_DOTTED, L_POINTS,
+        L_IX_AREA_FILL, L_IX_AREA_OUTLINE, L_IX_LINES, L_IX_CLUSTERS, L_IX_LABELS, L_IX_POINTS,
+    )
+    override fun imageIds() = badges.keys.toList()
+
+    override fun onInstall(map: MapLibreMap, style: Style) {
         if (this.map !== map) {
             this.map?.removeOnCameraIdleListener(idleListener)
             this.map = map
@@ -186,10 +185,11 @@ class CustomMapPlugin : MapOverlayPlugin {
             // A query that ran before the map was attached had no viewport: ask again now.
             if (indexed.isNotEmpty()) refresh.tryEmit(Unit)
         }
-        if (!style.isFullyLoaded || style.getSource(SRC) != null) return
+    }
+
+    override fun addContent(style: Style, belowLayerId: String) {
         for ((k, bmp) in badges) style.addImage(k, bmp)
         style.addSource(GeoJsonSource(SRC, payload, GeoJsonOptions().withTolerance(0.375f).withBuffer(32)))
-        val anchor = belowLayerId.takeIf { style.getLayer(it) != null }
         val color = Expression.toColor(get(OverlayGeoJson.P_COLOR))
         val width = Expression.toNumber(get(CustomMapGeoJson.P_WIDTH))
         val opacity = Expression.toNumber(get(OverlayGeoJson.P_OPACITY))
@@ -254,9 +254,7 @@ class CustomMapPlugin : MapOverlayPlugin {
         newLayers += pointsLayer(L_IX_POINTS, SRC_INDEXED, color, opacity).also {
             it.setFilter(Expression.eq(get(CustomMapGeoJson.P_KIND), literal(IndexedLayerGeoJson.KIND_POINT)))
         }
-        for (layer in newLayers) {
-            if (anchor != null) style.addLayerBelow(layer, anchor) else style.addLayer(layer)
-        }
+        for (layer in newLayers) addBelow(style, layer, belowLayerId)
         applyVisibility()
     }
 
@@ -307,11 +305,9 @@ class CustomMapPlugin : MapOverlayPlugin {
             *if (dash != null) arrayOf(PropertyFactory.lineDasharray(dash)) else emptyArray(),
         ).also { it.setFilter(Expression.eq(get(CustomMapGeoJson.P_LINE_STYLE), literal(styleName))) }
 
-    override fun detach() {
+    override fun onDetach() {
         map?.removeOnCameraIdleListener(idleListener)
         map = null
-        style = null
-        anchorId = null
     }
 
     override fun onMapClick(map: MapLibreMap, latLng: LatLng, density: Float): Boolean {

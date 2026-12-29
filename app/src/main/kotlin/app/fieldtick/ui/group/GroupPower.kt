@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import app.fieldtick.model.UnitFormat
 import java.util.Locale
 
 /** Counters of one transport since the stats were reset (GROUP_MODE.md 14.3), as plain numbers for the developer panel. */
@@ -66,16 +67,9 @@ class CoreGroupPower(private val core: () -> app.fieldtick.group.GroupRepository
 
 /** Text of the panel, one line per fact, so it can also be copied into a test log. */
 object GroupPowerFormat {
-    fun bytes(n: Long): String = when {
-        n < 1024 -> "$n B"
-        n < 1024 * 1024 -> String.format(Locale.ROOT, "%.1f KiB", n / 1024.0)
-        else -> String.format(Locale.ROOT, "%.2f MiB", n / (1024.0 * 1024.0))
-    }
+    fun bytes(n: Long): String = UnitFormat.bytes(n, Locale.ROOT)
 
-    fun duration(ms: Long): String {
-        val s = ms / 1000
-        return if (s >= 3600) String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) else String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60)
-    }
+    fun duration(ms: Long): String = UnitFormat.clock(ms)
 
     fun transportLines(t: TransportPowerUi): List<String> = buildList {
         add("${t.name}: tx ${bytes(t.bytesTx)} (${t.framesTx} frames), rx ${bytes(t.bytesRx)} (${t.framesRx} frames)")

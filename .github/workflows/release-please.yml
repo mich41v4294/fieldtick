@@ -39,6 +39,27 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
+      # release-please links "(#N)" as /issues/N; inside the GitHub web UI that opens the issues view, not the pull
+      # request. Rewrite the links of pull requests in the release PR (description and CHANGELOG.md) and in the
+      # release notes. Runs before CI is started so CI checks the final commit of the release branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.rp.outputs.pr != '' || steps.rp.outputs.release_created == 'true'
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Link pull requests, not issues, in the release notes
+        if: steps.rp.outputs.pr != '' || steps.rp.outputs.release_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.rp.outputs.pr }}
+          RELEASED: ${{ steps.rp.outputs.release_created }}
+          TAG: ${{ steps.rp.outputs.tag_name }}
+        run: |
+          number="$(printf '%s' "$PR" | jq -r '.number // empty')"
+          if [ -n "$number" ]; then python3 .github/scripts/link-pull-requests.py pr "$number"; fi
+          if [ "$RELEASED" = "true" ]; then python3 .github/scripts/link-pull-requests.py release "$TAG"; fi
+
       # The release pull request is opened/updated with the workflow token, so no CI starts on it by itself;
       # start CI by hand so the required checks run on the new commit (same trade-off as update-screenshots.yml).
       - name: Start CI for the release pull request

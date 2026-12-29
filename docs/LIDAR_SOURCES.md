@@ -246,7 +246,9 @@ is tried (the service boxes of neighbouring countries overlap).
     the Android PNG encode dominates on a phone.
   The tile URL space is `lidar3/<id>/z/x/y.png` (the old `lidar/` and `lidar2/` paths are still routed), so tiles that
   MapLibre cached unmasked, or as blue squares (the former "empty" PNG decoded to 50 % blue), are never reused. Offline regions downloaded with LiDAR
-  before this change reference the old URLs and need re-downloading.
+  before this change reference the old URLs and need re-downloading. Slovakia uses `lidar4/sk/...`: its WMS tiles are requested with
+  `TRANSPARENT=false` and any remaining alpha is flattened onto light grey (`flattenOnto`) before masking, because the service's PNGs
+  carried transparent holes that showed the base map through the relief.
 - **Border data.** The country polygons that mask every provider are stored in the compact binary asset
   `feature/map/src/main/resources/fieldtick/borders.bin` (about 740 KB, format "FTB1": varint deltas at 1e-6
   degrees, see the header of `tools/borders/build_borders.py`). They come from **OpenStreetMap admin_level=2

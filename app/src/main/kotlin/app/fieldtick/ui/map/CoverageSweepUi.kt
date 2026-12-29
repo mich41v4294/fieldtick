@@ -1,6 +1,7 @@
 package app.fieldtick.ui.map
 
 import androidx.compose.foundation.clickable
+import app.fieldtick.model.coverage.AreaCoverageResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -267,6 +268,25 @@ internal fun NameDialog(
 }
 
 /** A saved area's panel: how much is covered, when it was last swept, and what can be done with it. */
+/**
+ * The covered percent of the open area. While it is still being measured (seconds for a large area) the block keeps exactly
+ * the height it has afterwards: it used to grow when the result arrived, which moved the buttons under the finger and
+ * cancelled a first tap on "Plan a sweep".
+ */
+@Composable
+internal fun AreaCoverageSummary(cov: AreaCoverageResult?) {
+    val headline = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (cov == null) {
+            Text(stringResource(R.string.ft_cov_panel_measuring), style = headline, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        } else {
+            Text(stringResource(R.string.ft_cov_percent_covered, cov.percent.roundToInt()) + if (cov.sampled) " · " + stringResource(R.string.ft_cov_estimate) else "", style = headline)
+            LinearProgressIndicator(progress = { (cov.percent / 100.0).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AreaPanelCard(c: CoverageSweepController, area: AreaRow, modifier: Modifier) {
@@ -277,17 +297,8 @@ private fun AreaPanelCard(c: CoverageSweepController, area: AreaRow, modifier: M
     ToolCard(modifier.heightIn(max = 520.dp)) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(area.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val cov = ui.panelCoverage
             Text(areaSubtitle(area), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (cov == null) {
-                Text(stringResource(R.string.ft_cov_panel_measuring), style = MaterialTheme.typography.bodyMedium)
-            } else {
-                Text(
-                    stringResource(R.string.ft_cov_percent_covered, cov.percent.roundToInt()) + if (cov.sampled) " · " + stringResource(R.string.ft_cov_estimate) else "",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-                )
-                LinearProgressIndicator(progress = { (cov.percent / 100.0).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-            }
+            AreaCoverageSummary(ui.panelCoverage)
             if (ui.sweepFailed) Warning(stringResource(R.string.ft_cov_failed))
             Button(onClick = { c.openPlan(area.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.ft_cov_plan_sweep)) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

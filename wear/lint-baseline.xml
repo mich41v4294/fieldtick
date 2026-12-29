@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.5.3" type="baseline" client="gradle" dependencies="false" name="AGP (9.5.3)" variant="all" version="9.5.3">
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `withTimeoutOrNull` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        val info = runCatching {"
+        errorLine2="                   ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/wear/PhoneLink.kt"
+            line="65"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `withTimeoutOrNull` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        val nodes = runCatching {"
+        errorLine2="                    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/wear/PhoneLink.kt"
+            line="86"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `withTimeoutOrNull` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val ok = runCatching {"
+        errorLine2="                     ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/wear/PhoneLink.kt"
+            line="135"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `withTimeoutOrNull` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        runCatching {"
+        errorLine2="        ^">
+        <location
+            file="src/sideload/kotlin/app/fieldtick/wear/WatchApkReceiver.kt"
+            line="182"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… s&quot;"
+        errorLine1="            s &lt; 120 -> &quot;$s s&quot;"
+        errorLine2="                       ~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/wear/logic/Formatting.kt"
+            line="87"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… min&quot;"
+        errorLine1="            s &lt; 7200 -> &quot;${s / 60} min&quot;"
+        errorLine2="                        ~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/wear/logic/Formatting.kt"
+            line="88"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… h&quot;"
+        errorLine1="            else -> &quot;${s / 3600} h&quot;"
+        errorLine2="                    ~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/wear/logic/Formatting.kt"
+            line="89"
+            column="21"/>
+    </issue>
+
+</issues>

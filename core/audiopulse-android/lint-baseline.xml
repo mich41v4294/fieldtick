@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.5.3" type="baseline" client="gradle" dependencies="false" name="AGP (9.5.3)" variant="all" version="9.5.3">
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;%.0f ms&quot;"
+        errorLine1="            diag(LinkDiagnosticKind.INFO, if (r.feedbackSuspected) &quot;own tick sounds detected in the input (route latency %.0f ms); echoes are being rejected&quot;.format(Locale.ROOT, r.feedbackLagMs) else &quot;own tick echoes gone&quot;)"
+        errorLine2="                                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/audiopulse/android/AudioInputDriver.kt"
+            line="214"
+            column="68"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;%.0f %%&quot;"
+        errorLine1="            diag(LinkDiagnosticKind.INFO, &quot;noisy surroundings: %.0f %% of the time masked, counts less precise&quot;.format(Locale.ROOT, r.maskedFraction * 100))"
+        errorLine2="                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/audiopulse/android/AudioInputDriver.kt"
+            line="249"
+            column="43"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;%.0f ms&quot;"
+        errorLine1="                r?.let { e(DiagnosticKeys.AUDIO_FEEDBACK, &quot;Own ticks in input&quot;, if (it.feedbackSuspected) &quot;yes (%.0f ms)&quot;.format(Locale.ROOT, it.feedbackLagMs) else &quot;no&quot;) },"
+        errorLine2="                                                                                                          ~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/audiopulse/android/AudioInputDriver.kt"
+            line="377"
+            column="107"/>
+    </issue>
+
+</issues>

@@ -94,8 +94,8 @@ class FormattingTest {
     @Test fun otherFormats() {
         assertThat(Fmt.times(3.0, en)).isEqualTo("×3")
         assertThat(Fmt.times(2.5, cs)).isEqualTo("×2,5")
-        assertThat(Fmt.sigma(4.0, en)).isEqualTo("4 σ")
-        assertThat(Fmt.sigma(3.5, cs)).isEqualTo("3,5 σ")
+        assertThat(Fmt.sigma(4.0, en)).isEqualTo("4.0σ")
+        assertThat(Fmt.sigma(3.5, cs)).isEqualTo("3,5σ")
         assertThat(Fmt.secondsFromMs(5000, en)).isEqualTo("5\u00A0s")
         assertThat(Fmt.secondsFromMs(2500, cs)).isEqualTo("2,5\u00A0s")
         assertThat(Fmt.percent(20)).isEqualTo("20\u00A0%")

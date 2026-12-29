@@ -52,6 +52,7 @@ import app.fieldtick.map.DoseColorScale
 import app.fieldtick.map.GeoBounds
 import app.fieldtick.map.GroupMapMember
 import app.fieldtick.map.GroupMapState
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.ui.map.rememberGroupPlugin
 import app.fieldtick.map.HeatCell
 import app.fieldtick.map.LatLon
@@ -385,7 +386,7 @@ private fun TrackPointSheet(point: MapTrackPoint, doseUnit: DoseRateUnit, onDism
             Spacer(Modifier.size(12.dp))
             TrackPointRow(
                 stringResource(R.string.rec_map_track_point_time),
-                point.wallMs?.let { SessionFormat.time(it, locale, zone) } ?: "—",
+                point.wallMs?.let { SessionFormat.time(it, locale, zone) } ?: UnitFormat.DASH,
             )
             TrackPointRow(
                 stringResource(R.string.rec_map_track_point_dose),

@@ -1,6 +1,7 @@
 package app.fieldtick.spectrum
 
 import androidx.annotation.StringRes
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.SourceHint
 import java.text.DecimalFormatSymbols
@@ -84,7 +85,7 @@ internal object Fmt {
         SimpleDateFormat(pattern, locale).apply { timeZone = zone }.format(Date(wallMs))
 
     fun hintShort(h: SourceHint): String = when (h) {
-        SourceHint.NONE -> "—"
+        SourceHint.NONE -> UnitFormat.DASH
         SourceHint.POTASSIUM -> "K"
         SourceHint.URANIUM -> "U"
         SourceHint.THORIUM -> "Th"

@@ -24,3 +24,7 @@ fastlane/metadata/android/*/images/
 /feature/*/screenshots/
 /core/*/screenshots/
 /wear/screenshots/
+
+# Python bytecode (CI helper scripts)
+__pycache__/
+*.pyc

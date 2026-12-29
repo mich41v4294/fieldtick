@@ -110,9 +110,14 @@ class SurveyMapController {
     fun fitBounds(bounds: GeoBounds, leftPx: Int, topPx: Int, rightPx: Int, bottomPx: Int): Boolean {
         val m = map ?: return false
         if (!bounds.isValid) return false
+        // Not laid out yet: framing a zero-size map gives a meaningless camera; the caller retries.
+        val w = m.width.toInt()
+        val h = m.height.toInt()
+        if (w <= 0 || h <= 0) return false
+        val pad = FitPadding.clampTo(FitPadding(leftPx, topPx, rightPx, bottomPx), w, h)
         val b = if (bounds.north - bounds.south < 1e-5 || bounds.east - bounds.west < 1e-5) bounds.expandedBy(50.0) else bounds
         m.animateCameraOrJump(
-            CameraUpdateFactory.newLatLngBounds(LatLngBounds.from(b.north, b.east, b.south, b.west), leftPx, topPx, rightPx, bottomPx),
+            CameraUpdateFactory.newLatLngBounds(LatLngBounds.from(b.north, b.east, b.south, b.west), pad.left, pad.top, pad.right, pad.bottom),
             FLY_MS,
         )
         return true

@@ -43,6 +43,8 @@ class AppCarEnginePort(
         runCatching { uiPrefs.update { it.withCarSettings(settings) } }
     }
 
+    override fun setMuted(muted: Boolean) = commands.setMuted(muted)
+
     override fun nowWallMs(): Long = clock()
 
     override suspend fun startDriveRecording(params: CarParams): Result<Long> = runCatching {

@@ -103,7 +103,12 @@ macOS and Linux, so images recorded on a laptop never match. Do not run `record*
 - **Regression goldens** (Roborazzi) are not stored in git. A push to `main` records them and publishes them as the
   `roborazzi-baseline` workflow artifact (kept 90 days). Pull requests download the newest one and *compare* against it
   (if it has expired, the baseline is recorded from the merge-base): the job summary lists the changed screenshots and
-  the `screenshot-diffs` artifact has the reference / diff / new images. This check is informational and never fails the
+  the `screenshot-report` artifact has the reference / diff / new images (and the screenshots of screens that are new).
+  The same images appear in a **comment on the pull request** (one sticky comment, a collapsible section per screen:
+  *reference | diff | new* for changed screens, the image alone for new ones), also for pull requests from forks, so
+  reviewers see before / after without opening the Actions tab. Only Robolectric screenshot tests with made-up data
+  feed it: a new screen shows up only if you add a screenshot test for it (`captureRoboImage`). See
+  [Screenshots in pull requests](docs/RELEASING.md#screenshots-in-pull-requests). This check is informational and never fails the
   pull request, because only `main` can accept a new baseline; an intended UI change simply becomes the next baseline
   when it is merged. Review the diffs before merging. Locally, `./gradlew :feature:live:compareRoborazziDebug` shows
   differences from whatever baseline you have downloaded into `<module>/build/roborazzi-baseline`.

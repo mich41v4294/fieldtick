@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +34,7 @@ import app.fieldtick.signal.spectrum.SourceKind
 import java.util.Locale
 
 /** The info sheet opened by tapping an identified line in the spectrum (or a line row in the analysis card). */
+@OptIn(ExperimentalMaterial3Api::class) // FtModalSheet exposes SheetState until the non-experimental overload lands
 @Composable
 internal fun IsotopeInfoSheet(facts: NuclideFacts, onDismiss: () -> Unit) {
     FtModalSheet(onDismissRequest = onDismiss, title = facts.id) { IsotopeInfoContent(facts) }

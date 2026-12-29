@@ -1,14 +1,13 @@
 package app.fieldtick.export
 
+import app.fieldtick.geo.Geo
+import app.fieldtick.geo.GridSnap
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.SharingConfig
 import java.time.ZoneId
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.log10
-import kotlin.math.max
 
 /**
  * Deterministic coordinate blurring for sharing.
@@ -20,7 +19,7 @@ import kotlin.math.max
  */
 object CoordinateBlur {
     /** Metres per degree of latitude on the mean-radius sphere (R = 6 371 008.8 m). */
-    const val METERS_PER_DEGREE: Double = 6_371_008.8 * PI / 180.0
+    const val METERS_PER_DEGREE: Double = Geo.METERS_PER_DEG_LAT
 
     /**
      * A coordinate as shared.
@@ -40,15 +39,8 @@ object CoordinateBlur {
         require(lat.isFinite() && lon.isFinite()) { "Non-finite coordinate" }
         require(lat in -90.0..90.0 && lon in -180.0..180.0) { "Coordinate out of range: $lat, $lon" }
         if (meters <= 0) return Shared(lat, lon, 0, 6)
-        val dLat = meters / METERS_PER_DEGREE
-        var sLat = (floor(lat / dLat) + 0.5) * dLat
-        sLat = sLat.coerceIn(-90.0 + dLat / 2, 90.0 - dLat / 2)
-        val cosLat = max(cos(Math.toRadians(sLat)), 1e-6)
-        val dLon = (meters / (METERS_PER_DEGREE * cosLat)).coerceAtMost(360.0)
-        var sLon = (floor((lon + 180.0) / dLon) + 0.5) * dLon - 180.0
-        if (sLon > 180.0) sLon -= 360.0
-        if (sLon < -180.0) sLon += 360.0
-        return Shared(sLat, sLon, meters, decimalsFor(meters))
+        val snapped = GridSnap.snap(lat, lon, meters)
+        return Shared(snapped.lat, snapped.lon, meters, decimalsFor(meters))
     }
 
     /**

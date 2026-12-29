@@ -175,6 +175,23 @@ object TileMasker {
         return keyed
     }
 
+    /** Composites each pixel onto opaque [rgb] (0xRRGGBB), leaving every pixel fully opaque. Returns how many had alpha < 255. */
+    fun flatten(argb: IntArray, rgb: Int): Int {
+        var changed = 0
+        val br = (rgb shr 16) and 0xFF; val bg = (rgb shr 8) and 0xFF; val bb = rgb and 0xFF
+        for (i in argb.indices) {
+            val px = argb[i]
+            val a = px ushr 24
+            if (a == 255) continue
+            changed++
+            val r = (((px shr 16) and 0xFF) * a + br * (255 - a) + 127) / 255
+            val g = (((px shr 8) and 0xFF) * a + bg * (255 - a) + 127) / 255
+            val b = ((px and 0xFF) * a + bb * (255 - a) + 127) / 255
+            argb[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        }
+        return changed
+    }
+
     private fun abs(v: Int) = if (v < 0) -v else v
 }
 
@@ -224,9 +241,11 @@ class LidarTileProcessor(private val codec: TileCodec, private val maxMasks: Int
         val cls = CountryBorders.classify(rings, GeoMath.tileBounds(z, x, y))
         if (cls == CountryBorders.OUTSIDE) return LidarTileResult.Empty
         val noData = provider.noData
-        if (cls == CountryBorders.INSIDE && noData == null) return LidarTileResult.PassThrough
+        val flat = provider.flattenOnto
+        if (cls == CountryBorders.INSIDE && noData == null && flat == null) return LidarTileResult.PassThrough
         val tile = codec.decode(bytes) ?: return LidarTileResult.PassThrough
         if (noData != null) TileMasker.keyNoData(tile.argb, noData)
+        if (flat != null) TileMasker.flatten(tile.argb, flat)
         if (cls == CountryBorders.PARTIAL && tile.width == TileMasker.SIZE && tile.height == TileMasker.SIZE) {
             val visible = TileMasker.applyMask(tile.argb, mask(provider, rings, z, x, y))
             if (visible == 0) return LidarTileResult.Empty

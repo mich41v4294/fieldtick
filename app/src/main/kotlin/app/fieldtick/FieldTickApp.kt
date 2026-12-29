@@ -93,8 +93,12 @@ class FieldTickApp : Application() {
         }
         graph.appScope.launch(Dispatchers.IO) {
             // Warm the SharedPreferences the UI reads (remembered detector), so the main thread never waits on disk.
-            deviceStore().all()
-            SharedPreferencesKeyValueStore.open(this@FieldTickApp, PrefsFiles.RECORDS_UI).all()
+            // Best effort: a failure (e.g. the process or a Robolectric test environment going away under this IO
+            // coroutine) must not escape as an uncaught exception from the app scope.
+            runCatching {
+                deviceStore().all()
+                SharedPreferencesKeyValueStore.open(this@FieldTickApp, PrefsFiles.RECORDS_UI).all()
+            }.onFailure { Log.w(TAG, "preferences warm-up", it) }
             // Apply the stored experimental-detectors switch before the first (auto-resume) connect builds its driver
             // environment; the long-lived collector further down only keeps it in sync afterwards.
             runCatching {
@@ -111,7 +115,7 @@ class FieldTickApp : Application() {
             // Drive backup: registers itself as the data layer's backup transport and re-applies the schedule.
             runCatching { DriveSupport.install(this@FieldTickApp) }.onFailure { Log.w(TAG, "Drive backup unavailable", it) }
             // Widget picker preview drawn by the real layout (Android 15+; older versions use the static preview layout).
-            if (android.os.Build.VERSION.SDK_INT >= 35) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 runCatching { androidx.glance.appwidget.GlanceAppWidgetManager(this@FieldTickApp).setWidgetPreviews(FieldTickWidgetReceiver::class) }
                     .onFailure { Log.w(TAG, "widget preview", it) }
             }

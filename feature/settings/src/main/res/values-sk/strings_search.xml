@@ -80,4 +80,5 @@
     <string name="search_kw_page_map_title">mapy, offline mapy, dlaždice</string>
     <string name="search_kw_audio_soundProfile">ticho, tichý, stlmiť, stlmenie, profil, zvukový profil, cvakanie, len alarmy</string>
     <string name="search_kw_audio_soundProfiles">profily, ticho, stlmiť, cvakanie, alarmy, hlas</string>
+    <string name="search_kw_display_valueDisplay">vyhladenie, vyhladené, surová hodnota, priemerovanie, displej detektora, kolíše, neistota, chyba, plus mínus</string>
 </resources>

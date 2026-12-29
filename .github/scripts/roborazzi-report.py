@@ -3,14 +3,14 @@
 
 Run from the checkout root after `compareRoborazziDebug`. Collects
   changed  every `<module>/build/roborazzi-compare/**/<name>_compare.png` (reference | diff | new), and
-  new      every `<name>_actual.png` that has no `_compare.png` and no reference `<module>/build/roborazzi-baseline/<name>.png`
-           (a test or screen that main has no baseline for yet)
+  new      every screen (compare or actual image) without a reference `<module>/build/roborazzi-baseline/<name>.png`
+           (a test or screen the baseline does not have yet); shown as the actual image only
 into <dest>/images/NNN-<slug>.png plus <dest>/manifest.json:
   {"version": 1, "pr": N, "head_sha": "<40 hex>", "omitted": [names], "items": [{"name", "kind", "file"}]}
 Informational: never fails. The workflow `screenshot-comment.yml` treats the whole artifact as untrusted and validates it
 again, so the limits below (40 images, 2 MB each) are repeated there.
 
-Env: PR_NUMBER, HEAD_SHA. Args: <dest> [baseline description for the job summary]. Writes GITHUB_STEP_SUMMARY / GITHUB_OUTPUT.
+Env: PR_NUMBER, HEAD_SHA. Args: <dest> [baseline description for the job summary], or `--self-test`. Writes GITHUB_STEP_SUMMARY / GITHUB_OUTPUT.
 """
 import json
 import os
@@ -23,6 +23,39 @@ MAX_BYTES = 2 * 1024 * 1024
 COMPARE = "/build/roborazzi-compare/"
 
 
+def collect(top, dest):
+    """Returns (changed, new) lists of (module, stem, image path) found under `top`.
+
+    The reference of `<module>/build/roborazzi-compare/<rel>/<name>_*.png` is `<module>/build/roborazzi-baseline/<rel>/<name>.png`.
+    Roborazzi also writes a `_compare.png` (with an empty reference panel) for a screen that has no reference, so the
+    classification looks at the reference file, not at the compare image: no reference = new (shown as the actual image),
+    reference + compare image = changed, reference + only actual = unchanged (not reported).
+    """
+    changed, new = [], []
+    skip = os.path.normpath(os.path.join(top, dest))
+    for root, dirs, files in os.walk(top):
+        dirs[:] = [d for d in dirs if d not in (".git", ".gradle", "node_modules") and os.path.normpath(os.path.join(root, d)) != skip]
+        p = os.path.relpath(root, top).replace(os.sep, "/") + "/"
+        if COMPARE not in "/" + p:
+            continue
+        module, _, rel_dir = ("/" + p).partition(COMPARE)
+        module = module.lstrip("/")
+        if module == ".":
+            module = ""
+        stems = {}
+        for f in files:
+            for suffix in ("_compare.png", "_actual.png"):
+                if f.endswith(suffix):
+                    stems.setdefault(f[: -len(suffix)], {})[suffix] = os.path.join(root, f)
+        for stem, found in sorted(stems.items()):
+            ref = os.path.join(top, module or ".", "build", "roborazzi-baseline", rel_dir + stem + ".png")
+            if not os.path.exists(ref):
+                new.append((module, rel_dir + stem, found.get("_actual.png") or found["_compare.png"]))
+            elif "_compare.png" in found:
+                changed.append((module, rel_dir + stem, found["_compare.png"]))
+    return changed, new
+
+
 def main() -> int:
     dest = sys.argv[1]
     baseline = sys.argv[2] if len(sys.argv) > 2 else "the main baseline"
@@ -31,25 +64,7 @@ def main() -> int:
     shutil.rmtree(dest, ignore_errors=True)
     os.makedirs(os.path.join(dest, "images"))
 
-    changed, new = [], []
-    for root, dirs, files in os.walk("."):
-        dirs[:] = [d for d in dirs if d not in (".git", ".gradle", "node_modules") and os.path.join(root, d) != os.path.join(".", dest)]
-        p = root.replace(os.sep, "/")[2:] + "/"
-        if COMPARE not in "/" + p:
-            continue
-        module, _, rel_dir = ("/" + p).partition(COMPARE)
-        module = module.lstrip("/")
-        for f in sorted(files):
-            if f.endswith("_compare.png"):
-                stem = f[: -len("_compare.png")]
-                changed.append((module, rel_dir + stem, os.path.join(root, f)))
-            elif f.endswith("_actual.png"):
-                stem = f[: -len("_actual.png")]
-                if os.path.exists(os.path.join(root, stem + "_compare.png")):
-                    continue
-                ref = os.path.join(module or ".", "build", "roborazzi-baseline", rel_dir + stem + ".png")
-                if not os.path.exists(ref):
-                    new.append((module, rel_dir + stem, os.path.join(root, f)))
+    changed, new = collect(".", dest)
 
     items, omitted = [], []
     for kind, group in (("changed", changed), ("new", new)):
@@ -86,4 +101,37 @@ def main() -> int:
     return 0
 
 
+def self_test() -> int:
+    import tempfile
+
+    def touch(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as fh:
+            fh.write(b"x")
+
+    with tempfile.TemporaryDirectory() as top:
+        cmp_dir = os.path.join(top, "app", "build", "roborazzi-compare", "shots")
+        ref_dir = os.path.join(top, "app", "build", "roborazzi-baseline", "shots")
+        touch(os.path.join(ref_dir, "changed.png"))
+        touch(os.path.join(cmp_dir, "changed_compare.png"))
+        touch(os.path.join(cmp_dir, "changed_actual.png"))
+        touch(os.path.join(cmp_dir, "brandnew_compare.png"))  # compare image with an empty reference panel
+        touch(os.path.join(cmp_dir, "brandnew_actual.png"))
+        touch(os.path.join(cmp_dir, "onlycompare_compare.png"))  # no actual: falls back to the compare image
+        touch(os.path.join(ref_dir, "same.png"))
+        touch(os.path.join(cmp_dir, "same_actual.png"))
+        touch(os.path.join(cmp_dir, "newactual_actual.png"))
+        changed, new = collect(top, "screenshot-report")
+        got_c = sorted((m, s, os.path.basename(f)) for m, s, f in changed)
+        got_n = sorted((m, s, os.path.basename(f)) for m, s, f in new)
+        want_c = [("app", "shots/changed", "changed_compare.png")]
+        want_n = [("app", "shots/brandnew", "brandnew_actual.png"), ("app", "shots/newactual", "newactual_actual.png"),
+                  ("app", "shots/onlycompare", "onlycompare_compare.png")]
+        ok = got_c == want_c and got_n == want_n
+        print("self-test %s: changed=%s new=%s" % ("ok" if ok else "FAILED", got_c, got_n))
+        return 0 if ok else 1
+
+
+if len(sys.argv) > 1 and sys.argv[1] == "--self-test":
+    sys.exit(self_test())
 sys.exit(main())

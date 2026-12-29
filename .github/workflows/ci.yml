@@ -315,6 +315,10 @@ jobs:
             release-please--*)
               summary "Stale README screenshots on a release pull request: not regenerated automatically. $manual"
               exit 0 ;;
+            dependabot/*)
+              # Dependabot runs get a read-only GITHUB_TOKEN: it cannot dispatch a workflow.
+              summary "Stale README screenshots on a Dependabot pull request: not regenerated automatically. $manual"
+              exit 0 ;;
           esac
           # Loop guard: if the head commit is already the bot's regeneration, it did not converge (rendering is not
           # deterministic); do not start another round.
@@ -399,7 +403,8 @@ jobs:
           fi
 
   # Screenshot regression goldens are not stored in git: main records them and publishes the `roborazzi-baseline`
-  # artifact; pull requests compare against the newest one. Recording and comparing both happen only here, on the
+  # artifact; a pull request compares against the one recorded for the tip of main it is merged onto (HEAD^1 of the
+  # merge commit), never another commit's. Recording and comparing both happen only here, on the
   # pinned runner image and JDK, never on a developer machine. One job for both, so a pull request restores the
   # Gradle state (compiled classes) that the recording on main saved. The screenshot tests themselves always run
   # (root build.gradle.kts: never restored from the build cache when a Roborazzi task is requested).
@@ -438,6 +443,10 @@ jobs:
             echo "::notice::No rendered inputs changed; the screenshot comparison is skipped."
           fi
 
+      - name: Self-test the screenshot report script
+        if: github.event_name == 'pull_request'
+        run: python3 -I .github/scripts/roborazzi-report.py --self-test
+
       - uses: ./.github/actions/setup-build
         if: github.event_name != 'pull_request' || steps.paths.outputs.relevant == 'true'
         with:
@@ -462,24 +471,27 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
-      # ---- pull request: compare with the baseline of main ----
-      - name: Download the baseline recorded on main
+      # ---- pull request: compare with the baseline of main at the commit the pull request is merged onto ----
+      # HEAD is the merge commit, HEAD^1 the base branch tip: the diff is then exactly what this pull request changes on
+      # top of that main. Waits (up to 15 min) for the recording job of that main commit if it is still running.
+      - name: Download the baseline recorded on main for the base commit
         id: baseline
         if: github.event_name == 'pull_request' && steps.paths.outputs.relevant == 'true'
         continue-on-error: true
-        run: .github/scripts/roborazzi-fetch-baseline.sh
+        run: .github/scripts/roborazzi-fetch-baseline.sh "$(git rev-parse HEAD^1)"
 
-      # The artifact expires after 90 days (or main has not recorded one yet): record it from the merge-base.
-      # --no-build-cache: the merge-base may predate the build logic that keeps screenshot tests out of the build cache.
+      # No artifact for that commit (its main run failed or was cancelled, expired after 90 days): record it from that
+      # same commit. Never an unrelated newer or older baseline.
+      # --no-build-cache: the commit may predate the build logic that keeps screenshot tests out of the build cache.
       - name: Record a baseline from the merge-base
         if: steps.baseline.outcome == 'failure'
         id: mergebase
         continue-on-error: true
         run: |
-          base="$(git merge-base origin/main HEAD)"
+          base="$(git rev-parse HEAD^1)"
           git worktree add "$RUNNER_TEMP/base" "$base"
           (cd "$RUNNER_TEMP/base" && ./gradlew recordRoborazziDebug --continue --no-build-cache --stacktrace             && "$GITHUB_WORKSPACE/.github/scripts/roborazzi-stage.sh" baseline-stage             && cp -R baseline-stage/. "$GITHUB_WORKSPACE/")
-          echo "baseline_run=merge-base $base" >> "$GITHUB_OUTPUT"
+          echo "baseline_run=recorded here from commit ${base:0:7}" >> "$GITHUB_OUTPUT"
 
       # Compare, do not verify: the baseline lives on main, so a pull request can never "accept" an intended UI
       # change and a hard failure would block every UI change. The result is a summary plus the diff images.
@@ -497,7 +509,7 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BASELINE: the baseline of main (${{ steps.baseline.outputs.baseline_run || steps.mergebase.outputs.baseline_run }})
+          BASELINE: the main baseline for the base commit (${{ steps.baseline.outputs.baseline_run || steps.mergebase.outputs.baseline_run }})
         run: .github/scripts/roborazzi-summary.sh screenshot-report "$BASELINE"
 
       - name: No baseline available

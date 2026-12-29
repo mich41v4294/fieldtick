@@ -1,6 +1,8 @@
 package app.fieldtick.ui.printers
 
 import android.content.Intent
+import app.fieldtick.designsystem.FtEmptyHint
+import app.fieldtick.designsystem.FtLoadingRow
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,7 +33,6 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -127,7 +128,7 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
         if (printers.isEmpty()) {
             item(key = "empty") {
-                Text(stringResource(R.string.pr_empty), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                FtEmptyHint(stringResource(R.string.pr_empty), icon = Icons.Rounded.Print)
             }
         }
         for (p in printers) {
@@ -195,11 +196,8 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.pr_wifi_title), style = MaterialTheme.typography.titleLarge)
                 if (BrotherDiscovery.needsPicker()) Text(stringResource(R.string.pr_wifi_picker_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (scanning) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    Text(stringResource(R.string.pr_wifi_searching), style = MaterialTheme.typography.bodyMedium)
-                }
-                if (found.isEmpty()) Text(stringResource(R.string.pr_wifi_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (scanning) FtLoadingRow(stringResource(R.string.pr_wifi_searching))
+                if (found.isEmpty()) FtEmptyHint(stringResource(R.string.pr_wifi_none), icon = Icons.Rounded.Wifi)
                 for (c in found) CandidateRow(c, onAdd = { model -> vm.addDiscovered(c, model); vm.stopDiscovery(); sheet = Sheet.NONE })
             }
             // Pinned: the way out when the printer is not listed.

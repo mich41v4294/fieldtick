@@ -1,6 +1,7 @@
 package app.fieldtick.sessions.spectra
 
 import android.graphics.Bitmap
+import app.fieldtick.designsystem.FtCard
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -103,7 +104,7 @@ fun SpectrogramBlock(
 
     Column(modifier) {
         SectionTitle(stringResource(R.string.swalk_title))
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+        FtCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(start = 8.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     stringResource(R.string.swalk_summary, spectra.slices.size, spectra.typicalSliceS),

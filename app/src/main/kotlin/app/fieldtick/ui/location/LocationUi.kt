@@ -3,6 +3,7 @@
 package app.fieldtick.ui.location
 
 import android.widget.Toast
+import app.fieldtick.designsystem.FtLoadingIndicator
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +20,6 @@ import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
@@ -230,7 +230,7 @@ fun IncomingLocationFlow(result: GeoLinkResult, handlers: IncomingLocationHandle
                 onDismissRequest = {},
                 confirmButton = {},
                 title = { Text(stringResource(R.string.geo_short_working)) },
-                text = { CircularProgressIndicator() },
+                text = { FtLoadingIndicator() },
             )
         }
         return

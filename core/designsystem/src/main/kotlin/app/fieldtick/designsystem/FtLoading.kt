@@ -67,3 +67,16 @@ fun FtProgressBar(modifier: Modifier = Modifier, progress: (() -> Float)? = null
     if (progress != null) LinearWavyProgressIndicator(progress = progress, modifier = m, amplitude = amplitude)
     else LinearWavyProgressIndicator(modifier = m, amplitude = if (reduce) 0f else 1f)
 }
+
+/** An inline "busy" line for sheets and cards: a small loading indicator and the [message] beside it. */
+@Composable
+fun FtLoadingRow(message: String, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.layout.Row(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(FtSpacing.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FtLoadingIndicator(size = FtSize.icon + FtSpacing.s, description = message)
+        Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+    }
+}

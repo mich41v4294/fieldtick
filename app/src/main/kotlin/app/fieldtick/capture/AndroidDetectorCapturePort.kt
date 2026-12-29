@@ -31,9 +31,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import app.fieldtick.model.FileStamp
+import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -192,7 +191,7 @@ class AndroidDetectorCapturePort(private val app: FieldTickApp) : DetectorCaptur
         val groups = include.mapNotNull { runCatching { ShareGroup.valueOf(it.name) }.getOrNull() }.toSet()
         val prepared = CaptureExporter.prepare(data, groups, hasher)
         val files = app.graph.dataAsync().files
-        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date(data.createdAtWallMs))
+        val stamp = FileStamp.of(data.createdAtWallMs, zone = ZoneId.systemDefault())
         val file = files.newExportFile("fieldtick-detector-request-$stamp.zip")
         CaptureZipWriter.write(prepared, file)
         WrittenCapture(files.uriFor(file), file.name, file.length())

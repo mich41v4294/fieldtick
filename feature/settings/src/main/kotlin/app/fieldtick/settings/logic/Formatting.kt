@@ -1,6 +1,7 @@
 package app.fieldtick.settings.logic
 
 import app.fieldtick.model.DoseRateUnit
+import app.fieldtick.model.UnitFormat
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.abs
@@ -66,24 +67,11 @@ object Fmt {
     /** Seconds with up to one decimal, e.g. 5000 ms → "5 s", 2500 → "2,5 s". */
     fun secondsFromMs(ms: Long, locale: Locale): String = decimal(ms / 1000.0, locale, 1) + "\u00A0s"
 
-    /** "512 B", "3.4 kB", "12 MB", "1.2 GB" (SI units, as Android's Formatter). */
-    fun bytes(bytes: Long, locale: Locale): String {
-        if (bytes < 1000) return "$bytes B"
-        val units = listOf("kB", "MB", "GB", "TB")
-        var v = bytes / 1000.0
-        var i = 0
-        while (v >= 1000 && i < units.lastIndex) { v /= 1000; i++ }
-        return decimal(v, locale, if (v < 10) 1 else 0) + " " + units[i]
-    }
+    /** "512 B", "3.40 kB", "12.0 MB", "1.23 GB" (SI units, see [UnitFormat.bytes]). */
+    fun bytes(bytes: Long, locale: Locale): String = UnitFormat.bytes(bytes, locale)
 
     /** Short "mm:ss" or "h:mm:ss" duration. */
-    fun duration(ms: Long): String {
-        val totalS = max(0L, ms / 1000)
-        val h = totalS / 3600
-        val m = (totalS % 3600) / 60
-        val s = totalS % 60
-        return if (h > 0) "%d:%02d:%02d".format(Locale.ROOT, h, m, s) else "%d:%02d".format(Locale.ROOT, m, s)
-    }
+    fun duration(ms: Long): String = UnitFormat.clock(ms)
 
     /** Speech rate "1.0×" style label. */
     fun rate(value: Float, locale: Locale): String = decimal(value.toDouble(), locale, 2, 1) + "×"

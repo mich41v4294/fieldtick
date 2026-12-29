@@ -106,4 +106,72 @@ class ProfileChartModelTest {
         assertThat(ticks.all { it >= m.full.from && it <= m.full.to + 1e-6 }).isTrue()
         assertThat(ticks.size).isAtMost(8)
     }
+
+    /** 1 600 samples (3 per bucket) with counting noise, one gap, one hot spot; dose varies with the sample index. */
+    private fun noisyInputs(): List<ProfileInput> {
+        val rnd = java.util.Random(3)
+        return List(1_600) { i ->
+            val frac = i / 1_599.0
+            ProfileInput(
+                wallMs = 10_000_000L + i * 1_000L + if (i >= 801) 600_000L else 0L, distanceM = frac * 2_000.0, lat = 50.0 + frac * 0.01, lon = 12.0,
+                altitudeM = 400.0 + 50.0 * frac, pressureHpa = null,
+                doseRateMicroSvH = if (i == 1_000) 5.0 else 0.2 * (1.0 + 0.4 * rnd.nextGaussian()).coerceAtLeast(0.0),
+            )
+        }
+    }
+
+    @Test fun `the dose line is the per-bucket mean, the same as the dose chart's average, whichever axis draws it`() {
+        val ins = noisyInputs()
+        val p = ElevationProfiles.build(ins)!!
+        val perBucket = 3
+        assertThat(p.points).hasSize(534)
+        for ((b, pt) in p.points.withIndex()) {
+            val bucket = ins.subList(b * perBucket, minOf(ins.size, (b + 1) * perBucket)).map { it.doseRateMicroSvH }
+            assertThat(pt.doseRateMicroSvH).isWithin(1e-12).of(bucket.average())
+            assertThat(pt.doseMaxMicroSvH).isEqualTo(bucket.max())
+        }
+        // Smoother than the raw peaks: the line's total variation is well below that of the per-bucket maxima.
+        fun variation(v: List<Double>) = v.zipWithNext().sumOf { (a, b) -> kotlin.math.abs(b - a) }
+        assertThat(variation(p.points.map { it.doseRateMicroSvH })).isLessThan(variation(p.points.map { it.doseMaxMicroSvH }) * 0.8)
+        // Both axes read the same smoothed values, in the same order.
+        val d = ProfileChartModel(p, ProfileAxis.DISTANCE)
+        val t = ProfileChartModel(p, ProfileAxis.TIME)
+        assertThat(d.profile.points.map { it.doseRateMicroSvH }).isEqualTo(t.profile.points.map { it.doseRateMicroSvH })
+        assertThat(d.xs.toList()).isInOrder()
+        assertThat(t.xs.toList()).isInOrder()
+    }
+
+    @Test fun `gaps stay and the peak keeps its real value for the marker and the dose axis`() {
+        val p = ElevationProfiles.build(noisyInputs())!!
+        assertThat(p.points.count { it.gapBefore }).isEqualTo(1)
+        assertThat(p.maxDosePoint.doseMaxMicroSvH).isEqualTo(5.0)
+        assertThat(p.maxDosePoint.doseRateMicroSvH).isLessThan(5.0)
+        for (axis in ProfileAxis.values()) {
+            val m = ProfileChartModel(p, axis)
+            // The axis reaches the real peak, not the averaged line.
+            assertThat(m.doseRange(m.full).second).isAtLeast(5.0)
+        }
+    }
+
+    @Test fun `dose columns come from the dose chart's own width merge, identical on both axes, one run per gap`() {
+        val p = ElevationProfiles.build(noisyInputs())!!
+        val d = ProfileChartModel(p, ProfileAxis.DISTANCE)
+        val t = ProfileChartModel(p, ProfileAxis.TIME)
+        val runsD = d.doseRuns(200, d.full)
+        assertThat(runsD).isEqualTo(t.doseRuns(200, t.full))
+        assertThat(runsD).hasSize(2)
+        // Exactly what ChartEnvelope.downsample gives the dose-rate chart for the same points and width.
+        val env = p.points.filter { it.wallMs < 10_000_000L + 801_000L }
+            .map { EnvelopePoint(it.wallMs, it.doseRateMicroSvH, it.doseRateMicroSvH, it.doseMaxMicroSvH, 1) }
+        val expected = ChartEnvelope.downsample(env, 100, p.startMs, p.endMs)
+        assertThat(expected.size).isLessThan(env.size) // merging really happened
+        assertThat(runsD[0].map { it.mean }).isEqualTo(expected.map { it.avg })
+        assertThat(runsD[0].map { it.max }).isEqualTo(expected.map { it.max })
+        assertThat(runsD.sumOf { it.size }).isAtMost(2 * 100)
+        // Zoomed in, the density per pixel holds: more columns for the same width.
+        val half = ProfileViewport(d.full.from, d.full.from + d.full.span / 2)
+        assertThat(d.doseRuns(200, half).sumOf { it.size }).isAtLeast(runsD.sumOf { it.size })
+        // The real peak survives the merge.
+        assertThat(runsD.flatten().maxOf { it.max }).isEqualTo(5.0)
+    }
 }

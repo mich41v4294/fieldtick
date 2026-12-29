@@ -11,7 +11,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.text.SimpleDateFormat
+import app.fieldtick.model.FileStamp
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 import java.util.zip.ZipEntry
@@ -121,7 +122,7 @@ class AppDiagnosticsFiles(private val app: FieldTickApp) : DiagnosticsFiles {
 
     override suspend fun writeBundle(texts: Map<String, String>, captureCount: Int): Uri = withContext(Dispatchers.IO) {
         val data = app.graph.dataAsync()
-        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date())
+        val stamp = FileStamp.of(System.currentTimeMillis(), zone = ZoneId.systemDefault())
         val zip = data.files.newExportFile("fieldtick-bug-report-$stamp.zip")
         ZipOutputStream(zip.outputStream().buffered()).use { z ->
             for ((name, text) in texts) {

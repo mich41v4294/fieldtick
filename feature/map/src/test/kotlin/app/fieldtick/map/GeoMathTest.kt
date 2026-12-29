@@ -49,12 +49,12 @@ class GeoMathTest {
 
     @Test
     fun `distance formatting`() {
-        assertThat(GeoMath.formatDistance(7.4)).isEqualTo("7 m")
-        assertThat(GeoMath.formatDistance(87.0)).isEqualTo("87 m")
-        assertThat(GeoMath.formatDistance(123.0)).isEqualTo("125 m")
-        assertThat(GeoMath.formatDistance(996.0)).isEqualTo("1.0 km")
-        assertThat(GeoMath.formatDistance(1_240.0)).isEqualTo("1.2 km")
-        assertThat(GeoMath.formatDistance(12_600.0)).isEqualTo("13 km")
+        assertThat(GeoMath.formatDistance(7.4)).isEqualTo("7\u00A0m")
+        assertThat(GeoMath.formatDistance(87.0)).isEqualTo("87\u00A0m")
+        assertThat(GeoMath.formatDistance(123.0)).isEqualTo("120\u00A0m")
+        assertThat(GeoMath.formatDistance(996.0)).isEqualTo("1.0\u00A0km")
+        assertThat(GeoMath.formatDistance(1_240.0)).isEqualTo("1.2\u00A0km")
+        assertThat(GeoMath.formatDistance(12_600.0)).isEqualTo("13\u00A0km")
         assertThat(GeoMath.formatDistance(Double.NaN)).isEqualTo("–")
     }
 

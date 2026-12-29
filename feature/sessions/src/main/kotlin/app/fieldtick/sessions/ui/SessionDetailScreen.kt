@@ -734,7 +734,7 @@ private fun ProfileBlock(state: SessionDetailUiState, playback: SessionPlayback)
     Text(
         stringResource(
             R.string.st_profile_max_dose,
-            SessionFormat.doseRateWithUnit(peak.doseRateMicroSvH, locale, unit),
+            SessionFormat.doseRateWithUnit(peak.doseMaxMicroSvH, locale, unit),
             when (axis) {
                 ProfileAxis.DISTANCE -> SessionFormat.distance(peak.distanceM, locale)
                 ProfileAxis.TIME -> SessionFormat.time(peak.wallMs, locale, zone)

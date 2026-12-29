@@ -596,8 +596,7 @@ class DriveBackupManager internal constructor(
             return md.digest().joinToString("") { "%02x".format(it) }
         }
 
-        private fun stamp(ms: Long): String = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT)
-            .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(ms))
+        private fun stamp(ms: Long): String = app.fieldtick.model.FileStamp.of(ms, app.fieldtick.model.FileStamp.Kind.COMPACT_DASH)
 
         /** Reads (or creates) this installation's random id. */
         @Synchronized

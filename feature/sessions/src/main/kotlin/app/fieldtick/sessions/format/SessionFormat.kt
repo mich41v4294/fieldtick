@@ -6,6 +6,7 @@ import app.fieldtick.export.RadiaCodeNames
 import app.fieldtick.model.DoseFormat
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.Measure
+import app.fieldtick.model.UnitFormat
 import java.text.DecimalFormatSymbols
 import java.time.Instant
 import java.time.ZoneId
@@ -93,33 +94,11 @@ object SessionFormat {
     fun sigma(s: Double, locale: Locale): String =
         if (!s.isFinite()) DASH else localize(if (abs(s) < 10) ExportFormat.decimal(s, 1) else ExportFormat.decimal(s, 0), locale) + "σ"
 
-    /**
-     * Compact duration: `38 s`, `12 min`, `1 h 05 min`, `4 h`, `2 d 3 h`. Negative/unknown → `—`.
-     * Rounds to whole minutes above one minute.
-     */
-    fun duration(ms: Long): String {
-        if (ms < 0) return DASH
-        if (ms < 60_000) return "${(ms / 1000.0).roundToLong()}${NBSP}s"
-        val totalMin = (ms / 60_000.0).roundToLong()
-        val d = totalMin / (60 * 24)
-        val h = (totalMin / 60) % 24
-        val m = totalMin % 60
-        return when {
-            d > 0 -> if (h > 0) "$d${NBSP}d$NBSP$h${NBSP}h" else "$d${NBSP}d"
-            h > 0 -> if (m > 0) "$h${NBSP}h$NBSP${m.toString().padStart(2, '0')}${NBSP}min" else "$h${NBSP}h"
-            else -> "$m${NBSP}min"
-        }
-    }
+    /** Compact duration: `38 s`, `12 min`, `1 h 05 min`, `4 h`, `2 d 3 h`; negative/unknown is the dash. */
+    fun duration(ms: Long): String = UnitFormat.duration(ms)
 
     /** Distance: `0 m`, `850 m`, `1.2 km` (`1,2 km` in cs), `12 km`. */
-    fun distance(m: Double, locale: Locale): String {
-        if (!m.isFinite() || m < 0) return DASH
-        return when {
-            m < 995 -> "${roundTo(m, if (m < 100) 1 else 10)}${NBSP}m"
-            m < 9_950 -> localize(ExportFormat.fixed(m / 1000.0, 1), locale) + "${NBSP}km"
-            else -> "${(m / 1000.0).roundToLong()}${NBSP}km"
-        }
-    }
+    fun distance(m: Double, locale: Locale): String = UnitFormat.distance(m, locale)
 
     /** Speed in km/h: `0.8 km/h`, `4.2 km/h` (`4,2 km/h` in cs), `12 km/h`; unknown → `—`. */
     fun speed(mps: Double, locale: Locale): String {
@@ -196,6 +175,6 @@ object SessionFormat {
         return if (long.startsWith("RadiaCode-")) "RC-" + long.removePrefix("RadiaCode-") else long
     }
 
-    const val DASH = "—"
+    const val DASH = UnitFormat.DASH
     const val NBSP = '\u00a0'
 }

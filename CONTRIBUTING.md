@@ -30,6 +30,11 @@ After installing the prerequisites, run the normal build and test suite from the
 
 Generated documentation and screenshots have their own checks; see [Generated documentation](#generated-documentation) below.
 
+CI runs the heavy jobs (release build with R8, build configurations, README screenshots) only for pull requests that can
+affect the app, so a documentation-only pull request is checked in a few minutes; a new push cancels the previous run of the
+same pull request, and `main` always runs everything. The tests of every module (including `tools/*`) run in the
+`Unit tests (core|feature|apps)` jobs, which also do the debug build and lint. Details: [CI speed and job slots](docs/RELEASING.md#ci-speed-and-job-slots).
+
 See [Releasing FieldTick](docs/RELEASING.md) for release workflows, signing, and screenshot details.
 
 ### Fuzzing

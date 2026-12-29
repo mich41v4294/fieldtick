@@ -9,76 +9,52 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels the run it supersedes. Runs of main, of the release branch (workflow_dispatch) and
+# by hand are never cancelled: each has its own group (the run id).
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # `./gradlew build` (minus the unit tests, which run in the `unit-tests` shards) used to run in one job of 25+ minutes,
 # followed by the configuration and documentation checks, one after the other. It is split into parallel jobs that
 # together run the same tasks and checks:
-#   lint            `assembleDebug` + `check` of every module (lint, licensee, the other check tasks), sharded like the tests
+#   changes         decides in seconds whether the change can affect the app (.github/scripts/ci-changes.sh)
+#   unit-tests      sharded: `assembleDebug` + `check` (lint, licensee, the other check tasks) and the unit tests of the shard
 #   release-build   `assembleRelease` of every module (release compile, R8, lintVital)
 #   build-variants  the Google Play, Android Auto and Drive sync configurations
 #   docs            generated documentation, permissions table and licence inventories
 #   readme-screenshots  the generated README screenshots
-# The job named "Build, unit and Robolectric tests, lint" (the required check, docs/GITHUB_SETUP.md) waits for all of
-# them and for the unit test shards, and fails unless every one succeeded.
+# release-build, build-variants and readme-screenshots run only when `changes` says the app can be affected (always on
+# main). The job named "Build, unit and Robolectric tests, lint" (the required check, docs/GITHUB_SETUP.md) waits for all
+# of them and fails unless every one succeeded; a job skipped because nothing relevant changed counts as success there.
+# The shards ("Unit tests (core|feature|apps)", required) always run, so they always report.
 # Every job restores the Gradle state its own job saved on main (pull requests only read it), so a pull request reuses
 # the build cache of the modules it does not change.
 jobs:
-  # `build` = `assemble` + `check`. Here: `assembleDebug` + `check` of the Android modules and `build` of the plain
-  # JVM/Kotlin modules (all without `test`); the release half of `assemble` runs in `release-build`. Shards: :core:*,
-  # :feature:*, everything else (app, wear, wear-watchface, tools).
-  lint:
-    name: Lint and debug build (${{ matrix.shard }})
+  # One tiny job that decides which heavy jobs a pull request needs (no Gradle, a few seconds).
+  changes:
+    name: Which parts changed
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [core, feature, apps]
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.filter.outputs.app }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2   # the merge commit of a pull request and its base parent
 
-      - uses: ./.github/actions/setup-build
-        with:
-          # Only main writes the Gradle cache; pull requests read it.
-          gradle-cache-read-only: ${{ github.ref != 'refs/heads/main' }}
-
-      - name: Assemble (debug) and lint the modules of the shard
-        run: |
-          tasks=""
-          # Android modules: assembleDebug + check; plain JVM/Kotlin modules: build. Same detection as the unit test shards.
-          is_android() { grep -qE 'com\.android\.(library|application)|android\.(library|application)|fieldtick\.android' "$1/build.gradle.kts" 2>/dev/null; }
-          for p in $(grep -oE '^include\("[^"]+"\)' settings.gradle.kts | sed -E 's/^include\("(.*)"\)$/\1/'); do
-            case "$p" in
-              :core:*)    shard=core ;;
-              :feature:*) shard=feature ;;
-              *)          shard=apps ;;
-            esac
-            [ "$shard" = "${{ matrix.shard }}" ] || continue
-            dir="${p#:}"; dir="${dir//://}"
-            if is_android "$dir"; then tasks="$tasks $p:assembleDebug $p:check"; else tasks="$tasks $p:build"; fi
-          done
-          echo "Tasks:$tasks"
-          ./gradlew $tasks -x test --stacktrace
-
-      - name: Upload test and lint reports
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: reports-lint-${{ matrix.shard }}
-          path: |
-            **/build/reports/
-            **/build/test-results/
-          retention-days: 14
-          if-no-files-found: ignore
+      - name: Does the change affect the app?
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: .github/scripts/ci-changes.sh
 
   # The release half of `build`: release compile of every module, R8 (app, wear, watch faces) and lintVital.
   release-build:
     name: Release build (R8, lintVital)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -111,6 +87,8 @@ jobs:
   # The other build configurations. Each check greps the output of the Gradle invocation just before it in the same step.
   build-variants:
     name: Build configurations (Google Play, Android Auto, Drive sync)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -202,11 +180,11 @@ jobs:
         with:
           gradle-cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
-      # Generated documentation (detectors, import caps, DB schema, versions, module graph, driver index): the generator
-      # tests, then a check that no generated region is stale. Fix with `./gradlew generateDocs` or the
+      # Generated documentation (detectors, import caps, DB schema, versions, module graph, driver index): a check that no
+      # generated region is stale (the generator tests run in the `apps` unit test shard). Fix with `./gradlew generateDocs` or the
       # `update-screenshots` label (see CONTRIBUTING.md). The manifest-based permissions table is checked below.
       - name: Generated docs
-        run: ./gradlew :tools:readme-detectors:test checkDocs --stacktrace
+        run: ./gradlew checkDocs --stacktrace
 
       # The permissions table of docs/PERMISSIONS.md comes from the merged release manifests of both build
       # configurations; they are exported one after the other (the Play switch is a global Gradle property).
@@ -233,6 +211,8 @@ jobs:
 
   readme-screenshots:
     name: README screenshots
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
@@ -328,12 +308,15 @@ jobs:
           runs="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/update-screenshots.yml"
           summary "Stale README screenshots: regeneration started automatically ([run list]($runs)). It commits the images to \`$HEAD_REF\` and starts CI again; this run stays red for the stale commit."
 
-  # The unit and Robolectric tests, sharded by module group so one job stays short and a runner problem costs one shard.
-  # (`build` ran the debug and the release variants of every test; the debug variant is enough, the code is identical.)
+  # Lint, debug build and unit/Robolectric tests, sharded by module group so one job stays short and a runner problem
+  # costs one shard. One job per shard does both (the debug classes are compiled once, in the same warm Gradle daemon);
+  # `build` = `assemble` + `check`: here `assembleDebug` + `check` (without `test`) of the Android modules and `build` of
+  # the plain JVM/Kotlin modules, then the tests (the debug variant is enough, the code is identical; the release half
+  # of `assemble` runs in `release-build`). Shards: :core:*, :feature:*, everything else (app, wear, wear-watchface, tools).
   unit-tests:
     name: Unit tests (${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -347,43 +330,63 @@ jobs:
         with:
           gradle-cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
-      - name: Run the unit tests of the shard
+      - name: Select the tasks of the shard
+        id: tasks
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
-          case "${{ matrix.shard }}" in
-            core)    dirs="core" ;;
-            feature) dirs="feature" ;;
-            apps)    dirs="app wear wear-watchface" ;;
-          esac
-          tasks=""
-          # Android modules run testDebugUnitTest, plain JVM/Kotlin modules run test.
-          task_for() { if grep -qE 'com\.android\.(library|application)|android\.(library|application)|fieldtick\.android' "$1/build.gradle.kts" 2>/dev/null; then echo testDebugUnitTest; else echo test; fi; }
-          for d in $dirs; do
-            if [ -d "$d/src/test" ]; then tasks="$tasks :$d:$(task_for "$d")"; continue; fi
-            for m in "$d"/*/; do
-              m="${m%/}"
-              [ -d "$m/src/test" ] && tasks="$tasks :$d:$(basename "$m"):$(task_for "$m")"
-            done
+          # Android modules: assembleDebug + check + testDebugUnitTest; plain JVM/Kotlin modules: build (lint half) + test.
+          is_android() { grep -qE 'com\.android\.(library|application)|android\.(library|application)|fieldtick\.android' "$1/build.gradle.kts" 2>/dev/null; }
+          lint=""; tests=""
+          for p in $(grep -oE '^include\("[^"]+"\)' settings.gradle.kts | sed -E 's/^include\("(.*)"\)$/\1/'); do
+            case "$p" in
+              :core:*)    shard=core ;;
+              :feature:*) shard=feature ;;
+              *)          shard=apps ;;
+            esac
+            [ "$shard" = "$SHARD" ] || continue
+            dir="${p#:}"; dir="${dir//://}"
+            if is_android "$dir"; then
+              lint="$lint $p:assembleDebug $p:check"; test_task=testDebugUnitTest
+            else
+              lint="$lint $p:build"; test_task=test
+            fi
+            [ -d "$dir/src/test" ] && tests="$tests $p:$test_task"
           done
-          echo "Tasks:$tasks"
-          ./gradlew $tasks --continue --stacktrace
+          echo "Lint tasks:$lint"; echo "Test tasks:$tests"
+          echo "lint=$lint" >> "$GITHUB_OUTPUT"
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
 
-      - name: Upload test reports
+      - name: Assemble (debug) and lint the modules of the shard
+        env:
+          TASKS: ${{ steps.tasks.outputs.lint }}
+        run: ./gradlew $TASKS -x test --continue --stacktrace
+
+      # Also when the lint step failed: both results are wanted in one run.
+      - name: Run the unit tests of the shard
+        if: ${{ !cancelled() }}
+        env:
+          TASKS: ${{ steps.tasks.outputs.tests }}
+        run: ./gradlew $TASKS --continue --stacktrace
+
+      - name: Upload test and lint reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reports-${{ matrix.shard }}
           path: |
-            **/build/reports/tests/
+            **/build/reports/
             **/build/test-results/
           retention-days: 14
           if-no-files-found: ignore
 
   # The required check (branch protection, docs/GITHUB_SETUP.md). `if: always()`: a job skipped because one it needs
-  # failed would otherwise count as passed; here every needed job has to end with `success`.
+  # failed would otherwise count as passed; here every needed job has to end with `success`. The only accepted `skipped`
+  # are the jobs `changes` switched off (release-build, build-variants, readme-screenshots when nothing relevant changed).
   build:
     name: Build, unit and Robolectric tests, lint
     if: always()
-    needs: [lint, release-build, build-variants, docs, readme-screenshots, unit-tests]
+    needs: [changes, release-build, build-variants, docs, readme-screenshots, unit-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -392,7 +395,14 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          failed="$(echo "$NEEDS" | jq -r '[to_entries[] | select(.value.result != "success") | .key] | join(", ")')"
+          app="$(echo "$NEEDS" | jq -r '.changes.outputs.app // "true"')"
+          failed="$(echo "$NEEDS" | jq -r --arg app "$app" '
+            [to_entries[]
+             | select(.value.result != "success")
+             | select((.value.result == "skipped"
+                       and $app == "false"
+                       and (.key | IN("release-build", "build-variants", "readme-screenshots"))) | not)
+             | .key] | join(", ")')"
           if [ -n "$failed" ]; then
             echo "::error::Not successful: $failed"
             exit 1

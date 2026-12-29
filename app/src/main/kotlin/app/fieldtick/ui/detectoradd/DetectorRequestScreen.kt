@@ -24,21 +24,14 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,6 +60,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import app.fieldtick.R
+import app.fieldtick.designsystem.FtCheckbox
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtRadioButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
@@ -207,7 +206,7 @@ private fun BottomBar(state: DetectorRequestState, actions: DetectorRequestActio
                     CapturePhase.RUNNING -> BigButton(R.string.dreq_skip_listening, true, minH, "dreq_skip", tonal = true) { actions.onSkipListening() }
                     CapturePhase.FAILED -> {
                         BigButton(R.string.dreq_retry, true, minH, "dreq_retry") { actions.onRetryCapture() }
-                        if (state.hasCapture) OutlinedButton(onClick = actions::onContinue, modifier = Modifier.fillMaxWidth().heightIn(min = minH).testTag("dreq_send_partial")) { Text(stringResource(R.string.dreq_send_partial)) }
+                        if (state.hasCapture) FtSecondaryButton(onClick = actions::onContinue, modifier = Modifier.fillMaxWidth().heightIn(min = minH).testTag("dreq_send_partial")) { Text(stringResource(R.string.dreq_send_partial)) }
                     }
                     CapturePhase.GUIDED -> BigButton(R.string.dreq_review_button, enabled, minH, "dreq_review") { actions.onContinue() }
                 }
@@ -234,8 +233,8 @@ private fun BottomBar(state: DetectorRequestState, actions: DetectorRequestActio
 @Composable
 private fun BigButton(label: Int, enabled: Boolean, minH: androidx.compose.ui.unit.Dp, tag: String, tonal: Boolean = false, onClick: () -> Unit) {
     val mod = Modifier.fillMaxWidth().heightIn(min = minH).testTag(tag)
-    if (tonal) FilledTonalButton(onClick = onClick, enabled = enabled, modifier = mod) { Text(stringResource(label)) }
-    else Button(onClick = onClick, enabled = enabled, modifier = mod) { Text(stringResource(label)) }
+    if (tonal) FtTonalButton(onClick = onClick, enabled = enabled, modifier = mod) { Text(stringResource(label)) }
+    else FtPrimaryButton(onClick = onClick, enabled = enabled, modifier = mod) { Text(stringResource(label)) }
 }
 
 // ---- step 1 ----------------------------------------------------------------------------------------------
@@ -248,7 +247,7 @@ private fun StartStep(state: DetectorRequestState, actions: DetectorRequestActio
     Text(stringResource(R.string.dreq_transport_header), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         RequestTransport.entries.forEach { t ->
-            FilterChip(
+            FtFilterChip(
                 selected = state.transport == t,
                 onClick = { actions.onTransport(t) },
                 label = { Text(stringResource(t.labelRes())) },
@@ -260,7 +259,7 @@ private fun StartStep(state: DetectorRequestState, actions: DetectorRequestActio
             )
         }
     }
-    OutlinedTextField(
+    FtTextField(
         value = state.query,
         onValueChange = actions::onQuery,
         label = { Text(stringResource(R.string.dreq_query_label)) },
@@ -302,7 +301,7 @@ private fun CheckRow(checked: Boolean, label: String, tag: String, onChange: (Bo
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked = checked, onCheckedChange = null)
+        FtCheckbox(checked = checked, onCheckedChange = null)
         Spacer(Modifier.width(12.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge)
     }
@@ -325,16 +324,16 @@ private fun PrecheckCard(state: DetectorRequestState, actions: DetectorRequestAc
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             Text(body, style = MaterialTheme.typography.bodyMedium)
             if (result is SupportCheckResult.Experimental && result.switchOn) {
-                FilledTonalButton(onClick = actions::onEnableExperimental, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("dreq_enable_experimental")) {
+                FtTonalButton(onClick = actions::onEnableExperimental, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("dreq_enable_experimental")) {
                     Text(stringResource(R.string.dreq_turn_on_experimental))
                 }
             } else {
-                FilledTonalButton(onClick = actions::onConnectSupported, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("dreq_connect_it")) {
+                FtTonalButton(onClick = actions::onConnectSupported, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("dreq_connect_it")) {
                     Text(stringResource(R.string.dreq_connect_it))
                 }
             }
             if (result is SupportCheckResult.Supported) {
-                OutlinedButton(onClick = actions::onBugForSupported, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("dreq_bug_supported")) {
+                FtSecondaryButton(onClick = actions::onBugForSupported, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("dreq_bug_supported")) {
                     Text(stringResource(R.string.dreq_report_bug))
                 }
             }
@@ -361,7 +360,7 @@ private fun SavedList(saved: List<SavedRequest>, actions: DetectorRequestActions
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     val sendDesc = stringResource(R.string.dreq_saved_send_desc, name)
                     val deleteDesc = stringResource(R.string.dreq_saved_delete_desc, name)
-                    FilledTonalButton(
+                    FtTonalButton(
                         onClick = { actions.onSendSaved(r) },
                         modifier = Modifier.heightIn(min = 56.dp).semantics { contentDescription = sendDesc },
                     ) { Text(stringResource(R.string.dreq_saved_send)) }
@@ -407,7 +406,7 @@ private fun DiscoverStep(state: DetectorRequestState, actions: DetectorRequestAc
                 .testTag("dreq_candidate_${c.id}"),
         ) {
             Row(Modifier.padding(16.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = selected, onClick = null)
+                FtRadioButton(selected = selected, onClick = null)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(c.title.ifBlank { stringResource(R.string.dreq_saved_unknown) }, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -427,7 +426,7 @@ private fun DiscoverStep(state: DetectorRequestState, actions: DetectorRequestAc
             onDismissRequest = actions::onDismissKnown,
             title = { Text(stringResource(R.string.dreq_known_title)) },
             text = { Text(stringResource(R.string.dreq_known_body, c.driverName ?: c.title)) },
-            confirmButton = { FilledTonalButton(onClick = actions::onConnectSupported) { Text(stringResource(R.string.dreq_connect_it)) } },
+            confirmButton = { FtTonalButton(onClick = actions::onConnectSupported) { Text(stringResource(R.string.dreq_connect_it)) } },
             dismissButton = {
                 Row {
                     FtDialogDismissButton(onClick = actions::onKnownDifferent) { Text(stringResource(R.string.dreq_known_different)) }
@@ -450,8 +449,8 @@ private fun NothingFoundCard(actions: DetectorRequestActions) {
             Text(stringResource(R.string.dreq_none_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             listOf(R.string.dreq_none_tip_1, R.string.dreq_none_tip_2, R.string.dreq_none_tip_3).forEach { Bullet(stringResource(it)) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                FilledTonalButton(onClick = actions::onRescan, modifier = Modifier.heightIn(min = 48.dp).testTag("dreq_rescan")) { Text(stringResource(R.string.dreq_scan_again)) }
-                OutlinedButton(onClick = { help = true }, modifier = Modifier.heightIn(min = 48.dp).testTag("dreq_help")) { Text(stringResource(R.string.dreq_help)) }
+                FtTonalButton(onClick = actions::onRescan, modifier = Modifier.heightIn(min = 48.dp).testTag("dreq_rescan")) { Text(stringResource(R.string.dreq_scan_again)) }
+                FtSecondaryButton(onClick = { help = true }, modifier = Modifier.heightIn(min = 48.dp).testTag("dreq_help")) { Text(stringResource(R.string.dreq_help)) }
             }
         }
     }
@@ -549,7 +548,7 @@ private fun GuidedActions(state: DetectorRequestState, actions: DetectorRequestA
     Text(stringResource(R.string.dreq_guided_body), style = MaterialTheme.typography.bodyMedium)
     GuidedAction.entries.forEach { a ->
         val count = state.markers.count { it.action == a }
-        FilledTonalButton(
+        FtTonalButton(
             onClick = { actions.onMark(a, "") },
             modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("dreq_action_${a.name.lowercase()}"),
         ) {
@@ -560,14 +559,14 @@ private fun GuidedActions(state: DetectorRequestState, actions: DetectorRequestA
         }
     }
     var note by rememberSaveable { mutableStateOf("") }
-    OutlinedTextField(
+    FtTextField(
         value = note,
         onValueChange = { note = it.take(DetectorRequestViewModel.MAX_MARKER_NOTE) },
         label = { Text(stringResource(R.string.dreq_note_label)) },
         supportingText = { Text(stringResource(R.string.dreq_note_hint)) },
         modifier = Modifier.fillMaxWidth().testTag("dreq_marker_note"),
     )
-    OutlinedButton(
+    FtSecondaryButton(
         onClick = { actions.onMark(null, note.trim()); note = "" },
         enabled = note.isNotBlank(),
         modifier = Modifier.heightIn(min = 56.dp).testTag("dreq_add_note"),
@@ -625,7 +624,7 @@ private fun ReviewStep(state: DetectorRequestState, actions: DetectorRequestActi
     if (state.review.isNotEmpty() && state.included.isEmpty()) {
         Text(stringResource(R.string.dreq_review_pick_one), color = MaterialTheme.colorScheme.error)
     }
-    OutlinedTextField(
+    FtTextField(
         value = state.note,
         onValueChange = actions::onNote,
         label = { Text(stringResource(R.string.dreq_review_note_label)) },
@@ -659,7 +658,7 @@ private fun ReviewGroupCard(g: ReviewGroup, included: Boolean, sizeText: String,
                     .semantics { contentDescription = title },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Checkbox(checked = included, onCheckedChange = null, enabled = g.optional)
+                FtCheckbox(checked = included, onCheckedChange = null, enabled = g.optional)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleSmall)
@@ -695,7 +694,7 @@ private fun ReportStep(state: DetectorRequestState, actions: DetectorRequestActi
         }
         state.report == ReportPhase.FAILED && state.written == null -> {
             Text(stringResource(R.string.dreq_report_failed), color = MaterialTheme.colorScheme.error)
-            FilledTonalButton(onClick = actions::onRetryZip, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.dreq_retry)) }
+            FtTonalButton(onClick = actions::onRetryZip, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.dreq_retry)) }
         }
         else -> state.written?.let { w ->
             Text(stringResource(R.string.dreq_report_ready), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
@@ -703,18 +702,18 @@ private fun ReportStep(state: DetectorRequestState, actions: DetectorRequestActi
             Text(stringResource(R.string.dreq_report_how), style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(R.string.dreq_report_prefilled), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (state.report == ReportPhase.SAVED) {
-                OutlinedButton(onClick = actions::onReportOnGitHub, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                FtSecondaryButton(onClick = actions::onReportOnGitHub, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                     Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.dreq_report_github_again))
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = actions::onShare, modifier = Modifier.heightIn(min = 56.dp).testTag("dreq_share")) { Text(stringResource(R.string.dreq_share_elsewhere)) }
-                OutlinedButton(onClick = actions::onCopySummary, modifier = Modifier.heightIn(min = 56.dp).testTag("dreq_copy")) { Text(stringResource(R.string.dreq_copy_summary)) }
+                FtSecondaryButton(onClick = actions::onShare, modifier = Modifier.heightIn(min = 56.dp).testTag("dreq_share")) { Text(stringResource(R.string.dreq_share_elsewhere)) }
+                FtSecondaryButton(onClick = actions::onCopySummary, modifier = Modifier.heightIn(min = 56.dp).testTag("dreq_copy")) { Text(stringResource(R.string.dreq_copy_summary)) }
             }
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.dreq_save_later_hint), style = MaterialTheme.typography.bodyMedium)
-                    FilledTonalButton(onClick = actions::onSaveLater, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("dreq_save_later")) {
+                    FtTonalButton(onClick = actions::onSaveLater, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("dreq_save_later")) {
                         Text(stringResource(R.string.dreq_save_later))
                     }
                 }
@@ -743,7 +742,7 @@ private fun NextStep(state: DetectorRequestState, actions: DetectorRequestAction
                 Text(stringResource(res), style = MaterialTheme.typography.bodyLarge)
             }
         }
-        FilledTonalButton(onClick = actions::onOpenMyIssues, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("dreq_my_issues")) {
+        FtTonalButton(onClick = actions::onOpenMyIssues, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("dreq_my_issues")) {
             Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.dreq_open_my_issues))
         }
         FtTonalButton(onClick = actions::onSearchDupes, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.dreq_search_dupes)) }
@@ -751,5 +750,5 @@ private fun NextStep(state: DetectorRequestState, actions: DetectorRequestAction
     HorizontalDivider()
     Text(stringResource(R.string.dreq_technical), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     FtTonalButton(onClick = actions::onOpenIssue, modifier = Modifier.heightIn(min = 56.dp).testTag("dreq_open_issue")) { Text(stringResource(R.string.dreq_open_issue)) }
-    OutlinedButton(onClick = actions::onAnother, modifier = Modifier.heightIn(min = 56.dp).testTag("dreq_another")) { Text(stringResource(R.string.dreq_another)) }
+    FtSecondaryButton(onClick = actions::onAnother, modifier = Modifier.heightIn(min = 56.dp).testTag("dreq_another")) { Text(stringResource(R.string.dreq_another)) }
 }

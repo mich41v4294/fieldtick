@@ -27,16 +27,12 @@ import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -62,6 +58,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtCheckbox
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.model.BlurChoices
 import app.fieldtick.sessions.model.ExportTarget
@@ -194,9 +194,7 @@ fun ExportSheetContent(
                         }
                     }
                 }
-                IconButton(onClick = { onExport(f, ExportTarget.SAVE, trimState.choice) }, enabled = enabled) {
-                    Icon(Icons.Rounded.Download, stringResource(R.string.st_export_save) + " " + stringResource(i.title))
-                }
+                FtIconButton(Icons.Rounded.Download, stringResource(R.string.st_export_save) + " " + stringResource(i.title), onClick = { onExport(f, ExportTarget.SAVE, trimState.choice) }, enabled = enabled)
                 FilledTonalIconButton(onClick = { onExport(f, ExportTarget.SHARE, trimState.choice) }, enabled = enabled) {
                     Icon(Icons.Rounded.IosShare, stringResource(R.string.st_export_share) + " " + stringResource(i.title))
                 }
@@ -357,29 +355,29 @@ fun ZhavaMistaContent(
             Modifier.fillMaxWidth().toggleable(value = ack, role = Role.Checkbox, onValueChange = { ack = it }),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Checkbox(ack, null)
+            FtCheckbox(ack, null)
             Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.st_zhava_ack), style = MaterialTheme.typography.bodyLarge)
         }
         if (onExportTrack != null) {
-            OutlinedButton(onClick = { guard.run(blurMeters, onExportTrack) }, enabled = ack && !trimBlocked, modifier = Modifier.fillMaxWidth()) {
+            FtSecondaryButton(onClick = { guard.run(blurMeters, onExportTrack) }, enabled = ack && !trimBlocked, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Route, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
                 Text(stringResource(R.string.st_zhava_step_export))
             }
         }
         if (onExportGroupTrack != null) {
-            OutlinedButton(onClick = { guard.run(blurMeters, onExportGroupTrack) }, enabled = ack && !trimBlocked, modifier = Modifier.fillMaxWidth()) {
+            FtSecondaryButton(onClick = { guard.run(blurMeters, onExportGroupTrack) }, enabled = ack && !trimBlocked, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Groups, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
                 Text(stringResource(R.string.st_zhava_export_group))
             }
         }
-        OutlinedButton(onClick = { guard.run(blurMeters) { exact -> copy(copyLabel, summary(exact)) } }, enabled = ack && !trimBlocked, modifier = Modifier.fillMaxWidth()) {
+        FtSecondaryButton(onClick = { guard.run(blurMeters) { exact -> copy(copyLabel, summary(exact)) } }, enabled = ack && !trimBlocked, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
             Text(if (onExportTrack != null) stringResource(R.string.st_zhava_step_copy) else copyLabel)
         }
     }
         if (blockedMessage == null) {
-            Button(
+            FtPrimaryButton(
                 onClick = { guard.run(blurMeters) { exact -> copy(copyLabel, summary(exact)); onOpenMap(exact) } },
                 enabled = ack && !trimBlocked,
                 modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),

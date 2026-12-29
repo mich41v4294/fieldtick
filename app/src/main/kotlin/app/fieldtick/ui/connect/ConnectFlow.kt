@@ -49,13 +49,10 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -66,8 +63,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -108,6 +103,12 @@ import app.fieldtick.app
 import app.fieldtick.audiopulse.InputMode
 import app.fieldtick.audiopulse.android.InputKind
 import app.fieldtick.designsystem.ExperimentalBadge
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtTab
+import app.fieldtick.designsystem.FtTabRow
 import app.fieldtick.feedback.openBugForm
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.designsystem.LocalSunlightMode
@@ -481,28 +482,22 @@ internal fun ConnectSheetContent(
         // ---- Transport tabs (each reachable in 1 tap) ----
         Spacer(Modifier.size(14.dp))
         // Scrollable tabs: all five stay reachable on narrow screens / large fonts; the selected one scrolls into view.
-        androidx.compose.material3.PrimaryScrollableTabRow(
-            selectedTabIndex = state.selectedTab.ordinal,
+        FtTabRow(
+            tabs = ConnectTab.entries.map { tab ->
+                FtTab(
+                    label = stringResource(tabLabelRes(tab)),
+                    icon = tabIcon(tab),
+                    modifier = Modifier.semantics { testTag = "connect_tab_${tab.name.lowercase()}" },
+                )
+            },
+            selectedIndex = state.selectedTab.ordinal,
+            onSelect = { actions.onSelectTab(ConnectTab.entries[it]) },
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics { testTag = "connect_tabs" },
+            scrollable = true,
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
-            edgePadding = 0.dp,
-        ) {
-            ConnectTab.entries.forEach { tab ->
-                val isSelected = state.selectedTab == tab
-                val label = stringResource(tabLabelRes(tab))
-                androidx.compose.material3.Tab(
-                    selected = isSelected,
-                    onClick = { actions.onSelectTab(tab) },
-                    text = { Text(label, maxLines = 1, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal) },
-                    icon = { Icon(tabIcon(tab), contentDescription = null, modifier = Modifier.size(20.dp)) },
-                    modifier = Modifier
-                        .heightIn(min = if (glove) 64.dp else 56.dp)
-                        .semantics { testTag = "connect_tab_${tab.name.lowercase()}" },
-                )
-            }
-        }
+        )
 
         state.noticeMessage?.let { msg ->
             Spacer(Modifier.size(12.dp))
@@ -525,7 +520,7 @@ internal fun ConnectSheetContent(
         }
 
         // Footer of every tab: a detector the lists do not know is requested here, in one flow.
-        androidx.compose.material3.OutlinedButton(
+        FtSecondaryButton(
             onClick = actions.onRequestDetectorSupport,
             modifier = Modifier.fillMaxWidth().heightIn(min = if (glove) 56.dp else 48.dp).semantics { testTag = "connect_request_support" },
         ) { Text(stringResource(R.string.dreq_footer_missing)) }
@@ -575,11 +570,11 @@ private fun BluetoothTabContent(
             modifier = Modifier.semantics { testTag = "bt_permission_card" },
             action = {
                 if (gateMessage?.opensSettings == true) {
-                    FilledTonalButton(onClick = actions.onOpenSettings, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
+                    FtTonalButton(onClick = actions.onOpenSettings, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
                         Text(stringResource(R.string.ft_setup_action_settings))
                     }
                 } else if (gateMessage != GateMessage.NoLocation) {
-                    FilledTonalButton(onClick = actions.onAllowBluetooth, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
+                    FtTonalButton(onClick = actions.onAllowBluetooth, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
                         Text(stringResource(R.string.ft_setup_connect_grant))
                     }
                 }
@@ -619,7 +614,7 @@ private fun BluetoothTabContent(
                         LoadingIndicator(Modifier.size(40.dp))
                     }
                 } else {
-                    Button(
+                    FtPrimaryButton(
                         onClick = { actions.onReconnect(r) },
                         enabled = !busy,
                         modifier = Modifier.heightIn(min = if (glove) 56.dp else 44.dp),
@@ -749,7 +744,7 @@ private fun BluetoothTabContent(
         onClick = actions.onOpenLineGeiger,
     )
     Spacer(Modifier.size(8.dp))
-    OutlinedTextField(
+    FtTextField(
         value = state.manualBleAddress,
         onValueChange = actions.onManualBleAddressChange,
         label = { Text(stringResource(R.string.ft_connect_ble_mac_label)) },
@@ -916,11 +911,11 @@ private fun NetworkTabContent(
             modifier = Modifier.semantics { testTag = "net_permission_card" },
             action = {
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = actions.onAllowNetwork, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
+                    FtTonalButton(onClick = actions.onAllowNetwork, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
                         Text(stringResource(R.string.ft_setup_connect_grant))
                     }
                     if (state.networkPickerAvailable) {
-                        OutlinedButton(onClick = actions.onLaunchNetworkPicker, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
+                        FtSecondaryButton(onClick = actions.onLaunchNetworkPicker, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
                             Text(stringResource(R.string.ft_connect_net_picker))
                         }
                     }
@@ -982,7 +977,7 @@ private fun NetworkTabContent(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             driverChoices.forEach { choice ->
-                FilterChip(
+                FtFilterChip(
                     selected = state.manualDriverId == choice.driverId,
                     onClick = { actions.onManualDriverChange(choice.driverId) },
                     label = {
@@ -1009,7 +1004,7 @@ private fun NetworkTabContent(
     }
     Spacer(Modifier.size(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        OutlinedTextField(
+        FtTextField(
             value = state.manualHost,
             onValueChange = actions.onManualHostChange,
             label = { Text(stringResource(R.string.ft_connect_net_host)) },
@@ -1017,7 +1012,7 @@ private fun NetworkTabContent(
             isError = state.manualError,
             modifier = Modifier.weight(2f).semantics { testTag = "net_manual_host" },
         )
-        OutlinedTextField(
+        FtTextField(
             value = state.manualPort,
             onValueChange = actions.onManualPortChange,
             label = { Text(stringResource(R.string.ft_connect_net_port)) },
@@ -1032,7 +1027,7 @@ private fun NetworkTabContent(
         Text(stringResource(R.string.ft_connect_net_invalid), style = MaterialTheme.typography.bodySmall, color = cs.error)
     }
     Spacer(Modifier.size(10.dp))
-    Button(
+    FtPrimaryButton(
         onClick = actions.onSubmitManualNetwork,
         modifier = Modifier.fillMaxWidth().heightIn(min = if (glove) 56.dp else 48.dp).semantics { testTag = "net_manual_connect" },
     ) {
@@ -1063,7 +1058,7 @@ private fun AudioTabContent(
             content = cs.onErrorContainer,
             modifier = Modifier.semantics { testTag = "audio_permission_card" },
             action = {
-                FilledTonalButton(
+                FtTonalButton(
                     onClick = if (micDeniedForever) actions.onOpenSettings else actions.onAllowMic,
                     modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp),
                 ) {
@@ -1145,7 +1140,7 @@ private fun AudioTabContent(
     }
 
     Spacer(Modifier.size(12.dp))
-    FilledTonalButton(
+    FtTonalButton(
         onClick = actions.onOpenAudioSetup,
         modifier = Modifier.fillMaxWidth().heightIn(min = if (glove) 56.dp else 48.dp).semantics { testTag = "audio_open_setup" },
     ) {
@@ -1233,11 +1228,11 @@ internal fun LinkProblemBanner(
         modifier = Modifier.semantics { testTag = "link_problem_banner" },
         action = {
             when {
-                linkProblemOpensSettings(problem) -> FilledTonalButton(
+                linkProblemOpensSettings(problem) -> FtTonalButton(
                     onClick = onOpenSettings,
                     modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp),
                 ) { Text(stringResource(R.string.ft_setup_action_settings)) }
-                problem is LinkProblem.NetworkUnavailable || problem is LinkProblem.Detached -> FilledTonalButton(
+                problem is LinkProblem.NetworkUnavailable || problem is LinkProblem.Detached -> FtTonalButton(
                     onClick = onRetry,
                     modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp),
                 ) { Text(stringResource(R.string.ft_connect_problem_retry)) }
@@ -1398,10 +1393,10 @@ private fun ScanEmptyHelp(onSupported: () -> Unit, onNotSupported: () -> Unit) {
     Column(Modifier.padding(top = 8.dp).semantics { testTag = "scan_empty_help" }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.dreq_scan_empty_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.dreq_scan_empty_q), style = MaterialTheme.typography.bodyMedium)
-        androidx.compose.material3.OutlinedButton(onClick = onSupported, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { testTag = "scan_empty_supported" }) {
+        FtSecondaryButton(onClick = onSupported, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { testTag = "scan_empty_supported" }) {
             Text(stringResource(R.string.dreq_scan_empty_yes))
         }
-        androidx.compose.material3.OutlinedButton(onClick = onNotSupported, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { testTag = "scan_empty_unsupported" }) {
+        FtSecondaryButton(onClick = onNotSupported, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { testTag = "scan_empty_unsupported" }) {
             Text(stringResource(R.string.dreq_scan_empty_no))
         }
     }

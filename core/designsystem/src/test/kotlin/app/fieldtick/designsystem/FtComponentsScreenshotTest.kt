@@ -52,6 +52,12 @@ class FtComponentsScreenshotTest {
     @Test fun feedback_light() = shoot("feedback_light", 1)
     @Test fun feedback_dark() = shoot("feedback_dark", 1, dark)
 
+    @Test fun controls_light() = shoot("controls_light", 2)
+    @Test fun controls_dark() = shoot("controls_dark", 2, dark)
+    @Test fun controls_largefont() = shoot("controls_largefont", 2, fontScale = 1.6f)
+    @Test fun controls_glove() = shoot("controls_glove", 2, DisplayConfig(dynamicColor = false, gloveMode = true))
+    @Test fun controls_sunlight() = shoot("controls_sunlight", 2, DisplayConfig(dynamicColor = false, sunlightMode = true))
+
     @Config(qualifiers = "cs-$TALL")
     @Test fun rows_cs() = shoot("rows_cs", 0)
 

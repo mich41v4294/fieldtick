@@ -33,7 +33,6 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.BrokenImage
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,6 +66,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.fieldtick.community.R
 import app.fieldtick.community.data.CommunityImageLoader
+import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.ftHorizontalEdgeFade
 import app.fieldtick.designsystem.rememberReduceMotion
 
@@ -217,7 +217,7 @@ private fun PhotoViewer(
                     Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.cm_close), tint = Color.White) }
+                    FtIconButton(Icons.Rounded.Close, stringResource(R.string.cm_close), onClick = onClose, tint = Color.White)
                     Text(
                         if (photos.size > 1) stringResource(R.string.cm_photo_counter, pager.currentPage + 1, photos.size) else title,
                         style = MaterialTheme.typography.titleSmall,
@@ -227,9 +227,7 @@ private fun PhotoViewer(
                         modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
                     )
                     if (onOpenExternal != null) {
-                        IconButton(onClick = { onOpenExternal(photos[pager.currentPage].largeUrl) }) {
-                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.cm_photo_open_browser), tint = Color.White)
-                        }
+                        FtIconButton(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.cm_photo_open_browser), onClick = { onOpenExternal(photos[pager.currentPage].largeUrl) }, tint = Color.White)
                     }
                 }
                 val label = photos.getOrNull(pager.currentPage)?.label.orEmpty()

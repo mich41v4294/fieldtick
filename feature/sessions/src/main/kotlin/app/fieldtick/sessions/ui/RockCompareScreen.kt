@@ -31,7 +31,6 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -58,6 +57,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.model.Catalogue
@@ -107,7 +108,7 @@ fun RockCompareScreen(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.st_cmpr_title), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) },
-                navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.st_cmpr_close)) } },
+                navigationIcon = { FtIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.st_cmpr_close), onClick = onClose) },
                 actions = {
                     // At the largest fonts the labelled pill would squeeze the title into one letter per line: icon-only then.
                     if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.5f) {
@@ -115,7 +116,7 @@ fun RockCompareScreen(
                             Icon(Icons.Rounded.Description, stringResource(R.string.st_cat_sheet))
                         }
                     } else {
-                        androidx.compose.material3.FilledTonalButton(onClick = { onSheet(items) }, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(R.string.st_cat_sheet), maxLines = 1) }
+                        FtTonalButton(onClick = { onSheet(items) }, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(R.string.st_cat_sheet), maxLines = 1) }
                     }
                 },
             )

@@ -7,6 +7,11 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.onSecondaryClick
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
@@ -45,16 +50,11 @@ import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -172,19 +172,15 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
                     AdaptiveTopAppBar(
                         title = { Text(pluralStringResource(R.plurals.st_trip_selected, tripSelected.size, tripSelected.size)) },
                         navigationIcon = {
-                            IconButton(onClick = { tripSelection = emptySet() }) {
-                                Icon(Icons.Rounded.Close, stringResource(R.string.st_trip_cancel_selection))
-                            }
+                            FtIconButton(Icons.Rounded.Close, stringResource(R.string.st_trip_cancel_selection), onClick = { tripSelection = emptySet() })
                         },
                         actions = {
                             var visMenu by remember { mutableStateOf(false) }
                             Box {
-                                IconButton(onClick = { visMenu = true }) {
-                                    Icon(Icons.Rounded.Visibility, stringResource(R.string.st_vis_set_action))
-                                }
-                                DropdownMenu(expanded = visMenu, onDismissRequest = { visMenu = false }) {
+                                FtIconButton(Icons.Rounded.Visibility, stringResource(R.string.st_vis_set_action), onClick = { visMenu = true })
+                                FtMenu(expanded = visMenu, onDismissRequest = { visMenu = false }) {
                                     for (v in FindVisibility.entries) {
-                                        DropdownMenuItem(
+                                        FtMenuItem(
                                             text = { Text(visibilityLabel(v)) },
                                             leadingIcon = { Icon(visibilityIcon(v), null) },
                                             onClick = {
@@ -197,12 +193,8 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
                                 }
                             }
                             // Finds placed on the map outside a walk have no session to share.
-                            IconButton(onClick = { showLabels = true }) {
-                                Icon(Icons.Rounded.QrCode2, stringResource(R.string.st_labels_action))
-                            }
-                            IconButton(onClick = { actions.onShareTrip(sessionIds); tripSelection = emptySet() }, enabled = sessionIds.isNotEmpty()) {
-                                Icon(Icons.Rounded.IosShare, stringResource(R.string.st_trip_title))
-                            }
+                            FtIconButton(Icons.Rounded.QrCode2, stringResource(R.string.st_labels_action), onClick = { showLabels = true })
+                            FtIconButton(Icons.Rounded.IosShare, stringResource(R.string.st_trip_title), onClick = { actions.onShareTrip(sessionIds); tripSelection = emptySet() }, enabled = sessionIds.isNotEmpty())
                         },
                         scrollBehavior = scroll,
                     )
@@ -213,7 +205,7 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
                         if (state.finds.isNotEmpty() || !state.loading) Text(pluralStringResource(R.plurals.st_finds_count, state.finds.size, state.finds.size))
                     },
                     actions = {
-                        IconButton(onClick = actions::onScanLabel) { Icon(Icons.Rounded.QrCodeScanner, stringResource(R.string.st_scan_label)) }
+                        FtIconButton(Icons.Rounded.QrCodeScanner, stringResource(R.string.st_scan_label), onClick = actions::onScanLabel)
                         IconToggleButton(
                             checked = compareMode,
                             onCheckedChange = { compareMode = it; if (!it) selected = emptyList() },
@@ -221,7 +213,7 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
                         ) {
                             Icon(Icons.Rounded.CompareArrows, stringResource(if (compareMode) R.string.st_exit_compare else R.string.st_compare))
                         }
-                        IconButton(onClick = actions::onOpenRockHelp) { Icon(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.st_rock_help)) }
+                        FtIconButton(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.st_rock_help), onClick = actions::onOpenRockHelp)
                     },
                     scrollBehavior = scroll,
                 )
@@ -244,7 +236,7 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.weight(1f),
                         )
-                        Button(onClick = { showComparison = true }, enabled = selected.size == 2) {
+                        FtPrimaryButton(onClick = { showComparison = true }, enabled = selected.size == 2) {
                             Icon(Icons.Rounded.CompareArrows, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
                             Text(stringResource(R.string.st_compare_action))
                         }
@@ -325,7 +317,7 @@ private fun SortChips(order: FindOrder, doseUnit: DoseRateUnit, onChange: (FindO
     LaunchedEffect(order) { listState.animateScrollToItem(FindOrder.entries.indexOf(order)) }
     LazyRow(state = listState, modifier = Modifier.ftHorizontalEdgeFade(listState), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
         items(FindOrder.entries) { o ->
-            FilterChip(
+            FtFilterChip(
                 selected = order == o,
                 onClick = { onChange(o) },
                 label = {
@@ -500,10 +492,10 @@ internal fun BulkShareDialog(prompt: app.fieldtick.sessions.model.BulkSharePromp
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FtTonalButton(cancel, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.st_bulk_share_cancel)) }
-                androidx.compose.material3.FilledTonalButton({ onChoice(app.fieldtick.sessions.model.BulkShareChoice.ONLY_NEW) }, Modifier.heightIn(min = 48.dp)) {
+                FtTonalButton({ onChoice(app.fieldtick.sessions.model.BulkShareChoice.ONLY_NEW) }, Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.st_bulk_share_only_new))
                 }
-                Button({ onChoice(app.fieldtick.sessions.model.BulkShareChoice.SHARE_ALL) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.st_bulk_share_all)) }
+                FtPrimaryButton({ onChoice(app.fieldtick.sessions.model.BulkShareChoice.SHARE_ALL) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.st_bulk_share_all)) }
             }
         },
     )

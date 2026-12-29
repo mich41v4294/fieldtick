@@ -31,23 +31,18 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
@@ -66,6 +61,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSwitch
+import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.StaticChip
 import app.fieldtick.detector.DetectorDiagnostics
 import app.fieldtick.detector.DetectorIdentity
@@ -106,16 +105,12 @@ fun DetectorInfoScreen(state: DetectorInfoUiState, actions: DetectorInfoActions,
                 title = { Text(stringResource(R.string.dinfo_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 subtitle = d?.let { { Text(listOf(it.identity.vendor, it.identity.model).distinct().joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                 navigationIcon = {
-                    IconButton(onClick = actions::onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.dinfo_back)) }
+                    FtIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.dinfo_back), onClick = actions::onBack)
                 },
                 actions = {
-                    IconButton(onClick = actions::onRefresh, enabled = state.connected && !state.loading) {
-                        Icon(Icons.Rounded.Refresh, stringResource(R.string.dinfo_refresh))
-                    }
+                    FtIconButton(Icons.Rounded.Refresh, stringResource(R.string.dinfo_refresh), onClick = actions::onRefresh, enabled = state.connected && !state.loading)
                     if (d != null) {
-                        IconButton(onClick = { actions.onExport(DetectorInfoExport.toText(d, state.exportIncludesSerials, labels)) }) {
-                            Icon(Icons.Rounded.Share, stringResource(R.string.dinfo_export))
-                        }
+                        FtIconButton(Icons.Rounded.Share, stringResource(R.string.dinfo_export), onClick = { actions.onExport(DetectorInfoExport.toText(d, state.exportIncludesSerials, labels)) })
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -147,7 +142,7 @@ fun DetectorInfoScreen(state: DetectorInfoUiState, actions: DetectorInfoActions,
             item(key = "options") { OptionsCard(state, actions) }
             if (d != null) {
                 item(key = "export") {
-                    FilledTonalButton(
+                    FtTonalButton(
                         onClick = { actions.onExport(DetectorInfoExport.toText(d, state.exportIncludesSerials, labels)) },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     ) {
@@ -266,7 +261,7 @@ private fun FirmwareCard(
             if (path != null) {
                 Spacer(Modifier.size(4.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onUpdate, enabled = state.connected, modifier = Modifier.heightIn(min = 48.dp)) {
+                    FtPrimaryButton(onClick = onUpdate, enabled = state.connected, modifier = Modifier.heightIn(min = 48.dp)) {
                         Icon(Icons.Rounded.SystemUpdate, null)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(if (state.officialAppInstalled) R.string.dinfo_fw_update_button else R.string.dinfo_fw_get_app))
@@ -344,7 +339,7 @@ private fun LazyListScope.registerItems(all: List<RegisterRow>, source: String, 
     item(key = "reg_header") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionTitle(stringResource(R.string.dinfo_section_registers))
-            OutlinedTextField(
+            FtTextField(
                 value = query,
                 onValueChange = actions::onRegisterQueryChange,
                 leadingIcon = { Icon(Icons.Rounded.Search, null) },
@@ -452,7 +447,7 @@ private fun SwitchRow(title: String, summary: String, checked: Boolean, onChange
             Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
+        FtSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 
@@ -502,15 +497,15 @@ private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, la
             h.error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (h.pending && !h.checking) {
-                    Button(onClick = actions::onCheckAfterHandOff) { Text(stringResource(R.string.dinfo_return_check)) }
+                    FtPrimaryButton(onClick = actions::onCheckAfterHandOff) { Text(stringResource(R.string.dinfo_return_check)) }
                 }
                 if (h.restorableSettings > 0) {
-                    Button(onClick = actions::onRestoreSettings, enabled = !h.restoring) {
+                    FtPrimaryButton(onClick = actions::onRestoreSettings, enabled = !h.restoring) {
                         Text(stringResource(R.string.dinfo_return_restore, h.restorableSettings))
                     }
                 }
                 if (h.restorableCalibration > 0) {
-                    FilledTonalButton(onClick = { confirmCalibration = true }, enabled = !h.restoring) {
+                    FtTonalButton(onClick = { confirmCalibration = true }, enabled = !h.restoring) {
                         Text(stringResource(R.string.dinfo_return_restore_calibration))
                     }
                 }
@@ -526,7 +521,7 @@ private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, la
             title = { Text(stringResource(R.string.dinfo_return_calibration_q)) },
             text = { Text(stringResource(R.string.dinfo_return_calibration_text)) },
             confirmButton = {
-                Button(onClick = { confirmCalibration = false; actions.onRestoreCalibration() }) {
+                FtPrimaryButton(onClick = { confirmCalibration = false; actions.onRestoreCalibration() }) {
                     Text(stringResource(R.string.dinfo_return_calibration_confirm))
                 }
             },
@@ -548,7 +543,7 @@ private fun HandOffDialog(path: FirmwareUpdatePath.VendorApp, installed: Boolean
             }
         },
         confirmButton = {
-            Button(onClick = onConfirm) { Text(stringResource(if (installed) R.string.dinfo_handoff_confirm else R.string.dinfo_handoff_confirm_store)) }
+            FtPrimaryButton(onClick = onConfirm) { Text(stringResource(if (installed) R.string.dinfo_handoff_confirm else R.string.dinfo_handoff_confirm_store)) }
         },
         dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.dinfo_handoff_cancel)) } },
     )

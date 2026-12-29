@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -31,6 +30,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.fieldtick.community.R
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.designsystem.FtTonalButton
 
@@ -67,7 +68,7 @@ fun CommunityLayerSection(layer: LayerState, actions: CommunityActions, onLegend
             Text(stringResource(info.texts.description), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // The row owns the single toggleable semantics node; the Switch is only its visual affordance.
-        Switch(checked = checked, onCheckedChange = null)
+        FtSwitch(checked = checked, onCheckedChange = null)
     }
     if (checked) {
         CommunityRefreshRow(layer, actions, nowMs)
@@ -109,8 +110,6 @@ internal fun CommunityRefreshRow(layer: LayerState, actions: CommunityActions, n
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
         )
-        IconButton(onClick = actions.onRefresh, enabled = !layer.status.loading, modifier = Modifier.size(if (glove) 56.dp else 48.dp)) {
-            Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.cm_refresh))
-        }
+        FtIconButton(Icons.Rounded.Refresh, stringResource(R.string.cm_refresh), onClick = actions.onRefresh, modifier = Modifier.size(if (glove) 56.dp else 48.dp), enabled = !layer.status.loading)
     }
 }

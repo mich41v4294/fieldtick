@@ -47,14 +47,11 @@ import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.ZoomIn
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -98,6 +95,9 @@ import app.fieldtick.community.data.MarkerShape
 import app.fieldtick.community.data.NearbyItem
 import app.fieldtick.community.data.RecordKind
 import app.fieldtick.community.data.SourceInfo
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.designsystem.LocalSunlightMode
 import app.fieldtick.map.LatLon
@@ -165,9 +165,7 @@ fun SheetCard(maxHeight: Dp, onClose: (() -> Unit)?, content: @Composable () -> 
                 content()
             }
             if (onClose != null) {
-                IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
-                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cm_close))
-                }
+                FtIconButton(Icons.Rounded.Close, stringResource(R.string.cm_close), onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
             }
         }
     }
@@ -228,9 +226,7 @@ fun PullDownSheet(maxHeight: Dp, onClose: () -> Unit, content: @Composable () ->
                 }
                 content()
             }
-            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
-                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cm_close))
-            }
+            FtIconButton(Icons.Rounded.Close, stringResource(R.string.cm_close), onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
     }
 }
@@ -624,10 +620,10 @@ internal fun IntroContent(info: SourceInfo, actions: CommunityActions) {
         t.introBody?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
         t.introRules?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { actions.onDismissIntro(info.id) }) { Text(stringResource(R.string.cm_intro_ok)) }
+            FtPrimaryButton(onClick = { actions.onDismissIntro(info.id) }) { Text(stringResource(R.string.cm_intro_ok)) }
             // Label and target are the same site ("Open safecast.org" opens safecast.org).
             val site = runCatching { java.net.URI(info.homepage).host.removePrefix("www.") }.getOrNull() ?: info.domain
-            OutlinedButton(onClick = { actions.onOpenUrl(info.homepage) }) { Text(stringResource(R.string.cm_open_site, site)) }
+            FtSecondaryButton(onClick = { actions.onOpenUrl(info.homepage) }) { Text(stringResource(R.string.cm_open_site, site)) }
         }
     }
 }
@@ -642,7 +638,7 @@ internal fun EmptyContent(info: SourceInfo, error: LoadError?, actions: Communit
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Button(onClick = actions.onRefresh) {
+        FtPrimaryButton(onClick = actions.onRefresh) {
             Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.cm_retry))

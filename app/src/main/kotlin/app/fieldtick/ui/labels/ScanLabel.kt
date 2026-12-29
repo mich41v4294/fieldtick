@@ -10,10 +10,8 @@ import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +29,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
+import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.qr.FindScan
 import app.fieldtick.qr.FindScanOutcome
 import app.fieldtick.qr.QrScannerScreen
@@ -89,7 +88,7 @@ fun ScanLabelScreen(
             verdict
         },
         extraActions = {
-            FilledTonalButton(onClick = { typing = true }, modifier = Modifier.heightIn(min = 72.dp)) {
+            FtTonalButton(onClick = { typing = true }, modifier = Modifier.heightIn(min = 72.dp)) {
                 Icon(Icons.Rounded.Keyboard, null, Modifier.size(24.dp))
                 Text(stringResource(R.string.lbl_type_id), modifier = Modifier.padding(start = 8.dp))
             }
@@ -153,7 +152,7 @@ private fun TypeLabelDialog(onDismiss: () -> Unit, onSubmit: (text: String, onIn
         title = { Text(stringResource(R.string.lbl_type_title)) },
         text = {
             Column {
-                OutlinedTextField(
+                FtTextField(
                     value = text,
                     onValueChange = { text = it.take(24); invalid = false },
                     singleLine = true,

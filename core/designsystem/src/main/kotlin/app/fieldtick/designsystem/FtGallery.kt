@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Map
@@ -61,8 +62,12 @@ internal fun FtGallery(page: Int = 0) {
             if (page == 0) {
                 item { GalleryRows() }
                 item { GalleryStatus() }
-            } else {
+            } else if (page == 1) {
                 item { GalleryFeedback() }
+            } else {
+                item { GalleryInputs() }
+                item { GalleryChoices() }
+                item { GalleryActions() }
             }
         }
     }
@@ -76,7 +81,7 @@ private fun GalleryRows() {
         row { FtSwitchRow("Phone alarms", checked, { checked = it }, shapes = it, summary = "Sound and vibration on this phone", leading = { FtRowIcon(Icons.Rounded.Bolt) }) }
         row {
             FtSliderRow(
-                "Alarm volume", 0.6f, 0f..1f, {}, { "${(it * 100).toInt()} %" }, shapes = it,
+                "Alarm volume", 0.6f, 0f..1f, {}, { "${(it * 100).toInt()}\u00A0%" }, shapes = it,
                 summary = "Follows the system alarm stream", leading = { FtRowIcon(Icons.Rounded.Settings) },
             )
         }
@@ -158,6 +163,72 @@ private fun GalleryFeedback() {
     }
     FtSection(header = "Empty state", contentPadding = PaddingValues(0.dp)) {
         FtEmptyState("No records yet", message = "Start a survey and it shows up here.", actionLabel = "Start survey", onAction = {})
+    }
+}
+
+@Composable
+private fun GalleryInputs() {
+    var name by remember { mutableStateOf("Granite quarry") }
+    var amount by remember { mutableStateOf("12x") }
+    var query by remember { mutableStateOf("") }
+    FtSection(header = "Text fields", supporting = "One field style: label above the text, errors in the supporting line.") {
+        FtTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Session name") }, singleLine = true, supportingText = { Text("Shown in the list and in exports") })
+        FtTextField(
+            amount, { amount = it }, Modifier.fillMaxWidth(), label = { Text("Threshold (μSv/h)") }, singleLine = true, isError = true,
+            supportingText = { Text("Enter a number, for example 1.5") },
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+        )
+        FtSearchField(query, { query = it }, placeholder = "Search sessions", clearLabel = "Clear search")
+    }
+}
+
+@Composable
+private fun GalleryChoices() {
+    var on by remember { mutableStateOf(true) }
+    var box by remember { mutableStateOf(true) }
+    var radio by remember { mutableIntStateOf(0) }
+    var value by remember { mutableStateOf(0.4f) }
+    var unit by remember { mutableStateOf("uSv") }
+    var tab by remember { mutableIntStateOf(0) }
+    var chip by remember { mutableStateOf(true) }
+    FtSection(header = "Selection controls", supporting = "Stand-alone controls fire the toggle haptic; rows use FtSwitchRow and friends.") {
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.l), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            FtSwitch(on, { on = it })
+            FtCheckbox(box, { box = it })
+            FtRadioButton(radio == 0, { radio = 0 })
+            FtRadioButton(radio == 1, { radio = 1 })
+            FtSwitch(false, null, enabled = false)
+        }
+        FtSlider(value, { value = it }, description = "Volume", valueDescription = "${(value * 100).toInt()}\u00A0%")
+        FtSegmented(listOf("uSv", "cps", "nSv"), unit, { unit = it }, { it })
+        FtTabRow(listOf(FtTab("Sessions"), FtTab("Rocks"), FtTab("Finds")), tab, { tab = it })
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+            FtFilterChip(chip, { chip = !chip }, { Text("With finds") })
+            FtFilterChip(!chip, { chip = !chip }, { Text("Elevated") })
+            FtFilterChip(false, {}, { Text("Shared") }, enabled = false)
+        }
+    }
+    FtSection(header = "Menu", supporting = "The popup renders over the page; its items are shown here in place.") {
+        FtMenuItem({ Text("Rename") }, {}, leadingIcon = { Icon(Icons.Rounded.Settings, null) })
+        FtMenuItem({ Text("Export") }, {}, leadingIcon = { Icon(Icons.Rounded.Share, null) })
+        FtMenuItem({ Text("Delete") }, {}, leadingIcon = { Icon(Icons.Rounded.Close, null) }, destructive = true)
+    }
+}
+
+@Composable
+private fun GalleryActions() {
+    FtSection(header = "Buttons and floating actions") {
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+            FtPrimaryButton({}) { Text("Start") }
+            FtTonalButton({}) { Text("Share") }
+            FtSecondaryButton({}) { Text("Cancel") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            FtIconButton(Icons.Rounded.Share, "Share", {})
+            FtIconButton(Icons.Rounded.Download, "Download", {}, tooltip = true)
+            FtFab(Icons.Rounded.Bolt, "Measure", {})
+            FtFab(Icons.Rounded.Bolt, "Measure", {}, extended = false)
+        }
     }
 }
 

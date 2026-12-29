@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -90,7 +89,7 @@ internal fun CrashPromptCard(
                 FtTonalButton(onClick = onShare, enabled = !state.busy, modifier = Modifier.semantics { testTag = "crash_prompt_share" }) {
                     Text(stringResource(R.string.ft_crash_share))
                 }
-                FilledTonalButton(onClick = onReport, enabled = !state.busy, modifier = Modifier.semantics { testTag = "crash_prompt_github" }) {
+                FtTonalButton(onClick = onReport, enabled = !state.busy, modifier = Modifier.semantics { testTag = "crash_prompt_github" }) {
                     Text(stringResource(R.string.ft_gh_report))
                 }
             }

@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -32,7 +31,6 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,6 +60,8 @@ import app.fieldtick.community.data.CommunityFilters
 import app.fieldtick.community.data.RecordKind
 import app.fieldtick.community.data.Capability
 import app.fieldtick.community.data.MarkerShape
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtTonalButton
 
 @Composable
@@ -125,7 +125,7 @@ fun CommunityFilterContent(layer: LayerState, actions: CommunityActions, showTit
                 for (v in listOf(0.3, 1.0, 5.0)) {
                     // Locale decimal separator: "≥ 0,3 μSv/h" in cs/sk.
                     val label = "≥\u00A0" + java.text.NumberFormat.getNumberInstance(LocalConfiguration.current.locales[0]).format(v)
-                    FilterChip(
+                    FtFilterChip(
                         selected = f.minMicroSvH == v && f.maxMicroSvH >= CommunityFilter.DOSE_SLIDER_MAX,
                         onClick = { actions.onFilter(id, f.copy(minMicroSvH = v, maxMicroSvH = CommunityFilter.DOSE_SLIDER_MAX)) },
                         label = { Text("$label\u00A0μSv/h") },
@@ -138,11 +138,11 @@ fun CommunityFilterContent(layer: LayerState, actions: CommunityActions, showTit
             if (kinds.isNotEmpty()) {
                 Text(stringResource(R.string.cm_filter_types), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FilterChip(f.showPoints, { actions.onFilter(id, f.copy(showPoints = !f.showPoints)) }, { Text(stringResource(R.string.cm_type_points)) })
-                    if (info.has(Capability.ROUTES)) FilterChip(f.showRoutes, { actions.onFilter(id, f.copy(showRoutes = !f.showRoutes)) }, { Text(stringResource(R.string.cm_type_routes)) })
-                    if (info.has(Capability.STATIONS)) FilterChip(f.showStations, { actions.onFilter(id, f.copy(showStations = !f.showStations)) }, { Text(stringResource(R.string.cm_type_stations)) })
-                    if (info.has(Capability.SPECTRA)) FilterChip(f.showSpectra, { actions.onFilter(id, f.copy(showSpectra = !f.showSpectra)) }, { Text(stringResource(R.string.cm_type_spectra)) })
-                    if (info.has(Capability.AREAS)) FilterChip(f.showAreas, { actions.onFilter(id, f.copy(showAreas = !f.showAreas)) }, { Text(stringResource(R.string.cm_type_areas)) })
+                    FtFilterChip(f.showPoints, { actions.onFilter(id, f.copy(showPoints = !f.showPoints)) }, { Text(stringResource(R.string.cm_type_points)) })
+                    if (info.has(Capability.ROUTES)) FtFilterChip(f.showRoutes, { actions.onFilter(id, f.copy(showRoutes = !f.showRoutes)) }, { Text(stringResource(R.string.cm_type_routes)) })
+                    if (info.has(Capability.STATIONS)) FtFilterChip(f.showStations, { actions.onFilter(id, f.copy(showStations = !f.showStations)) }, { Text(stringResource(R.string.cm_type_stations)) })
+                    if (info.has(Capability.SPECTRA)) FtFilterChip(f.showSpectra, { actions.onFilter(id, f.copy(showSpectra = !f.showSpectra)) }, { Text(stringResource(R.string.cm_type_spectra)) })
+                    if (info.has(Capability.AREAS)) FtFilterChip(f.showAreas, { actions.onFilter(id, f.copy(showAreas = !f.showAreas)) }, { Text(stringResource(R.string.cm_type_areas)) })
                 }
             }
             info.texts.filterNote?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -167,9 +167,9 @@ fun CommunityFilterContent(layer: LayerState, actions: CommunityActions, showTit
             if (devices.isNotEmpty() || f.device != null) {
                 Text(stringResource(R.string.cm_filter_device), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FilterChip(f.device == null, { actions.onFilter(id, f.copy(device = null)) }, { Text(stringResource(R.string.cm_device_any)) })
+                    FtFilterChip(f.device == null, { actions.onFilter(id, f.copy(device = null)) }, { Text(stringResource(R.string.cm_device_any)) })
                     for (d in devices) {
-                        FilterChip(f.device == d, { actions.onFilter(id, f.copy(device = if (f.device == d) null else d)) }, { Text(d) })
+                        FtFilterChip(f.device == d, { actions.onFilter(id, f.copy(device = if (f.device == d) null else d)) }, { Text(d) })
                     }
                 }
                 if (caps.devices.isEmpty() && info.has(Capability.ROUTES)) {
@@ -195,7 +195,7 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        FtSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 

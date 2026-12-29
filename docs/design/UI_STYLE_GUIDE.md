@@ -22,9 +22,28 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 | Waiting | `FtLoadingIndicator` / `FtLoadingBox`; progress `FtProgressBar` |
 | Related actions side by side | `FtButtonRow` (max three; one Filled; kinds Filled, Tonal, Outlined and Text, the last a plain text button for the lowest-emphasis action) |
 | Detail window on the map (find, imported GPX point, community point or area, geology unit, peak estimate, group member, revisit spot, coverage/sweep info) | _planned_: one shared map detail sheet with drag handle, pull down to close, close button, the same maximum height and the same header/actions layout. Today each map detail has its own window and some (the imported GPX point) cannot be pulled down |
-| One of a few options | `FtRadioRow`; in Settings `ConnectedChoice` (lives in `feature/settings`, not the design system) |
+| One of a few options | `FtSegmented` (2 to 4 short labels, a connected toggle-button group; wraps at large fonts) or `FtRadioRow` (longer labels, with a summary) |
+| Text input | `FtTextField` (label, error in `supportingText`, keyboard type and IME action set for the content); search: `FtSearchField` |
+| Switch, checkbox, radio outside a list row | `FtSwitch` / `FtCheckbox` / `FtRadioButton` (pass `null` as the change callback inside a row or container that handles the tap); a labelled row: `FtSwitchRow` / `FtCheckboxRow` / `FtRadioRow` |
+| Value on a range | `FtSlider` (snaps, ticks on every stop; give it a `description` and `valueDescription`); with a label row: `FtSliderRow` |
+| Filter that narrows a list | `FtFilterChip` |
+| Menu, date picker | `FtMenu` + `FtMenuItem` (`destructive = true` for delete), `FtDatePickerDialog` with `FtDialogConfirmButton` / `FtDialogDismissButton` |
+| Tabs | `FtTabRow` (`scrollable = true` when more than three or at large fonts) |
+| Floating actions | `FtFab` (collapses to icon-only at large fonts when asked), `FtFloatingToolbar` (`vibrant` is the Live toolbar look, the map toolbar uses the standard scheme) |
+| Icon-only button | `FtIconButton(icon, label, ...)`: the label is mandatory (content description, optional tooltip) |
+| Button in a screen or card | `FtPrimaryButton` (one per area), `FtTonalButton`, `FtSecondaryButton`, `FtDestructiveButton`; in dialogs `FtDialogConfirmButton` / `FtDialogDismissButton`. No raw Material buttons: they miss the 48 / 56 dp target and the sunlight outline |
 
 Metric tile labels: at most two short words ("Count rate", "Battery"); the tile reserves two lines so a row of tiles stays level. Stack banners with `FtBannerStack` (8 dp gap).
+
+## Haptics
+Controls fire their own feedback through `FtHaptics` (`rememberFtHaptics()`), so a screen never picks a feedback type for a plain tap.
+
+| Event | Feedback |
+|---|---|
+| Switch, checkbox, radio or segment changed | `toggle(on)` (`FtSwitch`, `FtCheckbox`, `FtRadioButton`, `FtSegmented` and the `Ft...Row` variants do it) |
+| Slider moves onto a new stop | `tick()` (`FtSlider`) |
+| Action accepted / refused | `confirm()` / `reject()` (QR scanner) |
+| Long-press gesture recognised | `longPress()`; never for a plain tap |
 
 ## Spacing
 4/8 grid via `FtSpacing`: 4, 8, 12, 16, 24, 32 (`xxs` = 2 only for hairline gaps). Fixed sizes (icons, touch target, avatar) come from `FtSize`, alpha steps from `FtAlpha`; do not add dp or alpha literals to new code. Screen edge padding 16. Between groups 24. Inside cards 16.

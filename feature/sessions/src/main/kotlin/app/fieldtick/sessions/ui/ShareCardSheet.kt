@@ -25,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.HideImage
 import androidx.compose.material.icons.rounded.IosShare
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +33,6 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -55,6 +53,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.export.FindCard
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.SharingConfig
@@ -255,12 +255,12 @@ fun ShareCardContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(includePlace, null)
+                FtSwitch(includePlace, null)
             }
         }
     }
         blockedMessage?.let { Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
-        Button(
+        FtPrimaryButton(
             onClick = { onShare(FindCardRequest(find.id, photo, format, card, style, includePlace)) },
             enabled = blockedMessage == null,
             modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 52.dp),

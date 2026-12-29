@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +45,7 @@ import app.fieldtick.designsystem.FtSliderRow
 import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtStatusChip
 import app.fieldtick.designsystem.FtSwitchRow
+import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.FtTone
 import app.fieldtick.map.BaseMap
 import app.fieldtick.map.GeoBounds
@@ -251,7 +251,7 @@ private fun NewPack(
                 }
             }
         }
-        OutlinedTextField(
+        FtTextField(
             value = name, onValueChange = { name = it.take(60) }, singleLine = true,
             label = { Text(stringResource(R.string.offline_pack_name)) }, placeholder = { Text(defaultName) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), modifier = Modifier.fillMaxWidth(),

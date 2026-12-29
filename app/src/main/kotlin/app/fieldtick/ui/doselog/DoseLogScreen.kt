@@ -1,5 +1,9 @@
 package app.fieldtick.ui.doselog
 
+import app.fieldtick.designsystem.FtDatePickerDialog
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,12 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -136,12 +135,10 @@ fun DoseLogRoute(onBack: () -> Unit, onOpenSession: (Long) -> Unit) {
         onBack = onBack,
         snackbarHost = { FtSnackbarHost(snackbar) },
         actions = {
-            IconButton(onClick = { menu = true }, enabled = state.report?.isEmpty == false) {
-                Icon(Icons.Rounded.FileDownload, contentDescription = stringResource(R.string.ft_dl_export))
-            }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.ft_dl_export_csv)) }, onClick = { export(Export.CSV) })
-                DropdownMenuItem(text = { Text(stringResource(R.string.ft_dl_export_pdf)) }, onClick = { export(Export.PDF) })
+            FtIconButton(Icons.Rounded.FileDownload, stringResource(R.string.ft_dl_export), onClick = { menu = true }, enabled = state.report?.isEmpty == false)
+            FtMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                FtMenuItem(text = { Text(stringResource(R.string.ft_dl_export_csv)) }, onClick = { export(Export.CSV) })
+                FtMenuItem(text = { Text(stringResource(R.string.ft_dl_export_pdf)) }, onClick = { export(Export.PDF) })
             }
         },
     ) { padding ->
@@ -279,7 +276,7 @@ internal fun DoseLogContent(state: DoseLogUiState, vm: DoseLogViewModel, onOpenS
     if (pickingDate) {
         val initial = report?.startDate ?: state.today
         val picker = rememberDatePickerState(initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-        DatePickerDialog(
+        FtDatePickerDialog(
             onDismissRequest = { pickingDate = false },
             confirmButton = {
                 FtDialogConfirmButton(onClick = {

@@ -23,7 +23,6 @@ import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAction
 import app.fieldtick.designsystem.FtButtonKind
 import app.fieldtick.designsystem.FtButtonRow
+import app.fieldtick.designsystem.FtFilterChip
 import app.fieldtick.qr.label.PaperSize
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
@@ -167,7 +167,7 @@ fun MineralSheetContent(
         Text(stringResource(R.string.st_ms_paper), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (p in PaperSize.entries) {
-                FilterChip(
+                FtFilterChip(
                     selected = paper == p,
                     onClick = { paperName = p.name },
                     label = { Text(stringResource(if (p == PaperSize.A4) R.string.st_ms_paper_a4 else R.string.st_ms_paper_letter)) },
@@ -226,7 +226,7 @@ fun MineralSheetContent(
 
 @Composable
 private fun OptionChip(label: Int, selected: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    FilterChip(
+    FtFilterChip(
         selected = selected,
         enabled = enabled,
         onClick = { onChange(!selected) },

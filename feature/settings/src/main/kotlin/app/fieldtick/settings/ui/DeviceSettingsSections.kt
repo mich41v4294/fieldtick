@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyListScope
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.settings.DeviceActions
 import app.fieldtick.settings.DeviceAlarmQuantity
 import app.fieldtick.settings.DeviceCommand
@@ -226,7 +226,7 @@ internal fun LazyListScope.deviceSoundSection(state: DeviceUiState, actions: Dev
                             if (recommended) {
                                 Text(stringResource(R.string.device_masks_ok), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                             } else {
-                                FilledTonalButton(onClick = actions::onApplyAlarmsOnlyMasks, enabled = connected && state.busy == null) {
+                                FtTonalButton(onClick = actions::onApplyAlarmsOnlyMasks, enabled = connected && state.busy == null) {
                                     Text(stringResource(R.string.device_masks_apply))
                                 }
                             }

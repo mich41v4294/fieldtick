@@ -2,6 +2,7 @@
 
 package app.fieldtick.ui.onboarding
 
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import android.Manifest
 import android.content.Context
@@ -34,9 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -223,9 +222,9 @@ internal fun ReadyScreen(onFinish: () -> Unit, onTrySimulator: () -> Unit, onBac
             Text(stringResource(R.string.ft_setup_ready_body), style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant)
         }
             Spacer(Modifier.size(16.dp))
-            Button(onClick = onFinish, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_setup_ready_finish)) }
+            FtPrimaryButton(onClick = onFinish, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_setup_ready_finish)) }
             Spacer(Modifier.size(12.dp))
-            FilledTonalButton(onClick = onTrySimulator, modifier = Modifier.fillMaxWidth()) {
+            FtTonalButton(onClick = onTrySimulator, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Science, null, Modifier.size(18.dp))
                 Spacer(Modifier.size(8.dp))
                 Text(stringResource(R.string.ft_setup_ready_simulator))

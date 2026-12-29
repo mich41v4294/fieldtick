@@ -7,11 +7,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -20,7 +17,10 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtBanner
 import app.fieldtick.designsystem.FtBannerAction
 import app.fieldtick.designsystem.FtNavRow
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtRowGroup
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtTone
 import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.PastGroupUi
@@ -36,8 +36,8 @@ internal fun FriendsDataDialog(onKeep: () -> Unit, onDelete: () -> Unit, onDismi
         text = { Text(stringResource(R.string.ft_grp_friends_data_body)) },
         confirmButton = {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onKeep, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_grp_friends_data_keep)) }
-                Button(
+                FtSecondaryButton(onClick = onKeep, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_grp_friends_data_keep)) }
+                FtPrimaryButton(
                     onClick = onDelete, modifier = Modifier.heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
                 ) { Text(stringResource(R.string.ft_grp_friends_data_delete)) }
@@ -71,7 +71,7 @@ internal fun PastGroupsSection(groups: List<PastGroupUi>, onOpen: (PastGroupUi) 
         }
         // One pill per group whose friends' data is still here (kept, or not answered yet).
         for (g in groups.filter { it.friendsData && it.id != null && !it.deletePending }) {
-            FilledTonalButton(onClick = { onDelete(g) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            FtTonalButton(onClick = { onDelete(g) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.ft_grp_past_delete_action, g.name))
             }
         }

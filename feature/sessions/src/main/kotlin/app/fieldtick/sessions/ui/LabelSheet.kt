@@ -1,5 +1,13 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtSwitch
+import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.model.SharingConfig
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,25 +40,16 @@ import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -332,7 +331,7 @@ fun LabelSheet(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (f in LabelFormat.entries) {
                         val on = !tiledOn && f == format
-                        FilterChip(
+                        FtFilterChip(
                             selected = on,
                             onClick = { tiledOn = false; formatName = f.name; previewIndex = 0 },
                             label = { Text(stringResource(f.nameRes)) },
@@ -340,7 +339,7 @@ fun LabelSheet(
                             modifier = Modifier.heightIn(min = 48.dp),
                         )
                     }
-                    FilterChip(
+                    FtFilterChip(
                         selected = tiledOn,
                         onClick = { tiledOn = true; previewIndex = 0 },
                         label = { Text(stringResource(R.string.st_br_fmt_tiled)) },
@@ -386,17 +385,13 @@ fun LabelSheet(
 
             if (previewCount > 1) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    IconButton(onClick = { previewIndex = (shown - 1).coerceAtLeast(0) }, enabled = shown > 0, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.st_br_pager_prev))
-                    }
+                    FtIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.st_br_pager_prev), onClick = { previewIndex = (shown - 1).coerceAtLeast(0) }, modifier = Modifier.size(48.dp), enabled = shown > 0)
                     Text(
                         stringResource(if (useBrother) R.string.st_br_label_of else R.string.st_br_page_of, shown + 1, previewCount),
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
-                    IconButton(onClick = { previewIndex = (shown + 1).coerceAtMost(previewCount - 1) }, enabled = shown < previewCount - 1, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.st_br_pager_next))
-                    }
+                    FtIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.st_br_pager_next), onClick = { previewIndex = (shown + 1).coerceAtMost(previewCount - 1) }, modifier = Modifier.size(48.dp), enabled = shown < previewCount - 1)
                 }
             }
             if (labels.isNotEmpty()) {
@@ -417,9 +412,9 @@ fun LabelSheet(
             // Copies of each label (one for the bag, one for the sample).
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.st_br_copies), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                IconButton(onClick = { copies = (copies - 1).coerceAtLeast(1) }, enabled = copies > 1, modifier = Modifier.size(48.dp)) { Icon(Icons.Rounded.Remove, stringResource(R.string.st_br_copies_less)) }
+                FtIconButton(Icons.Rounded.Remove, stringResource(R.string.st_br_copies_less), onClick = { copies = (copies - 1).coerceAtLeast(1) }, modifier = Modifier.size(48.dp), enabled = copies > 1)
                 Text(copies.toString(), style = MaterialTheme.typography.titleMedium)
-                IconButton(onClick = { copies = (copies + 1).coerceAtMost(MAX_COPIES) }, enabled = copies < MAX_COPIES, modifier = Modifier.size(48.dp)) { Icon(Icons.Rounded.Add, stringResource(R.string.st_br_copies_more)) }
+                FtIconButton(Icons.Rounded.Add, stringResource(R.string.st_br_copies_more), onClick = { copies = (copies + 1).coerceAtMost(MAX_COPIES) }, modifier = Modifier.size(48.dp), enabled = copies < MAX_COPIES)
             }
 
             if (useBrother && printer != null && labels.size > 1) {
@@ -437,23 +432,19 @@ fun LabelSheet(
 
             if (!useBrother && format.isSheet) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { startCell = (start - 1).coerceAtLeast(0) }, enabled = start > 0, modifier = Modifier.size(56.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.st_label_start_less))
-                    }
+                    FtIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.st_label_start_less), onClick = { startCell = (start - 1).coerceAtLeast(0) }, modifier = Modifier.size(56.dp), enabled = start > 0)
                     Text(
                         stringResource(R.string.st_label_start_at, start + 1, format.perPage),
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center,
                     )
-                    IconButton(onClick = { startCell = (start + 1).coerceAtMost(format.perPage - 1) }, enabled = start < format.perPage - 1, modifier = Modifier.size(56.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.st_label_start_more))
-                    }
+                    FtIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.st_label_start_more), onClick = { startCell = (start + 1).coerceAtMost(format.perPage - 1) }, modifier = Modifier.size(56.dp), enabled = start < format.perPage - 1)
                 }
             }
 
             if (!hasPrinters) {
-                FtTonalButton(onClick = { onDismiss(); port.openPrinters() }, modifier = Modifier.heightIn(min = 48.dp)) {
+                FtTonalButton(onClick = { onDismiss(); port.openPrinters() }) {
                     Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.st_br_add_printer))
                 }
@@ -474,7 +465,7 @@ fun LabelSheet(
                     labelGuard.run(display.defaultBlurMeters) { confirmed -> send(if (confirmed) labels else labelsRoundedForPublish(labels, finds), kind) }
                 }
                 if (useBrother && printer != null && media != null) {
-                    Button(
+                    FtPrimaryButton(
                         onClick = {
                             val missing = port.requiredPermissions(printer.id)
                             if (missing.isEmpty()) port.print(printer.id, media.id, labels, BrotherBatchOptions(chain, cutAtEndOnly, halfCut)) else permissionLauncher.launch(missing.toTypedArray())
@@ -486,20 +477,20 @@ fun LabelSheet(
                         Text(stringResource(R.string.st_br_print), style = MaterialTheme.typography.titleSmall)
                     }
                 } else {
-                    Button(onClick = { request(LabelOutputKind.PRINT) }, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                    FtPrimaryButton(onClick = { request(LabelOutputKind.PRINT) }, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                         Icon(Icons.Rounded.Print, null, Modifier.size(20.dp)); Spacer(Modifier.size(10.dp))
                         Text(stringResource(R.string.st_label_print), style = MaterialTheme.typography.titleSmall)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        FilledTonalButton(onClick = { request(LabelOutputKind.SAVE_PDF) }, enabled = enabled, modifier = Modifier.heightIn(min = 52.dp)) {
+                        FtTonalButton(onClick = { request(LabelOutputKind.SAVE_PDF) }, enabled = enabled, modifier = Modifier.heightIn(min = 52.dp)) {
                             Icon(Icons.Rounded.Save, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
                             Text(stringResource(R.string.st_label_save_pdf))
                         }
-                        OutlinedButton(onClick = { request(LabelOutputKind.SHARE_PDF) }, enabled = enabled, modifier = Modifier.heightIn(min = 52.dp)) {
+                        FtSecondaryButton(onClick = { request(LabelOutputKind.SHARE_PDF) }, enabled = enabled, modifier = Modifier.heightIn(min = 52.dp)) {
                             Icon(Icons.Rounded.IosShare, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
                             Text(stringResource(R.string.st_label_share_pdf))
                         }
-                        OutlinedButton(onClick = { request(LabelOutputKind.SHARE_PNG) }, enabled = enabled, modifier = Modifier.heightIn(min = 52.dp)) {
+                        FtSecondaryButton(onClick = { request(LabelOutputKind.SHARE_PNG) }, enabled = enabled, modifier = Modifier.heightIn(min = 52.dp)) {
                             Icon(Icons.Rounded.IosShare, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
                             Text(stringResource(R.string.st_label_share_png))
                         }
@@ -531,7 +522,7 @@ private fun PrinterBlock(
         if (printers.size > 1) {
             Text(stringResource(R.string.st_br_printer), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (p in printers) FilterChip(selected = p.id == printer.id, onClick = { onPrinter(p.id) }, label = { Text(p.name) }, modifier = Modifier.heightIn(min = 48.dp))
+                for (p in printers) FtFilterChip(selected = p.id == printer.id, onClick = { onPrinter(p.id) }, label = { Text(p.name) })
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -555,19 +546,19 @@ private fun PrinterBlock(
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
-            IconButton(onClick = onRefresh, modifier = Modifier.size(56.dp)) { Icon(Icons.Rounded.Refresh, stringResource(R.string.st_br_ready_refresh)) }
+            FtIconButton(Icons.Rounded.Refresh, stringResource(R.string.st_br_ready_refresh), onClick = onRefresh, modifier = Modifier.size(56.dp))
         }
         var open by remember { mutableStateOf(false) }
         Text(stringResource(R.string.st_br_stock), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Box {
-            OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            FtSecondaryButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Text(media?.let { BrotherTexts.mediaTitle(res, it) }.orEmpty(), modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
                 Icon(Icons.Rounded.ArrowDropDown, null)
             }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            FtMenu(expanded = open, onDismissRequest = { open = false }) {
                 for (m in stockChoices) {
                     val title = BrotherTexts.mediaTitle(res, m).let { if (m.id == loaded?.id) res.getString(R.string.st_br_stock_loaded, it) else it }
-                    DropdownMenuItem(text = { Text(title) }, onClick = { open = false; onMedia(m.id) }, modifier = Modifier.heightIn(min = 48.dp))
+                    FtMenuItem(text = { Text(title) }, onClick = { open = false; onMedia(m.id) })
                 }
             }
         }
@@ -598,7 +589,7 @@ fun LabelFieldsPicker(
                 val cd = if (available) name else stringResource(R.string.st_br_field_unavailable_cd, name)
                 // A disabled chip says why on the chip itself, so the reason is never out of sight below the fold.
                 val shown = if (!available && reasonRes != null) stringResource(R.string.st_br_field_with_reason, name, stringResource(reasonRes)) else name
-                FilterChip(
+                FtFilterChip(
                     selected = selected && available,
                     onClick = { set(!selected) },
                     enabled = available,
@@ -641,21 +632,21 @@ private fun JobPanel(job: BrotherJobUi, link: LinkKind?, port: LabelPrintPort, o
                 Text(stringResource(R.string.st_br_job_progress, (job.done + 1).coerceAtMost(job.total), job.total), style = MaterialTheme.typography.titleSmall)
                 Text(job.currentName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 LinearProgressIndicator(progress = { job.done.toFloat() / job.total.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth())
-                OutlinedButton(onClick = port::cancel, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.st_br_cancel)) }
+                FtSecondaryButton(onClick = port::cancel, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.st_br_cancel)) }
             }
             is BrotherJobUi.Failed -> {
                 Text(stringResource(R.string.st_br_job_failed_title, job.done + 1, job.total), style = MaterialTheme.typography.titleSmall)
                 Text(BrotherTexts.failureText(res, job.failure, link), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 job.suggestedMedia?.let { m ->
-                    Button(
+                    FtPrimaryButton(
                         onClick = { onSwitchMedia(m.id); port.resume(m.id) },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     ) { Text(stringResource(R.string.st_br_use_layout, BrotherTexts.mediaTitle(res, m))) }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = { port.resume() }, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.st_br_retry)) }
-                    if (job.total > job.done + 1) OutlinedButton(onClick = port::skipFailed, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.st_br_skip)) }
-                    OutlinedButton(onClick = { port.cancel(); port.clearJob() }, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.st_br_cancel)) }
+                    FtTonalButton(onClick = { port.resume() }, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.st_br_retry)) }
+                    if (job.total > job.done + 1) FtSecondaryButton(onClick = port::skipFailed, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.st_br_skip)) }
+                    FtSecondaryButton(onClick = { port.cancel(); port.clearJob() }, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.st_br_cancel)) }
                 }
             }
             is BrotherJobUi.Finished -> {
@@ -663,7 +654,7 @@ private fun JobPanel(job: BrotherJobUi, link: LinkKind?, port: LabelPrintPort, o
                     if (job.unconfirmed) stringResource(R.string.st_br_job_unconfirmed, job.printerName) else pluralStringResource(R.plurals.st_br_job_done, job.total, job.total),
                     style = MaterialTheme.typography.titleSmall,
                 )
-                Button(onClick = { port.clearJob(); onClose() }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.st_br_close)) }
+                FtPrimaryButton(onClick = { port.clearJob(); onClose() }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.st_br_close)) }
             }
         }
     }
@@ -689,18 +680,18 @@ private fun BrotherBatchControls(
                 Text(stringResource(R.string.st_br_chain), style = MaterialTheme.typography.bodyLarge)
                 Text(stringResource(R.string.st_br_chain_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Switch(checked = chain, onCheckedChange = null)
+            FtSwitch(checked = chain, onCheckedChange = null)
         }
         if (chain) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(selected = !cutAtEndOnly, onClick = { onCutEnd(false) }, shape = SegmentedButtonDefaults.itemShape(0, 2), modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.st_br_cut_each)) }
-                SegmentedButton(selected = cutAtEndOnly, onClick = { onCutEnd(true) }, shape = SegmentedButtonDefaults.itemShape(1, 2), modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.st_br_cut_end)) }
+                SegmentedButton(selected = !cutAtEndOnly, onClick = { onCutEnd(false) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.st_br_cut_each)) }
+                SegmentedButton(selected = cutAtEndOnly, onClick = { onCutEnd(true) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text(stringResource(R.string.st_br_cut_end)) }
             }
         }
         if (halfCutSupported) {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(halfCut, role = Role.Switch, onValueChange = onHalf), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.st_br_half_cut), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                Switch(checked = halfCut, onCheckedChange = null)
+                FtSwitch(checked = halfCut, onCheckedChange = null)
             }
         }
     }
@@ -718,7 +709,7 @@ private fun TiledOptions(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.st_br_paper), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (p in PaperSize.entries) FilterChip(
+            for (p in PaperSize.entries) FtFilterChip(
                 selected = p == paper, onClick = { onPaper(p) },
                 label = { Text(stringResource(if (p == PaperSize.A4) R.string.st_br_paper_a4 else R.string.st_br_paper_letter)) },
                 modifier = Modifier.heightIn(min = 48.dp),
@@ -728,19 +719,19 @@ private fun TiledOptions(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (k in listOf("62x29", "50x30", "38x25")) {
                 val (w, h) = k.split('x').map { it.toInt() }
-                FilterChip(selected = tileKey == k, onClick = { onTile(k) }, label = { Text(stringResource(R.string.st_br_tile_chip, w, h)) }, modifier = Modifier.heightIn(min = 48.dp))
+                FtFilterChip(selected = tileKey == k, onClick = { onTile(k) }, label = { Text(stringResource(R.string.st_br_tile_chip, w, h)) })
             }
-            FilterChip(selected = tileKey == "custom", onClick = { onTile("custom") }, label = { Text(stringResource(R.string.st_br_tile_custom)) }, modifier = Modifier.heightIn(min = 48.dp))
+            FtFilterChip(selected = tileKey == "custom", onClick = { onTile("custom") }, label = { Text(stringResource(R.string.st_br_tile_custom)) })
         }
         if (tileKey == "custom") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(customW, onCustomW, singleLine = true, label = { Text(stringResource(R.string.st_br_tile_w)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
-                OutlinedTextField(customH, onCustomH, singleLine = true, label = { Text(stringResource(R.string.st_br_tile_h)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                FtTextField(customW, onCustomW, singleLine = true, label = { Text(stringResource(R.string.st_br_tile_w)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                FtTextField(customH, onCustomH, singleLine = true, label = { Text(stringResource(R.string.st_br_tile_h)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
             }
         }
         Text(stringResource(R.string.st_br_gutter), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (g in listOf(0, 2)) FilterChip(selected = gutter == g, onClick = { onGutter(g) }, label = { Text(stringResource(R.string.st_br_gutter_value, g)) }, modifier = Modifier.heightIn(min = 48.dp))
+            for (g in listOf(0, 2)) FtFilterChip(selected = gutter == g, onClick = { onGutter(g) }, label = { Text(stringResource(R.string.st_br_gutter_value, g)) })
         }
         Text(
             stringResource(if (fits) R.string.st_br_tile_hint else R.string.st_br_tile_toobig), style = MaterialTheme.typography.bodySmall,

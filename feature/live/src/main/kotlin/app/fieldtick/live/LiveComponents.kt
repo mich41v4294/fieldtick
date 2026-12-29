@@ -47,7 +47,6 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material.icons.rounded.WatchOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -78,6 +77,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.HeroValue
 import app.fieldtick.model.LinkState
@@ -534,7 +534,7 @@ internal fun AlarmBanner(alarms: AlarmsUiState, onAcknowledge: () -> Unit, modif
                 }
             }
             val ack: @Composable (Modifier) -> Unit = { m ->
-                Button(
+                FtPrimaryButton(
                     onClick = onAcknowledge,
                     colors = ButtonDefaults.buttonColors(containerColor = palette.onStrong, contentColor = palette.strong),
                     contentPadding = ButtonDefaults.contentPaddingFor(40.dp),

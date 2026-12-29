@@ -7,16 +7,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -66,10 +63,10 @@ fun FtButtonRow(actions: List<FtAction>, modifier: Modifier = Modifier) {
                         Text(action.label, maxLines = 1)
                     }
                     when (action.kind) {
-                        FtButtonKind.Filled -> Button(action.onClick, m, enabled = action.enabled, interactionSource = source, content = content)
-                        FtButtonKind.Tonal -> FilledTonalButton(action.onClick, m, enabled = action.enabled, interactionSource = source, content = content)
-                        FtButtonKind.Outlined -> OutlinedButton(action.onClick, m, enabled = action.enabled, interactionSource = source, content = content)
-                        FtButtonKind.Text -> TextButton(action.onClick, m, enabled = action.enabled, interactionSource = source, content = content)
+                        FtButtonKind.Filled -> FtPrimaryButton(action.onClick, m, enabled = action.enabled, interactionSource = source, content = content)
+                        FtButtonKind.Tonal -> FtTonalButton(action.onClick, m, enabled = action.enabled, interactionSource = source, content = content)
+                        FtButtonKind.Outlined -> FtSecondaryButton(action.onClick, m, enabled = action.enabled, interactionSource = source, content = content)
+                        FtButtonKind.Text -> TextButton(action.onClick, m.ftTouchTarget(), enabled = action.enabled, interactionSource = source, content = content)
                     }
                 },
                 menuContent = { state ->

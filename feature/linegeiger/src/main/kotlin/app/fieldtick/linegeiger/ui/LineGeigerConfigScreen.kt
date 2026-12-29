@@ -27,17 +27,11 @@ import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,6 +47,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.StaticChip
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.detector.linegeiger.GeigerTube
@@ -113,7 +112,7 @@ fun LineGeigerConfigScreen(
         group("profile", header = { stringResource(R.string.lg_profile_header) }) {
             row { s ->
                 ContentRow(s) {
-                    OutlinedTextField(
+                    FtTextField(
                         value = state.displayName,
                         onValueChange = actions::setDisplayName,
                         label = { Text(stringResource(R.string.lg_name_label)) },
@@ -144,7 +143,7 @@ fun LineGeigerConfigScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         for (preset in LineGeigerPreset.entries) {
-                            FilterChip(
+                            FtFilterChip(
                                 selected = state.config.preset == preset,
                                 onClick = { actions.selectPreset(preset) },
                                 label = { Text(stringResource(presetLabelRes(preset))) },
@@ -158,7 +157,7 @@ fun LineGeigerConfigScreen(
                 row { s ->
                     ContentRow(s) {
                         Column(Modifier.fillMaxWidth()) {
-                            OutlinedTextField(
+                            FtTextField(
                                 value = state.config.customRegex,
                                 onValueChange = actions::setCustomRegex,
                                 label = { Text(stringResource(R.string.lg_regex_label)) },
@@ -208,7 +207,7 @@ fun LineGeigerConfigScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         for (tube in GeigerTube.entries) {
-                            FilterChip(
+                            FtFilterChip(
                                 selected = state.config.tube == tube,
                                 onClick = { actions.selectTube(tube) },
                                 label = { Text(if (tube == GeigerTube.CUSTOM) stringResource(R.string.lg_tube_custom) else tube.label) },
@@ -264,7 +263,7 @@ fun LineGeigerConfigScreen(
             }
             row { s ->
                 ContentRow(s) {
-                    OutlinedTextField(
+                    FtTextField(
                         value = state.config.initCommand.orEmpty(),
                         onValueChange = actions::setInitCommand,
                         label = { Text(stringResource(R.string.lg_init_cmd_label)) },
@@ -277,7 +276,7 @@ fun LineGeigerConfigScreen(
             }
             row { s ->
                 ContentRow(s) {
-                    OutlinedTextField(
+                    FtTextField(
                         value = state.config.pollCommand.orEmpty(),
                         onValueChange = actions::setPollCommand,
                         label = { Text(stringResource(R.string.lg_poll_cmd_label)) },
@@ -332,7 +331,7 @@ fun LineGeigerConfigScreen(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
-                Button(
+                FtPrimaryButton(
                     onClick = actions::save,
                     enabled = state.canSave,
                     modifier = Modifier.fillMaxWidth().heightIn(min = buttonMinHeight),
@@ -345,7 +344,7 @@ fun LineGeigerConfigScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    FilledTonalButton(
+                    FtTonalButton(
                         onClick = actions::exportJson,
                         enabled = state.canSave,
                         modifier = Modifier.weight(1f).heightIn(min = buttonMinHeight),
@@ -354,7 +353,7 @@ fun LineGeigerConfigScreen(
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.lg_export_json))
                     }
-                    OutlinedButton(
+                    FtSecondaryButton(
                         onClick = actions::importJson,
                         modifier = Modifier.weight(1f).heightIn(min = buttonMinHeight),
                     ) {
@@ -390,12 +389,7 @@ fun LineGeigerConfigScreen(
                                 )
                             },
                             trailing = {
-                                IconButton(
-                                    onClick = { pendingDeleteId = entry.id },
-                                    modifier = Modifier.semantics { contentDescription = deleteDesc },
-                                ) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                                }
+                                FtIconButton(Icons.Rounded.Delete, deleteDesc, onClick = { pendingDeleteId = entry.id }, tint = MaterialTheme.colorScheme.error)
                             },
                             showChevron = false,
                         )
@@ -517,7 +511,7 @@ private fun LiveTesterCard(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            FtTextField(
                 value = state.sampleLine,
                 onValueChange = actions::setSampleLine,
                 label = { Text(stringResource(R.string.lg_tester_input_label)) },

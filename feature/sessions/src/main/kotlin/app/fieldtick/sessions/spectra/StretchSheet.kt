@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -30,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.ui.common.currentLocale
@@ -106,7 +106,7 @@ fun StretchContent(
             )
         }
         Text(stringResource(R.string.swalk_chain_note), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = { onOpenInSpectrum(fromMs, toMs) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.swalk_open_spectrum)) }
+        FtPrimaryButton(onClick = { onOpenInSpectrum(fromMs, toMs) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.swalk_open_spectrum)) }
         Box(Modifier.height(8.dp))
     }
 }

@@ -27,8 +27,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -54,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtOnContainerButton
+import app.fieldtick.designsystem.FtRadioButton
+import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.settings.R
 
 enum class NoticeKind { INFO, SUCCESS, WARNING, ERROR }
@@ -211,7 +211,7 @@ internal fun selectedAll(text: String) = TextFieldValue(text, selection = TextRa
 internal fun NumberField(field: TextFieldValue, onChange: (TextFieldValue) -> Unit, unit: String?, error: String?, decimal: Boolean) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    OutlinedTextField(
+    FtTextField(
         value = field,
         onValueChange = onChange,
         singleLine = true,
@@ -246,7 +246,7 @@ fun TextInputDialog(
                     Text(supporting, style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.size(12.dp))
                 }
-                OutlinedTextField(
+                FtTextField(
                     value = text,
                     onValueChange = { if (it.length <= maxLength) text = it },
                     singleLine = true,
@@ -295,7 +295,7 @@ fun <T> ChoiceDialog(
                             ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = option == selected, onClick = null, enabled = on)
+                        FtRadioButton(selected = option == selected, onClick = null, enabled = on)
                         Spacer(Modifier.size(12.dp))
                         Column {
                             Text(

@@ -1,6 +1,11 @@
 package app.fieldtick.sessions.ui
 
 import androidx.compose.runtime.mutableIntStateOf
+import app.fieldtick.designsystem.FtCheckbox
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.export.ShareTrim
 import app.fieldtick.export.TrimSpec
 import app.fieldtick.sessions.model.TrimWalk
@@ -74,18 +79,12 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -268,33 +267,33 @@ fun SessionDetailScreen(
                 navigationIcon = { BackButton(actions::onBack) },
                 actions = {
                     if (h != null) {
-                        IconButton(onClick = { showExport = true }) { Icon(Icons.Rounded.IosShare, stringResource(R.string.st_export)) }
+                        FtIconButton(Icons.Rounded.IosShare, stringResource(R.string.st_export), onClick = { showExport = true })
                         Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.st_more)) }
-                            DropdownMenu(menu, { menu = false }) {
-                                DropdownMenuItem(
+                            FtIconButton(Icons.Rounded.MoreVert, stringResource(R.string.st_more), onClick = { menu = true })
+                            FtMenu(menu, { menu = false }) {
+                                FtMenuItem(
                                     text = { Text(stringResource(R.string.st_rename)) },
                                     leadingIcon = { Icon(Icons.Rounded.Edit, null) },
                                     onClick = { menu = false; renaming = true },
                                 )
-                                DropdownMenuItem(
+                                FtMenuItem(
                                     text = { Text(stringResource(if (h.isPrivate) R.string.st_make_public else R.string.st_make_private)) },
                                     leadingIcon = { Icon(if (h.isPrivate) Icons.Rounded.Public else Icons.Rounded.Lock, null) },
                                     onClick = { menu = false; actions.onSetPrivate(!h.isPrivate) },
                                 )
                                 if (state.spectra != null) {
-                                    DropdownMenuItem(
+                                    FtMenuItem(
                                         text = { Text(stringResource(R.string.swalk_export)) },
                                         leadingIcon = { Icon(Icons.Rounded.GraphicEq, null) },
                                         onClick = { menu = false; actions.onExportSpectrogram() },
                                     )
                                 }
-                                DropdownMenuItem(
+                                FtMenuItem(
                                     text = { Text(stringResource(R.string.st_share_zhava)) },
                                     leadingIcon = { Icon(Icons.Rounded.Radar, null) },
                                     onClick = { menu = false; showZhava = true },
                                 )
-                                DropdownMenuItem(
+                                FtMenuItem(
                                     text = { Text(stringResource(R.string.st_delete)) },
                                     leadingIcon = { Icon(Icons.Rounded.Delete, null) },
                                     enabled = !h.isActive,
@@ -450,7 +449,7 @@ fun SessionDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(top = 12.dp).toggleable(alsoFinds, role = Role.Checkbox, onValueChange = { alsoFinds = it }),
                             ) {
-                                Checkbox(alsoFinds, null, modifier = Modifier.padding(end = 12.dp))
+                                FtCheckbox(alsoFinds, null, modifier = Modifier.padding(end = 12.dp))
                                 Text(stringResource(R.string.st_delete_session_finds))
                             }
                         }
@@ -973,11 +972,11 @@ private fun NoteAndActions(h: SessionHeader, onExport: () -> Unit, onZhava: () -
     }
     Spacer(Modifier.height(20.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-        FilledTonalButton(onClick = onExport, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+        FtTonalButton(onClick = onExport, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
             Icon(Icons.Rounded.IosShare, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.st_export), maxLines = 1)
         }
-        OutlinedButton(onClick = onZhava, modifier = Modifier.weight(1.4f).heightIn(min = 52.dp)) {
+        FtSecondaryButton(onClick = onZhava, modifier = Modifier.weight(1.4f).heightIn(min = 52.dp)) {
             Icon(Icons.Rounded.Radar, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.st_share_zhava), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }

@@ -32,14 +32,9 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,6 +52,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtTonalButton
 
 private fun sideText(side: PeakSideUi?): Int = when (side) {
@@ -112,18 +111,16 @@ internal fun PeakCard(peak: PeakUiState, actions: LiveActions, modifier: Modifie
                     Text(headline, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.semantics { heading() })
                     Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
                 }
-                IconButton(onClick = actions.onPeakDismiss, modifier = Modifier.size(tokens.touch)) {
-                    Icon(Icons.Rounded.Close, stringResource(R.string.live_peak_dismiss), tint = MaterialTheme.colorScheme.onTertiaryContainer)
-                }
+                FtIconButton(Icons.Rounded.Close, stringResource(R.string.live_peak_dismiss), onClick = actions.onPeakDismiss, modifier = Modifier.size(tokens.touch), tint = MaterialTheme.colorScheme.onTertiaryContainer)
             }
             if (e != null) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = actions.onPeakNavigate, modifier = Modifier.heightIn(min = tokens.touch)) {
+                    FtPrimaryButton(onClick = actions.onPeakNavigate, modifier = Modifier.heightIn(min = tokens.touch)) {
                         Icon(Icons.Rounded.Navigation, null, Modifier.size(18.dp))
                         Spacer(Modifier.size(8.dp))
                         Text(stringResource(R.string.live_peak_navigate))
                     }
-                    FilledTonalButton(onClick = actions.onPinpointStart, modifier = Modifier.heightIn(min = tokens.touch)) {
+                    FtTonalButton(onClick = actions.onPinpointStart, modifier = Modifier.heightIn(min = tokens.touch)) {
                         Icon(Icons.Rounded.MyLocation, null, Modifier.size(18.dp))
                         Spacer(Modifier.size(8.dp))
                         Text(stringResource(R.string.live_peak_pinpoint))
@@ -229,16 +226,16 @@ internal fun PinpointScreen(state: LiveUiState, actions: LiveActions, modifier: 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.live_pinpoint_sound), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 val soundCd = stringResource(R.string.live_pinpoint_sound_cd)
-                Switch(checked = p.audio, onCheckedChange = actions.onPinpointAudioChange, modifier = Modifier.semantics { contentDescription = soundCd })
+                FtSwitch(checked = p.audio, onCheckedChange = actions.onPinpointAudioChange, modifier = Modifier.semantics { contentDescription = soundCd })
             }
             Text(stringResource(R.string.live_pinpoint_hint), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = actions.onPinpointResetHold, modifier = Modifier.weight(1f).heightIn(min = tokens.touch)) {
+                FtSecondaryButton(onClick = actions.onPinpointResetHold, modifier = Modifier.weight(1f).heightIn(min = tokens.touch)) {
                     Icon(Icons.Rounded.RestartAlt, null, Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.live_pinpoint_reset))
                 }
-                Button(onClick = actions.onPinpointMarkFind, modifier = Modifier.weight(1f).heightIn(min = tokens.touch)) {
+                FtPrimaryButton(onClick = actions.onPinpointMarkFind, modifier = Modifier.weight(1f).heightIn(min = tokens.touch)) {
                     Icon(Icons.Rounded.AddLocationAlt, null, Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.live_pinpoint_mark))

@@ -33,20 +33,16 @@ import androidx.compose.material.icons.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -71,6 +67,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.SourceHint
 import app.fieldtick.designsystem.FtDialogConfirmButton
@@ -103,12 +103,10 @@ fun SpectrumListScreen(state: SpectrumListUiState, actions: SpectrumListActions,
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = actions::onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.sp_back)) }
+                    FtIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.sp_back), onClick = actions::onBack)
                 },
                 actions = {
-                    IconButton(onClick = actions::onImport) {
-                        Icon(Icons.Rounded.FileUpload, contentDescription = stringResource(R.string.sp_import_cd))
-                    }
+                    FtIconButton(Icons.Rounded.FileUpload, stringResource(R.string.sp_import_cd), onClick = actions::onImport)
                 },
             )
         },
@@ -274,20 +272,21 @@ private fun Overflow(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.sp_more_actions, item.name)) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(16.dp)) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.sp_rename)) }, leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, null) }, onClick = { open = false; onRename() })
+        FtIconButton(Icons.Rounded.MoreVert, stringResource(R.string.sp_more_actions, item.name), onClick = { open = true })
+        FtMenu(expanded = open, onDismissRequest = { open = false }) {
+            FtMenuItem(text = { Text(stringResource(R.string.sp_rename)) }, leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, null) }, onClick = { open = false; onRename() })
             if (!item.isBackground) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.sp_use_as_background)) }, leadingIcon = { Icon(Icons.Rounded.Landscape, null) }, onClick = { open = false; onSetBackground() })
+                FtMenuItem(text = { Text(stringResource(R.string.sp_use_as_background)) }, leadingIcon = { Icon(Icons.Rounded.Landscape, null) }, onClick = { open = false; onSetBackground() })
             }
             HorizontalDivider()
             for (f in SpectrumExportFormat.entries) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.sp_export_format, f.label)) }, leadingIcon = { Icon(Icons.Rounded.FileDownload, null) }, onClick = { open = false; onExport(f) })
+                FtMenuItem(text = { Text(stringResource(R.string.sp_export_format, f.label)) }, leadingIcon = { Icon(Icons.Rounded.FileDownload, null) }, onClick = { open = false; onExport(f) })
             }
             HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.sp_delete), color = MaterialTheme.colorScheme.error) },
-                leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) },
+            FtMenuItem(
+                text = { Text(stringResource(R.string.sp_delete)) },
+                leadingIcon = { Icon(Icons.Rounded.Delete, null) },
+                destructive = true,
                 onClick = { open = false; onDelete() },
             )
         }
@@ -302,7 +301,7 @@ private fun RenameDialog(current: String, onDismiss: () -> Unit, onRename: (Stri
         icon = { Icon(Icons.Rounded.DriveFileRenameOutline, contentDescription = null) },
         title = { Text(stringResource(R.string.sp_rename_title)) },
         text = {
-            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.sp_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            FtTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.sp_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         },
         confirmButton = { FtDialogConfirmButton(onClick = { onRename(name.trim()) }, enabled = name.isNotBlank() && name.trim() != current) { Text(stringResource(R.string.sp_rename)) } },
         dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.sp_cancel)) } },

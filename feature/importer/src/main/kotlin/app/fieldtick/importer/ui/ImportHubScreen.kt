@@ -41,22 +41,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.toShape
@@ -70,7 +63,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtOnContainerButton
+import app.fieldtick.designsystem.FtRadioButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtSwitch
+import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.importer.DetectorSettingsAction
 import app.fieldtick.importer.ImportErrorCode
@@ -128,9 +127,7 @@ fun ImportHubScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onCancel) {
-                        Icon(Icons.Rounded.Close, contentDescription = stringResource(if (state.finished) R.string.imp_action_done else R.string.imp_action_cancel))
-                    }
+                    FtIconButton(Icons.Rounded.Close, stringResource(if (state.finished) R.string.imp_action_done else R.string.imp_action_cancel), onClick = onCancel)
                 },
             )
         },
@@ -167,7 +164,7 @@ fun ImportHubScreen(
                                 Text(stringResource(R.string.imp_action_done))
                             }
                         } else {
-                            OutlinedButton(
+                            FtSecondaryButton(
                                 onClick = onCancel,
                                 enabled = !state.isImporting,
                                 modifier = Modifier.weight(1f).heightIn(min = buttonMinHeight),
@@ -725,7 +722,7 @@ private fun ImagePreview(
         onClick = { onUpdateOptions { it.copy(targetFindId = null) } },
     )
     if (options.targetFindId == null) {
-        OutlinedTextField(
+        FtTextField(
             value = options.newFindName,
             onValueChange = { v -> onUpdateOptions { it.copy(newFindName = v) } },
             label = { Text(stringResource(R.string.imp_img_opt_new_find_label)) },
@@ -769,7 +766,7 @@ private fun AppSettingsPreview(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             p.sectionsPresent.sorted().forEach { section ->
                 val selected = section in options.selectedAppSettingsSections
-                FilterChip(
+                FtFilterChip(
                     selected = selected,
                     onClick = {
                         onUpdateOptions { o ->
@@ -839,7 +836,7 @@ private fun SwitchOptionRow(label: String, checked: Boolean, onCheckedChange: (B
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
-        Switch(checked = checked, onCheckedChange = null)
+        FtSwitch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -849,7 +846,7 @@ private fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
         Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = null)
+        FtRadioButton(selected = selected, onClick = null)
         Spacer(Modifier.width(12.dp))
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
     }

@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.5.3" type="baseline" client="gradle" dependencies="false" name="AGP (9.5.3)" variant="all" version="9.5.3">
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `keepFriendsData` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="    fun keepFriendsData(groupId: String) { viewModelScope.launch { runCatching { repo.keepFriendsData(groupId) } } }"
+        errorLine2="                                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/groupui/vm/GroupViewModels.kt"
+            line="62"
+            column="68"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `deleteFriendsData` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="    fun deleteFriendsData(groupId: String) { viewModelScope.launch { runCatching { repo.deleteFriendsData(groupId) } } }"
+        errorLine2="                                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/groupui/vm/GroupViewModels.kt"
+            line="65"
+            column="70"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="        else AlertDialog("
+        errorLine2="             ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/groupui/ui/GroupDetailScreen.kt"
+            line="336"
+            column="14"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    AlertDialog("
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/groupui/ui/GroupDetailScreen.kt"
+            line="557"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    AlertDialog("
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/groupui/ui/GroupDetailScreen.kt"
+            line="569"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    if (confirm) AlertDialog("
+        errorLine2="                 ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/groupui/ui/GroupSettingsScreen.kt"
+            line="128"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    AlertDialog("
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/groupui/ui/OrganizerUi.kt"
+            line="67"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="RawMaterialDialog"
+        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
+        errorLine1="    AlertDialog("
+        errorLine2="    ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/groupui/ui/PastGroups.kt"
+            line="33"
+            column="5"/>
+    </issue>
+
+</issues>

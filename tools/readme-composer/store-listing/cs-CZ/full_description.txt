@@ -16,15 +16,18 @@ Některé ovladače jsou jen pro čtení. Co který ovladač umí a neumí, uvá
 Měření naživo
 - Dávkový příkon v µSv/h s násobkem pozadí, statistickou významností a trendem
 - Alarmy při zvýšení záření podle významnosti, zvlášť úroveň varování a nebezpečí
-- Tikání, hlasové hlášení a vibrace; reproduktor telefonu mlčí, dokud jej nezapnete
+- Hledač vrcholu: po horkém místě odhadne, kde na vaší trase bylo maximum, na telefonu i na hodinkách
+- Tikání, hlasové hlášení a vibrace, s rychlými zvukovými profily; reproduktor telefonu mlčí, dokud jej nezapnete
 
 Spektrum a měření
 - Gama spektrum s píky a značkami čar U, Th a K
+- Spektra zaznamenaná během chůze: spektrogram, spektrum libovolného úseku a trasa obarvená podle U, Th a K
 - Orientační nápověda k izotopům a standardní měření horniny, které počítá, dokud se výsledek neustálí
 - Katalog hornin s fotkami, filtry, porovnáním vedle sebe a tisknutelným listem minerálu
 
 Mapy, záznamy a nálezy
 - Vaše trasa a nálezy na mapě s offline podporou, volitelně komunitní vrstvy
+- Volitelná geologická vrstva s určením horninové jednotky klepnutím (Macrostrat, online)
 - Překryvná vrstva terénu z LiDARu pro {lidar_regions#oblast|oblasti|oblastí}, například Česko, Slovensko, Polsko a Německo
 - Záznamy s grafem dávkového příkonu, horkými místy a trasou a s časovou osou, která přehraje průchod na mapě
 - Nálezy s fotkou, poznámkou a kartou ke sdílení, na které je místo rozostřené

@@ -2,6 +2,7 @@ package app.fieldtick.detector.scinticore
 
 import app.fieldtick.detector.DetectorConnection
 import app.fieldtick.detector.DetectorDriver
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.AdvertisementMatcher
@@ -79,6 +80,7 @@ object ScintiCoreCommon {
  */
 class ScintiCoreDriver : DetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.UNKNOWN
     override val displayName = "ScintiCore"
     override val vendor = ScintiCoreCommon.VENDOR
 
@@ -139,6 +141,7 @@ class ScintiCoreDriver : DetectorDriver {
  */
 class ScintiCoreSimulatorDriver : SimulatedDetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.UNKNOWN
     override val displayName = "ScintiCore simulator"
     override val vendor = "FieldTick"
     override val links: List<LinkProfile> = listOf(LinkProfile.BleGatt(ScintiCoreWim.profile()))

@@ -2,10 +2,11 @@ package app.fieldtick.detector.testkit
 
 import app.fieldtick.detector.Channel
 import app.fieldtick.detector.DetectorLinkLostException
-import app.fieldtick.detector.DetectorTransport
-import app.fieldtick.detector.InboundPacket
+import app.fieldtick.detector.InboundDispatcher
 import app.fieldtick.detector.LinkProfile
+import app.fieldtick.detector.StreamTransportBase
 import app.fieldtick.detector.TransportEvent
+import app.fieldtick.detector.terminalReason
 import kotlinx.coroutines.CompletableDeferred
 import java.io.ByteArrayOutputStream
 
@@ -55,7 +56,8 @@ class LoopbackStreamTransport(
     private val rssi: Int? = null,
     override val peerAddress: String? = null,
     override val peerName: String? = null,
-) : DetectorTransport {
+    maxConsecutiveInboundFailures: Int = InboundDispatcher.DEFAULT_MAX_CONSECUTIVE_FAILURES,
+) : StreamTransportBase(maxConsecutiveInboundFailures = maxConsecutiveInboundFailures) {
 
     init {
         require(link !is LinkProfile.BleGatt) { "Use LoopbackGattTransport for BleGatt links" }
@@ -68,14 +70,6 @@ class LoopbackStreamTransport(
             else -> Int.MAX_VALUE
         }
 
-    private var inbound: (InboundPacket) -> Unit = {}
-    private var linkListener: (TransportEvent) -> Unit = {}
-
-    @Volatile var terminalEvent: TransportEvent? = null
-        private set
-
-    /** True once any terminal event ([drop], [detach], [permissionLost], [blockedWhileLocked]) fired. */
-    val isTerminated: Boolean get() = terminalEvent != null
 
     /** Every outbound write accepted before termination, for assertions. */
     val writes: MutableList<ByteArray> = ArrayList()
@@ -113,11 +107,8 @@ class LoopbackStreamTransport(
         })
     }
 
-    override fun setInboundHandler(handler: (InboundPacket) -> Unit) { inbound = handler }
-    override fun setLinkListener(listener: (TransportEvent) -> Unit) { linkListener = listener }
-
     override suspend fun write(data: ByteArray, channel: Channel) {
-        require(channel is Channel.Stream) { "LoopbackStreamTransport requires Channel.Stream, got $channel" }
+        requireStream(channel)
         ensureAlive()
         awaitUnstalled()
         ensureAlive()
@@ -177,10 +168,10 @@ class LoopbackStreamTransport(
         if (byteAtATime) {
             for (b in bytes) {
                 if (terminalEvent != null || stalled) return
-                inbound(InboundPacket(Channel.Stream, byteArrayOf(b)))
+                if (!deliverOwned(byteArrayOf(b))) return
             }
         } else {
-            inbound(InboundPacket(Channel.Stream, bytes.copyOf()))
+            deliver(bytes)
         }
     }
 
@@ -232,12 +223,14 @@ class LoopbackStreamTransport(
     fun blockedWhileLocked(reason: String = "unlock phone to reconnect USB") = terminate(TransportEvent.BlockedWhileLocked(reason))
 
     private fun terminate(event: TransportEvent) {
-        if (terminalEvent != null) return
-        terminalEvent = event
+        emitTerminal(event)
+    }
+
+    /** Runs before the listener hears of the terminal event: releases stalled writers with the link-lost error. */
+    override fun onTerminal(event: TransportEvent) {
         stalled = false
         unstallSignal?.completeExceptionally(DetectorLinkLostException(reasonOf(event)))
         unstallSignal = null
-        linkListener(event)
     }
 
     private suspend fun awaitUnstalled() {
@@ -249,11 +242,5 @@ class LoopbackStreamTransport(
         terminalEvent?.let { throw DetectorLinkLostException(reasonOf(it)) }
     }
 
-    private fun reasonOf(event: TransportEvent): String = when (event) {
-        is TransportEvent.Disconnected -> event.reason
-        is TransportEvent.Detached -> event.reason
-        is TransportEvent.PermissionLost -> event.reason
-        is TransportEvent.BlockedWhileLocked -> event.reason
-        is TransportEvent.MtuChanged -> "mtu changed"
-    }
+    private fun reasonOf(event: TransportEvent): String = event.terminalReason ?: "mtu changed"
 }

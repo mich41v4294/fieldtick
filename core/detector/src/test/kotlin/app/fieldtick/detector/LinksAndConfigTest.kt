@@ -15,6 +15,7 @@ class LinksAndConfigTest {
     ) : DetectorDriver {
         override val displayName = id
         override val vendor = "v"
+        override val sensorKind = DetectorSensorKind.UNKNOWN
         override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection =
             object : BaseDetectorConnection(id, env) {
                 override suspend fun doHandshake() = HandshakeResult(

@@ -9,9 +9,8 @@ import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import app.fieldtick.detector.Channel
 import app.fieldtick.detector.DetectorLinkLostException
-import app.fieldtick.detector.DetectorTransport
-import app.fieldtick.detector.InboundPacket
 import app.fieldtick.detector.LinkProfile
+import app.fieldtick.detector.StreamTransportBase
 import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.UsbId
 import kotlinx.coroutines.CoroutineScope
@@ -21,7 +20,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Raw Android USB bulk transport for RadiaCode (`0483:F123`, vendor interface class `0xFF`,
@@ -35,8 +33,8 @@ class UsbBulkTransport(
     private val device: UsbDevice,
     override val link: LinkProfile.UsbBulk,
     private val scope: CoroutineScope,
-    private val log: (String) -> Unit = {},
-) : DetectorTransport, OpenableTransport {
+    log: (String) -> Unit = {},
+) : StreamTransportBase(log), OpenableTransport {
 
     override val maxWrite: Int get() = link.maxPacket
     // Prefer the device's stable serial number over the volatile /dev/bus name (see UsbSerialTransport).
@@ -45,19 +43,12 @@ class UsbBulkTransport(
     override val peerName: String? get() = runCatching { device.productName }.getOrNull() ?: device.deviceName
 
     private val writeLock = Mutex()
-    private val closed = AtomicBoolean(false)
-    private val eventReported = AtomicBoolean(false)
 
-    @Volatile private var inbound: (InboundPacket) -> Unit = {}
-    @Volatile private var linkListener: (TransportEvent) -> Unit = {}
     @Volatile private var connection: UsbDeviceConnection? = null
     @Volatile private var claimedInterface: UsbInterface? = null
     @Volatile private var epOut: UsbEndpoint? = null
     @Volatile private var epIn: UsbEndpoint? = null
     private var readerJob: Job? = null
-
-    override fun setInboundHandler(handler: (InboundPacket) -> Unit) { inbound = handler }
-    override fun setLinkListener(listener: (TransportEvent) -> Unit) { linkListener = listener }
 
     override suspend fun open() {
         val matchedId = link.ids.any { id ->
@@ -125,15 +116,14 @@ class UsbBulkTransport(
     private fun readLoop(conn: UsbDeviceConnection, inEp: UsbEndpoint, packetSize: Int) {
         val buf = ByteArray(packetSize)
         var consecutiveErrors = 0
-        while (!closed.get() && scope.isActive) {
+        while (!isClosed && scope.isActive) {
             val startedAt = System.nanoTime()
             val n = conn.bulkTransfer(inEp, buf, buf.size, READ_TIMEOUT_MS)
             when {
                 n > 0 -> {
                     consecutiveErrors = 0
-                    // A throwing inbound handler must not kill the reader thread (or the app).
-                    runCatching { inbound(InboundPacket(Channel.Stream, buf.copyOf(n))) }
-                        .onFailure { log("USB bulk inbound handler failed: ${it.message}") }
+                    // Shared failure policy (StreamTransportBase): tolerate isolated parser failures, end the link after a run.
+                    if (!deliver(buf, n)) break
                 }
                 n == 0 -> Unit // timeout with no data
                 // Android reports a plain read timeout as -1 too; only an immediate failure is a real error,
@@ -141,7 +131,7 @@ class UsbBulkTransport(
                 (System.nanoTime() - startedAt) / 1_000_000 >= READ_TIMEOUT_MS / 2 &&
                     device.deviceName in usbManager.deviceList.keys -> consecutiveErrors = 0
                 device.deviceName !in usbManager.deviceList.keys -> {
-                    if (!closed.get()) reportDisconnect("USB bulk device detached")
+                    if (!isClosed) reportDisconnect("USB bulk device detached")
                     break
                 }
                 else -> {
@@ -149,7 +139,7 @@ class UsbBulkTransport(
                     // tolerate isolated -1s while the device remains attached.
                     consecutiveErrors++
                     if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
-                        if (!closed.get()) reportDisconnect("USB bulk read failed")
+                        if (!isClosed) reportDisconnect("USB bulk read failed")
                         break
                     }
                 }
@@ -158,10 +148,10 @@ class UsbBulkTransport(
     }
 
     override suspend fun write(data: ByteArray, channel: Channel) {
-        require(channel is Channel.Stream) { "UsbBulkTransport requires Channel.Stream, got $channel" }
+        requireStream(channel)
         val conn = connection ?: throw DetectorLinkLostException("USB bulk not open")
         val outEp = epOut ?: throw DetectorLinkLostException("USB bulk OUT endpoint unavailable")
-        if (closed.get()) throw DetectorLinkLostException("USB bulk closed")
+        if (isClosed) throw DetectorLinkLostException("USB bulk closed")
         writeLock.withLock {
             var offset = 0
             while (offset < data.size) {
@@ -178,24 +168,11 @@ class UsbBulkTransport(
     }
 
     private fun reportDisconnect(reason: String) {
-        val deviceGone = device.deviceName !in usbManager.deviceList.keys
-        val locked = UsbProbeTables.isDeviceLocked(context)
-        val ev = when {
-            deviceGone && locked -> TransportEvent.BlockedWhileLocked("Unlock phone to reconnect USB")
-            deviceGone -> TransportEvent.Detached(reason)
-            else -> TransportEvent.Disconnected(reason)
-        }
-        emitTerminal(ev)
-    }
-
-    private fun emitTerminal(event: TransportEvent) {
-        if (eventReported.compareAndSet(false, true)) {
-            runCatching { linkListener(event) }
-        }
+        emitTerminal(usbLinkLostEvent(context, usbManager, device, reason))
     }
 
     override fun close() {
-        if (!closed.compareAndSet(false, true)) return
+        if (!markClosed()) return
         readerJob?.cancel()
         readerJob = null
         val conn = connection

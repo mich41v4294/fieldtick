@@ -1,6 +1,7 @@
 package app.fieldtick.engine
 
 import app.fieldtick.alarms.AlarmKind
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.LinkState
@@ -152,7 +153,7 @@ data class DeviceInfo(
     /** Cs-137 sensitivity used for statistics, cps per µSv/h. */
     val cpsPerMicroSvH: Double,
     /** Driver of the connected detector ("radiacode", "scinticore" …): persistence and wording only, never feature gates. */
-    val driverId: String = "radiacode",
+    val driverId: String = DEFAULT_DRIVER,
     /** Vendor name for display. */
     val vendor: String = "",
     /** Key of per-device data (backgrounds, background spectra): the bare serial for RadiaCode, "driver:serial" otherwise. */

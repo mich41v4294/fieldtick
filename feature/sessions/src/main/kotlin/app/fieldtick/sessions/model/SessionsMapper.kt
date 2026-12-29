@@ -7,6 +7,7 @@ import app.fieldtick.data.db.RockMeasurement
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SessionEvent
 import app.fieldtick.data.db.SessionSummary
+import app.fieldtick.detector.InstalledDrivers
 import app.fieldtick.export.ExportFind
 import app.fieldtick.export.FindCard
 import app.fieldtick.model.AlarmConfig
@@ -68,13 +69,11 @@ object SessionsMapper {
         groupOutingId = x.groupOutingId,
     )
 
-    /** Best-effort transport inference from driver id when no explicit CONNECTED event payload is present. */
-    fun inferTransport(deviceDriver: String?): TransportKind? = when (deviceDriver?.lowercase()) {
-        "audio-input" -> TransportKind.AUDIO
-        "simulator" -> TransportKind.SIMULATOR
-        "radiacode", "raysid", "atom", "bgeigie", "multigeiger", "kc761", "scinticore" -> TransportKind.BLE
-        else -> null
-    }
+    /**
+     * Best-effort transport inference from the driver id when no explicit CONNECTED event payload is present: the
+     * installed driver's [app.fieldtick.detector.DetectorDriver.defaultTransportKind]. Null when the driver is not installed.
+     */
+    fun inferTransport(deviceDriver: String?): TransportKind? = InstalledDrivers.transportKindOf(deviceDriver)
 
     /**
      * The transport recorded in the session's CONNECTED event (its payload carries the actual

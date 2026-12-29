@@ -9,7 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import app.fieldtick.data.db.DEFAULT_DRIVER
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AnnounceItem
 import app.fieldtick.model.AppSettings

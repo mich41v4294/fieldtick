@@ -1,5 +1,16 @@
 package app.fieldtick.detector
 
+import app.fieldtick.model.TransportKind
+
+/**
+ * Driver id of the detector assumed when nothing says otherwise (rows and settings stored before drivers existed
+ * are RadiaCode). The one declaration; persistence defaults and UI fallbacks refer to it.
+ */
+const val DEFAULT_DRIVER: String = "radiacode"
+
+/** Sensor physics of a detector family. Metadata of a driver; the integration wire enum is mapped from it. */
+enum class DetectorSensorKind { GEIGER, SCINTILLATOR, SEMICONDUCTOR, UNKNOWN }
+
 /**
  * Factory and descriptor of one detector family. Registered in a [DriverRegistry]; the app never
  * branches on [id] for features (use [Capabilities]), only for persistence keys and display.
@@ -35,6 +46,19 @@ interface DetectorDriver {
     /** LAN/mDNS service recognition; [NsdMatcher.NONE] when the driver does not auto-match LAN services. */
     val nsdMatcher: NsdMatcher get() = NsdMatcher.NONE
 
+    /** Sensor physics of this detector family ([DetectorSensorKind.UNKNOWN] only when it genuinely varies per unit). */
+    val sensorKind: DetectorSensorKind
+
+    /**
+     * The link family badge shown for sessions that did not record their actual transport: the family of the
+     * first entry of [links] ([TransportKind.SIMULATOR] for simulators). Override when another link is the usual one.
+     */
+    val defaultTransportKind: TransportKind?
+        get() = if (isSimulator) TransportKind.SIMULATOR else links.firstOrNull()?.transportKind
+
+    /** Minimum interval between two polls for HTTP-poll drivers whose device must not be polled faster; null: transport default. */
+    val minPollPeriodMs: Long? get() = null
+
     /** True for built-in simulators (not offered in scans). */
     val isSimulator: Boolean get() = false
 
@@ -59,6 +83,16 @@ interface DetectorDriver {
     /** Per-device persistence key; must be unique across drivers. Default `"$id:$serial"`. */
     fun storageKey(serial: String): String = "$id:$serial"
 }
+
+/** The badge family of this link. */
+val LinkProfile.transportKind: TransportKind
+    get() = when (this) {
+        is LinkProfile.BleGatt -> TransportKind.BLE
+        is LinkProfile.UsbSerial, is LinkProfile.UsbBulk -> TransportKind.USB
+        is LinkProfile.BtSpp -> TransportKind.SPP
+        is LinkProfile.Tcp, is LinkProfile.HttpPoll -> TransportKind.LAN
+        is LinkProfile.AudioInput -> TransportKind.AUDIO
+    }
 
 /**
  * True when this driver exposes at least one USB link ([LinkProfile.UsbSerial] or [LinkProfile.UsbBulk]).
@@ -161,4 +195,55 @@ class DriverRegistry(val drivers: List<DetectorDriver>) {
             .filter { it.confidence != MatchConfidence.NONE }
             .maxWithOrNull(compareBy<Match> { it.confidence }.thenBy { -scannable.indexOf(it.driver) })
     }
+}
+
+/**
+ * The driver registry of the running app, for code that only holds a stored driver id (session history, integration
+ * payloads) and cannot be handed a registry: reads the metadata of [DetectorDriver] instead of keeping its own table of
+ * driver ids. The app installs its registry once at start-up; until then (and in tests that do not) nothing is known.
+ */
+object InstalledDrivers {
+    @Volatile private var installed: DriverRegistry = DriverRegistry(emptyList())
+
+    fun install(registry: DriverRegistry) {
+        installed = registry
+    }
+
+    fun byId(id: String?): DetectorDriver? = id?.let { installed.byId(it.lowercase()) }
+
+    /**
+     * Link-family badge for a session of [driverId] that recorded no transport. The installed driver decides; for a
+     * driver that is not installed (a stored session of a driver this build no longer ships, or before [install])
+     * [STORED_HISTORY_TRANSPORTS] holds the families of the drivers shipped so far.
+     */
+    fun transportKindOf(driverId: String?): TransportKind? {
+        val id = driverId?.lowercase() ?: return null
+        return byId(id)?.defaultTransportKind ?: STORED_HISTORY_TRANSPORTS[id]
+    }
+
+    /**
+     * The one static table of driver id to link family, only for stored-history inference when the driver is not
+     * installed. A test in `:app` keeps it equal to the metadata of the drivers the app registers.
+     */
+    val STORED_HISTORY_TRANSPORTS: Map<String, TransportKind> = mapOf(
+        "radiacode" to TransportKind.BLE,
+        "raysid" to TransportKind.BLE,
+        "atom" to TransportKind.BLE,
+        "bgeigie" to TransportKind.BLE,
+        "multigeiger" to TransportKind.BLE,
+        "kc761" to TransportKind.BLE,
+        "scinticore" to TransportKind.BLE,
+        "radpro" to TransportKind.USB,
+        "gqgmc" to TransportKind.USB,
+        "opengamma" to TransportKind.USB,
+        "shproto" to TransportKind.USB,
+        "line-geiger" to TransportKind.SPP,
+        "uradmonitor" to TransportKind.LAN,
+        "json-http" to TransportKind.LAN,
+        "audio-input" to TransportKind.AUDIO,
+        "simulator" to TransportKind.SIMULATOR,
+        "scinticore-sim" to TransportKind.SIMULATOR,
+    )
+
+    fun sensorKindOf(driverId: String?): DetectorSensorKind = byId(driverId)?.sensorKind ?: DetectorSensorKind.UNKNOWN
 }

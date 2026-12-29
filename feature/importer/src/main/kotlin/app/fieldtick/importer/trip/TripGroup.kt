@@ -1,5 +1,6 @@
 package app.fieldtick.importer.trip
 
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.export.KeptRange
 import app.fieldtick.export.SessionTrim
 import app.fieldtick.export.TrimSpec
@@ -195,7 +196,7 @@ object TripGroup {
             startMs = start,
             endMs = end,
             deviceModel = "",
-            deviceDriver = "radiacode",
+            deviceDriver = DEFAULT_DRIVER,
             maxDoseRate = dose.maxOrNull() ?: 0.0,
             maxCps = cps.maxOrNull() ?: 0.0,
             sessionDoseMicroSv = 0.0,

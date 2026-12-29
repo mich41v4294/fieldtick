@@ -2,7 +2,6 @@ package app.fieldtick.data
 
 import androidx.room.withTransaction
 import app.fieldtick.data.db.ChartPoint
-import app.fieldtick.data.db.DEFAULT_DRIVER
 import app.fieldtick.data.db.EventKinds
 import app.fieldtick.data.db.FieldTickDatabase
 import app.fieldtick.data.db.HeatCell
@@ -12,6 +11,7 @@ import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SessionEvent
 import app.fieldtick.data.db.SessionSummary
 import app.fieldtick.data.storage.FileStore
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.location.TrackBuilder
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.GeoFix

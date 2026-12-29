@@ -13,6 +13,7 @@ import app.fieldtick.ble.GattTransport
 import app.fieldtick.codec.toHex
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.Channel as LinkChannel
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorConnection
@@ -42,8 +43,6 @@ import app.fieldtick.detector.lan.GenericJsonHttpConfig
 import app.fieldtick.detector.lan.GenericJsonHttpDriver
 import app.fieldtick.detector.lan.HttpPollTransport
 import app.fieldtick.detector.lan.TcpTransport
-import app.fieldtick.detector.lan.URadMonitorDriver
-import app.fieldtick.detector.lan.URadMonitorProtocol
 import app.fieldtick.detector.linegeiger.LineGeigerConfig
 import app.fieldtick.detector.linegeiger.LineGeigerDriver
 import app.fieldtick.engine.PositionChoice
@@ -156,7 +155,6 @@ sealed interface Target {
     data class DriverSimulator(override val driverId: String) : Target
 
     companion object {
-        const val DEFAULT_DRIVER = "radiacode"
         const val AUDIO_DRIVER = "audio-input"
         const val SIMULATOR_DRIVER = "simulator"
 
@@ -892,11 +890,7 @@ class DeviceSession(
                     }
                     http != null -> {
                         val url = target.url ?: "http://${target.host}:${target.port}${http.path}"
-                        val minPeriod = if (driver.id == URadMonitorDriver.ID) {
-                            URadMonitorProtocol.MIN_POLL_PERIOD_MS
-                        } else {
-                            HttpPollTransport.DEFAULT_MIN_POLL_PERIOD_MS
-                        }
+                        val minPeriod = driver.minPollPeriodMs ?: HttpPollTransport.DEFAULT_MIN_POLL_PERIOD_MS
                         log("connecting HTTP poll to ${target.name} ($url, ${driver.displayName}), attempt $attempt")
                         val t = HttpPollTransport(
                             url = url,

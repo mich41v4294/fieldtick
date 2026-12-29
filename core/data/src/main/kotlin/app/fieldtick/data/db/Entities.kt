@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.CalibrationProvenance
 import app.fieldtick.model.CalibrationSourceKind
@@ -437,9 +438,6 @@ val SpectrumSnapshot.calibrationProvenance: CalibrationProvenance?
     }
 
 internal fun newUuid(): String = UUID.randomUUID().toString()
-
-/** Driver id of rows written before schema v4 (and the default for callers that don't pass one). */
-const val DEFAULT_DRIVER = "radiacode"
 
 /*
  * Insert/update safety net: a row must never be stored with a blank `deviceKey` (per-device lookups match on it).

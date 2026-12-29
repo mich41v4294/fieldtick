@@ -4,6 +4,7 @@ import app.fieldtick.detector.Advertisement
 import app.fieldtick.detector.AdvertisementMatcher
 import app.fieldtick.detector.DetectorConnection
 import app.fieldtick.detector.DetectorDriver
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.DriverRegistry
@@ -26,6 +27,7 @@ class KnownDriver(override val experimental: Boolean = false) : DetectorDriver {
     override val id = "known"
     override val displayName = "Known Detector"
     override val vendor = "Example"
+    override val sensorKind = DetectorSensorKind.UNKNOWN
     override val links: List<LinkProfile> = listOf(LinkProfile.BleGatt(NordicUart.profile("known")))
     override val matcher = AdvertisementMatcher(namePrefixes = listOf("Known"))
     override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection = error("unused in tests")

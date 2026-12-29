@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.fieldtick.FieldTickApp
 import app.fieldtick.audiopulse.android.AudioInputSettings
 import app.fieldtick.ble.FoundDevice
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.detector.DetectorConfigStore
 import app.fieldtick.detector.linegeiger.LineGeigerConfigRepository
 import app.fieldtick.detector.linegeiger.LineGeigerDriver
@@ -289,7 +290,7 @@ class ConnectFlowViewModel(
     fun prepareConnect(address: String): Target.Ble {
         scan.stop()
         scan.setConnecting(address)
-        return Target.Ble(address, scan.nameOf(address) ?: address, scan.driverOf(address) ?: Target.DEFAULT_DRIVER)
+        return Target.Ble(address, scan.nameOf(address) ?: address, scan.driverOf(address) ?: DEFAULT_DRIVER)
     }
 
     fun cancelConnect() = scan.setConnecting(null)

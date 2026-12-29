@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Common -->
-    <string name="st_back">Späť</string>
     <string name="st_more">Ďalšie možnosti</string>
     <string name="st_cancel">Zrušiť</string>
     <string name="st_save">Uložiť</string>

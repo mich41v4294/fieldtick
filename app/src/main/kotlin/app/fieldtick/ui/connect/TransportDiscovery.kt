@@ -423,7 +423,7 @@ class DefaultNetworkDiscoverySource(
     private val helper: NsdDiscoveryHelper? = NsdDiscoveryHelper.fromContext(context),
     private val sdkInt: Int = Build.VERSION.SDK_INT,
 ) : NetworkDiscoverySource {
-    override val pickerAvailable: Boolean get() = sdkInt >= 37
+    override val pickerAvailable: Boolean get() = sdkInt >= Build.VERSION_CODES.CINNAMON_BUN
     override val transportAvailable: Boolean get() = helper != null
     private val _granted = MutableStateFlow(checkGranted())
     private val _scanning = MutableStateFlow(false)

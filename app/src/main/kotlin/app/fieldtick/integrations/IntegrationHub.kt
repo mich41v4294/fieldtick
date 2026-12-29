@@ -320,7 +320,7 @@ class IntegrationHub(
             "io.homeassistant.companion.android.minimal",
         )
 
-        fun isLocalNetworkPermissionRequired(sdk: Int = Build.VERSION.SDK_INT): Boolean = sdk >= 37
+        fun isLocalNetworkPermissionRequired(sdk: Int = Build.VERSION.SDK_INT): Boolean = sdk >= Build.VERSION_CODES.CINNAMON_BUN
 
         fun isLocalNetworkPermissionGranted(context: Context, sdk: Int = Build.VERSION.SDK_INT): Boolean =
             if (!isLocalNetworkPermissionRequired(sdk)) {

@@ -318,7 +318,7 @@ class RadiacodeService : LifecycleService() {
             )
             b.addAction(0, getString(R.string.ft_notif_enable_audio), enable)
         }
-        if (Build.VERSION.SDK_INT >= 36) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
             // Android 16+ Live Update: status-bar chip, kept even (especially) when the link is in trouble.
             b.setRequestPromotedOngoing(true)
             b.setShortCriticalText(chip)

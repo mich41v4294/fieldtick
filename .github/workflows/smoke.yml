@@ -17,6 +17,9 @@ on:
       - "gradle/**"
       - "build-logic/**"
       - "*.gradle.kts"
+      - "gradle.properties"
+      - "PRIVACY*.md"
+      - ".github/actions/**"
       - "tools/smoke/**"
       - ".github/workflows/smoke.yml"
   push:
@@ -27,8 +30,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: smoke-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Only a newer push to the same pull request cancels a run; main and by-hand runs are never cancelled.
+  group: smoke-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   smoke:

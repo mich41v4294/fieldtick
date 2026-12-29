@@ -211,6 +211,11 @@ internal fun LayerSwitch(
     checked: Boolean,
     /** Extra control after the switch row (the pin); a separate target, never part of the row's switch semantics. */
     trailing: (@Composable () -> Unit)? = null,
+    /**
+     * Extra control just before the switch (an info button), so the switch stays aligned with the switches of other rows.
+     * It is its own clickable target; clickable children keep their own semantics node inside the merged row.
+     */
+    beforeSwitch: (@Composable () -> Unit)? = null,
     onChange: (Boolean) -> Unit,
 ) {
     val glove = LocalGloveMode.current
@@ -237,6 +242,7 @@ internal fun LayerSwitch(
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            beforeSwitch?.invoke()
             // The row owns the single toggleable semantics node; the Switch is only its visual affordance.
             Switch(checked = checked, onCheckedChange = null)
         }

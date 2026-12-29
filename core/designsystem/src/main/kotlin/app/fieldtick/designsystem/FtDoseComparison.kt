@@ -64,7 +64,7 @@ fun FtDoseComparison(microSv: Double, modifier: Modifier = Modifier, initiallyEx
 @Composable
 private fun comparisonText(c: DoseComparison, locale: Locale): String =
     if (c.lessThanOne) stringResource(R.string.ft_ds_dc_less)
-    else stringResource(R.string.ft_ds_dc_times, DoseFormat.significant(c.ratio, locale), c.ref.label())
+    else stringResource(R.string.ft_ds_dc_times, DoseFormat.significant(c.ratio, digits = 2, trimZeros = true, locale = locale), c.ref.label())
 
 /** All reference points by size with the user's dose inserted at its place; the bar length is the log-scale position. */
 @Composable
@@ -84,7 +84,7 @@ private fun DoseLadder(microSv: Double, locale: Locale) {
             val mine = e == null
             val dose = if (e == null) microSv else e.microSv
             val label = if (e == null) stringResource(R.string.ft_ds_dc_you) else e.label()
-            val value = DoseFormat.dose(dose, locale).toString()
+            val value = (if (mine) DoseFormat.dose(dose, locale) else DoseFormat.approxDose(dose, locale = locale)).toString()
             val barColor = if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
             Column(
                 Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},

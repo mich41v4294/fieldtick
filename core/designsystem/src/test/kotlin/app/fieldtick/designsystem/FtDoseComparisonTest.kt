@@ -25,7 +25,18 @@ class FtDoseComparisonTest {
         show(300.0)
         rule.onNodeWithText("In everyday terms").assertExists()
         // 300 µSv is three chest X-rays (100 µSv each).
-        rule.onNodeWithText("≈\u00A03.00×\u00A0chest X-ray", substring = true).assertExists()
+        rule.onNodeWithText("≈\u00A03×\u00A0chest X-ray", substring = true).assertExists()
+    }
+
+    @Test fun ratiosAndReferenceValuesHaveTwoSignificantDigits() {
+        show(250.0, expanded = true)
+        // 250 / 100 = 2.5 (not 2.50); the ladder shows the reference values trimmed and the user's dose with three digits.
+        rule.onNodeWithText("≈\u00A02.5×\u00A0chest X-ray", substring = true).assertExists()
+        rule.onNodeWithText("0.1\u00A0\u03BCSv").assertExists()
+        rule.onNodeWithText("4\u00A0\u03BCSv").assertExists()
+        rule.onNodeWithText("1.6\u00A0mSv").assertExists()
+        rule.onNodeWithText("20\u00A0mSv").assertExists()
+        rule.onNodeWithText("250\u00A0\u03BCSv").assertExists()
     }
 
     @Test fun tinyDoseSaysLessThanOneBanana() {

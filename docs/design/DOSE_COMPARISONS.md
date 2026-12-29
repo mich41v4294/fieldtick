@@ -18,8 +18,10 @@ limit at any larger ratio, so a huge dose still gets an answer). Each family (fo
 limit) offers its candidate whose ratio is closest to 3× on a log scale; the best three are shown, smallest reference
 first. Below one banana (0.1 µSv) the text is "Less than one banana". The expandable ladder lists all references plus the
 user's dose in place, with bars on a log scale (0.1 µSv to 20 mSv, clamped). The text is the accessible alternative; the bars
-are decorative. Counts use the "×" form ("≈ 8.33× …") instead of plural nouns, so Czech and Slovak need no plural forms.
-Numbers go through `DoseFormat` (three significant digits, no-break spaces).
+are decorative. Counts use the "×" form ("≈ 8.3× …") instead of plural nouns, so Czech and Slovak need no plural forms.
+Numbers go through `DoseFormat`, no-break spaces between number and unit. The values are approximate, so ratios and reference values
+show two significant digits without trailing zeros (`DoseFormat.significant(v, 2, true)`, `approxDose`: "≈ 2.5×", "0.1 µSv",
+"1.6 mSv"); only the user's own dose in the ladder keeps the app's usual three digits.
 
 ## Reference values
 

@@ -84,14 +84,8 @@ object GeoMath {
     /** 0 = N, 1 = NE, … 7 = NW. */
     fun cardinalIndex(bearingDeg: Double): Int = (((normalizeDeg(bearingDeg) + 22.5) / 45.0).toInt()) % 8
 
-    /** Human distance: "8 m", "87 m", "125 m", "1.2 km", "12 km" ([locale]'s decimal separator). */
-    fun formatDistance(meters: Double, locale: Locale = Locale.ROOT): String = when {
-        !meters.isFinite() || meters < 0 -> "–"
-        meters < 100 -> "${meters.roundToInt()} m"
-        meters < 995 -> "${(meters / 5).roundToInt() * 5} m"
-        meters < 10_000 -> String.format(locale, "%.1f km", meters / 1000)
-        else -> "${(meters / 1000).roundToInt()} km"
-    }
+    /** Human distance ("8 m", "120 m", "1.2 km", "12 km"); see [app.fieldtick.model.UnitFormat.distance]. */
+    fun formatDistance(meters: Double, locale: Locale = Locale.ROOT): String = app.fieldtick.model.UnitFormat.distance(meters, locale)
 
     // --- Web Mercator / slippy-tile maths ----------------------------------------------------
 

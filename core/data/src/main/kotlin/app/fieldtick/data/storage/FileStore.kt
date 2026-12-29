@@ -5,10 +5,7 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
+import app.fieldtick.model.FileStamp
 import java.util.UUID
 
 /** FileProvider subclass so the merged manifest has a uniquely named provider class. */
@@ -60,7 +57,7 @@ class FileStore(
     fun newPhotoFile(prefix: String = "find", extension: String = "jpg", nowMs: Long = System.currentTimeMillis()): File {
         ensureDir(photosDir)
         val safePrefix = prefix.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.ifEmpty { "photo" }.take(32)
-        val stamp = stampFormat().format(Date(nowMs))
+        val stamp = FileStamp.of(nowMs)
         val ext = extension.filter { it.isLetterOrDigit() }.ifEmpty { "jpg" }.take(8)
         return File(photosDir, "${safePrefix}_${stamp}_${UUID.randomUUID().toString().take(8)}.$ext")
     }
@@ -77,7 +74,7 @@ class FileStore(
      */
     fun newVoiceNoteFile(nowMs: Long = System.currentTimeMillis()): File {
         ensureDir(voiceNotesDir)
-        return File(voiceNotesDir, "note_${stampFormat().format(Date(nowMs))}_${UUID.randomUUID().toString().take(8)}.m4a")
+        return File(voiceNotesDir, "note_${FileStamp.of(nowMs)}_${UUID.randomUUID().toString().take(8)}.m4a")
     }
 
     /** Resolves a stored voice note name. Rejects names that would escape [voiceNotesDir]. */
@@ -192,10 +189,6 @@ class FileStore(
         }
 
         private const val MAX_NAME_LENGTH = 120
-
-        private fun stampFormat() = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).apply {
-            timeZone = TimeZone.getTimeZone("UTC")
-        }
 
         internal fun ensureDir(dir: File) {
             if (!dir.isDirectory && !dir.mkdirs() && !dir.isDirectory) throw IOException("Cannot create $dir")

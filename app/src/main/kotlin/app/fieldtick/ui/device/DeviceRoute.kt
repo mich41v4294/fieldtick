@@ -46,7 +46,9 @@ import app.fieldtick.ui.connect.GateMessage
 import app.fieldtick.ui.connect.SurveyPermissions
 import app.fieldtick.ui.connect.rememberBluetoothGate
 import app.fieldtick.ui.connect.rememberCompanionLinker
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import app.fieldtick.model.ValueDisplay
 
 /** Detector screen (identity, controls, scan & pair). CONTRACT with the navigation graph. */
 @Composable
@@ -61,6 +63,9 @@ fun DeviceRoute(
     val context = LocalContext.current
     val vm: DeviceViewModel = viewModel(factory = DeviceViewModel.factory(context.app))
     val state by vm.state.collectAsStateWithLifecycle()
+    // App-wide setting shown on this screen: read and written straight through the settings store.
+    val valueDisplay by remember(context) { context.app.graph.settings.map { it.display.valueDisplay } }
+        .collectAsStateWithLifecycle(ValueDisplay.SMOOTHED)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val back by rememberUpdatedState(onBack)
@@ -153,6 +158,9 @@ fun DeviceRoute(
             override fun onOpenDiagnostics() = diagnostics()
             override fun onOpenDetectorDetails() = details()
             override fun onOpenCheckSource() = checkSource()
+            override fun onValueDisplayChange(value: ValueDisplay) {
+                scope.launch { context.app.graph.updateSettings { it.copy(display = it.display.copy(valueDisplay = value)) } }
+            }
             override fun onOpenDetectorRequest() = detectorRequest()
 
             override fun onDisplayPowerChange(on: Boolean) = vm.setScreenOn(on)
@@ -176,7 +184,7 @@ fun DeviceRoute(
     Box(Modifier.fillMaxSize()) {
         val current = state
         if (current != null) {
-            DeviceScreen(current, actions)
+            DeviceScreen(current.copy(valueDisplay = valueDisplay), actions)
         } else {
             // The remembered detector is still being read: hold a neutral loading state. Rendering DeviceScreen
             // with the empty state would flash the pairing card for a paired detector during the page animation.

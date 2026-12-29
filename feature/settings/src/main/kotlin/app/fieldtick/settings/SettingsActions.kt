@@ -149,6 +149,8 @@ interface DeviceActions {
     fun onOpenDetectorDetails() {}
     /** Check-source log: reference-source runs that show whether this detector still reads the same. */
     fun onOpenCheckSource() {}
+    /** Live hero: smoothed value or the detector's own value (app-wide setting, shown on the Detector screen). */
+    fun onValueDisplayChange(value: app.fieldtick.model.ValueDisplay) {}
     /** Universal guided detector addition and report. */
     fun onOpenDetectorRequest() {}
 

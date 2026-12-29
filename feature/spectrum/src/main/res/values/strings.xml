@@ -6,7 +6,6 @@
     <string name="sp_delete">Delete</string>
     <string name="sp_rename">Rename</string>
     <string name="sp_name">Name</string>
-    <string name="sp_back">Back</string>
     <string name="sp_export">Export</string>
     <string name="sp_export_format">Export %1$s</string>
     <string name="sp_use_as_background">Use as background</string>

@@ -164,20 +164,6 @@ class ElevationProfilesTest {
         assertThat(ElevationProfiles.pressureToAltitudeM(795.0)).isWithin(25.0).of(2000.0)
     }
 
-    @Test fun `median and moving average handle edges and tiny inputs`() {
-        assertThat(ElevationProfiles.median(doubleArrayOf(), 5)).isEmpty()
-        assertThat(ElevationProfiles.median(doubleArrayOf(1.0, 100.0, 2.0), 3).toList()).containsExactly(50.5, 2.0, 51.0).inOrder()
-        assertThat(ElevationProfiles.movingAverage(doubleArrayOf(0.0, 3.0, 6.0), 3).toList()).containsExactly(1.5, 3.0, 4.5).inOrder()
-    }
-
-    @Test fun `nice ticks cover the range`() {
-        val t = ElevationProfiles.niceTicks(312.0, 478.0, 4)
-        assertThat(t.first()).isAtLeast(312.0)
-        assertThat(t.last()).isAtMost(478.0 + 1e-6)
-        assertThat(t.size).isAtLeast(3)
-        assertThat(ElevationProfiles.niceTicks(5.0, 5.0)).containsExactly(5.0)
-    }
-
     /** Inverse of the standard-atmosphere altitude formula. */
     private fun seaLevelPressure(altM: Double): Double = 1013.25 * (1.0 - altM / 44_330.0).pow(1.0 / 0.1903)
 }

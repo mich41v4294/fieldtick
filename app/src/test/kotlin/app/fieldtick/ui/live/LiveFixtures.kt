@@ -50,6 +50,9 @@ object LiveFixtures {
         intensity = ((cps - 18.0) / 80.0).toFloat().coerceIn(0f, 1f),
         hotspotActive = (sigma ?: 0.0) >= 4,
         hotspotPeak = null,
+        doseRateErrPct = 100.0 / sqrt(cps * 4) * 2,
+        smoothedCpsErrPct = 100.0 / sqrt(cps * 4),
+        smoothedDoseRateErrPct = 100.0 / sqrt(cps * 4) * 2,
     )
 
     fun history(seconds: Int = 600, peakCps: Double = 60.0, now: Long = NOW): List<HistoryPoint> = (0 until seconds).map { i ->

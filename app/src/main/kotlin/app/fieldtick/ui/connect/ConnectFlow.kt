@@ -240,7 +240,7 @@ fun ConnectFlowHost(
     }
 
     fun requestLocalNetwork() {
-        if (Build.VERSION.SDK_INT >= 37) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
             val perm = Manifest.permission.ACCESS_LOCAL_NETWORK
             if (SurveyPermissions.permanentlyDenied(context.findActivity(), perm)) {
                 SurveyPermissions.openAppSettings(context)

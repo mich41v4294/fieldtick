@@ -6,8 +6,9 @@
     <string name="car_stop">Ukončiť jazdu</string>
     <string name="car_mark_spot">Označiť miesto</string>
     <string name="car_close">Zavrieť režim auta</string>
-    <string name="car_mute">Stlmiť hlasové oznámenia</string>
-    <string name="car_unmute">Zapnúť hlasové oznámenia</string>
+    <string name="car_mute">Stlmiť všetky zvuky</string>
+    <string name="car_unmute">Zrušiť stlmenie</string>
+    <string name="car_muted_warning">Stlmené: ani alarmy nezaznejú. Hlásenia na displeji a oznámenia aj naďalej upozornia.</string>
     <string name="car_passenger">Režim spolujazdca</string>
     <string name="car_passenger_hint">Zobrazí všetky podrobnosti aj počas jazdy. Používajte ho iba, ak nešoférujete.</string>
     <string name="car_no_reading">Bez merania</string>

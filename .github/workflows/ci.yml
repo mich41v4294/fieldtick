@@ -235,6 +235,8 @@ jobs:
     name: README screenshots
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      stale: ${{ steps.verify.outputs.stale }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -246,12 +248,21 @@ jobs:
 
       # Render the curated images from the same pinned demo data and fail on any generated diff.
       # The explicit untracked-file check also catches a newly added shot, which git diff alone misses.
+      # `stale=true` (only when the render itself worked and the images differ) lets `readme-screenshots-regenerate`
+      # start the regeneration; a build or render failure leaves it unset.
       - name: Verify generated README screenshots
+        id: verify
         run: |
           ./gradlew readmeScreenshots --stacktrace
-          git diff --exit-code -- docs/screenshots/readme
+          if ! git diff --quiet -- docs/screenshots/readme; then
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            git diff --stat -- docs/screenshots/readme
+            echo "::error::README screenshots differ from the committed ones."
+            exit 1
+          fi
           untracked="$(git ls-files --others --exclude-standard -- docs/screenshots/readme)"
           if [ -n "$untracked" ]; then
+            echo "stale=true" >> "$GITHUB_OUTPUT"
             echo "::error::README screenshots were generated but are not committed:"
             echo "$untracked"
             exit 1
@@ -267,6 +278,55 @@ jobs:
             **/build/test-results/
           retention-days: 14
           if-no-files-found: ignore
+
+  # Stale README screenshots on a pull request from a branch of THIS repository: start update-screenshots.yml for the
+  # branch (it commits the regenerated images and starts CI again). The check above still fails for the stale commit, so
+  # nothing merges with stale images; the new commit gets its own run. Pull requests from forks never get this: the
+  # regeneration pushes with the repository token and runs the branch's code, so a maintainer starts it by hand (label
+  # or workflow_dispatch). Needs only `actions: write` (workflow_dispatch is allowed with GITHUB_TOKEN; a label added
+  # with it would not trigger anything) and `contents: read` to look at the head commit.
+  readme-screenshots-regenerate:
+    name: Regenerate README screenshots
+    needs: readme-screenshots
+    if: >-
+      always() && needs.readme-screenshots.outputs.stale == 'true' &&
+      github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Start the regeneration
+        run: |
+          summary() { echo "$1" >> "$GITHUB_STEP_SUMMARY"; }
+          manual="Run *Update generated docs and README screenshots* by hand (label \`update-screenshots\` or Actions > Run workflow)."
+          if [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            summary "Stale README screenshots on a pull request from a fork: not regenerated automatically. A maintainer: $manual"
+            exit 0
+          fi
+          case "$HEAD_REF" in
+            release-please--*)
+              summary "Stale README screenshots on a release pull request: not regenerated automatically. $manual"
+              exit 0 ;;
+          esac
+          # Loop guard: if the head commit is already the bot's regeneration, it did not converge (rendering is not
+          # deterministic); do not start another round.
+          author="$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA" --jq '.author.login // ""')"
+          if [ "$author" = "github-actions[bot]" ]; then
+            echo "::error::README screenshots are still stale after the automatic regeneration; the rendering is probably not reproducible."
+            summary "Stale README screenshots right after an automatic regeneration (head commit by github-actions[bot]): not started again. Investigate the nondeterministic image; $manual"
+            exit 0
+          fi
+          gh workflow run update-screenshots.yml --ref "$DEFAULT_BRANCH" -f branch="$HEAD_REF"
+          runs="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/update-screenshots.yml"
+          summary "Stale README screenshots: regeneration started automatically ([run list]($runs)). It commits the images to \`$HEAD_REF\` and starts CI again; this run stays red for the stale commit."
 
   # The unit and Robolectric tests, sharded by module group so one job stays short and a runner problem costs one shard.
   # (`build` ran the debug and the release variants of every test; the debug variant is enough, the code is identical.)
@@ -429,20 +489,27 @@ jobs:
         continue-on-error: true
         run: ./gradlew compareRoborazziDebug --continue --stacktrace
 
+      # Builds the `screenshot-report` folder (changed + new screenshots, manifest.json). screenshot-comment.yml
+      # publishes it as a PR comment; it validates everything in it again because it is untrusted data.
       - name: Summarise differences
         id: summary
         if: steps.compare.outcome != 'skipped'
-        run: .github/scripts/roborazzi-summary.sh screenshot-diffs "the baseline of main (${{ steps.baseline.outputs.baseline_run || steps.mergebase.outputs.baseline_run }})"
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASELINE: the baseline of main (${{ steps.baseline.outputs.baseline_run || steps.mergebase.outputs.baseline_run }})
+        run: .github/scripts/roborazzi-summary.sh screenshot-report "$BASELINE"
 
       - name: No baseline available
         if: steps.baseline.outcome == 'failure' && steps.mergebase.outcome != 'success'
         run: echo "::warning::No screenshot baseline could be restored or recorded; the screenshot comparison was skipped."
 
-      - name: Upload screenshot diffs
-        if: steps.summary.outputs.differing != '' && steps.summary.outputs.differing != '0'
+      # Always uploaded when the comparison ran (an empty report lets the comment say "No screenshot changes").
+      - name: Upload screenshot report
+        if: steps.summary.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: screenshot-diffs
-          path: screenshot-diffs
+          name: screenshot-report
+          path: screenshot-report
           retention-days: 14
           if-no-files-found: ignore

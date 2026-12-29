@@ -1493,7 +1493,6 @@ internal fun MapContent(
                 Column(
                     Modifier.align(Alignment.BottomCenter).padding(bottom = sheetBottomPadding).fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     AnimatedVisibility(
                         visible = !sheetOpen && !searching,
@@ -1508,7 +1507,10 @@ internal fun MapContent(
                             if (topStackBottomPx <= 0f) null
                             else MapControlsSpace.free(boxHeight.toPx(), topStackBottomPx, bottomCardsPx, (8 + 16 + 8).dp.toPx() + sheetBottomPadding.toPx()).toDp()
                         }
-                        FitControls(free, Modifier.padding(end = 16.dp, bottom = 16.dp).semantics { testTag = "map_controls" }) { compact -> controls(Modifier, compact) }
+                        // The 8 dp gap above the bottom cards exists only while there are cards: an empty cards column must not lift the
+                        // controls above the legend pill's 16 dp baseline (the Near me button and the pill share one bottom edge).
+                        val cardsGap = if (bottomCardsPx > 0f) 8.dp else 0.dp
+                        FitControls(free, Modifier.padding(end = 16.dp, bottom = 16.dp + cardsGap).semantics { testTag = "map_controls" }) { compact -> controls(Modifier, compact) }
                     }
                     Column(
                         Modifier.padding(horizontal = 4.dp).widthIn(max = 560.dp).fillMaxWidth()

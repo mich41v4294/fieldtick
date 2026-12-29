@@ -6,8 +6,9 @@
     <string name="car_stop">Stop drive</string>
     <string name="car_mark_spot">Mark spot</string>
     <string name="car_close">Close car mode</string>
-    <string name="car_mute">Mute voice cues</string>
-    <string name="car_unmute">Unmute voice cues</string>
+    <string name="car_mute">Mute all sound</string>
+    <string name="car_unmute">Unmute</string>
+    <string name="car_muted_warning">Muted: alarms are silent too. Banners and notifications still show.</string>
     <string name="car_passenger">Passenger mode</string>
     <string name="car_passenger_hint">Shows all details while the car moves. Use it only if you are not driving.</string>
     <string name="car_no_reading">No reading</string>

@@ -440,7 +440,7 @@ class MapProxy(
                 }
                 // "lidar3" is the current tile URL space (a fresh cache key: "lidar2" tiles masked to nothing were
                 // cached as blue squares, and "lidar" tiles are unmasked); both old paths stay routable for old styles.
-                "lidar", "lidar2", "lidar3" -> {
+                "lidar", "lidar2", "lidar3", "lidar4" -> {
                     val provider = LidarProvider.entries.firstOrNull { it.id == seg.getOrNull(1) }
                     if (provider == null) Route.NotFound("lidar")
                     else zxy(2, ".png")?.let { (z, x, y) ->

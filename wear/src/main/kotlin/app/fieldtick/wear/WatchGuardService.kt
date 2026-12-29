@@ -109,7 +109,7 @@ class WatchGuardService : Service() {
             val notification = synchronized(builderLock) { b.build() }
             ServiceCompat.startForeground(
                 this, WatchNotifications.ID_GUARD, notification,
-                if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0,
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0,
             )
             true
         } catch (e: Exception) {

@@ -125,7 +125,7 @@ class UnfilteredDiscovery(
 
     private fun lan(): Flow<List<DiscoveredCandidate>> = channelFlow {
         val helper = NsdDiscoveryHelper.fromContext(context) ?: throw IllegalStateException("network discovery unavailable")
-        if (Build.VERSION.SDK_INT < 37 && !LocalNetworkPermission.isGranted(context)) throw SecurityException("local network permission missing")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN && !LocalNetworkPermission.isGranted(context)) throw SecurityException("local network permission missing")
         val reg = registry()
         val list = CandidateList(staleMs = 120_000)
         val types = (listOf("_http._tcp") + reg.scannable.flatMap { d ->

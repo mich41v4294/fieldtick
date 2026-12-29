@@ -207,6 +207,7 @@ class GattTransport(
      *   repeated direct-connect failures.
      */
     suspend fun open(timeoutMs: Long = 20_000, autoConnect: Boolean = false) {
+        startLinkWatch()
         val g = device.connectGatt(context, autoConnect, callback, BluetoothDevice.TRANSPORT_LE)
             ?: throw GattException("connectGatt returned null")
         gatt = g
@@ -431,7 +432,48 @@ class GattTransport(
         }
     }
 
+    private var linkWatch: BroadcastReceiver? = null
+
+    /**
+     * Writes the phone's other Bluetooth link changes (connect / disconnect, classic or LE; never addresses or names) into
+     * the session log while this transport lives, so a bug report shows what else the radio was doing when the detector
+     * went quiet (a watch, earbuds, another phone connecting). The detector's own link is marked as such.
+     */
+    internal fun startLinkWatch() {
+        if (linkWatch != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                val d: BluetoothDevice? = if (Build.VERSION.SDK_INT >= 33) {
+                    i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                } else {
+                    @Suppress("DEPRECATION") i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                }
+                val up = i.action == BluetoothDevice.ACTION_ACL_CONNECTED
+                val who = if (d?.address == device.address) "the detector" else "another device"
+                val transport = when (i.getIntExtra("android.bluetooth.device.extra.TRANSPORT", 0)) {
+                    1 -> "classic"
+                    2 -> "LE"
+                    else -> "?"
+                }
+                log("Bluetooth: $who ${if (up) "connected" else "disconnected"} ($transport link)")
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+        }
+        if (runCatching { ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED) }.isSuccess) {
+            linkWatch = receiver
+        }
+    }
+
+    private fun stopLinkWatch() {
+        linkWatch?.let { runCatching { context.unregisterReceiver(it) } }
+        linkWatch = null
+    }
+
     fun close() {
+        stopLinkWatch()
         val g = gatt
         gatt = null
         if (g != null) {

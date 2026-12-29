@@ -129,6 +129,24 @@ class GattDisconnectWaitTest {
         assertThat(rig.logs.none { "radio link down" in it || "radio link still up" in it }).isTrue()
     }
 
+    @Test fun otherBluetoothLinkChangesAreLoggedWithoutAddresses() = runTest {
+        val rig = Rig()
+        rig.transport.startLinkWatch()
+        val other = rig.ctx.getSystemService(BluetoothManager::class.java).adapter.getRemoteDevice("02:00:5E:00:00:09")
+        rig.ctx.sendBroadcast(
+            Intent(BluetoothDevice.ACTION_ACL_CONNECTED).putExtra(BluetoothDevice.EXTRA_DEVICE, other)
+                .putExtra("android.bluetooth.device.extra.TRANSPORT", 1),
+        )
+        rig.aclDown()
+        assertThat(rig.logs).contains("Bluetooth: another device connected (classic link)")
+        assertThat(rig.logs).contains("Bluetooth: the detector disconnected (? link)")
+        assertThat(rig.logs.none { "02:00:5E" in it }).isTrue()
+        rig.transport.close()
+        rig.logs.clear()
+        rig.aclDown()
+        assertThat(rig.logs).isEmpty()
+    }
+
     @Test fun aLinkThatNeverCameUpDoesNotWait() = runTest {
         val rig = Rig() // no gatt, never connected
         val closing = async { rig.transport.closeAndAwaitDisconnect(3_000) }

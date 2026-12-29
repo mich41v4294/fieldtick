@@ -93,7 +93,7 @@ class MapCoverageScreenshotTest {
         repo = CoverageRepository(db, Dispatchers.IO) { 1_000L }
         c = CoverageSweepController(
             scope = scope, repo = { repo }, prefs = flowOf(UiPrefs()), updatePrefs = {}, activeSessionId = { null }, group = MutableStateFlow(null),
-            speak = {}, tickMs = 3_600_000, ownFix = { null }, terrain = Hill,
+            speak = {}, nowMs = { 1_000L + 47 * 60_000L }, tickMs = 3_600_000, ownFix = { null }, terrain = Hill,
         )
         c.start()
         // Let the collectors started above deliver their first values before a test changes state from the test thread:
@@ -181,7 +181,7 @@ class MapCoverageScreenshotTest {
     }
 
     private fun areas() { savedArea(); waitFor("listed") { c.ui.areas.size == 1 }; c.openAreas() }
-    private fun panel() { val id = savedArea(); waitFor("listed") { c.ui.areas.size == 1 }; c.openArea(id) }
+    private fun panel() { val id = savedArea(); waitFor("listed") { c.ui.areas.size == 1 }; c.openArea(id); waitFor("coverage measured") { c.ui.panelCoverage != null } }
     private fun circle() { c.startCircle() }
     private fun sweep() { plan(); c.startPlanned(); waitFor("sweep") { c.ui.sweep != null } }
 

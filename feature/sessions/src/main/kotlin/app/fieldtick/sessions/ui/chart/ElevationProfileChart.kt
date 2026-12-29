@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.LocalSunlightMode
 import app.fieldtick.model.DoseRateUnit
-import app.fieldtick.model.profile.ElevationProfiles
+import app.fieldtick.model.chart.Axis
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.chart.ProfileAxis
 import app.fieldtick.sessions.chart.ProfileChartModel
@@ -268,14 +268,14 @@ fun ElevationProfileChart(
                 drawText(du, topLeft = Offset(clipRight + 6.dp.toPx(), topPad - du.size.height - 6.dp.toPx()))
             }
             // Elevation grid + left labels.
-            for (v in ElevationProfiles.niceTicks(eLo, eHi, 4)) {
+            for (v in Axis.niceTicks(eLo, eHi, 4).ifEmpty { listOf(eLo) }) {
                 val yy = ey(v)
                 drawLine(colors.outlineVariant.copy(alpha = 0.6f), Offset(leftPad, yy), Offset(clipRight, yy), hair)
                 val m = measurer.measure(SessionFormat.elevation(v, locale, withUnit = false), labelStyle)
                 drawText(m, topLeft = Offset((leftPad - m.size.width - 6.dp.toPx()).coerceAtLeast(0f), yy - m.size.height / 2f))
             }
             // Dose right labels.
-            for (v in ElevationProfiles.niceTicks(dLo, dHi, 4)) {
+            for (v in Axis.niceTicks(dLo, dHi, 4).ifEmpty { listOf(dLo) }) {
                 val m = measurer.measure(SessionFormat.doseRate(v, locale, doseUnit), labelStyle.copy(color = colors.onSurfaceVariant))
                 drawText(m, topLeft = Offset(clipRight + 6.dp.toPx(), dy(v) - m.size.height / 2f))
             }

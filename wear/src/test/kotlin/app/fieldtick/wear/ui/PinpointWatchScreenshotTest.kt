@@ -30,7 +30,7 @@ abstract class PinpointWatchScreenshotTest(private val sizeName: String) {
 
     private fun shot(name: String, m: PinpointMessage, onExit: () -> Unit = {}, check: () -> Unit = {}) {
         compose.mainClock.autoAdvance = false
-        compose.setContent { FieldTickTheme { AppScaffold(timeText = { WatchTimeText() }) { PinpointScreen(m, onExit) } } }
+        compose.setContent { FieldTickTheme { WithPinnedWatchTime { AppScaffold(timeText = { WatchTimeText() }) { PinpointScreen(m, onExit) } } } }
         compose.mainClock.advanceTimeBy(3_000)
         compose.waitForIdle()
         check()

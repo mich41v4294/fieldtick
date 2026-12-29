@@ -1,5 +1,6 @@
 package app.fieldtick.ui.diagnostics
 
+import app.fieldtick.testutil.FakeUiPrefs
 import android.net.Uri
 import app.fieldtick.engine.DeviceInfo
 import app.fieldtick.engine.FindSummary
@@ -21,9 +22,7 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -96,12 +95,8 @@ class DebugBundlePrivacyTest {
         }
     }
 
-    private class Prefs : UiPrefsAccess {
-        // groupDisplayName: a person's name in ui_prefs.txt (UiPrefs.toString()).
-        val flow = MutableStateFlow(UiPrefs(ttsEngine = "com.github.olga_yakovleva.rhvoice.android", groupDisplayName = "Alex Tester"))
-        override val prefs: Flow<UiPrefs> get() = flow
-        override suspend fun update(transform: (UiPrefs) -> UiPrefs) = flow.update(transform)
-    }
+    // groupDisplayName: a person's name in ui_prefs.txt (UiPrefs.toString()).
+    private fun prefs() = FakeUiPrefs(UiPrefs(ttsEngine = "com.github.olga_yakovleva.rhvoice.android", groupDisplayName = "Alex Tester"))
 
     private fun assertNoPersonalData(name: String, text: String) {
         for (secret in listOf(serial, "000042", mac, mac.lowercase(), "50.3729", "12.9186", "712.4", note, "birch", "Alex", "a1b2c3d4", email, phone)) {
@@ -121,7 +116,7 @@ class DebugBundlePrivacyTest {
             override var promptShown = false
         }
         val vm = DiagnosticsViewModel(
-            MutableStateFlow(survey), FakeSurveyCommands(), Prefs(), files, FakeMemory(), clearSessionLog = {}, text = FakeText,
+            MutableStateFlow(survey), FakeSurveyCommands(), prefs(), files, FakeMemory(), clearSessionLog = {}, text = FakeText,
             elapsedMs = { 0 }, wallMs = { 0 }, tickMs = 1_000, crash = crash,
         )
         vm.exportBundle()
@@ -145,7 +140,7 @@ class DebugBundlePrivacyTest {
     private fun TestScope.exportWith(crash: app.fieldtick.crash.CrashReportsAccess): CapturingFiles {
         val files = CapturingFiles(settingsSnapshot)
         val vm = DiagnosticsViewModel(
-            MutableStateFlow(survey), FakeSurveyCommands(), Prefs(), files, FakeMemory(), clearSessionLog = {}, text = FakeText,
+            MutableStateFlow(survey), FakeSurveyCommands(), prefs(), files, FakeMemory(), clearSessionLog = {}, text = FakeText,
             elapsedMs = { 0 }, wallMs = { 0 }, tickMs = 1_000, crash = crash,
         )
         vm.exportBundle()
@@ -187,7 +182,7 @@ class DebugBundlePrivacyTest {
     @Test fun `every bundle entry is free of locations, notes, names and raw identifiers`() = runTest(main) {
         val files = CapturingFiles(settingsSnapshot)
         val vm = DiagnosticsViewModel(
-            MutableStateFlow(survey), FakeSurveyCommands(), Prefs(), files, FakeMemory(), clearSessionLog = {}, text = FakeText,
+            MutableStateFlow(survey), FakeSurveyCommands(), prefs(), files, FakeMemory(), clearSessionLog = {}, text = FakeText,
             elapsedMs = { 0 }, wallMs = { 0 }, tickMs = 1_000,
         )
         vm.exportBundle()

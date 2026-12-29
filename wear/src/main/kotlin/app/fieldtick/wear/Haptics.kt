@@ -26,7 +26,7 @@ object Haptics {
         private set
 
     private fun vibrator(context: Context): Vibrator? =
-        if (Build.VERSION.SDK_INT >= 31) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             context.getSystemService(VibratorManager::class.java)?.defaultVibrator
         } else {
             @Suppress("DEPRECATION")
@@ -36,7 +36,7 @@ object Haptics {
     private fun vibrate(context: Context, effect: VibrationEffect) {
         val vib = vibrator(context) ?: return
         if (!vib.hasVibrator()) return
-        if (Build.VERSION.SDK_INT >= 33) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             vib.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
         } else {
             @Suppress("DEPRECATION")

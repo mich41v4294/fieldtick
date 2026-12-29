@@ -70,14 +70,21 @@ class AppShellTest {
         app.graphOverride = null
     }
 
-    private fun graph(state: SurveyState = LiveFixtures.simulatorSurvey(now = System.currentTimeMillis())): TestGraph =
+    private fun graph(state: SurveyState = LiveFixtures.simulatorSurvey(now = LiveFixtures.NOW)): TestGraph =
         TestGraph(app, state).also { app.graphOverride = it }
 
+    /**
+     * Screenshot tests of the live tab: the badge's infinite shape animation would otherwise be sampled at a moment that depends on
+     * real time, so the image differs run to run. With the clock frozen from the first frame the animation is at the same phase.
+     */
+    private var freezeClock = false
+
     private fun setShell(display: DisplayConfig = DisplayConfig(dynamicColor = false), dark: Boolean = false, alarm: AlarmLevel = AlarmLevel.NONE) {
+        if (freezeClock) compose.mainClock.autoAdvance = false
         compose.setContent {
             CompositionLocalProvider(LocalMapSurface provides { _, m -> FakeMap(m) }) {
                 FieldTickTheme(display = display, darkTheme = dark, colorScheme = if (display.sunlightMode) null else if (dark) FieldTickPalettes.dark else FieldTickPalettes.light) {
-                    ProvideTickingNow {
+                    ProvideTickingNow(clock = { LiveFixtures.NOW }) {
                         navigator = rememberAppNavigator()
                         ProvideAdaptiveInfo { AppShell(ShellState(loaded = true, display = display, alarm = alarm), navigator = navigator) }
                     }
@@ -166,6 +173,7 @@ class AppShellTest {
     fun `notification request resets to Live and navigate-to opens the map`() {
         val g = graph()
         val requests = kotlinx.coroutines.channels.Channel<AppRequest>(8)
+        if (freezeClock) compose.mainClock.autoAdvance = false
         compose.setContent {
             CompositionLocalProvider(LocalMapSurface provides { _, m -> FakeMap(m) }) {
                 FieldTickTheme(colorScheme = FieldTickPalettes.light) {
@@ -195,10 +203,11 @@ class AppShellTest {
 
     /** The shell with a switchable picture-in-picture flag (what MainActivity's PiP mode feeds it). */
     private fun setShellWithPip(pip: androidx.compose.runtime.State<Boolean>) {
+        if (freezeClock) compose.mainClock.autoAdvance = false
         compose.setContent {
             CompositionLocalProvider(LocalMapSurface provides { _, m -> FakeMap(m) }) {
                 FieldTickTheme(colorScheme = FieldTickPalettes.light) {
-                    ProvideTickingNow {
+                    ProvideTickingNow(clock = { LiveFixtures.NOW }) {
                         navigator = rememberAppNavigator()
                         ProvideAdaptiveInfo {
                             AppShell(ShellState(loaded = true), navigator = navigator, inPictureInPicture = pip.value)
@@ -242,6 +251,7 @@ class AppShellTest {
     @Test
     @Config(qualifiers = "w240dp-h180dp-xxhdpi")
     fun `shot picture-in-picture window`() {
+        freezeClock = true
         graph()
         setShellWithPip(androidx.compose.runtime.mutableStateOf(true))
         compose.onNodeWithTag("live_pip").assertExists()
@@ -250,6 +260,7 @@ class AppShellTest {
 
     @Test
     fun `shot live tab simulator`() {
+        freezeClock = true
         graph()
         setShell()
         shot("live")
@@ -257,6 +268,7 @@ class AppShellTest {
 
     @Test
     fun `shot live tab dark`() {
+        freezeClock = true
         graph()
         setShell(dark = true)
         shot("live_dark")
@@ -264,6 +276,7 @@ class AppShellTest {
 
     @Test
     fun `shot live tab sunlight glove`() {
+        freezeClock = true
         graph()
         setShell(display = DisplayConfig(sunlightMode = true, gloveMode = true, dynamicColor = false))
         shot("live_sunlight_glove")
@@ -271,6 +284,7 @@ class AppShellTest {
 
     @Test
     fun `shot live tab disconnected`() {
+        freezeClock = true
         graph(SurveyState())
         setShell()
         shot("live_disconnected")
@@ -304,6 +318,7 @@ class AppShellTest {
     @Test
     @Config(qualifiers = "w891dp-h411dp-xxhdpi")
     fun `shot landscape rail`() {
+        freezeClock = true
         graph()
         setShell()
         shot("live_landscape")

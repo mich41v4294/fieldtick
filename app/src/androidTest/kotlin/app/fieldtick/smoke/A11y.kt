@@ -47,7 +47,16 @@ internal object A11y {
     fun findings(screen: String): List<String> {
         dropCache()
         val ua = inst.uiAutomation
-        val root: AccessibilityNodeInfo = ua.rootInActiveWindow ?: return listOf("$screen: no active window")
+        // "No active window" is transient while the activity is being recreated (the system reconfigured, e.g. right after
+        // the first launch): wait for the app's window to be stable again and look once more. Only this one case is
+        // re-tried; a screen with real findings is never re-run.
+        val root: AccessibilityNodeInfo = ua.rootInActiveWindow
+            ?: run {
+                app.fieldtick.demo.Demo().awaitStableAppWindow()
+                dropCache()
+                ua.rootInActiveWindow
+            }
+            ?: return listOf("$screen: no active window")
         if (root.packageName != inst.targetContext.packageName) return emptyList() // system UI/dialog on top
         val shot: Bitmap? = ua.takeScreenshot()
         val hierarchy = AccessibilityHierarchyAndroid.newBuilder(root, inst.targetContext).build()

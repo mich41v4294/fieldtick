@@ -14,6 +14,8 @@ kotlin {
 }
 
 dependencies {
+    // The canonical GeoPoint (re-exported as a typealias in app.fieldtick.model.coverage).
+    api(project(":core:geo"))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
 }

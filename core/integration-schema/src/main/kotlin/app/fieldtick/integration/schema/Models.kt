@@ -1,14 +1,13 @@
 package app.fieldtick.integration.schema
 
+import app.fieldtick.geo.Geo
+import app.fieldtick.geo.GridSnap
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToLong
@@ -260,11 +259,11 @@ data class PrivacyOptions(
 
 /**
  * Deterministic coordinate coarsening matching FieldTick's `CoordinateBlur.blur`:
- * latitude is snapped to a cell centre first, then longitude is sized with `cos(snappedLat)` so
- * repeated points inside a cell always emit the exact same coordinate.
+ * both use the one shared grid snap, `app.fieldtick.geo.GridSnap` (core:geo), so the same point always yields the same
+ * cell centre; this object adds the payload policy (decimals, accuracy, altitude) on top.
  */
 object LocationCoarsener {
-    const val METERS_PER_DEGREE: Double = 6_371_008.8 * PI / 180.0
+    const val METERS_PER_DEGREE: Double = Geo.METERS_PER_DEG_LAT
 
     fun coarsen(location: LocationPayload, meters: Int): LocationPayload? {
         if (!location.lat.isFinite() || !location.lon.isFinite()) return null
@@ -280,13 +279,9 @@ object LocationCoarsener {
                 coarsened_m = null,
             )
         }
-        val dLat = meters / METERS_PER_DEGREE
-        val sLat = ((floor(location.lat / dLat) + 0.5) * dLat).coerceIn(-90.0 + dLat / 2.0, 90.0 - dLat / 2.0)
-        val cosLat = max(cos(Math.toRadians(sLat)), 1e-6)
-        val dLon = (meters / (METERS_PER_DEGREE * cosLat)).coerceAtMost(360.0)
-        var sLon = (floor((location.lon + 180.0) / dLon) + 0.5) * dLon - 180.0
-        if (sLon > 180.0) sLon -= 360.0
-        if (sLon < -180.0) sLon += 360.0
+        val snapped = GridSnap.snap(location.lat, location.lon, meters)
+        val sLat = snapped.lat
+        val sLon = snapped.lon
         val decimals = when {
             meters >= 5_000 -> 2
             meters >= 500 -> 4

@@ -26,6 +26,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "FieldTick"
 
+include(":core:geo")
 include(":core:model")
 include(":core:appinfo")
 include(":core:net")

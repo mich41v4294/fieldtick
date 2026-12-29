@@ -210,8 +210,15 @@ class GattTransport(
         val g = device.connectGatt(context, autoConnect, callback, BluetoothDevice.TRANSPORT_LE)
             ?: throw GattException("connectGatt returned null")
         gatt = g
+        val connectStarted = monotonicMs()
         withTimeoutOrNull(timeoutMs) { connected.await() }
             ?: throw GattException(if (autoConnect) "background connect timed out" else "connect timed out")
+        // A fresh radio connection takes hundreds of ms at least. An instant "connected" means the stack attached this
+        // client to a link it still held (a link the detector stopped answering on, see [closeAndAwaitDisconnect]):
+        // service discovery on it usually gets no answer, so it must not be waited out for the full 10 s.
+        val connectMs = monotonicMs() - connectStarted
+        val reattached = !autoConnect && connectMs < REATTACH_CONNECT_MS
+        if (reattached) log("GATT: connected after $connectMs ms, probably re-attached to a link the stack still held")
         if (gattProfile.bonding != Bonding.NONE) {
             ensureBonded()
         } else {
@@ -227,7 +234,8 @@ class GattTransport(
         // Give the stack a moment before discovery; avoids sporadic status 129/133 on some phones.
         delay(300)
         if (!g.discoverServices()) throw GattException("discoverServices refused")
-        val st = withTimeoutOrNull(10_000) { servicesDiscovered.await() } ?: throw GattException("service discovery timed out")
+        val st = withTimeoutOrNull(if (reattached) REATTACHED_DISCOVERY_TIMEOUT_MS else DISCOVERY_TIMEOUT_MS) { servicesDiscovered.await() }
+            ?: throw GattException("service discovery timed out")
         if (st != BluetoothGatt.GATT_SUCCESS) throw GattException("service discovery failed", st)
         val service = g.getService(gattProfile.serviceUuid) ?: throw GattException("${gattProfile.name} service not found")
         for (spec in gattProfile.characteristics) {
@@ -368,24 +376,59 @@ class GattTransport(
 
     /**
      * Like [close], but first asks the stack to disconnect and waits (at most [timeoutMs]) for it to report the link
-     * down before releasing the client. Use before connecting again: closing right away left the link up at the
-     * stack for a moment, and an immediate `connectGatt` then re-attached to that dying link ("connected" at once,
-     * then service discovery timing out twice and a status-22 drop — owner log, RC-103 on Android 17), costing ~50 s
-     * per recovery instead of ~2 s.
+     * down, and, when this app ended the link itself, then also waits (at most [aclTimeoutMs]) until the phone's
+     * radio link to the detector is really gone. Use before connecting again.
+     *
+     * Two different things look alike here. `onConnectionStateChange(DISCONNECTED)` is per client and arrives within
+     * milliseconds of `disconnect()`; the radio (ACL) link, however, stays up for several seconds after the last client
+     * let go (owner HCI log, Android 17: no HCI disconnect until ~4 s after the client was released, nothing in
+     * between). A `connectGatt` in that window is "connected" at once, re-attached to the old link, and when the
+     * detector had stopped answering on it, service discovery times out (twice) behind the unanswered request: ~33 s
+     * from loss to data instead of ~15 s. The system broadcasts `ACTION_ACL_DISCONNECTED` when the link is down.
+     * A drop the radio caused (status other than success) means the link is down already: no extra wait.
      */
-    suspend fun closeAndAwaitDisconnect(timeoutMs: Long = DISCONNECT_WAIT_MS) {
+    suspend fun closeAndAwaitDisconnect(timeoutMs: Long = DISCONNECT_WAIT_MS, aclTimeoutMs: Long = ACL_DOWN_WAIT_MS) {
         val g = gatt
-        if (g != null && connectedAtMs > 0 && !disconnected.isCompleted) {
-            val started = monotonicMs()
+        if (g == null || connectedAtMs <= 0 || disconnected.isCompleted) {
+            close()
+            return
+        }
+        val started = monotonicMs()
+        val aclDown = CompletableDeferred<Unit>()
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                val d: BluetoothDevice? = if (Build.VERSION.SDK_INT >= 33) {
+                    i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                } else {
+                    @Suppress("DEPRECATION") i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                }
+                if (d?.address == device.address) aclDown.complete(Unit)
+            }
+        }
+        val listening = runCatching {
+            ContextCompat.registerReceiver(context, receiver, IntentFilter(BluetoothDevice.ACTION_ACL_DISCONNECTED), ContextCompat.RECEIVER_EXPORTED)
+        }.isSuccess
+        try {
             runCatching { g.disconnect() }
             val status = withTimeoutOrNull(timeoutMs) { disconnected.await() }
             if (status == null) {
                 log("GATT: no disconnect confirmation within $timeoutMs ms; closing anyway (the stack may keep the link a while)")
             } else {
-                log("GATT: link down ${monotonicMs() - started} ms after disconnect()")
+                log("GATT: client down ${monotonicMs() - started} ms after disconnect()")
             }
+            close()
+            // Only a disconnect this app asked for can leave the radio link up; a loss the radio reported is over.
+            if (listening && (status == null || status == BluetoothGatt.GATT_SUCCESS)) {
+                val down = withTimeoutOrNull(aclTimeoutMs) { aclDown.await() }
+                log(
+                    if (down != null) "GATT: radio link down ${monotonicMs() - started} ms after disconnect()"
+                    else "GATT: radio link still up $aclTimeoutMs ms after disconnect(); connecting anyway",
+                )
+            }
+        } finally {
+            if (listening) runCatching { context.unregisterReceiver(receiver) }
+            close()
         }
-        close()
     }
 
     fun close() {
@@ -406,6 +449,13 @@ class GattTransport(
         const val OP_TIMEOUT_MS = 5_000L
         /** How long [closeAndAwaitDisconnect] waits for the stack to report the link down. */
         const val DISCONNECT_WAIT_MS = 3_000L
+        /** How long [closeAndAwaitDisconnect] waits for the radio link itself to go down (seen: ~4 s) before it gives up. */
+        const val ACL_DOWN_WAIT_MS = 8_000L
+        /** A `connectGatt` that reports "connected" faster than this found the link still up instead of creating one. */
+        const val REATTACH_CONNECT_MS = 150L
+        const val DISCOVERY_TIMEOUT_MS = 10_000L
+        /** Discovery on a re-attached link either answers at once (cached) or never. */
+        const val REATTACHED_DISCOVERY_TIMEOUT_MS = 4_000L
 
         private fun monotonicMs(): Long = android.os.SystemClock.elapsedRealtime()
 

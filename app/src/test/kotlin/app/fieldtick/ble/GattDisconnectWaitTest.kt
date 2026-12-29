@@ -4,7 +4,10 @@ import android.app.Application
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothDevice
 import android.content.Context
+import android.content.Intent
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.detector.raysid.RaysidDriver
 import com.google.common.truth.Truth.assertThat
@@ -16,6 +19,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
 
@@ -32,9 +36,9 @@ class GattDisconnectWaitTest {
     private class Rig {
         val logs = mutableListOf<String>()
         val transport: GattTransport
+        val ctx: Context = ApplicationProvider.getApplicationContext()
+        val device: BluetoothDevice = ctx.getSystemService(BluetoothManager::class.java).adapter.getRemoteDevice("02:00:5E:00:00:02")
         init {
-            val ctx = ApplicationProvider.getApplicationContext<Context>()
-            val device = ctx.getSystemService(BluetoothManager::class.java).adapter.getRemoteDevice("02:00:5E:00:00:02")
             transport = GattTransport(ctx, device, RaysidDriver.PROFILE, log = { logs += it })
         }
 
@@ -54,6 +58,12 @@ class GattDisconnectWaitTest {
             cb.onConnectionStateChange(Shadow.newInstanceOf(BluetoothGatt::class.java), status, BluetoothProfile.STATE_DISCONNECTED)
         }
 
+        /** The system's broadcast that the radio (ACL) link to [d] is gone. */
+        fun aclDown(d: BluetoothDevice = device) {
+            ctx.sendBroadcast(Intent(BluetoothDevice.ACTION_ACL_DISCONNECTED).putExtra(BluetoothDevice.EXTRA_DEVICE, d))
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+
         private fun field(name: String) = GattTransport::class.java.getDeclaredField(name).apply { isAccessible = true }
     }
 
@@ -70,18 +80,53 @@ class GattDisconnectWaitTest {
         runCurrent()
         assertThat(closing.isCompleted).isTrue()
         assertThat(rig.gattIsOpen()).isFalse()
-        assertThat(rig.logs.any { "link down" in it }).isTrue()
+        assertThat(rig.logs.any { "client down" in it }).isTrue()
     }
 
     @Test fun aStackThatNeverConfirmsIsWaitedForOnlyBrieflyThenClosedAnyway() = runTest {
         val rig = Rig().also { it.markConnected() }
-        val closing = async { rig.transport.closeAndAwaitDisconnect(3_000) }
+        val closing = async { rig.transport.closeAndAwaitDisconnect(3_000, aclTimeoutMs = 1_000) }
         runCurrent(); advanceTimeBy(2_999); runCurrent()
         assertThat(closing.isCompleted).isFalse()
         advanceTimeBy(2); runCurrent()
-        assertThat(closing.isCompleted).isTrue()
         assertThat(rig.gattIsOpen()).isFalse()
         assertThat(rig.logs.any { "no disconnect confirmation" in it }).isTrue()
+    }
+
+    /** The owner's dropouts: the client reports "down" in ~20 ms, the radio link only seconds later. */
+    @Test fun afterOurOwnDisconnectTheRadioLinkIsAwaitedBeforeTheNextConnect() = runTest {
+        val rig = Rig().also { it.markConnected() }
+        val closing = async { rig.transport.closeAndAwaitDisconnect(3_000, aclTimeoutMs = 8_000) }
+        runCurrent()
+        rig.stackReportsDown(status = 0) // what the stack says to our own disconnect()
+        runCurrent(); advanceTimeBy(4_000); runCurrent()
+        assertThat(rig.gattIsOpen()).isFalse() // the client is released, but a new connect would re-attach to the old link
+        assertThat(closing.isCompleted).isFalse()
+
+        rig.aclDown(); runCurrent()
+        assertThat(closing.isCompleted).isTrue()
+        assertThat(rig.logs.any { "radio link down" in it }).isTrue()
+    }
+
+    @Test fun anotherDevicesLinkDoesNotEndTheWait() = runTest {
+        val rig = Rig().also { it.markConnected() }
+        val closing = async { rig.transport.closeAndAwaitDisconnect(3_000, aclTimeoutMs = 8_000) }
+        runCurrent(); rig.stackReportsDown(status = 0); runCurrent()
+        rig.aclDown(rig.ctx.getSystemService(BluetoothManager::class.java).adapter.getRemoteDevice("02:00:5E:00:00:09")); runCurrent()
+        assertThat(closing.isCompleted).isFalse()
+        advanceTimeBy(8_001); runCurrent()
+        assertThat(closing.isCompleted).isTrue()
+        assertThat(rig.logs.any { "radio link still up" in it }).isTrue()
+    }
+
+    @Test fun aLossTheRadioReportedNeedsNoRadioWait() = runTest {
+        val rig = Rig().also { it.markConnected() }
+        val closing = async { rig.transport.closeAndAwaitDisconnect(3_000, aclTimeoutMs = 8_000) }
+        runCurrent()
+        rig.stackReportsDown(status = 8) // supervision timeout: the link is gone
+        runCurrent()
+        assertThat(closing.isCompleted).isTrue()
+        assertThat(rig.logs.none { "radio link down" in it || "radio link still up" in it }).isTrue()
     }
 
     @Test fun aLinkThatNeverCameUpDoesNotWait() = runTest {

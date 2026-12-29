@@ -286,7 +286,7 @@ The official knowledge base, Home Assistant integration and community apps all a
 
 **Device-side backup alarm:** thresholds are also written to the RadiaCode. Device sound and vibration stay **on**, but their event masks (`SOUND_CTRL 0x0520`, `VIBRO_CTRL 0x0530`) are set to **alarm bits only, with `CLICKS` off**. The detector stays quiet during normal use but still beeps on its own if the phone link is dead.
 
-**Acknowledgement:** acknowledging an alarm silences repeats until the level changes. Alarm escalation can never be muted below L3.
+**Acknowledgement:** acknowledging an alarm silences repeats until the level changes. Sound profiles never switch off the high alarms or link loss (only an explicit, warned "no alarm sounds" edit does); the user's own mute is the exception and silences everything, alarms included, with a persistent "Muted" card (see docs/design/SOUND_PROFILES.md).
 
 ---
 
@@ -337,7 +337,7 @@ Optional **haptic Geiger**: pulse rate tracks σ above background. Watch-battery
 | Everything | the above plus Geiger ticks synthesised on the watch from the 1 Hz frames (Poisson, divider ceiling 20 tick/s) |
 
 - **No double audio.** Every live frame says whether the phone plays in earbuds. While it does, the watch stays at alarms only. Otherwise the watch reports in `WatchStatus` what it plays, and a phone on its own speaker leaves ticks and readings to the watch. Alarms always sound on both.
-- **Watch settings are respected.** Theater mode silences everything. Do Not Disturb or the vibrate/mute sound mode leaves alarms only. Phone mute also mutes the watch's ticks.
+- **Watch settings are respected.** Theater mode silences everything. Do Not Disturb or the vibrate/mute sound mode leaves alarms only. Phone mute also mutes the watch (speaker, haptic Geiger and alarm buzz; the screen still shows alarms).
 - **Battery.** The tick stream exists only in Everything, during a live survey. Earcons use short-lived tracks.
 - **Voice.** The watch uses its system TTS (Wear OS 4+). Czech and Slovak are not among the preloaded voices, so phrases fall back to English. With no engine, the watch plays tones only.
 - **Earbuds paired to the watch** get the same audio, because Android routes it.

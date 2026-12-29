@@ -16,15 +16,18 @@ Some drivers are read-only. The list in the project README states what each driv
 Live reading
 - Dose rate in µSv/h with background multiple, statistical significance and trend
 - Hotspot alarms based on significance, with separate warning and danger levels
-- Audio ticks, speech and vibration; the phone speaker stays silent unless you turn it on
+- Peak locator: after a hotspot it estimates where the maximum was on your path, on the phone and on the watch
+- Audio ticks, speech and vibration, with quick sound profiles; the phone speaker stays silent unless you turn it on
 
 Spectrum and measurements
 - Gamma spectrum with peaks and U, Th and K line markers
+- Spectra recorded along the walk: a spectrogram, the spectrum of any stretch, and the track coloured by U, Th and K
 - An indicative isotope hint, and a standard rock measurement that counts until the result settles
 - A rock catalogue with photos, filters, side-by-side comparison and a printable mineral sheet
 
 Maps, sessions and finds
 - Your track and your finds on an offline-capable map, with optional community layers
+- Optional geology overlay with tap to identify the rock unit (Macrostrat, online)
 - LiDAR terrain overlay for 15 regions, such as Czechia, Slovakia, Poland and Germany
 - Sessions with a dose-rate chart, hotspots and the track, and a timeline to play the walk back on the map
 - Finds with photo, notes and a shareable card that blurs the place

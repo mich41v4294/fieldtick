@@ -1,5 +1,6 @@
 package app.fieldtick.ui.debug
 
+import app.fieldtick.designsystem.levelColor
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -57,7 +58,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.fieldtick.R
 import app.fieldtick.ble.FoundDevice
-import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.service.formatDose
 import app.fieldtick.engine.HistoryPoint
 import app.fieldtick.engine.SurveyState
@@ -239,7 +239,7 @@ private fun targetName(s: SurveyState): String = when (val t = s.target) {
 @Composable
 private fun Hero(state: SurveyState) {
     val level = state.alarms.level
-    val color by animateColorAsState(LevelColors.of(level), label = "level")
+    val color by animateColorAsState(levelColor(level), label = "level")
     val shape = when (level) {
         AlarmLevel.NONE -> MaterialShapes.Cookie12Sided
         AlarmLevel.NOTICE -> MaterialShapes.SoftBurst
@@ -306,7 +306,7 @@ private fun Metric(label: String, value: String, unit: String?, modifier: Modifi
 
 @Composable
 private fun HistoryCard(history: List<HistoryPoint>, level: AlarmLevel) {
-    val line = LevelColors.of(level)
+    val line = levelColor(level)
     val band = line.copy(alpha = 0.18f)
     val grid = MaterialTheme.colorScheme.outlineVariant
     Card(Modifier.fillMaxWidth()) {

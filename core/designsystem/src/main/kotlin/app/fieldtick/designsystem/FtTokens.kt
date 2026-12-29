@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.fieldtick.model.AlarmLevel
 
 /** The 4/8 spacing scale. Use these instead of ad-hoc dp values. */
 object FtSpacing {
@@ -48,8 +49,8 @@ fun ftToneColors(tone: FtTone): FtToneColors {
         FtTone.Neutral -> FtToneColors(
             if (sunlight) scheme.surface else scheme.surfaceContainerHighest, scheme.onSurface, scheme.onSurfaceVariant,
         )
-        FtTone.Ok -> tint(LevelColors.calm)
-        FtTone.Warn -> tint(LevelColors.notice)
+        FtTone.Ok -> tint(levelColor(AlarmLevel.NONE))
+        FtTone.Warn -> tint(levelColor(AlarmLevel.NOTICE))
         FtTone.Error -> if (sunlight) tint(scheme.error) else FtToneColors(scheme.errorContainer, scheme.onErrorContainer, scheme.error)
         FtTone.Offline -> FtToneColors(
             if (sunlight) scheme.surface else scheme.surfaceContainerHighest, scheme.onSurfaceVariant, scheme.outline,

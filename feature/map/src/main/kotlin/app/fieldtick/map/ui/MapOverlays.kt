@@ -1,5 +1,7 @@
 package app.fieldtick.map.ui
 
+import app.fieldtick.designsystem.levelColor
+import app.fieldtick.model.AlarmLevel
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -293,7 +295,7 @@ internal class MapOverlays {
         private const val POSITION_COLOR = "#1a73e8"
         private const val STALE_COLOR = "#80868b"
         private const val GUIDE_COLOR = "#1a73e8"
-        /** = LevelColors.lost (connection lost → where the detector was last heard). */
+        /** = levelColor(AlarmLevel.CONNECTION_LOST) (connection lost → where the detector was last heard). */
         private const val DETECTOR_COLOR = "#6a1b9a"
 
         /** A soft "beam" cone pointing up from the bitmap centre (the position dot sits on top). */

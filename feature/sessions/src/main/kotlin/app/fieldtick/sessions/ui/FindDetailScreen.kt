@@ -1,5 +1,7 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.levelColor
+import app.fieldtick.model.AlarmLevel
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -656,7 +658,7 @@ private fun MeasureRockButton(onStartRockMeasurement: () -> Unit) {
 @Composable
 internal fun RockStateChip(rock: RockUi) {
     val (text, accent) = when {
-        rock.compliant -> "✓ " + stringResource(R.string.st_rock_standard) to app.fieldtick.designsystem.LevelColors.calm
+        rock.compliant -> "✓ " + stringResource(R.string.st_rock_standard) to app.fieldtick.designsystem.levelColor(AlarmLevel.NONE)
         !rock.backgroundKnown -> stringResource(R.string.st_rock_no_bg) to MaterialTheme.colorScheme.error
         rock.settled -> stringResource(R.string.st_rock_settled) to MaterialTheme.colorScheme.primary
         else -> stringResource(R.string.st_rock_cut_short) to MaterialTheme.colorScheme.secondary

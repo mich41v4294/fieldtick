@@ -1,5 +1,6 @@
 package app.fieldtick.live
 
+import app.fieldtick.designsystem.levelColor
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -56,7 +57,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.model.AlarmLevel
 import kotlin.math.ceil
 import app.fieldtick.designsystem.FtTonalButton
@@ -313,7 +313,7 @@ internal fun SessionCard(state: LiveUiState, actions: LiveActions, modifier: Mod
         val statusText: @Composable (Modifier) -> Unit = { textModifier ->
             Column(textModifier.semantics(mergeDescendants = true) {}) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (rec.active) Icon(Icons.Rounded.FiberManualRecord, null, Modifier.size(14.dp), tint = LevelColors.danger)
+                    if (rec.active) Icon(Icons.Rounded.FiberManualRecord, null, Modifier.size(14.dp), tint = levelColor(AlarmLevel.DANGER))
                     Text(
                         stringResource(if (rec.active) R.string.live_recording else R.string.live_not_recording),
                         style = MaterialTheme.typography.titleSmall,
@@ -451,7 +451,7 @@ private fun RecordSplitButton(state: LiveUiState, actions: LiveActions) {
     val recording = state.recording.active
     // Glove mode: both halves are at least tokens.touch (64 dp) in each direction.
     val height = if (tokens.glove) tokens.touch else SplitButtonDefaults.SmallContainerHeight
-    val danger = LevelColors.danger
+    val danger = levelColor(AlarmLevel.DANGER)
     SplitButtonLayout(
         leadingButton = {
             SplitButtonDefaults.LeadingButton(

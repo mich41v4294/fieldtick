@@ -1,5 +1,6 @@
 package app.fieldtick.map.ui
 
+import app.fieldtick.designsystem.levelColor
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
@@ -57,7 +58,7 @@ import kotlin.math.roundToInt
  *   As documented on [MapPosition.headingDeg] the compass input is magnetic-north referenced and the
  *   GPS course true-north referenced; the heading is used as given, exactly like the phone's own
  *   compass app.
- * @param accentColor e.g. the find's level colour (`LevelColors.of(level)`).
+ * @param accentColor e.g. the find's level colour (`levelColor(level)`).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

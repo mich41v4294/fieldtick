@@ -2,6 +2,7 @@
 
 package app.fieldtick.designsystem
 
+import app.fieldtick.model.AlarmLevel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -113,11 +114,11 @@ private fun GalleryStatus() {
         }
         FtLegend(
             listOf(
-                FtLegendItem("Normal", LevelColors.calm),
-                FtLegendItem("Notice", LevelColors.notice),
-                FtLegendItem("Warning", LevelColors.warning),
-                FtLegendItem("Danger", LevelColors.danger),
-                FtLegendItem("Connection lost", LevelColors.lost, MaterialShapes.Diamond.toShape()),
+                FtLegendItem("Normal", levelColor(AlarmLevel.NONE)),
+                FtLegendItem("Notice", levelColor(AlarmLevel.NOTICE)),
+                FtLegendItem("Warning", levelColor(AlarmLevel.WARNING)),
+                FtLegendItem("Danger", levelColor(AlarmLevel.DANGER)),
+                FtLegendItem("Connection lost", levelColor(AlarmLevel.CONNECTION_LOST), MaterialShapes.Diamond.toShape()),
             ),
         )
     }

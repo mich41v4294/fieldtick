@@ -1,5 +1,6 @@
 package app.fieldtick.ui.car
 
+import app.fieldtick.designsystem.levelColor
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -97,8 +98,8 @@ import app.fieldtick.designsystem.FtStatusChip
 import app.fieldtick.designsystem.FtSupportingText
 import app.fieldtick.designsystem.FtSwitchRow
 import app.fieldtick.designsystem.FtTone
-import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LevelPalette
 import app.fieldtick.live.LiveFormat
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.prefs.CarTheme
@@ -643,14 +644,9 @@ private fun SummaryRow(label: Int, value: String) {
     }
 }
 
-/** Level colour with enough contrast on the dark car theme (the brand reds and purple are too dim on near-black). */
-internal fun carLevelColor(level: AlarmLevel, dark: Boolean): Color = if (!dark) LevelColors.of(level) else when (level) {
-    AlarmLevel.NONE -> Color(0xFF7EE0A8)
-    AlarmLevel.NOTICE -> Color(0xFFFFC857)
-    AlarmLevel.WARNING -> Color(0xFFFF8A65)
-    AlarmLevel.DANGER -> Color(0xFFFF6B6B)
-    AlarmLevel.CONNECTION_LOST -> Color(0xFFD7A8F0)
-}
+/** Level colour for the car screen: the day variant on the light theme, the on-black variant on the dark (night) one. */
+internal fun carLevelColor(level: AlarmLevel, dark: Boolean): Color =
+    Color(LevelPalette.color(level, if (dark) LevelPalette.Variant.ON_BLACK else LevelPalette.Variant.LIGHT))
 
 // ---- text helpers ------------------------------------------------------------------------------------
 

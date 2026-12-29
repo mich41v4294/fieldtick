@@ -1,5 +1,6 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.levelColor
 import androidx.compose.runtime.mutableIntStateOf
 import app.fieldtick.export.ShareTrim
 import app.fieldtick.export.TrimSpec
@@ -112,7 +113,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.designsystem.connectedToggleButtonShapes
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.sessions.R
@@ -694,7 +694,7 @@ private fun ProfileBlock(state: SessionDetailUiState, playback: SessionPlayback)
         Column(Modifier.padding(start = 8.dp, end = 12.dp, top = 12.dp, bottom = 10.dp)) {
             Row(Modifier.padding(start = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 LegendSwatch(listOf(MaterialTheme.colorScheme.secondary), line = false, stringResource(R.string.st_profile_elevation) + " (m)")
-                LegendSwatch(listOf(LevelColors.of(AlarmLevel.NONE), LevelColors.of(AlarmLevel.NOTICE), LevelColors.of(AlarmLevel.WARNING)), line = true, stringResource(R.string.st_chart_title) + " (" + unit.label + ")")
+                LegendSwatch(listOf(levelColor(AlarmLevel.NONE), levelColor(AlarmLevel.NOTICE), levelColor(AlarmLevel.WARNING)), line = true, stringResource(R.string.st_chart_title) + " (" + unit.label + ")")
             }
             ElevationProfileChart(
                 ui = ui,
@@ -829,7 +829,7 @@ private fun MiniFindCard(f: FindItem, display: SessionsDisplay, onClick: () -> U
         Column {
             Box {
                 PhotoImage(f.coverPhoto, null, Modifier.fillMaxWidth().height(96.dp), maxSidePx = 400)
-                Box(Modifier.padding(6.dp).size(10.dp).background(LevelColors.of(f.level), CircleShape))
+                Box(Modifier.padding(6.dp).size(10.dp).background(levelColor(f.level), CircleShape))
             }
             Column(Modifier.padding(10.dp)) {
                 Text(findTitle(f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -913,7 +913,7 @@ private fun TimelineBlock(events: List<TimelineEvent>, display: SessionsDisplay,
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 8.dp).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
             shown.forEachIndexed { i, e ->
-                val accent = if (e.level >= AlarmLevel.NOTICE) LevelColors.of(e.level) else MaterialTheme.colorScheme.secondary
+                val accent = if (e.level >= AlarmLevel.NOTICE) levelColor(e.level) else MaterialTheme.colorScheme.secondary
                 val row = Modifier.fillMaxWidth().height(IntrinsicSize.Min)
                 Surface(
                     onClick = { e.findId?.let(onOpenFind) },

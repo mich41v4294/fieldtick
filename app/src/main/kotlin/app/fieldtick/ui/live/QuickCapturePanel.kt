@@ -1,5 +1,6 @@
 package app.fieldtick.ui.live
 
+import app.fieldtick.designsystem.levelColor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -77,7 +78,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import app.fieldtick.R
 import app.fieldtick.data.db.FindVisibility
-import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.designsystem.ftMinTouchTarget
 import app.fieldtick.designsystem.ftSunlightBorder
 import app.fieldtick.live.LiveFormat
@@ -205,7 +205,7 @@ private fun Header(ui: QuickCaptureUi, live: QuickCaptureLive, actions: QuickCap
         val summary = live.rate?.replace("/", "/\u2060")?.let { stringResource(R.string.ft_qc_summary, captured, it, levelLabel(live.level)) }
             ?: stringResource(R.string.ft_qc_summary_nodata, captured)
         Row(verticalAlignment = Alignment.Top, modifier = Modifier.semantics(mergeDescendants = true) {}) {
-            Box(Modifier.padding(top = 6.dp).size(10.dp).background(LevelColors.of(live.level), CircleShape))
+            Box(Modifier.padding(top = 6.dp).size(10.dp).background(levelColor(live.level), CircleShape))
             Spacer(Modifier.width(8.dp))
             Text(summary, style = MaterialTheme.typography.bodyMedium)
         }

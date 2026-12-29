@@ -65,4 +65,12 @@ class PolygonSimplifierTest {
         assertThat(r.verticesAfter).isAtMost(500)
         assertThat(r.polygon.isUsable).isTrue()
     }
+
+    @Test fun aSingleRingGivesTheSameCornersAsBoundaryWalk() {
+        val raw = ring(3_000, 400.0)
+        val viaWalk = BoundaryWalk.simplifyClosed(raw, PolygonSimplifier.START_TOLERANCE_M, maxPoints = 2_000)
+        val viaPolygon = PolygonSimplifier.simplify(GeoPolygon(raw), maxVertices = 2_000)
+        assertThat(viaPolygon.polygon.outer).isEqualTo(viaWalk)
+        assertThat(viaPolygon.polygon.holes).isEmpty()
+    }
 }

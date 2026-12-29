@@ -29,15 +29,12 @@ object PolygonSimplifier {
         if (before <= maxVertices || polygon.outer.isEmpty()) return Result(polygon, before, before)
         val all = polygon.outer + polygon.holes.flatten()
         val proj = LocalProjection.around(all)
-        val rings = (listOf(polygon.outer) + polygon.holes).map { ring ->
-            val open = if (ring.size >= 2 && ring.first() == ring.last()) ring.dropLast(1) else ring
-            open to (open.map(proj::toPoint) + proj.toPoint(open.first()))
-        }
+        val rings = (listOf(polygon.outer) + polygon.holes).map { BoundaryWalk.ClosedRing(BoundaryWalk.openRing(it), proj) }
         var tol = START_TOLERANCE_M
         var best: List<List<GeoPoint>>? = null
         while (true) {
-            val next = rings.mapIndexedNotNull { i, (open, path) ->
-                val kept = BoundaryWalk.douglasPeucker(path, tol).dropLast(1).map { open[it] }
+            val next = rings.mapIndexedNotNull { i, ring ->
+                val kept = ring.simplified(tol)
                 // A ring that cannot keep three corners: an outer ring ends the search, a hole just goes.
                 if (kept.size >= 3) kept else if (i == 0) return@mapIndexedNotNull null else emptyList()
             }
@@ -48,7 +45,7 @@ object PolygonSimplifier {
             tol *= 1.5
         }
         // Even a huge tolerance left too many (or the outer ring collapsed first): thin evenly, keeping the shape's order.
-        var out = best ?: listOf(evenly(rings[0].first, maxVertices))
+        var out = best ?: listOf(evenly(BoundaryWalk.openRing(polygon.outer), maxVertices))
         if (out.sumOf { it.size } > maxVertices) out = listOf(evenly(out[0], maxVertices))
         val result = GeoPolygon(out.first(), out.drop(1))
         return Result(result, before, vertexCount(result))

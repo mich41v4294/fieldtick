@@ -2,6 +2,8 @@
 
 package app.fieldtick.designsystem
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -54,7 +56,8 @@ fun FtProgressBar(modifier: Modifier = Modifier, progress: (() -> Float)? = null
 @Composable
 fun FtLoadingRow(message: String, modifier: Modifier = Modifier) {
     androidx.compose.foundation.layout.Row(
-        modifier.fillMaxWidth(),
+        // One node for TalkBack: the indicator's description and the text say the same thing.
+        modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = message },
         horizontalArrangement = Arrangement.spacedBy(FtSpacing.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -180,6 +180,18 @@ subprojects {
 // Roborazzi task (recordRoborazziDebug, compareRoborazziDebug, ...) is requested, the test tasks of the screenshot modules
 // always run. Everything they depend on (compilation, resources) stays cacheable, so CI no longer needs --no-build-cache.
 val roborazziRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':').contains("Roborazzi") }
+
+// ---- Test forks ----------------------------------------------------------------------------------
+// Two test JVMs per test task (Gradle runs several tasks in parallel, 4 vCPU / 16 GB on a CI runner; the default test heap
+// is 512 MB, modules that need more set their own). Not for the screenshot suites: their rendering is recorded and compared
+// in dedicated jobs, one JVM keeps them as deterministic as before. A module can still set its own value.
+subprojects {
+    tasks.withType<Test>().configureEach {
+        if (!readmeShotsRequested && !roborazziRequested) {
+            maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 2)
+        }
+    }
+}
 subprojects {
     plugins.withId("io.github.takahirom.roborazzi") {
         extensions.configure<RoborazziExtension>("roborazzi") {

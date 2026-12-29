@@ -1,7 +1,7 @@
 package app.fieldtick.ui.diagnostics
 
+import app.fieldtick.codec.Digests
 import app.fieldtick.codec.toHex
-import java.security.MessageDigest
 import java.util.Locale
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -22,7 +22,7 @@ class DebugRedactor(private val salt: String) {
     fun hash(value: String?): String {
         val v = value?.trim()?.uppercase(Locale.ROOT).orEmpty()
         if (v.isEmpty()) return ""
-        val d = MessageDigest.getInstance("SHA-256").digest((salt + "\u0000" + v).toByteArray(Charsets.UTF_8))
+        val d = Digests.sha256((salt + "\u0000" + v).toByteArray(Charsets.UTF_8))
         return "#" + d.copyOf(4).toHex()
     }
 

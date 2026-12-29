@@ -34,6 +34,7 @@ dependencies {
     api(project(":core:detector"))
     api(project(":core:export"))
     implementation(project(":core:designsystem"))
+    implementation(project(":core:json"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)

@@ -1,8 +1,8 @@
 package app.fieldtick.capture
 
+import app.fieldtick.codec.Digests
 import app.fieldtick.codec.hexToBytesOrNull
 import app.fieldtick.codec.toHex
-import java.security.MessageDigest
 import java.util.Locale
 
 /** Turns an identifier into a short stable code such as `#1a2b3c4d` (salted, not reversible). */
@@ -15,7 +15,7 @@ class SaltedHasher(private val salt: String) : IdHasher {
     override fun hash(value: String): String {
         val v = value.trim().uppercase(Locale.ROOT)
         if (v.isEmpty()) return ""
-        val d = MessageDigest.getInstance("SHA-256").digest((salt + "\u0000" + v).toByteArray(Charsets.UTF_8))
+        val d = Digests.sha256((salt + "\u0000" + v).toByteArray(Charsets.UTF_8))
         return "#" + d.copyOf(4).toHex()
     }
 }

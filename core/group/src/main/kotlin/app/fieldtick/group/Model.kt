@@ -1,5 +1,6 @@
 package app.fieldtick.group
 
+import app.fieldtick.codec.Digests
 import app.fieldtick.codec.Hex
 
 /** 16-byte member identity: `SHA-256(signPub65 || agreePub65)[0..16)`, 32 lowercase hex characters. */
@@ -11,6 +12,9 @@ value class MemberId(val hex: String) {
 
     companion object {
         fun of(bytes: ByteArray): MemberId { require(bytes.size == 16); return MemberId(Hex.encode(bytes)) }
+
+        /** The self-certifying id of a key pair: the first 16 bytes of SHA-256(signPub + agreePub). */
+        fun derive(signPub: ByteArray, agreePub: ByteArray): MemberId = of(Digests.sha256(signPub, agreePub).copyOf(16))
     }
 }
 
@@ -103,7 +107,7 @@ class Envelope(
 
     /** Short content hash used to detect equivocation (same stream and seq, different bytes). */
     val hash: ByteArray by lazy(LazyThreadSafetyMode.NONE) {
-        java.security.MessageDigest.getInstance("SHA-256").digest(bytes).copyOf(8)
+        Digests.sha256(bytes).copyOf(8)
     }
 
     override fun equals(other: Any?): Boolean =

@@ -55,6 +55,7 @@ kotlin {
 dependencies {
     api(project(":core:drive-api"))
     implementation(project(":core:codec"))
+    implementation(project(":core:json"))
     implementation(project(":core:data"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)

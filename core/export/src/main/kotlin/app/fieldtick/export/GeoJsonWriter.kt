@@ -1,5 +1,6 @@
 package app.fieldtick.export
 
+import app.fieldtick.codec.JsonWriter
 import java.io.OutputStream
 import java.io.Writer
 
@@ -28,7 +29,7 @@ object GeoJsonWriter {
         /** More tracks (other members of a group outing, already filtered for the destination). */
         extraTracks: List<ExportTrack> = emptyList(),
     ) {
-        val j = JsonWriter(out, pretty)
+        val j = JsonWriter(out, pretty, endWithNewline = true)
         j.beginObject()
         j.name("type").value("FeatureCollection")
         j.name("features").beginArray()

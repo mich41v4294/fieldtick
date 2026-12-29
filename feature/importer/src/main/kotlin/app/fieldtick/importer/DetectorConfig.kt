@@ -1,5 +1,6 @@
 package app.fieldtick.importer
 
+import app.fieldtick.json.str
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -87,8 +88,6 @@ data class DetectorConfigEnvelope(
                 createdAt = createdAt,
             )
         }
-
-        private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
     }
 }
 

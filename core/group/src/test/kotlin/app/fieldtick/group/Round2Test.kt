@@ -54,7 +54,7 @@ class Round2Test {
 
     @Test fun anAccompliceAdmittedThroughARevokedMembersEndorsementIsASuspect() {
         val o = MemberId("00000000000000000000000000000001")
-        fun mk(n: Int): Triple<MemberId, ByteArray, ByteArray> { val sp = ByteArray(65) { (n + it).toByte() }; val ap = ByteArray(65) { (n * 3 + it).toByte() }; return Triple(RosterFold.memberIdOf(sp, ap), sp, ap) }
+        fun mk(n: Int): Triple<MemberId, ByteArray, ByteArray> { val sp = ByteArray(65) { (n + it).toByte() }; val ap = ByteArray(65) { (n * 3 + it).toByte() }; return Triple(MemberId.derive(sp, ap), sp, ap) }
         val org = mk(1); val b = mk(2); val c = mk(3)
         val seed = listOf(Member(org.first, org.second, org.third, "O", 0, Role.ORGANIZER, MemberState.ACTIVE))
         fun end(w: MemberId, seq: Long, hlc: Long, s: Triple<MemberId, ByteArray, ByteArray>) = GroupEvent.Endorsed(w, seq, hlc, s.first, s.second, s.third, "n", 0, Role.MEMBER)

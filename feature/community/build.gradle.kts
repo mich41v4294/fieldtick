@@ -25,6 +25,7 @@ kotlin {
 dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:model"))
+    implementation(project(":core:codec"))
     implementation(project(":core:location"))
     implementation(project(":feature:map"))
     // Shared record components (level glyph/badge, stats, section titles) so community details look like own finds.

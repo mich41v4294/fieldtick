@@ -267,6 +267,31 @@ indices, `A`/`V` flags), [bGeigie Nano specifications](https://github.com/Safeca
 [Safecast map methodology](https://map.safecast.org/methodology.html) (`CPM/350`). The README's example line shows checksum `6D`, which
 does not match the NMEA XOR of its own text (`58`), so tests use real lines from the public issue tracker instead.
 
+### Export: Safecast-ready `.LOG`
+
+Records › Export (session sheet) › **Safecast log (.LOG)** writes the walk as a bGeigie Nano log (`BgeigieLogWriter`, the counterpart of the
+reader, same `$BNRDD` layout and checksum). The user uploads the file at safecast.org (account, moderation) themselves; the app makes **no
+network request**. The file contains the track: the sheet's "Trim start and end" applies like for every other export.
+
+- **Rows:** one per 5 s (the bGeigie's own cadence), written on the last fixed sample of each 5 s slot, UTC `yyyy-MM-ddTHH:mm:ssZ`.
+  Samples without a usable position (not finite, out of range, exactly 0/0) are skipped; no row is written with a made-up position.
+  A walk with no fix at all is refused with the "needs GPS" message.
+- **Coordinates:** `DDMM.MMMM` / `DDDMM.MMMM` with `N`/`S`, `E`/`W` (a minute value that rounds to 60 carries into the degrees); GPS flag `A`.
+- **CPM is derived, not counted:** mean dose rate of the preceding 60 s of fixed samples x **334 CPM per µSv/h** (the Nano / LND 7317
+  factor the reader uses the other way round); the 5 s field is the current rate per 5 s and the total a running sum; the counter flag is
+  `A` for a nonzero CPM. For a detector other than a bGeigie this is an estimate that is comparable to a Nano only for Cs-137-like
+  spectra, so the in-app description and the file's `#` comment say so. Safecast's own importer accepts any `$BNRDD` row with valid
+  flags (see below) and its tile map divides by 350 for all bGeigies, so the uploaded values are an approximation either way.
+- **Header:** `# NEW LOG`, `# format=1.2.9nano` (the importer takes the version from it), `# deadtime=off`, then `# generator=` (with the
+  334 factor) and `# detector=` model comments; the importer ignores comments.
+- **Device id:** a made-up number 900000..999999 derived from the serial's hash (the serial itself is never written); satellites `0`
+  (unknown), HDOP = fix accuracy / 5 m (`0.00` if unknown), altitude `0.0` if unknown. **File name:** device id + UTC month + day +
+  `.LOG` (like the device's `21080716.LOG`).
+- **Safecast's side (public source: `bgeigie_import.rb`):** lines need >= 13 fields, a known header, ISO date, `A`/`V` flags, parseable
+  coordinates; no file-name or size rule. Auto-approval additionally wants CPM 1..120, at most 50 % void-GPS rows and a device id with
+  prior approved imports, so a first upload from a new device id waits for manual moderation. Safecast documents no calibration for
+  non-bGeigie devices; whether they accept such data is their decision, which is why the app only produces the file.
+
 ## Shared trips (`.fieldtick`)
 
 Server-less sharing of a prospecting trip between friends: **Records › Share trip…** (one session, via the export sheet) or **long-press sessions in Records** to select several, then the share icon. The result is one file that is sent with the normal Android share sheet (or saved with "Save to…"). There are no accounts and no network: nothing leaves the phone unless the user sends the file ("no data collected" stays true).

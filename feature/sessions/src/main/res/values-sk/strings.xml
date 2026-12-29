@@ -145,6 +145,8 @@
     <string name="st_fmt_kml_desc">Google Earth, farebne podľa dávkového príkonu</string>
     <string name="st_fmt_geojson">GeoJSON</string>
     <string name="st_fmt_geojson_desc">QGIS a webové mapy</string>
+    <string name="st_fmt_log">Záznam Safecast (.LOG)</string>
+    <string name="st_fmt_log_desc">Pre safecast.org: nahráte ho sami, aplikácia nič neposiela. CPM je odhad z príkonu dávky (334\u00A0CPM na µSv/h); obsahuje vašu trasu</string>
     <string name="st_needs_gps">Vyžaduje GPS</string>
     <string name="st_exporting">Exportuje sa…</string>
 

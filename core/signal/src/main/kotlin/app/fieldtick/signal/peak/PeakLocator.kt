@@ -108,7 +108,7 @@ object PeakLocator {
     ): PeakResult {
         if (!backgroundCps.isFinite() || backgroundCps < 0) return PeakResult.Unavailable(PeakUnavailable.TOO_LITTLE_DATA)
         val usableFixes = fixes
-            .filter { it.lat.isFinite() && it.lon.isFinite() && GeoPoint(it.lat, it.lon).isValid }
+            .filter { it.lat.isFinite() && it.lon.isFinite() && GeoPoint(it.lat, it.lon).isUsable }
             .filter { (it.accuracyM ?: DEFAULT_ACCURACY_M).let { a -> a.isFinite() && a <= params.maxAccuracyM } }
             .sortedBy { it.wallMs }
             .distinctBy { it.wallMs }

@@ -322,7 +322,7 @@ class TripContent(
 /** Snaps positions to a grid (same deterministic grid as [CoordinateBlur]) and drops altitude and accuracy detail. */
 object TripPrivacy {
     private fun valid(lat: Double, lon: Double) =
-        Coordinates.isValid(lat, lon)
+        Coordinates.isUsable(lat, lon)
 
     /** [meters] `<= 0` returns the track unchanged. Samples without a valid position keep none. */
     fun round(t: TripTrack, meters: Int): TripTrack {
@@ -901,7 +901,7 @@ class TripArchive private constructor(
             val lat = doubles(samples, "lat", n)
             val lon = doubles(samples, "lon", n)
             for (i in 0 until n) {
-                if (!Coordinates.isValid(lat[i], lon[i])) { lat[i] = Double.NaN; lon[i] = Double.NaN }
+                if (!Coordinates.isUsable(lat[i], lon[i])) { lat[i] = Double.NaN; lon[i] = Double.NaN }
             }
             val start = plausibleMs(o["startMs"] as? Double) ?: wallMs.minOrNull() ?: throw TripException(TripError.CORRUPT, "Session without a start time")
             val end = plausibleMs(o["endMs"] as? Double) ?: wallMs.maxOrNull() ?: start
@@ -1006,7 +1006,7 @@ class TripArchive private constructor(
             if (coords != null && coords.size >= 2) {
                 val x = coords[0] as? Double
                 val y = coords[1] as? Double
-                if (x != null && y != null && Coordinates.isValid(y, x)) {
+                if (x != null && y != null && Coordinates.isUsable(y, x)) {
                     lon = x; lat = y
                 }
             }

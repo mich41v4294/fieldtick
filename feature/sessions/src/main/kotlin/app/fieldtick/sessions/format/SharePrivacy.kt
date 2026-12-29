@@ -12,7 +12,7 @@ import app.fieldtick.geo.Coordinates
  * reported as the blur size.
  */
 object SharePrivacy {
-    private fun valid(lat: Double, lon: Double) = Coordinates.isValid(lat, lon)
+    private fun valid(lat: Double, lon: Double) = Coordinates.isUsable(lat, lon)
 
     /** Track with every point snapped to the [meters] grid; points with invalid positions are dropped. `meters <= 0` = unchanged. */
     fun blurTrack(points: List<ExportTrackPoint>, meters: Int): List<ExportTrackPoint> {

@@ -132,7 +132,7 @@ class MainActivity : ComponentActivity() {
         if (intent.action == ACTION_NAVIGATE_SPOT) {
             val lat = intent.getDoubleExtra(EXTRA_LAT, Double.NaN)
             val lon = intent.getDoubleExtra(EXTRA_LON, Double.NaN)
-            if (Coordinates.isValid(lat, lon)) {
+            if (Coordinates.isUsable(lat, lon)) {
                 val name = intent.getStringExtra(EXTRA_NAME).orEmpty().take(60)
                 requests.trySend(AppRequest.NavigateTo(MapFocus.Target(
                     lat, lon, name, kind = NavKind.REVISIT_SPOT,

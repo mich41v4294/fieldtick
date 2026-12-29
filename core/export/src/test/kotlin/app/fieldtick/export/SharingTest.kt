@@ -83,6 +83,16 @@ class CoordinateBlurTest {
     }
 
     @Test
+    fun nullIslandIsRejectedForBlurAndMapUrl() {
+        assertThrows(IllegalArgumentException::class.java) { CoordinateBlur.blur(0.0, 0.0, 100) }
+        assertThrows(IllegalArgumentException::class.java) { CoordinateBlur.blur(0.0, 0.0, 0) }
+        assertThrows(IllegalArgumentException::class.java) { ZhavaMista.mapUrl(0.0, 0.0) }
+        // Only the exact pair is a "no fix": the equator and the prime meridian alone are fine.
+        assertThat(CoordinateBlur.blur(0.0, 14.5, 0).lat).isEqualTo(0.0)
+        assertThat(ZhavaMista.mapUrl(0.0, 14.5)).contains("lat=0.000000")
+    }
+
+    @Test
     fun displayDecimals() {
         assertThat(CoordinateBlur.decimalsFor(0)).isEqualTo(6)
         assertThat(CoordinateBlur.decimalsFor(1)).isEqualTo(6)

@@ -295,6 +295,29 @@ class TripFormatTest {
         assertThat(TripPrivacy.round(t, 0)).isSameInstanceAs(t)
     }
 
+    @Test fun nullIslandSamplesAreTreatedAsNoFixOnRoundingAndImport() {
+        val t = track(sessionA)
+        t.lat[2] = 0.0; t.lon[2] = 0.0
+        val rounded = TripPrivacy.round(t, 100)
+        assertThat(rounded.lat[2].isNaN()).isTrue()
+        assertThat(rounded.lon[2].isNaN()).isTrue()
+        assertThat(rounded.lat[3].isNaN()).isFalse()
+        // A file written with a 0/0 sample reads back without a position for it.
+        val file = write(content(tracks = listOf(t)))
+        TripArchive.open(file).use { a ->
+            val back = a.readTrack(TripFormat.sessionEntry(t.uuid))
+            assertThat(back.lat[2].isNaN()).isTrue()
+            assertThat(back.lon[2].isNaN()).isTrue()
+            assertThat(back.lat[3].isNaN()).isFalse()
+        }
+    }
+
+    @Test fun findAtNullIslandImportsWithoutPosition() {
+        val f = find(findA, null).copy(lat = 0.0, lon = 0.0, spectrumUuid = null, rock = null)
+        val file = write(content(finds = listOf(f), spectra = emptyList()))
+        TripArchive.open(file).use { a -> assertThat(a.readFinds().single().hasPosition).isFalse() }
+    }
+
     @Test fun roundedFileRecordsPrecisionInManifest() {
         val file = write(content(rounded = 100))
         TripArchive.open(file).use { assertThat(it.manifest.roundedToM).isEqualTo(100) }

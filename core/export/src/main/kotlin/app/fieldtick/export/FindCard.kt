@@ -104,7 +104,7 @@ data class FindCard(
             val date = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
                 .withLocale(locale).withZone(zone).format(Instant.ofEpochMilli(find.wallMs))
             val name = placeName?.trim()?.takeIf { it.isNotEmpty() }
-            val coords = if (name == null && blurMeters != null && Coordinates.isValid(find.lat, find.lon)) {
+            val coords = if (name == null && blurMeters != null && Coordinates.isUsable(find.lat, find.lon)) {
                 val m = maxOf(blurMeters, SharingConfig.MIN_PUBLISH_BLUR_M)
                 CoordinateBlur.blur(find.lat, find.lon, m).let { it.copy(decimals = CoordinateBlur.coarseDecimalsFor(m)) }.format()
             } else {

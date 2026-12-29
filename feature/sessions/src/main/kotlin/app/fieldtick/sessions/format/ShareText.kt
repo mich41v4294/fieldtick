@@ -39,7 +39,7 @@ object ShareText {
     /** Blurred (publish-clamped) point, or null when unknown/invalid. */
     fun blurredPoint(lat: Double?, lon: Double?, blurMeters: Int, exactConfirmed: Boolean = false): CoordinateBlur.Shared? {
         if (lat == null || lon == null || !lat.isFinite() || !lon.isFinite()) return null
-        if (!Coordinates.isValid(lat, lon)) return null
+        if (!Coordinates.isUsable(lat, lon)) return null
         return CoordinateBlur.blur(lat, lon, SharingConfig.publishBlur(blurMeters, exactConfirmed))
     }
 

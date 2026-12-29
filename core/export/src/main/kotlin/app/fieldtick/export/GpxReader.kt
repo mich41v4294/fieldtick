@@ -605,7 +605,7 @@ object GpxReader {
                     XmlPullParser.END_TAG -> if (reader.name == start) break
                 }
             }
-            if (!Coordinates.isValid(lat, lon)) {
+            if (!Coordinates.isUsable(lat, lon)) {
                 error(pointPath(parent, tag, index), "invalid coordinates lat='$lat', lon='$lon'")
                 return null
             }
@@ -949,7 +949,7 @@ object GpxReader {
                 fun child(name: String): String? = node.children.firstOrNull { it.name.equals(name, true) }?.text
                 val lat = node.attributes["lat"]?.toDoubleOrNull() ?: child("lat")?.toDoubleOrNull() ?: return null
                 val lon = node.attributes["lon"]?.toDoubleOrNull() ?: child("lon")?.toDoubleOrNull() ?: return null
-                if (!Coordinates.isValid(lat, lon)) return null
+                if (!Coordinates.isUsable(lat, lon)) return null
                 return CustomMapPoint(lat, lon)
             }
 

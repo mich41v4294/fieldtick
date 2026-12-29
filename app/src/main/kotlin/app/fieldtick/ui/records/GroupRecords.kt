@@ -85,7 +85,7 @@ object GroupRecordsMapper {
 
     /** At most [GroupMemberRecordUi.MAX_TRACK_POINTS] evenly spaced points (first and last kept), in time order. */
     internal fun thinned(pts: List<TrackPoint>): List<Pair<Double, Double>> {
-        val sorted = pts.sortedBy { it.tMs }.filter { app.fieldtick.geo.Coordinates.isValid(it.lat, it.lon) }
+        val sorted = pts.sortedBy { it.tMs }.filter { app.fieldtick.geo.Coordinates.isUsable(it.lat, it.lon) }
         val max = GroupMemberRecordUi.MAX_TRACK_POINTS
         val picked = if (sorted.size <= max) sorted else List(max) { i -> sorted[(i.toLong() * (sorted.size - 1) / (max - 1)).toInt()] }
         return picked.map { it.lat to it.lon }

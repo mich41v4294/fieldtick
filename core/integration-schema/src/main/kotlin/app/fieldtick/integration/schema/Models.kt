@@ -268,7 +268,7 @@ object LocationCoarsener {
 
     fun coarsen(location: LocationPayload, meters: Int): LocationPayload? {
         if (!location.lat.isFinite() || !location.lon.isFinite()) return null
-        if (!Coordinates.isValid(location.lat, location.lon)) return null
+        if (!Coordinates.isUsable(location.lat, location.lon)) return null
         val acc = location.accuracy_m?.takeIf { it.isFinite() && it >= 0.0 }
         val alt = location.alt_m?.takeIf { it.isFinite() }
         if (meters <= 0) {

@@ -190,7 +190,7 @@ class BoundaryRecorder(private val maxAccuracyM: Float = MAX_ACCURACY_M, private
 
     /** Returns true when the fix was kept. */
     fun add(f: WalkFix): Boolean {
-        if (!GeoPoint(f.lat, f.lon).isValid || !f.accuracyM.isFinite() || f.accuracyM > maxAccuracyM) return false
+        if (!GeoPoint(f.lat, f.lon).isUsable || !f.accuracyM.isFinite() || f.accuracyM > maxAccuracyM) return false
         val last = kept.lastOrNull()
         if (last != null) {
             val d = Geo.distanceM(last.lat, last.lon, f.lat, f.lon)

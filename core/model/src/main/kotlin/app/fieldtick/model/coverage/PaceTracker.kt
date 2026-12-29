@@ -35,7 +35,7 @@ class PaceTracker(
 
     fun add(tMs: Long, lat: Double, lon: Double) {
         val p = GeoPoint(lat, lon)
-        if (!p.isValid) return
+        if (!p.isUsable) return
         if (recent.isNotEmpty() && (tMs <= lastMs || tMs - lastMs > maxAgeMs)) recent.clear()
         recent.addLast(Fix(tMs, p))
         lastMs = tMs

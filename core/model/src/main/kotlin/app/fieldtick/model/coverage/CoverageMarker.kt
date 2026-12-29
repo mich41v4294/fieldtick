@@ -129,7 +129,7 @@ class CoverageMarker(val params: CoverageParams = CoverageParams()) {
     }
 
     private fun usable(p: GeoPoint, accuracyM: Float?): Boolean =
-        p.isValid && (accuracyM == null || !accuracyM.isFinite() || accuracyM <= params.maxAccuracyM)
+        p.isUsable && (accuracyM == null || !accuracyM.isFinite() || accuracyM <= params.maxAccuracyM)
 
     private companion object {
         val EMPTY = LongArray(0)

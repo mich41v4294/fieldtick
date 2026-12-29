@@ -152,7 +152,7 @@ object DriveExport {
             total += dose * BGEIGIE_NANO_CPM_PER_USVH / 60.0 * dt
             val lat = s.lat
             val lon = s.lon
-            val located = lat != null && lon != null && Coordinates.isValid(lat, lon)
+            val located = lat != null && lon != null && Coordinates.isUsable(lat, lon)
             val body = listOf(
                 "BNRDD",
                 deviceId,

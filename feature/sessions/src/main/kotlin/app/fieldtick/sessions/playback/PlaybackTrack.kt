@@ -121,7 +121,7 @@ class PlaybackTrack private constructor(
         }
 
         private fun validFix(lat: Double?, lon: Double?): Boolean =
-            lat != null && lon != null && Coordinates.isValid(lat, lon)
+            lat != null && lon != null && Coordinates.isUsable(lat, lon)
 
         /** Linear interpolation of the profile elevation at [t]; clamps to the first/last point. */
         private fun interpolateElevation(p: TrackProfile, t: Long): Double {

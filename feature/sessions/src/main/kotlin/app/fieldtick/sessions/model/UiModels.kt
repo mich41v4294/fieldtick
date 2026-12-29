@@ -170,7 +170,7 @@ data class FindItem(
     val originLabel: String? = null,
 ) {
     val hasLocation: Boolean
-        get() = lat != null && lon != null && Coordinates.isValid(lat, lon)
+        get() = lat != null && lon != null && Coordinates.isUsable(lat, lon)
     val coverPhoto: PhotoRef? get() = photos.firstOrNull()
 
     /** Private / Group / Public. */

@@ -27,7 +27,7 @@ object ElevationSamplesCodec {
             val lat = f[0].toDoubleOrNull() ?: continue
             val lon = f[1].toDoubleOrNull() ?: continue
             val alt = f[2].toDoubleOrNull() ?: continue
-            if (Coordinates.isValid(lat, lon) && alt.isFinite() && alt in -500.0..9000.0) out += ElevationSample(lat, lon, alt)
+            if (Coordinates.isUsable(lat, lon) && alt.isFinite() && alt in -500.0..9000.0) out += ElevationSample(lat, lon, alt)
             if (out.size >= MAX_SAMPLES) break
         }
         return out

@@ -38,7 +38,7 @@ object CoordinateBlur {
      */
     fun blur(lat: Double, lon: Double, meters: Int): Shared {
         require(lat.isFinite() && lon.isFinite()) { "Non-finite coordinate" }
-        require(Coordinates.isValid(lat, lon)) { "Coordinate out of range: $lat, $lon" }
+        require(Coordinates.isUsable(lat, lon)) { "Coordinate out of range: $lat, $lon" }
         if (meters <= 0) return Shared(lat, lon, 0, 6)
         val snapped = GridSnap.snap(lat, lon, meters)
         return Shared(snapped.lat, snapped.lon, meters, decimalsFor(meters))
@@ -72,7 +72,7 @@ object ZhavaMista {
      * Coordinates use 6 decimals and a dot (Locale.ROOT); [zoom] is clamped to 1..20.
      */
     fun mapUrl(lat: Double, lng: Double, zoom: Int = 16): String {
-        require(Coordinates.isValid(lat, lng)) {
+        require(Coordinates.isUsable(lat, lng)) {
             "Invalid coordinate $lat, $lng"
         }
         return MAP_BASE_URL + "?lat=" + ExportFormat.fixed(lat, 6) + "&lng=" + ExportFormat.fixed(lng, 6) +

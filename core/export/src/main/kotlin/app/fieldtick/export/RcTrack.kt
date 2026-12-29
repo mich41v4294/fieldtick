@@ -215,7 +215,7 @@ object RcTrackReader {
             val lon = dbl(cLon)
             val dose = dbl(cDose)
             if (wall == null || lat == null || lon == null || dose == null ||
-                !Coordinates.isValid(lat, lon)
+                !Coordinates.isUsable(lat, lon)
             ) {
                 skipped++
                 continue
@@ -271,7 +271,7 @@ object RcTrackReader {
             val date = (o["date"] as? Double)
             val dose = (o["doseRate"] as? Double)
             if (lat == null || lon == null || date == null || dose == null ||
-                !Coordinates.isValid(lat, lon)
+                !Coordinates.isUsable(lat, lon)
             ) {
                 skipped++
                 continue

@@ -24,8 +24,7 @@ data class RevisitSpot(val id: String, val lat: Double, val lon: Double, val nam
  * Car mode "revisit" spots: a flag marker of their own (not a find, not a group marker). A tap reports the spot so the
  * host can start "Navigate to". Spots are never published anywhere; this only draws what is stored on the phone.
  */
-class RevisitMapPlugin : MapOverlayPlugin {
-    private var style: Style? = null
+class RevisitMapPlugin : GeoJsonOverlayPlugin() {
     private var json = EMPTY
     private var spots: List<RevisitSpot> = emptyList()
     private var image: Bitmap? = null
@@ -41,13 +40,14 @@ class RevisitMapPlugin : MapOverlayPlugin {
     fun update(newSpots: List<RevisitSpot>) {
         spots = newSpots
         json = toGeoJson(newSpots)
-        val st = style ?: return
-        if (st.isFullyLoaded) st.getSourceAs<GeoJsonSource>(SRC)?.setGeoJson(json)
+        setSourceJson(SRC, json)
     }
 
-    override fun install(map: MapLibreMap, style: Style, belowLayerId: String) {
-        this.style = style
-        if (!style.isFullyLoaded || style.getSource(SRC) != null) return
+    override val sourceIds = listOf(SRC)
+    override val layerIds = listOf(LAYER)
+    override fun imageIds() = listOf(IMAGE)
+
+    override fun addContent(style: Style, belowLayerId: String) {
         val bmp = image ?: drawFlag(density).also { image = it }
         style.addImage(IMAGE, bmp)
         style.addSource(GeoJsonSource(SRC, json, GeoJsonOptions().withBuffer(32)))
@@ -56,12 +56,9 @@ class RevisitMapPlugin : MapOverlayPlugin {
             PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
             PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true),
         )
-        val anchor = belowLayerId.takeIf { style.getLayer(it) != null }
-        if (anchor != null) style.addLayerBelow(layer, anchor) else style.addLayer(layer)
+        addBelow(style, layer, belowLayerId)
         applyVisibility()
     }
-
-    override fun detach() { style = null }
 
     override fun onMapClick(map: MapLibreMap, latLng: LatLng, density: Float): Boolean {
         if (!visible || style == null) return false
@@ -76,8 +73,7 @@ class RevisitMapPlugin : MapOverlayPlugin {
     }
 
     private fun applyVisibility() {
-        val st = style ?: return
-        if (!st.isFullyLoaded) return
+        val st = readyStyle ?: return
         st.getLayer(LAYER)?.setProperties(PropertyFactory.visibility(if (visible) Property.VISIBLE else Property.NONE))
     }
 

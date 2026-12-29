@@ -35,9 +35,7 @@ import org.maplibre.android.style.sources.GeoJsonSource
  * Fed with a pure [GroupMapState] (see `GroupMapGeoJson`); a tap reports an id through [onMemberTap], [onFindTap]
  * or [onAlarmTap] so the host can show a callout with "Navigate to" / "Keep".
  */
-class GroupMapPlugin : MapOverlayPlugin {
-    private var style: Style? = null
-    private var anchorId: String? = null
+class GroupMapPlugin : GeoJsonOverlayPlugin() {
     private var state: GroupMapState = GroupMapState.EMPTY
     private var membersJson = GeoJsonBuilder.EMPTY
     private var tracksJson = GeoJsonBuilder.EMPTY
@@ -81,18 +79,17 @@ class GroupMapPlugin : MapOverlayPlugin {
     private class Built(val members: String, val tracks: String, val finds: String, val alarms: String, val images: Map<String, Bitmap>)
 
     private fun push() {
-        val st = style ?: return
-        if (!st.isFullyLoaded) return
-        st.getSourceAs<GeoJsonSource>(SRC_MEMBERS)?.setGeoJson(membersJson)
-        st.getSourceAs<GeoJsonSource>(SRC_TRACKS)?.setGeoJson(tracksJson)
-        st.getSourceAs<GeoJsonSource>(SRC_FINDS)?.setGeoJson(findsJson)
-        st.getSourceAs<GeoJsonSource>(SRC_ALARMS)?.setGeoJson(alarmsJson)
+        setSourceJson(SRC_MEMBERS, membersJson)
+        setSourceJson(SRC_TRACKS, tracksJson)
+        setSourceJson(SRC_FINDS, findsJson)
+        setSourceJson(SRC_ALARMS, alarmsJson)
     }
 
-    override fun install(map: MapLibreMap, style: Style, belowLayerId: String) {
-        this.style = style
-        anchorId = belowLayerId
-        if (!style.isFullyLoaded || style.getSource(SRC_MEMBERS) != null) return
+    override val sourceIds = listOf(SRC_MEMBERS, SRC_TRACKS, SRC_FINDS, SRC_ALARMS)
+    override val layerIds = listOf(L_TRACKS, L_FINDS, L_ALARMS, L_WEDGE, L_MEMBERS)
+    override fun imageIds() = images.keys + WEDGE
+
+    override fun addContent(style: Style, belowLayerId: String) {
         for ((k, bmp) in images) style.addImage(k, bmp)
         style.addImage(WEDGE, drawWedge(density))
         val opts = { GeoJsonOptions().withBuffer(32) }
@@ -129,12 +126,9 @@ class GroupMapPlugin : MapOverlayPlugin {
                 PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true),
             ),
         )
-        val anchor = belowLayerId.takeIf { style.getLayer(it) != null }
-        for (l in layers) if (anchor != null) style.addLayerBelow(l, anchor) else style.addLayer(l)
+        for (l in layers) addBelow(style, l, belowLayerId)
         applyVisibility()
     }
-
-    override fun detach() { style = null; anchorId = null }
 
     override fun onMapClick(map: MapLibreMap, latLng: LatLng, density: Float): Boolean {
         if (!visible) return false
@@ -154,8 +148,7 @@ class GroupMapPlugin : MapOverlayPlugin {
     }
 
     private fun applyVisibility() {
-        val st = style ?: return
-        if (!st.isFullyLoaded) return
+        val st = readyStyle ?: return
         val v = PropertyFactory.visibility(if (visible) Property.VISIBLE else Property.NONE)
         for (id in listOf(L_TRACKS, L_FINDS, L_ALARMS, L_WEDGE, L_MEMBERS)) st.getLayer(id)?.setProperties(v)
     }

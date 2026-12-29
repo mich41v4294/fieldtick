@@ -415,15 +415,15 @@ class GattTransport(
             if (status == null) {
                 log("GATT: no disconnect confirmation within $timeoutMs ms; closing anyway (the stack may keep the link a while)")
             } else {
-                log("GATT: client down ${monotonicMs() - started} ms after disconnect()")
+                log("GATT: client down ${monotonicMs() - started}\u00A0ms after disconnect()")
             }
             close()
             // Only a disconnect this app asked for can leave the radio link up; a loss the radio reported is over.
             if (listening && (status == null || status == BluetoothGatt.GATT_SUCCESS)) {
                 val down = withTimeoutOrNull(aclTimeoutMs) { aclDown.await() }
                 log(
-                    if (down != null) "GATT: radio link down ${monotonicMs() - started} ms after disconnect()"
-                    else "GATT: radio link still up $aclTimeoutMs ms after disconnect(); connecting anyway",
+                    if (down != null) "GATT: radio link down ${monotonicMs() - started}\u00A0ms after disconnect()"
+                    else "GATT: radio link still up $aclTimeoutMs\u00A0ms after disconnect(); connecting anyway",
                 )
             }
         } finally {

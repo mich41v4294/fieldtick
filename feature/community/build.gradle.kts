@@ -25,7 +25,6 @@ kotlin {
 dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:model"))
-    implementation(project(":core:location"))
     implementation(project(":feature:map"))
     // Shared record components (level glyph/badge, stats, section titles) so community details look like own finds.
     implementation(project(":feature:sessions"))
@@ -49,7 +48,6 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)

@@ -16,6 +16,23 @@ GitHub Actions workflows build, check and release FieldTick:
 | [`fuzz.yml`](../.github/workflows/fuzz.yml) | nightly on `main`, by hand | Coverage-guided fuzzing of the parsers and codecs in `core/fuzz`; never a pull-request check. |
 | [`dependency-graph.yml`](../.github/workflows/dependency-graph.yml) | pushes to `main`, pull requests, by hand | Submits the resolved Gradle dependencies to GitHub's dependency graph (Dependabot alerts, dependency review). |
 
+Two informational jobs of `ci.yml` are not part of the required check (`build` does not wait for them):
+
+- **Coverage (informational)** runs on `main` and on pull requests labelled `coverage`. It runs every debug unit test with Kotlinx Kover
+  (`-Pfieldtick.coverage=true`), writes a per-package-group table to the job summary and uploads the HTML and XML report as the
+  `coverage-report` artifact. It is a separate job, not part of the test shards, because Kover's binary data needs the compiled
+  classes of the same build and cannot be merged across shard jobs; this also keeps the required jobs as fast as before.
+  Locally: `./gradlew koverHtmlReportUnit koverXmlReportUnit -Pfieldtick.coverage=true` (all modules' tests, so slow), output in
+  `build/reports/kover/`. Exclusions (generated code, Room `_Impl`, previews, `R`/`BuildConfig`) are in the root `build.gradle.kts`.
+  To add a ratchet later: add `reports { verify { rule { minBound(<percent>) } } }` there, run `koverVerifyUnit` in this job and add
+  the job to `build`'s `needs`; raise the number as coverage grows.
+- **Dependency health (informational)** runs `./gradlew buildHealth -Pfieldtick.dependencyAnalysis=true`
+  (dependency-analysis-gradle-plugin) on pull requests and `main`, and prints unused, misdeclared (`implementation` vs `api`) and
+  undeclared-but-used dependencies in the job summary. It never fails; open findings are cleaned up gradually.
+
+Both plugins are applied only when their `-Pfieldtick.*` property is set, so they are never on a runtime classpath, in the dependency
+graph, the licensee export or the normal builds.
+
 Dependency updates come from Renovate ([`renovate.json5`](../renovate.json5), see [Dependency updates](#dependency-updates)); GitHub-side setup is in [GitHub setup](GITHUB_SETUP.md).
 
 The build workflows use [`.github/actions/setup-build`](../.github/actions/setup-build/action.yml) for setup:

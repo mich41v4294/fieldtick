@@ -23,6 +23,8 @@ plugins {
     alias(libs.plugins.roborazzi) apply false
     alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.licensee) apply false
+    alias(libs.plugins.kover) apply false
+    alias(libs.plugins.dependency.analysis) apply false
 }
 
 // ---- Version (single source of truth: version.txt) -----------------------------------------------
@@ -288,4 +290,61 @@ tasks.register<Exec>("installGitHooks") {
     description = "Opt-in: sets core.hooksPath to .githooks so the pre-commit hook checks the generated docs."
     commandLine("git", "config", "core.hooksPath", ".githooks")
     workingDir = rootDir
+}
+
+// ---- Build-quality reports (informational, opt-in) ------------------------------------------------------
+// Both are applied only on request, so the normal build, the required CI jobs and the build cache are untouched.
+//
+// Coverage (Kotlinx Kover): `./gradlew koverHtmlReportUnit koverXmlReportUnit -Pfieldtick.coverage=true` runs the
+// debug unit tests of every module with unit tests under Kover and writes build/reports/kover/htmlUnit and
+// reportUnit.xml at the root. See docs/RELEASING.md ("Coverage and dependency health").
+val coverageRequested = providers.gradleProperty("fieldtick.coverage").map { it.toBoolean() }.getOrElse(false)
+if (coverageRequested) {
+    apply(plugin = "org.jetbrains.kotlinx.kover")
+    // The Kover agent adds memory pressure; the default 512 MB test heap thrashes (hangs) on :app's Robolectric tests.
+    subprojects { tasks.withType<Test>().configureEach { maxHeapSize = "3g" } }
+    subprojects {
+        if (file("src/test").isDirectory) {
+            apply(plugin = "org.jetbrains.kotlinx.kover")
+            extensions.configure<kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension>("kover") {
+                currentProject {
+                    // Only the regular unit tests: not the benchmarks, fuzz replays or other Test-type tasks of a module.
+                    instrumentation.disabledForTestTasks.addAll(provider {
+                        tasks.withType<Test>().names.filter { it != "test" && it != "testDebugUnitTest" }
+                    })
+                    createVariant("unit") {
+                        // Same detection as the CI shards (the Android plugin is not applied yet at this point).
+                        if (Regex("""com\.android\.(library|application)|android\.(library|application)""").containsMatchIn(file("build.gradle.kts").readText())) add("debug") else add("jvm")
+                    }
+                }
+            }
+            rootProject.dependencies.add("kover", rootProject.project(path))
+        }
+    }
+    extensions.configure<kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension>("kover") {
+        // Custom variant "unit" = the debug unit tests of every module (Android: variant debug, plain JVM: jvm), so the
+        // release variants are never built or tested for coverage. The root aggregates it: koverHtmlReportUnit.
+        currentProject { createVariant("unit") { } }
+        reports {
+            filters {
+                excludes {
+                    // Generated code, Room implementations, Compose previews, resources, test support.
+                    classes(
+                        "*.BuildConfig", "*.R", "*.R$*", "*.Manifest", "*.Manifest$*",
+                        "*_Impl", "*_Impl$*", "*.*_Factory", "*.*_Factory$*", "*Hilt_*", "*.ComposableSingletons$*",
+                        "*.databinding.*", "*\$\$serializer", "*.generated.*",
+                    )
+                    annotatedBy("androidx.compose.ui.tooling.preview.Preview", "androidx.compose.ui.tooling.preview.PreviewLightDark", "*.Preview*")
+                    packages("*.testkit", "*.fixtures")
+                }
+            }
+        }
+    }
+}
+
+// Dependency analysis (com.autonomousapps.dependency-analysis): `./gradlew buildHealth -Pfieldtick.dependencyAnalysis=true`
+// writes build/reports/dependency-analysis/build-health-report.{txt,json}. Informational; it never fails the build here.
+if (providers.gradleProperty("fieldtick.dependencyAnalysis").map { it.toBoolean() }.getOrElse(false)) {
+    apply(plugin = "com.autonomousapps.dependency-analysis")
+    subprojects { apply(plugin = "com.autonomousapps.dependency-analysis") }
 }

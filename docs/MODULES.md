@@ -93,7 +93,6 @@ graph LR
   feature_settings --> core_model
   feature_community[":feature:community"]
   feature_community --> core_designsystem
-  feature_community --> core_location
   feature_community --> core_model
   feature_community --> feature_map
   feature_community --> feature_sessions
@@ -253,7 +252,7 @@ graph LR
 | `:feature:spectrum` | `:core:designsystem`, `:core:model`, `:core:signal` |
 | `:feature:sessions` | `:core:data`, `:core:designsystem`, `:core:export`, `:core:model`, `:core:qr`, `:core:signal` |
 | `:feature:settings` | `:core:designsystem`, `:core:model` |
-| `:feature:community` | `:core:designsystem`, `:core:location`, `:core:model`, `:feature:map`, `:feature:sessions` |
+| `:feature:community` | `:core:designsystem`, `:core:model`, `:feature:map`, `:feature:sessions` |
 | `:feature:community-testkit` | `:feature:community`, `:feature:map` |
 | `:feature:zhava` | `:core:designsystem`, `:core:location`, `:core:model`, `:feature:community`, `:feature:map` |
 | `:feature:safecast` | `:feature:community`, `:feature:map` |

@@ -109,7 +109,7 @@ class SpectrumAuditCs20 {
     fun k_large_font_360() {
         val s = series("th", SyntheticSpectra.monazite(), "Monazite pebble")
         val st = stateFor(s, background = bg)
-        shot("k_large_font_360", TestTheme.LIGHT, fontScale = 1.5f) { SpectrumScreen(st, SpectrumActions.None) }
+        shot("sa20_k_large_font_360", TestTheme.LIGHT, fontScale = 1.5f) { SpectrumScreen(st, SpectrumActions.None) }
     }
 
     @Test

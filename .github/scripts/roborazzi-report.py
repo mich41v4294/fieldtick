@@ -67,8 +67,13 @@ def main() -> int:
     changed, new = collect(".", dest)
 
     items, omitted = [], []
+    # Real UI first (app, features, core), the watch last, so the cap never hides them behind a flood of one module.
+    def order(entry):
+        module = entry[0]
+        return (module == "wear" or module.startswith("wear"), module, entry[1])
+
     for kind, group in (("changed", changed), ("new", new)):
-        for module, stem, path in sorted(group):
+        for module, stem, path in sorted(group, key=order):
             name = re.sub(r"[^A-Za-z0-9._/ -]", "_", (module + "/" if module else "") + stem)[:200]
             if len(items) >= MAX_IMAGES or os.path.getsize(path) > MAX_BYTES:
                 omitted.append(name)

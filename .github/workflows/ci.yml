@@ -509,7 +509,7 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BASELINE: the main baseline for the base commit (${{ steps.baseline.outputs.baseline_run || steps.mergebase.outputs.baseline_run }})
+          BASELINE: the screenshots of the commit this pull request is merged onto (${{ steps.baseline.outputs.baseline_run || steps.mergebase.outputs.baseline_run }})
         run: .github/scripts/roborazzi-summary.sh screenshot-report "$BASELINE"
 
       - name: No baseline available

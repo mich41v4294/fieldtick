@@ -38,7 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.material3.IconButton
 
-/** A scrolling page showing every shared component; drives previews and screenshot tests. */
+/** A scrolling page showing every shared component; drives previews and screenshot tests.
+ * Pages: 0 rows and status, 1 feedback, 2 buttons, 3 labels and misc, 4 tokens ([GALLERY_PAGES]).
+ * Every new design-system component gets an entry here; GalleryCoverageTest fails otherwise. */
 @Composable
 internal fun FtGallery(page: Int = 0) {
     val snackbar = remember { SnackbarHostState() }
@@ -58,11 +60,15 @@ internal fun FtGallery(page: Int = 0) {
             ),
             verticalArrangement = Arrangement.spacedBy(FtSpacing.m),
         ) {
-            if (page == 0) {
-                item { GalleryRows() }
-                item { GalleryStatus() }
-            } else {
-                item { GalleryFeedback() }
+            when (page) {
+                0 -> {
+                    item { GalleryRows() }
+                    item { GalleryStatus() }
+                }
+                1 -> item { GalleryFeedback() }
+                2 -> item { GalleryButtons() }
+                3 -> item { GalleryLabelsAndMisc() }
+                else -> item { GalleryTokens() }
             }
         }
     }
@@ -168,3 +174,6 @@ private fun FtGalleryRowsPreview() = FieldTickTheme(colorScheme = FieldTickPalet
 @Preview(showBackground = true, widthDp = 412, heightDp = 1500, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun FtGalleryFeedbackDarkPreview() = FieldTickTheme(colorScheme = FieldTickPalettes.dark, darkTheme = true) { FtGallery(1) }
+
+/** Number of gallery pages. */
+internal const val GALLERY_PAGES = 5

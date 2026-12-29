@@ -1,0 +1,281 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+
+package app.fieldtick.designsystem
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarVisuals
+import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+
+// The remaining gallery pages (2 buttons, 3 labels and misc, 4 tokens). Strings are English: the gallery is a dev tool.
+
+@Composable
+private fun Wrap(content: @Composable () -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(FtSpacing.s),
+        verticalArrangement = Arrangement.spacedBy(FtSpacing.s),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) { content() }
+}
+
+@Composable
+internal fun GalleryButtons() {
+    val scheme = MaterialTheme.colorScheme
+    FtSection(header = "Pill buttons", supporting = "Every button keeps a 48 dp target (56 dp in glove mode).") {
+        Wrap {
+            FtTonalButton(onClick = {}) { Text("Tonal") }
+            FtTonalButton(onClick = {}, enabled = false) { Text("Tonal disabled") }
+            FtDestructiveButton(onClick = {}) { Icon(Icons.Rounded.Delete, null, Modifier.size(FtSize.iconSmall)); Text("  Leave group") }
+            FtDestructiveButton(onClick = {}, enabled = false) { Text("Destructive disabled") }
+        }
+    }
+    FtSection(header = "Dialog buttons") {
+        Wrap {
+            FtDialogDismissButton(onClick = {}) { Text("Cancel") }
+            FtDialogConfirmButton(onClick = {}) { Text("Save") }
+            FtDialogConfirmButton(onClick = {}, destructive = true) { Text("Delete") }
+            FtDialogConfirmButton(onClick = {}, enabled = false) { Text("Disabled") }
+            FtDialogDismissButton(onClick = {}, enabled = false) { Text("Disabled") }
+        }
+    }
+    FtSection(header = "Button row (all kinds, overflow at large font)") {
+        FtButtonRow(
+            listOf(
+                FtAction("Filled", {}, FtButtonKind.Filled, Icons.Rounded.Download),
+                FtAction("Tonal", {}, FtButtonKind.Tonal),
+                FtAction("Outlined", {}, FtButtonKind.Outlined),
+                FtAction("Text", {}, FtButtonKind.Text),
+                FtAction("Disabled", {}, FtButtonKind.Filled, enabled = false),
+            ),
+        )
+    }
+    FtSection(header = "Connected toggle buttons") {
+        var selected by remember { mutableIntStateOf(1) }
+        val labels = listOf("1 min", "5 min", "1 h", "All")
+        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupGap)) {
+            labels.forEachIndexed { i, label ->
+                ToggleButton(
+                    checked = selected == i,
+                    onCheckedChange = { selected = i },
+                    shapes = connectedToggleButtonShapes(i, labels.size, selected),
+                ) { Text(label) }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupGap)) {
+            ToggleButton(checked = true, onCheckedChange = {}, shapes = connectedToggleButtonShapes(0, 1, 0)) { Text("Single") }
+        }
+    }
+    FtSection(header = "On a coloured container", supporting = "Border and label contrast are checked against the container (FtButtonDefaults, border ratio at least ${FtButtonDefaults.MIN_BORDER_RATIO}).") {
+        listOf(
+            Triple("Primary container", scheme.primaryContainer, scheme.onPrimaryContainer),
+            Triple("Error container", scheme.errorContainer, scheme.onErrorContainer),
+            Triple("Tertiary container", scheme.tertiaryContainer, scheme.onTertiaryContainer),
+        ).forEach { (name, container, onContainer) ->
+            Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(container)) {
+                Column(Modifier.fillMaxWidth().paddingAll(), verticalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+                    Text(name, color = onContainer, style = MaterialTheme.typography.titleSmall)
+                    Wrap {
+                        FtOnContainerButton(onClick = {}, container = container, onContainer = onContainer) { Text("Primary") }
+                        FtOnContainerOutlinedButton(onClick = {}, container = container, onContainer = onContainer) { Text("Secondary") }
+                        FtOnContainerOutlinedButton(onClick = {}, container = container, onContainer = onContainer, destructive = true) { Text("Destructive") }
+                        FtOnContainerButton(onClick = {}, container = container, onContainer = onContainer, enabled = false) { Text("Off") }
+                        FtOnContainerOutlinedButton(onClick = {}, container = container, onContainer = onContainer, enabled = false) { Text("Off") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val ButtonGroupGap = 2.dp
+
+private fun Modifier.paddingAll(): Modifier = padding(FtSpacing.m)
+
+@Composable
+internal fun GalleryLabelsAndMisc() {
+    FtSection(header = "Tags and badges", supporting = "Read-only labels: no ripple, no button role.") {
+        Wrap {
+            FtTag("Outlined")
+            FtTag("No border", outlined = false)
+            FtTag("Filled", containerColor = MaterialTheme.colorScheme.secondaryContainer, outlined = false)
+            FtTag("Ok", tone = FtTone.Ok)
+            FtTag("Warn", tone = FtTone.Warn)
+            FtTag("Error", tone = FtTone.Error)
+            StaticChip("StaticChip (legacy name)")
+            ExperimentalBadge("Experimental", "Experimental support, not yet verified on real hardware")
+            ExperimentalBadge("Request support", "Not working? Request support", onClick = {})
+        }
+        FtTag("A very long tag text that has to wrap or ellipsise politely on a narrow screen with large fonts")
+    }
+    FtSection(header = "Status chips (long text, two lines)") {
+        FtStatusChip("Detector battery is low, charge it soon", FtTone.Warn)
+        FtStatusChip("One line only", FtTone.Ok, maxLines = 1)
+    }
+    FtSection(header = "Metric tiles (all tones)") {
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+            FtMetricTile("Neutral", "1", Modifier.weight(1f))
+            FtMetricTile("Ok", "2", Modifier.weight(1f), tone = FtTone.Ok)
+            FtMetricTile("Warn", "3", Modifier.weight(1f), tone = FtTone.Warn)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+            FtMetricTile("Error", "4", Modifier.weight(1f), tone = FtTone.Error)
+            FtMetricTile("Offline", "5", Modifier.weight(1f), tone = FtTone.Offline)
+            FtMetricTile("Syncing", "6", Modifier.weight(1f), tone = FtTone.Syncing)
+        }
+    }
+    FtSection(header = "Section text") {
+        FtSectionHeader("Section header")
+        FtSupportingText("Supporting text sits under a section and explains it in one or two sentences.")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("What is σ?")
+            FtInfoButton("σ", "The standard deviation of the measured rate.")
+        }
+    }
+    FtRowGroup(header = "Content rows") {
+        row { FtContentRow(shapes = it, title = { Text("Static content, no click") }, supporting = { Text("Supporting line") }) }
+        row { FtContentRow(shapes = it, leading = { FtRowIcon(Icons.Rounded.Download) }, trailing = { FtStatusChip("Ok", FtTone.Ok) }, title = { Text("With icon and trailing chip") }) }
+    }
+    FtSection(header = "Loading box") {
+        FtLoadingBox(Modifier.height(120.dp), message = "Loading records")
+        FtLoadingBox(Modifier.height(96.dp))
+    }
+    FtSection(header = "Snackbar (normal and stacked action)") {
+        val host = remember { SnackbarHostState() }
+        LaunchedEffect(Unit) {
+            host.showSnackbar(object : SnackbarVisuals {
+                override val message = "Export finished"
+                override val actionLabel: String? = "Open"
+                override val withDismissAction = false
+                override val duration = SnackbarDuration.Indefinite
+            })
+        }
+        FtSnackbarHost(host, snackbar = { FtSnackbar(it) })
+        Text("snackbarActionOnNewLine = ${snackbarActionOnNewLine()}", style = MaterialTheme.typography.labelSmall)
+    }
+    FtSection(header = "Navigation pieces") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FtBackButton(onClick = {})
+            Text("FtBackButton; scaffold bar sizes: ${FtBarSize.values().joinToString()}; behaviours: ${FtBarBehavior.values().joinToString()}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    FtSection(header = "Font-scale cap (max 1.0 inside)") {
+        FtCapFontScale(1.0f) { Text("Capped label stays at normal size", style = MaterialTheme.typography.titleMedium) }
+        Text("Uncapped text follows the system size", style = MaterialTheme.typography.titleMedium)
+    }
+    FtSection(header = "Hero value, cps note, empty state without action") {
+        FtHeroValue("123", unit = "cps", description = "123 counts per second")
+        Text(ftCpsCompareNote(), style = MaterialTheme.typography.bodySmall)
+        FtEmptyState("Nothing here yet", message = "No action needed.")
+    }
+    FtSection(header = "Topo backdrop (invented terrain)", contentPadding = PaddingValues(0.dp)) {
+        val colors = topoColorsFrom(MaterialTheme.colorScheme)
+        Canvas(Modifier.fillMaxWidth().height(140.dp)) { drawTopoBackdrop(colors) }
+    }
+}
+
+@Composable
+internal fun GalleryTokens() {
+    FtSection(header = "FtSpacing") {
+        listOf("xxs" to FtSpacing.xxs, "xs" to FtSpacing.xs, "s" to FtSpacing.s, "m" to FtSpacing.m, "l" to FtSpacing.l, "xl" to FtSpacing.xl, "xxl" to FtSpacing.xxl)
+            .forEach { (n, v) -> Swatch(n, v.value.toInt().toString() + " dp", Modifier.width(v).height(FtSpacing.l), MaterialTheme.colorScheme.primary) }
+    }
+    FtSection(header = "FtSize") {
+        listOf(
+            "icon" to FtSize.icon, "iconLarge" to FtSize.iconLarge, "iconSmall" to FtSize.iconSmall, "iconXs" to FtSize.iconXs,
+            "touch" to FtSize.touch, "touchGlove" to FtSize.touchGlove, "compactButton" to FtSize.compactButton, "avatar" to FtSize.avatar,
+            "chip" to FtSize.chip, "illustration" to FtSize.illustration, "loading" to FtSize.loading, "loadingContained" to FtSize.loadingContained,
+        ).forEach { (n, v) -> Swatch(n, v.value.toInt().toString() + " dp", Modifier.size(v), MaterialTheme.colorScheme.secondary) }
+    }
+    FtSection(header = "FtAlpha (primary at each step)") {
+        listOf(
+            "disabledContainer" to FtAlpha.disabledContainer, "disabled" to FtAlpha.disabled, "tintDark" to FtAlpha.tintDark,
+            "tintLight" to FtAlpha.tintLight, "subtle" to FtAlpha.subtle, "medium" to FtAlpha.medium, "strong" to FtAlpha.strong,
+        ).forEach { (n, a) -> Swatch(n, a.toString(), Modifier.size(FtSize.touch, FtSize.chip), MaterialTheme.colorScheme.primary.copy(alpha = a)) }
+    }
+    FtSection(header = "Level palette (LevelColors)") {
+        listOf("calm" to LevelColors.calm, "notice" to LevelColors.notice, "warning" to LevelColors.warning, "danger" to LevelColors.danger, "lost" to LevelColors.lost)
+            .forEach { (n, c) -> Swatch(n, "", Modifier.size(FtSize.touch, FtSize.chip), c) }
+    }
+    FtSection(header = "Tone colours (container, content, accent)") {
+        FtTone.values().forEach { tone ->
+            val c = ftToneColors(tone)
+            Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(FtSize.touch, FtSize.chip).clip(CircleShape).background(c.container), contentAlignment = Alignment.Center) { Text("Aa", color = c.content) }
+                Box(Modifier.size(FtSize.chip).clip(CircleShape).background(c.accent))
+                Icon(ftToneIcon(tone), contentDescription = null)
+                Text(tone.name)
+            }
+        }
+    }
+    FtSection(header = "Typography and ink") {
+        val t = MaterialTheme.typography
+        Text("Display medium emphasized", style = t.displayMediumEmphasized)
+        Text("Headline small", style = t.headlineSmall)
+        Text("Title large emphasized", style = t.titleLargeEmphasized)
+        Text("Title medium", style = t.titleMedium)
+        Text("Body large", style = t.bodyLarge)
+        Text("Body medium", style = t.bodyMedium)
+        Text("Label large", style = t.labelLarge)
+        Text("0123456789 ftCodeStyle", style = ftCodeStyle())
+        Wrap {
+            listOf(Color.White, Color.Black, LevelColors.notice, LevelColors.danger).forEach { bg ->
+                Box(Modifier.background(bg).paddingAll()) { Text("ftInkOn", color = ftInkOn(bg)) }
+            }
+        }
+    }
+    FtSection(header = "Shapes and surface levels (elevation by tone)") {
+        val s = MaterialTheme.shapes
+        val c = MaterialTheme.colorScheme
+        Wrap {
+            listOf("xs" to s.extraSmall, "s" to s.small, "m" to s.medium, "l" to s.large, "xl" to s.extraLarge).forEach { (n, shape) ->
+                Box(Modifier.size(FtSize.touch + 16.dp).clip(shape).background(c.surfaceContainerHigh).border(1.dp, c.outlineVariant, shape), contentAlignment = Alignment.Center) { Text(n) }
+            }
+        }
+        Wrap {
+            listOf("lowest" to c.surfaceContainerLowest, "low" to c.surfaceContainerLow, "container" to c.surfaceContainer, "high" to c.surfaceContainerHigh, "highest" to c.surfaceContainerHighest)
+                .forEach { (n, col) -> Swatch(n, "", Modifier.size(FtSize.touch + 16.dp, FtSize.chip), col) }
+        }
+    }
+}
+
+@Composable
+private fun Swatch(name: String, value: String, modifier: Modifier, color: Color) {
+    Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s), verticalAlignment = Alignment.CenterVertically) {
+        Box(modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant).background(color))
+        Text("$name $value".trim(), style = MaterialTheme.typography.labelMedium)
+    }
+}

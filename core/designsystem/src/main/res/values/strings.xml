@@ -9,4 +9,18 @@
     <string name="ft_ds_info_close">Close</string>
     <!-- Overrides androidx.compose.ui's "close_sheet" (the bottom-sheet scrim label): its Czech text reads "Close notebook". -->
     <string name="close_sheet">Close sheet</string>
+    <!-- Relative age, one rule for all screens (FtRelativeAge.kt): just now / minutes < 60 / hours < 24 / days. -->
+    <string name="ft_ds_ago_now">just now</string>
+    <plurals name="ft_ds_ago_min">
+        <item quantity="one">%1$d\u00A0min ago</item>
+        <item quantity="other">%1$d\u00A0min ago</item>
+    </plurals>
+    <plurals name="ft_ds_ago_h">
+        <item quantity="one">%1$d\u00A0h ago</item>
+        <item quantity="other">%1$d\u00A0h ago</item>
+    </plurals>
+    <plurals name="ft_ds_ago_d">
+        <item quantity="one">%1$d\u00A0day ago</item>
+        <item quantity="other">%1$d\u00A0days ago</item>
+    </plurals>
 </resources>

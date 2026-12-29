@@ -9,4 +9,24 @@
     <string name="ft_ds_info_close">Zavrieť</string>
     <!-- Overrides androidx.compose.ui's "close_sheet" (the bottom-sheet scrim label): its Czech text reads "Close notebook". -->
     <string name="close_sheet">Zavrieť panel</string>
+    <!-- Relative age, one rule for all screens (FtRelativeAge.kt): just now / minutes < 60 / hours < 24 / days. -->
+    <string name="ft_ds_ago_now">práve teraz</string>
+    <plurals name="ft_ds_ago_min">
+        <item quantity="one">pred %1$d\u00A0min</item>
+        <item quantity="few">pred %1$d\u00A0min</item>
+        <item quantity="many">pred %1$d\u00A0min</item>
+        <item quantity="other">pred %1$d\u00A0min</item>
+    </plurals>
+    <plurals name="ft_ds_ago_h">
+        <item quantity="one">pred %1$d\u00A0h</item>
+        <item quantity="few">pred %1$d\u00A0h</item>
+        <item quantity="many">pred %1$d\u00A0h</item>
+        <item quantity="other">pred %1$d\u00A0h</item>
+    </plurals>
+    <plurals name="ft_ds_ago_d">
+        <item quantity="one">pred %1$d\u00A0dňom</item>
+        <item quantity="few">pred %1$d\u00A0dňami</item>
+        <item quantity="many">pred %1$d\u00A0dňa</item>
+        <item quantity="other">pred %1$d\u00A0dňami</item>
+    </plurals>
 </resources>

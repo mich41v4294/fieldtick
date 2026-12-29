@@ -204,18 +204,6 @@
         <item quantity="one">Members (%1$d of %2$d)</item>
         <item quantity="other">Members (%1$d of %2$d)</item>
     </plurals>
-    <plurals name="ft_grp_ago_min">
-        <item quantity="one">%d min ago</item>
-        <item quantity="other">%d min ago</item>
-    </plurals>
-    <plurals name="ft_grp_ago_h">
-        <item quantity="one">%d h ago</item>
-        <item quantity="other">%d h ago</item>
-    </plurals>
-    <plurals name="ft_grp_ago_d">
-        <item quantity="one">%d day ago</item>
-        <item quantity="other">%d days ago</item>
-    </plurals>
     <plurals name="ft_grp_sync_catching_up">
         <item quantity="one">Catching up: %d event</item>
         <item quantity="other">Catching up: %d events</item>

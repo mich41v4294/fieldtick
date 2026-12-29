@@ -32,6 +32,7 @@ import app.fieldtick.map.MemberFreshness
 import app.fieldtick.map.ui.GroupMapPlugin
 import kotlin.math.roundToInt
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.ftAgoText
 
 /** What the group callout can navigate to. The generic Navigate-to (coverage-nav) takes this; until then the host decides. */
 sealed interface GroupNavTarget {
@@ -112,10 +113,11 @@ private fun distanceText(me: LatLon?, lat: Double, lon: Double): String? {
 private fun MemberBody(m: GroupMapMember, s: GroupMapState, me: LatLon?, a: GroupMapActions) {
     Text(m.name, style = MaterialTheme.typography.titleMedium)
     val fresh = MemberFreshness.of(m.lastHeardMs, s.nowMs)
+    val heard = m.lastHeardMs
     val seen = when {
-        m.lastHeardMs == null -> stringResource(G.string.ft_grp_not_heard)
+        heard == null -> stringResource(G.string.ft_grp_not_heard)
         fresh == MemberFreshness.LIVE -> stringResource(G.string.ft_grp_live)
-        else -> stringResource(G.string.ft_grp_last_seen, androidx.compose.ui.res.pluralStringResource(G.plurals.ft_grp_ago_min, ((s.nowMs - m.lastHeardMs!!) / 60_000).toInt().coerceAtLeast(1), ((s.nowMs - m.lastHeardMs!!) / 60_000).toInt().coerceAtLeast(1)))
+        else -> stringResource(G.string.ft_grp_last_seen, ftAgoText(heard, s.nowMs))
     }
     val parts = listOfNotNull(
         seen,

@@ -64,6 +64,7 @@ import app.fieldtick.community.data.CommunityPhoto
 import app.fieldtick.community.data.CommunityRoute
 import app.fieldtick.community.data.SourceInfo
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.ftAgoText
 
 /** Content of the detail sheet for any [Selection]. */
 @Composable
@@ -372,7 +373,7 @@ private fun StationDetail(sel: Selection.Station, info: SourceInfo, badge: Sourc
     reading?.let { BigValue(it, colors) }
     Text(st?.name ?: "#${sel.id}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
     (latest?.timeMs ?: st?.latestMs)?.let {
-        Text(stringResource(R.string.cm_station_updated, ago(it, nowMs)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.cm_station_updated, ftAgoText(it, nowMs)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     when (val h = sel.history) {
         Remote.Loading -> Loading()
@@ -411,7 +412,7 @@ private fun AreaDetail(sel: Selection.Area, info: SourceInfo, badge: SourceInfo?
     )
     InfoRow(stringResource(R.string.cm_info_size), CommunityFormat.areaSize(CommunityAreas.areaM2(a)))
     state.layer(sel.sourceId)?.areasFetchedAtMs?.let {
-        Text(stringResource(R.string.cm_updated, ago(it, nowMs)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.cm_updated, ftAgoText(it, nowMs)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     // Local only: the places of the already loaded list that lie inside the polygon.
     val inside = remember(a, state.layer(sel.sourceId)?.allPoints) { CommunityAreas.placesInside(a, state.layer(sel.sourceId)?.allPoints.orEmpty()) }

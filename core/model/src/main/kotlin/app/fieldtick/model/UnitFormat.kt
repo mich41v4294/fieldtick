@@ -2,6 +2,9 @@ package app.fieldtick.model
 
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.log10
+import kotlin.math.pow
 import kotlin.math.roundToLong
 
 /**
@@ -95,6 +98,40 @@ object UnitFormat {
             s < 60 -> unit("$s", "s")
             s < 3600 -> unit("${s / 60}", "min")
             else -> unit("${s / 3600}", "h")
+        }
+    }
+
+    // --- half-lives ------------------------------------------------------------------------------
+
+    private const val YEAR_S = 31_557_600.0
+    private const val SUPERSCRIPT = "\u2070\u00B9\u00B2\u00B3\u2074\u2075\u2076\u2077\u2078\u2079"
+
+    /**
+     * Radioactive half-life from seconds: "164 \u03BCs", "3.06 min", "6.15 h", "138 d", "1600 y", "4.47 \u00D7 10\u2079 y" (years from
+     * 10 000 on are written in powers of ten). Three significant digits; the year unit is "r." in Czech and Slovak.
+     * Unknown or not positive -> [DASH].
+     */
+    fun halfLife(seconds: Double, locale: Locale = Locale.getDefault()): String {
+        if (!seconds.isFinite() || seconds <= 0) return DASH
+        fun sig(v: Double, u: String) = unit(DoseFormat.significant(v, locale), u)
+        val year = if (locale.language == "cs" || locale.language == "sk") "r." else "y"
+        return when {
+            seconds < 1e-3 -> sig(seconds * 1e6, "\u03BCs")
+            seconds < 1.0 -> sig(seconds * 1e3, "ms")
+            seconds < 60.0 -> sig(seconds, "s")
+            seconds < 3600.0 -> sig(seconds / 60.0, "min")
+            seconds < 86_400.0 -> sig(seconds / 3600.0, "h")
+            seconds < YEAR_S -> sig(seconds / 86_400.0, "d")
+            seconds / YEAR_S < 10_000.0 -> sig(seconds / YEAR_S, year)
+            else -> {
+                val years = seconds / YEAR_S
+                var exp = floor(log10(years)).toInt()
+                var mantissa = years / 10.0.pow(exp)
+                // 9.996 would print "10.0": move to the next power of ten instead.
+                if (mantissa >= 9.995) { mantissa = 1.0; exp++ }
+                val power = exp.toString().map { SUPERSCRIPT[it - '0'] }.joinToString("")
+                "${DoseFormat.significant(mantissa, locale)}$NBSP\u00D7${NBSP}10$power$NBSP$year"
+            }
         }
     }
 

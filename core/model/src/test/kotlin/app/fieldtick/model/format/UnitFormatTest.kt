@@ -100,4 +100,20 @@ class UnitFormatTest {
         assertThat(UnitFormat.sigma(-2.5, en)).isEqualTo("\u22122.5σ")
         assertThat(UnitFormat.sigma(Double.NaN, en)).isEqualTo("–")
     }
+
+    @Test fun halfLifeLadder() {
+        val y = 31_557_600.0
+        assertThat(UnitFormat.halfLife(164.3e-6, en)).isEqualTo("164\u00A0\u03BCs")
+        assertThat(UnitFormat.halfLife(0.145, en)).isEqualTo("145\u00A0ms")
+        assertThat(UnitFormat.halfLife(26.916 * 60, en)).isEqualTo("26.9${nb}min")
+        assertThat(UnitFormat.halfLife(6.15 * 3600, en)).isEqualTo("6.15${nb}h")
+        assertThat(UnitFormat.halfLife(138.376 * 86_400, en)).isEqualTo("138${nb}d")
+        assertThat(UnitFormat.halfLife(30.04 * y, en)).isEqualTo("30.0${nb}y")
+        assertThat(UnitFormat.halfLife(1600 * y, en)).isEqualTo("1600${nb}y")
+        assertThat(UnitFormat.halfLife(4.468e9 * y, en)).isEqualTo("4.47${nb}\u00D7${nb}10\u2079${nb}y")
+        assertThat(UnitFormat.halfLife(7.54e4 * y, cs)).isEqualTo("7,54${nb}\u00D7${nb}10\u2074${nb}r.")
+        assertThat(UnitFormat.halfLife(9.999e4 * y, sk)).isEqualTo("1,00${nb}\u00D7${nb}10\u2075${nb}r.")
+        assertThat(UnitFormat.halfLife(0.0, en)).isEqualTo(UnitFormat.DASH)
+        assertThat(UnitFormat.halfLife(Double.NaN, en)).isEqualTo(UnitFormat.DASH)
+    }
 }

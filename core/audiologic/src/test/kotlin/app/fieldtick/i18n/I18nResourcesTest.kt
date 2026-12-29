@@ -203,6 +203,7 @@ class I18nResourcesTest {
             "sp_an_kuth_k", "sp_an_kuth_u", "sp_an_kuth_th", "sp_an_kuth_ratio", "sp_an_line_label", "sp_an_line_net", "sp_an_line_below",
             "sp_an_value_percent", "sp_an_value_ppm", "sp_an_value_percent_below", "sp_an_value_ppm_below", "sp_an_value_ratio",
             "sp_an_field_k", "sp_an_field_u", "sp_an_field_th",
+            "sp_iso_line_value", "sp_iso_chain_branch", "sp_iso_el_ra", "sp_iso_el_th", "sp_iso_el_tl", "sp_iso_el_am", "sp_iso_el_be",
             "ft_alarm_detail_dose_rate", "ft_setup_connect_rssi", "device_rssi_value", "unit_minutes_short", "ft_cov_minutes", "ft_cov_hours_minutes",
             "watch_ping_rtt", "dbg_rssi", "ft_connect_usb_choice_radpro_summary", "guard_status_value", "sp_axis_cps",
             "ap_live_cps", "ap_live_rate_none", "ap_threshold_fixed_value",

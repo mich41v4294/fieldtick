@@ -14,6 +14,8 @@ kotlin {
 }
 
 dependencies {
+    // Pure-Kotlin leaf: the shared privacy grid snap (also used by core:export).
+    api(project(":core:geo"))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.json.schema.validator)

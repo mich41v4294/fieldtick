@@ -91,8 +91,12 @@ class FieldTickApp : Application() {
         }
         graph.appScope.launch(Dispatchers.IO) {
             // Warm the SharedPreferences the UI reads (remembered detector), so the main thread never waits on disk.
-            getSharedPreferences("device", Context.MODE_PRIVATE).all
-            getSharedPreferences(SharedRecordsPrefs.FILE, Context.MODE_PRIVATE).all
+            // Best effort: a failure (e.g. the process or a Robolectric test environment going away under this IO
+            // coroutine) must not escape as an uncaught exception from the app scope.
+            runCatching {
+                getSharedPreferences("device", Context.MODE_PRIVATE).all
+                getSharedPreferences(SharedRecordsPrefs.FILE, Context.MODE_PRIVATE).all
+            }.onFailure { Log.w(TAG, "preferences warm-up", it) }
             // Apply the stored experimental-detectors switch before the first (auto-resume) connect builds its driver
             // environment; the long-lived collector further down only keeps it in sync afterwards.
             runCatching {

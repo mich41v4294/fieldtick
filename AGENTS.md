@@ -40,7 +40,30 @@ and the design note of the area you touch in [docs/design/](docs/design/).
 - Between a number and its unit use a no-break space (`\u00A0`); `I18nResourcesTest` enforces it.
 - Display formatting goes through the shared helpers (`DoseFormat` etc.): ≤ 3 significant digits, U+2212 minus, U+03BC µ in
   the UI, U+00B5 in exports.
-- UI: Material 3 Expressive and the components in `core/designsystem` (pill buttons, banners, snackbar host, info buttons).
+- UI: Material 3 Expressive and the components in `core/designsystem` (see "Reuse before you write" below).
+
+## Reuse before you write
+
+The code base has been through a large deduplication and design-system refactoring. New work must not create the next
+round of it.
+
+- **UI: only design-system components and tokens.** Build screens from `core/designsystem` (`FtScreenScaffold`,
+  `FtBackButton`, `FtSection`/`FtCard`, list and settings rows, buttons, dialogs and sheets, banners, empty/error/loading
+  states, chips, text fields, switches, menus, charts) and its tokens (`FtSpacing`, `FtSize`, `FtAlpha`, typography,
+  level palette). Do not call the raw Material component when an `Ft…` one exists, and do not hard-code colours, alphas,
+  dp sizes, shapes, elevations or text styles. Check the component table in
+  [docs/design/UI_STYLE_GUIDE.md](docs/design/UI_STYLE_GUIDE.md) and the gallery (`FtGallery`) first.
+- **Missing component?** Add it to `core/designsystem` (with a gallery entry, screenshot test and a style-guide row) and
+  use it from there. Never create a feature-local copy of a card, tile, legend, badge, banner or empty state.
+- **Logic: use what exists.** Before writing a helper, search for it (`git grep`, [docs/MODULES.md](docs/MODULES.md)):
+  formatting (`DoseFormat`, `UnitFormat`), charts (`Series`, `Axis`), geo maths, projections and coordinate checks
+  (`:core:geo`), time (`Clock`), coroutine error handling, HTTP clients and request pacing, JSON/CSV/XML writers,
+  byte and checksum helpers, preferences storage, detector connection and transport base classes. Extend a shared
+  helper instead of copying it; put new shared code in the lowest module that all callers can depend on.
+- **Same concern, one way.** If you find two implementations of the same thing while working, merge them (or list them
+  in the PR) instead of adding a third.
+- **Lint enforces part of this** ([docs/LINT_RULES.md](docs/LINT_RULES.md)); baselines only shrink. Reviews check the
+  rest: a PR that adds a duplicate helper or a raw UI component where a shared one exists is sent back.
 
 ## Privacy (the repository is public)
 

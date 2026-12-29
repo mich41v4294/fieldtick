@@ -3,6 +3,7 @@ package app.fieldtick.live
 import app.fieldtick.model.DoseFormat
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.Measure
+import app.fieldtick.model.UnitFormat
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.floor
@@ -16,7 +17,7 @@ import kotlin.math.roundToLong
  * typical field levels and always shows ~3 significant digits.
  */
 object LiveFormat {
-    const val DASH = "–"
+    const val DASH = UnitFormat.DASH
 
     /**
      * Dose rate number for [unit], given µSv/h, scaled up while it would need four digits (the matching unit is
@@ -99,32 +100,13 @@ object LiveFormat {
     fun doseText(microSv: Double, locale: Locale = Locale.getDefault()): String = DoseFormat.dose(microSv, locale).toString()
 
     /** Elapsed or remaining time as m:ss or h:mm:ss. */
-    fun duration(ms: Long): String {
-        val total = (ms.coerceAtLeast(0) / 1000)
-        val h = total / 3600
-        val m = (total % 3600) / 60
-        val s = total % 60
-        return if (h > 0) String.format(Locale.ROOT, "%d:%02d:%02d", h, m, s)
-        else String.format(Locale.ROOT, "%d:%02d", m, s)
-    }
+    fun duration(ms: Long): String = UnitFormat.clock(ms)
 
     /** Distance: "850 m", "1.2 km", "12 km". */
-    fun distance(m: Double, locale: Locale = Locale.getDefault()): String = when {
-        !m.isFinite() -> DASH
-        m < 999.5 -> "${m.roundToLong()}\u00A0m"
-        m < 9_950 -> fixed(m / 1000, 1, locale) + "\u00A0km"
-        else -> "${(m / 1000).roundToLong()}\u00A0km"
-    }
+    fun distance(m: Double, locale: Locale = Locale.getDefault()): String = UnitFormat.distance(m, locale)
 
     /** Compact age with SI-style units: "0 s", "12 s", "4 min", "2 h". Used inside an "… ago" template. */
-    fun age(ms: Long): String {
-        val s = ms.coerceAtLeast(0) / 1000
-        return when {
-            s < 60 -> "$s s"
-            s < 3600 -> "${s / 60} min"
-            else -> "${s / 3600} h"
-        }
-    }
+    fun age(ms: Long): String = UnitFormat.age(ms)
 
     /** Coordinates as "49.1953° N, 16.6083° E". */
     fun latLon(lat: Double, lon: Double): String {

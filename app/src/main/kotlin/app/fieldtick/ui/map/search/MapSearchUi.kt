@@ -446,8 +446,4 @@ private fun kindLabel(k: ResultKind): String = stringResource(
     },
 )
 
-internal fun formatDistance(m: Double, locale: Locale = Locale.getDefault()): String = when {
-    m < 1_000 -> String.format(locale, "%d\u00A0m", (Math.round(m / 10.0) * 10).coerceAtLeast(10))
-    m < 10_000 -> String.format(locale, "%.1f\u00A0km", m / 1_000)
-    else -> String.format(locale, "%d\u00A0km", Math.round(m / 1_000))
-}
+internal fun formatDistance(m: Double, locale: Locale = Locale.getDefault()): String = app.fieldtick.model.UnitFormat.distance(m, locale)

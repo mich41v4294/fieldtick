@@ -22,7 +22,7 @@ class SessionFormatTest {
         assertThat(SessionFormat.doseRate(2.345, sk)).isEqualTo("2,35")
         assertThat(SessionFormat.doseRate(0.1234, cs)).isEqualTo("0,123")
         assertThat(SessionFormat.doseRate(234.6, cs)).isEqualTo("235")
-        assertThat(SessionFormat.doseRate(Double.NaN, cs)).isEqualTo("—")
+        assertThat(SessionFormat.doseRate(Double.NaN, cs)).isEqualTo("–")
         assertThat(SessionFormat.doseRateWithUnit(0.5, cs, DoseRateUnit.NANO_SV_H)).isEqualTo("500${nb}nSv/h")
         assertThat(SessionFormat.doseRateWithUnit(0.12, en, DoseRateUnit.MICRO_R_H)).isEqualTo("12.0${nb}\u03BCR/h")
     }
@@ -32,15 +32,15 @@ class SessionFormatTest {
         assertThat(SessionFormat.speed(1.2, cs)).isEqualTo("4,3${nb}km/h")
         assertThat(SessionFormat.speed(0.0, en)).isEqualTo("0.0${nb}km/h")
         assertThat(SessionFormat.speed(8.0, en)).isEqualTo("29${nb}km/h")
-        assertThat(SessionFormat.speed(Double.NaN, en)).isEqualTo("—")
-        assertThat(SessionFormat.speed(-1.0, en)).isEqualTo("—")
+        assertThat(SessionFormat.speed(Double.NaN, en)).isEqualTo("–")
+        assertThat(SessionFormat.speed(-1.0, en)).isEqualTo("–")
     }
 
     @Test fun ratioCpsAndSigma() {
         assertThat(SessionFormat.ratio(16.8, en)).isEqualTo("×17")
         assertThat(SessionFormat.ratio(3.44, cs)).isEqualTo("×3,4")
-        assertThat(SessionFormat.ratio(null, cs)).isEqualTo("—")
-        assertThat(SessionFormat.ratio(0.0, cs)).isEqualTo("—")
+        assertThat(SessionFormat.ratio(null, cs)).isEqualTo("–")
+        assertThat(SessionFormat.ratio(0.0, cs)).isEqualTo("–")
         assertThat(SessionFormat.cps(45.33, cs)).isEqualTo("45,3")
         assertThat(SessionFormat.sigma(6.27, en)).isEqualTo("6.3σ")
         assertThat(SessionFormat.sigma(31.2, cs)).isEqualTo("31σ")
@@ -68,7 +68,7 @@ class SessionFormatTest {
         assertThat(SessionFormat.duration(65 * 60_000L)).isEqualTo("1${nb}h${nb}05${nb}min")
         assertThat(SessionFormat.duration(3 * 3_600_000L)).isEqualTo("3${nb}h")
         assertThat(SessionFormat.duration(51 * 3_600_000L)).isEqualTo("2${nb}d${nb}3${nb}h")
-        assertThat(SessionFormat.duration(-1)).isEqualTo("—")
+        assertThat(SessionFormat.duration(-1)).isEqualTo("–")
         // 59.6 s rounds to 60 s, not "1 min"; 89.9 s → 1 min.
         assertThat(SessionFormat.duration(59_400)).isEqualTo("59${nb}s")
         assertThat(SessionFormat.duration(89_900)).isEqualTo("1${nb}min")
@@ -83,7 +83,7 @@ class SessionFormatTest {
         assertThat(SessionFormat.distance(4230.0, cs)).isEqualTo("4,2${nb}km")
         assertThat(SessionFormat.distance(4230.0, sk)).isEqualTo("4,2${nb}km")
         assertThat(SessionFormat.distance(12_600.0, en)).isEqualTo("13${nb}km")
-        assertThat(SessionFormat.distance(Double.NaN, en)).isEqualTo("—")
+        assertThat(SessionFormat.distance(Double.NaN, en)).isEqualTo("–")
     }
 
     @Test fun datesInCsSkEn() {

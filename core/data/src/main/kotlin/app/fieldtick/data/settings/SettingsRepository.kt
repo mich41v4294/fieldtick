@@ -223,13 +223,8 @@ class SettingsRepository internal constructor(
 
         /** Creates the process-wide DataStore. Call exactly once per process (see class doc). */
         fun createDataStore(context: Context, scope: CoroutineScope, fileName: String = FILE_NAME): DataStore<Preferences> =
-            PreferenceDataStoreFactory.create(
-                corruptionHandler = ReplaceFileCorruptionHandler { e ->
-                    Log.e(TAG, "Settings file corrupt; resetting to defaults", e)
-                    emptyPreferences()
-                },
-                scope = scope,
-                produceFile = { context.applicationContext.preferencesDataStoreFile(fileName) },
-            )
+            app.fieldtick.data.storage.PrefsDataStores.create(context, scope, fileName) { e ->
+                Log.e(TAG, "Settings file corrupt; resetting to defaults", e)
+            }
     }
 }

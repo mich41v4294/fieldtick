@@ -72,10 +72,10 @@ class LiveFormatTest {
         assertThat(LiveFormat.distance(35.4, L)).isEqualTo("35\u00A0m")
         assertThat(LiveFormat.distance(2_340.0, L)).isEqualTo("2.3\u00A0km")
         assertThat(LiveFormat.distance(12_600.0, L)).isEqualTo("13\u00A0km")
-        assertThat(LiveFormat.age(500)).isEqualTo("0 s")
-        assertThat(LiveFormat.age(23_000)).isEqualTo("23 s")
-        assertThat(LiveFormat.age(4 * 60_000)).isEqualTo("4 min")
-        assertThat(LiveFormat.age(2 * 3_600_000)).isEqualTo("2 h")
+        assertThat(LiveFormat.age(500)).isEqualTo("0\u00A0s")
+        assertThat(LiveFormat.age(23_000)).isEqualTo("23\u00A0s")
+        assertThat(LiveFormat.age(4 * 60_000)).isEqualTo("4\u00A0min")
+        assertThat(LiveFormat.age(2 * 3_600_000)).isEqualTo("2\u00A0h")
     }
 
     @Test fun latLon() {

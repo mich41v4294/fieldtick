@@ -8,12 +8,15 @@ internal data class Caption(val headline: String, val sub: String)
  *
  * @param raw candidate raw capture names (first one that exists wins; `_dark` variants render on the dark scheme)
  * @param optional skipped, with a note, when none of [raw] was rendered (features whose screenshot test does not exist yet)
+ * @param enabled false keeps the entry (and its captions, which are still checked) in the list but out of the listing; Play takes at
+ *   most eight phone screenshots, so a ninth candidate waits here until the owner picks which shot it replaces
  * @param perLocaleRaw a different raw capture for a locale (the Czech UI shot, where one exists)
  */
 internal data class Shot(
     val raw: List<String>,
     val captions: Map<String, Caption>,
     val optional: Boolean = false,
+    val enabled: Boolean = true,
     val perLocaleRaw: Map<String, String> = emptyMap(),
 )
 
@@ -85,6 +88,17 @@ internal object Listing {
                 "en-US" to c("Read the gamma spectrum", "Peak detection and U, Th and K line markers"),
                 "cs-CZ" to c("Přečtěte si gama spektrum", "Detekce píků a značky čar U, Th a K"),
                 "sk" to c("Čítajte gama spektrum", "Detekcia vrcholov a značky čiar U, Th a K"),
+            ),
+        ),
+        // Candidate, DISABLED: the list is already at Play's maximum of eight. To use it, set enabled = true and remove the shot it
+        // replaces (suggested: phone_session_detail, "Review every session", which this screen extends with the spectrogram).
+        Shot(
+            raw = listOf("phone_session_spectrogram"),
+            enabled = false,
+            captions = mapOf(
+                "en-US" to c("See the spectrum along your walk", "Spectrogram, spectrum of any stretch and track colour by U, Th and K"),
+                "cs-CZ" to c("Spektrum po celé trase", "Spektrogram, spektrum úseku a barva trasy podle U, Th a K"),
+                "sk" to c("Spektrum po celej trase", "Spektrogram, spektrum úseku a farba trasy podľa U, Th a K"),
             ),
         ),
         Shot(

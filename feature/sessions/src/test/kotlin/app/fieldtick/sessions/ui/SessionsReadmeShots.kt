@@ -17,6 +17,9 @@ import app.fieldtick.designsystem.topoColorsFrom
 import app.fieldtick.export.ExportFind
 import app.fieldtick.export.FindCard
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.profile.ElevationProfiles
+import app.fieldtick.model.profile.ProfileInput
+import app.fieldtick.sessions.model.ElevationProfileUi
 import app.fieldtick.screenshotkit.PhoneTab
 import app.fieldtick.screenshotkit.ReadmeShots
 import app.fieldtick.screenshotkit.readmePhone
@@ -28,6 +31,9 @@ import app.fieldtick.sessions.model.FindOrder
 import app.fieldtick.sessions.model.FindsUiState
 import app.fieldtick.sessions.model.SessionDetailUiState
 import app.fieldtick.sessions.photo.LocalPhotoLoader
+import app.fieldtick.sessions.spectra.SessionSpectraUi
+import app.fieldtick.sessions.spectra.SyntheticWalk
+import app.fieldtick.sessions.spectra.blended
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import java.time.ZoneId
 import java.util.Locale
@@ -72,6 +78,21 @@ class SessionsReadmeShots {
         Locals { SessionDetailScreen(state, object : SessionDetailActions {}, mapSlot = { TopoTrackMap(it) }) }
     }
 
+    /** The spectrogram card of a walk that recorded spectra (synthetic slices: thorium, then uranium, then potassium). */
+    @Test fun sessionSpectrogram() = compose.readmePhone("phone_session_spectrogram", PhoneTab.RECORDS, scrollDp = SPECTROGRAM_SCROLL_DP) {
+        val slices = SyntheticWalk.blended(FakeData.jachymovStart, count = 90, sliceSeconds = 180)
+        val state = SessionDetailUiState(
+            header = FakeData.jachymovHeader,
+            chart = FakeData.chart,
+            finds = listOf(FakeData.findJachymov, FakeData.findQuarry),
+            events = FakeData.events,
+            hottestLat = 50.372912, hottestLon = 12.918640,
+            spectra = SessionSpectraUi(slices),
+            profile = syntheticProfile(),
+        )
+        Locals { SessionDetailScreen(state, object : SessionDetailActions {}, mapSlot = { TopoTrackMap(it) }) }
+    }
+
     /** The share card as it is posted (4:5, with a photo), in English. */
     @Test fun shareCard() {
         ReadmeShots.pinEnvironment()
@@ -87,6 +108,24 @@ class SessionsReadmeShots {
         ReadmeShots.save(renderFindCard(SyntheticPhotos.rock(1600, 1200, seed = 3), card, style, Size(864, 1080)), "card_find_share")
     }
 }
+
+/** A made-up climb and descent over the walk's time span, with the dose bump of the hotspot. */
+private fun syntheticProfile(): ElevationProfileUi {
+    val n = 300
+    val span = FakeData.jachymovEnd - FakeData.jachymovStart
+    val inputs = List(n) { i ->
+        val f = i / (n - 1.0)
+        ProfileInput(
+            FakeData.jachymovStart + (f * span).toLong(), f * 4_230.0, 50.37 + f * 0.01, 12.91 + f * 0.01,
+            altitudeM = 640.0 + 70.0 * sin(f * 5.5) + 35.0 * f, pressureHpa = null,
+            doseRateMicroSvH = if (i in 168..184) 1.6 else 0.13 + 0.02 * sin(i / 7.0),
+        )
+    }
+    val p = ElevationProfiles.build(inputs)!!
+    return ElevationProfileUi(p, p.points.map { if ((it.doseRateMicroSvH ?: 0.0) > 1.0) 0xFFD84315.toInt() else 0xFF2E7D5B.toInt() })
+}
+
+private const val SPECTROGRAM_SCROLL_DP = 1545
 
 /** The session's map slot: the decorative topo backdrop with a dose-coloured walk across it. */
 @Composable

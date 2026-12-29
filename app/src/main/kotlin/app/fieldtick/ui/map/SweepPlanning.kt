@@ -193,3 +193,11 @@ internal object SweepPlanning {
     /** The fastest way to read "12 lines, about 40 min" for a plan. */
     fun roundMinutes(minutes: Int): Int = if (minutes < 10) minutes else ((minutes + 2) / 5) * 5
 }
+
+/**
+ * Whether the manual line direction has an effect: the planner uses it for straight lines only (also when Automatic resolves to
+ * them, e.g. on flat ground); along the slope and around the contours the terrain decides. [planned] is the mode of the plan shown
+ * (null before the first one is computed: then only the chosen mode tells).
+ */
+internal fun directionApplies(chosen: SweepMode, planned: SweepMode?): Boolean =
+    if (planned != null) planned == SweepMode.STRAIGHT else chosen == SweepMode.AUTO || chosen == SweepMode.STRAIGHT

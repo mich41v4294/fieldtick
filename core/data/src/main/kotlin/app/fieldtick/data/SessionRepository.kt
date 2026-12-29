@@ -191,7 +191,7 @@ class SessionRepository internal constructor(
                 }
                 prev = p
                 if (p.lat != null && p.lon != null) {
-                    track.add(GeoFix(p.wallMs, p.elapsedMs, p.lat, p.lon, p.accuracyM ?: Float.MAX_VALUE, p.altitudeM))
+                    track.add(GeoFix(p.wallMs, p.elapsedMs, p.lat, p.lon, p.accuracyM ?: Float.NaN, p.altitudeM))
                 }
             }
             after = page.last().rowId

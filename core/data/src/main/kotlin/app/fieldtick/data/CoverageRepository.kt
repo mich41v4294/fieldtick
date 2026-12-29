@@ -19,6 +19,8 @@ import app.fieldtick.model.coverage.CoverageMarker
 import app.fieldtick.model.coverage.CoverageParams
 import app.fieldtick.model.coverage.GeoPolygon
 import app.fieldtick.model.coverage.PolygonCodec
+import app.fieldtick.model.coverage.PolygonSimplifier
+import kotlinx.coroutines.flow.emitAll
 import app.fieldtick.model.coverage.SetCoverage
 import app.fieldtick.model.coverage.SweepPlan
 import app.fieldtick.model.coverage.SweepPlanCodec
@@ -32,6 +34,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.math.floor
+
+private const val REPAIR_CHUNK_CHARS = 400_000
 
 /** Viewport / bounding box in degrees. `west > east` means the box crosses the antimeridian. */
 data class CoverageBox(val south: Double, val west: Double, val north: Double, val east: Double)
@@ -219,14 +223,46 @@ class CoverageRepository(
 
     // ---- Areas of interest and the sweep helper
 
-    fun observeAreas(): Flow<List<SurveyArea>> = dao.observeAreas()
+    /** Areas saved by older versions can be too big to read back; they are re-simplified once before the list is read. */
+    fun observeAreas(): Flow<List<SurveyArea>> = kotlinx.coroutines.flow.flow {
+        withContext(io) { repairOversizedAreas() }
+        emitAll(dao.observeAreas())
+    }
 
-    suspend fun areas(): List<SurveyArea> = withContext(io) { dao.areas() }
+    suspend fun areas(): List<SurveyArea> = withContext(io) { repairOversizedAreas(); dao.areas() }
+
+    private val repairMutex = Mutex()
+
+    /**
+     * Rows whose polygon text exceeds [AREA_MAX_READ_CHARS] cannot be read through the 2 MB cursor window (the list
+     * queries skip them). Each is read in pieces with `substr`, simplified and written back; one that cannot be decoded
+     * stays hidden. Returns how many were repaired.
+     */
+    suspend fun repairOversizedAreas(): Int = withContext(io) {
+        repairMutex.withLock {
+            var fixed = 0
+            for (id in dao.oversizedAreaIds()) {
+                val length = dao.polygonLength(id)
+                val text = StringBuilder(length)
+                var from = 1
+                while (from <= length) {
+                    text.append(dao.polygonChunk(id, from, REPAIR_CHUNK_CHARS))
+                    from += REPAIR_CHUNK_CHARS
+                }
+                val polygon = PolygonCodec.decode(text.toString()) ?: continue
+                dao.setPolygonText(id, PolygonCodec.encode(PolygonSimplifier.simplify(polygon).polygon))
+                fixed++
+            }
+            fixed
+        }
+    }
+
+    private fun encodeBounded(polygon: GeoPolygon): String = PolygonCodec.encode(PolygonSimplifier.simplify(polygon).polygon)
 
     /** Saves an area; returns its id, or null when the polygon is unusable. */
     suspend fun saveArea(name: String, polygon: GeoPolygon, sourceLabel: String = ""): Long? = withContext(io) {
         if (!polygon.isUsable) return@withContext null
-        dao.insertArea(SurveyArea(name = name.trim().ifEmpty { "Area" }, polygon = PolygonCodec.encode(polygon), createdWallMs = nowWallMs(), sourceLabel = sourceLabel))
+        dao.insertArea(SurveyArea(name = name.trim().ifEmpty { "Area" }, polygon = encodeBounded(polygon), createdWallMs = nowWallMs(), sourceLabel = sourceLabel))
     }
 
     /**
@@ -246,7 +282,7 @@ class CoverageRepository(
         val unique = AreaNameRules.unique(name.trim().ifEmpty { "Area" }, dao.areas().map { it.name })
         dao.insertArea(
             SurveyArea(
-                name = unique, polygon = PolygonCodec.encode(polygon), createdWallMs = nowWallMs(), sourceLabel = sourceLabel,
+                name = unique, polygon = encodeBounded(polygon), createdWallMs = nowWallMs(), sourceLabel = sourceLabel,
                 kind = kind.name, circleLat = circle?.first, circleLon = circle?.second, circleRadiusM = circle?.third,
                 elevationSamples = elevationSamples?.takeIf { it.isNotEmpty() },
             ),
@@ -263,7 +299,7 @@ class CoverageRepository(
             var added = 0
             for ((name, polygon) in areas) {
                 if (!polygon.isUsable) continue
-                val encoded = PolygonCodec.encode(polygon)
+                val encoded = encodeBounded(polygon)
                 if (!have.add(encoded)) continue
                 dao.insertArea(SurveyArea(name = name.trim().ifEmpty { "Area" }, polygon = encoded, createdWallMs = nowWallMs(), sourceLabel = label, kind = AreaKind.DRAWN.name))
                 added++
@@ -282,7 +318,7 @@ class CoverageRepository(
         val area = dao.area(id) ?: return@withContext false
         db.withTransaction {
             if (area.sweepActive) dao.stopAllSweeps()
-            dao.updateShape(id, PolygonCodec.encode(polygon), (kind ?: AreaKind.of(area.kind).let { if (it == AreaKind.CIRCLE) AreaKind.DRAWN else it }).name, circle?.first, circle?.second, circle?.third)
+            dao.updateShape(id, encodeBounded(polygon), (kind ?: AreaKind.of(area.kind).let { if (it == AreaKind.CIRCLE) AreaKind.DRAWN else it }).name, circle?.first, circle?.second, circle?.third)
         }
         true
     }

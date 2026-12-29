@@ -27,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Test
@@ -381,5 +382,48 @@ class AreaBackupTest {
                 assertThat(c.isNull(6)).isTrue()
             }
         } finally { d.close(); copy.delete(); g.close() }
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+class HugeAreaTest {
+    private val g = TestGraph()
+    private val repo = CoverageRepository(g.db, Dispatchers.IO) { 1_000L }
+
+    @After fun tearDown() = g.close()
+
+    private fun hugeRing(n: Int) = List(n) {
+        val a = 2 * Math.PI * it / n
+        proj.toGeo(LocalProjection.Pt(4_000.0 * kotlin.math.cos(a) + 0.2 * kotlin.math.sin(a * 300.0), 4_000.0 * kotlin.math.sin(a)))
+    }
+
+    @Test fun hundredThousandVertexAreaIsSimplifiedOnSaveAndReadsBack() = runBlocking<Unit> {
+        val id = repo.saveAreaOf("Big", GeoPolygon(hugeRing(100_000)), AreaKind.IMPORTED, "layer")!!
+        val saved = repo.areas().single { it.id == id }
+        val decoded = app.fieldtick.model.coverage.PolygonCodec.decode(saved.polygon)!!
+        assertThat(decoded.outer.size).isAtMost(app.fieldtick.model.coverage.PolygonSimplifier.MAX_VERTICES)
+        assertThat(decoded.outer.size).isAtLeast(100)
+    }
+
+    @Test fun smallAreaIsStoredUnchanged() = runBlocking<Unit> {
+        val poly = rect(60.0, 40.0)
+        val id = repo.saveArea("Small", poly)!!
+        assertThat(app.fieldtick.model.coverage.PolygonCodec.decode(repo.areas().single { it.id == id }.polygon)!!.outer).hasSize(4)
+    }
+
+    @Test fun oversizedLegacyRowIsRepairedAndOtherAreasStillLoad() = runBlocking<Unit> {
+        val ok = repo.saveArea("Fine", rect(60.0, 40.0))!!
+        // An older version stored every vertex: write the big text straight into the row, bypassing the repository.
+        val bigText = app.fieldtick.model.coverage.PolygonCodec.encode(GeoPolygon(hugeRing(100_000)))
+        assertThat(bigText.length).isGreaterThan(2_000_000)
+        val bigId = repo.saveArea("Legacy", rect(10.0, 10.0))!!
+        g.db.openHelper.writableDatabase.execSQL("UPDATE survey_areas SET polygon = ? WHERE id = ?", arrayOf<Any>(bigText, bigId))
+        // Reading must not throw, and the repair brings the area back small.
+        val areas = repo.areas()
+        assertThat(areas.map { it.id }).contains(ok)
+        val back = areas.single { it.id == bigId }
+        assertThat(app.fieldtick.model.coverage.PolygonCodec.decode(back.polygon)!!.outer.size)
+            .isAtMost(app.fieldtick.model.coverage.PolygonSimplifier.MAX_VERTICES)
+        assertThat(repo.observeAreas().first().map { it.id }).containsAtLeast(ok, bigId)
     }
 }

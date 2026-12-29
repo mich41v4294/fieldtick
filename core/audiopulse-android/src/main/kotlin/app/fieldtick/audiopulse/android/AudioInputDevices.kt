@@ -104,7 +104,7 @@ class AudioInputDevices(context: Context) {
      * A USB or wired headset shares the adapter with the input: crosstalk is possible.
      */
     fun tickRoute(): TickOutputRoute {
-        val outs: List<AudioDeviceInfo> = if (Build.VERSION.SDK_INT >= 33) {
+        val outs: List<AudioDeviceInfo> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             am.getAudioDevicesForAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()).mapNotNull { d ->
                 am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type == d.type && it.address == d.address }
             }

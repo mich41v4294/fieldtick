@@ -40,9 +40,13 @@ fun ComposeContentTestRule.snap(
     dark: Boolean = false,
     sunlight: Boolean = false,
     fontScale: Float = 1f,
+    /** Runs after the content is set, for content that loads on a background thread (waitForIdle does not wait for it). */
+    settle: ComposeContentTestRule.() -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     setContent { ShotFrame(dark, sunlight, fontScale, content) }
+    waitForIdle()
+    settle()
     waitForIdle()
     // Curated references are committed, so they are stored downscaled (still legible, much smaller).
     onRoot().captureRoboImage(

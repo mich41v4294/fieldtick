@@ -1,7 +1,9 @@
 package app.fieldtick.map
 
 import android.content.Context
-import android.content.SharedPreferences
+import app.fieldtick.prefs.KeyValueStore
+import app.fieldtick.prefs.PrefsFiles
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
 
 /** Where the Map tab's camera was left (and whether it was following the user). */
 data class SavedCamera(
@@ -58,7 +60,7 @@ object MapStartFraming {
  * (SharedPreferences). The map is recreated whenever its composition leaves, so without this it would
  * restart at the world view every time.
  */
-class MapCameraStore(private val prefs: SharedPreferences?) {
+class MapCameraStore(private val prefs: KeyValueStore?) {
     @Volatile
     var last: SavedCamera? = prefs?.let(::read)
         private set
@@ -66,21 +68,21 @@ class MapCameraStore(private val prefs: SharedPreferences?) {
     fun save(camera: SavedCamera) {
         if (!camera.isValid) return
         last = camera
-        prefs?.edit()
-            ?.putLong(LAT, camera.lat.toRawBits())
-            ?.putLong(LON, camera.lon.toRawBits())
-            ?.putFloat(ZOOM, camera.zoom.toFloat())
-            ?.putFloat(BEARING, camera.bearingDeg.toFloat())
-            ?.putBoolean(FOLLOW, camera.follow)
-            ?.apply()
+        prefs?.edit {
+            putLong(LAT, camera.lat.toRawBits())
+            putLong(LON, camera.lon.toRawBits())
+            putFloat(ZOOM, camera.zoom.toFloat())
+            putFloat(BEARING, camera.bearingDeg.toFloat())
+            putBoolean(FOLLOW, camera.follow)
+        }
     }
 
     fun clear() {
         last = null
-        prefs?.edit()?.clear()?.apply()
+        prefs?.clear()
     }
 
-    private fun read(p: SharedPreferences): SavedCamera? {
+    private fun read(p: KeyValueStore): SavedCamera? {
         if (!p.contains(LAT) || !p.contains(LON) || !p.contains(ZOOM)) return null
         val c = SavedCamera(
             lat = Double.fromBits(p.getLong(LAT, 0L)),
@@ -93,7 +95,6 @@ class MapCameraStore(private val prefs: SharedPreferences?) {
     }
 
     companion object {
-        private const val FILE = "map_camera"
         private const val LAT = "lat"
         private const val LON = "lon"
         private const val ZOOM = "zoom"
@@ -105,7 +106,7 @@ class MapCameraStore(private val prefs: SharedPreferences?) {
 
         fun get(context: Context): MapCameraStore =
             instance ?: synchronized(this) {
-                instance ?: MapCameraStore(context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)).also { instance = it }
+                instance ?: MapCameraStore(SharedPreferencesKeyValueStore.open(context, PrefsFiles.MAP_CAMERA)).also { instance = it }
             }
     }
 }

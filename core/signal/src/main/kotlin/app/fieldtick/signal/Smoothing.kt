@@ -14,6 +14,8 @@ data class SmoothedValue(
     val samplesAveraged: Int,
     /** True if this sample was judged a statistically real change and the average restarted. */
     val reset: Boolean,
+    /** Time covered by the average so far (first to latest sample of the current run, capped at `smoothMaxTauMs`), ms. */
+    val spanMs: Long = 0L,
 )
 
 /**
@@ -30,6 +32,7 @@ class AdaptiveSmoother(private val config: SignalConfig = SignalConfig()) {
     private var dose = Double.NaN
     private var n = 0
     private var lastT = Long.MIN_VALUE
+    private var startT = Long.MIN_VALUE
     private var dtMs = 500.0
     private var lastSoftSide = 0.0
 
@@ -37,7 +40,7 @@ class AdaptiveSmoother(private val config: SignalConfig = SignalConfig()) {
         private set
 
     fun reset() {
-        cps = Double.NaN; dose = Double.NaN; n = 0; lastT = Long.MIN_VALUE; lastSoftSide = 0.0; value = null
+        cps = Double.NaN; dose = Double.NaN; n = 0; lastT = Long.MIN_VALUE; startT = Long.MIN_VALUE; lastSoftSide = 0.0; value = null
     }
 
     fun update(sample: Sample, teffS: Double): SmoothedValue {
@@ -48,14 +51,14 @@ class AdaptiveSmoother(private val config: SignalConfig = SignalConfig()) {
         lastT = sample.elapsedMs
         var reset = false
         if (n == 0 || !cps.isFinite()) {
-            cps = sample.cps; dose = sample.doseRateMicroSvH; n = 1; reset = true
+            cps = sample.cps; dose = sample.doseRateMicroSvH; n = 1; reset = true; startT = sample.elapsedMs
         } else {
             val sigma = sqrt(max(max(cps, sample.cps), Stats.MIN_RATE) / teffS)
             val z = (sample.cps - cps) / sigma
             val soft = abs(z) >= config.smoothSoftResetSigma
             val side = sign(z)
             if (abs(z) >= config.smoothResetSigma || (soft && side == lastSoftSide)) {
-                cps = sample.cps; dose = sample.doseRateMicroSvH; n = 1; reset = true
+                cps = sample.cps; dose = sample.doseRateMicroSvH; n = 1; reset = true; startT = sample.elapsedMs
                 lastSoftSide = 0.0
             } else {
                 lastSoftSide = if (soft) side else 0.0
@@ -66,6 +69,7 @@ class AdaptiveSmoother(private val config: SignalConfig = SignalConfig()) {
                 dose += a * (sample.doseRateMicroSvH - dose)
             }
         }
-        return SmoothedValue(cps, dose, n, reset).also { value = it }
+        val span = (sample.elapsedMs - startT).coerceIn(0L, config.smoothMaxTauMs)
+        return SmoothedValue(cps, dose, n, reset, span).also { value = it }
     }
 }

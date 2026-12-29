@@ -47,17 +47,17 @@ object FtButtonDefaults {
 
     @Composable
     fun onContainerOutlinedColors(accent: Color): ButtonColors =
-        ButtonDefaults.outlinedButtonColors(contentColor = accent, disabledContentColor = accent.copy(alpha = 0.38f))
+        ButtonDefaults.outlinedButtonColors(contentColor = accent, disabledContentColor = accent.copy(alpha = FtAlpha.disabled))
 
     fun onContainerBorder(accent: Color, enabled: Boolean = true): BorderStroke =
-        BorderStroke(2.dp, if (enabled) accent else accent.copy(alpha = 0.38f))
+        BorderStroke(2.dp, if (enabled) accent else accent.copy(alpha = FtAlpha.disabled))
 
     /** A filled primary button on a container: the container's "on" colour as fill, the container colour as label. */
     @Composable
     fun onContainerFilledColors(container: Color, onContainer: Color): ButtonColors =
         ButtonDefaults.buttonColors(
             containerColor = onContainer, contentColor = container,
-            disabledContainerColor = onContainer.copy(alpha = 0.12f), disabledContentColor = onContainer.copy(alpha = 0.38f),
+            disabledContainerColor = onContainer.copy(alpha = FtAlpha.disabledContainer), disabledContentColor = onContainer.copy(alpha = FtAlpha.disabled),
         )
 }
 
@@ -75,7 +75,7 @@ fun FtOnContainerOutlinedButton(
     val accent = FtButtonDefaults.onContainerAccent(container, onContainer, destructive)
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = ftMinTouchTarget()),
+        modifier = modifier.ftTouchTarget(),
         enabled = enabled,
         colors = FtButtonDefaults.onContainerOutlinedColors(accent),
         border = FtButtonDefaults.onContainerBorder(accent, enabled),
@@ -95,7 +95,7 @@ fun FtOnContainerButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = ftMinTouchTarget()),
+        modifier = modifier.ftTouchTarget(),
         enabled = enabled,
         colors = FtButtonDefaults.onContainerFilledColors(container, onContainer),
         content = content,

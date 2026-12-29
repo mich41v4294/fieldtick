@@ -48,7 +48,7 @@ object DetectorCompanion {
     /** The existing association for [address], if any. */
     fun associationFor(context: Context, address: String): AssociationInfo? {
         val m = cdm(context) ?: return null
-        if (Build.VERSION.SDK_INT < 33) return null
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
         return runCatching {
             m.myAssociations.firstOrNull { it.deviceMacAddress?.toString()?.equals(address, ignoreCase = true) == true }
         }.getOrNull()
@@ -56,7 +56,7 @@ object DetectorCompanion {
 
     fun isAssociated(context: Context, address: String): Boolean {
         val m = cdm(context) ?: return false
-        return if (Build.VERSION.SDK_INT >= 33) {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             associationFor(context, address) != null
         } else {
             @Suppress("DEPRECATION")
@@ -97,7 +97,7 @@ object DetectorCompanion {
             val request = AssociationRequest.Builder()
                 .addDeviceFilter(filter)
                 .setSingleDevice(true)
-                .apply { if (Build.VERSION.SDK_INT >= 33) setDisplayName(name) }
+                .apply { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setDisplayName(name) }
                 .build()
             submitAssociation(context, m, address, request, onPending, onDone)
         } catch (e: Exception) {
@@ -124,7 +124,7 @@ object DetectorCompanion {
             val request = AssociationRequest.Builder()
                 .addDeviceFilter(filter)
                 .setSingleDevice(true)
-                .apply { if (Build.VERSION.SDK_INT >= 33) setDisplayName(name) }
+                .apply { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setDisplayName(name) }
                 .build()
             submitAssociation(context, m, address, request, onPending, onDone)
         } catch (e: Exception) {
@@ -154,7 +154,7 @@ object DetectorCompanion {
                 onDone(false)
             }
         }
-        if (Build.VERSION.SDK_INT >= 33) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             m.associate(request, context.mainExecutor, cb)
         } else {
             @Suppress("DEPRECATION")
@@ -173,7 +173,7 @@ object DetectorCompanion {
     fun startObserving(context: Context, address: String) {
         val m = cdm(context) ?: return
         try {
-            if (Build.VERSION.SDK_INT >= 36) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
                 val id = associationFor(context, address)?.id ?: return
                 observeById(m, id)
             } else {
@@ -194,7 +194,7 @@ object DetectorCompanion {
     fun disassociate(context: Context, address: String) {
         val m = cdm(context) ?: return
         runCatching {
-            if (Build.VERSION.SDK_INT >= 33) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 associationFor(context, address)?.let { m.disassociate(it.id) }
             } else {
                 @Suppress("DEPRECATION")

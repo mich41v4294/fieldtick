@@ -1,5 +1,7 @@
 package app.fieldtick.community.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import app.fieldtick.community.data.CommunityNames
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -219,6 +221,10 @@ internal fun NearMeContent(state: CommunityUiState, colors: CommunityColors, act
                 val multi = state.enabledLayers.size > 1
                 // Viewport sources only know what has been loaded around the map: say so.
                 state.enabledLayers.filter { it.isViewport }.forEach { l -> Hint(stringResource(R.string.cm_near_loaded_only, l.info.displayName)) }
+                val unnamed = n.items.filter { it.kind == RecordKind.POINT && it.title == null }
+                LaunchedEffect(unnamed.map { it.sourceId to it.id }) {
+                    unnamed.groupBy { it.sourceId }.forEach { (src, items) -> actions.onNeedNames(src, items.map { it.id }, "near") }
+                }
                 for (item in n.items) {
                     val info = state.info(item.sourceId)
                     Row(
@@ -241,7 +247,7 @@ internal fun NearMeContent(state: CommunityUiState, colors: CommunityColors, act
                                 }
                             }
                             Text(
-                                item.title ?: if (item.kind == RecordKind.STATION) kindLabel(item.kind) else stringResource(R.string.cm_untitled_point),
+                                CommunityNames.normalise(item.title) ?: if (item.kind == RecordKind.STATION) kindLabel(item.kind) else pointDisplayName(null, null),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,

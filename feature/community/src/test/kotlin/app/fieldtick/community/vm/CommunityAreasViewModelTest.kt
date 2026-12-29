@@ -63,6 +63,9 @@ class CommunityAreasViewModelTest {
         )
         val areaCalls = ArrayList<Boolean>()
         private val stamp = now
+        val detailCalls = ArrayList<Long>()
+        override suspend fun pointDetail(id: Long, force: Boolean): LoadResult<app.fieldtick.community.data.CommunityPointDetail> =
+            LoadResult.Ok(Loaded(app.fieldtick.community.data.CommunityPointDetail(id.also { detailCalls += it }, "Skutečný název", null, null, null, null, null, null, null, null, null, null, null, emptyList(), emptyList(), false, false), stamp, fromCache = false, stale = false))
         override suspend fun points(area: AreaQuery?, force: Boolean) = LoadResult.Ok(Loaded(points, stamp, fromCache = false, stale = false))
         override suspend fun areas(force: Boolean): LoadResult<List<CommunityArea>> {
             areaCalls += force
@@ -134,6 +137,39 @@ class CommunityAreasViewModelTest {
         val vm = vm()
         vm.setEnabled("s", false)
         assertThat(vm.state.value.layer("s")!!.visibleAreas).isEmpty()
+    }
+
+    @Test
+    fun `a name learned from the point detail reaches the area's places and local search`() = runTest(dispatcher) {
+        source = Source(listOf(dump), listOf(place.copy(title = null)), now, setOf(Capability.POINTS, Capability.AREAS))
+        val vm = CommunityViewModel(listOf(source), CommunityPrefs.InMemory(enabled = setOf("s")), now = { now }).also { runCurrent() }
+        assertThat(vm.state.value.layer("s")!!.allPoints.single().title).isNull()
+        vm.onSearchQuery("#1")
+        assertThat(vm.state.value.search.local.single().unnamed).isTrue()
+        vm.selectPoint("s", place.id)
+        runCurrent()
+        assertThat(vm.state.value.layer("s")!!.allPoints.single().title).isEqualTo("Skutečný název")
+        assertThat(vm.state.value.layer("s")!!.points.single().title).isEqualTo("Skutečný název")
+        vm.onSearchQuery("#1")
+        assertThat(vm.state.value.search.local.single().unnamed).isFalse()
+    }
+
+    @Test
+    fun `lazy names fetch only the shown unnamed ids once, cap per opening, and fill the rows`() = runTest(dispatcher) {
+        val many = (1L..30L).map { place.copy(id = it, title = null, lat = 50.0 + it * 0.0005) } + place.copy(id = 99, title = "Má jméno")
+        source = Source(listOf(dump), many, now, setOf(Capability.POINTS, Capability.AREAS))
+        val vm = CommunityViewModel(listOf(source), CommunityPrefs.InMemory(enabled = setOf("s")), now = { now }).also { runCurrent() }
+        // Only the rows passed in (not the whole list), never the already named one.
+        vm.requestPointNames("s", listOf(1L, 2L, 99L), "area:s:7")
+        runCurrent()
+        assertThat(source.detailCalls).containsExactly(1L, 2L).inOrder()
+        assertThat(vm.state.value.layer("s")!!.allPoints.first { it.id == 1L }.title).isEqualTo("Skutečný název")
+        assertThat(vm.state.value.layer("s")!!.allPoints.first { it.id == 3L }.title).isNull()
+        // Same ids again: nothing new. Same opening: capped at 20 in total.
+        vm.requestPointNames("s", listOf(1L, 2L) + (3L..30L).toList(), "area:s:7")
+        runCurrent()
+        assertThat(source.detailCalls).hasSize(20)
+        assertThat(source.detailCalls.toSet()).hasSize(20)
     }
 
     @Test

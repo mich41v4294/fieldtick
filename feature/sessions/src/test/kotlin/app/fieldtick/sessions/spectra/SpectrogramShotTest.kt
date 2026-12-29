@@ -55,6 +55,33 @@ internal object SyntheticWalk {
     }
 }
 
+/**
+ * A walk across ground that changes smoothly: the weights of the thorium (2614, 583 keV), uranium-chain (1764, 609 keV) and
+ * potassium (1461 keV) lines drift along the walk, each with a weak base level, so the spectrogram shows soft bands instead
+ * of blocks. Slices of [sliceSeconds] from [startMs]; made-up numbers, nothing recorded anywhere.
+ */
+internal fun SyntheticWalk.blended(startMs: Long, count: Int, sliceSeconds: Int): List<SpectrumSlice> {
+    val rnd = java.util.Random(11)
+    fun g(x: Double, mu: Double, sigma: Double) = exp(-0.5 * ((x - mu) / sigma) * ((x - mu) / sigma))
+    return (0 until count).map { i ->
+        val t = i / (count - 1.0)
+        val th = 0.12 + 0.55 * g(t, 0.18, 0.13)
+        val u = 0.10 + 0.60 * g(t, 0.52, 0.12)
+        val k = 0.15 + 0.50 * g(t, 0.86, 0.14)
+        val counts = LongArray(1024) { ch ->
+            val e = cal.energyKeV(ch)
+            val mean = 0.30 * exp(-e / 450.0) +
+                th * (g(e, 2614.0, 70.0) + 0.5 * g(e, 583.0, 25.0)) +
+                u * (0.8 * g(e, 1764.0, 45.0) + 0.6 * g(e, 609.0, 25.0) + 0.4 * g(e, 1120.0, 30.0)) +
+                k * g(e, 1461.0, 42.0)
+            // Normal approximation of Poisson noise around a mean that scales with the slice length.
+            val m = mean * 2.2 * sliceSeconds / 20.0
+            maxOf(0L, Math.round(m + Math.sqrt(m) * rnd.nextGaussian()))
+        }
+        SpectrumSlice(startMs + i * sliceSeconds * 1_000L, startMs + (i + 1) * sliceSeconds * 1_000L, sliceSeconds.toDouble(), cal, counts)
+    }
+}
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w412dp-h900dp-xhdpi")

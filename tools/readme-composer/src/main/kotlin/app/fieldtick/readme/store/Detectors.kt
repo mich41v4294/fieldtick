@@ -134,3 +134,73 @@ internal object ListingText {
         return p
     }
 }
+
+/**
+ * "What's new" texts. Source: `store-listing/<locale>/changelogs/<versionName>.txt` (one file per release, at most 500 characters,
+ * a release without one cannot ship). `generateDocs` copies each to `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt`
+ * for the phone (form factor 0) and the watch app (1), which share one Play listing and release; `fastlane supply` uploads
+ * them. The watch faces are separate listings and take their notes from the same text when uploaded (see docs/RELEASING.md).
+ * The versionCode follows the root build script: `(major * 1_000_000 + minor * 1_000 + patch) * 10 + form factor`.
+ */
+internal object Changelogs {
+    const val MAX_CHARS = 500
+    private val VERSION = Regex("""(\d+)\.(\d+)\.(\d+)""")
+    private val FORM_FACTORS = listOf(0, 1)
+
+    fun versionCode(version: String, formFactor: Int): Int {
+        val (major, minor, patch) = VERSION.matchEntire(version)?.destructured ?: error("'$version' is not major.minor.patch")
+        return (major.toInt() * 1_000_000 + minor.toInt() * 1_000 + patch.toInt()) * 10 + formFactor
+    }
+
+    private fun key(version: String): Long = VERSION.matchEntire(version)!!.destructured.let { (a, b, c) -> a.toLong() * 1_000_000_000_000 + b.toLong() * 1_000_000 + c.toLong() }
+
+    /** Versions that have a notes file in [locale], oldest first. Files not named `major.minor.patch.txt` are ignored (and reported by [check]). */
+    fun versions(templates: File, locale: String): List<String> =
+        File(templates, "$locale/changelogs").listFiles { f -> f.isFile && f.extension == "txt" && VERSION.matches(f.nameWithoutExtension) }
+            .orEmpty().map { it.nameWithoutExtension }.sortedBy(::key)
+
+    /** The expected files below `<locale>/changelogs/` of the fastlane tree: name to text. */
+    fun render(templates: File, locale: String): Map<String, String> = buildMap {
+        for (v in versions(templates, locale)) {
+            val text = File(templates, "$locale/changelogs/$v.txt").readText().trimEnd() + "\n"
+            for (ff in FORM_FACTORS) put("${versionCode(v, ff)}.txt", text)
+        }
+    }
+
+    fun generate(templates: File, out: File) {
+        for (locale in Listing.locales) {
+            val dir = File(out, "$locale/changelogs").apply { deleteRecursively(); mkdirs() }
+            for ((name, text) in render(templates, locale)) File(dir, name).writeText(text)
+        }
+    }
+
+    /** Problems: a text over [MAX_CHARS] or empty, a misnamed file, locales that differ, tracked files out of date, no notes for [version]. */
+    fun check(templates: File, out: File, version: String): List<String> {
+        val p = mutableListOf<String>()
+        val sets = Listing.locales.associateWith { versions(templates, it) }
+        for (locale in Listing.locales) {
+            File(templates, "$locale/changelogs").listFiles { f -> f.isFile && !VERSION.matches(f.nameWithoutExtension) || f.isFile && f.extension != "txt" }
+                .orEmpty().forEach { p += "${it.path}: a release note file must be named <major.minor.patch>.txt" }
+            for (v in sets.getValue(locale)) {
+                val n = File(templates, "$locale/changelogs/$v.txt").readText().trim().let { it.codePointCount(0, it.length) }
+                if (n == 0) p += "$locale/changelogs/$v.txt is empty"
+                if (n > MAX_CHARS) p += "$locale/changelogs/$v.txt has $n characters, Play takes at most $MAX_CHARS"
+            }
+            val expected = render(templates, locale)
+            val dir = File(out, "$locale/changelogs")
+            for ((name, text) in expected) if (File(dir, name).takeIf { it.isFile }?.readText() != text) p += "${File(dir, name).path} is stale: run ./gradlew generateStoreListing"
+            dir.listFiles().orEmpty().filter { it.name !in expected }.forEach { p += "${it.path} has no source in store-listing/$locale/changelogs: run ./gradlew generateStoreListing" }
+        }
+        if (sets.values.distinct().size > 1) p += "the changelogs differ between locales: $sets"
+        // The release pull request bumps version.txt; it must not ship without notes. Notes for a later version (written ahead of the
+        // bump) are fine, so the rule is "the newest notes are not older than version.txt".
+        val wanted = version.substringBefore('-').substringBefore('+')
+        if (VERSION.matches(wanted)) {
+            for (locale in Listing.locales) {
+                val newest = sets.getValue(locale).lastOrNull()
+                if (newest == null || key(newest) < key(wanted)) p += "$locale: no release notes for $wanted: add store-listing/$locale/changelogs/$wanted.txt"
+            }
+        }
+        return p
+    }
+}

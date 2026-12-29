@@ -1,0 +1,10 @@
+Novinky v 0.2.0
+- Spektrá zaznamenané počas chôdze: spektrogram, spektrum úseku, trasa zafarbená podľa U, Th a K
+- Hľadač vrcholu s presným hľadaním, aj na hodinkách
+- Zvukové profily; stlmenie utlmí všetko
+- Geologická vrstva: ťuknutím na mapu zistíte horninu
+- Podrobnosti a fotky pri importovaných bodoch GPX
+- Pri zdieľaní orežte začiatok a koniec trasy
+- Odolnejšie spojenie s detektorom; RadiaCode po výpadku doplní medzery
+- Živé okno obraz v obraze
+- Opravy chýb a bezpečnostné aktualizácie

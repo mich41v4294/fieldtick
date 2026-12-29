@@ -1,12 +1,10 @@
 package app.fieldtick.backup
 
+import app.fieldtick.model.FileStamp
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.InputStream
 import java.io.OutputStream
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
 
@@ -23,7 +21,7 @@ object BackupNaming {
      * name is chronological (no need for the provider's often-missing last-modified column).
      */
     fun fileName(nowWallMs: Long, appVersion: String?, zone: TimeZone = TimeZone.getDefault()): String {
-        val stamp = SimpleDateFormat("yyyy-MM-dd_HHmm", Locale.ROOT).apply { timeZone = zone }.format(Date(nowWallMs))
+        val stamp = FileStamp.of(nowWallMs, FileStamp.Kind.BACKUP_MINUTE, zone.toZoneId())
         val version = appVersion?.filter { it.isLetterOrDigit() || it == '.' || it == '-' }?.take(24)?.trim('.', '-').orEmpty()
         return PREFIX + stamp + (if (version.isEmpty()) "" else "-v$version") + ".zip"
     }
@@ -41,7 +39,7 @@ object BackupNaming {
 
     /** Same as [fileName] but with seconds, for the automatic folder backup (several runs in a minute stay distinct). */
     fun folderFileName(nowWallMs: Long, appVersion: String?, zone: TimeZone = TimeZone.getDefault()): String {
-        val stamp = SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.ROOT).apply { timeZone = zone }.format(Date(nowWallMs))
+        val stamp = FileStamp.of(nowWallMs, FileStamp.Kind.BACKUP_SECOND, zone.toZoneId())
         val version = appVersion?.filter { it.isLetterOrDigit() || it == '.' || it == '-' }?.take(24)?.trim('.', '-').orEmpty()
         return PREFIX + stamp + (if (version.isEmpty()) "" else "-v$version") + ".zip"
     }

@@ -1,18 +1,153 @@
 {
-  "_comment": "LiDAR provider id -> Natural Earth admin-0 NAME and the provider coverage box [south, west, north, east]. Rings that do not touch the box (overseas territories) are dropped. Regional services (be-fl, be-wa, it-bz, gb) use their country polygon; those services answer transparent tiles outside their region.",
-  "cz": {"name": "Czechia", "bbox": [48.231993, 11.935918, 51.355160, 18.957139]},
-  "sk": {"name": "Slovakia", "bbox": [47.619588, 16.618586, 49.718375, 22.630248]},
-  "pl": {"name": "Poland", "bbox": [48.880529, 13.753705, 54.950005, 24.774761]},
-  "de": {"name": "Germany", "bbox": [45.2375427360256, 0.10594674240568917, 56.84787345153813, 20.448891294525627]},
-  "at": {"name": "Austria", "bbox": [46.358770, 8.782379, 49.037872, 17.5]},
-  "hu": {"name": "Hungary", "bbox": [45.67055052968132, 16.012113988914162, 48.60925345186255, 22.94866944371534]},
-  "si": {"name": "Slovenia", "bbox": [45.38489900207312, 13.156452347013044, 47.0122049982773, 16.70686132830782]},
-  "ch": {"name": "Switzerland", "bbox": [45.80, 5.90, 47.90, 10.60]},
-  "fr": {"name": "France", "bbox": [41.30, -5.20, 51.15, 9.65]},
-  "es": {"name": "Spain", "bbox": [27.634, -18.211, 43.944, 4.779]},
-  "be-fl": {"name": "Belgium", "bbox": [50.64, 2.52, 51.51, 5.94]},
-  "be-wa": {"name": "Belgium", "bbox": [49.483643, 2.838303, 50.822438, 6.433182]},
-  "gb": {"name": "United Kingdom", "bbox": [49.8506, -7.1048, 55.8771, 2.0843]},
-  "nl": {"name": "Netherlands", "bbox": [50.70, 3.30, 53.60, 7.25]},
-  "it-bz": {"name": "Italy", "bbox": [46.179204, 10.348579, 47.170276, 12.586108]}
+  "_comment": "LiDAR provider id -> OpenStreetMap admin_level=2 relation id (osm_relation; name is informational) and the provider coverage box [south, west, north, east]. Rings that do not touch the box (overseas pieces) are dropped, the rest is clipped to the box padded by 0.1 deg. Regional services (be-fl, be-wa, it-bz, gb) use their country polygon; those services answer transparent tiles outside their region.",
+  "cz": {
+    "name": "Czechia",
+    "osm_relation": 51684,
+    "bbox": [
+      48.231993,
+      11.935918,
+      51.35516,
+      18.957139
+    ]
+  },
+  "sk": {
+    "name": "Slovakia",
+    "osm_relation": 14296,
+    "bbox": [
+      47.619588,
+      16.618586,
+      49.718375,
+      22.630248
+    ]
+  },
+  "pl": {
+    "name": "Poland",
+    "osm_relation": 49715,
+    "bbox": [
+      48.880529,
+      13.753705,
+      54.950005,
+      24.774761
+    ]
+  },
+  "de": {
+    "name": "Germany",
+    "osm_relation": 51477,
+    "bbox": [
+      45.2375427360256,
+      0.10594674240568917,
+      56.84787345153813,
+      20.448891294525627
+    ]
+  },
+  "at": {
+    "name": "Austria",
+    "osm_relation": 16239,
+    "bbox": [
+      46.35877,
+      8.782379,
+      49.037872,
+      17.5
+    ]
+  },
+  "hu": {
+    "name": "Hungary",
+    "osm_relation": 21335,
+    "bbox": [
+      45.67055052968132,
+      16.012113988914162,
+      48.60925345186255,
+      22.94866944371534
+    ]
+  },
+  "si": {
+    "name": "Slovenia",
+    "osm_relation": 218657,
+    "bbox": [
+      45.38489900207312,
+      13.156452347013044,
+      47.0122049982773,
+      16.70686132830782
+    ]
+  },
+  "ch": {
+    "name": "Switzerland",
+    "osm_relation": 51701,
+    "bbox": [
+      45.8,
+      5.9,
+      47.9,
+      10.6
+    ]
+  },
+  "fr": {
+    "name": "France",
+    "osm_relation": 2202162,
+    "bbox": [
+      41.3,
+      -5.2,
+      51.15,
+      9.65
+    ]
+  },
+  "es": {
+    "name": "Spain",
+    "osm_relation": 1311341,
+    "bbox": [
+      27.634,
+      -18.211,
+      43.944,
+      4.779
+    ]
+  },
+  "be-fl": {
+    "name": "Belgium",
+    "osm_relation": 52411,
+    "bbox": [
+      50.64,
+      2.52,
+      51.51,
+      5.94
+    ]
+  },
+  "be-wa": {
+    "name": "Belgium",
+    "osm_relation": 52411,
+    "bbox": [
+      49.483643,
+      2.838303,
+      50.822438,
+      6.433182
+    ]
+  },
+  "gb": {
+    "name": "United Kingdom",
+    "osm_relation": 62149,
+    "bbox": [
+      49.8506,
+      -7.1048,
+      55.8771,
+      2.0843
+    ]
+  },
+  "nl": {
+    "name": "Netherlands",
+    "osm_relation": 47796,
+    "bbox": [
+      50.7,
+      3.3,
+      53.6,
+      7.25
+    ]
+  },
+  "it-bz": {
+    "name": "Italy",
+    "osm_relation": 365331,
+    "bbox": [
+      46.179204,
+      10.348579,
+      47.170276,
+      12.586108
+    ]
+  }
 }

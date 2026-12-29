@@ -1,0 +1,114 @@
+package app.fieldtick.model
+
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToLong
+
+/**
+ * Display text for the quantities that are not doses (see [DoseFormat] for those): distance, byte sizes, durations,
+ * ages, ratios and significance. One convention for the whole app: a no-break space (U+00A0) between number and unit,
+ * the decimal separator of the given [Locale], U+2212 for negatives, at most three significant digits, and an en dash
+ * ([DASH]) for a value that is unknown. Exports keep their own documented machine formats.
+ */
+object UnitFormat {
+    const val NBSP = '\u00A0'
+
+    /** Placeholder for an unknown value (the one definition; the per-feature formatters alias it). */
+    const val DASH = DoseFormat.DASH
+
+    private fun unit(number: String, unit: String): String = "$number$NBSP$unit"
+
+    // --- distance --------------------------------------------------------------------------------
+
+    /**
+     * Distance: "0 m", "47 m", "850 m" (whole metres below 100 m, 10 m steps up to 995 m), "1.2 km", "12 km".
+     * Unknown, infinite or negative -> [DASH]. 995 m and above reads as "1.0 km", never "1000 m".
+     */
+    fun distance(meters: Double, locale: Locale = Locale.getDefault()): String {
+        if (!meters.isFinite() || meters < 0) return DASH
+        return when {
+            meters < 99.5 -> unit(meters.roundToLong().toString(), "m")
+            meters < 995 -> unit((meters / 10).roundToLong().times(10).toString(), "m")
+            meters < 9_950 -> unit(DoseFormat.fixed(meters / 1000, 1, locale), "km")
+            else -> unit((meters / 1000).roundToLong().toString(), "km")
+        }
+    }
+
+    // --- bytes -----------------------------------------------------------------------------------
+
+    private val BYTE_UNITS = listOf("kB", "MB", "GB", "TB")
+
+    /**
+     * File size in SI units (1 kB = 1000 B, as Android's own Formatter shows sizes): "512 B", "3.40 kB", "34.6 MB",
+     * "172 MB", "2.50 GB". Three significant digits; a value that rounds up to 1000 moves to the next unit.
+     * Negative or unknown -> [DASH].
+     */
+    fun bytes(bytes: Long, locale: Locale = Locale.getDefault()): String {
+        if (bytes < 0) return DASH
+        if (bytes < 1000) return unit(bytes.toString(), "B")
+        var v = bytes / 1000.0
+        var i = 0
+        while (i < BYTE_UNITS.lastIndex && abs(v) >= 999.5) { v /= 1000; i++ }
+        val decimals = when {
+            v < 9.995 -> 2
+            v < 99.95 -> 1
+            else -> 0
+        }
+        // 9.996 rounds to 10.00 at two decimals: step the precision down instead of printing four digits.
+        val text = DoseFormat.fixed(v, decimals, locale)
+        return unit(text, BYTE_UNITS[i])
+    }
+
+    // --- durations and ages ----------------------------------------------------------------------
+
+    /** Clock style for a running or remaining time: "0:05", "12:30", "1:02:05". Negative counts as zero. */
+    fun clock(ms: Long): String {
+        val total = ms.coerceAtLeast(0) / 1000
+        val h = total / 3600
+        val m = (total % 3600) / 60
+        val s = total % 60
+        return if (h > 0) String.format(Locale.ROOT, "%d:%02d:%02d", h, m, s) else String.format(Locale.ROOT, "%d:%02d", m, s)
+    }
+
+    /**
+     * Compact words-and-units duration: "38 s", "12 min", "1 h 05 min", "4 h", "2 d 3 h". Rounds to whole minutes above
+     * one minute. Negative -> [DASH].
+     */
+    fun duration(ms: Long): String {
+        if (ms < 0) return DASH
+        if (ms < 60_000) return unit((ms / 1000.0).roundToLong().toString(), "s")
+        val totalMin = (ms / 60_000.0).roundToLong()
+        val d = totalMin / (60 * 24)
+        val h = (totalMin / 60) % 24
+        val m = totalMin % 60
+        return when {
+            d > 0 -> if (h > 0) "${unit("$d", "d")}$NBSP$h${NBSP}h" else unit("$d", "d")
+            h > 0 -> if (m > 0) "${unit("$h", "h")}$NBSP${m.toString().padStart(2, '0')}${NBSP}min" else unit("$h", "h")
+            else -> unit("$m", "min")
+        }
+    }
+
+    /** Age for an "… ago" template: "0 s", "12 s", "4 min", "2 h". Negative counts as zero. */
+    fun age(ms: Long): String {
+        val s = ms.coerceAtLeast(0) / 1000
+        return when {
+            s < 60 -> unit("$s", "s")
+            s < 3600 -> unit("${s / 60}", "min")
+            else -> unit("${s / 3600}", "h")
+        }
+    }
+
+    // --- ratios and significance -----------------------------------------------------------------
+
+    /** Multiplier: "×3.4", "×12" (one decimal below 10). Unknown -> [DASH]. */
+    fun ratio(value: Double, locale: Locale = Locale.getDefault()): String {
+        if (!value.isFinite()) return DASH
+        return "×" + if (abs(value) < 9.95) DoseFormat.fixed(value, 1, locale) else DoseFormat.fixed(value, 0, locale)
+    }
+
+    /** Statistical significance: "6.2σ", "14σ". Unknown -> [DASH]. */
+    fun sigma(value: Double, locale: Locale = Locale.getDefault()): String {
+        if (!value.isFinite()) return DASH
+        return (if (abs(value) < 9.95) DoseFormat.fixed(value, 1, locale) else DoseFormat.fixed(value, 0, locale)) + "σ"
+    }
+}

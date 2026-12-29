@@ -76,11 +76,11 @@ fun FtStatusChip(
         border = ftSunlightBorder(1.dp),
     ) {
         Row(
-            Modifier.defaultMinSize(minHeight = 32.dp).padding(start = FtSpacing.s, end = FtSpacing.m, top = FtSpacing.xs, bottom = FtSpacing.xs),
+            Modifier.defaultMinSize(minHeight = FtSize.chip).padding(start = FtSpacing.s, end = FtSpacing.m, top = FtSpacing.xs, bottom = FtSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FtSpacing.xs + 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(FtSpacing.xs + FtSpacing.xxs),
         ) {
-            Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
+            Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(FtSize.iconXs))
             Text(label, style = MaterialTheme.typography.labelLarge, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -105,11 +105,11 @@ fun FtAvatar(
     initials: String,
     color: Color,
     modifier: Modifier = Modifier,
-    size: Dp = 40.dp,
+    size: Dp = FtSize.avatar,
     shapeSeed: Int = initials.hashCode(),
     describe: String? = null,
 ) {
-    val ink = if (color.luminance() > 0.5f) Color(0xFF1B1B1B) else Color.White
+    val ink = ftInkOn(color)
     Surface(
         modifier = modifier.size(size),
         shape = avatarShape(shapeSeed),

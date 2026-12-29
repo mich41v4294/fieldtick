@@ -25,6 +25,12 @@ interface MapOverlayPlugin {
 
     fun detach()
 
+    /**
+     * The plugin left [SurveyMap]'s list while the style stays (a layer switched off): remove the sources and layers
+     * [install] added, then [detach] follows. Default: nothing (plugins that stay in the list hide their content instead).
+     */
+    fun uninstall(style: Style) {}
+
     /** A tap the map's own markers did not consume. Return true when handled. */
     fun onMapClick(map: MapLibreMap, latLng: LatLng, density: Float): Boolean = false
 

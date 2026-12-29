@@ -45,10 +45,8 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -71,9 +69,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.SourceHint
-import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtScreenScaffold
 
 /**
  * Saved spectrum snapshots: name, date, duration, counts, hint badge and background flag. Tap opens; the
@@ -85,31 +83,15 @@ import app.fieldtick.designsystem.FtDialogDismissButton
 fun SpectrumListScreen(state: SpectrumListUiState, actions: SpectrumListActions, modifier: Modifier = Modifier) {
     var renameId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
-    Scaffold(
+    FtScreenScaffold(
+        title = stringResource(R.string.sp_saved_spectra),
         modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(stringResource(R.string.sp_saved_spectra), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                        if (state.items.isNotEmpty()) {
-                            Text(
-                                pluralStringResource(R.plurals.sp_snapshot_count, state.items.size, state.items.size),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                },
-                navigationIcon = {
-                    FtBackButton(actions::onBack)
-                },
-                actions = {
-                    IconButton(onClick = actions::onImport) {
-                        Icon(Icons.Rounded.FileUpload, contentDescription = stringResource(R.string.sp_import_cd))
-                    }
-                },
-            )
+        onBack = actions::onBack,
+        subtitle = if (state.items.isNotEmpty()) pluralStringResource(R.plurals.sp_snapshot_count, state.items.size, state.items.size) else null,
+        actions = {
+            IconButton(onClick = actions::onImport) {
+                Icon(Icons.Rounded.FileUpload, contentDescription = stringResource(R.string.sp_import_cd))
+            }
         },
     ) { padding ->
         when {
@@ -118,8 +100,12 @@ fun SpectrumListScreen(state: SpectrumListUiState, actions: SpectrumListActions,
             }
             state.items.isEmpty() -> EmptyList(onImport = actions::onImport, modifier = Modifier.fillMaxSize().padding(padding))
             else -> LazyColumn(
-                Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp),
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 12.dp, end = 12.dp,
+                    top = padding.calculateTopPadding() + 4.dp,
+                    bottom = padding.calculateBottomPadding() + 24.dp,
+                ),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(state.items, key = { it.id }) { item ->

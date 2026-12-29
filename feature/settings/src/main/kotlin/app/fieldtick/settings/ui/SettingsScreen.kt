@@ -51,7 +51,7 @@ import app.fieldtick.settings.SettingsUiState
 import app.fieldtick.settings.components.NavRow
 import app.fieldtick.settings.components.ProvideGloveMode
 import app.fieldtick.settings.components.SettingsScaffold
-import app.fieldtick.settings.components.ShapeIcon
+import app.fieldtick.designsystem.FtShapeIcon
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
 import app.fieldtick.settings.logic.AlarmValidation
@@ -177,7 +177,7 @@ fun SettingsScreen(
                         title = stringResource(R.string.settings_records_title),
                         summary = stringResource(R.string.settings_records_summary),
                         onClick = onOpenRecords,
-                        leading = { ShapeIcon(Icons.Rounded.History, MaterialShapes.Square.toShape(), cs.secondaryContainer, cs.onSecondaryContainer) },
+                        leading = { FtShapeIcon(Icons.Rounded.History, MaterialShapes.Square.toShape(), cs.secondaryContainer, cs.onSecondaryContainer) },
                     )
                 }
                 if (onOpenDoseLog != null) row {
@@ -187,7 +187,7 @@ fun SettingsScreen(
                         title = stringResource(R.string.settings_dose_log_title),
                         summary = stringResource(R.string.settings_dose_log_summary),
                         onClick = onOpenDoseLog,
-                        leading = { ShapeIcon(Icons.Rounded.BarChart, MaterialShapes.Square.toShape(), cs.tertiaryContainer, cs.onTertiaryContainer) },
+                        leading = { FtShapeIcon(Icons.Rounded.BarChart, MaterialShapes.Square.toShape(), cs.tertiaryContainer, cs.onTertiaryContainer) },
                     )
                 }
                 row {
@@ -299,7 +299,7 @@ private fun TopRow(
         title = title,
         summary = summary,
         onClick = { actions.onNavigate(destination) },
-        leading = { ShapeIcon(icon, polygon.toShape(), container, content) },
+        leading = { FtShapeIcon(icon, polygon.toShape(), container, content) },
         trailing = badge?.let { n ->
             {
                 val desc = androidx.compose.ui.res.pluralStringResource(R.plurals.settings_setup_pending, n, n)

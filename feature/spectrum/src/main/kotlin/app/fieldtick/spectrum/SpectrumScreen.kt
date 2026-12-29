@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.horizontalScroll
-import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.ftHorizontalEdgeFade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,13 +59,10 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -110,6 +106,8 @@ import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtInfoButton
 import app.fieldtick.model.DoseFormat
 import app.fieldtick.signal.spectrum.SpectrumEnergy
+import app.fieldtick.designsystem.FtScreenScaffold
+import app.fieldtick.designsystem.FtBarBehavior
 
 /**
  * Spectrum screen: plot with isotope markers / peaks / ROIs, view toggles, isotope-hint card, statistics and
@@ -131,46 +129,22 @@ fun SpectrumScreen(
     var showReset by rememberSaveable { mutableStateOf(false) }
     var showSave by rememberSaveable { mutableStateOf(false) }
     CompositionLocalProvider(LocalHighContrast provides state.highContrast) {
-    Scaffold(
+    FtScreenScaffold(
+        title = state.snapshotName?.takeIf { state.isSnapshot && it.isNotBlank() } ?: stringResource(R.string.sp_title),
         modifier = modifier,
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    if (onBack != null) {
-                        FtBackButton(onBack)
-                    }
-                },
-                title = {
-                    Column {
-                        Text(
-                            state.snapshotName?.takeIf { state.isSnapshot && it.isNotBlank() } ?: stringResource(R.string.sp_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            subtitle(state),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                },
-                actions = {
-                    if (!state.isSnapshot) {
-                        IconButton(onClick = actions::onOpenCalibration) {
-                            Icon(Icons.Rounded.Tune, contentDescription = stringResource(R.string.ec_open))
-                        }
-                    }
-                    IconButton(onClick = actions::onOpenSnapshots) { Icon(Icons.Rounded.FolderOpen, contentDescription = stringResource(R.string.sp_saved_spectra)) }
-                    IconButton(onClick = actions::onShare, enabled = state.spectrum != null && !state.busy) {
-                        Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.sp_share))
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-            )
+        onBack = onBack,
+        subtitle = subtitle(state),
+        barBehavior = FtBarBehavior.Pinned, // the plot owns the gestures: a bar that stays put
+        actions = {
+            if (!state.isSnapshot) {
+                IconButton(onClick = actions::onOpenCalibration) {
+                    Icon(Icons.Rounded.Tune, contentDescription = stringResource(R.string.ec_open))
+                }
+            }
+            IconButton(onClick = actions::onOpenSnapshots) { Icon(Icons.Rounded.FolderOpen, contentDescription = stringResource(R.string.sp_saved_spectra)) }
+            IconButton(onClick = actions::onShare, enabled = state.spectrum != null && !state.busy) {
+                Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.sp_share))
+            }
         },
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {

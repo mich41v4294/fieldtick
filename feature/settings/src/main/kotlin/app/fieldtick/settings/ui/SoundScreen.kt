@@ -59,7 +59,7 @@ import app.fieldtick.settings.components.NavRow
 import app.fieldtick.settings.components.NoticeButton
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.SliderRow
 import app.fieldtick.settings.components.SwitchRow
@@ -140,7 +140,7 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                     value = au.volume * 100f, valueRange = 0f..100f, steps = 19,
                     onValueChangeFinished = { v -> set(au.copy(volume = (v / 100f).coerceIn(0f, 1f))) },
                     valueLabel = { v -> Fmt.percent(v.roundToInt()) },
-                    leading = { RowIcon(Icons.AutoMirrored.Rounded.VolumeUp) },
+                    leading = { FtRowIcon(Icons.AutoMirrored.Rounded.VolumeUp) },
                     summary = stringResource(R.string.sound_volume_summary),
                 )
             }
@@ -151,7 +151,7 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                 SwitchRow(
                     it, stringResource(R.string.sound_announce_enabled), au.announceEnabled, { v -> set(au.copy(announceEnabled = v)) },
                     summary = stringResource(R.string.sound_announce_enabled_summary),
-                    leading = { RowIcon(Icons.Rounded.Campaign) },
+                    leading = { FtRowIcon(Icons.Rounded.Campaign) },
                 )
             }
             row {
@@ -207,14 +207,14 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                 SwitchRow(
                     it, stringResource(R.string.sound_headset_button), au.headsetButtonAnnounces, { v -> set(au.copy(headsetButtonAnnounces = v)) },
                     summary = stringResource(R.string.sound_headset_button_summary),
-                    leading = { RowIcon(Icons.Rounded.Earbuds) },
+                    leading = { FtRowIcon(Icons.Rounded.Earbuds) },
                 )
             }
             row {
                 SwitchRow(
                     it, stringResource(R.string.sound_phone_speaker), au.alarmsOnPhoneSpeaker, { v -> set(au.copy(alarmsOnPhoneSpeaker = v)) },
                     summary = stringResource(R.string.sound_phone_speaker_summary),
-                    leading = { RowIcon(Icons.Rounded.PhoneAndroid) },
+                    leading = { FtRowIcon(Icons.Rounded.PhoneAndroid) },
                 )
             }
             row {
@@ -237,7 +237,7 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                     onClick = { dialog = SoundDialog.ENGINE },
                     summary = tts.engines.firstOrNull { e -> e.packageName == tts.selectedEngine }?.label
                         ?: stringResource(R.string.tts_engine_default),
-                    leading = { RowIcon(Icons.Rounded.RecordVoiceOver) },
+                    leading = { FtRowIcon(Icons.Rounded.RecordVoiceOver) },
                     enabled = tts.engines.isNotEmpty(),
                 )
             }
@@ -254,7 +254,7 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                         selectedLang != null -> selectedLang.displayName
                         else -> displayNameOf(tag, locale)
                     },
-                    leading = { RowIcon(Icons.Rounded.Language) },
+                    leading = { FtRowIcon(Icons.Rounded.Language) },
                 )
             }
             row {
@@ -263,7 +263,7 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                     value = au.speechRate, valueRange = 0.5f..2f, steps = 14,
                     onValueChangeFinished = { v -> set(au.copy(speechRate = (v * 10f).roundToInt() / 10f)) },
                     valueLabel = { v -> Fmt.rate((v * 10f).roundToInt() / 10f, locale) },
-                    leading = { RowIcon(Icons.Rounded.Speed) },
+                    leading = { FtRowIcon(Icons.Rounded.Speed) },
                 )
             }
             row {

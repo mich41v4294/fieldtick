@@ -75,7 +75,7 @@ import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.NumberInputDialog
 import app.fieldtick.settings.components.ContentRow
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.SwitchRow
 import app.fieldtick.settings.components.ValueRow
@@ -232,7 +232,7 @@ internal fun CheckSourceListScreen(state: CheckSourceUiState, vm: CheckSourceVie
                     NavRow(
                         it, c.source.name, onClick = { onOpenSource(c.source.id) },
                         summary = if (c.flagged) summary + "\n" + stringResource(R.string.ft_cs_card_flagged) else summary,
-                        leading = { RowIcon(if (c.flagged) Icons.Rounded.WarningAmber else Icons.Rounded.FactCheck, if (c.flagged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
+                        leading = { FtRowIcon(if (c.flagged) Icons.Rounded.WarningAmber else Icons.Rounded.FactCheck, if (c.flagged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
                     )
                 }
             }
@@ -281,7 +281,7 @@ internal fun CheckSourceListScreen(state: CheckSourceUiState, vm: CheckSourceVie
         if (state.sources.any { it.runCount > 0 }) {
             group("export") {
                 row {
-                    NavRow(it, stringResource(R.string.ft_cs_export_all), onClick = { vm.exportCsv(null) }, leading = { RowIcon(Icons.Rounded.FileDownload) }, showChevron = false)
+                    NavRow(it, stringResource(R.string.ft_cs_export_all), onClick = { vm.exportCsv(null) }, leading = { FtRowIcon(Icons.Rounded.FileDownload) }, showChevron = false)
                 }
             }
         }

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ft_grp_title">Skupina</string>
-    <string name="ft_grp_back">Späť</string>
     <string name="ft_grp_back_to_group">Späť do skupiny</string>
     <string name="ft_grp_cancel">Zrušiť</string>
     <string name="ft_grp_done">Hotovo</string>

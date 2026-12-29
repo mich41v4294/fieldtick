@@ -3,6 +3,7 @@
 package app.fieldtick.designsystem
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -23,8 +24,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Stable
@@ -34,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -51,7 +55,7 @@ import androidx.compose.ui.unit.dp
 private val GloveRowMinHeight = 72.dp
 
 @Composable
-private fun Modifier.gloveRow(shapes: ListItemShapes): Modifier {
+internal fun Modifier.gloveRow(shapes: ListItemShapes): Modifier {
     // Sunlight paints every container white: outline each row so the segments stay visible.
     val framed = if (LocalSunlightMode.current) border(2.dp, MaterialTheme.colorScheme.outline, shapes.shape) else this
     return if (LocalGloveMode.current) framed.heightIn(min = GloveRowMinHeight) else framed
@@ -59,8 +63,23 @@ private fun Modifier.gloveRow(shapes: ListItemShapes): Modifier {
 
 /** Leading icon for a row: plain, 24 dp, decorative. */
 @Composable
-fun FtRowIcon(icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+fun FtRowIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+}
+
+/** Expressive leading icon on a tinted Material shape (a 40 dp badge), used on hub lists and onboarding pages. Decorative. */
+@Composable
+fun FtShapeIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    shape: androidx.compose.ui.graphics.Shape,
+    container: Color,
+    content: Color = contentColorFor(container),
+) {
+    Surface(shape = shape, color = container, contentColor = content, modifier = Modifier.size(40.dp)) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+        }
+    }
 }
 
 /**

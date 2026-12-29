@@ -69,7 +69,7 @@ import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.NumberInputDialog
 import app.fieldtick.settings.components.ProvideGloveMode
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.SwitchRow
 import app.fieldtick.settings.components.TextInputDialog
@@ -147,7 +147,7 @@ fun IntegrationsScreen(
                 row {
                     ContentRow(
                         it,
-                        leading = { RowIcon(Icons.Rounded.BroadcastOnPersonal) },
+                        leading = { FtRowIcon(Icons.Rounded.BroadcastOnPersonal) },
                         supporting = {
                             Column {
                                 Text(
@@ -167,7 +167,7 @@ fun IntegrationsScreen(
                 row {
                     ContentRow(
                         it,
-                        leading = { RowIcon(Icons.Rounded.CloudSync) },
+                        leading = { FtRowIcon(Icons.Rounded.CloudSync) },
                         supporting = {
                             Column {
                                 Text(
@@ -212,7 +212,7 @@ fun IntegrationsScreen(
                         bc.enabled,
                         { v -> actions.onBroadcastChange(bc.copy(enabled = v)) },
                         summary = stringResource(R.string.integrations_bc_enable_summary),
-                        leading = { RowIcon(Icons.Rounded.BroadcastOnPersonal) },
+                        leading = { FtRowIcon(Icons.Rounded.BroadcastOnPersonal) },
                     )
                 }
                 row {
@@ -252,7 +252,7 @@ fun IntegrationsScreen(
                                 actions.onRefreshApps()
                                 showPackagePicker = true
                             },
-                            leading = { RowIcon(Icons.Rounded.Apps) },
+                            leading = { FtRowIcon(Icons.Rounded.Apps) },
                         )
                     }
                 }
@@ -265,7 +265,7 @@ fun IntegrationsScreen(
                         onSelect = { ms -> actions.onBroadcastChange(bc.copy(minIntervalMs = ms)) },
                         label = { ms -> rateLabel(ms) },
                         summary = stringResource(R.string.integrations_bc_rate_summary),
-                        leading = { RowIcon(Icons.Rounded.Speed) },
+                        leading = { FtRowIcon(Icons.Rounded.Speed) },
                     )
                 }
                 row {
@@ -278,7 +278,7 @@ fun IntegrationsScreen(
                     SwitchRow(
                         it, stringResource(R.string.integrations_ev_alarms), bc.emitAlarms,
                         { v -> actions.onBroadcastChange(bc.copy(emitAlarms = v)) },
-                        leading = { RowIcon(Icons.Rounded.NotificationsActive) },
+                        leading = { FtRowIcon(Icons.Rounded.NotificationsActive) },
                     )
                 }
                 row {
@@ -299,7 +299,7 @@ fun IntegrationsScreen(
                         it, stringResource(R.string.integrations_priv_serial), bc.includeSerial,
                         { v -> actions.onBroadcastChange(bc.copy(includeSerial = v)) },
                         summary = stringResource(R.string.integrations_priv_serial_summary),
-                        leading = { RowIcon(Icons.Rounded.Tag) },
+                        leading = { FtRowIcon(Icons.Rounded.Tag) },
                     )
                 }
                 row {
@@ -307,7 +307,7 @@ fun IntegrationsScreen(
                         it, stringResource(R.string.integrations_priv_location), bc.includeLocation,
                         { v -> actions.onBroadcastChange(bc.copy(includeLocation = v)) },
                         summary = stringResource(R.string.integrations_priv_location_summary),
-                        leading = { RowIcon(Icons.Rounded.LocationOn) },
+                        leading = { FtRowIcon(Icons.Rounded.LocationOn) },
                     )
                 }
                 if (bc.includeLocation) {
@@ -342,7 +342,7 @@ fun IntegrationsScreen(
                         mq.enabled,
                         { v -> actions.onMqttChange(mq.copy(enabled = v)) },
                         summary = stringResource(R.string.integrations_mqtt_enable_summary),
-                        leading = { RowIcon(Icons.Rounded.Router) },
+                        leading = { FtRowIcon(Icons.Rounded.Router) },
                     )
                 }
                 row {
@@ -374,7 +374,7 @@ fun IntegrationsScreen(
                         stringResource(R.string.integrations_mqtt_tls),
                         value = tlsModeLabel(mq.tlsMode),
                         onClick = { editTlsMode = true },
-                        leading = { RowIcon(Icons.Rounded.Security) },
+                        leading = { FtRowIcon(Icons.Rounded.Security) },
                     )
                 }
                 if (mq.tlsMode == MqttTlsModeUi.NONE) {
@@ -394,7 +394,7 @@ fun IntegrationsScreen(
                             it, stringResource(R.string.integrations_mqtt_ca_pem),
                             value = stringResource(if (mq.customCaSet) R.string.integrations_mqtt_ca_set else R.string.integrations_mqtt_ca_none),
                             onClick = { editCaPem = true },
-                            leading = { RowIcon(Icons.Rounded.Lock) },
+                            leading = { FtRowIcon(Icons.Rounded.Lock) },
                         )
                     }
                 }
@@ -404,7 +404,7 @@ fun IntegrationsScreen(
                             it, stringResource(R.string.integrations_mqtt_pin),
                             value = mq.pinnedSha256.ifBlank { stringResource(R.string.integrations_mqtt_pin_none) },
                             onClick = { editPin = true },
-                            leading = { RowIcon(Icons.Rounded.Fingerprint) },
+                            leading = { FtRowIcon(Icons.Rounded.Fingerprint) },
                         )
                     }
                 }
@@ -413,7 +413,7 @@ fun IntegrationsScreen(
                         it, stringResource(R.string.integrations_mqtt_username),
                         value = stringResource(if (mq.usernameSet) R.string.integrations_mqtt_secret_set else R.string.integrations_mqtt_secret_none),
                         onClick = { editUsername = true },
-                        leading = { RowIcon(Icons.Rounded.Key) },
+                        leading = { FtRowIcon(Icons.Rounded.Key) },
                     )
                 }
                 row {
@@ -421,7 +421,7 @@ fun IntegrationsScreen(
                         it, stringResource(R.string.integrations_mqtt_password),
                         value = stringResource(if (mq.passwordSet) R.string.integrations_mqtt_secret_set else R.string.integrations_mqtt_secret_none),
                         onClick = { editPassword = true },
-                        leading = { RowIcon(Icons.Rounded.Lock) },
+                        leading = { FtRowIcon(Icons.Rounded.Lock) },
                     )
                 }
                 row {
@@ -462,7 +462,7 @@ fun IntegrationsScreen(
                         onSelect = { ms -> actions.onMqttChange(mq.copy(minIntervalMs = ms)) },
                         label = { ms -> rateLabel(ms) },
                         summary = stringResource(R.string.integrations_bc_rate_summary),
-                        leading = { RowIcon(Icons.Rounded.Speed) },
+                        leading = { FtRowIcon(Icons.Rounded.Speed) },
                     )
                 }
                 row {
@@ -486,7 +486,7 @@ fun IntegrationsScreen(
                         it, stringResource(R.string.integrations_priv_serial), mq.includeSerial,
                         { v -> actions.onMqttChange(mq.copy(includeSerial = v)) },
                         summary = stringResource(R.string.integrations_priv_serial_summary),
-                        leading = { RowIcon(Icons.Rounded.Tag) },
+                        leading = { FtRowIcon(Icons.Rounded.Tag) },
                     )
                 }
                 row {
@@ -494,7 +494,7 @@ fun IntegrationsScreen(
                         it, stringResource(R.string.integrations_priv_location), mq.includeLocation,
                         { v -> actions.onMqttChange(mq.copy(includeLocation = v)) },
                         summary = stringResource(R.string.integrations_priv_location_summary),
-                        leading = { RowIcon(Icons.Rounded.LocationOn) },
+                        leading = { FtRowIcon(Icons.Rounded.LocationOn) },
                     )
                 }
                 if (mq.includeLocation) {
@@ -546,7 +546,7 @@ fun IntegrationsScreen(
                 row {
                     ContentRow(
                         it,
-                        leading = { RowIcon(Icons.Rounded.DeleteForever, tint = MaterialTheme.colorScheme.error) },
+                        leading = { FtRowIcon(Icons.Rounded.DeleteForever, tint = MaterialTheme.colorScheme.error) },
                         supporting = { Text(stringResource(R.string.integrations_ha_forget_summary)) },
                         trailing = {
                             OutlinedButton(onClick = { confirmForget = true }, enabled = !state.forgettingMqtt) {

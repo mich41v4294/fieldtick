@@ -30,28 +30,25 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.live.R
+import app.fieldtick.designsystem.FtScreenScaffold
+import app.fieldtick.designsystem.FtBarSize
 
 /**
  * "How to measure a rock": the field version of docs/measurement/ROCK_MEASUREMENT_PROTOCOL.md, reachable from the
@@ -60,17 +57,12 @@ import app.fieldtick.live.R
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RockHelpScreen(onBack: () -> Unit, onStart: (() -> Unit)? = null, modifier: Modifier = Modifier) {
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    Scaffold(
-        modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.rh_title)) },
-                subtitle = { Text(stringResource(R.string.rw_protocol)) },
-                navigationIcon = { FtBackButton(onBack) },
-                scrollBehavior = scroll,
-            )
-        },
+    FtScreenScaffold(
+        title = stringResource(R.string.rh_title),
+        modifier = modifier,
+        onBack = onBack,
+        subtitle = stringResource(R.string.rw_protocol),
+        barSize = FtBarSize.Large,
         bottomBar = {
             if (onStart != null) {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainer) {

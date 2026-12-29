@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ft_grp_title">Group</string>
-    <string name="ft_grp_back">Back</string>
     <string name="ft_grp_back_to_group">Back to the group</string>
     <string name="ft_grp_cancel">Cancel</string>
     <string name="ft_grp_done">Done</string>

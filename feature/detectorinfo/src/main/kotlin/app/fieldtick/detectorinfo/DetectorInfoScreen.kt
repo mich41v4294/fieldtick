@@ -42,13 +42,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,14 +55,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.StaticChip
 import app.fieldtick.detector.DetectorDiagnostics
 import app.fieldtick.detector.DetectorIdentity
@@ -83,6 +78,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtScreenScaffold
 
 /** Rows shown before asking the user to refine the register search. */
 private const val REGISTER_PAGE = 120
@@ -95,35 +91,22 @@ private const val REGISTER_PAGE = 120
 @Composable
 fun DetectorInfoScreen(state: DetectorInfoUiState, actions: DetectorInfoActions, modifier: Modifier = Modifier) {
     val d = state.diagnostics
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var handOff by rememberSaveable { mutableStateOf(false) }
     val labels = rememberLabels()
-    Scaffold(
-        modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        topBar = {
-            MediumFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.dinfo_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                subtitle = d?.let { { Text(listOf(it.identity.vendor, it.identity.model).distinct().joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-                navigationIcon = {
-                    FtBackButton(actions::onBack)
-                },
-                actions = {
-                    IconButton(onClick = actions::onRefresh, enabled = state.connected && !state.loading) {
-                        Icon(Icons.Rounded.Refresh, stringResource(R.string.dinfo_refresh))
-                    }
-                    if (d != null) {
-                        IconButton(onClick = { actions.onExport(DetectorInfoExport.toText(d, state.exportIncludesSerials, labels)) }) {
-                            Icon(Icons.Rounded.Share, stringResource(R.string.dinfo_export))
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-                scrollBehavior = scroll,
-            )
+    FtScreenScaffold(
+        title = stringResource(R.string.dinfo_title),
+        modifier = modifier,
+        onBack = actions::onBack,
+        subtitle = d?.let { listOf(it.identity.vendor, it.identity.model).distinct().joinToString(" · ") },
+        actions = {
+            IconButton(onClick = actions::onRefresh, enabled = state.connected && !state.loading) {
+                Icon(Icons.Rounded.Refresh, stringResource(R.string.dinfo_refresh))
+            }
+            if (d != null) {
+                IconButton(onClick = { actions.onExport(DetectorInfoExport.toText(d, state.exportIncludesSerials, labels)) }) {
+                    Icon(Icons.Rounded.Share, stringResource(R.string.dinfo_export))
+                }
+            }
         },
     ) { padding ->
         LazyColumn(

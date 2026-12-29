@@ -54,7 +54,7 @@ import app.fieldtick.model.SoundProfiles
 import app.fieldtick.settings.R
 import app.fieldtick.settings.components.GroupScope
 import app.fieldtick.settings.components.NavRow
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 
 /**
  * The "Quick profiles" rows of Settings › Sound and speech: pick the active profile and edit what each one switches on
@@ -90,7 +90,7 @@ internal fun GroupScope.soundProfileRows(au: AudioConfig, set: (AudioConfig) -> 
             shapes, stringResource(R.string.sound_profiles_reset),
             onClick = { set(au.copy(soundProfiles = "")) },
             summary = stringResource(R.string.sound_profiles_reset_summary),
-            leading = { RowIcon(Icons.Rounded.RestartAlt) },
+            leading = { FtRowIcon(Icons.Rounded.RestartAlt) },
             enabled = au.soundProfiles.isNotEmpty(),
             showChevron = false,
         )

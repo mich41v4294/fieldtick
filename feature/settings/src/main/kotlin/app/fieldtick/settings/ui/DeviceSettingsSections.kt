@@ -58,7 +58,7 @@ import app.fieldtick.settings.components.NavRow
 import app.fieldtick.settings.components.NoticeButton
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SliderRow
 import app.fieldtick.settings.components.SwitchRow
 import app.fieldtick.settings.components.ValueRow
@@ -94,7 +94,7 @@ internal fun LazyListScope.deviceDisplaySection(state: DeviceUiState, actions: D
                     onValueChangeFinished = { v -> actions.onBrightnessChange(v.roundToInt()) },
                     valueLabel = { v -> if (c.brightness == null) unknown else "${v.roundToInt()} / ${range.last}" },
                     enabled = idle && c.brightness != null,
-                    leading = { RowIcon(Icons.Rounded.BrightnessMedium) },
+                    leading = { FtRowIcon(Icons.Rounded.BrightnessMedium) },
                 )
             }
         }
@@ -107,7 +107,7 @@ internal fun LazyListScope.deviceDisplaySection(state: DeviceUiState, actions: D
                     onSelect = actions::onDisplayOffChange,
                     label = { s -> durationLabel(s) },
                     enabled = idle && c.displayOffSeconds != null,
-                    leading = { RowIcon(Icons.Rounded.TimerOff) },
+                    leading = { FtRowIcon(Icons.Rounded.TimerOff) },
                 )
             } else {
                 ValueRow(
@@ -115,7 +115,7 @@ internal fun LazyListScope.deviceDisplaySection(state: DeviceUiState, actions: D
                     value = c.displayOffSeconds?.let { s -> durationLabel(s) } ?: stringResource(R.string.value_unknown),
                     onClick = { open(DeviceDialog.AutoOff) },
                     enabled = idle && c.displayOffSeconds != null,
-                    leading = { RowIcon(Icons.Rounded.TimerOff) },
+                    leading = { FtRowIcon(Icons.Rounded.TimerOff) },
                 )
             }
         }
@@ -127,21 +127,21 @@ internal fun LazyListScope.deviceDisplaySection(state: DeviceUiState, actions: D
                 onSelect = actions::onOrientationChange,
                 label = { o -> orientationLabel(o) },
                 enabled = idle && c.orientation != null,
-                leading = { RowIcon(Icons.Rounded.ScreenRotation) },
+                leading = { FtRowIcon(Icons.Rounded.ScreenRotation) },
             )
         }
         if (f.screenSwitch) row {
             SwitchRow(
                 it, stringResource(R.string.device_screen_on), c.displayOn == true, actions::onDisplayPowerChange,
                 summary = if (c.displayOn == null) stringResource(R.string.device_not_read) else stringResource(R.string.device_screen_on_summary),
-                enabled = idle && c.displayOn != null, leading = { RowIcon(Icons.Rounded.Smartphone) },
+                enabled = idle && c.displayOn != null, leading = { FtRowIcon(Icons.Rounded.Smartphone) },
             )
         }
         if (f.backlightSwitch) row {
             SwitchRow(
                 it, stringResource(R.string.device_backlight), c.backlightOn == true, actions::onBacklightChange,
                 summary = if (c.backlightOn == null) stringResource(R.string.device_not_read) else stringResource(R.string.device_screen_on_summary),
-                enabled = idle && c.backlightOn != null, leading = { RowIcon(Icons.Rounded.LightMode) },
+                enabled = idle && c.backlightOn != null, leading = { FtRowIcon(Icons.Rounded.LightMode) },
             )
         }
         vendorRow(c.vendorValues, "DISP_CONTR", Icons.Rounded.Contrast)
@@ -159,14 +159,14 @@ internal fun LazyListScope.deviceSoundSection(state: DeviceUiState, actions: Dev
             SwitchRow(
                 it, stringResource(R.string.device_sound), c.soundOn == true, actions::onDeviceSoundChange,
                 summary = if (c.soundOn == null) stringResource(R.string.device_not_read) else null,
-                enabled = idle && c.soundOn != null, leading = { RowIcon(Icons.Rounded.MusicNote) },
+                enabled = idle && c.soundOn != null, leading = { FtRowIcon(Icons.Rounded.MusicNote) },
             )
         }
         if (f.vibration) row {
             SwitchRow(
                 it, stringResource(R.string.device_vibration), c.vibrationOn == true, actions::onDeviceVibrationChange,
                 summary = if (c.vibrationOn == null) stringResource(R.string.device_not_read) else null,
-                enabled = idle && c.vibrationOn != null, leading = { RowIcon(Icons.Rounded.Vibration) },
+                enabled = idle && c.vibrationOn != null, leading = { FtRowIcon(Icons.Rounded.Vibration) },
             )
         }
         if (f.alertSources) {
@@ -179,14 +179,14 @@ internal fun LazyListScope.deviceSoundSection(state: DeviceUiState, actions: Dev
                         it, stringResource(R.string.device_clicks), sound?.contains(DeviceSignal.CLICKS) == true,
                         { on -> actions.onDeviceSignalsChange(toggle(sound.orEmpty(), setOf(DeviceSignal.CLICKS), on), null) },
                         summary = stringResource(R.string.device_clicks_summary),
-                        enabled = idle && sound != null, leading = { RowIcon(Icons.Rounded.GraphicEq) },
+                        enabled = idle && sound != null, leading = { FtRowIcon(Icons.Rounded.GraphicEq) },
                     )
                 }
                 row {
                     SwitchRow(
                         it, stringResource(R.string.device_button_sounds), sound?.contains(DeviceSignal.BUTTONS) == true,
                         { on -> actions.onDeviceSignalsChange(toggle(sound.orEmpty(), setOf(DeviceSignal.BUTTONS), on), null) },
-                        enabled = idle && sound != null, leading = { RowIcon(Icons.Rounded.TouchApp) },
+                        enabled = idle && sound != null, leading = { FtRowIcon(Icons.Rounded.TouchApp) },
                     )
                 }
                 row {
@@ -195,7 +195,7 @@ internal fun LazyListScope.deviceSoundSection(state: DeviceUiState, actions: Dev
                         it, stringResource(R.string.device_alarm_beeps), all,
                         { on -> actions.onDeviceSignalsChange(toggle(sound.orEmpty(), ALARM_BITS, on), null) },
                         summary = alarmBitsSummary(sound),
-                        enabled = idle && sound != null, leading = { RowIcon(Icons.Rounded.NotificationsActive) },
+                        enabled = idle && sound != null, leading = { FtRowIcon(Icons.Rounded.NotificationsActive) },
                     )
                 }
                 row {
@@ -204,7 +204,7 @@ internal fun LazyListScope.deviceSoundSection(state: DeviceUiState, actions: Dev
                         it, stringResource(R.string.device_alarm_vibration), all,
                         { on -> actions.onDeviceSignalsChange(null, toggle(vib.orEmpty(), ALARM_BITS, on)) },
                         summary = alarmBitsSummary(vib),
-                        enabled = idle && vib != null, leading = { RowIcon(Icons.Rounded.Vibration) },
+                        enabled = idle && vib != null, leading = { FtRowIcon(Icons.Rounded.Vibration) },
                     )
                 }
             }
@@ -213,7 +213,7 @@ internal fun LazyListScope.deviceSoundSection(state: DeviceUiState, actions: Dev
             if (f.deviceAlarms && (!f.alertSourceToggles || (!recommended && sound != null))) row {
                 ContentRow(
                     it,
-                    leading = { RowIcon(Icons.Rounded.Campaign) },
+                    leading = { FtRowIcon(Icons.Rounded.Campaign) },
                     supporting = {
                         Column {
                             if (f.alertSourceToggles) {
@@ -242,7 +242,7 @@ internal fun LazyListScope.deviceSoundSection(state: DeviceUiState, actions: Dev
             NavRow(
                 it, stringResource(R.string.device_read_settings), onClick = actions::onReadDeviceSettings,
                 summary = stringResource(R.string.device_read_settings_summary),
-                leading = { RowIcon(Icons.Rounded.SettingsBackupRestore) }, enabled = connected && state.busy == null, showChevron = false,
+                leading = { FtRowIcon(Icons.Rounded.SettingsBackupRestore) }, enabled = connected && state.busy == null, showChevron = false,
                 trailing = if (state.busy == DeviceCommand.READ_SETTINGS) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
             )
         }
@@ -267,7 +267,7 @@ internal fun LazyListScope.deviceAlarmsSection(state: DeviceUiState, idle: Boole
                     onClick = { open(DeviceDialog.AlarmLevel(q, level)) },
                     summary = if (managed) stringResource(R.string.device_alarms_managed) else null,
                     enabled = idle && v != null && !managed,
-                    leading = { RowIcon(quantityIcon(q)) },
+                    leading = { FtRowIcon(quantityIcon(q)) },
                 )
             }
         }
@@ -285,14 +285,14 @@ internal fun LazyListScope.deviceUnitsSection(state: DeviceUiState, actions: Dev
                 ChoiceRow(
                     it, stringResource(R.string.device_dose_unit), DeviceDoseUnitUi.entries, c.doseUnit ?: DeviceDoseUnitUi.SIEVERT,
                     actions::onDeviceDoseUnitChange, label = { u -> if (u == DeviceDoseUnitUi.SIEVERT) "μSv/h" else "μR/h" },
-                    enabled = idle && c.doseUnit != null, leading = { RowIcon(Icons.Rounded.Straighten) },
+                    enabled = idle && c.doseUnit != null, leading = { FtRowIcon(Icons.Rounded.Straighten) },
                 )
             }
             row {
                 ChoiceRow(
                     it, stringResource(R.string.device_count_unit), DeviceCountUnitUi.entries, c.countUnit ?: DeviceCountUnitUi.CPS,
                     actions::onDeviceCountUnitChange, label = { u -> if (u == DeviceCountUnitUi.CPS) "cps" else "cpm" },
-                    enabled = idle && c.countUnit != null, leading = { RowIcon(Icons.Rounded.Speed) },
+                    enabled = idle && c.countUnit != null, leading = { FtRowIcon(Icons.Rounded.Speed) },
                 )
             }
         }
@@ -300,7 +300,7 @@ internal fun LazyListScope.deviceUnitsSection(state: DeviceUiState, actions: Dev
             ChoiceRow(
                 it, stringResource(R.string.device_language), f.languages, c.language ?: "",
                 actions::onDeviceLanguageChange, label = { tag -> languageName(tag) },
-                enabled = idle && c.language != null, leading = { RowIcon(Icons.Rounded.Language) },
+                enabled = idle && c.language != null, leading = { FtRowIcon(Icons.Rounded.Language) },
             )
         }
     }
@@ -325,7 +325,7 @@ internal fun LazyListScope.deviceBackupSection(state: DeviceUiState, actions: De
         row {
             NavRow(
                 it, stringResource(R.string.device_backup_export), onClick = actions::onExportDeviceSettings,
-                summary = stringResource(R.string.device_backup_export_summary), leading = { RowIcon(Icons.Rounded.FileUpload) },
+                summary = stringResource(R.string.device_backup_export_summary), leading = { FtRowIcon(Icons.Rounded.FileUpload) },
                 enabled = free, showChevron = false,
                 trailing = if (state.busy == DeviceCommand.EXPORT_SETTINGS) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
             )
@@ -333,7 +333,7 @@ internal fun LazyListScope.deviceBackupSection(state: DeviceUiState, actions: De
         row {
             NavRow(
                 it, stringResource(R.string.device_backup_restore), onClick = actions::onImportDeviceSettings,
-                summary = stringResource(R.string.device_backup_restore_summary), leading = { RowIcon(Icons.Rounded.FileDownload) },
+                summary = stringResource(R.string.device_backup_restore_summary), leading = { FtRowIcon(Icons.Rounded.FileDownload) },
                 enabled = free, showChevron = false,
                 trailing = if (state.busy == DeviceCommand.RESTORE_SETTINGS) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
             )
@@ -371,7 +371,7 @@ internal fun LazyListScope.devicePowerSection(state: DeviceUiState, open: (Devic
             NavRow(
                 it, stringResource(R.string.device_power_off), onClick = { open(DeviceDialog.PowerOff) },
                 summary = stringResource(R.string.device_power_off_summary),
-                leading = { RowIcon(Icons.Rounded.PowerSettingsNew, tint = MaterialTheme.colorScheme.error) },
+                leading = { FtRowIcon(Icons.Rounded.PowerSettingsNew, tint = MaterialTheme.colorScheme.error) },
                 enabled = connected && state.busy == null, showChevron = false,
                 trailing = if (state.busy == DeviceCommand.POWER_OFF) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
             )
@@ -403,7 +403,7 @@ internal fun LazyListScope.deviceUnsupportedSection(state: DeviceUiState) {
         row {
             ContentRow(
                 it,
-                leading = { RowIcon(Icons.Rounded.WarningAmber, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                leading = { FtRowIcon(Icons.Rounded.WarningAmber, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             ) {
                 Text(
                     stringResource(R.string.device_unsupported_body, missing.map { id -> stringResource(id) }.joinToString(", ")),
@@ -423,7 +423,7 @@ internal fun LazyListScope.deviceDeveloperSection(state: DeviceUiState, open: (D
             NavRow(
                 it, stringResource(R.string.device_register_write), onClick = { open(DeviceDialog.RegisterWrite) },
                 summary = stringResource(R.string.device_register_write_summary),
-                leading = { RowIcon(Icons.Rounded.DeveloperMode) }, enabled = connected && state.busy == null, showChevron = false,
+                leading = { FtRowIcon(Icons.Rounded.DeveloperMode) }, enabled = connected && state.busy == null, showChevron = false,
                 trailing = if (state.busy == DeviceCommand.WRITE_REGISTER) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
             )
         }
@@ -431,7 +431,7 @@ internal fun LazyListScope.deviceDeveloperSection(state: DeviceUiState, open: (D
             row {
                 ContentRow(
                     it,
-                    leading = { RowIcon(if (w.verified) Icons.Rounded.Code else Icons.Rounded.WarningAmber, tint = if (w.verified) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error) },
+                    leading = { FtRowIcon(if (w.verified) Icons.Rounded.Code else Icons.Rounded.WarningAmber, tint = if (w.verified) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error) },
                     supporting = {
                         Text(
                             stringResource(
@@ -461,7 +461,7 @@ private fun app.fieldtick.settings.components.GroupScope.vendorRow(values: Map<S
         val v = when (raw) { "true" -> stringResource(R.string.value_on); "false" -> stringResource(R.string.value_off); else -> raw }
         ContentRow(
             it,
-            leading = { RowIcon(icon) },
+            leading = { FtRowIcon(icon) },
             trailing = { Text(v, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) },
             supporting = { Text(stringResource(R.string.device_vendor_value)) },
         ) { Text(vendorLabel(name)) }

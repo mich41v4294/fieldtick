@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.model.feedback.FeedbackLink
 import app.fieldtick.settings.R
 import app.fieldtick.settings.components.NavRow
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
 import app.fieldtick.designsystem.FtTonalButton
@@ -56,7 +56,7 @@ private fun app.fieldtick.settings.components.GroupScope.feedbackRow(
 ) = row {
     NavRow(
         it, stringResource(title), onClick = { onOpen(link) },
-        summary = stringResource(summary), leading = { RowIcon(icon) },
+        summary = stringResource(summary), leading = { FtRowIcon(icon) },
         trailing = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = stringResource(R.string.about_open_link)) },
         showChevron = false,
     )

@@ -10,7 +10,7 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 ## Which component
 | Need | Use |
 |---|---|
-| Screen frame, app bar, snackbars, keyboard insets | `FtScreenScaffold` (new screens use it; Settings pages and the sessions list already do, the other existing screens still build their own frame; migrating them is planned). `barBehavior` (`FtBarBehavior`: `Collapsing` default, `Pinned`, `EnterAlways`), `contentMaxWidth` (centred column on tablets), `navigationIcon` (replaces the back arrow, e.g. cancel selection), `topBarFooter` (tab row under the bar). Titles are headings. |
+| Screen frame, app bar, snackbars, keyboard insets | `FtScreenScaffold` (every screen frame except the map and Live uses it; no raw `Scaffold` + `TopAppBar`). `barBehavior` (`FtBarBehavior`: `Collapsing` default, `Pinned`, `EnterAlways`), `contentMaxWidth` (centred column on tablets), `navigationIcon` (replaces the back arrow, e.g. cancel selection), `topBarFooter` (tab row under the bar). Titles are headings; a small bar (Pinned, EnterAlways, any landscape phone) stacks the subtitle under the title. |
 | Back arrow in a top bar | `FtBackButton` (one shared "Back" label; never a hand-made `IconButton` + `ArrowBack`) |
 | Titled group of free content | `FtSection` |
 | Group of list rows (settings, pickers) | `FtRowGroup` + `FtSwitchRow` / `FtSliderRow` / `FtNavRow` / `FtValueRow` / `FtRadioRow` / `FtContentRow` (Settings still has its own row set; unifying it is planned) |
@@ -23,7 +23,7 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 | Waiting | `FtLoadingIndicator` / `FtLoadingBox`; progress `FtProgressBar` |
 | Related actions side by side | `FtButtonRow` (max three; one Filled; kinds Filled, Tonal, Outlined and Text, the last a plain text button for the lowest-emphasis action) |
 | Detail window on the map (find, imported GPX point, community point or area, geology unit, peak estimate, group member, revisit spot, coverage/sweep info) | _planned_: one shared map detail sheet with drag handle, pull down to close, close button, the same maximum height and the same header/actions layout. Today each map detail has its own window and some (the imported GPX point) cannot be pulled down |
-| One of a few options | `FtRadioRow`; in Settings `ConnectedChoice` (lives in `feature/settings`, not the design system) |
+| One of a few options | `FtRadioRow`; two to four short options as a connected button group: `FtChoiceRow` / `FtConnectedChoice` |
 
 Metric tile labels: at most two short words ("Count rate", "Battery"); the tile reserves two lines so a row of tiles stays level. Stack banners with `FtBannerStack` (8 dp gap).
 

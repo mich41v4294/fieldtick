@@ -121,7 +121,7 @@ import app.fieldtick.session.LinkProblem
 import app.fieldtick.session.Target
 import app.fieldtick.session.isSimulated
 import app.fieldtick.settings.FoundDetector
-import app.fieldtick.settings.components.ShapeIcon
+import app.fieldtick.designsystem.FtShapeIcon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -439,7 +439,7 @@ internal fun ConnectSheetContent(
                 ) {
                     LoadingIndicator(Modifier.size(48.dp))
                 } else {
-                    ShapeIcon(
+                    FtShapeIcon(
                         icon = tabIcon(state.selectedTab),
                         shape = MaterialShapes.Cookie9Sided.toShape(),
                         container = cs.primaryContainer,

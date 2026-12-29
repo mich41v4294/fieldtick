@@ -30,10 +30,8 @@ import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -71,6 +69,8 @@ import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import app.fieldtick.signal.RockComparison
 import kotlin.math.abs
 import kotlin.math.max
+import app.fieldtick.designsystem.FtScreenScaffold
+import app.fieldtick.designsystem.FtBarBehavior
 
 /** Series styles of the compare plots: a colour AND a dash pattern, so no series depends on colour alone. */
 private val DASHES: List<FloatArray?> = listOf(null, floatArrayOf(14f, 7f), floatArrayOf(3f, 6f), floatArrayOf(14f, 5f, 3f, 5f))
@@ -100,23 +100,21 @@ fun RockCompareScreen(
     val cmp = remember(items) { Catalogue.compare(items) }
     val locale = currentLocale()
     androidx.activity.compose.BackHandler(onBack = onClose)
-    Scaffold(
+    FtScreenScaffold(
+        title = stringResource(R.string.st_cmpr_title),
         modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.st_cmpr_title), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) },
-                navigationIcon = { FtBackButton(onClose, contentDescription = stringResource(R.string.st_cmpr_close)) },
-                actions = {
-                    // At the largest fonts the labelled pill would squeeze the title into one letter per line: icon-only then.
-                    if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.5f) {
-                        androidx.compose.material3.FilledTonalIconButton(onClick = { onSheet(items) }) {
-                            Icon(Icons.Rounded.Description, stringResource(R.string.st_cat_sheet))
-                        }
-                    } else {
-                        androidx.compose.material3.FilledTonalButton(onClick = { onSheet(items) }, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(R.string.st_cat_sheet), maxLines = 1) }
-                    }
-                },
-            )
+        navigationIcon = { FtBackButton(onClose, contentDescription = stringResource(R.string.st_cmpr_close)) },
+        barBehavior = FtBarBehavior.Pinned,
+        titleMaxLines = 2,
+        actions = {
+            // At the largest fonts the labelled pill would squeeze the title into one letter per line: icon-only then.
+            if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.5f) {
+                androidx.compose.material3.FilledTonalIconButton(onClick = { onSheet(items) }) {
+                    Icon(Icons.Rounded.Description, stringResource(R.string.st_cat_sheet))
+                }
+            } else {
+                androidx.compose.material3.FilledTonalButton(onClick = { onSheet(items) }, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(R.string.st_cat_sheet), maxLines = 1) }
+            }
         },
     ) { padding ->
         BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {

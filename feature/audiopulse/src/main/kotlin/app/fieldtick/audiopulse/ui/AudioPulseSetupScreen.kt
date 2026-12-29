@@ -72,7 +72,7 @@ import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.NoticeTextButton
 import app.fieldtick.settings.components.NumberInputDialog
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.SliderRow
 import app.fieldtick.settings.components.ValueRow
@@ -125,7 +125,7 @@ fun AudioPulseSetupScreen(state: AudioPulseSetupUiState, actions: AudioPulseSetu
                 NavRow(
                     s, title = input.name, onClick = { actions.selectInput(input.id) },
                     summary = listOfNotNull(stringResource(kindLabel(input.kind)).takeIf { it != input.name }, input.rates).joinToString(" · ").ifEmpty { null },
-                    leading = { RowIcon(kindIcon(input.kind)) },
+                    leading = { FtRowIcon(kindIcon(input.kind)) },
                     trailing = {
                         Icon(
                             if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, contentDescription = null,
@@ -166,7 +166,7 @@ fun AudioPulseSetupScreen(state: AudioPulseSetupUiState, actions: AudioPulseSetu
                 ValueRow(
                     s, stringResource(R.string.ap_threshold_fixed), stringResource(R.string.ap_threshold_fixed_value, fmt1(dbfs(fixed))),
                     onClick = actions::useAdaptiveThreshold, summary = stringResource(R.string.ap_threshold_adaptive),
-                    leading = { RowIcon(Icons.Rounded.Tune) },
+                    leading = { FtRowIcon(Icons.Rounded.Tune) },
                 )
             } else row { s ->
                 val sigmaFormat = stringResource(R.string.ap_threshold_sigma)
@@ -422,7 +422,7 @@ private fun CalibrateRow(shapes: androidx.compose.material3.ListItemShapes, stat
     val progress = state.calibrationProgress
     ContentRow(
         shapes,
-        leading = { RowIcon(Icons.Rounded.Tune) },
+        leading = { FtRowIcon(Icons.Rounded.Tune) },
         supporting = {
             Column {
                 if (progress == null) Text(stringResource(R.string.ap_calibrate_summary))

@@ -2,7 +2,6 @@
 
 package app.fieldtick.ui.detectoradd
 
-import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -13,10 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,6 +46,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtScreenScaffold
+import app.fieldtick.designsystem.FtBarBehavior
 
 /** Hosts "Request support for a detector": Android permissions, GitHub hand-off, clipboard, share and navigation effects. */
 @Composable
@@ -207,15 +206,10 @@ fun DetectorRequestRoute(
 
     BackHandler(onBack = ::requestBack)
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.dreq_title)) },
-                navigationIcon = {
-                    FtBackButton(::requestBack)
-                },
-            )
-        },
+    FtScreenScaffold(
+        title = stringResource(R.string.dreq_title),
+        onBack = ::requestBack,
+        barBehavior = FtBarBehavior.Pinned, // the form scrolls on its own
         snackbarHost = { FtSnackbarHost(snackbar) },
     ) { padding ->
         Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {

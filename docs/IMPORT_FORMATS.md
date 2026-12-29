@@ -18,7 +18,7 @@ All incoming files are copied to app-private cache (`cacheDir/import_staging/`),
 | **RadiaCode spectrogram** (`.rcspg`) | Text whose first line starts with `Spectrogram:` | Adds the rows to the recorded walk that overlaps it most in time (a spectrogram has no position: import the `.rctrk` first) as the walk's spectrum along the walk. Refused when no walk overlaps or the walk already has slices for that time. |
 | **Images** (JPEG, PNG, WebP, GIF, HEIC, AVIF) | Magic bytes | Reads EXIF GPS/timestamp; lets user attach to an existing find or create a new find at EXIF GPS. Strips EXIF metadata by default when privacy-by-default is enabled. |
 | **App settings** (`fieldtick.app-settings` v1) | JSON object with `"schema"` or `"format": "fieldtick.app-settings"` | Shows field-level diff preview, supports selective section import, ignores secret-like/unknown keys. Exported via Settings › Backup (`.fieldtick-app-settings.json`). |
-| **Detector config envelope** (`fieldtick.detector-config` v1) | JSON object with `"schema"` or `"format": "fieldtick.detector-config"` | Validates and applies through the `DetectorConfigPlugin` mechanism used by audio-input, configurable text-line and generic JSON HTTP driver profiles. |
+| **Detector config envelope** (`fieldtick.detector-config` v1) | JSON object with `"schema": "fieldtick.detector-config"` | Validates and applies through the `DetectorConfigPlugin` mechanism used by audio-input, configurable text-line and generic JSON HTTP driver profiles. |
 
 ## Size limits
 
@@ -334,12 +334,33 @@ The Import Hub (share / open-with / file picker) recognises the format by conten
 
 Caps use binary units like the rest of the importer (see the generated table above): 256 MiB file, 1 GiB total decompressed, at most 10,000 entries, 500 sessions, 50,000 finds, 500,000 samples per session, 16,384 channels per spectrum, per entry 32 MiB (session), 16 MiB (finds), 4 MiB (areas, at most 200, 2,000 corners per ring), 4 MiB (spectrum), 8 MiB (photo), 4 MiB (voice note). The reader (`TripArchive`) opens the central directory, whitelists entry names (`manifest.json`, `finds.geojson`, `areas.geojson`, `sessions/…`, `spectra/…`, `photos/…`, `voice/…`; other safe names are ignored), rejects `..`, absolute paths, backslashes, drive letters, NUL and duplicate (case-insensitive) names (zip-slip), **counts the bytes it really decompresses** per entry and per archive (declared sizes in a ZIP can lie, so a 40 MiB entry of zeros stops at its cap: zip-bomb), never extracts to a path derived from an entry name, validates every UUID, bounds all text (control characters removed) and treats malformed JSON as a clean "damaged file" error.
 
-## Exports: KML and GeoJSON
+## Exports: GPX, KML and GeoJSON
 
-Records › Export offers **KML 2.2** (`KmlWriter`: the track as `LineString` placemarks split by dose-rate band with a style per band,
-finds as `Point` placemarks with time, dose/cps/notes and `ExtendedData`) and **GeoJSON** (`GeoJsonWriter`, RFC 7946, coordinates
-`[lon, lat(, alt)]`: a `FeatureCollection` of banded track `LineString`s and find `Point`s with properties). Both are covered by
-`GeoExportTest`.
+Records › Export offers **GPX 1.1** (`GpxWriter`), **KML 2.2** (`KmlWriter`: the track as `LineString` placemarks split by dose-rate band with a
+shared style per band, finds as `Point` placemarks with time, dose/cps/notes and `ExtendedData`) and **GeoJSON** (`GeoJsonWriter`, RFC 7946,
+coordinates `[lon, lat(, alt)]`: a `FeatureCollection` of a track data feature, banded track `LineString`s and find `Point`s with properties).
+Covered by `GeoExportTest` and `ExportColoursTest`.
+
+### Track colours
+
+All three writers colour the track by the same dose-rate bands (`DoseBands`: green below 0.3 µSv/h, yellow, orange, red, purple from the
+alarm ladder 1/10/100 µSv/h; the scale foreign viewers already render well). The band colour is encoded in exactly one place,
+`TrackColors` in `:core:export`, and every writer calls it, so the formats cannot drift apart. A run of points in one band is one
+line; neighbouring runs share their boundary point, so the line has no gaps.
+
+| Format | What is written | Viewers that honour it |
+| --- | --- | --- |
+| KML | one shared `<Style id="band-N">` per band in the `<Document>` with `LineStyle/color` in **`aabbggrr`** (alpha, blue, green, red, not `rrggbb`), `colorMode` `normal`, `width` 4; each run is a `<Placemark>` with `<styleUrl>#band-N</styleUrl>`; finds use `IconStyle` | Google Earth (Pro, Web, mobile), Google My Maps, Marble, QGIS, Mapy.cz, OsmAnd |
+| GPX (opt-in only, not used by the app's exports) | one `<trk>` per band run (same name), extensions before the `<trkseg>`: `gpxx:TrackExtension/gpxx:DisplayColor` (Garmin 16 named colours, nearest to the band: DarkGreen, Yellow, Red, Red, DarkMagenta; orange and red share `Red`) and `gpx_style:line/gpx_style:color` (`RRGGBB`, full precision) | Garmin devices, BaseCamp, Garmin Connect (`gpxx`); OsmAnd, Locus, GPX Studio (`gpx_style`) |
+| GeoJSON | one `LineString` feature per band run (`kind` `track-band`) with simplestyle `stroke` (`#RRGGBB`), `stroke-width` 4, `stroke-opacity` 1; the track data feature (`coordinateProperties`) is kept with `stroke-opacity` 0 so it is not drawn twice; finds and sample points carry `marker-color` | geojson.io, GitHub, Mapbox, uMap, Leaflet simplestyle plugins; QGIS ignores simplestyle (style by `kind` / dose properties) |
+
+**GPX exports stay one plain track** (one `<trk>` per recorded track with a `<trkseg>` per continuous segment, no colour extensions) for
+compatibility: Garmin, Strava, Komoot and most importers treat every `<trk>` as a separate track or activity, so splitting by band would
+turn one walk into dozens. Use KML for colours in Google Earth and GeoJSON for web maps. `GpxWriter`'s `bands` parameter (default `null`)
+produces the coloured per-band variant for a possible opt-in. `GeoJsonWriter` with `bands = null` writes no style properties. FieldTick
+does not import its own GeoJSON track export (trips use their own `finds.geojson`/`areas.geojson`), so the extra `track-band` features
+are never read back; they are told apart by `kind`. The GPX namespaces are `http://www.garmin.com/xmlschemas/GpxExtensions/v3` (`gpxx`) and
+`http://www.topografix.com/GPX/gpx_style/0/2` (`gpx_style`), declared on `<gpx>`.
 
 ## JSON Envelopes
 
@@ -384,6 +405,16 @@ Extensible envelope for custom detector drivers (`audio-input`, `line-geiger`, `
 ```
 
 Drivers register a `DetectorConfigPlugin` into `AppGraph.detectorConfigRegistry` to validate and apply envelopes.
+
+One codec (`CustomDetectorConfig.decode` / `encode` in `:core:detector`) reads and writes this format for the importer, the settings store and every driver; it rejects (nothing is truncated or defaulted) a file that:
+
+- is larger than 64 KiB (UTF-8; a leading BOM is ignored);
+- is not a JSON object, or whose `schema` is not exactly `fieldtick.detector-config` (no `format` alias);
+- has a `version` other than `1` (newer files are refused rather than read partially);
+- has a `driverId` or `displayName` that is blank after trimming, or longer than 64 / 120 characters;
+- has no `config` object, nests it deeper than 8 levels, or holds a key or string value longer than 2048 characters.
+
+`createdAt` is optional (default 0) and unknown top-level keys are ignored. The generic 1 MiB cap in the table above only bounds what is read from disk before this codec runs.
 
 ### `fieldtick.detector-settings` v1
 

@@ -71,12 +71,12 @@ internal object WatchApkFile {
         return try {
             temp.outputStream().use { it.write(bytes) }
             val flags = PackageManager.GET_SIGNING_CERTIFICATES
-            val archive = if (Build.VERSION.SDK_INT >= 33) {
+            val archive = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 pm.getPackageArchiveInfo(temp.path, PackageManager.PackageInfoFlags.of(flags.toLong()))
             } else {
                 @Suppress("DEPRECATION") pm.getPackageArchiveInfo(temp.path, flags)
             }
-            val own = if (Build.VERSION.SDK_INT >= 33) {
+            val own = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(flags.toLong()))
             } else {
                 @Suppress("DEPRECATION") pm.getPackageInfo(context.packageName, flags)

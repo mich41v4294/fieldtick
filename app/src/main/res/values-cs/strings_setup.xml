@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ft_setup_action_settings">Nastavení</string>
-    <string name="ft_setup_back">Zpět</string>
     <string name="ft_setup_ok">OK</string>
     <string name="ft_setup_failed">Nepovedlo se: %1$s</string>
     <string name="ft_setup_error_unknown">neznámá chyba</string>

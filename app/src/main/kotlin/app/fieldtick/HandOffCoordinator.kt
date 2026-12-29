@@ -10,6 +10,7 @@ import app.fieldtick.detector.SettingKeys
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.model.LinkState
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.session.Target
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -132,7 +133,7 @@ class HandOffCoordinator(
      * Snapshot, store, release. Returns the stored file; on failure nothing is released (the caller may still
      * open the vendor app, but without a snapshot there is nothing to compare).
      */
-    suspend fun begin(): Result<File> = runCatching {
+    suspend fun begin(): Result<File> = runCatchingCancellable {
         val snap = commands().executeDetector(DetectorCommand.ReadSettingsSnapshot).getOrThrow()
         val dir = store.snapshotsDir
         val safeKey = snap.identity.storageKey.replace(Regex("[^A-Za-z0-9._:-]"), "_")
@@ -189,7 +190,7 @@ class HandOffCoordinator(
 
     private suspend fun compare(snap: DeviceSettingsSnapshot) {
         val device = survey().value.device
-        val fwAfter = runCatching { commands().executeDetector(DetectorCommand.ReadFirmwareInfo).getOrThrow() }
+        val fwAfter = runCatchingCancellable { commands().executeDetector(DetectorCommand.ReadFirmwareInfo).getOrThrow() }
             .getOrNull()?.components?.firstOrNull { it.id == "application" }?.version ?: device?.firmware
         val after = commands().executeDetector(DetectorCommand.ReadSettingsSnapshot)
         after.onSuccess { a ->

@@ -13,6 +13,7 @@ import app.fieldtick.detector.Parity
 import app.fieldtick.detector.SerialPortConfigurable
 import app.fieldtick.detector.TransportEvent
 import com.hoho.android.usbserial.driver.UsbSerialPort
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -104,6 +105,9 @@ class UsbSerialTransport(
             if (link.flushOnOpen) {
                 runCatching { serialPort.purgeHwBuffers(true, true) }
             }
+        } catch (e: CancellationException) {
+            close()
+            throw e
         } catch (e: Exception) {
             close()
             throw DetectorLinkLostException("USB serial open failed: ${e.message}", e)

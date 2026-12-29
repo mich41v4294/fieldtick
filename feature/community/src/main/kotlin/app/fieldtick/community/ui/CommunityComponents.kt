@@ -1,5 +1,6 @@
 package app.fieldtick.community.ui
 
+import app.fieldtick.community.data.CommunityNames
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -135,6 +136,8 @@ class CommunityActions(
     val onDismissIntro: (sourceId: String) -> Unit = {},
     val onDismissEmpty: (sourceId: String) -> Unit = {},
     val onFitRoute: () -> Unit = {},
+    /** Rows of a list now on screen whose points have no name yet; the host loads them lazily ([listKey] = one list opening). */
+    val onNeedNames: (sourceId: String, ids: List<Long>, listKey: String) -> Unit = { _, _, _ -> },
     /**
      * "Plan a sweep in this area": hands the host an area's [name], its rings (outer first, then holes; open,
      * no repeated closing vertex) and the source name. Null = the host has no sweep helper (button hidden).
@@ -484,7 +487,7 @@ fun CommunitySearchResults(state: CommunityUiState, colors: CommunityColors, act
 }
 
 @Composable
-private fun SearchRowItem(row: SearchRow, state: CommunityUiState, colors: CommunityColors, showSource: Boolean, onClick: () -> Unit) {
+internal fun SearchRowItem(row: SearchRow, state: CommunityUiState, colors: CommunityColors, showSource: Boolean, onClick: () -> Unit) {
     val info = state.info(row.sourceId)
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -493,7 +496,7 @@ private fun SearchRowItem(row: SearchRow, state: CommunityUiState, colors: Commu
         KindIcon(row.kind, row.microSvH, colors, info?.pointShape ?: MarkerShape.DIAMOND)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(row.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (row.unnamed) pointDisplayName(null, null) else row.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (showSource && info != null) {
                     SourceBadge(info)
@@ -649,3 +652,13 @@ internal fun EmptyContent(info: SourceInfo, error: LoadError?, actions: Communit
         }
     }
 }
+
+/**
+ * Display name of a point: the source's real name when it has one; otherwise "Measurement" with the
+ * date when known. Single place for every list, sheet header and callout.
+ */
+@Composable
+internal fun pointDisplayName(title: String?, createdMs: Long?): String =
+    CommunityNames.normalise(title)
+        ?: createdMs?.let { stringResource(R.string.cm_untitled_point_dated, CommunityFormat.date(it)) }
+        ?: stringResource(R.string.cm_untitled_point)

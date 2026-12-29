@@ -1,5 +1,6 @@
 package app.fieldtick
 
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.ui.group.PrefsPastGroupRecords
 import app.fieldtick.calibration.FileCalibrationStorage
 import app.fieldtick.detector.calibration.CalibrationStore
@@ -285,7 +286,7 @@ open class AppGraph(private val app: FieldTickApp) {
         groupCore?.let { core ->
             // Friends' finds are announced in the user's own dose-rate unit.
             val unit = java.util.concurrent.atomic.AtomicReference(DoseRateUnit.MICRO_SV_H)
-            appScope.launch { runCatching { settings.collect { unit.set(it.display.doseRateUnit) } } }
+            appScope.launch { runCatchingCancellable { settings.collect { unit.set(it.display.doseRateUnit) } } }
             GroupNotifier(app, core, groupSettings, wear) { unit.get() }
         }
     }
@@ -359,8 +360,8 @@ open class AppGraph(private val app: FieldTickApp) {
             app, appScope, drivers = drivers, usbMonitor = usbMonitor,
             lanSocketFactory = { lanNetworkMonitor.socketFactory },
             audioTransportFactory = { target ->
-                val saved = target.configId?.let { id -> runCatching { dataAsync().detectorConfigs.get(id) }.getOrNull() }
-                    ?: runCatching { dataAsync().detectorConfigs.get(AudioConfigCodec.DEFAULT_CONFIG_ID) }.getOrNull()
+                val saved = target.configId?.let { id -> runCatchingCancellable { dataAsync().detectorConfigs.get(id) }.getOrNull() }
+                    ?: runCatchingCancellable { dataAsync().detectorConfigs.get(AudioConfigCodec.DEFAULT_CONFIG_ID) }.getOrNull()
                 val settings = saved?.let(AudioConfigCodec::fromCustomConfig) ?: AudioInputSettings(label = target.label)
                 activeAudioInputMode = settings.processing.mode
                 val device = audioInputDevices.device(target.inputId, target.inputKey)
@@ -418,7 +419,7 @@ open class AppGraph(private val app: FieldTickApp) {
     /** User-visible engine texts (alarm notification / watch card …) in the app locale. */
     val engineTexts: EngineTexts by lazy {
         // Alarm texts follow the user's dose-rate unit (same as the in-app banner); kept fresh from the settings flow.
-        appScope.launch { runCatching { settings.collect { alarmDoseRateUnit = it.display.doseRateUnit } } }
+        appScope.launch { runCatchingCancellable { settings.collect { alarmDoseRateUnit = it.display.doseRateUnit } } }
         ResourceEngineTexts(app) { alarmDoseRateUnit }
     }
 

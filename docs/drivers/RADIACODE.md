@@ -54,6 +54,18 @@ The following checks are still relevant when testing a physical unit:
 - [ ] Verify a 30-minute BLE survey and a USB attach/detach/reconnect cycle.
 - [ ] Exercise the official-app hand-off and settings/calibration restore with a known calibration.
 
+## Why values may differ from the detector's display
+
+- **Smoothing.** The RadiaCode shows its own filtered value with its own ±. FieldTick's Live hero shows an adaptive average over
+  up to 10 s by default (steadier, quick on real changes). Detector settings > Value display > "As on the detector" shows the
+  per-record value the detector reports.
+- **±.** The count rate and the dose rate have separate device errors (for example 4 % and 15 %; the dose rate is computed from
+  the spectrum and is noisier). The dose-rate hero shows the dose-rate error and the cps hero the count-rate error. In smoothed
+  mode the error is the device error scaled to the averaged window: records are partly overlapping (already filtered by the
+  device), so it shrinks less than 1/sqrt(n).
+- **Dose.** The detector's dose counter runs since it was reset or switched on; the session dose in FieldTick starts with the
+  survey. Recordings and exports always keep the raw values.
+
 ## Simulator
 
 The RadiaCode simulator speaks the same byte protocol over a loopback BLE GATT transport. It is useful for onboarding, development and conformance tests, but it does not validate a physical detector, its firmware, USB enumeration or Android radio behavior. The simulator has its own generated README entry and is not a hardware-validation claim.

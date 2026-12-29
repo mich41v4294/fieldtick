@@ -172,4 +172,78 @@ class CountryBordersTest {
         // A box far away never does.
         assertThat(LidarProvider.CZ.insideBorders(GeoBounds(40.0, 0.0, 40.1, 0.1))).isFalse()
     }
+
+    // --- Accuracy of the OpenStreetMap-derived asset (tools/borders/build_borders.py) ---
+
+    /** Distance in metres from a point to the boundary of a polygon (all rings), local equirectangular frame. */
+    private fun distanceToBoundaryM(rings: List<DoubleArray>, lon: Double, lat: Double): Double {
+        val kx = 111_320.0 * Math.cos(Math.toRadians(lat))
+        val ky = 111_320.0
+        var best = Double.MAX_VALUE
+        for (ring in rings) {
+            var i = 0
+            while (i < ring.size - 2) {
+                val ax = (ring[i] - lon) * kx; val ay = (ring[i + 1] - lat) * ky
+                val bx = (ring[i + 2] - lon) * kx; val by = (ring[i + 3] - lat) * ky
+                val dx = bx - ax; val dy = by - ay
+                val l2 = dx * dx + dy * dy
+                val t = if (l2 == 0.0) 0.0 else ((-ax * dx - ay * dy) / l2).coerceIn(0.0, 1.0)
+                val d = Math.hypot(ax + t * dx, ay + t * dy)
+                if (d < best) best = d
+                i += 2
+            }
+        }
+        return best
+    }
+
+    @Test
+    fun `tripoints lie on the borders of all three countries within 15 m`() {
+        // Tripoints taken from the OSM snapshot itself: DE/CZ/AT near Haidmuehle, DE/CZ/PL near Zittau,
+        // CZ/AT/SK on the Morava, CZ/PL/SK near Cadca.
+        val tripoints = listOf(
+            Triple(listOf(LidarProvider.DE, LidarProvider.CZ, LidarProvider.AT), 13.839552, 48.771618),
+            Triple(listOf(LidarProvider.DE, LidarProvider.CZ, LidarProvider.PL), 14.823356, 50.870575),
+            Triple(listOf(LidarProvider.CZ, LidarProvider.AT, LidarProvider.SK), 16.940195, 48.616541),
+            Triple(listOf(LidarProvider.CZ, LidarProvider.PL, LidarProvider.SK), 18.850907, 49.517149),
+        )
+        for ((providers, lon, lat) in tripoints) for (p in providers) {
+            assertWithMessage("$p border passes the tripoint $lat,$lon")
+                .that(distanceToBoundaryM(rings(p), lon, lat)).isAtMost(15.0)
+        }
+    }
+
+    /** Exactly one of the two masks contains every sampled point of a land box covered by the pair. */
+    private fun assertSeam(a: LidarProvider, b: LidarProvider, south: Double, west: Double, north: Double, east: Double) {
+        val ra = rings(a)
+        val rb = rings(b)
+        val rnd = java.util.Random(7)
+        repeat(4000) {
+            val lat = south + rnd.nextDouble() * (north - south)
+            val lon = west + rnd.nextDouble() * (east - west)
+            assertWithMessage("$a/$b seam at $lat,$lon: exactly one mask must contain the point")
+                .that(CountryBorders.contains(ra, lon, lat) != CountryBorders.contains(rb, lon, lat)).isTrue()
+        }
+    }
+
+    @Test
+    fun `neighbouring masks meet along the shared border without gap or overlap`() {
+        assertSeam(LidarProvider.CZ, LidarProvider.DE, 49.4, 12.5, 50.6, 14.2)
+        assertSeam(LidarProvider.CZ, LidarProvider.AT, 48.72, 14.2, 48.95, 16.0)
+        assertSeam(LidarProvider.CZ, LidarProvider.SK, 48.8, 17.4, 49.3, 18.0)
+        assertSeam(LidarProvider.CZ, LidarProvider.PL, 50.0, 16.4, 50.5, 17.0)
+    }
+
+    @Test
+    fun `shared border vertices are identical in both masks`() {
+        fun vertices(p: LidarProvider) = rings(p).flatMap { r -> (0 until r.size step 2).map { r[it] to r[it + 1] } }.toSet()
+        val shared = vertices(LidarProvider.CZ).intersect(vertices(LidarProvider.DE))
+        assertThat(shared.size).isAtLeast(1000)
+    }
+
+    @Test
+    fun `border asset stays within the size budget`() {
+        val bytes = CountryBorders::class.java.getResourceAsStream("/fieldtick/borders.bin")!!.use { it.readBytes() }
+        assertThat(bytes.size).isLessThan(800_000)
+        assertThat(String(bytes, 0, 4, Charsets.US_ASCII)).isEqualTo("FTB1")
+    }
 }

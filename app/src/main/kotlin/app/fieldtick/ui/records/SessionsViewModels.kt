@@ -354,7 +354,11 @@ class SessionDetailViewModel(
             spectra = spectraUi,
             profile = track?.profile?.let { p ->
                 val scale = DoseColorScale(alarm = d.settings.alarm, backgroundMicroSvH = s?.backgroundMicroSvH)
-                ElevationProfileUi(p, p.points.map { scale.colorArgb(scale.band(it.doseRateMicroSvH)) })
+                ElevationProfileUi(
+                    p,
+                    p.points.map { scale.colorArgb(scale.band(it.doseRateMicroSvH)) },
+                    peakColorArgb = scale.colorArgb(scale.band(p.maxDosePoint.doseMaxMicroSvH)),
+                )
             },
         )
     }.flowOn(dispatchers.compute)

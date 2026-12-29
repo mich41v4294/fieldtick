@@ -47,6 +47,7 @@ class RestoreDefaultsTest {
         display = DisplayConfig(
             hero = HeroValue.CPS, doseRateUnit = DoseRateUnit.NANO_SV_H, sunlightMode = true, gloveMode = true,
             keepScreenOn = true, dynamicColor = false, appearance = AppearanceMode.DARK, pictureInPicture = false,
+            valueDisplay = app.fieldtick.model.ValueDisplay.DETECTOR,
         ),
         watch = WatchConfig(hapticGeiger = true, relayHz = 5, speaker = WatchSpeakerMode.EVERYTHING, speakerChangedAtMs = 1_000L),
         map = MapConfig(style = MapStyle.SATELLITE, heatCellMeters = 10, recordTrack = false, spectraAlongWalk = false, spectraIntervalS = 40),

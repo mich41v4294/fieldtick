@@ -4,7 +4,6 @@
 
     <!-- Common -->
     <string name="ft_setup_action_settings">Settings</string>
-    <string name="ft_setup_back">Back</string>
     <string name="ft_setup_ok">OK</string>
     <string name="ft_setup_failed">Didn’t work: %1$s</string>
     <string name="ft_setup_error_unknown">unknown error</string>

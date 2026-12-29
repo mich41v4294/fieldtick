@@ -73,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtOnContainerButton
 import app.fieldtick.designsystem.LocalGloveMode
+import app.fieldtick.detector.CustomDetectorConfig
 import app.fieldtick.importer.DetectorSettingsAction
 import app.fieldtick.importer.ImportErrorCode
 import app.fieldtick.importer.ImportHubUiState
@@ -796,9 +797,9 @@ private fun AppSettingsPreview(
 
 @Composable
 private fun DetectorConfigPreview(p: ImportPreview.DetectorConfig) {
-    Text(p.envelope.displayName, style = MaterialTheme.typography.titleSmall)
+    Text(p.config.displayName, style = MaterialTheme.typography.titleSmall)
     Text(
-        stringResource(R.string.imp_det_cfg_driver, p.envelope.driverId, p.envelope.version),
+        stringResource(R.string.imp_det_cfg_driver, p.config.driverId, CustomDetectorConfig.VERSION),
         style = MaterialTheme.typography.bodyMedium,
     )
     Text(
@@ -892,11 +893,7 @@ private fun sectionLabelRes(section: String): Int = when (section) {
     else -> R.string.imp_kind_app_settings
 }
 
-private fun formatBytes(bytes: Long, locale: Locale): String = when {
-    bytes >= 1024L * 1024L -> "%.1f\u00A0MB".format(locale, bytes / (1024.0 * 1024.0))
-    bytes >= 1024L -> "%.0f\u00A0kB".format(locale, bytes / 1024.0)
-    else -> "$bytes\u00A0B"
-}
+private fun formatBytes(bytes: Long, locale: Locale): String = app.fieldtick.model.UnitFormat.bytes(bytes, locale)
 
 private fun formatDate(wallMs: Long): String =
     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(wallMs))

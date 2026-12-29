@@ -146,6 +146,7 @@ private fun GalleryFeedback() {
                 FtAction("Share", {}, FtButtonKind.Filled, Icons.Rounded.Share),
                 FtAction("Export", {}, FtButtonKind.Tonal, Icons.Rounded.Download),
                 FtAction("Cancel", {}, FtButtonKind.Outlined),
+                FtAction("Skip", {}, FtButtonKind.Text),
             ),
         )
     }

@@ -94,7 +94,7 @@ object AlarmVibration {
         // Without amplitude control the timings alone still tell the levels apart.
         val effect = if (vib.hasAmplitudeControl()) VibrationEffect.createWaveform(wave.timings, wave.amplitudes, -1)
         else VibrationEffect.createWaveform(wave.timings, -1)
-        if (Build.VERSION.SDK_INT >= 33) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             vib.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
         } else {
             @Suppress("DEPRECATION")

@@ -106,6 +106,8 @@ androidComponents {
 
 dependencies {
     implementation(project(":core:wearbridge"))
+    // One typed key-value store over the watch's SharedPreferences files (shared with the phone app).
+    implementation(project(":core:prefs"))
     // Pure synth + phrase tables for the optional watch speaker (shared with the phone).
     implementation(project(":core:audiologic"))
 

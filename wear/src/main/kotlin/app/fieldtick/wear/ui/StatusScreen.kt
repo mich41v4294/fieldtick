@@ -124,7 +124,7 @@ fun StatusScreen(inFront: Boolean = true) {
     }
     // System calls: asked again when the page resumes or the permission dialog returns, not on every recomposition.
     val notificationsDenied = remember(permTick) {
-        Build.VERSION.SDK_INT >= 33 &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
     }
     val fsiDenied = remember(permTick) { !WatchNotifications.canUseFullScreenIntent(context) }
@@ -154,7 +154,7 @@ fun StatusScreen(inFront: Boolean = true) {
             if (fsiDenied) {
                 item {
                     WarnButton(this, spec, R.string.status_fsi_off, secondary = stringResource(R.string.status_tap_to_allow)) {
-                        if (Build.VERSION.SDK_INT >= 34) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                             try {
                                 context.startActivity(
                                     Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, "package:${context.packageName}".toUri()),

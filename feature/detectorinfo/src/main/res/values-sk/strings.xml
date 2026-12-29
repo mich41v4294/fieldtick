@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="dinfo_title">Podrobnosti o detektore</string>
-    <string name="dinfo_back">Späť</string>
     <string name="dinfo_refresh">Obnoviť</string>
     <string name="dinfo_export">Exportovať ako text</string>
     <string name="dinfo_loading">Čítam informácie z detektora…</string>

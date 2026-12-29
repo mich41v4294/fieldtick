@@ -1,6 +1,12 @@
 {
-  "dataset": "Natural Earth admin-0 countries (public domain)",
-  "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_0_countries.geojson",
-  "sha256": "239eec57ac17f100a11e2536cffc56752c318b50ae765b0918ff7aab4ce8f255",
-  "note": "Pinned 2026-12-27 after review. Rebuild: python3 tools/borders/build_borders.py --download (refuses a different file)."
+  "dataset": "OpenStreetMap admin_level=2 country boundary relations (Overpass API snapshot)",
+  "licence": "ODbL 1.0",
+  "attribution": "© OpenStreetMap contributors (https://www.openstreetmap.org/copyright)",
+  "endpoint": "https://overpass-api.de/api/interpreter",
+  "query": "[out:json][timeout:600][maxsize:2147483648][date:\"2026-12-29T00:00:00Z\"];rel(id:51477,51684,14296,16239,49715,21335,218657,51701,2202162,1311341,52411,47796,62149,365331);out geom;",
+  "osm3s_timestamp_osm_base": "2026-12-29T10:44:06Z",
+  "file": "osm-admin2.json",
+  "bytes": 54222807,
+  "sha256": "69e5de2b2b12a1ac34a3f8f54f44359f898b8d302b683a44d663353716c623ab",
+  "note": "The snapshot (54 MB) is not committed. Re-fetch: curl -sS -m 600 -A 'FieldTick-build-borders/1' --data-urlencode \"data=<query>\" <endpoint> -o osm-admin2.json (the [date:] clause may be ignored by the server, so the data can differ; the sha256 pins the exact snapshot used for borders.bin). A different file is refused; to move to a newer snapshot, fetch it, review, update timestamp and sha256 here, and regenerate."
 }

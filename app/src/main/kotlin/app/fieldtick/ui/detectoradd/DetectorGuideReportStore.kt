@@ -5,9 +5,8 @@ import app.fieldtick.FieldTickApp
 import app.fieldtick.ui.diagnostics.AppDiagnosticsFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import app.fieldtick.model.FileStamp
+import java.time.ZoneId
 
 data class DetectorGuideSharedReport(
     val uri: Uri,
@@ -25,7 +24,7 @@ class AppDetectorGuideReportStore(private val app: FieldTickApp) : DetectorGuide
 
     override suspend fun create(report: DetectorGuideReport): DetectorGuideSharedReport = withContext(Dispatchers.IO) {
         val data = app.graph.dataAsync()
-        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date(report.createdAtWallMs))
+        val stamp = FileStamp.of(report.createdAtWallMs, zone = ZoneId.systemDefault())
         val file = data.files.newExportFile("fieldtick-detector-guide-$stamp.zip")
         DetectorGuideReportWriter.write(file, report, diagnostics.redactor())
         DetectorGuideSharedReport(data.files.uriFor(file), file.name, file.length())

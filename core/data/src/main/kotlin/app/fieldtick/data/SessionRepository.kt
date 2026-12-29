@@ -16,7 +16,10 @@ import app.fieldtick.location.TrackBuilder
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.GeoFix
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -197,6 +200,29 @@ class SessionRepository internal constructor(
             after = page.last().rowId
         }
         sessions.updateStats(sessionId, maxDose, maxCps, dose, track.distanceM, count)
+    }
+
+    /**
+     * Recomputes the stored stats of every finished session with [recomputeStats] (the same code path as the detail
+     * view, so list and detail agree). The active recording is never touched; one failing session is logged and
+     * skipped. Cooperative: cancellation stops it between sessions. Returns the number of sessions recomputed.
+     */
+    suspend fun recomputeAllFinishedStats(onFailure: (Long, Throwable) -> Unit = { _, _ -> }): Int = withContext(io) {
+        var done = 0
+        for (id in sessions.finishedIds()) {
+            ensureActive()
+            if (_active.value?.sessionId == id) continue
+            try {
+                recomputeStats(id)
+                done++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onFailure(id, e)
+            }
+            yield()
+        }
+        done
     }
 
     fun observeSessions(): Flow<List<SessionSummary>> = sessions.observeSummaries()

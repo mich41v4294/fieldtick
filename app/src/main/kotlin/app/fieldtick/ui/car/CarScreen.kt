@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.sessions.ui.TrimStartEndSection
 import app.fieldtick.sessions.ui.rememberShareTrimState
 import androidx.compose.foundation.layout.PaddingValues
@@ -44,7 +45,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -91,7 +91,6 @@ import app.fieldtick.car.CarStartBlock
 import app.fieldtick.car.CarSurveyState
 import app.fieldtick.car.RevisitPin
 import app.fieldtick.designsystem.FtBanner
-import app.fieldtick.designsystem.FtBannerAction
 import app.fieldtick.designsystem.FtSection
 import app.fieldtick.designsystem.FtStatusChip
 import app.fieldtick.designsystem.FtSupportingText
@@ -196,7 +195,7 @@ fun CarScreen(ui: CarScreenUi, actions: CarScreenActions, modifier: Modifier = M
         }
     }
     if (ui.confirmReplace) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = actions.onDismissReplace,
             title = { Text(stringResource(R.string.car_replace_title)) },
             text = { Text(stringResource(R.string.car_replace_body)) },

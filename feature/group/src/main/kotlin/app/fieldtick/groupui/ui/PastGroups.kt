@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -17,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtBanner
 import app.fieldtick.designsystem.FtBannerAction
 import app.fieldtick.designsystem.FtNavRow
@@ -30,7 +30,7 @@ import app.fieldtick.groupui.model.PastReason
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FriendsDataDialog(onKeep: () -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.ft_grp_friends_data_title)) },
         text = { Text(stringResource(R.string.ft_grp_friends_data_body)) },

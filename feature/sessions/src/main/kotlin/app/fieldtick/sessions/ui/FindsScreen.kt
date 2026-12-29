@@ -7,6 +7,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.designsystem.onSecondaryClick
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
@@ -43,7 +45,6 @@ import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -52,18 +53,15 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -312,7 +310,7 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
     val a = state.finds.firstOrNull { it.id == selected.getOrNull(0) }
     val b = state.finds.firstOrNull { it.id == selected.getOrNull(1) }
     if (showComparison && a != null && b != null) {
-        ModalBottomSheet(onDismissRequest = { showComparison = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        FtModalSheet(onDismissRequest = { showComparison = false }, scrollContent = false, padContent = false) {
             ComparisonContent(FindComparator.compare(a, b), state.display, Modifier.navigationBarsPadding())
         }
     }
@@ -488,7 +486,7 @@ fun FindCardRow(
 @Composable
 internal fun BulkShareDialog(prompt: app.fieldtick.sessions.model.BulkSharePrompt, onChoice: (app.fieldtick.sessions.model.BulkShareChoice) -> Unit) {
     val cancel = { onChoice(app.fieldtick.sessions.model.BulkShareChoice.CANCEL) }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = cancel,
         icon = { Icon(Icons.Rounded.Visibility, null) },
         title = { Text(stringResource(R.string.st_bulk_share_title)) },

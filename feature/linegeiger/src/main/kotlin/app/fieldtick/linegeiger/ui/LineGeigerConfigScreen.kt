@@ -26,7 +26,6 @@ import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -53,6 +52,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.StaticChip
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.detector.linegeiger.GeigerTube
@@ -472,7 +472,7 @@ fun LineGeigerConfigScreen(
         if (name == null) {
             pendingDeleteId = null
         } else {
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { pendingDeleteId = null },
                 title = { Text(stringResource(R.string.lg_delete_title)) },
                 text = { Text(stringResource(R.string.lg_delete_body, name)) },

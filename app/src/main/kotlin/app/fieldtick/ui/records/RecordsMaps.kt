@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,9 +19,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.fieldtick.R
+import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.map.BaseMap
 import app.fieldtick.map.DoseColorScale
 import app.fieldtick.map.GeoBounds
@@ -376,13 +374,8 @@ private fun RecordsMapPreviewContent(
 private fun TrackPointSheet(point: MapTrackPoint, doseUnit: DoseRateUnit, onDismiss: () -> Unit) {
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
-            Text(stringResource(R.string.rec_map_track_point_title), style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.size(12.dp))
+    FtModalSheet(onDismissRequest = onDismiss, title = stringResource(R.string.rec_map_track_point_title)) {
+        Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
             TrackPointRow(
                 stringResource(R.string.rec_map_track_point_time),
                 point.wallMs?.let { SessionFormat.time(it, locale, zone) } ?: "—",

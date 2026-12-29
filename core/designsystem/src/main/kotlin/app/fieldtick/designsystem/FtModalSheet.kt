@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /**
@@ -21,6 +22,10 @@ import kotlinx.coroutines.launch
  * Use it for pickers, forms and settings panels. Map windows that must leave the map usable use [FtMapSheet] instead.
  *
  * @param title optional heading, announced as a heading
+ * @param scrollContent false when the content scrolls itself or pins actions below a scrolling body (`Modifier.weight(1f, fill = false)`
+ *   inside [content] works then); the default wraps [content] in a vertical scroll
+ * @param padContent false when the content already pads itself (shared "content" composables that screenshot tests draw on their own)
+ * @param showHandle false only for landscape phones, where the handle row would waste scarce height
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -28,7 +33,37 @@ fun FtModalSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     title: String? = null,
-    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    scrollContent: Boolean = true,
+    padContent: Boolean = true,
+    showHandle: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    FtModalSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        modifier = modifier,
+        title = title,
+        scrollContent = scrollContent,
+        padContent = padContent,
+        showHandle = showHandle,
+        content = content,
+    )
+}
+
+/**
+ * [FtModalSheet] with a caller-owned [sheetState], for the few sheets that must hide themselves with an animation before
+ * leaving the composition or guard against dismissal (`confirmValueChange`). Needs the Material 3 opt-in because [SheetState] is experimental.
+ */
+@ExperimentalMaterial3Api
+@Composable
+fun FtModalSheet(
+    onDismissRequest: () -> Unit,
+    sheetState: SheetState,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    scrollContent: Boolean = true,
+    padContent: Boolean = true,
+    showHandle: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -38,16 +73,17 @@ fun FtModalSheet(
         sheetState = sheetState,
         containerColor = FtSheetChrome.containerColor,
         tonalElevation = FtElevation.tonal,
-        dragHandle = {
+        dragHandle = if (!showHandle) null else ({
             FtSheetHandle(
                 label = stringResource(R.string.ft_ds_sheet_pull_down),
                 onClick = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismissRequest() } },
             )
-        },
+        }),
     ) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = FtSpacing.l)) {
+        val outer = Modifier.weight(1f, fill = false).let { if (scrollContent) it.verticalScroll(rememberScrollState()) else it }
+        Column(outer.padding(bottom = if (padContent) FtSpacing.l else 0.dp)) {
             if (title != null) FtSheetHeader(onClose = null, closeLabel = "") { FtSheetTitle(title) }
-            Column(Modifier.padding(horizontal = FtSheetChrome.sidePadding)) { content() }
+            Column(if (padContent) Modifier.padding(horizontal = FtSheetChrome.sidePadding) else Modifier) { content() }
         }
     }
 }

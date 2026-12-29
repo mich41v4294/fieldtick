@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.model.AlarmLevel
 import kotlin.math.ceil
@@ -358,7 +359,7 @@ internal fun SessionCard(state: LiveUiState, actions: LiveActions, modifier: Mod
             }
         }
         if (confirmStop && rec.active) {
-            androidx.compose.material3.AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { confirmStop = false },
                 title = { Text(stringResource(R.string.live_stop_session_confirm_title)) },
                 text = { Text(stringResource(R.string.live_stop_session_confirm_body)) },

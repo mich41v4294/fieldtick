@@ -1,5 +1,6 @@
 package app.fieldtick.designsystem
 
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -71,6 +72,29 @@ class FtComponentsScreenshotTest {
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("build/outputs/roborazzi/ft_dialog_destructive_cs.png")
     }
+
+    private fun shootContent(name: String, display: DisplayConfig, content: @Composable () -> Unit) {
+        rule.setContent { FieldTickTheme(display = display, darkTheme = display.appearance == AppearanceMode.DARK, content = content) }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/outputs/roborazzi/ft_$name.png")
+    }
+
+    @Composable
+    private fun SampleDialog() = FtAlertDialog(
+        onDismissRequest = {}, title = "Delete this find?", message = "The find is removed from the group too. This cannot be undone.",
+        confirmLabel = "Delete", onConfirm = {}, dismissLabel = "Cancel", destructive = true,
+    )
+
+    @Composable
+    private fun SampleSheet() = FtModalSheet(onDismissRequest = {}, title = "Pick a unit") {
+        Text("µSv/h")
+        Text("nSv/h")
+    }
+
+    @Test fun dialog_light() = shootContent("dialog_light", DisplayConfig(dynamicColor = false)) { SampleDialog() }
+    @Test fun dialog_dark() = shootContent("dialog_dark", dark) { SampleDialog() }
+    @Test fun modal_sheet_light() = shootContent("modal_sheet_light", DisplayConfig(dynamicColor = false)) { SampleSheet() }
+    @Test fun modal_sheet_dark() = shootContent("modal_sheet_dark", dark) { SampleSheet() }
 
     @Test fun rows_largefont() = shoot("rows_largefont", 0, fontScale = 1.6f)
     @Test fun feedback_largefont() = shoot("feedback_largefont", 1, fontScale = 1.6f)

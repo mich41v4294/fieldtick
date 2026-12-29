@@ -1,5 +1,6 @@
 package app.fieldtick.safecast.data
 
+import app.fieldtick.community.data.CommunityNames
 import app.fieldtick.community.data.CommunityPoint
 import app.fieldtick.community.data.CommunityPointDetail
 import app.fieldtick.community.data.CommunityRouteDetail
@@ -69,7 +70,7 @@ object SafecastJson {
             lat = lat,
             lon = lon,
             reading = reading,
-            title = o.string("location_name")?.takeIf { it.isNotBlank() },
+            title = CommunityNames.normalise(o.string("location_name")),
             imageUrl = null,
             thumbUrl = null,
             createdMs = time(o.string("captured_at")),

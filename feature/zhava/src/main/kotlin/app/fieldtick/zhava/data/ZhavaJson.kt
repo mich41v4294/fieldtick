@@ -64,7 +64,7 @@ object ZhavaJson {
             lat = lat,
             lon = lon,
             reading = DoseUnits.reading(value, o.string("unit", "unit_title")),
-            title = o.string("title", "name")?.takeIf { it.isNotBlank() },
+            title = CommunityNames.normalise(o.string("title", "name")),
             imageUrl = image,
             thumbUrl = thumb,
             createdMs = time(o["created"] ?: o["time"] ?: o["date"]),
@@ -156,7 +156,7 @@ object ZhavaJson {
         }
         return CommunityPointDetail(
             id = o.long("id") ?: requestedId,
-            title = o.string("title", "name")?.takeIf { it.isNotBlank() },
+            title = CommunityNames.normalise(o.string("title", "name")),
             reading = value?.let { DoseUnits.reading(it, o.string("unit", "unit_title")) },
             createdMs = time(o["created"] ?: o["time"]),
             comment = (o.string("comment") ?: o.string("message") ?: o.string("description"))?.let(::plainText)?.takeIf { it.isNotBlank() },

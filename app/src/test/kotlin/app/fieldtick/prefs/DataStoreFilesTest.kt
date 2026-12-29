@@ -9,10 +9,7 @@ import app.fieldtick.data.settings.SettingsRepository
 import app.fieldtick.data.storage.PrefsDataStores
 import app.fieldtick.integrations.IntegrationPrefsStore
 import com.google.common.truth.Truth.assertThat
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -34,11 +31,10 @@ class DataStoreFilesTest {
         assertThat(SettingsRepository.FILE_NAME).isEqualTo("fieldtick_settings")
     }
 
-    @Test fun `the helper writes to datastore slash name preferences_pb`() = runBlocking {
-        val job = Job()
-        val ds = PrefsDataStores.create(context, CoroutineScope(Dispatchers.IO + job), "wp11_probe")
+    @Test fun `the helper writes to datastore slash name preferences_pb`() = runTest {
+        // backgroundScope is cancelled by runTest itself, so no DataStore outlives the test.
+        val ds = PrefsDataStores.create(context, backgroundScope, "wp11_probe")
         ds.edit { it[booleanPreferencesKey("k")] = true }
-        job.cancel()
         val file = File(context.applicationContext.filesDir, "datastore/wp11_probe.preferences_pb")
         assertThat(file.isFile).isTrue()
     }

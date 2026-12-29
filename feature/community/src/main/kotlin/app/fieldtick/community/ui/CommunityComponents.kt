@@ -98,6 +98,7 @@ import app.fieldtick.community.data.MarkerShape
 import app.fieldtick.community.data.NearbyItem
 import app.fieldtick.community.data.RecordKind
 import app.fieldtick.community.data.SourceInfo
+import app.fieldtick.designsystem.FtMapSheet
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.designsystem.LocalSunlightMode
 import app.fieldtick.map.LatLon
@@ -147,92 +148,19 @@ class CommunityActions(
 /** Credits of the enabled layers, for the map's attribution bar (disabled sources are not credited). */
 fun CommunityUiState.attributions(): List<Attribution> = enabledLayers.map { it.info.attribution }
 
-/** Rounded top sheet with a drag-handle look, scrollable content, optional close button. */
+/** A map panel (intro, near me, legend...) in the shared map window ([FtMapSheet]); null [onClose] hides the close button. */
 @Composable
 fun SheetCard(maxHeight: Dp, onClose: (() -> Unit)?, content: @Composable () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).heightIn(max = maxHeight),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 2.dp,
-        shadowElevation = 8.dp,
-    ) {
-        Box {
-            Column(Modifier.fillMaxWidth()) {
-                Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.size(width = 36.dp, height = 4.dp)) {}
-                }
-                content()
-            }
-            if (onClose != null) {
-                IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
-                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cm_close))
-                }
-            }
-        }
-    }
+    FtMapSheet(onClose = onClose ?: {}, maxHeight = maxHeight, closeLabel = stringResource(R.string.cm_close)) { content() }
 }
 
 /**
- * A non-modal pull-down sheet for map details and panels. Unlike a modal bottom sheet it has no
- * scrim, so the map can still be panned and zoomed while the details are open. Dragging the handle
- * down dismisses it; the ordinary close button remains available to TalkBack and mouse users.
+ * A non-modal pull-down sheet for map details and panels ([FtMapSheet]): no scrim, so the map can still be panned and zoomed
+ * while it is open; drag the handle down to dismiss, the close button stays for TalkBack and mouse users.
  */
 @Composable
 fun PullDownSheet(maxHeight: Dp, onClose: () -> Unit, content: @Composable () -> Unit) {
-    val density = LocalDensity.current
-    var offsetPx by remember { mutableFloatStateOf(0f) }
-    val dismissDistance = with(density) { 96.dp.toPx() }
-    val pullDownLabel = stringResource(R.string.cm_pull_down_sheet)
-    val dragState = rememberDraggableState { delta ->
-        offsetPx = (offsetPx + delta).coerceAtLeast(0f)
-    }
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp)
-            .heightIn(max = maxHeight)
-            .offset { IntOffset(0, offsetPx.roundToInt()) }
-            .semantics { testTag = "community_pull_down_sheet" },
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 2.dp,
-        shadowElevation = 8.dp,
-    ) {
-        Box {
-            Column(Modifier.fillMaxWidth()) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .clickable(onClick = onClose)
-                        .draggable(
-                            orientation = Orientation.Vertical,
-                            state = dragState,
-                            onDragStopped = { velocity ->
-                                if (offsetPx > dismissDistance || velocity > 1_000f) onClose() else offsetPx = 0f
-                            },
-                        )
-                        .semantics {
-                            contentDescription = pullDownLabel
-                            role = Role.Button
-                            testTag = "community_pull_down_sheet_handle"
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                        modifier = Modifier.size(width = 36.dp, height = 4.dp),
-                    ) {}
-                }
-                content()
-            }
-            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
-                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cm_close))
-            }
-        }
-    }
+    FtMapSheet(onClose = onClose, maxHeight = maxHeight, closeLabel = stringResource(R.string.cm_close)) { content() }
 }
 
 /**

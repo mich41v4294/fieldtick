@@ -1,5 +1,6 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -43,7 +44,6 @@ import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -321,7 +321,7 @@ fun FindDetailScreen(
             }
         }
         if (deleting) {
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { deleting = false },
                 icon = { Icon(Icons.Rounded.Delete, null) },
                 title = { Text(stringResource(R.string.st_delete_find_title)) },
@@ -331,7 +331,7 @@ fun FindDetailScreen(
             )
         }
         removing?.let { p ->
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { removing = null },
                 title = { Text(stringResource(R.string.st_remove_photo_title)) },
                 confirmButton = { FtDialogConfirmButton(onClick = { actions.onRemovePhoto(p); removing = null }, destructive = true) { Text(stringResource(R.string.st_delete)) } },

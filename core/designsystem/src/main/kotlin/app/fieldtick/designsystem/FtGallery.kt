@@ -61,6 +61,8 @@ internal fun FtGallery(page: Int = 0) {
             if (page == 0) {
                 item { GalleryRows() }
                 item { GalleryStatus() }
+            } else if (page == 2) {
+                item { GallerySheets() }
             } else {
                 item { GalleryFeedback() }
             }
@@ -129,6 +131,20 @@ private fun GalleryStatus() {
             FtMetricTile("Members", "4", Modifier.weight(1f), tone = FtTone.Ok)
         }
     }
+}
+
+@Composable
+private fun GallerySheets() {
+    FtSection(header = "Map detail sheet") {
+        FtMapDetailSheet(
+            title = "Find 12", subtitle = "Imported layer · 49.12345, 17.54321", onClose = {},
+            actions = {
+                FtTonalButton(onClick = {}) { Text("Navigate") }
+                FtDialogConfirmButton(onClick = {}) { Text("Open") }
+            },
+        ) { Text("Free text of the point, scrolling when it is long.", style = MaterialTheme.typography.bodyMedium) }
+    }
+    FtSection(header = "Info dialog") { FtInfoButton("Residual", "How far a peak ends up from the fit.") }
 }
 
 @Composable

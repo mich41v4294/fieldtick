@@ -74,14 +74,11 @@ internal fun FtGallery(page: Int = 0) {
 private fun GalleryCardsAndStates() {
     Column(verticalArrangement = Arrangement.spacedBy(FtSpacing.m)) {
         FtCard(Modifier.fillMaxWidth()) { Text("FtCard: neutral, 28 dp, surfaceContainerHigh", Modifier.padding(FtSpacing.l)) }
-        FtCard(Modifier.fillMaxWidth(), tone = FtTone.Warn) { Text("FtCard with the Warn tone", Modifier.padding(FtSpacing.l)) }
         FtCard(Modifier.fillMaxWidth(), onClick = {}) { Text("Tappable FtCard", Modifier.padding(FtSpacing.l)) }
-        FtTile(Modifier.fillMaxWidth()) { Text("FtTile: 16 dp, for items in a list or grid", Modifier.padding(FtSpacing.m)) }
-        FtTile(Modifier.fillMaxWidth(), tone = FtTone.Ok, onClick = {}) { Text("Tappable Ok tile", Modifier.padding(FtSpacing.m)) }
         FtCard(Modifier.fillMaxWidth()) { FtEmptyHint("No printers yet. Add one below.") }
         FtCard(Modifier.fillMaxWidth()) { FtLoadingRow("Searching for printers…") }
         FtCard(Modifier.fillMaxWidth()) { FtErrorState("The map pack could not be downloaded. Check the connection.", onRetry = {}) }
-        FtCard(Modifier.fillMaxWidth()) { FtLoadingBox(message = "Preparing the report…") }
+        FtCard(Modifier.fillMaxWidth()) { FtEmptyState("No records yet", message = "Start a survey and it shows up here.", actionLabel = "Start survey", onAction = {}) }
         FtProgressBar(progress = { 0.4f })
     }
 }

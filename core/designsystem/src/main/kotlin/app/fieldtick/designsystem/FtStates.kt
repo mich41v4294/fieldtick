@@ -44,7 +44,7 @@ fun FtEmptyHint(
 
 /**
  * Something failed: an error icon, the [message] (what happened and what to do) and, when [onRetry] is given,
- * one pill button. Announced to TalkBack as it appears. The loading counterpart is [FtLoadingBox].
+ * one pill button. Announced to TalkBack as it appears. The loading counterpart is [FtLoadingRow] (inline) or a centred [FtLoadingIndicator].
  */
 @Composable
 fun FtErrorState(

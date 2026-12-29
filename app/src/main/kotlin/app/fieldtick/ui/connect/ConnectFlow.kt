@@ -4,6 +4,7 @@ package app.fieldtick.ui.connect
 
 import android.Manifest
 import app.fieldtick.designsystem.FtEmptyHint
+import app.fieldtick.designsystem.FtErrorState
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -646,9 +647,7 @@ private fun BluetoothTabContent(
     if (scan.scanning && scan.devices.isEmpty()) {
         Text(stringResource(R.string.ft_setup_connect_scanning), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
     }
-    scan.error?.let {
-        Text(it, style = MaterialTheme.typography.bodyMedium, color = cs.error)
-    }
+    scan.error?.let { FtErrorState(it) }
     if (!scan.scanning && state.searched && scan.devices.isEmpty() && scan.error == null) {
         FtEmptyHint(stringResource(R.string.ft_setup_connect_none), Modifier.semantics { testTag = "bt_empty_state" }, icon = Icons.Rounded.Bluetooth)
         ScanEmptyHelp(onSupported = actions.onReportDetectorBug, onNotSupported = actions.onRequestDetectorSupport)

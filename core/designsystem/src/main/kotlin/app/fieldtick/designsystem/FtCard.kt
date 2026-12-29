@@ -4,49 +4,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 
 /**
- * The standard card: [androidx.compose.material3.Shapes.extraLarge] (28 dp), `surfaceContainerHigh` and the sunlight outline.
- * Give it [tone] for a status tint (then the colours come from [ftToneColors]), or [onClick] to make it tappable.
- * It adds no inner padding: the content decides (16 dp is the guide's default).
+ * The one card surface of the app: [androidx.compose.material3.Shapes.extraLarge] (28 dp), `surfaceContainerHigh` and the
+ * sunlight outline. [FtSection] is built on it (a titled card), so there is exactly one definition of the look.
+ *
+ * Use [FtCard] for a bare card whose content you lay out yourself, [FtSection] when it also needs a title or supporting text.
+ * Give it [onClick] to make the whole card tappable. It adds no inner padding: the content decides (16 dp is the default).
+ * There is no tone: a notice that needs attention is an [FtBanner], a status tint on a metric is an `FtMetricTile`.
  */
 @Composable
 fun FtCard(
     modifier: Modifier = Modifier,
-    tone: FtTone? = null,
-    onClick: (() -> Unit)? = null,
-    shape: Shape = MaterialTheme.shapes.extraLarge,
-    content: @Composable () -> Unit,
-) {
-    val container = if (tone == null) MaterialTheme.colorScheme.surfaceContainerHigh else ftToneColors(tone).container
-    val contentColor = if (tone == null) MaterialTheme.colorScheme.onSurface else ftToneColors(tone).content
-    cardSurface(modifier, onClick, shape, container, contentColor, content)
-}
-
-/** A smaller card for items inside a list or grid: like [FtCard] with the `large` (16 dp) shape. */
-@Composable
-fun FtTile(
-    modifier: Modifier = Modifier,
-    tone: FtTone? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
-) = FtCard(modifier, tone, onClick, MaterialTheme.shapes.large, content)
-
-@Composable
-private fun cardSurface(
-    modifier: Modifier,
-    onClick: (() -> Unit)?,
-    shape: Shape,
-    container: Color,
-    contentColor: Color,
-    content: @Composable () -> Unit,
 ) {
+    val shape = MaterialTheme.shapes.extraLarge
+    val color = MaterialTheme.colorScheme.surfaceContainerHigh
     val border = ftSunlightBorder()
     if (onClick == null) {
-        Surface(modifier, shape = shape, color = container, contentColor = contentColor, border = border, content = content)
+        Surface(modifier, shape = shape, color = color, border = border, content = content)
     } else {
-        Surface(onClick = onClick, modifier = modifier, shape = shape, color = container, contentColor = contentColor, border = border, content = content)
+        Surface(onClick = onClick, modifier = modifier, shape = shape, color = color, border = border, content = content)
     }
 }

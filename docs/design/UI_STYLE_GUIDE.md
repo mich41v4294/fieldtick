@@ -11,7 +11,7 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 | Need | Use |
 |---|---|
 | Screen frame, app bar, snackbars, keyboard insets | `FtScreenScaffold` (new screens use it; most existing screens still build their own frame; migrating them is planned) |
-| Titled group of free content | `FtSection` |
+| Titled group of free content | `FtSection` (header, card, supporting text); a bare card without a title is `FtCard` (`FtSection` is built on it) |
 | Group of list rows (settings, pickers) | `FtRowGroup` + `FtSwitchRow` / `FtSliderRow` / `FtNavRow` / `FtValueRow` / `FtRadioRow` / `FtContentRow` (Settings still has its own row set; unifying it is planned) |
 | Read-only state (connected, low battery) | `FtStatusChip` (not a button) |
 | Person | `FtAvatar` |
@@ -20,8 +20,8 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 | Message that needs attention, with an action | `FtBanner` (actions are pill buttons, right-aligned, wrapping, 48 dp min height: one filled primary plus optional outlined `FtBannerAction` secondaries); transient confirmation: snackbar |
 | Nothing here yet (whole screen) | `FtEmptyState` (one primary action at most) |
 | Nothing here yet (sheet, card, short list) | `FtEmptyHint` (24 dp icon + one sentence) |
-| Failed | `FtErrorState(message, onRetry)` |
-| Waiting | `FtLoadingBox` (block), `FtLoadingRow` (inline), `FtLoadingIndicator`; progress `FtProgressBar` (never a raw `LinearProgressIndicator`) |
+| Failed | `FtErrorState(message, onRetry)` (icon, text, optional pill button, same button as `FtEmptyState`) |
+| Waiting | `FtLoadingRow` (inline, sheets and cards), `FtLoadingIndicator` (alone or centred, `contained = true` for a block); progress `FtProgressBar` (never a raw `LinearProgressIndicator`) |
 | Related actions side by side | `FtButtonRow` (max three; one Filled; kinds Filled, Tonal, Outlined and Text, the last a plain text button for the lowest-emphasis action) |
 | Detail window on the map (find, imported GPX point, community point or area, geology unit, peak estimate, group member, revisit spot, coverage/sweep info) | _planned_: one shared map detail sheet with drag handle, pull down to close, close button, the same maximum height and the same header/actions layout. Today each map detail has its own window and some (the imported GPX point) cannot be pulled down |
 | One of a few options | `FtRadioRow`; in Settings `ConnectedChoice` (lives in `feature/settings`, not the design system) |
@@ -38,7 +38,7 @@ Use the theme scale, not hand-made radii: small (8) chips, medium (12) inputs, l
 Use springs from `MaterialTheme.motionScheme` (`fastSpatialSpec`, `defaultEffectsSpec`), not hand-tuned tweens. Decorative infinite animation must stop when the user disables animations (`rememberReduceMotion()`; `FtLoadingIndicator` and `FtProgressBar` do it already). Sliders that couple to each other must update live from `onValueChange`, not on release.
 
 ## Elevation and surfaces
-Prefer tonal surfaces over shadows: page `surfaceContainer`, cards `surfaceContainerHigh` via `FtCard` (28 dp; `FtTile` for 16 dp items; both take `tone` and `onClick`, and add the sunlight outline; a number of existing cards still use `surfaceContainerLow`; they move to the standard when touched). In sunlight mode every container is white, so cards and chips get a 2 dp black outline (`ftSunlightBorder()`); do not add your own.
+Prefer tonal surfaces over shadows: page `surfaceContainer`, cards `surfaceContainerHigh` via `FtCard` (28 dp, optional `onClick`, adds the sunlight outline; no tone: notices are `FtBanner`, status tints are `FtMetricTile`; a number of existing cards still use `surfaceContainerLow`; they move to the standard when touched). In sunlight mode every container is white, so cards and chips get a 2 dp black outline (`ftSunlightBorder()`); do not add your own.
 
 ## Accessibility
 Touch targets 48 dp (56 dp in glove mode: `ftMinTouchTarget()`, or `Modifier.ftTouchTarget()` on custom clickable boxes; rows grow to 72 dp). Group titles are headings. Merge a tile or chip into one TalkBack node. Test at font scales 1.0, 1.5 and 2.0 and Czech/Slovak (longer words), light and dark: `ScreenshotMatrix` (testFixtures of `core/designsystem`) renders a composable at 360 dp in that matrix: labels wrap or ellipsize, nothing clips.
@@ -56,5 +56,5 @@ Sentence case, short, no exclamation marks, no full stop on titles and buttons. 
 ## Do / don't
 - Do use `FtStatusChip` for state; don't use a `FilterChip` that does nothing.
 - Do use `FtEmptyState` with one action (`FtEmptyHint` in sheets and cards); don't show an empty list with a bare grey sentence.
-- Don't hand-build a card with `Surface`/`Card` and a container colour: use `FtCard` / `FtTile`.
+- Don't hand-build a card with `Surface`/`Card` and a container colour: use `FtCard` (or `FtSection` when it has a title).
 - Don't build a new card/row/header inside a feature: add or extend a component here.

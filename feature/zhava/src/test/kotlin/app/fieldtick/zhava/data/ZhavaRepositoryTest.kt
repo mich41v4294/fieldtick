@@ -2,8 +2,8 @@ package app.fieldtick.zhava.data
 
 import app.fieldtick.community.data.*
 
+import app.fieldtick.geo.WebMercator
 import app.fieldtick.map.GeoBounds
-import app.fieldtick.map.GeoMath
 import app.fieldtick.zhava.data.Fixtures.text
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
@@ -199,19 +199,19 @@ class ZhavaRepositoryTest {
     fun `routesIn - two nearby viewports share one request`() = runBlocking {
         val viewZoom = 12.4
         val z = 11
-        val x = floor(GeoMath.lonToTileX(14.0, z)).toInt()
-        val y = floor(GeoMath.latToTileY(49.7, z)).toInt()
+        val x = floor(WebMercator.lonToTileX(14.0, z)).toInt()
+        val y = floor(WebMercator.latToTileY(49.7, z)).toInt()
         fun box(dx: Double, dy: Double) = GeoBounds(
-            south = GeoMath.tileYToLat(y + 0.7 + dy, z),
-            west = GeoMath.tileXToLon(x + 0.3 + dx, z),
-            north = GeoMath.tileYToLat(y + 0.3 + dy, z),
-            east = GeoMath.tileXToLon(x + 0.7 + dx, z),
+            south = WebMercator.tileYToLat(y + 0.7 + dy, z),
+            west = WebMercator.tileXToLon(x + 0.3 + dx, z),
+            north = WebMercator.tileYToLat(y + 0.3 + dy, z),
+            east = WebMercator.tileXToLon(x + 0.7 + dx, z),
         )
         server.enqueue(ok(text("routes_bounds.json")))
         val a = repo.routesIn(box(0.0, 0.0), viewZoom).ok()
         val req = take()
         assertThat(req.requestUrl!!.encodedPath).isEqualTo("/api/1.0/all/routes")
-        assertThat(req.requestUrl!!.queryParameter("bounds")).isEqualTo(ZhavaUrls.boundsParam(GeoMath.tileBounds(z, x, y)))
+        assertThat(req.requestUrl!!.queryParameter("bounds")).isEqualTo(ZhavaUrls.boundsParam(WebMercator.tileBounds(z, x, y)))
         assertThat(req.requestUrl!!.queryParameter("routes_only")).isEqualTo("1")
         assertThat(a.data.map { it.id }).containsExactly(555L, 557L)
 

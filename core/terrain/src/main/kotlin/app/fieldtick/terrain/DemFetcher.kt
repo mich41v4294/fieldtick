@@ -1,6 +1,7 @@
 package app.fieldtick.terrain
 
 import app.fieldtick.geo.Geo
+import app.fieldtick.geo.WebMercator
 import app.fieldtick.model.coverage.GeoPolygon
 import app.fieldtick.model.terrain.DemGrid
 import app.fieldtick.model.terrain.TerrainInfo
@@ -10,15 +11,10 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
 import java.util.concurrent.TimeUnit
-import kotlin.math.PI
-import kotlin.math.atan
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.ln
 import kotlin.math.max
-import kotlin.math.sinh
-import kotlin.math.tan
 
 enum class DemFailure { NO_NETWORK, TOO_LARGE, NO_DATA, BAD_AREA }
 
@@ -136,7 +132,7 @@ class DemFetcher(
         if (got == 0) return FetchOutcome.Failed(if (io) DemFailure.NO_NETWORK else DemFailure.NO_DATA)
         // Resample to a lat/lon grid at the pixel size of the tiles.
         val midLat = (box.south + box.north) / 2
-        val pxM = 156_543.03392 * cos(Math.toRadians(midLat)) / (1 shl z)
+        val pxM = WebMercator.metersPerPixel(midLat, z.toDouble(), 256.0)
         val rows = ceil(box.latSpan * Geo.METERS_PER_DEG_LAT / pxM).toInt().coerceIn(2, DemGrid.MAX_CELLS_PER_SIDE)
         val cols = ceil(box.lonSpan * Geo.METERS_PER_DEG_LAT * cos(Math.toRadians(midLat)) / pxM).toInt().coerceIn(2, DemGrid.MAX_CELLS_PER_SIDE)
         val dLat = box.latSpan / rows
@@ -162,10 +158,7 @@ class DemFetcher(
     }
 
     private fun tileRange(box: Bbox, z: Int): TileRange {
-        val n = 1 shl z
-        fun tx(lon: Double) = floor((lon + 180.0) / 360.0 * n).toInt().coerceIn(0, n - 1)
-        fun ty(lat: Double) = floor(mercY(lat) * n).toInt().coerceIn(0, n - 1)
-        return TileRange(tx(box.west), tx(box.east), ty(box.north), ty(box.south))
+        return TileRange(WebMercator.tileX(box.west, z), WebMercator.tileX(box.east, z), WebMercator.tileY(box.north, z), WebMercator.tileY(box.south, z))
     }
 
     private fun bilinear(m: FloatArray, w: Int, h: Int, fx: Double, fy: Double): Float {
@@ -190,12 +183,9 @@ class DemFetcher(
         const val MIN_VALID_SHARE = 0.9
 
         /** Normalised Web-Mercator y in [0, 1], 0 at the north. */
-        fun mercY(lat: Double): Double {
-            val r = Math.toRadians(lat.coerceIn(-85.05, 85.05))
-            return (1 - ln(tan(r) + 1 / cos(r)) / PI) / 2
-        }
+        fun mercY(lat: Double): Double = WebMercator.unitY(lat)
 
-        fun latOfMercY(y: Double): Double = Math.toDegrees(atan(sinh(PI * (1 - 2 * y))))
+        fun latOfMercY(y: Double): Double = WebMercator.latOfUnitY(y)
 
         /** Columns, rows and the ground cell size: native resolution, coarser when the 2000-cell cap requires it. */
         fun gridSize(box: Bbox, resM: Double): Triple<Int, Int, Double> {

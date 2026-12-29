@@ -1,10 +1,7 @@
 package app.fieldtick.export.layerindex
 
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.ln
+import app.fieldtick.geo.WebMercator
 import kotlin.math.sqrt
-import kotlin.math.tan
 
 /**
  * Web-Mercator quantisation shared by the layer index writer and reader. A point becomes two 15-bit tile
@@ -15,17 +12,12 @@ internal object Geo {
     const val BITS = 15
     const val AXIS = 1 shl BITS
     const val E7 = 1e7
-    private const val MAX_LAT = app.fieldtick.geo.Geo.MAX_MERCATOR_LAT
 
     fun e7(degrees: Double): Int = Math.round(degrees * E7).toInt()
 
-    fun tileX(lon: Double): Int = (((lon + 180.0) / 360.0) * AXIS).toInt().coerceIn(0, AXIS - 1)
+    fun tileX(lon: Double): Int = WebMercator.tileX(lon, BITS)
 
-    fun tileY(lat: Double): Int {
-        val phi = Math.toRadians(lat.coerceIn(-MAX_LAT, MAX_LAT))
-        val y = (1.0 - ln(tan(PI / 4 + phi / 2)) / PI) / 2.0
-        return (y * AXIS).toInt().coerceIn(0, AXIS - 1)
-    }
+    fun tileY(lat: Double): Int = WebMercator.tileY(lat, BITS)
 
     /** Spreads the low 15 bits of [v] to the even bit positions. */
     fun spread(v: Int): Int {
@@ -47,8 +39,7 @@ internal object Geo {
     const val KY_METERS_PER_DEG_LAT = app.fieldtick.geo.Geo.METERS_PER_DEG_LAT
 
     /** Metres covered by one screen pixel at [zoom] (512 px tiles, as MapLibre) at latitude [latDeg]. */
-    fun metersPerPixel(latDeg: Double, zoom: Double): Double =
-        (2.0 * PI * app.fieldtick.geo.Geo.WEB_MERCATOR_RADIUS_M / 512.0) * cos(Math.toRadians(latDeg.coerceIn(-85.0, 85.0))) / Math.pow(2.0, zoom)
+    fun metersPerPixel(latDeg: Double, zoom: Double): Double = WebMercator.metersPerPixel(latDeg.coerceIn(-85.0, 85.0), zoom)
 
     fun hypot(a: Double, b: Double): Double = sqrt(a * a + b * b)
 }

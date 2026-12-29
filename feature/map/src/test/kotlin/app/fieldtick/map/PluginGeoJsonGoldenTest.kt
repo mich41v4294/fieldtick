@@ -6,6 +6,7 @@ import app.fieldtick.map.ui.PeakPin
 import app.fieldtick.map.ui.RevisitMapPlugin
 import app.fieldtick.map.ui.RevisitSpot
 import app.fieldtick.map.ui.TrimMapPlugin
+import app.fieldtick.model.Argb
 import com.google.common.truth.Truth.assertThat
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -103,6 +104,6 @@ class PluginGeoJsonGoldenTest {
         assertCoords(f[0].coords, 14.0, 50.0, 14.1, 50.1)
         assertThat(f[1].coords).hasSize(6)
         assertThat(features(ChainTrackPlugin.json(emptyList()))).isEmpty()
-        assertThat(ChainTrackPlugin.hex(0xFF0A0B0C.toInt())).isEqualTo("#0A0B0C")
+        assertThat(Argb.hex(0xFF0A0B0C.toInt())).isEqualTo("#0A0B0C")
     }
 }

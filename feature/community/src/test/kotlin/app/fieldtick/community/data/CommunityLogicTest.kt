@@ -263,7 +263,7 @@ class CommunityLogicTest {
         for (stops in listOf(c.stops(), c.stops(0.05, 50.0, 6), c.stops(0.1, 0.2, 30), c.stops(0.03, 300.0, 2))) {
             assertThat(stops.size).isAtLeast(2)
             for (i in 1 until stops.size) assertThat(stops[i].first).isGreaterThan(stops[i - 1].first)
-            for ((_, hex) in stops) assertThat(hex).matches("#[0-9a-f]{6}")
+            for ((_, hex) in stops) assertThat(hex).matches("#[0-9A-F]{6}")
         }
         val s = c.stops()
         assertThat(s.first().first).isWithin(1e-12).of(0.03)
@@ -275,7 +275,7 @@ class CommunityLogicTest {
         val c = CommunityColors()
         assertThat(c.argb(null)).isEqualTo(CommunityColors.UNKNOWN_ARGB)
         assertThat(c.argb(Double.NaN)).isEqualTo(CommunityColors.UNKNOWN_ARGB)
-        assertThat(c.hex(null)).isEqualTo("#8a8f98")
+        assertThat(c.hex(null)).isEqualTo("#8A8F98")
         assertThat(c.hex(0.1)).isNotEqualTo(c.hex(10.0))
     }
 
@@ -309,7 +309,7 @@ class CommunityLogicTest {
 
         val pb = f[1].jsonObject.props()
         assertThat(pb["v"]!!.jsonPrimitive.double).isEqualTo(-1.0)
-        assertThat(pb["c"]!!.jsonPrimitive.content).isEqualTo("#8a8f98")
+        assertThat(pb["c"]!!.jsonPrimitive.content).isEqualTo("#8A8F98")
         assertThat(pb["ph"]!!.jsonPrimitive.boolean).isFalse()
 
         assertThat(features(CommunityGeoJson.points(emptyList(), colors))).isEmpty()

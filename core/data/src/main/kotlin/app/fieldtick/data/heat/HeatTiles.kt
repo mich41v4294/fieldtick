@@ -1,11 +1,7 @@
 package app.fieldtick.data.heat
 
-import kotlin.math.PI
-import kotlin.math.atan
+import app.fieldtick.geo.WebMercator
 import kotlin.math.floor
-import kotlin.math.ln
-import kotlin.math.sin
-import kotlin.math.sinh
 
 /**
  * Web-Mercator grid of the all-surveys heat map. A cell is the tile `(x, y)` of the standard XYZ pyramid at
@@ -19,33 +15,20 @@ object HeatTiles {
     val LEVELS: IntArray = intArrayOf(21, 19, 17, 15, 13)
 
     /** Mercator is undefined at the poles. */
-    const val MAX_LAT = 85.0511
+    const val MAX_LAT = app.fieldtick.geo.Geo.MAX_MERCATOR_LAT
 
-    private const val EARTH_CIRCUMFERENCE_M = 40_075_016.686
+    fun x(lon: Double, z: Int): Int = WebMercator.tileX(lon, z)
 
-    fun x(lon: Double, z: Int): Int {
-        val n = 1 shl z
-        return floor((lon + 180.0) / 360.0 * n).toInt().coerceIn(0, n - 1)
-    }
-
-    fun y(lat: Double, z: Int): Int {
-        val n = 1 shl z
-        val s = sin(Math.toRadians(lat.coerceIn(-MAX_LAT, MAX_LAT)))
-        val v = 0.5 - ln((1.0 + s) / (1.0 - s)) / (4.0 * PI)
-        return floor(v * n).toInt().coerceIn(0, n - 1)
-    }
+    fun y(lat: Double, z: Int): Int = WebMercator.tileY(lat, z)
 
     /** Western edge of column [x]. */
-    fun lonWest(x: Int, z: Int): Double = x.toDouble() / (1 shl z) * 360.0 - 180.0
+    fun lonWest(x: Int, z: Int): Double = WebMercator.tileXToLon(x.toDouble(), z)
 
     /** Northern edge of row [y]. */
-    fun latNorth(y: Int, z: Int): Double {
-        val n = PI * (1.0 - 2.0 * y / (1 shl z))
-        return Math.toDegrees(atan(sinh(n)))
-    }
+    fun latNorth(y: Int, z: Int): Double = WebMercator.tileYToLat(y.toDouble(), z)
 
     /** Edge length of a cell at [lat], metres. */
-    fun cellMeters(z: Int, lat: Double): Double = EARTH_CIRCUMFERENCE_M * Math.cos(Math.toRadians(lat)) / (1 shl z)
+    fun cellMeters(z: Int, lat: Double): Double = WebMercator.tileEdgeM(z, lat)
 
     /**
      * The stored level that suits a map at [mapZoom]: the finest level whose cells are not smaller than

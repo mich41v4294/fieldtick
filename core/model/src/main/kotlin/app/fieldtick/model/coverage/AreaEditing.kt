@@ -249,12 +249,7 @@ object BoundaryWalk {
         if (open.size <= 3) return open
         val proj = LocalProjection.around(open)
         val path = open.map(proj::toXY) + proj.toXY(open.first())
-        var tol = toleranceM.coerceAtLeast(0.0)
-        var kept: List<Int>
-        do {
-            kept = douglasPeucker(path, tol)
-            tol = if (tol <= 0.0) 0.5 else tol * 1.5
-        } while (kept.size - 1 > maxPoints)
+        val kept = app.fieldtick.geo.Simplify.fitIndices(toleranceM, 1.5, maxPoints + 1) { douglasPeucker(path, it) }
         return kept.dropLast(1).map { open[it] }
     }
 

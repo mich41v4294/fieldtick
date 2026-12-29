@@ -15,6 +15,7 @@ import app.fieldtick.map.terrain3d.Terrain3dGate
 import app.fieldtick.map.terrain3d.Terrain3dLayerSpec
 import app.fieldtick.map.terrain3d.hillshadeAnchor
 import app.fieldtick.map.ui.MapOverlayPlugin
+import app.fieldtick.map.ui.RasterSourceSpec
 import app.fieldtick.map.ui.animateCameraOrJump
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.constants.MapLibreConstants
@@ -23,8 +24,6 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.HillshadeLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
-import org.maplibre.android.style.sources.RasterDemSource
-import org.maplibre.android.style.sources.TileSet
 
 /**
  * State and commands of the tilted 3D view. The host feeds it the user's switch and relief strength ([update]); the
@@ -155,10 +154,7 @@ internal class Terrain3dPlugin(private val controller: Terrain3dController) : Ma
             return
         }
         if (layer == null) {
-            if (style.getSource(spec.sourceId) == null) {
-                val tiles = TileSet("2.1.0", spec.tilesTemplate).apply { setMaxZoom(spec.maxZoom.toFloat()) }
-                style.addSource(RasterDemSource(spec.sourceId, tiles, 256))
-            }
+            RasterSourceSpec(spec.sourceId, spec.tilesTemplate, maxZoom = spec.maxZoom, dem = true).installInto(style)
             layer = HillshadeLayer(spec.layerId, spec.sourceId).withProperties(
                 PropertyFactory.hillshadeShadowColor(arrayOf("#4a4030")),
                 PropertyFactory.hillshadeHighlightColor(arrayOf("#ffffff")),

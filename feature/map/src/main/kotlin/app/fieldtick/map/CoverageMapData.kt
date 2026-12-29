@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.model.Argb
 import app.fieldtick.model.coverage.CoverageGrid
 import app.fieldtick.model.coverage.GeoPolygon
 import app.fieldtick.model.coverage.SweepPlan
@@ -38,7 +39,7 @@ object CoverageGeoJson {
         var written = 0
         for (g in groups) {
             if (g.cells.isEmpty()) continue
-            val color = colorHex(g.argb)
+            val color = Argb.hex(g.argb)
             // Sorted by (y, x): runs are consecutive entries on one row.
             val keys = LongArray(g.cells.size) { (CoverageGrid.cellY(g.cells[it]).toLong() shl 32) or CoverageGrid.cellX(g.cells[it]).toLong() }
             keys.sort()
@@ -73,7 +74,7 @@ object CoverageGeoJson {
     /** The outline rings as lines. With [argb] each carries the colour property (the draft layer draws only those). */
     fun areaOutline(polygon: GeoPolygon, argb: Int? = null): String {
         val b = GeoJsonBuilder()
-        val props = if (argb == null) emptyMap() else mapOf(P_COLOR to colorHex(argb))
+        val props = if (argb == null) emptyMap() else mapOf(P_COLOR to Argb.hex(argb))
         for (r in rings(polygon)) b.lineString(r, props)
         return b.build()
     }
@@ -84,8 +85,8 @@ object CoverageGeoJson {
         for (l in plan.lines) {
             val st = states.getOrElse(l.index) { SweepLineState.TODO }
             b.lineString(
-                l.points.map { LatLon(it.lat, it.lon) },
-                mapOf(P_STATE to st.key, P_INDEX to l.index, P_COLOR to colorHex(colors.getOrElse(l.index) { 0xFF888888.toInt() })),
+                l.points,
+                mapOf(P_STATE to st.key, P_INDEX to l.index, P_COLOR to Argb.hex(colors.getOrElse(l.index) { 0xFF888888.toInt() })),
             )
         }
         return if (plan.lines.isEmpty()) GeoJsonBuilder.EMPTY else b.build()
@@ -94,9 +95,9 @@ object CoverageGeoJson {
     /** The start of the line to walk next (a dot where to begin) and the arrow-less end, so the direction is visible. */
     fun sweepNextEnds(plan: SweepPlan, nextIndex: Int?, argb: Int): String {
         val l = nextIndex?.let { plan.lines.getOrNull(it) } ?: return GeoJsonBuilder.EMPTY
-        val b = GeoJsonBuilder().point(l.start.lat, l.start.lon, mapOf(P_STATE to "start", P_COLOR to colorHex(argb)))
+        val b = GeoJsonBuilder().point(l.start.lat, l.start.lon, mapOf(P_STATE to "start", P_COLOR to Argb.hex(argb)))
         // A ring ends where it started: one dot is enough.
-        if (!l.closed) b.point(l.end.lat, l.end.lon, mapOf(P_STATE to "end", P_COLOR to colorHex(argb)))
+        if (!l.closed) b.point(l.end.lat, l.end.lon, mapOf(P_STATE to "end", P_COLOR to Argb.hex(argb)))
         return b.build()
     }
 
@@ -104,7 +105,7 @@ object CoverageGeoJson {
     fun draft(points: List<LatLon>, argb: Int, closed: Boolean = true, showVertices: Boolean = true): String {
         if (points.isEmpty()) return GeoJsonBuilder.EMPTY
         val b = GeoJsonBuilder()
-        val color = colorHex(argb)
+        val color = Argb.hex(argb)
         if (points.size >= 2) b.lineString(if (closed && points.size >= 3) points + points.first() else points, mapOf(P_COLOR to color))
         // The editor draws its own big handles over the map, so the map's small vertex dots are left out there.
         if (showVertices) points.forEachIndexed { i, p -> b.point(p.lat, p.lon, mapOf(P_COLOR to color, P_INDEX to i, P_STATE to if (i == 0) "first" else "vertex")) }
@@ -114,10 +115,8 @@ object CoverageGeoJson {
     private fun rings(polygon: GeoPolygon): List<List<LatLon>> {
         if (!polygon.isUsable) return emptyList()
         return (listOf(polygon.outer) + polygon.holes).map { r ->
-            val pts = r.map { LatLon(it.lat, it.lon) }
+            val pts = r
             if (pts.first() == pts.last()) pts else pts + pts.first()
         }
     }
-
-    fun colorHex(argb: Int): String = String.format(java.util.Locale.ROOT, "#%06X", argb and 0xFFFFFF)
 }

@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.geo.WebMercator
 import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,24 +25,24 @@ const val LIDAR_MIN_ZOOM = 8
  */
 enum class LidarProvider(
     val id: String,
-    val coverage: GeoBounds,
-    val minZoom: Int,
-    val maxZoom: Int,
-    val tileProvider: TileProvider,
+    override val coverage: GeoBounds,
+    override val minZoom: Int,
+    override val maxZoom: Int,
+    override val tileProvider: TileProvider,
     val wmsEndpoint: String? = null,
     val wmsLayers: String = "",
     /** CRS advertised by the service; CRS:84 uses longitude/latitude bbox order. */
     val wmsCrs: String = "EPSG:3857",
     /** Direct XYZ template used when the national WMS is unavailable; null means WMS-only. */
     val upstreamTileTemplate: String? = null,
-    val attribution: Attribution,
+    override val attribution: Attribution,
     /** False when the provider's terms disallow automatic offline harvesting. */
-    val offlineAllowed: Boolean = true,
+    override val offlineAllowed: Boolean = true,
     /** Opaque no-data colours this provider paints outside its data (made transparent); null when none are known. */
     val noData: NoData? = null,
     /** Second source used only while the primary is down (see [LidarFailover]); null when there is none. */
     val fallback: LidarFallback? = null,
-) {
+) : RasterTileProvider {
     CZ(
         id = "cz",
         // ČÚZK DMR 5G WMS GetCapabilities EX_GeographicBoundingBox, checked 2026-12-24.
@@ -304,24 +305,11 @@ enum class LidarProvider(
     ),
     ;
 
-    val sourceId: String get() = "fieldtick-lidar-$id"
-    val layerId: String get() = "$sourceId-layer"
-    val attributionHtml: String get() = "<a href=\"${attribution.url}\">${attribution.text}</a>"
+    override val sourceId: String get() = "fieldtick-lidar-$id"
+    override val layerId: String get() = "$sourceId-layer"
+    override val sourceType: TileSourceType get() = TileSourceType.RASTER
 
-    fun tileTemplate(base: String): String = "$base/lidar3/$id/{z}/{x}/{y}.png"
-
-    fun tileSourceSpec(): TileSourceSpec = TileSourceSpec(
-        id = sourceId,
-        provider = tileProvider,
-        type = TileSourceType.RASTER,
-        tileSize = 256,
-        minZoom = minZoom,
-        maxZoom = maxZoom,
-        coverage = coverage,
-        offlineAllowed = offlineAllowed,
-    )
-
-    fun covers(bounds: GeoBounds): Boolean = coverage.intersects(bounds)
+    override fun tileTemplate(base: String): String = "$base/lidar3/$id/{z}/{x}/{y}.png"
 
     /**
      * True when [bounds] survives this provider's border mask: a tile is fetched only when it
@@ -348,9 +336,9 @@ enum class LidarProvider(
 
     /** Tile extent as "minX,minY,maxX,maxY" in EPSG:3857 metres, for ArcGIS-style export endpoints. */
     private fun webMercatorBbox(z: Int, x: Int, y: Int): String {
-        val b = GeoMath.tileBounds(z, x, y)
-        val (minX, minY) = GeoMath.toWebMercator(b.south, b.west)
-        val (maxX, maxY) = GeoMath.toWebMercator(b.north, b.east)
+        val b = WebMercator.tileBounds(z, x, y)
+        val (minX, minY) = WebMercator.toMeters(b.south, b.west)
+        val (maxX, maxY) = WebMercator.toMeters(b.north, b.east)
         return listOf(minX, minY, maxX, maxY).joinToString(",") { String.format(Locale.ROOT, "%.3f", it) }
     }
 
@@ -358,13 +346,13 @@ enum class LidarProvider(
     fun wmsUrl(z: Int, x: Int, y: Int): String {
         val endpoint = requireNotNull(wmsEndpoint) { "LIDAR provider $id uses direct XYZ tiles" }
         require(wmsLayers.isNotBlank()) { "LIDAR provider $id has no WMS layer" }
-        val b = GeoMath.tileBounds(z, x, y)
+        val b = WebMercator.tileBounds(z, x, y)
         val bbox: List<Double> = if (wmsCrs == "CRS:84") {
             // WMS 1.3.0 CRS:84 is longitude,latitude (unlike EPSG:4326's latitude,longitude).
             listOf(b.west, b.south, b.east, b.north)
         } else {
-            val (minX, minY) = GeoMath.toWebMercator(b.south, b.west)
-            val (maxX, maxY) = GeoMath.toWebMercator(b.north, b.east)
+            val (minX, minY) = WebMercator.toMeters(b.south, b.west)
+            val (maxX, maxY) = WebMercator.toMeters(b.north, b.east)
             listOf(minX, minY, maxX, maxY)
         }
         fun f(v: Double) = String.format(Locale.ROOT, if (wmsCrs == "CRS:84") "%.6f" else "%.3f", v)

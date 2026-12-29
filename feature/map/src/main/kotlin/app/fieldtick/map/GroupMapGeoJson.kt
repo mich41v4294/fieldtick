@@ -1,5 +1,7 @@
 package app.fieldtick.map
 
+import app.fieldtick.model.Argb
+
 /** Pure GeoJSON for the group overlay; the plugin only hands these strings to MapLibre. */
 object GroupMapGeoJson {
     const val P_ID = "gid"
@@ -40,8 +42,6 @@ object GroupMapGeoJson {
         return if (p.size == 3 && p[0] == "ftgm" && p[1] == "a") p[2].toLongOrNull(16)?.toInt() else null
     }
 
-    fun hex(argb: Int): String = "#%06x".format(java.util.Locale.ROOT, argb and 0xFFFFFF)
-
     /** Member markers that are shown, newest news on top (drawn last). Positions with invalid coordinates are skipped. */
     fun members(s: GroupMapState): Pair<String, Set<String>> {
         val keys = LinkedHashSet<String>()
@@ -59,7 +59,7 @@ object GroupMapGeoJson {
         val b = GeoJsonBuilder(1024)
         for (m in s.members.filter { s.shows(it) }) {
             val pts = m.track.takeLast(MAX_TRACK_POINTS).filter { it.isValid }
-            b.lineString(pts, mapOf(P_ID to m.id, P_KIND to "track", P_COLOR to hex(m.colourArgb)))
+            b.lineString(pts, mapOf(P_ID to m.id, P_KIND to "track", P_COLOR to Argb.hex(m.colourArgb)))
         }
         return b.build()
     }
@@ -67,7 +67,7 @@ object GroupMapGeoJson {
     fun finds(s: GroupMapState): String {
         val b = GeoJsonBuilder(1024)
         for (f in s.finds.filter { s.isVisible(it.memberId) && LatLon(it.lat, it.lon).isValid }) {
-            b.point(f.lat, f.lon, mapOf(P_ID to f.id, P_KIND to KIND_FIND, P_FILL to hex(f.fillArgb), P_RING to hex(f.memberColourArgb), P_NAME to f.title))
+            b.point(f.lat, f.lon, mapOf(P_ID to f.id, P_KIND to KIND_FIND, P_FILL to Argb.hex(f.fillArgb), P_RING to Argb.hex(f.memberColourArgb), P_NAME to f.title))
         }
         return b.build()
     }

@@ -2,17 +2,7 @@ package app.fieldtick.map
 
 import app.fieldtick.geo.Geo
 import app.fieldtick.geo.GeoPoint
-import app.fieldtick.geo.LocalProjection
 import java.util.Locale
-import kotlin.math.PI
-import kotlin.math.atan
-import kotlin.math.cos
-import kotlin.math.exp
-import kotlin.math.floor
-import kotlin.math.ln
-import kotlin.math.roundToInt
-import kotlin.math.sin
-import kotlin.math.tan
 
 /** Small, allocation-free geodesy helpers. Accuracy is ample for walking-scale distances. */
 object GeoMath {
@@ -20,8 +10,6 @@ object GeoMath {
 
     /** Metres per degree of latitude (mean); also the equatorial metres per degree of longitude. */
     const val METERS_PER_DEG_LAT = Geo.METERS_PER_DEG_LAT
-
-    private const val DEG = PI / 180.0
 
     fun metersPerDegLon(latDeg: Double): Double = Geo.metersPerDegLon(latDeg)
 
@@ -52,7 +40,7 @@ object GeoMath {
     /** Destination after travelling [distanceM] on [bearingDeg] (spherical). */
     fun destination(lat: Double, lon: Double, bearingDeg: Double, distanceM: Double): LatLon {
         val d = Geo.destination(GeoPoint(lat, lon), bearingDeg, distanceM)
-        return LatLon(d.lat, d.lon)
+        return d
     }
 
     fun normalizeLon(lon: Double): Double {
@@ -68,42 +56,4 @@ object GeoMath {
 
     /** Human distance ("8 m", "120 m", "1.2 km", "12 km"); see [app.fieldtick.model.UnitFormat.distance]. */
     fun formatDistance(meters: Double, locale: Locale = Locale.ROOT): String = app.fieldtick.model.UnitFormat.distance(meters, locale)
-
-    // --- Web Mercator / slippy-tile maths ----------------------------------------------------
-
-    const val MAX_MERCATOR_LAT = Geo.MAX_MERCATOR_LAT
-
-    /** Fractional tile X at zoom [z]. */
-    fun lonToTileX(lon: Double, z: Int): Double = (lon + 180.0) / 360.0 * (1 shl z)
-
-    /** Fractional tile Y at zoom [z] (0 = north). */
-    fun latToTileY(lat: Double, z: Int): Double {
-        val l = lat.coerceIn(-MAX_MERCATOR_LAT, MAX_MERCATOR_LAT) * DEG
-        return (1.0 - ln(tan(l) + 1.0 / cos(l)) / PI) / 2.0 * (1 shl z)
-    }
-
-    fun tileXToLon(x: Double, z: Int): Double = x / (1 shl z) * 360.0 - 180.0
-
-    fun tileYToLat(y: Double, z: Int): Double {
-        val n = PI - 2.0 * PI * y / (1 shl z)
-        return atan(0.5 * (exp(n) - exp(-n))) / DEG
-    }
-
-    /** Bounds of slippy tile z/x/y. */
-    fun tileBounds(z: Int, x: Int, y: Int): GeoBounds =
-        GeoBounds(tileYToLat((y + 1).toDouble(), z), tileXToLon(x.toDouble(), z), tileYToLat(y.toDouble(), z), tileXToLon((x + 1).toDouble(), z))
-
-    /** EPSG:3857 metres for a WGS84 point. */
-    fun toWebMercator(lat: Double, lon: Double): Pair<Double, Double> {
-        val r = Geo.WEB_MERCATOR_RADIUS_M
-        val x = r * lon * DEG
-        val y = r * ln(tan(PI / 4 + lat.coerceIn(-MAX_MERCATOR_LAT, MAX_MERCATOR_LAT) * DEG / 2))
-        return x to y
-    }
-
-    /** Approximate ground resolution (m/px) for a 512-px-tile renderer (MapLibre) at [zoom]. */
-    fun metersPerPixel(latDeg: Double, zoom: Double): Double =
-        cos(latDeg * DEG) * 2 * PI * Geo.WEB_MERCATOR_RADIUS_M / (512.0 * Math.pow(2.0, zoom))
-
-    fun floorInt(v: Double): Int = floor(v).toInt()
 }

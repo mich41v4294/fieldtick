@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.geo.WebMercator
 import app.fieldtick.map.pack.offlineCachingAllowed
 import com.google.common.truth.Truth.assertThat
 import kotlinx.serialization.json.Json
@@ -30,17 +31,17 @@ class LidarLayerTest {
     @Test
     fun `WMS requests use the documented hillshade layers and tile bbox`() {
         val z = 14
-        val x = GeoMath.lonToTileX(14.4, z).toInt()
-        val y = GeoMath.latToTileY(50.0, z).toInt()
+        val x = WebMercator.lonToTileX(14.4, z).toInt()
+        val y = WebMercator.latToTileY(50.0, z).toInt()
         val cz = LidarProvider.CZ.wmsUrl(z, x, y)
         assertThat(cz).startsWith(LidarProvider.CZ.wmsEndpoint + "?")
         assertThat(cz).contains("LAYERS=dmr5g:GrayscaleHillshade")
         assertThat(cz).contains("CRS=EPSG:3857")
         assertThat(cz).contains("FORMAT=image/png")
         val bbox = cz.substringAfter("BBOX=").substringBefore('&').split(',').map { it.toDouble() }
-        val tile = GeoMath.tileBounds(z, x, y)
-        val (minX, minY) = GeoMath.toWebMercator(tile.south, tile.west)
-        val (maxX, maxY) = GeoMath.toWebMercator(tile.north, tile.east)
+        val tile = WebMercator.tileBounds(z, x, y)
+        val (minX, minY) = WebMercator.toMeters(tile.south, tile.west)
+        val (maxX, maxY) = WebMercator.toMeters(tile.north, tile.east)
         assertThat(bbox[0]).isWithin(0.01).of(minX)
         assertThat(bbox[1]).isWithin(0.01).of(minY)
         assertThat(bbox[2]).isWithin(0.01).of(maxX)
@@ -61,8 +62,8 @@ class LidarLayerTest {
     @Test
     fun `surrounding providers use advertised CRS tile order and offline policy`() {
         val z = 14
-        val plX = GeoMath.lonToTileX(21.0122, z).toInt()
-        val plY = GeoMath.latToTileY(52.2297, z).toInt()
+        val plX = WebMercator.lonToTileX(21.0122, z).toInt()
+        val plY = WebMercator.latToTileY(52.2297, z).toInt()
         val pl = LidarProvider.PL.wmsUrl(z, plX, plY)
         assertThat(pl).contains("LAYERS=Raster")
         assertThat(pl).contains("CRS=CRS:84")
@@ -80,14 +81,14 @@ class LidarLayerTest {
     @Test
     fun `Slovenian LIDAR uses the advertised layer and CRS 84 bbox order`() {
         val z = 14
-        val x = GeoMath.lonToTileX(14.5, z).toInt()
-        val y = GeoMath.latToTileY(46.05, z).toInt()
+        val x = WebMercator.lonToTileX(14.5, z).toInt()
+        val y = WebMercator.latToTileY(46.05, z).toInt()
         val si = LidarProvider.SI.wmsUrl(z, x, y)
         assertThat(si).startsWith(LidarProvider.SI.wmsEndpoint + "?")
         assertThat(si).contains("LAYERS=SI.GURS.ZPDZ:LIDAR")
         assertThat(si).contains("CRS=CRS:84")
         val bbox = si.substringAfter("BBOX=").substringBefore('&').split(',').map { it.toDouble() }
-        val tile = GeoMath.tileBounds(z, x, y)
+        val tile = WebMercator.tileBounds(z, x, y)
         // CRS:84 bbox order is west,south,east,north in degrees.
         assertThat(bbox[0]).isWithin(0.0001).of(tile.west)
         assertThat(bbox[1]).isWithin(0.0001).of(tile.south)
@@ -98,7 +99,7 @@ class LidarLayerTest {
         // The proxy routes virtual Slovenian tiles and rejects ones north of the advertised box.
         assertThat(MapProxy.route("/lidar/si/$z/$x/$y.png"))
             .isEqualTo(MapProxy.Route.LidarTile(LidarProvider.SI, z, x, y))
-        val northY = GeoMath.latToTileY(47.5, z).toInt()
+        val northY = WebMercator.latToTileY(47.5, z).toInt()
         assertThat(MapProxy.route("/lidar/si/$z/$x/$northY.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
     }
 
@@ -121,12 +122,12 @@ class LidarLayerTest {
     @Test
     fun `proxy recognizes LIDAR tiles and rejects uncovered areas`() {
         val z = 14
-        val x = GeoMath.lonToTileX(14.4, z).toInt()
-        val y = GeoMath.latToTileY(50.0, z).toInt()
+        val x = WebMercator.lonToTileX(14.4, z).toInt()
+        val y = WebMercator.latToTileY(50.0, z).toInt()
         assertThat(MapProxy.route("/lidar/cz/$z/$x/$y.png"))
             .isEqualTo(MapProxy.Route.LidarTile(LidarProvider.CZ, z, x, y))
-        val vx = GeoMath.lonToTileX(16.1, z).toInt()
-        val vy = GeoMath.latToTileY(48.05, z).toInt()
+        val vx = WebMercator.lonToTileX(16.1, z).toInt()
+        val vy = WebMercator.latToTileY(48.05, z).toInt()
         assertThat(MapProxy.route("/lidar/cz/$z/$vx/$vy.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
         assertThat(MapProxy.route("/lidar/cz/4/$x/$y.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
     }
@@ -134,10 +135,10 @@ class LidarLayerTest {
     @Test
     fun `border mask prunes tiles outside the country but inside the box`() {
         // München z10: inside Austria's rectangular box, ~60 km north of the real border.
-        val mx = GeoMath.lonToTileX(11.575, 10).toInt()
-        val my = GeoMath.latToTileY(48.137, 10).toInt()
+        val mx = WebMercator.lonToTileX(11.575, 10).toInt()
+        val my = WebMercator.latToTileY(48.137, 10).toInt()
         assertThat(mx to my).isEqualTo(544 to 355)
-        assertThat(GeoMath.tileBounds(10, mx, my).intersects(LidarProvider.AT.coverage)).isTrue()
+        assertThat(WebMercator.tileBounds(10, mx, my).intersects(LidarProvider.AT.coverage)).isTrue()
         assertThat(MapProxy.route("/lidar/at/$mx/$my.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
         // North of Slovenia inside its box (the 46.80–47.04°N band) and south-west of Hungary.
         assertThat(MapProxy.route("/lidar/si/10/553/360.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
@@ -216,13 +217,13 @@ class LidarLayerTest {
         // Providers without a polygon mask must never be silently dropped by it.
         assertThat(LidarProvider.CH.insideBorders(bern)).isTrue()
         val z = 12
-        val x = GeoMath.lonToTileX(7.44, z).toInt()
-        val y = GeoMath.latToTileY(46.95, z).toInt()
+        val x = WebMercator.lonToTileX(7.44, z).toInt()
+        val y = WebMercator.latToTileY(46.95, z).toInt()
         assertThat(MapProxy.route("/lidar/ch/$z/$x/$y.png"))
             .isEqualTo(MapProxy.Route.LidarTile(LidarProvider.CH, z, x, y))
         assertThat(MapProxy.route("/lidar/be-fl/$z/$x/$y.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
-        val bx = GeoMath.lonToTileX(4.4, z).toInt()
-        val by = GeoMath.latToTileY(51.0, z).toInt()
+        val bx = WebMercator.lonToTileX(4.4, z).toInt()
+        val by = WebMercator.latToTileY(51.0, z).toInt()
         assertThat(MapProxy.route("/lidar/be-fl/$z/$bx/$by.png"))
             .isEqualTo(MapProxy.Route.LidarTile(LidarProvider.BE_FL, z, bx, by))
     }

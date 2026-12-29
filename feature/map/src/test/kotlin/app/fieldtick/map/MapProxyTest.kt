@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.geo.WebMercator
 import com.google.common.truth.Truth.assertThat
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -43,12 +44,12 @@ class MapProxyTest {
     fun `cz orthophoto uses ArcGIS row-before-column order and coverage`() {
         // Tile containing Jáchymov (50.372, 12.915) at z15.
         val z = 15
-        val x = GeoMath.lonToTileX(12.915, z).toInt()
-        val y = GeoMath.latToTileY(50.372, z).toInt()
+        val x = WebMercator.lonToTileX(12.915, z).toInt()
+        val y = WebMercator.latToTileY(50.372, z).toInt()
         assertThat(MapProxy.route("/cz/$z/$x/$y")).isEqualTo(MapProxy.Route.Upstream("${MapProxy.CZ_UPSTREAM}/$z/$y/$x"))
         // Vienna is outside CZ coverage → local 404.
-        val vx = GeoMath.lonToTileX(16.37, z).toInt()
-        val vy = GeoMath.latToTileY(48.21, z).toInt()
+        val vx = WebMercator.lonToTileX(16.37, z).toInt()
+        val vy = WebMercator.latToTileY(48.21, z).toInt()
         assertThat(MapProxy.route("/cz/$z/$vx/$vy")).isInstanceOf(MapProxy.Route.NotFound::class.java)
         assertThat(MapProxy.route("/cz/6/34/21")).isInstanceOf(MapProxy.Route.NotFound::class.java) // below min zoom
     }
@@ -56,22 +57,22 @@ class MapProxyTest {
     @Test
     fun `sk orthophoto WMS bbox is the tile's EPSG 3857 extent`() {
         val z = 14
-        val x = GeoMath.lonToTileX(21.26, z).toInt()
-        val y = GeoMath.latToTileY(48.72, z).toInt()
+        val x = WebMercator.lonToTileX(21.26, z).toInt()
+        val y = WebMercator.latToTileY(48.72, z).toInt()
         val r = MapProxy.route("/sk/$z/$x/$y") as MapProxy.Route.Upstream
         assertThat(r.url).startsWith(MapProxy.SK_WMS + "?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=1")
         assertThat(r.url).contains("CRS=EPSG:3857")
         val bbox = r.url.substringAfter("BBOX=").substringBefore('&').split(',').map { it.toDouble() }
-        val b = GeoMath.tileBounds(z, x, y)
-        val (minX, minY) = GeoMath.toWebMercator(b.south, b.west)
-        val (maxX, maxY) = GeoMath.toWebMercator(b.north, b.east)
+        val b = WebMercator.tileBounds(z, x, y)
+        val (minX, minY) = WebMercator.toMeters(b.south, b.west)
+        val (maxX, maxY) = WebMercator.toMeters(b.north, b.east)
         assertThat(bbox[0]).isWithin(0.01).of(minX)
         assertThat(bbox[1]).isWithin(0.01).of(minY)
         assertThat(bbox[2]).isWithin(0.01).of(maxX)
         assertThat(bbox[3]).isWithin(0.01).of(maxY)
         // Prague is outside SK coverage.
-        val px = GeoMath.lonToTileX(14.43, z).toInt()
-        val py = GeoMath.latToTileY(50.08, z).toInt()
+        val px = WebMercator.lonToTileX(14.43, z).toInt()
+        val py = WebMercator.latToTileY(50.08, z).toInt()
         assertThat(MapProxy.route("/sk/$z/$px/$py")).isInstanceOf(MapProxy.Route.NotFound::class.java)
     }
 
@@ -79,8 +80,8 @@ class MapProxyTest {
     fun `sk source selection is identical on both online paths and pinned to the GKÚ WMS`() {
         // Tile containing Bratislava (48.14, 17.10) at z14 — inside the SK pruning box.
         val z = 14
-        val x = GeoMath.lonToTileX(17.10, z).toInt()
-        val y = GeoMath.latToTileY(48.14, z).toInt()
+        val x = WebMercator.lonToTileX(17.10, z).toInt()
+        val y = WebMercator.latToTileY(48.14, z).toInt()
 
         // The base Aerial style (/sk/…) and the optional satellite layer
         // (/layers/satellite/sk/….png) must resolve to the same intended provider URL.
@@ -106,22 +107,22 @@ class MapProxyTest {
     fun `sk orthophoto zoom window matches the style and the west border falls through to the global source`() {
         // The SK source declares z7–19 (style, TileSourceSpec and provider registry agree).
         val zMin = 7
-        assertThat(MapProxy.route("/sk/$zMin/${GeoMath.lonToTileX(17.10, zMin).toInt()}/${GeoMath.latToTileY(48.14, zMin).toInt()}"))
+        assertThat(MapProxy.route("/sk/$zMin/${WebMercator.lonToTileX(17.10, zMin).toInt()}/${WebMercator.latToTileY(48.14, zMin).toInt()}"))
             .isInstanceOf(MapProxy.Route.Upstream::class.java)
         val zMax = 19
-        assertThat(MapProxy.route("/sk/$zMax/${GeoMath.lonToTileX(17.10, zMax).toInt()}/${GeoMath.latToTileY(48.14, zMax).toInt()}"))
+        assertThat(MapProxy.route("/sk/$zMax/${WebMercator.lonToTileX(17.10, zMax).toInt()}/${WebMercator.latToTileY(48.14, zMax).toInt()}"))
             .isInstanceOf(MapProxy.Route.Upstream::class.java)
         val z = 14
-        assertThat(MapProxy.route("/sk/6/${GeoMath.lonToTileX(17.10, 6).toInt()}/${GeoMath.latToTileY(48.14, 6).toInt()}"))
+        assertThat(MapProxy.route("/sk/6/${WebMercator.lonToTileX(17.10, 6).toInt()}/${WebMercator.latToTileY(48.14, 6).toInt()}"))
             .isInstanceOf(MapProxy.Route.NotFound::class.java) // below the provider's zoom window
-        assertThat(MapProxy.route("/sk/20/${GeoMath.lonToTileX(17.10, 20).toInt()}/${GeoMath.latToTileY(48.14, 20).toInt()}"))
+        assertThat(MapProxy.route("/sk/20/${WebMercator.lonToTileX(17.10, 20).toInt()}/${WebMercator.latToTileY(48.14, 20).toInt()}"))
             .isInstanceOf(MapProxy.Route.NotFound::class.java) // above it (Bratislava tile at z20)
 
         // Vienna (16.37 E, 48.21 N) sits west of the SK pruning box (16.80 E) and south of the
         // CZ box (48.50 N): both national sources answer 404 locally and the global fallback
         // renders — the documented border behaviour, not a Slovak outage.
-        val vx = GeoMath.lonToTileX(16.37, z).toInt()
-        val vy = GeoMath.latToTileY(48.21, z).toInt()
+        val vx = WebMercator.lonToTileX(16.37, z).toInt()
+        val vy = WebMercator.latToTileY(48.21, z).toInt()
         assertThat(MapProxy.route("/sk/$z/$vx/$vy")).isInstanceOf(MapProxy.Route.NotFound::class.java)
         assertThat(MapProxy.route("/cz/$z/$vx/$vy")).isInstanceOf(MapProxy.Route.NotFound::class.java)
     }
@@ -231,8 +232,8 @@ class MapProxyTest {
     fun `out of coverage tiles never reach the network`() {
         val env = Env()
         val z = 15
-        val vx = GeoMath.lonToTileX(16.37, z).toInt()
-        val vy = GeoMath.latToTileY(48.21, z).toInt()
+        val vx = WebMercator.lonToTileX(16.37, z).toInt()
+        val vy = WebMercator.latToTileY(48.21, z).toInt()
         env.get("$base/cz/$z/$vx/$vy").use { r -> assertThat(r.code).isEqualTo(404) }
         assertThat(env.net.requests).isEmpty()
     }
@@ -241,15 +242,15 @@ class MapProxyTest {
     fun `Slovak tiles are fetched from the GKÚ WMS while Czech and global tiles keep their providers`() {
         val env = Env()
         val z = 14
-        val skX = GeoMath.lonToTileX(17.10, z).toInt() // Bratislava
-        val skY = GeoMath.latToTileY(48.14, z).toInt()
+        val skX = WebMercator.lonToTileX(17.10, z).toInt() // Bratislava
+        val skY = WebMercator.latToTileY(48.14, z).toInt()
         env.get("$base/sk/$z/$skX/$skY").use { r ->
             assertThat(r.code).isEqualTo(200)
             assertThat(r.body!!.string()).startsWith("tile:${MapProxy.SK_WMS}?SERVICE=WMS")
         }
         // Brno (49.19, 16.61) at z14: inside the CZ box, west of the SK box (ArcGIS row/col order).
-        val czX = GeoMath.lonToTileX(16.61, z).toInt()
-        val czY = GeoMath.latToTileY(49.19, z).toInt()
+        val czX = WebMercator.lonToTileX(16.61, z).toInt()
+        val czY = WebMercator.latToTileY(49.19, z).toInt()
         env.get("$base/cz/$z/$czX/$czY").use { r ->
             assertThat(r.body!!.string()).startsWith("tile:${MapProxy.CZ_UPSTREAM}/$z/$czY/$czX")
         }

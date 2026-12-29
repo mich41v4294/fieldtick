@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.toArgb
 import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.Argb
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -90,7 +91,7 @@ class DoseColorScaleTest {
 
     @Test
     fun `hex and lerp`() {
-        assertThat(DoseColorScale.hex(0xFF2E7D5B.toInt())).isEqualTo("#2e7d5b")
+        assertThat(Argb.hex(0xFF2E7D5B.toInt())).isEqualTo("#2E7D5B")
         assertThat(DoseColorScale.lerpArgb(0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0.5)).isEqualTo(0xFF7F7F7F.toInt())
     }
 

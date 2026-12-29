@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.geo.WebMercator
 import com.google.common.truth.Truth.assertThat
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -28,8 +29,8 @@ class MapLayerTest {
     @Test
     fun `virtual routes preserve provider tile order and zoom limits`() {
         val z = 14
-        val x = GeoMath.lonToTileX(14.4, z).toInt()
-        val y = GeoMath.latToTileY(50.0, z).toInt()
+        val x = WebMercator.lonToTileX(14.4, z).toInt()
+        val y = WebMercator.latToTileY(50.0, z).toInt()
         val global = MapProxy.route("/layers/satellite/global/$z/$x/$y.jpg") as MapProxy.Route.LayerTile
         assertThat(global.provider).isEqualTo(MapLayerProvider.SATELLITE_GLOBAL)
         assertThat(global.provider.upstreamUrl(z, x, y))
@@ -39,8 +40,8 @@ class MapLayerTest {
         assertThat(tourist.provider.upstreamUrl(z, x, y))
             .isEqualTo("https://a.tile.opentopomap.org/$z/$x/$y.png")
         val terrainZ = 12
-        val terrainX = GeoMath.lonToTileX(14.4, terrainZ).toInt()
-        val terrainY = GeoMath.latToTileY(50.0, terrainZ).toInt()
+        val terrainX = WebMercator.lonToTileX(14.4, terrainZ).toInt()
+        val terrainY = WebMercator.latToTileY(50.0, terrainZ).toInt()
         val terrain = MapProxy.route("/layers/terrain/aws/$terrainZ/$terrainX/$terrainY.png") as MapProxy.Route.LayerTile
         assertThat(terrain.provider.upstreamUrl(terrainZ, terrainX, terrainY))
             .isEqualTo("${MapProxy.DEM_UPSTREAM}/$terrainZ/$terrainX/$terrainY.png")

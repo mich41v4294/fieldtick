@@ -27,15 +27,15 @@ data class MapLayerSelection(
 enum class MapLayerProvider(
     val kind: MapLayerKind,
     val id: String,
-    val coverage: GeoBounds,
-    val minZoom: Int,
-    val maxZoom: Int,
-    val tileProvider: TileProvider,
-    val sourceType: TileSourceType,
-    val offlineAllowed: Boolean,
+    override val coverage: GeoBounds,
+    override val minZoom: Int,
+    override val maxZoom: Int,
+    override val tileProvider: TileProvider,
+    override val sourceType: TileSourceType,
+    override val offlineAllowed: Boolean,
     val opacity: Float,
-    val attribution: Attribution,
-) {
+    override val attribution: Attribution,
+) : RasterTileProvider {
     SATELLITE_CZ(
         kind = MapLayerKind.SATELLITE,
         id = "cz",
@@ -121,14 +121,14 @@ enum class MapLayerProvider(
     ;
 
     /** Reuse the existing aerial source IDs so an Aerial base map does not download CZ/SK twice. */
-    val sourceId: String get() = when (this) {
+    override val sourceId: String get() = when (this) {
         SATELLITE_CZ -> StyleComposer.CZ_SOURCE_ID
         SATELLITE_SK -> StyleComposer.SK_SOURCE_ID
         TERRAIN_GLOBAL -> StyleComposer.DEM_SOURCE_ID
         else -> "fieldtick-${kind.name.lowercase()}-$id"
     }
 
-    val layerId: String get() = when (this) {
+    override val layerId: String get() = when (this) {
         SATELLITE_CZ -> "ortho-cz"
         SATELLITE_SK -> "ortho-sk"
         else -> "$sourceId-layer"
@@ -136,22 +136,8 @@ enum class MapLayerProvider(
 
     val virtualPath: String get() = "layers/${kind.name.lowercase()}/$id"
     val extension: String get() = if (this == SATELLITE_GLOBAL) "jpg" else "png"
-    val attributionHtml: String get() = "<a href=\"${attribution.url}\">${attribution.text}</a>"
 
-    fun tileTemplate(base: String): String = "$base/$virtualPath/{z}/{x}/{y}.$extension"
-
-    fun tileSourceSpec(): TileSourceSpec = TileSourceSpec(
-        id = sourceId,
-        provider = tileProvider,
-        type = sourceType,
-        tileSize = 256,
-        minZoom = minZoom,
-        maxZoom = maxZoom,
-        coverage = coverage,
-        offlineAllowed = offlineAllowed,
-    )
-
-    fun covers(bounds: GeoBounds): Boolean = coverage.intersects(bounds)
+    override fun tileTemplate(base: String): String = "$base/$virtualPath/{z}/{x}/{y}.$extension"
 
     /** The real upstream URL; all virtual tile URLs remain stable for MapLibre's offline DB. */
     fun upstreamUrl(z: Int, x: Int, y: Int): String = when (this) {

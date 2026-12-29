@@ -8,8 +8,6 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.RasterLayer
-import org.maplibre.android.style.sources.RasterSource
-import org.maplibre.android.style.sources.TileSet
 
 /**
  * The geology overlay (Macrostrat bedrock map) and its tap-to-identify. The layer goes below the terrain hillshade and the
@@ -17,32 +15,29 @@ import org.maplibre.android.style.sources.TileSet
  * Add it **before** the other plugins: later plugins get taps first, so finds, imported points and coverage drawing win.
  * Tiles are requested only while this plugin is installed (the layer is on); [onTap] reports every tap nothing else consumed.
  */
-class GeologyMapPlugin : MapOverlayPlugin {
-    private var style: Style? = null
-
+class GeologyMapPlugin : RasterOverlayPlugin() {
     /** 0.2..1; applied live while the slider is dragged. */
     var opacity: Float = DEFAULT_OPACITY
         set(value) {
             val next = value.coerceIn(MIN_OPACITY, 1f)
             if (next == field) return
             field = next
-            style?.takeIf { it.isFullyLoaded }?.getLayer(LAYER_ID)?.setProperties(PropertyFactory.rasterOpacity(next))
+            loadedStyle()?.getLayer(LAYER_ID)?.setProperties(PropertyFactory.rasterOpacity(next))
         }
 
     /** A tap on the map: position and the camera zoom. The host decides whether to identify (not while a card or sheet is open). */
     var onTap: (lat: Double, lon: Double, zoom: Double) -> Unit = { _, _, _ -> }
 
     override fun install(map: MapLibreMap, style: Style, belowLayerId: String) {
-        this.style = style
+        super.install(map, style, belowLayerId)
         if (!style.isFullyLoaded) return
-        if (style.getSource(SOURCE_ID) == null) {
-            val tiles = TileSet("2.1.0", "${MapProxy.BASE_URL}/geology/macrostrat/{z}/{x}/{y}.png").apply {
-                attribution = "<a href=\"https://macrostrat.org\">Macrostrat</a> (CC BY 4.0)"
-                setMinZoom(GeologyTiles.MIN_ZOOM.toFloat())
-                setMaxZoom(GeologyTiles.MAX_ZOOM.toFloat())
-            }
-            style.addSource(RasterSource(SOURCE_ID, tiles, 256))
-        }
+        RasterSourceSpec(
+            sourceId = SOURCE_ID,
+            tileTemplate = "${MapProxy.BASE_URL}/geology/macrostrat/{z}/{x}/{y}.png",
+            minZoom = GeologyTiles.MIN_ZOOM,
+            maxZoom = GeologyTiles.MAX_ZOOM,
+            attributionHtml = "<a href=\"https://macrostrat.org\">Macrostrat</a> (CC BY 4.0)",
+        ).installInto(style)
         if (style.getLayer(LAYER_ID) == null) {
             val layer = RasterLayer(LAYER_ID, SOURCE_ID).withProperties(PropertyFactory.rasterOpacity(opacity))
             val relief = style.layers.map { it.id }.firstOrNull { it == StyleComposer.HILLSHADE_LAYER_ID || it == "${StyleComposer.DEM_SOURCE_ID}-layer" || it.startsWith("fieldtick-lidar") }

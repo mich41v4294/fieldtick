@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.model.Argb
 import app.fieldtick.model.coverage.TrackJumps
 
 /**
@@ -177,6 +178,6 @@ class TrackLineBuilder(
 
     private fun props(band: MapBand): Map<String, Any?> {
         val s = scale ?: DoseColorScale()
-        return mapOf(OverlayGeoJson.P_BAND to band.ordinal, OverlayGeoJson.P_COLOR to DoseColorScale.hex(s.colorArgb(band)))
+        return mapOf(OverlayGeoJson.P_BAND to band.ordinal, OverlayGeoJson.P_COLOR to Argb.hex(s.colorArgb(band)))
     }
 }

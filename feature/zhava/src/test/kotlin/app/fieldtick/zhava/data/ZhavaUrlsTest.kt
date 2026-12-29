@@ -2,8 +2,8 @@ package app.fieldtick.zhava.data
 
 import app.fieldtick.community.data.*
 
+import app.fieldtick.geo.WebMercator
 import app.fieldtick.map.GeoBounds
-import app.fieldtick.map.GeoMath
 import app.fieldtick.map.LatLon
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -64,18 +64,18 @@ class ZhavaUrlsTest {
 
     /** A box spanning the middle part of tile (x, y) at zoom z, offset by [dx]/[dy] tile fractions. */
     private fun boxInTile(z: Int, x: Int, y: Int, dx: Double = 0.0, dy: Double = 0.0) = GeoBounds(
-        south = GeoMath.tileYToLat(y + 0.7 + dy, z),
-        west = GeoMath.tileXToLon(x + 0.3 + dx, z),
-        north = GeoMath.tileYToLat(y + 0.3 + dy, z),
-        east = GeoMath.tileXToLon(x + 0.7 + dx, z),
+        south = WebMercator.tileYToLat(y + 0.7 + dy, z),
+        west = WebMercator.tileXToLon(x + 0.3 + dx, z),
+        north = WebMercator.tileYToLat(y + 0.3 + dy, z),
+        east = WebMercator.tileXToLon(x + 0.7 + dx, z),
     )
 
     @Test
     fun `small pans give the same key and snapped box`() {
         val viewZoom = 12.4
         val z = 11 // floor(viewZoom) - 1
-        val x = floor(GeoMath.lonToTileX(14.0, z)).toInt()
-        val y = floor(GeoMath.latToTileY(49.7, z)).toInt()
+        val x = floor(WebMercator.lonToTileX(14.0, z)).toInt()
+        val y = floor(WebMercator.latToTileY(49.7, z)).toInt()
         val (s1, k1) = ZhavaUrls.quantize(boxInTile(z, x, y), viewZoom)
         val (s2, k2) = ZhavaUrls.quantize(boxInTile(z, x, y, dx = 0.1, dy = -0.08), viewZoom)
         val (s3, k3) = ZhavaUrls.quantize(boxInTile(z, x, y), 12.9) // same integer zoom
@@ -84,14 +84,14 @@ class ZhavaUrlsTest {
         assertThat(k3).isEqualTo(k1)
         assertThat(s2).isEqualTo(s1)
         assertThat(s3).isEqualTo(s1)
-        assertThat(s1).isEqualTo(GeoMath.tileBounds(z, x, y))
+        assertThat(s1).isEqualTo(WebMercator.tileBounds(z, x, y))
     }
 
     @Test
     fun `a different zoom or a large pan gives a different key`() {
         val z = 11
-        val x = floor(GeoMath.lonToTileX(14.0, z)).toInt()
-        val y = floor(GeoMath.latToTileY(49.7, z)).toInt()
+        val x = floor(WebMercator.lonToTileX(14.0, z)).toInt()
+        val y = floor(WebMercator.latToTileY(49.7, z)).toInt()
         val k = ZhavaUrls.quantize(boxInTile(z, x, y), 12.4).second
         assertThat(ZhavaUrls.quantize(boxInTile(z, x, y), 13.4).second).isNotEqualTo(k)
         assertThat(ZhavaUrls.quantize(boxInTile(z, x, y, dx = 1.0), 12.4).second).isNotEqualTo(k)

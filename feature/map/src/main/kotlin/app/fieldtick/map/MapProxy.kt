@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.geo.WebMercator
 import app.fieldtick.map.geology.GeologyTiles
 import app.fieldtick.map.pack.OfflineProviderTermsRegistry
 import app.fieldtick.map.pack.PackActivity
@@ -434,7 +435,7 @@ class MapProxy(
                     if (provider == null) Route.NotFound("layers")
                     else zxy(3, ".${provider.extension}")?.let { (z, x, y) ->
                         if (z in provider.minZoom..provider.maxZoom &&
-                            GeoMath.tileBounds(z, x, y).intersects(provider.coverage)
+                            WebMercator.tileBounds(z, x, y).intersects(provider.coverage)
                         ) Route.LayerTile(provider, z, x, y) else Route.NotFound("outside layer coverage")
                     } ?: Route.NotFound("layers")
                 }
@@ -444,7 +445,7 @@ class MapProxy(
                     val provider = LidarProvider.entries.firstOrNull { it.id == seg.getOrNull(1) }
                     if (provider == null) Route.NotFound("lidar")
                     else zxy(2, ".png")?.let { (z, x, y) ->
-                        val tile = GeoMath.tileBounds(z, x, y)
+                        val tile = WebMercator.tileBounds(z, x, y)
                         when {
                             z !in provider.minZoom..provider.maxZoom || !tile.intersects(provider.coverage) ->
                                 Route.NotFound("outside LIDAR coverage")
@@ -468,11 +469,11 @@ class MapProxy(
                     if (z <= StyleComposer.DEM_MAX_ZOOM) Route.Upstream("$DEM_UPSTREAM/$z/$x/$y.png") else null
                 } ?: Route.NotFound("dem")
                 "cz" -> zxy(1, null)?.let { (z, x, y) ->
-                    if (z in 7..20 && GeoMath.tileBounds(z, x, y).intersects(StyleComposer.CZ_COVERAGE)) Route.Upstream("$CZ_UPSTREAM/$z/$y/$x")
+                    if (z in 7..20 && WebMercator.tileBounds(z, x, y).intersects(StyleComposer.CZ_COVERAGE)) Route.Upstream("$CZ_UPSTREAM/$z/$y/$x")
                     else Route.NotFound("outside CZ")
                 } ?: Route.NotFound("cz")
                 "sk" -> zxy(1, null)?.let { (z, x, y) ->
-                    if (z in 7..19 && GeoMath.tileBounds(z, x, y).intersects(StyleComposer.SK_COVERAGE)) Route.Upstream(skWmsUrl(z, x, y))
+                    if (z in 7..19 && WebMercator.tileBounds(z, x, y).intersects(StyleComposer.SK_COVERAGE)) Route.Upstream(skWmsUrl(z, x, y))
                     else Route.NotFound("outside SK")
                 } ?: Route.NotFound("sk")
                 else -> Route.NotFound("unknown")

@@ -118,15 +118,8 @@ internal object Contours {
         if (pts.size <= 3) return p
         if (!p.closed) return Path2(dp(pts, tol), false)
         val n = pts.size - 1
-        var far = 0
-        var best = -1.0
-        for (i in 1 until n) {
-            val dd = hypot(pts[i].x - pts[0].x, pts[i].y - pts[0].y)
-            if (dd > best) { best = dd; far = i }
-        }
-        val a = dp(pts.subList(0, far + 1), tol)
-        val b = dp(pts.subList(far, pts.size), tol)
-        val merged = a + b.drop(1)
+        val keep = app.fieldtick.geo.Simplify.closedMask(DoubleArray(n) { pts[it].x }, DoubleArray(n) { pts[it].y }, tol)
+        val merged = pts.take(n).filterIndexed { i, _ -> keep[i] }.let { it + it.first() }
         return if (merged.size < 4) Path2(pts, true) else Path2(merged, true)
     }
 

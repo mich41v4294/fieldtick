@@ -1,6 +1,7 @@
 package app.fieldtick.map
 
 import app.fieldtick.geo.LocalProjection
+import app.fieldtick.geo.WebMercator
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -69,13 +70,13 @@ class GeoMathTest {
     @Test
     fun `slippy tile maths round trips`() {
         val z = 14
-        val x = GeoMath.lonToTileX(14.4378, z)
-        val y = GeoMath.latToTileY(50.0755, z)
+        val x = WebMercator.lonToTileX(14.4378, z)
+        val y = WebMercator.latToTileY(50.0755, z)
         assertThat(x.toInt()).isEqualTo(8849)
         assertThat(y.toInt()).isEqualTo(5551)
-        assertThat(GeoMath.tileXToLon(x, z)).isWithin(1e-9).of(14.4378)
-        assertThat(GeoMath.tileYToLat(y, z)).isWithin(1e-9).of(50.0755)
-        val b = GeoMath.tileBounds(z, 8849, 5551)
+        assertThat(WebMercator.tileXToLon(x, z)).isWithin(1e-9).of(14.4378)
+        assertThat(WebMercator.tileYToLat(y, z)).isWithin(1e-9).of(50.0755)
+        val b = WebMercator.tileBounds(z, 8849, 5551)
         assertThat(LatLon(50.0755, 14.4378) in b).isTrue()
         assertThat(b.north).isGreaterThan(b.south)
     }

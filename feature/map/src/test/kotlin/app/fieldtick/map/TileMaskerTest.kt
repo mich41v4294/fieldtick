@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.geo.WebMercator
 import com.google.common.truth.Truth.assertThat
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
@@ -140,16 +141,16 @@ class TileMaskerTest {
     @Test
     fun `tile wholly inside passes through untouched and outside tile is empty`() {
         val png = ImageIoTileCodec.encode("png", grey())
-        val graz = GeoMath.lonToTileX(15.43, 14).toInt() to GeoMath.latToTileY(47.07, 14).toInt()
+        val graz = WebMercator.lonToTileX(15.43, 14).toInt() to WebMercator.latToTileY(47.07, 14).toInt()
         assertThat(processor.process(LidarProvider.AT, 14, graz.first, graz.second, png)).isEqualTo(LidarTileResult.PassThrough)
-        val mx = GeoMath.lonToTileX(11.575, 10).toInt()
-        val my = GeoMath.latToTileY(48.137, 10).toInt()
+        val mx = WebMercator.lonToTileX(11.575, 10).toInt()
+        val my = WebMercator.latToTileY(48.137, 10).toInt()
         assertThat(processor.process(LidarProvider.AT, 10, mx, my, png)).isEqualTo(LidarTileResult.Empty)
     }
 
     @Test
     fun `provider no-data colour keys inside tiles and an all no-data tile is empty`() {
-        val lj = GeoMath.lonToTileX(14.5, 14).toInt() to GeoMath.latToTileY(46.05, 14).toInt()
+        val lj = WebMercator.lonToTileX(14.5, 14).toInt() to WebMercator.latToTileY(46.05, 14).toInt()
         val half = IntArray(256 * 256) { if (it % 256 < 128) 0xFF000000.toInt() else 0xFF909090.toInt() }
         val r = processor.process(LidarProvider.SI, 14, lj.first, lj.second, ImageIoTileCodec.encode("png", half))
         val out = ImageIoTileCodec.decode((r as LidarTileResult.Png).bytes)!!
@@ -174,7 +175,7 @@ class TileMaskerTest {
     @Test
     fun `masking cost per border tile is small`() {
         val rings = CountryBorders.rings("de")!!
-        val tile = GeoMath.lonToTileX(9.0, 9).toInt() to GeoMath.latToTileY(47.6, 9).toInt()
+        val tile = WebMercator.lonToTileX(9.0, 9).toInt() to WebMercator.latToTileY(47.6, 9).toInt()
         repeat(20) { TileMasker.rasterize(rings, 9, tile.first, tile.second) } // warm up
         val t0 = System.nanoTime()
         val n = 100
@@ -200,11 +201,11 @@ class TileMaskerTest {
 
     @Test
     fun `zoom gating drops lidar tiles below the minimum zoom`() {
-        val x = GeoMath.lonToTileX(14.5, 7).toInt()
-        val y = GeoMath.latToTileY(46.05, 7).toInt()
+        val x = WebMercator.lonToTileX(14.5, 7).toInt()
+        val y = WebMercator.latToTileY(46.05, 7).toInt()
         assertThat(MapProxy.route("/lidar2/si/7/$x/$y.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
-        val x8 = GeoMath.lonToTileX(14.5, 8).toInt()
-        val y8 = GeoMath.latToTileY(46.05, 8).toInt()
+        val x8 = WebMercator.lonToTileX(14.5, 8).toInt()
+        val y8 = WebMercator.latToTileY(46.05, 8).toInt()
         assertThat(MapProxy.route("/lidar2/si/8/$x8/$y8.png")).isInstanceOf(MapProxy.Route.LidarTile::class.java)
     }
 
@@ -221,8 +222,8 @@ class TileMaskerTest {
 
     @Test
     fun `lidar3 and the older tile spaces are all routed`() {
-        val x = GeoMath.lonToTileX(14.5, 8).toInt()
-        val y = GeoMath.latToTileY(46.05, 8).toInt()
+        val x = WebMercator.lonToTileX(14.5, 8).toInt()
+        val y = WebMercator.latToTileY(46.05, 8).toInt()
         for (space in listOf("lidar", "lidar2", "lidar3")) {
             assertThat(MapProxy.route("/$space/si/8/$x/$y.png")).isInstanceOf(MapProxy.Route.LidarTile::class.java)
         }

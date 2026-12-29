@@ -9,6 +9,9 @@ object PathLength {
     /** Fastest speed, m/s, still counted as travelled on foot or by vehicle; faster steps are dropped as jumps. */
     const val MAX_WALKING_MPS = 40.0
 
+    /** Speed ceiling of the vehicle presets (car tracker), m/s; a separate named value so the two ceilings are not magic numbers. */
+    const val MAX_DRIVING_MPS = 70.0
+
     /**
      * Sum of the consecutive steps of [points] (already in time order) whose speed stays below [maxSpeedMps].
      * The time of a step is floored at 1 ms so coincident timestamps cannot divide by zero.

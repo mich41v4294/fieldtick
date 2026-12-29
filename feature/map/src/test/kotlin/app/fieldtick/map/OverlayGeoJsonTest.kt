@@ -1,6 +1,7 @@
 package app.fieldtick.map
 
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.Argb
 import com.google.common.truth.Truth.assertThat
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -47,7 +48,7 @@ class OverlayGeoJsonTest {
         assertThat(f.map { props(it)["id"]!!.jsonPrimitive.content }).containsExactly("b", "a").inOrder()
         assertThat(props(f.last())["selected"]!!.jsonPrimitive.content).isEqualTo("true")
         val warningFind = finds[1]
-        assertThat(props(f.first())["color"]!!.jsonPrimitive.content).isEqualTo(DoseColorScale.hex(FindStyle.colorArgb(warningFind, DoseColorScale())))
+        assertThat(props(f.first())["color"]!!.jsonPrimitive.content).isEqualTo(Argb.hex(FindStyle.colorArgb(warningFind, DoseColorScale())))
         // Colour is never the only cue: the band also picks the marker shape.
         assertThat(props(f.first())["shape"]!!.jsonPrimitive.content).isEqualTo("triangle")
         assertThat(props(f.last())["shape"]!!.jsonPrimitive.content).isEqualTo("circle")

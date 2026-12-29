@@ -1,7 +1,7 @@
 package app.fieldtick.map.pack
 
+import app.fieldtick.geo.WebMercator
 import app.fieldtick.map.GeoBounds
-import app.fieldtick.map.GeoMath
 import app.fieldtick.map.OfflinePlanner
 import app.fieldtick.map.TileSourceSpec
 import kotlin.math.ceil
@@ -17,10 +17,10 @@ object PackTiles {
         if (z == 0) { yield(TileCoord(0, 0, 0)); return@sequence }
         val maxTile = 2.0.pow(z)
         val n = maxTile.toInt()
-        val x1 = floor(GeoMath.lonToTileX(bounds.west, z)).toInt()
-        val x2 = ceil(GeoMath.lonToTileX(bounds.east, z)).toInt() - 1
-        val y1 = floor(GeoMath.latToTileY(bounds.north, z)).coerceIn(0.0, maxTile - 1).toInt()
-        val y2 = floor(GeoMath.latToTileY(bounds.south, z)).coerceIn(0.0, maxTile - 1).toInt()
+        val x1 = floor(WebMercator.lonToTileX(bounds.west, z)).toInt()
+        val x2 = ceil(WebMercator.lonToTileX(bounds.east, z)).toInt() - 1
+        val y1 = floor(WebMercator.latToTileY(bounds.north, z)).coerceIn(0.0, maxTile - 1).toInt()
+        val y2 = floor(WebMercator.latToTileY(bounds.south, z)).coerceIn(0.0, maxTile - 1).toInt()
         val dx = if (x1 > x2) (n - x1) + x2 else x2 - x1
         for (i in 0..dx) for (y in y1..y2) yield(TileCoord(z, (x1 + i) % n, y))
     }

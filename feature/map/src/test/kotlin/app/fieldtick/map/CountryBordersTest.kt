@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.geo.WebMercator
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
@@ -14,9 +15,9 @@ class CountryBordersTest {
         requireNotNull(CountryBorders.rings(provider.id)) { "no border mask for ${provider.id}" }
 
     private fun tileOf(lat: Double, lon: Double, z: Int): GeoBounds {
-        val x = GeoMath.lonToTileX(lon, z).toInt()
-        val y = GeoMath.latToTileY(lat, z).toInt()
-        return GeoMath.tileBounds(z, x, y)
+        val x = WebMercator.lonToTileX(lon, z).toInt()
+        val y = WebMercator.latToTileY(lat, z).toInt()
+        return WebMercator.tileBounds(z, x, y)
     }
 
     @Test
@@ -34,7 +35,7 @@ class CountryBordersTest {
         val at = rings(LidarProvider.AT)
         assertThat(CountryBorders.classify(at, tileOf(48.137, 11.575, 10))).isEqualTo(CountryBorders.OUTSIDE) // Munich
         assertThat(CountryBorders.classify(at, tileOf(47.07, 15.43, 14))).isEqualTo(CountryBorders.INSIDE) // Graz
-        assertThat(CountryBorders.classify(at, GeoMath.tileBounds(8, 138, 90))).isEqualTo(CountryBorders.PARTIAL) // Villach/SI border
+        assertThat(CountryBorders.classify(at, WebMercator.tileBounds(8, 138, 90))).isEqualTo(CountryBorders.PARTIAL) // Villach/SI border
     }
 
     @Test
@@ -149,13 +150,13 @@ class CountryBordersTest {
         assertThat(munich.intersects(LidarProvider.AT.coverage)).isTrue()
         assertThat(CountryBorders.intersects(rings(LidarProvider.AT), munich)).isFalse()
         // North of Slovenia inside its box: z10/553/360 spans 46.80–47.04N, 14.41–14.77E.
-        val northOfSi = GeoMath.tileBounds(10, 553, 360)
+        val northOfSi = WebMercator.tileBounds(10, 553, 360)
         assertThat(northOfSi.intersects(LidarProvider.SI.coverage)).isTrue()
         assertThat(CountryBorders.intersects(rings(LidarProvider.SI), northOfSi)).isFalse()
-        val westOfSi = GeoMath.tileBounds(10, 550, 360)
+        val westOfSi = WebMercator.tileBounds(10, 550, 360)
         assertThat(CountryBorders.intersects(rings(LidarProvider.SI), westOfSi)).isFalse()
         // South-west of Hungary inside its box: z8/139/91 spans 45.09–46.07N, 15.47–16.88E.
-        val swOfHu = GeoMath.tileBounds(8, 139, 91)
+        val swOfHu = WebMercator.tileBounds(8, 139, 91)
         assertThat(swOfHu.intersects(LidarProvider.HU.coverage)).isTrue()
         assertThat(CountryBorders.intersects(rings(LidarProvider.HU), swOfHu)).isFalse()
     }
@@ -163,7 +164,7 @@ class CountryBordersTest {
     @Test
     fun `border tiles that contain country territory are kept`() {
         // z8/138/90 (Villach area) is mostly Austrian but its southern half is Slovenian territory.
-        val villachArea = GeoMath.tileBounds(8, 138, 90)
+        val villachArea = WebMercator.tileBounds(8, 138, 90)
         assertThat(CountryBorders.intersects(rings(LidarProvider.SI), villachArea)).isTrue()
         assertThat(LidarProvider.SI.insideBorders(villachArea)).isTrue()
         // A small box fully inside a country always intersects.

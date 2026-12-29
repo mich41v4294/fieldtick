@@ -34,7 +34,7 @@ class GroupMapGeoJsonTest {
         assertThat(GroupMapGeoJson.finds(s)).doesNotContain("\"gid\"")
         val on = s.copy(visibleMemberIds = null)
         assertThat(GroupMapGeoJson.tracks(on)).contains("LineString")
-        assertThat(GroupMapGeoJson.finds(on)).contains("\"gring\":\"#e69f00\"")
+        assertThat(GroupMapGeoJson.finds(on)).contains("\"gring\":\"#E69F00\"")
     }
 
     @Test fun `layers sheet choices list members finds and alarm authors once and hiding switches them off`() {

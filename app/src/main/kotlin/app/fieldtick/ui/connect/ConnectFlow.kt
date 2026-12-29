@@ -107,6 +107,8 @@ import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.audiopulse.InputMode
 import app.fieldtick.audiopulse.android.InputKind
+import app.fieldtick.designsystem.FtTone
+import app.fieldtick.designsystem.ftToneColors
 import app.fieldtick.designsystem.ExperimentalBadge
 import app.fieldtick.feedback.openBugForm
 import app.fieldtick.designsystem.LocalGloveMode
@@ -570,8 +572,9 @@ private fun BluetoothTabContent(
             icon = Icons.Rounded.Bluetooth,
             title = if (gateMessage != null) stringResource(gateMessage.text) else stringResource(R.string.ft_setup_connect_permission_title),
             body = if (gateMessage == null) stringResource(R.string.ft_setup_connect_permission_body) else null,
-            container = cs.errorContainer,
-            content = cs.onErrorContainer,
+            // A permission request is something to allow, not an error: the warning tone, not the error red.
+            container = ftToneColors(FtTone.Warn).container,
+            content = ftToneColors(FtTone.Warn).content,
             modifier = Modifier.semantics { testTag = "bt_permission_card" },
             action = {
                 if (gateMessage?.opensSettings == true) {
@@ -1059,8 +1062,9 @@ private fun AudioTabContent(
             icon = Icons.Rounded.Mic,
             title = stringResource(R.string.ft_connect_audio_perm_title),
             body = stringResource(R.string.ft_connect_audio_perm_body),
-            container = cs.errorContainer,
-            content = cs.onErrorContainer,
+            // A permission request is something to allow, not an error: the warning tone, not the error red.
+            container = ftToneColors(FtTone.Warn).container,
+            content = ftToneColors(FtTone.Warn).content,
             modifier = Modifier.semantics { testTag = "audio_permission_card" },
             action = {
                 FilledTonalButton(

@@ -39,7 +39,7 @@
     <string name="live_unit_spoken_cps_fraction">counts per second</string>
 
     <!-- Metric tiles -->
-    <string name="live_tile_background">× background</string>
+    <string name="live_tile_background">×\u00A0background</string>
     <string name="live_tile_sigma">Certainty (σ)</string>
     <string name="live_tile_session_dose">dose %1$s</string>
     <!-- Picture-in-picture window footer: the session dose with its unit ("Dose 0.42 µSv"). -->

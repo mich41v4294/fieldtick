@@ -87,7 +87,10 @@ abstract class RecordsAuditBase(private val tag: String, private val dark: Boole
         rule.setContent {
             val d = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(d.density, font)) {
-                FieldTickTheme(display = DisplayConfig(dynamicColor = false), darkTheme = dark, colorScheme = if (dark) FieldTickPalettes.dark else FieldTickPalettes.light) { content() }
+                FieldTickTheme(display = DisplayConfig(dynamicColor = false), darkTheme = dark, colorScheme = if (dark) FieldTickPalettes.dark else FieldTickPalettes.light) {
+                    // The themed window background: without it the dark scheme's pale text sits on the white host window.
+                    androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) { content() }
+                }
             }
         }
         rule.waitForIdle(); Thread.sleep(300); rule.waitForIdle()

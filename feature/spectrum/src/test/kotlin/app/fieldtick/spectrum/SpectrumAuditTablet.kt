@@ -167,7 +167,7 @@ class SpectrumAuditTablet {
     }
 
     @Test
-    @Config(qualifiers = "w840dp-h1600dp-xhdpi")
+    @Config(qualifiers = "cs-rCZ-w840dp-h1600dp-xhdpi")
     fun s_snapshot_list_dark_cs_360() {
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Prague"))
         shot("sat_s_snapshot_list_dark_cs_360", TestTheme.DARK, 1.0f) { SpectrumListScreen(SpectrumListUiState(snapshots), SpectrumListActions.None) }
@@ -184,7 +184,7 @@ class SpectrumAuditTablet {
     @Test
     @Config(qualifiers = "w840dp-h1600dp-xhdpi")
     fun p_save_dialog_light() {
-        shot("sat_p_save_dialog_light", TestTheme.LIGHT, 1.0f) { SaveSnapshotDialog("Spectrum 23 Dec 14:05", {}, { _, _ -> }) }
+        shot("sat_p_save_dialog_light", TestTheme.LIGHT, 1.0f) { SaveSnapshotDialog(fixtureSnapshotName(), {}, { _, _ -> }) }
     }
 
     // ---- Saved snapshot (read-only: back icon, "saved …" subtitle, export only) ----------------------

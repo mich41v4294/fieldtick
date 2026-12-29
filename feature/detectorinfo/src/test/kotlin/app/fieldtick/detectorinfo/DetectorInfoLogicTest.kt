@@ -17,6 +17,15 @@ class DetectorInfoLogicTest {
     private fun row(addr: String, name: String, decoded: String = "1") = RegisterRow(addr, name, "uint32", 4, "0x00000001", decoded, true)
 
     @Test
+    fun firmwareBuildDateFollowsTheLanguage() {
+        val sk = localisedBuild("Oct 15 2026 10:18:57", java.util.Locale.forLanguageTag("sk"))
+        assertThat(sk).doesNotContain("Oct")
+        assertThat(sk).contains("2026")
+        assertThat(localisedBuild("Jan  5 2024 12:00:00", java.util.Locale.forLanguageTag("cs"))).doesNotContain("Jan")
+        assertThat(localisedBuild("not a date")).isEqualTo("not a date")
+    }
+
+    @Test
     fun registerFilterMatchesNameAddressAndValue() {
         val rows = listOf(row("0x8024", "TEMP_degC", "21.50 °C"), row("0xC000", "VBIAS_mV", "26963 mV"), row("0xFFFF000D", "SYS_MCU_TEMP", "29.71 °C"))
         assertThat(RegisterFilter.filter(rows, "").size).isEqualTo(3)

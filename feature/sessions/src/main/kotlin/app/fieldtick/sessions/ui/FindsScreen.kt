@@ -363,7 +363,8 @@ internal fun rockSummary(r: RockUi, doseUnit: DoseRateUnit): String {
         r.settled -> stringResource(R.string.st_rock_settled)
         else -> stringResource(R.string.st_rock_cut_short)
     }
-    return SessionFormat.withSigma(r.netMicroSvH, r.netMicroSvHSigma, locale, doseUnit) + " " + doseUnit.label + " · " + state
+    // A normal space before the unit: "1,84 ± 0,06" is already one unbreakable chunk, so the unit may wrap whole.
+    return SessionFormat.withSigma(r.netMicroSvH, r.netMicroSvHSigma, locale, doseUnit) + " " + SessionFormat.joinedUnit(doseUnit.label) + " · " + state
 }
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
@@ -451,7 +452,7 @@ fun FindCardRow(
                         color = levelContentColor(find.level),
                     )
                     Spacer(Modifier.size(4.dp))
-                    Text(if (find.hasReading) headline.unit else display.doseUnit.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
+                    Text(if (find.hasReading) headline.unit else display.doseUnit.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp), softWrap = false, maxLines = 1)
                     find.headlineRatio?.let {
                         Spacer(Modifier.size(10.dp))
                         Text(SessionFormat.ratio(it, locale), style = MaterialTheme.typography.titleSmall.tabular(), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(bottom = 3.dp))

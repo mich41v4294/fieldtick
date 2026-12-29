@@ -237,7 +237,7 @@
     <string name="st_navigate">Navigovat sem</string>
     <string name="st_privacy">Soukromí</string>
     <string name="st_blur_title">Rozmazat souřadnice při sdílení</string>
-    <string name="st_blur_exact">Bez</string>
+    <string name="st_blur_exact">Přesně</string>
     <string name="st_blur_m">%1$s\u00A0m</string>
     <string name="st_blur_km">%1$s\u00A0km</string>
     <string name="st_share_card">Sdílet kartu s fotkou</string>

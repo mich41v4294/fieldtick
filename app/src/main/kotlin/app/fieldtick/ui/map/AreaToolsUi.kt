@@ -84,9 +84,8 @@ internal fun EditorCard(c: CoverageSweepController, m: CoverageMode.Editing, mod
             if (c.hasPosition()) OutlinedButton(onClick = c::editorAddAtMe, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_add_here)) }
             if (m.selected != null) OutlinedButton(onClick = c::editorMoveSelectedToCentre, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_move_centre)) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { c.cancelTool() }, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(android.R.string.cancel)) }
-            Spacer(Modifier.weight(1f))
             Button(
                 onClick = { if (m.areaId == null) naming = true else c.saveEditing("") },
                 enabled = e.canFinish,
@@ -164,10 +163,10 @@ internal fun CircleCard(c: CoverageSweepController, m: CoverageMode.CircleTool, 
             valueRange = min..max,
             modifier = Modifier.fillMaxWidth().heightIn(min = ButtonHeight).semantics { contentDescription = radiusDesc; stateDescription = radiusText },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // A wrapping row: at a large font three buttons share one line and "Uložit plochu" collapsed to a letter per line.
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { c.cancelTool() }, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(android.R.string.cancel)) }
             OutlinedButton(onClick = c::circleToCorners, enabled = m.center != null, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_circle_corners)) }
-            Spacer(Modifier.weight(1f))
             Button(
                 onClick = { if (m.areaId == null) naming = true else c.saveCircle("") },
                 enabled = m.center != null,

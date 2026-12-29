@@ -155,12 +155,28 @@ fun MineralSheetContent(
         Text(stringResource(R.string.st_ms_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         if (items.size > 1) {
             Text(stringResource(R.string.st_ms_mode), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(selected = !grid, onClick = { grid = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) {
-                    Text(stringResource(R.string.st_ms_mode_page), maxLines = 2)
+            if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) {
+                // The segmented control has a fixed height: at large text the labels clip, so stack the two options instead.
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !grid, onClick = { grid = false }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.st_ms_mode_page)) },
+                        leadingIcon = if (!grid) ({ Icon(Icons.Rounded.Done, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
+                    )
+                    FilterChip(
+                        selected = grid, onClick = { grid = true }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.st_ms_mode_grid)) },
+                        leadingIcon = if (grid) ({ Icon(Icons.Rounded.Done, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
+                    )
                 }
-                SegmentedButton(selected = grid, onClick = { grid = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) {
-                    Text(stringResource(R.string.st_ms_mode_grid), maxLines = 2)
+            } else {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SegmentedButton(selected = !grid, onClick = { grid = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) {
+                        Text(stringResource(R.string.st_ms_mode_page), maxLines = 2)
+                    }
+                    SegmentedButton(selected = grid, onClick = { grid = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) {
+                        Text(stringResource(R.string.st_ms_mode_grid), maxLines = 2)
+                    }
                 }
             }
         }

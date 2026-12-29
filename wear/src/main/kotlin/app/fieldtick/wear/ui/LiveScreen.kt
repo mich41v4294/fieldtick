@@ -231,19 +231,21 @@ fun LiveScreen(prefs: WatchPrefs) {
 @Composable
 private fun Message(@DrawableRes icon: Int, title: String, line: String?, hint: String? = null) {
     val amb = LocalAmbient.current.ambient
+    // 40 mm round watches: a smaller badge leaves room for the whole hint (the Slovak one lost its last line).
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 210
     Box(
         Modifier
-            .size(44.dp)
+            .size(if (compact) 32.dp else 44.dp)
             .background(if (amb) Color.Transparent else MaterialTheme.colorScheme.primaryContainer, CircleShape)
             .border(if (amb) 1.dp else 0.dp, if (amb) Color.Gray else Color.Transparent, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp),
+            painterResource(icon), contentDescription = null, modifier = Modifier.size(if (compact) 18.dp else 24.dp),
             tint = if (amb) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
         )
     }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
     Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
     if (line != null) {
         Spacer(Modifier.height(2.dp))

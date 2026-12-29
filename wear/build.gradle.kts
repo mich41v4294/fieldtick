@@ -100,6 +100,7 @@ androidComponents {
 
 dependencies {
     implementation(project(":core:wearbridge"))
+    implementation(project(":core:appinfo"))
     // Pure synth + phrase tables for the optional watch speaker (shared with the phone).
     implementation(project(":core:audiologic"))
 

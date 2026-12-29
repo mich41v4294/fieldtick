@@ -1,5 +1,6 @@
 package app.fieldtick.ui.settings
 
+import app.fieldtick.appinfo.AppInfo
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -921,7 +922,7 @@ class SettingsViewModel(
                 } else {
                     flowOf(null)
                 },
-                appVersion = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull().orEmpty(),
+                appVersion = AppInfo.of(app).versionName,
                 stores = { TtsLinks.stores(app) },
                 strings = app::getString,
             )

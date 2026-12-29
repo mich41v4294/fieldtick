@@ -3,6 +3,7 @@ package app.fieldtick.wear
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.wearbridge.GuardStatus
 import app.fieldtick.wearbridge.NodeLogLabel
 import app.fieldtick.wearbridge.WatchAction
@@ -62,7 +63,7 @@ object PhoneLink {
 
     /** Queries the capability now (FILTER_REACHABLE). Returns the chosen node id or null. */
     suspend fun refresh(context: Context): String? {
-        val info = runCatching {
+        val info = runCatchingCancellable {
             withTimeoutOrNull(SEND_TIMEOUT_MS) {
                 Wearable.getCapabilityClient(context)
                     .getCapability(WearPaths.PHONE_CAPABILITY, CapabilityClient.FILTER_REACHABLE).await()
@@ -83,7 +84,7 @@ object PhoneLink {
         }
         refresh(context)?.let { return it }
         // Older phone builds may not advertise the capability yet: fall back to any connected node.
-        val nodes = runCatching {
+        val nodes = runCatchingCancellable {
             withTimeoutOrNull(SEND_TIMEOUT_MS) { Wearable.getNodeClient(context).connectedNodes.await() }
         }.onFailure { if (it is CancellationException) throw it }.getOrNull().orEmpty()
         return pick(nodes)?.id ?: lastSourceNode
@@ -132,7 +133,7 @@ object PhoneLink {
     private suspend fun send(context: Context, path: String, payload: ByteArray, label: String): SendResult {
         for (attempt in 0..1) {
             val node = resolve(context, forceRefresh = attempt > 0) ?: return SendResult.NO_PHONE
-            val ok = runCatching {
+            val ok = runCatchingCancellable {
                 withTimeoutOrNull(SEND_TIMEOUT_MS) {
                     Wearable.getMessageClient(context).sendMessage(node, path, payload).await()
                 } != null

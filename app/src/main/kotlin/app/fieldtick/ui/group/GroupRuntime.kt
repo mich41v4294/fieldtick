@@ -30,6 +30,7 @@ import app.fieldtick.group.transport.nearby.NearbyPermissions
 import app.fieldtick.groupui.model.TransportKind
 import app.fieldtick.groupui.model.TransportProblem
 import app.fieldtick.groupui.model.TransportStatusUi
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.prefs.UiPrefs
 import app.fieldtick.prefs.UiPrefsStore
 import app.fieldtick.ui.permissions.isGranted
@@ -162,12 +163,12 @@ class GroupRuntime(
         started = true
         scope.launch(Dispatchers.IO) {
             try {
-                runCatching { checkGroupDataOnStart() }.onFailure { Log.w(TAG, "group data check failed", it) }
+                runCatchingCancellable { checkGroupDataOnStart() }.onFailure { Log.w(TAG, "group data check failed", it) }
             } finally {
                 startChecked.open()
             }
             // Loads the stored groups so an outing that was running before a restart is seen below.
-            runCatching { engine.compact(OutingId("0".repeat(32))) }
+            runCatchingCancellable { engine.compact(OutingId("0".repeat(32))) }
             launch { syncSettings() }
             launch { linkSessions() }
             launch { lifecycle() }
@@ -189,10 +190,10 @@ class GroupRuntime(
 
     /** Saves the non-secret results of every outing that ended into the (backed-up) archive table. */
     private suspend fun archiveEndedOutings() {
-        runCatching {
+        runCatchingCancellable {
             val d = data()
             val store = createGroupStore(context, d.database)
-            val builder = GroupArchiveBuilder(engine, coverageOf = { id -> runCatching { store.coverage(id, app.fieldtick.model.coverage.CoverageGrid.GRID_ID) }.getOrDefault(emptyMap()) }, viewerFinds = { emptyList() })
+            val builder = GroupArchiveBuilder(engine, coverageOf = { id -> runCatchingCancellable { store.coverage(id, app.fieldtick.model.coverage.CoverageGrid.GRID_ID) }.getOrDefault(emptyMap()) }, viewerFinds = { emptyList() })
             OutingArchiveKeeper(engine, builder, d.outingArchives).run()
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "outing archive failed", it) }
     }
@@ -232,7 +233,7 @@ class GroupRuntime(
     suspend fun deleteGroupData(group: app.fieldtick.group.GroupId) {
         val d = data()
         val s = engine.groups.value.firstOrNull { it.group.id == group }
-        val builder = GroupArchiveBuilder(engine, coverageOf = { id -> runCatching { store.coverage(id, app.fieldtick.model.coverage.CoverageGrid.GRID_ID) }.getOrDefault(emptyMap()) }, viewerFinds = { emptyList() })
+        val builder = GroupArchiveBuilder(engine, coverageOf = { id -> runCatchingCancellable { store.coverage(id, app.fieldtick.model.coverage.CoverageGrid.GRID_ID) }.getOrDefault(emptyMap()) }, viewerFinds = { emptyList() })
         // Members of this group who are in no other group of this phone: their ids must not outlive the group's data.
         val elsewhere = engine.groups.value.filter { it.group.id != group }.flatMap { o -> o.members.map { it.id.hex } }.toSet()
         val onlyHere = s?.members?.map { it.id.hex }?.filter { it !in elsewhere }.orEmpty()
@@ -280,13 +281,13 @@ class GroupRuntime(
                 .distinctUntilChanged().debounce(PROFILE_SETTLE_MS)
                 .collect { (name, colour) ->
                     if (name.isNotBlank() && engine.profile.value.let { it.name != name || it.colourArgb != colour }) {
-                        runCatching { engine.setProfile(name, colour) }
+                        runCatchingCancellable { engine.setProfile(name, colour) }
                     }
                 }
         }
         prefs.prefs.distinctUntilChanged().collect { p ->
             engine.updateSettings(GroupSettings(autoShareFinds = p.groupAutoShareFinds, shareAlarms = p.groupShareAlarms, fetchThumbnails = p.groupFetchThumbnails))
-            runCatching { engine.setAllowsPublicSharing(p.groupAllowPublicSharing) }
+            runCatchingCancellable { engine.setAllowsPublicSharing(p.groupAllowPublicSharing) }
         }
     }
 
@@ -296,12 +297,12 @@ class GroupRuntime(
             .distinctUntilChanged()
             .collect { (outing, sessionId) ->
                 if (outing == null || sessionId == null) return@collect
-                runCatching {
+                runCatchingCancellable {
                     val d = data()
                     d.sessions.getSession(sessionId)?.let { d.sessions.linkGroupOuting(it.uuid, outing) }
                 }
                 // waits for the engine to attach: on its own, so linking the next session is not held up
-                scope.launch(Dispatchers.IO) { runCatching { sendUnsentFinds(sessionId) }.onFailure { Log.w(TAG, "unsent finds check failed", it) } }
+                scope.launch(Dispatchers.IO) { runCatchingCancellable { sendUnsentFinds(sessionId) }.onFailure { Log.w(TAG, "unsent finds check failed", it) } }
             }
     }
 

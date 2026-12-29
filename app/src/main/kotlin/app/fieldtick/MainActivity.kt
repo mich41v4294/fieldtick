@@ -1,5 +1,6 @@
 package app.fieldtick
 
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.ui.permissions.PermissionWatch
 import android.Manifest
 import app.fieldtick.ui.map.NavKind
@@ -241,7 +242,7 @@ class MainActivity : ComponentActivity() {
     /** Counts a launch for the one-time "Found a problem? Report it on GitHub" tip (shown from the third start). */
     private fun countAppStart() {
         lifecycleScope.launch {
-            runCatching { app.graph.uiPrefs.update { it.copy(appStarts = minOf(it.appStarts + 1, 99)) } }
+            runCatchingCancellable { app.graph.uiPrefs.update { it.copy(appStarts = minOf(it.appStarts + 1, 99)) } }
         }
     }
 
@@ -252,7 +253,7 @@ class MainActivity : ComponentActivity() {
             // A remembered driver simulator is only offered while developer mode is on: never
             // resurrect it after developer mode was turned off (read the pref authoritatively).
             val developerMode = if (target is Target.DriverSimulator) {
-                runCatching { app.graph.uiPrefs.current().developerMode }.getOrDefault(false)
+                runCatchingCancellable { app.graph.uiPrefs.current().developerMode }.getOrDefault(false)
             } else {
                 true
             }

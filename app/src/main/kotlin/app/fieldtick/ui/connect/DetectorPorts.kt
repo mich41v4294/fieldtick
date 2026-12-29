@@ -4,6 +4,7 @@ import android.content.Context
 import app.fieldtick.FieldTickApp
 import app.fieldtick.R
 import app.fieldtick.companion.DetectorCompanion
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.session.Target
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +41,7 @@ class AppDetectorMemory(private val app: FieldTickApp) : DetectorMemory {
 
     override suspend fun forget() = withContext(Dispatchers.IO) {
         app.forgetTarget()
-        runCatching { app.graph.knownDetectors.forget() }
+        runCatchingCancellable { app.graph.knownDetectors.forget() }
         try {
             app.graph.dataAsync().settings.updateDevice { it.copy(lastDeviceAddress = null, lastDeviceName = null) }
         } catch (e: CancellationException) {

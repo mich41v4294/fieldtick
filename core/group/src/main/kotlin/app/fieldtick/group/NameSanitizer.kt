@@ -26,6 +26,19 @@ object NameSanitizer {
         return sb.toString().trim().ifEmpty { fallback }
     }
 
+    /** Outing names: the offered default ("Outing · Dec 29, 10:13 PM", longer in cs/sk) must survive whole. */
+    const val MAX_OUTING_NAME = 40
+
+    /**
+     * An outing name: at most [MAX_OUTING_NAME] code points and [Limits.MAX_NAME] UTF-8 bytes (the wire limit), "Outing" when
+     * nothing is left. Phones that cap at 24 code points only shorten it further, so the formats stay compatible.
+     */
+    fun cleanOuting(s: String): String {
+        var out = clean(s, MAX_OUTING_NAME, "Outing")
+        while (out.toByteArray(Charsets.UTF_8).size > Limits.MAX_NAME) out = out.substring(0, out.offsetByCodePoints(out.length, -1)).trimEnd()
+        return out.ifEmpty { "Outing" }
+    }
+
     /** Free text (find notes): line breaks and tabs stay, everything [clean] removes goes. */
     fun cleanText(s: String, maxCodePoints: Int = 2000): String {
         val sb = StringBuilder(); var count = 0; var i = 0

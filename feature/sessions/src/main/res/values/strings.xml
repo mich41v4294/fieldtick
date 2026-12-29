@@ -81,6 +81,7 @@
     <string name="st_chart_scrub">%1$s · avg %2$s · max %3$s</string>
     <string name="st_map_title">Map</string>
     <string name="st_no_track">No GPS track in this session</string>
+    <string name="st_trim_no_track_hint">Move around with the detector and GPS on, and the route shows up here.</string>
     <string name="st_finds_title">Finds</string>
     <string name="st_no_finds_in_session">No finds marked during this walk.</string>
     <string name="st_timeline_title">Timeline</string>

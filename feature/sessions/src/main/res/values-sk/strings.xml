@@ -81,6 +81,7 @@
     <string name="st_chart_scrub">%1$s · priem. %2$s · max %3$s</string>
     <string name="st_map_title">Mapa</string>
     <string name="st_no_track">Tento záznam nemá trasu GPS</string>
+    <string name="st_trim_no_track_hint">Pohybujte sa s detektorom a zapnutým GPS a trasa sa tu zobrazí.</string>
     <string name="st_finds_title">Nálezy</string>
     <string name="st_no_finds_in_session">Počas tejto vychádzky neboli označené žiadne nálezy.</string>
     <string name="st_timeline_title">Časová os</string>

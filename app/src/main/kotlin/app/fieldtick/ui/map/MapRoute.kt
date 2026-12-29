@@ -337,7 +337,7 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
     val state by vm.state.collectAsStateWithLifecycle()
     val pending by vm.pendingFind.collectAsStateWithLifecycle()
     val cvm = communityViewModel()
-    val community by cvm.state.collectAsStateWithLifecycle()
+    val communityLoaded by cvm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var voiceNoteFor by rememberSaveable { mutableStateOf<Long?>(null) }
     val res = androidx.compose.ui.platform.LocalResources.current
@@ -390,6 +390,12 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
     val heatScope = androidx.compose.runtime.rememberCoroutineScope()
     // Coverage layer, area tools, sweep helper and voice guidance (lives in the activity, not in this screen).
     val coverage = coverageController()
+    // A layer's intro sheet waits while an area tool or the sweep planner is open: it used to pop up over the circle editor
+    // (QA pass 1). The layer keeps showIntro, so the sheet appears once the tool is closed.
+    val toolActive = coverage.ui.mode != CoverageMode.Idle || coverage.ui.plan != null
+    val community = remember(communityLoaded, toolActive) {
+        if (toolActive && communityLoaded.intro != null) communityLoaded.copy(layers = communityLoaded.layers.map { it.copy(showIntro = false) }) else communityLoaded
+    }
     val heatSource = remember(context) {
         DataHistoryHeatSource({ context.app.graph.dataAsync().heatHistory })
     }

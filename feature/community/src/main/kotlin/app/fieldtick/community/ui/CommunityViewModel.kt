@@ -203,20 +203,23 @@ class CommunityViewModel(
                 return@launch
             }
             updateLayer(id) { it.copy(status = it.status.copy(loading = true), emptyDismissed = false) }
-            when (val r = s.points(null, force)) {
-                is LoadResult.Ok -> applyPoints(id, r.value, r.value.error)
-                is LoadResult.Failed -> updateLayer(id) {
-                    it.copy(status = it.status.copy(loading = false, error = r.error, empty = it.allPoints.isEmpty()))
+            try {
+                when (val r = s.points(null, force)) {
+                    is LoadResult.Ok -> applyPoints(id, r.value, r.value.error)
+                    is LoadResult.Failed -> updateLayer(id) {
+                        it.copy(status = it.status.copy(loading = false, error = r.error, empty = it.allPoints.isEmpty()))
+                    }
                 }
-            }
-            if (s.info.has(Capability.STATIONS)) {
-                when (val st = s.stations(force)) {
-                    is LoadResult.Ok -> updateLayer(id) { it.copy(stations = st.value.data) }
-                    is LoadResult.Failed -> Unit
+                if (s.info.has(Capability.STATIONS)) {
+                    when (val st = s.stations(force)) {
+                        is LoadResult.Ok -> updateLayer(id) { it.copy(stations = st.value.data) }
+                        is LoadResult.Failed -> Unit
+                    }
                 }
+                loadAreasNow(s, force)
+            } finally {
+                updateLayer(id) { it.copy(status = it.status.copy(loading = false)) } // also when a newer refresh cancels this one
             }
-            loadAreasNow(s, force)
-            updateLayer(id) { it.copy(status = it.status.copy(loading = false)) }
             recomputeNearMe()
             if (force) viewport.value?.let { loadRoutes(id, it, force = true) }
         }
@@ -304,12 +307,18 @@ class CommunityViewModel(
             return
         }
         updateLayer(id) { it.copy(needZoom = false, status = it.status.copy(loading = true)) }
-        when (val r = s.points(AreaQuery(v.bounds, v.zoom), force)) {
-            is LoadResult.Ok -> {
-                applyPoints(id, r.value, r.value.error)
-                updateLayer(id) { it.copy(status = it.status.copy(loading = false)) }
+        try {
+            when (val r = s.points(AreaQuery(v.bounds, v.zoom), force)) {
+                is LoadResult.Ok -> {
+                    applyPoints(id, r.value, r.value.error)
+                    updateLayer(id) { it.copy(status = it.status.copy(loading = false)) }
+                }
+                is LoadResult.Failed -> updateLayer(id) { it.copy(status = it.status.copy(loading = false, error = r.error)) }
             }
-            is LoadResult.Failed -> updateLayer(id) { it.copy(status = it.status.copy(loading = false, error = r.error)) }
+        } finally {
+            // A newer viewport (collectLatest) or a refresh cancels this load half way: the row must not keep saying "Loading…"
+            // (QA pass 1: stale "Loading…" under "4756 places · up to date").
+            updateLayer(id) { it.copy(status = it.status.copy(loading = false)) }
         }
         recomputeNearMe()
     }

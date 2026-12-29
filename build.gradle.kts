@@ -1,3 +1,4 @@
+import com.android.build.api.dsl.CommonExtension
 import io.github.takahirom.roborazzi.RoborazziExtension
 
 // ---- Security floors: build tooling -------------------------------------------------------------
@@ -195,6 +196,24 @@ subprojects {
             }
         }
     }
+}
+
+// ---- Custom lint checks + baselines (tools/lint-rules, docs/LINT_RULES.md) ------------------------------------
+// Every Android module gets `lintChecks(project(":tools:lint-rules"))`, so each lintDebug (CI included) runs the checks.
+// A module's `lint-baseline.xml` lists the violations that existed when a check was added; lint then reports only new
+// ones. A module without the file has no baseline. Regenerate or shrink the files with
+//     ./gradlew updateLintBaseline -Pfieldtick.updateLintBaseline=true
+// (the property activates the baseline path where the file does not exist yet). Never add entries by hand.
+subprojects {
+    val configureLint: Project.() -> Unit = {
+        dependencies.add("lintChecks", project(":tools:lint-rules"))
+        val baselineFile = file("lint-baseline.xml")
+        if (baselineFile.exists() || providers.gradleProperty("fieldtick.updateLintBaseline").isPresent) {
+            extensions.configure<CommonExtension>("android") { this.lint.baseline = baselineFile }
+        }
+    }
+    pluginManager.withPlugin("com.android.application") { configureLint() }
+    pluginManager.withPlugin("com.android.library") { configureLint() }
 }
 
 // ---- Dependency licence audit (cashapp/licensee) ---------------------------------------------------

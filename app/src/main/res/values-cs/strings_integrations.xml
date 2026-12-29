@@ -17,6 +17,7 @@
     <plurals name="ft_bcast_sent_explicit">
         <item quantity="one">Odeslán cílený broadcast na %1$d balíček</item>
         <item quantity="few">Odeslán cílený broadcast na %1$d balíčky</item>
+        <item quantity="many">Odeslán cílený broadcast na %1$d balíčky</item>
         <item quantity="other">Odeslán cílený broadcast na %1$d balíčků</item>
     </plurals>
 </resources>

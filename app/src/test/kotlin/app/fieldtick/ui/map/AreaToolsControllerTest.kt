@@ -159,6 +159,28 @@ class AreaToolsControllerTest {
         waitFor("deleted") { c.ui.areas.map { it.name } == listOf("A (copy)") }
     }
 
+    /** A wiggly ring of [n] vertices around a [km] x [km] extent (made-up coordinates). */
+    private fun bigRing(n: Int, km: Double): GeoPolygon {
+        val r = km * 500.0
+        return GeoPolygon((0 until n).map { i ->
+            val a = 2 * Math.PI * i / n
+            val rr = r * (1.0 + 0.15 * Math.sin(a * 13) + 0.05 * Math.sin(a * 97))
+            proj.toGeo(LocalProjection.Pt(rr * Math.cos(a), rr * Math.sin(a))).let { app.fieldtick.model.coverage.GeoPoint(it.lat, it.lon) }
+        })
+    }
+
+    @Test fun planFromAnOpenLargeImportedAreaWhileItIsStillMeasuring() {
+        val id = runBlocking { repo.saveAreaOf("Big", bigRing(10_000, 6.0), AreaKind.IMPORTED)!! }
+        waitFor("listed") { c.ui.areas.size == 1 }
+        c.openArea(id) // its coverage is still being measured when Plan is tapped
+        runBlocking(scope.coroutineContext) { c.openPlan(id) }
+        assertThat(c.ui.mode).isInstanceOf(CoverageMode.Planning::class.java)
+        waitFor("computed") { c.ui.plan?.computation != null }
+        Thread.sleep(500) // the measurement of the panel finishes meanwhile and must not undo the plan
+        assertThat(c.ui.mode).isInstanceOf(CoverageMode.Planning::class.java)
+        assertThat(c.ui.plan).isNotNull()
+    }
+
     @Test fun planPreviewStartsASweepAndRecordsLastSwept() {
         val id = runBlocking { repo.saveAreaOf("A", rect(100.0, 40.0), AreaKind.DRAWN)!! }
         waitFor("listed") { c.ui.areas.size == 1 }

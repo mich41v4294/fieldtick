@@ -31,6 +31,8 @@ import app.fieldtick.detector.WriteType
 import app.fieldtick.detector.splitForWrite
 import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
@@ -419,14 +421,19 @@ class GattTransport(
             ContextCompat.registerReceiver(context, receiver, IntentFilter(BluetoothDevice.ACTION_ACL_DISCONNECTED), ContextCompat.RECEIVER_EXPORTED)
         }.isSuccess
         try {
-            runCatching { g.disconnect() }
-            val status = withTimeoutOrNull(timeoutMs) { disconnected.await() }
-            if (status == null) {
-                log("GATT: no disconnect confirmation within $timeoutMs\u00A0ms; closing anyway (the stack may keep the link a while)")
-            } else {
-                log("GATT: client down ${monotonicMs() - started}\u00A0ms after disconnect()")
+            // The GATT close always completes (a cancelled caller must not leave the client half-released) ...
+            val status = withContext(NonCancellable) {
+                runCatching { g.disconnect() }
+                val st = withTimeoutOrNull(timeoutMs) { disconnected.await() }
+                if (st == null) {
+                    log("GATT: no disconnect confirmation within $timeoutMs\u00A0ms; closing anyway (the stack may keep the link a while)")
+                } else {
+                    log("GATT: client down ${monotonicMs() - started}\u00A0ms after disconnect()")
+                }
+                close()
+                st
             }
-            close()
+            // ... but the radio-link wait is cancellable: a stop / restart / switch of the session ends it at once.
             // Only a disconnect this app asked for can leave the radio link up; a loss the radio reported is over.
             if (listening && (status == null || status == BluetoothGatt.GATT_SUCCESS)) {
                 val down = withTimeoutOrNull(aclTimeoutMs) { aclDown.await() }

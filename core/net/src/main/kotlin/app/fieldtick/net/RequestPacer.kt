@@ -59,7 +59,9 @@ class RequestPacer(val policy: PacerPolicy = PacerPolicy()) {
     /** A 2xx/304 answer: clears the back-off. */
     fun onSuccess() = synchronized(this) {
         failures = 0
-        blockedUntil = 0
+        // Tile hosts (REPLACES): a success that was already in flight must not lift a pause another request's
+        // 429/503 just set; only the refusal counter resets, as the old tile interceptor did.
+        if (policy.retryAfter == PacerPolicy.RetryAfter.LONGER_OF) blockedUntil = 0
     }
 
     /**

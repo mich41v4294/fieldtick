@@ -308,7 +308,7 @@ enum class LidarProvider(
     val layerId: String get() = "$sourceId-layer"
     val attributionHtml: String get() = "<a href=\"${attribution.url}\">${attribution.text}</a>"
 
-    fun tileTemplate(base: String): String = "$base/lidar2/$id/{z}/{x}/{y}.png"
+    fun tileTemplate(base: String): String = "$base/lidar3/$id/{z}/{x}/{y}.png"
 
     fun tileSourceSpec(): TileSourceSpec = TileSourceSpec(
         id = sourceId,

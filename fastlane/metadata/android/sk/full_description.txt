@@ -16,15 +16,18 @@ Niektoré ovládače sú len na čítanie. Čo ktorý ovládač dokáže a čo n
 Meranie naživo
 - Dávkový príkon v µSv/h s násobkom pozadia, štatistickou významnosťou a trendom
 - Alarmy pri zvýšenom žiarení podľa významnosti, s osobitnou úrovňou varovania a nebezpečenstva
-- Tikanie, hlasové hlásenie a vibrácie; reproduktor telefónu mlčí, kým ho nezapnete
+- Hľadač vrcholu: po horúcom mieste odhadne, kde na vašej trase bolo maximum, na telefóne aj na hodinkách
+- Tikanie, hlasové hlásenie a vibrácie, s rýchlymi zvukovými profilmi; reproduktor telefónu mlčí, kým ho nezapnete
 
 Spektrum a merania
 - Gama spektrum s vrcholmi a značkami čiar U, Th a K
+- Spektrá zaznamenané počas chôdze: spektrogram, spektrum ľubovoľného úseku a trasa zafarbená podľa U, Th a K
 - Orientačná nápoveda k izotopom a štandardné meranie horniny, ktoré beží, kým sa výsledok neustáli
 - Katalóg hornín s fotkami, filtrami, porovnaním vedľa seba a minerálnym listom na tlač
 
 Mapy, záznamy a nálezy
 - Vaša trasa a nálezy na mape s podporou offline režimu, voliteľne komunitné vrstvy
+- Voliteľná geologická vrstva s určením horninovej jednotky klepnutím (Macrostrat, online)
 - Prekryvná vrstva terénu z LiDARu pre 15 oblastí, napríklad Česko, Slovensko, Poľsko a Nemecko
 - Záznamy s grafom dávkového príkonu, horúcimi miestami a trasou a s časovou osou, ktorá prehrá trasu na mape
 - Nálezy s fotkou, poznámkou a kartou na zdieľanie, na ktorej je miesto rozmazané

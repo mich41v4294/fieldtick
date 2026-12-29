@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ec_info_chi2_title">χ² na stupeň voľnosti</string>
-    <string name="ec_info_chi2_body">Porovnáva, ako ďaleko sú píky od nasadenej kalibrácie, s veľkosťou ich neistôt. Okolo 1 je dobré nasadenie; oveľa viac znamená, že píky kolíšu viac, než sa čaká, často preto, že jeden je priradený k zlej čiare.</string>
+    <string name="ec_info_chi2_body">Porovnáva, ako ďaleko sú vrcholy od nasadenej kalibrácie, s veľkosťou ich neistôt. Okolo 1 je dobré nasadenie; oveľa viac znamená, že vrcholy kolíšu viac, než sa čaká, často preto, že jeden je priradený k zlej čiare.</string>
     <string name="ec_info_residual_title">Rezíduá</string>
-    <string name="ec_info_residual_body">Ako ďaleko je pík od miesta, kam ho stavia nasadená kalibrácia, v keV a v násobkoch jeho neistoty (σ). Malé rezíduá znamenajú, že kalibrácia píky dobre sleduje.</string>
-    <string name="ec_residuals_caption">Vzdialenosť každého píku od kalibrácie</string>
+    <string name="ec_info_residual_body">Ako ďaleko je vrchol od miesta, kam ho stavia nasadená kalibrácia, v keV a v násobkoch jeho neistoty (σ). Malé rezíduá znamenajú, že kalibrácia vrcholy dobre sleduje.</string>
+    <string name="ec_residuals_caption">Vzdialenosť každého vrcholu od kalibrácie</string>
 </resources>

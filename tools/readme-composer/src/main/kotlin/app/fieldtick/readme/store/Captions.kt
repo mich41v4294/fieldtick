@@ -52,7 +52,7 @@ internal object Listing {
             captions = mapOf(
                 "en-US" to c("Prospect together, even without signal", "Friends' positions, tracks and finds on your map, end-to-end encrypted, no server"),
                 "cs-CZ" to c("Prospektujte společně i bez signálu", "Polohy, trasy a nálezy přátel na vaší mapě, šifrované end-to-end, bez serveru"),
-                "sk" to c("Prospektujte spoločne aj bez signálu", "Polohy, trasy a nálezy priateľov na vašej mape, šifrované end-to-end, bez servera"),
+                "sk" to c("Prospekcia spoločne aj bez signálu", "Polohy, trasy a nálezy priateľov na vašej mape, šifrované end-to-end, bez servera"),
             ),
         ),
         Shot(
@@ -60,7 +60,7 @@ internal object Listing {
             captions = mapOf(
                 "en-US" to c("{detector_models#detector model|detector models} supported", "From {detector_families} families, such as RadiaCode, Raysid, GQ GMC, Rad Pro and KC761"),
                 "cs-CZ" to c("Podporujeme {detector_models#model detektoru|modely detektorů|modelů detektorů}", "Z {detector_families#rodiny|rodin|rodin}, například RadiaCode, Raysid, GQ GMC, Rad Pro a KC761"),
-                "sk" to c("Podporujeme {detector_models#model detektora|modely detektorov|modelov detektorov}", "Z {detector_families#rodiny|rodín|rodín}, napríklad RadiaCode, Raysid, GQ GMC, Rad Pro a KC761"),
+                "sk" to c("Podporujeme {detector_models#model detektora|modely detektorov|modelov detektorov}", "Z {detector_families#typového radu|typových radov|typových radov}, napríklad RadiaCode, Raysid, GQ GMC, Rad Pro a KC761"),
             ),
         ),
         Shot(
@@ -84,7 +84,7 @@ internal object Listing {
             captions = mapOf(
                 "en-US" to c("Read the gamma spectrum", "Peak detection and U, Th and K line markers"),
                 "cs-CZ" to c("Přečtěte si gama spektrum", "Detekce píků a značky čar U, Th a K"),
-                "sk" to c("Prečítajte si gama spektrum", "Detekcia píkov a značky čiar U, Th a K"),
+                "sk" to c("Čítajte gama spektrum", "Detekcia vrcholov a značky čiar U, Th a K"),
             ),
         ),
         Shot(

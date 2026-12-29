@@ -12,7 +12,7 @@
     <string name="about_use_fw415">Deklarácie záznamov firmvéru 4.15, spracovanie udalostí, testovacie dáta</string>
     <string name="about_use_scinticore">Protokol detektora ScintiCore: fakty BLE a sériového rozhrania, znovu implementované</string>
     <string name="about_use_tiles">Vektorové dlaždice podkladovej mapy</string>
-    <string name="about_use_map_data">Mapové dáta</string>
+    <string name="about_use_map_data">Mapové dáta a štátne hranice súčasťou aplikácie, ktoré obmedzujú LiDAR na jeho štát (odvodené dáta, ODbL)</string>
     <string name="about_use_geonames">Hľadanie miest offline (obce, hory, bane)</string>
     <string name="about_use_photon">Hľadanie miest na internete</string>
     <string name="about_use_community_zhava">Komunitná mapa radiácie, len na čítanie</string>
@@ -43,7 +43,7 @@
     <string name="about_license_attribution_required">Nutné uviesť zdroj</string>
     <string name="about_use_raysid_port">Detektor Raysid: dekodér spektier a kodéry príkazov (prevzatý kód, BSD 3-Clause)</string>
     <string name="about_use_publicsuffix">Dáta Public Suffix List súčasťou knižnice OkHttp</string>
-    <string name="about_use_natural_earth">Zjednodušené štátne hranice súčasťou aplikácie, ktoré obmedzujú dlaždice terénu na ich štát</string>
+    <string name="about_use_natural_earth">Tieňovaný reliéf pozadia pre malé priblíženia (cez OpenFreeMap)</string>
     <string name="about_license_public_domain">Verejná doména (public domain)</string>
     <string name="about_texts_title">Úplné znenia licencií</string>
     <string name="about_texts_summary">Súbor NOTICE a úplné znenia licencií (Apache 2.0, MIT, BSD)</string>

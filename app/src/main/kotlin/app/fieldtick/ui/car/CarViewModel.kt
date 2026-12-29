@@ -1,6 +1,7 @@
 package app.fieldtick.ui.car
 
 import app.fieldtick.model.MapStyle
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.sessions.model.TrimWalk
 import app.fieldtick.ui.records.TrimWalks
 import app.fieldtick.car.TrimmedAwayException
@@ -115,13 +116,13 @@ class CarViewModel(
     }
 
     /** The drive for the trim slider: its samples, and the revisit pins as its "finds" (a pin in a cut part is not exported). */
-    private suspend fun loadTrimWalk(sessionId: Long): TrimWalk? = runCatching {
+    private suspend fun loadTrimWalk(sessionId: Long): TrimWalk? = runCatchingCancellable {
         val d = app.graph.dataAsync()
-        val session = d.sessions.getSession(sessionId) ?: return@runCatching null
+        val session = d.sessions.getSession(sessionId) ?: return@runCatchingCancellable null
         TrimWalks.of(session, "", d.sessions.samples(sessionId), loadSpots(sessionId).map { it.wallMs })
     }.getOrNull()
 
-    private suspend fun loadSpots(sessionId: Long): List<RevisitPin> = runCatching {
+    private suspend fun loadSpots(sessionId: Long): List<RevisitPin> = runCatchingCancellable {
         app.graph.dataAsync().database.eventDao().payloadsOfKind(EventKinds.REVISIT)
             .filter { it.sessionId == sessionId }
             .mapNotNull { DrivePayloads.parsePin(it.wallMs, it.payload) }
@@ -200,7 +201,7 @@ class CarViewModel(
     fun acknowledgeAlarms() = app.graph.commands.acknowledgeAlarms()
 
     fun setTheme(theme: CarTheme) {
-        viewModelScope.launch { runCatching { app.graph.uiPrefs.update { it.copy(carTheme = theme) } } }
+        viewModelScope.launch { runCatchingCancellable { app.graph.uiPrefs.update { it.copy(carTheme = theme) } } }
     }
 
     /** The quick switch: flips what the screen shows now ([showingDark]) to an explicit light or dark theme. */
@@ -212,7 +213,7 @@ class CarViewModel(
         busy.value = true
         viewModelScope.launch {
             try {
-                val result = runCatching { exporter.export(id, format, trim) }
+                val result = runCatchingCancellable { exporter.export(id, format, trim) }
                 val file = result.getOrNull()
                 if (file != null) _effects.send(CarEffect.Share(file, format.mime))
                 else if (result.exceptionOrNull() is TrimmedAwayException) _effects.send(CarEffect.Message(resources.getString(R.string.car_export_trim_all)))
@@ -224,7 +225,7 @@ class CarViewModel(
     }
 
     fun setOptions(transform: (CarSettings) -> CarSettings) {
-        viewModelScope.launch { runCatching { app.graph.uiPrefs.update { it.withCarSettings(transform(it.toCarSettings())) } } }
+        viewModelScope.launch { runCatchingCancellable { app.graph.uiPrefs.update { it.withCarSettings(transform(it.toCarSettings())) } } }
     }
 
     companion object {

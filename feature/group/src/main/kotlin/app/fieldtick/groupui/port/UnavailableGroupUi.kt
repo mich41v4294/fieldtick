@@ -2,7 +2,6 @@ package app.fieldtick.groupui.port
 
 import app.fieldtick.groupui.model.GroupAvailability
 import app.fieldtick.groupui.model.GroupDetailUi
-import app.fieldtick.groupui.model.GroupSettingsUi
 import app.fieldtick.groupui.model.GroupStripUi
 import app.fieldtick.groupui.model.GroupSummaryUi
 import app.fieldtick.groupui.model.InviteFailure
@@ -46,11 +45,4 @@ object UnavailableGroupUiRepository : GroupUiRepository {
     override suspend fun removeMember(groupId: String, memberId: String) = GroupActionResult.Failed
     override suspend fun leaveGroup(groupId: String) = GroupActionResult.Failed
     override suspend fun dissolveGroup(groupId: String) = GroupActionResult.Failed
-}
-
-/** In-memory settings, for hosts and tests that do not persist. */
-class InMemoryGroupSettings(initial: GroupSettingsUi = GroupSettingsUi()) : GroupSettingsPort {
-    private val state = MutableStateFlow(initial)
-    override val settings: Flow<GroupSettingsUi> get() = state
-    override suspend fun update(transform: (GroupSettingsUi) -> GroupSettingsUi) { state.value = transform(state.value) }
 }

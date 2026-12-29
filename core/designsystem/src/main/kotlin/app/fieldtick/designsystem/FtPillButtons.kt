@@ -32,7 +32,7 @@ fun FtTonalButton(
 ) {
     FilledTonalButton(
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = ftMinTouchTarget()),
+        modifier = modifier.ftTouchTarget(),
         enabled = enabled,
         colors = colors,
         contentPadding = contentPadding,
@@ -52,7 +52,7 @@ fun FtDialogConfirmButton(
     val scheme = MaterialTheme.colorScheme
     Button(
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = ftMinTouchTarget()),
+        modifier = modifier.ftTouchTarget(),
         enabled = enabled,
         colors = if (destructive) ButtonDefaults.buttonColors(containerColor = scheme.error, contentColor = scheme.onError) else ButtonDefaults.buttonColors(),
         content = content,
@@ -69,7 +69,7 @@ fun FtDialogDismissButton(
 ) {
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = ftMinTouchTarget()),
+        modifier = modifier.ftTouchTarget(),
         enabled = enabled,
         content = content,
     )
@@ -86,7 +86,7 @@ fun FtDestructiveButton(
     val error = MaterialTheme.colorScheme.error
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = ftMinTouchTarget()),
+        modifier = modifier.ftTouchTarget(),
         enabled = enabled,
         colors = ButtonDefaults.outlinedButtonColors(contentColor = error),
         border = BorderStroke(1.dp, error),

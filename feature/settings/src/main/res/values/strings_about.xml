@@ -12,7 +12,7 @@
     <string name="about_use_fw415">Firmware 4.15 record declarations, event handling, test fixtures</string>
     <string name="about_use_scinticore">ScintiCore detector protocol: BLE and serial facts, reimplemented</string>
     <string name="about_use_tiles">Vector base map tiles</string>
-    <string name="about_use_map_data">Map data</string>
+    <string name="about_use_map_data">Map data, and the country borders bundled in the app that limit LiDAR to its country (derived data, ODbL)</string>
     <string name="about_use_geonames">Offline place search (places, mountains, mines)</string>
     <string name="about_use_photon">Online place search</string>
     <string name="about_use_community_zhava">Community radiation map, read-only</string>
@@ -43,7 +43,7 @@
     <string name="about_license_attribution_required">Attribution required</string>
     <string name="about_use_raysid_port">Raysid detector: spectrum decoder and command encoders (ported, BSD 3-Clause)</string>
     <string name="about_use_publicsuffix">Public Suffix List data bundled in OkHttp</string>
-    <string name="about_use_natural_earth">Simplified country borders bundled in the app to limit terrain tiles to their country</string>
+    <string name="about_use_natural_earth">Low-zoom shaded relief background (via OpenFreeMap)</string>
     <string name="about_license_public_domain">Public domain</string>
     <string name="about_texts_title">Full licence texts</string>
     <string name="about_texts_summary">NOTICE and the complete licence texts (Apache 2.0, MIT, BSD)</string>

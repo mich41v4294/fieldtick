@@ -13,7 +13,7 @@ GitHub Actions workflows build, check and release FieldTick:
 | [`codeql.yml`](../.github/workflows/codeql.yml) | pull requests, `main`, weekly | CodeQL static analysis of the Kotlin/Java sources (manual build: compiles `:app` and `:wear` only) and of the workflow files. Results: Security > Code scanning. |
 | [`dependency-review.yml`](../.github/workflows/dependency-review.yml) | pull requests | Fails a PR that adds or bumps a dependency with a known high or critical vulnerability. Licences are checked by licensee at build time, not here. |
 | [`fgs-videos.yml`](../.github/workflows/fgs-videos.yml) | by hand, a published release, or the `fgs-videos` label | Play foreground-service declaration videos (see below). |
-| [`smoke.yml`](../.github/workflows/smoke.yml) | pull requests that touch app code, and `main` | Instrumented smoke suite on an emulator with the built-in simulator (first launch, live values, a survey, every Settings page, accessibility checks). Informational. |
+| [`smoke.yml`](../.github/workflows/smoke.yml) | pull requests that touch app code or build files (path filter), and `main` | Instrumented smoke suite on an emulator with the built-in simulator (first launch, live values, a survey, every Settings page, accessibility checks). Informational. |
 | [`store-assets.yml`](../.github/workflows/store-assets.yml) | weekly when inputs changed, a release, the `store-assets` label, by hand | The Play listing images and filled texts (see [Play listing assets](#play-listing-assets)). |
 | [`fuzz.yml`](../.github/workflows/fuzz.yml) | nightly on `main`, by hand | Coverage-guided fuzzing of the parsers and codecs in `core/fuzz`; never a pull-request check. |
 | [`dependency-graph.yml`](../.github/workflows/dependency-graph.yml) | pushes to `main`, pull requests, by hand | Submits the resolved Gradle dependencies to GitHub's dependency graph (Dependabot alerts, dependency review). |
@@ -24,6 +24,32 @@ The build workflows use [`.github/actions/setup-build`](../.github/actions/setup
 - JDK 21 (Temurin);
 - the Android SDK packages `platforms;android-37.2` and `build-tools;37.0.0`, cached;
 - Gradle with its caches. Only `main` writes the Gradle cache.
+
+### CI speed and job slots
+
+The free plan limits concurrent hosted jobs, so with several pull requests open runs queue; the pipeline therefore
+uses few jobs and skips heavy ones that cannot matter:
+
+- **`changes`** (a few seconds, no Gradle; [`ci-changes.sh`](../.github/scripts/ci-changes.sh)) compares the pull request with its base.
+  Only documentation, store listing, `tools/smoke` and `tools/fgs-videos`, git hooks, the other workflows and repository
+  metadata are "not app". Changes to `ci.yml`, the `.github/actions`, the committed README screenshots and the
+  privacy policy count as app changes. On `main`, release-branch runs and by-hand runs everything runs.
+- **Skipped when not app:** *Release build (R8, lintVital)*, *Build configurations* and *README screenshots* (the screenshot
+  comparison has its own, equivalent check; `smoke.yml` uses a path filter). Always running: the unit test shards (which also
+  do the debug build and lint, one job per shard so the code is compiled once), *Generated docs, permissions and licences*,
+  CodeQL, dependency review and graph.
+- **Required checks never go missing.** Required jobs are not skipped at workflow level (a workflow that does not start
+  leaves its required check "pending" forever). They always run and report: `Unit tests (core|feature|apps)`,
+  `Analyze (actions)`, `Dependency review`. The aggregate **`Build, unit and Robolectric tests, lint`** runs with `if: always()`,
+  needs every other job and accepts `skipped` only for the three jobs above and only when `changes` said "not app";
+  a skipped job in any other case, a failure or a cancellation fails it.
+- **Superseded runs are cancelled:** the concurrency group is the pull request number with `cancel-in-progress` for pull
+  requests only; `main`, the release branch and by-hand runs get a group of their own (run id) and are never cancelled.
+- **Gradle:** parallel projects and the build cache are on (`gradle.properties`); pull requests read the cache, `main` writes it.
+  Test tasks use up to two forked JVMs (`maxParallelForks`, not for screenshot suites). The configuration cache is
+  not enabled (CI jobs start on a clean runner, so it would be rebuilt every time).
+- **Tests of `tools/*`** run in the `apps` shard (`readme-detectors`, `readme-composer`, `capture-to-driver`, and every
+  module under `tools/` that gets `src/test`); the docs job only runs `checkDocs`.
 
 Third-party actions are pinned to commit SHAs, with the version in a comment; Renovate keeps them current.
 

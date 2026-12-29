@@ -92,7 +92,10 @@ macOS and Linux, so images recorded on a laptop never match. Do not run `record*
 
 - **README screenshots** (`docs/screenshots/readme`, tracked because the README shows them). Rendered by
   `./gradlew readmeScreenshots`; CI re-renders them and fails if they differ from the committed ones. To update
-  them, add the **`update-screenshots`** label to your pull request (branches of this repository only, not forks). The
+  them, do nothing for a pull request from a branch of this repository: when CI finds them stale it starts the regeneration
+  itself (the check stays red for that commit, the bot commit gets a green run; if the bot's own commit is still stale
+  the rendering is not reproducible and it stops). For a pull request from a fork a maintainer adds the
+  **`update-screenshots`** label (or runs the workflow by hand). The
   *Update generated docs and README screenshots* workflow regenerates the docs and screenshots, commits them to
   your branch, starts CI for the new commit and removes the label. It can also be started by hand from the Actions tab.
   The four **watch-face** images are the exception: the Watch Face Format faces cannot be rendered in Robolectric, so

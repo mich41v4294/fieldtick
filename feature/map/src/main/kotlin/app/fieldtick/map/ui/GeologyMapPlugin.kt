@@ -51,6 +51,12 @@ class GeologyMapPlugin : MapOverlayPlugin {
         }
     }
 
+    override fun uninstall(style: Style) {
+        if (!style.isFullyLoaded) return
+        if (style.getLayer(LAYER_ID) != null) style.removeLayer(LAYER_ID)
+        if (style.getSource(SOURCE_ID) != null) style.removeSource(SOURCE_ID)
+    }
+
     override fun detach() {
         style = null
     }

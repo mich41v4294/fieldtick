@@ -169,6 +169,23 @@ fun SurveyMap(
 private val DEFAULT_CENTER = LatLon(49.3, 17.0)
 private const val DEFAULT_ZOOM = 6.5
 
+/** Brings the installed set in line with [desired]: plugins that left the list are removed, new ones installed. */
+internal fun syncPlugins(
+    installed: MutableSet<MapOverlayPlugin>,
+    desired: List<MapOverlayPlugin>,
+    install: (MapOverlayPlugin) -> Unit,
+    remove: (MapOverlayPlugin) -> Unit,
+) {
+    for (p in installed.filter { it !in desired }) {
+        remove(p)
+        installed -= p
+    }
+    for (p in desired) if (p !in installed) {
+        install(p)
+        installed += p
+    }
+}
+
 private class MapHolder {
     var map: MapLibreMap? = null
     val overlays = MapOverlays()
@@ -454,14 +471,16 @@ private fun MapLibreSurface(
             }
         }
     }
-    // Plugins added after the style loaded (the list is expected to be stable; hide content instead of removing).
+    // Plugins added or removed after the style loaded (a removed plugin takes its sources and layers with it).
     LaunchedEffect(mapReady, plugins) {
         val map = mapReady ?: return@LaunchedEffect
         val style = holder.style ?: return@LaunchedEffect
-        for (p in plugins) if (p !in holder.installedPlugins && style.isFullyLoaded) {
-            runCatching { p.install(map, style, SurveyMapLayers.BELOW_OWN_CONTENT) }
-            holder.installedPlugins += p
-        }
+        if (!style.isFullyLoaded) return@LaunchedEffect
+        syncPlugins(
+            holder.installedPlugins, plugins,
+            install = { p -> runCatching { p.install(map, style, SurveyMapLayers.BELOW_OWN_CONTENT) } },
+            remove = { p -> runCatching { p.uninstall(style) }; runCatching { p.detach() } },
+        )
     }
 
     LaunchedEffect(holder, showHeat, showTrack) {

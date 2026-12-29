@@ -10,7 +10,7 @@ out="${GITHUB_OUTPUT:-/dev/stdout}"
 if [ "${EVENT_NAME:-}" != "pull_request" ]; then
   echo "app=true" >> "$out"; exit 0
 fi
-if ! changed="$(git diff --name-only HEAD^1 HEAD)" || [ -z "$changed" ]; then
+if ! changed="$(git diff --no-renames --name-only HEAD^1 HEAD)" || [ -z "$changed" ]; then
   echo "app=true" >> "$out"; exit 0
 fi
 # Not relevant to the app (same list as the screenshot comparison in ci.yml).

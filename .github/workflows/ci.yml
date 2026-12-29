@@ -435,7 +435,7 @@ jobs:
         id: paths
         if: github.event_name == 'pull_request'
         run: |
-          if ! changed="$(git diff --name-only HEAD^1 HEAD)"; then
+          if ! changed="$(git diff --no-renames --name-only HEAD^1 HEAD)"; then
             echo "relevant=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           ignored='^(docs/|fastlane/|tools/(smoke|fgs-videos)/|\.githooks/|\.github/)|^(README|CHANGELOG|CONTRIBUTING|CODE_OF_CONDUCT|SECURITY|PLAN)\.md$|^(renovate\.json5|release-please-config\.json)$'

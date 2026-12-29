@@ -10,6 +10,7 @@ import app.fieldtick.audiopulse.android.AudioInputInfo
 import app.fieldtick.audiopulse.android.AudioInputTransport
 import app.fieldtick.ble.BtSppTransport
 import app.fieldtick.ble.GattTransport
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.usb.OpenableTransport
 import app.fieldtick.usb.UsbBulkTransport
 import app.fieldtick.usb.UsbDeviceMonitor
@@ -689,7 +690,7 @@ class DeviceSession(
     fun executeAsync(command: DetectorCommand<*>, name: String = command.name) {
         val parent = job ?: run { log("$name: not connected"); return }
         if (connection == null) { log("$name: not connected"); return }
-        CoroutineScope(scope.coroutineContext + parent).launch { runCatching { execute(command, name) } }
+        CoroutineScope(scope.coroutineContext + parent).launch { runCatchingCancellable { execute(command, name) } }
     }
 
     /** Updates state only if [gen] is still the current session (stale runs must not write). */

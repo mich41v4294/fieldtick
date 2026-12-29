@@ -11,6 +11,7 @@ import app.fieldtick.engine.SurveyState
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.DisplayConfig
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.prefs.UiPrefs
 import app.fieldtick.prefs.UiPrefsStore
 import app.fieldtick.session.Target
@@ -54,19 +55,19 @@ class ShellViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShellState())
 
     fun finishOnboarding() {
-        viewModelScope.launch { runCatching { uiPrefs.update { it.copy(onboardingDone = true) } } }
+        viewModelScope.launch { runCatchingCancellable { uiPrefs.update { it.copy(onboardingDone = true) } } }
     }
 
     /** "Try with simulator": enables the simulator target and starts a survey with it. */
     fun trySimulator() {
         viewModelScope.launch {
-            runCatching { uiPrefs.update { it.copy(onboardingDone = true, simulatorEnabled = true) } }
+            runCatchingCancellable { uiPrefs.update { it.copy(onboardingDone = true, simulatorEnabled = true) } }
             runCatching { commands.start(Target.Simulator) }
         }
     }
 
     fun updatePrefs(transform: (UiPrefs) -> UiPrefs) {
-        viewModelScope.launch { runCatching { uiPrefs.update(transform) } }
+        viewModelScope.launch { runCatchingCancellable { uiPrefs.update(transform) } }
     }
 
     companion object {

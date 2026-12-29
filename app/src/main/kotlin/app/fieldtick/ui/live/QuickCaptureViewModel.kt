@@ -11,6 +11,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.fieldtick.FieldTickApp
 import app.fieldtick.data.db.FindVisibility
 import app.fieldtick.data.db.visibility
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.ui.records.RecordsServices
 import app.fieldtick.ui.records.RecordsStore
 import java.io.File
@@ -205,7 +206,7 @@ class QuickCaptureViewModel(
         val (id, text) = pending ?: return null
         pending = null
         pendingJob?.cancel()
-        return writeScope.launch { runCatching { ports.rename(id, text.trim()) } }
+        return writeScope.launch { runCatchingCancellable { ports.rename(id, text.trim()) } }
     }
 
     /**
@@ -214,7 +215,7 @@ class QuickCaptureViewModel(
      */
     fun onSetVisibility(visibility: FindVisibility) {
         val id = findId.value.takeIf { it != NONE } ?: return
-        writeScope.launch { runCatching { ports.setVisibility(id, visibility) } }
+        writeScope.launch { runCatchingCancellable { ports.setVisibility(id, visibility) } }
     }
 
     /** Undo (delete the find) while [QuickCaptureUi.undoAvailable]; closes the panel. */
@@ -225,7 +226,7 @@ class QuickCaptureViewModel(
         pendingJob?.cancel()
         savedState[KEY_ID] = NONE
         writeScope.launch {
-            val ok = runCatching { ports.undo(id) }.getOrDefault(false)
+            val ok = runCatchingCancellable { ports.undo(id) }.getOrDefault(false)
             _events.trySend(if (ok) QuickCaptureEvent.Undone else QuickCaptureEvent.UndoFailed)
         }
     }
@@ -244,7 +245,7 @@ class QuickCaptureViewModel(
     /** A picked image: copied into the photo directory (the picker grant is temporary), then attached to [forFind]. */
     fun onPhotoPicked(forFind: Long, mime: String?, open: () -> InputStream?) {
         writeScope.launch {
-            val file = runCatching {
+            val file = runCatchingCancellable {
                 withContext(io) {
                     val ext = when (mime?.lowercase()) {
                         "image/png" -> "png"
@@ -268,7 +269,7 @@ class QuickCaptureViewModel(
     }
 
     private suspend fun attach(id: Long, file: File) {
-        val ok = runCatching { ports.addPhoto(id, file) }.getOrElse {
+        val ok = runCatchingCancellable { ports.addPhoto(id, file) }.getOrElse {
             withContext(io) { file.delete() }
             _events.trySend(QuickCaptureEvent.PhotoFailed(it.message)); return
         }

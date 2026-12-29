@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
@@ -510,7 +511,7 @@ private fun PairList(items: List<CatalogueItem>, cmp: Catalogue.Comparison, disp
 @Composable
 private fun SpectrumOverlay(items: List<CatalogueItem>, actions: RockRankingActions, modifier: Modifier = Modifier) {
     val curves by produceState<List<SpectrumCurve?>?>(null, items, actions) {
-        value = items.map { runCatching { actions.spectrumCurve(it) }.getOrNull() }
+        value = items.map { runCatchingCancellable { actions.spectrumCurve(it) }.getOrNull() }
     }
     val colors = seriesColors()
     val grid = MaterialTheme.colorScheme.outlineVariant

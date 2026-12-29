@@ -5,6 +5,7 @@ import app.fieldtick.export.ShareTrim
 import app.fieldtick.export.TrimSpec
 import app.fieldtick.sessions.model.TrimWalk
 import app.fieldtick.sessions.model.TrimWalkSource
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
@@ -263,7 +264,7 @@ fun SessionDetailScreen(
                         )
                     }
                 },
-                navigationIcon = { BackButton(actions::onBack) },
+                navigationIcon = { FtBackButton(actions::onBack) },
                 actions = {
                     if (h != null) {
                         IconButton(onClick = { showExport = true }) { Icon(Icons.Rounded.IosShare, stringResource(R.string.st_export)) }

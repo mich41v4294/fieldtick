@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -81,6 +82,7 @@ internal fun PlanCard(c: CoverageSweepController, p: PlanUi, modifier: Modifier)
     val preview = comp?.preview
     val opts = p.options
     val inOuting = c.ui.inOuting
+    val dirOffHint = stringResource(R.string.ft_cov_dir_off_hint)
     // Partial sheet: the peek (summary and Start) leaves the planned lines on the map visible; the options open on drag or the arrow.
     var expanded by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     ToolCard(modifier.sheetDrag { expanded = it }) {
@@ -199,22 +201,24 @@ internal fun PlanCard(c: CoverageSweepController, p: PlanUi, modifier: Modifier)
                 onPlus = { c.setPlanSpacing(if (inOuting) opts.spacingM.roundToInt() + 1f else opts.spacingM + 0.5f) },
             )
             Text(stringResource(R.string.ft_cov_spacing_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (opts.mode != SweepMode.FOLLOW_CONTOURS) {
-                Text(stringResource(R.string.ft_cov_direction), style = MaterialTheme.typography.bodyLarge)
+            // The planner uses the direction only for straight lines (also when Automatic resolves to them): grey it out otherwise.
+            val dirOn = directionApplies(opts.mode, preview?.plan?.mode)
+            Column {
+                Text(stringResource(R.string.ft_cov_direction), style = MaterialTheme.typography.bodyLarge, color = if (dirOn) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(opts.bearingDeg == null, { c.setPlanBearing(null) }, { Text(stringResource(R.string.ft_cov_dir_auto)) }, modifier = Modifier.heightIn(min = 48.dp))
-                    FilterChip(opts.bearingDeg != null, { c.setPlanBearing(preview?.plan?.bearingDeg?.toFloat() ?: 0f) }, { Text(stringResource(R.string.ft_cov_dir_manual)) }, modifier = Modifier.heightIn(min = 48.dp))
+                    FilterChip(opts.bearingDeg == null, { c.setPlanBearing(null) }, { Text(stringResource(R.string.ft_cov_dir_auto)) }, enabled = dirOn, modifier = Modifier.heightIn(min = 48.dp).semantics { if (!dirOn) stateDescription = dirOffHint })
+                    FilterChip(opts.bearingDeg != null, { c.setPlanBearing(preview?.plan?.bearingDeg?.toFloat() ?: 0f) }, { Text(stringResource(R.string.ft_cov_dir_manual)) }, enabled = dirOn, modifier = Modifier.heightIn(min = 48.dp).semantics { if (!dirOn) stateDescription = dirOffHint })
                 }
                 if (opts.bearingDeg != null) {
                     val deg = opts.bearingDeg
                     val txt = stringResource(R.string.ft_cov_dir_value, deg.roundToInt())
                     Text(txt, style = MaterialTheme.typography.bodyMedium)
                     Slider(
-                        value = deg, onValueChange = { c.setPlanBearing((it / 5f).roundToInt() * 5f) }, valueRange = 0f..175f, steps = 34,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = txt },
+                        value = deg, onValueChange = { c.setPlanBearing((it / 5f).roundToInt() * 5f) }, valueRange = 0f..175f, steps = 34, enabled = dirOn,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = txt; if (!dirOn) stateDescription = dirOffHint },
                     )
                 }
-                Text(stringResource(R.string.ft_cov_dir_drag_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (dirOn) stringResource(R.string.ft_cov_dir_drag_hint) else dirOffHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

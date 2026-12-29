@@ -26,7 +26,7 @@ object CrashReporting {
     /** App, Android and device model: no identifiers, no locations. */
     fun header(app: Application): String = buildString {
         val pi = runCatching {
-            if (Build.VERSION.SDK_INT >= 33) app.packageManager.getPackageInfo(app.packageName, PackageManager.PackageInfoFlags.of(0))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) app.packageManager.getPackageInfo(app.packageName, PackageManager.PackageInfoFlags.of(0))
             else @Suppress("DEPRECATION") app.packageManager.getPackageInfo(app.packageName, 0)
         }.getOrNull()
         val debuggable = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0

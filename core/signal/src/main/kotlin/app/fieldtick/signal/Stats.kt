@@ -1,6 +1,7 @@
 package app.fieldtick.signal
 
 import app.fieldtick.model.Sample
+import app.fieldtick.model.chart.Series
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.max
@@ -87,12 +88,7 @@ object Stats {
     }
 
     /** Median of [values] (copy-sorted); NaN when empty. */
-    fun median(values: DoubleArray): Double {
-        if (values.isEmpty()) return Double.NaN
-        val s = values.sortedArray()
-        val m = s.size / 2
-        return if (s.size % 2 == 1) s[m] else (s[m - 1] + s[m]) / 2.0
-    }
+    fun median(values: DoubleArray): Double = Series.median(values)
 
     /** Median absolute deviation scaled to a Gaussian σ (×1.4826); 0 when fewer than 2 values. */
     fun madSigma(values: DoubleArray): Double {

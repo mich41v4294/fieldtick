@@ -1,6 +1,6 @@
 package app.fieldtick.sessions.chart
 
-import app.fieldtick.model.profile.ElevationProfiles
+import app.fieldtick.model.chart.Axis
 import app.fieldtick.model.profile.TrackProfile
 import kotlin.math.abs
 import kotlin.math.max
@@ -151,17 +151,13 @@ class ProfileChartModel(val profile: TrackProfile, val axis: ProfileAxis, privat
     fun xTicks(vp: ProfileViewport, count: Int): List<Double> {
         val c = count.coerceAtLeast(2)
         return when (axis) {
-            ProfileAxis.DISTANCE -> ElevationProfiles.niceTicks(vp.from, vp.to, c)
+            ProfileAxis.DISTANCE -> Axis.niceTicks(vp.from, vp.to, c).ifEmpty { listOf(vp.from) }
             ProfileAxis.TIME -> timeTicks(vp.from, vp.to, c)
         }
     }
 
     private fun timeTicks(from: Double, to: Double, count: Int): List<Double> {
-        val steps = doubleArrayOf(
-            10e3, 30e3, 60e3, 2 * 60e3, 5 * 60e3, 10 * 60e3, 15 * 60e3, 30 * 60e3, 3_600e3, 2 * 3_600e3, 3 * 3_600e3, 6 * 3_600e3, 12 * 3_600e3,
-        )
-        val span = to - from
-        val step = steps.firstOrNull { span / it <= count } ?: steps.last()
+        val step = Axis.timeStepMs(to - from, count, Axis.TIME_STEPS_FINE_MS)
         val out = ArrayList<Double>()
         var t = kotlin.math.ceil(from / step) * step
         while (t <= to + 1e-6) { out += t; t += step }

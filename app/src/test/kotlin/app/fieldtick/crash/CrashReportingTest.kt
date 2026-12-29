@@ -4,13 +4,11 @@ import app.fieldtick.model.crash.CrashKind
 import app.fieldtick.model.crash.CrashRecord
 import app.fieldtick.model.crash.CrashStore
 import app.fieldtick.prefs.UiPrefs
-import app.fieldtick.ui.diagnostics.UiPrefsAccess
+import app.fieldtick.testutil.FakeUiPrefs
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -115,15 +113,9 @@ class CrashReportingTest {
         override var promptShown = false
     }
 
-    private class Prefs(p: UiPrefs = UiPrefs()) : UiPrefsAccess {
-        val flow = MutableStateFlow(p)
-        override val prefs: Flow<UiPrefs> get() = flow
-        override suspend fun update(transform: (UiPrefs) -> UiPrefs) = flow.update(transform)
-    }
-
     @Test fun `prompt appears for unseen records and Not now marks them seen`() = runTest(main) {
         val r = FakeReports(unseen = 1)
-        val vm = CrashPromptViewModel(r, Prefs()) { error("unused") }
+        val vm = CrashPromptViewModel(r, FakeUiPrefs()) { error("unused") }
         assertThat(vm.state.value.visible).isTrue()
         assertThat(r.promptShown).isTrue()
         vm.notNow()
@@ -131,13 +123,13 @@ class CrashReportingTest {
         assertThat(r.seen).isEqualTo(1)
         // Not shown again in this process, even if new records appeared.
         r.unseen = 1
-        assertThat(CrashPromptViewModel(r, Prefs()) { error("unused") }.state.value.visible).isFalse()
+        assertThat(CrashPromptViewModel(r, FakeUiPrefs()) { error("unused") }.state.value.visible).isFalse()
     }
 
     @Test fun `no prompt without records or when turned off, Don't ask again turns it off`() = runTest(main) {
-        assertThat(CrashPromptViewModel(FakeReports(0), Prefs()) { error("x") }.state.value.visible).isFalse()
-        assertThat(CrashPromptViewModel(FakeReports(2), Prefs(UiPrefs(crashPrompt = false))) { error("x") }.state.value.visible).isFalse()
-        val prefs = Prefs()
+        assertThat(CrashPromptViewModel(FakeReports(0), FakeUiPrefs()) { error("x") }.state.value.visible).isFalse()
+        assertThat(CrashPromptViewModel(FakeReports(2), FakeUiPrefs(UiPrefs(crashPrompt = false))) { error("x") }.state.value.visible).isFalse()
+        val prefs = FakeUiPrefs()
         val vm = CrashPromptViewModel(FakeReports(1), prefs) { error("x") }
         assertThat(vm.state.value.visible).isTrue()
         vm.dontAskAgain()
@@ -147,7 +139,7 @@ class CrashReportingTest {
 
     @Test fun `share failure keeps the prompt with a retry state`() = runTest(main) {
         val r = FakeReports(1)
-        val vm = CrashPromptViewModel(r, Prefs()) { throw IllegalStateException("disk full") }
+        val vm = CrashPromptViewModel(r, FakeUiPrefs()) { throw IllegalStateException("disk full") }
         vm.share()
         assertThat(vm.state.value.failed).isTrue()
         assertThat(vm.state.value.visible).isTrue()

@@ -29,6 +29,9 @@ class CarSurveyControllerTest {
         var savePinFails = false
 
         override suspend fun saveSettings(settings: CarSettings) { this.settings.value = settings }
+        val muteCalls = ArrayList<Boolean>()
+        /** Like the engine: the app-wide mute comes back as a fact. */
+        override fun setMuted(muted: Boolean) { muteCalls += muted; facts.value = facts.value.copy(muted = muted) }
         override fun nowWallMs() = now
         override suspend fun startDriveRecording(params: CarParams): Result<Long> { startCalls++; return startResult }
         override suspend fun stopRecording() { stopCalls++ }
@@ -236,16 +239,28 @@ class CarSurveyControllerTest {
         assertThat(port.spoken).contains(CarCue.GpsLost)
     }
 
-    @Test fun mutedSilencesCarCuesAndPersists() = runTest {
+    @Test fun muteIsTheAppWideMuteAndSilencesCarCues() = runTest {
         val (port, c) = setup()
         port.engineUp(); c.setMuted(true)
-        assertThat(port.settings.value.muted).isTrue()
+        assertThat(port.muteCalls).containsExactly(true)
         assertThat(c.state.value.muted).isTrue()
         c.start(); port.engineUp(recording = true, session = 7)
+        assertThat(c.state.value.muted).isTrue()
         assertThat(port.spoken).isEmpty()
-        port.settings.value = port.settings.value.copy(voiceCues = false, muted = false)
+        c.setMuted(false)
+        assertThat(c.state.value.muted).isFalse()
+        port.settings.value = port.settings.value.copy(voiceCues = false)
         port.drive(0, 60, 25.0)
         assertThat(port.spoken).isEmpty()
+    }
+
+    @Test fun muteSetElsewhereShowsInTheCarState() = runTest {
+        val (port, c) = setup()
+        port.engineUp()
+        port.facts.value = port.facts.value.copy(muted = true)
+        assertThat(c.state.value.muted).isTrue()
+        c.setMuted(false)
+        assertThat(c.state.value.muted).isFalse()
     }
 
     @Test fun motionLockFollowsSpeedAndPassengerModeLiftsIt() = runTest {

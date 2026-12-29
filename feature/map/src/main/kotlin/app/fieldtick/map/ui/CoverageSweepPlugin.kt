@@ -33,11 +33,9 @@ import org.maplibre.android.style.sources.GeoJsonSource
  * Sweep lines are drawn in four styles that differ in width and dash as well as colour: done (thin, solid, muted),
  * next (thick, solid, accent), to-do of mine (medium, dashed), somebody else's (thin, dashed).
  */
-class CoverageSweepPlugin : MapOverlayPlugin {
-    private var style: Style? = null
+class CoverageSweepPlugin : GeoJsonOverlayPlugin() {
     private var map: MapLibreMap? = null
-    private var cameraListenerOn: MapLibreMap? = null
-    private var anchorId: String? = null
+    private val cameraListener = MapLibreMap.OnCameraMoveListener { cameraTick++ }
     private val payloads = HashMap<String, String>()
 
     /** Bumped on every camera move: composables that draw handles over the map read it to follow the camera. */
@@ -98,20 +96,20 @@ class CoverageSweepPlugin : MapOverlayPlugin {
     private fun push(src: String, json: String) {
         if (payloads[src] == json) return
         payloads[src] = json
-        val st = style ?: return
-        if (!st.isFullyLoaded) return
-        st.getSourceAs<GeoJsonSource>(src)?.setGeoJson(json)
+        setSourceJson(src, json)
     }
 
-    override fun install(map: MapLibreMap, style: Style, belowLayerId: String) {
-        this.style = style
+    override val sourceIds = SOURCES
+    override val layerIds = LAYERS
+
+    override fun onInstall(map: MapLibreMap, style: Style) {
+        // One listener per map: remove-then-add, so a re-install (style reload, re-added plugin) never doubles it.
+        this.map?.removeOnCameraMoveListener(cameraListener)
         this.map = map
-        if (cameraListenerOn !== map) {
-            cameraListenerOn = map
-            map.addOnCameraMoveListener { cameraTick++ }
-        }
-        if (!style.isFullyLoaded || style.getSource(SRC_COV) != null) return
-        anchorId = belowLayerId
+        map.addOnCameraMoveListener(cameraListener)
+    }
+
+    override fun addContent(style: Style, belowLayerId: String) {
         val opts = { GeoJsonOptions().withTolerance(0f).withBuffer(16) }
         for (src in SOURCES) style.addSource(GeoJsonSource(src, payloads[src] ?: GeoJsonBuilder.EMPTY, opts()))
         addLayers(style)
@@ -172,7 +170,7 @@ class CoverageSweepPlugin : MapOverlayPlugin {
     /** Above the topmost raster overlay, else just below the user's own content. */
     private fun place(st: Style, layer: Layer) {
         val topRaster = st.layers.lastOrNull { (it is RasterLayer || it is HillshadeLayer) && it.id !in LAYERS }
-        val below = anchorId?.takeIf { st.getLayer(it) != null }
+        val below = belowId?.takeIf { st.getLayer(it) != null }
         val prev = LAYERS.getOrNull(LAYERS.indexOf(layer.id) - 1)?.takeIf { st.getLayer(it) != null }
         when {
             prev != null -> st.addLayerAbove(layer, prev)
@@ -194,11 +192,9 @@ class CoverageSweepPlugin : MapOverlayPlugin {
         return tap(idx)
     }
 
-    override fun detach() {
-        style = null
+    override fun onDetach() {
+        map?.removeOnCameraMoveListener(cameraListener)
         map = null
-        cameraListenerOn = null
-        anchorId = null
     }
 
     private fun applyVisibility() {

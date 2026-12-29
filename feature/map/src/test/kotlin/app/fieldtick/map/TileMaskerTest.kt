@@ -194,7 +194,7 @@ class TileMaskerTest {
             assertThat(p.attribution.url).startsWith("https://")
             assertThat(p.minZoom).isAtLeast(LIDAR_MIN_ZOOM)
             assertThat(p.maxZoom).isAtLeast(p.minZoom)
-            assertThat(p.tileTemplate("https://x")).contains("/lidar2/${p.id}/")
+            assertThat(p.tileTemplate("https://x")).contains("/lidar3/${p.id}/")
         }
     }
 
@@ -206,5 +206,25 @@ class TileMaskerTest {
         val x8 = GeoMath.lonToTileX(14.5, 8).toInt()
         val y8 = GeoMath.latToTileY(46.05, 8).toInt()
         assertThat(MapProxy.route("/lidar2/si/8/$x8/$y8.png")).isInstanceOf(MapProxy.Route.LidarTile::class.java)
+    }
+
+    @Test
+    fun `empty tile answer is a fully transparent full-size png`() {
+        val img = ImageIO.read(ByteArrayInputStream(MapProxy.TRANSPARENT_PNG))
+        assertThat(img.width).isEqualTo(TileMasker.SIZE)
+        assertThat(img.height).isEqualTo(TileMasker.SIZE)
+        for (y in 0 until img.height) for (x in 0 until img.width) {
+            // Regression: the old 1x1 constant decoded to RGBA (0,0,255,127) and showed as 50 % blue squares.
+            assertThat(img.getRGB(x, y) ushr 24).isEqualTo(0)
+        }
+    }
+
+    @Test
+    fun `lidar3 and the older tile spaces are all routed`() {
+        val x = GeoMath.lonToTileX(14.5, 8).toInt()
+        val y = GeoMath.latToTileY(46.05, 8).toInt()
+        for (space in listOf("lidar", "lidar2", "lidar3")) {
+            assertThat(MapProxy.route("/$space/si/8/$x/$y.png")).isInstanceOf(MapProxy.Route.LidarTile::class.java)
+        }
     }
 }

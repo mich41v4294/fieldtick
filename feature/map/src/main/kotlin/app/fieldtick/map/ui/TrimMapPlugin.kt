@@ -1,7 +1,6 @@
 package app.fieldtick.map.ui
 
 import app.fieldtick.map.LatLon
-import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
@@ -16,7 +15,7 @@ import java.util.Locale
  * and end as small hollow grey dots, and the new start (filled, [START_COLOR]) and end (filled, [END_COLOR]) exactly where the
  * shared track begins and ends. Nothing is tappable; the share sheets only look.
  */
-class TrimMapPlugin : MapOverlayPlugin {
+class TrimMapPlugin : GeoJsonOverlayPlugin() {
     /** The data drawn: [cut] are the left-out parts, [newEnds] the kept part's first and last points, [realEnds] the walk's own. */
     data class State(
         val cut: List<List<LatLon>> = emptyList(),
@@ -25,20 +24,18 @@ class TrimMapPlugin : MapOverlayPlugin {
         val realEnds: List<LatLon> = emptyList(),
     )
 
-    private var style: Style? = null
     private var state = State()
 
     fun update(newState: State) {
         state = newState
-        val st = style ?: return
-        if (!st.isFullyLoaded) return
-        st.getSourceAs<GeoJsonSource>(SRC_LINES)?.setGeoJson(linesJson(newState))
-        st.getSourceAs<GeoJsonSource>(SRC_POINTS)?.setGeoJson(pointsJson(newState))
+        setSourceJson(SRC_LINES, linesJson(newState))
+        setSourceJson(SRC_POINTS, pointsJson(newState))
     }
 
-    override fun install(map: MapLibreMap, style: Style, belowLayerId: String) {
-        this.style = style
-        if (!style.isFullyLoaded || style.getSource(SRC_LINES) != null) return
+    override val sourceIds = listOf(SRC_LINES, SRC_POINTS)
+    override val layerIds = listOf(L_LINES, L_POINTS)
+
+    override fun addContent(style: Style, belowLayerId: String) {
         style.addSource(GeoJsonSource(SRC_LINES, linesJson(state)))
         style.addSource(GeoJsonSource(SRC_POINTS, pointsJson(state)))
         // The cut parts go under the kept track (it stays on top); the markers above everything, so the cut is easy to see.
@@ -49,8 +46,7 @@ class TrimMapPlugin : MapOverlayPlugin {
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineDasharray(arrayOf(1.2f, 1.6f)),
         )
-        val anchor = belowLayerId.takeIf { style.getLayer(it) != null }
-        if (anchor != null) style.addLayerBelow(lines, anchor) else style.addLayer(lines)
+        addBelow(style, lines, belowLayerId)
         style.addLayer(
             CircleLayer(L_POINTS, SRC_POINTS).withProperties(
                 PropertyFactory.circleRadius(Expression.match(Expression.get(P_KIND), Expression.literal(6f), Expression.stop(KIND_REAL, 4f))),
@@ -67,8 +63,6 @@ class TrimMapPlugin : MapOverlayPlugin {
             ),
         )
     }
-
-    override fun detach() { style = null }
 
     override fun schematic(): MapOverlayPlugin.Schematic = MapOverlayPlugin.Schematic(
         marks = state.realEnds.map { MapOverlayPlugin.SchematicMark(it, CUT_COLOR, MapOverlayPlugin.Shape.CIRCLE) } +

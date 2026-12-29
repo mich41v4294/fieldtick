@@ -140,6 +140,7 @@ internal object CarTags {
     const val STOP = "car-stop"
     const val START = "car-start"
     const val THEME = "car-theme"
+    const val MUTED_BANNER = "car-muted-banner"
 }
 
 /** How long Stop drive must be held (a tap, a brush or a notification dropping onto it never ends a drive). */
@@ -170,6 +171,17 @@ fun CarScreen(ui: CarScreenUi, actions: CarScreenActions, modifier: Modifier = M
             val boxMaxHeight = maxHeight
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TopBar(ui, actions)
+                // The same all-silencing mute as the phone's: alarms are silent too (the alarm banner above the number still shows).
+                if (s.muted) {
+                    FtBanner(
+                        message = stringResource(R.string.car_muted_warning),
+                        tone = FtTone.Warn,
+                        icon = Icons.Rounded.VolumeOff,
+                        actionLabel = stringResource(R.string.car_unmute),
+                        onAction = actions.onToggleMute,
+                        modifier = Modifier.testTag(CarTags.MUTED_BANNER),
+                    )
+                }
                 when {
                     s.phase == CarPhase.SUMMARY -> SummaryPane(ui, actions, Modifier.weight(1f))
                     wide -> Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -245,7 +257,8 @@ private fun HeroPane(ui: CarScreenUi, actions: CarScreenActions, wide: Boolean, 
         // The alarm banner above the number grows with the font size (title, text and the Acknowledge button): reserve room for it.
         val alarmRoom = (130f * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp.takeIf { ui.alarm != null } ?: 0.dp
         // Landscape is short: while an alarm banner shows, the level word (it is the banner's title) and the speed give way.
-        val tight = wide && ui.alarm != null
+        // The same in portrait while the mute warning takes the space of the speed line (the banner's title names the level).
+        val tight = (wide || s.muted) && ui.alarm != null
         val reserved = (if (tight) 60.dp else if (wide) 120.dp else 170.dp) + alarmRoom
         val maxSize = ((maxHeight - reserved).value * 0.62f).coerceIn(56f, 220f).sp
         Column(

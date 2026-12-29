@@ -8,12 +8,10 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
-import androidx.core.content.ContextCompat
 import app.fieldtick.detector.Bonding
 import app.fieldtick.detector.Channel
 import app.fieldtick.detector.CharacteristicRole
@@ -29,6 +27,7 @@ import app.fieldtick.detector.SubscribeMode
 import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.WriteType
 import app.fieldtick.detector.splitForWrite
+import app.fieldtick.engine.android.withBroadcast
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -281,28 +280,23 @@ class GattTransport(
     private suspend fun ensureBonded() {
         if (device.bondState == BluetoothDevice.BOND_BONDED) return
         val bonded = CompletableDeferred<Boolean>()
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, i: Intent) {
-                val d: BluetoothDevice? = if (Build.VERSION.SDK_INT >= 33) {
-                    i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-                } else {
-                    @Suppress("DEPRECATION") i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
-                }
-                if (d?.address != device.address) return
-                when (i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR)) {
-                    BluetoothDevice.BOND_BONDED -> bonded.complete(true)
-                    BluetoothDevice.BOND_NONE -> bonded.complete(false)
-                }
+        val onBondChange: (Intent) -> Unit = bond@{ i ->
+            val d: BluetoothDevice? = if (Build.VERSION.SDK_INT >= 33) {
+                i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+            } else {
+                @Suppress("DEPRECATION") i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+            }
+            if (d?.address != device.address) return@bond
+            when (i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR)) {
+                BluetoothDevice.BOND_BONDED -> bonded.complete(true)
+                BluetoothDevice.BOND_NONE -> bonded.complete(false)
             }
         }
-        ContextCompat.registerReceiver(context, receiver, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)
-        try {
+        context.withBroadcast(IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED), exported = true, onReceive = onBondChange) {
             log("bonding (${gattProfile.bonding})")
             if (device.bondState != BluetoothDevice.BOND_BONDING && !device.createBond()) throw GattException("createBond refused")
             val ok = withTimeoutOrNull(BOND_TIMEOUT_MS) { bonded.await() } ?: throw GattException("bonding timed out")
             if (!ok) throw GattException("bonding rejected")
-        } finally {
-            runCatching { context.unregisterReceiver(receiver) }
         }
     }
 

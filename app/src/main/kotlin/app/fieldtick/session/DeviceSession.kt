@@ -3,13 +3,13 @@ package app.fieldtick.session
 import android.Manifest
 import android.bluetooth.BluetoothManager
 import android.content.Context
-import android.content.pm.PackageManager
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import app.fieldtick.audiopulse.android.AudioInputInfo
 import app.fieldtick.audiopulse.android.AudioInputTransport
 import app.fieldtick.ble.BtSppTransport
 import app.fieldtick.ble.GattTransport
+import app.fieldtick.ui.permissions.isGranted
 import app.fieldtick.usb.OpenableTransport
 import app.fieldtick.usb.UsbBulkTransport
 import app.fieldtick.usb.UsbDeviceMonitor
@@ -757,7 +757,7 @@ class DeviceSession(
                 TransportHandle(simulatorTransport?.invoke(sim) ?: sim.newSimulatorTransport(scope))
             }
             is Target.Audio -> {
-                if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                if (!context.isGranted(Manifest.permission.RECORD_AUDIO)) {
                     throw DetectorStateException("Microphone permission missing")
                 }
                 val factory = audioTransportFactory
@@ -766,7 +766,7 @@ class DeviceSession(
                 TransportHandle(factory(target))
             }
             is Target.Ble -> {
-                if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                if (!context.isGranted(Manifest.permission.BLUETOOTH_CONNECT)) {
                     throw DetectorStateException("Bluetooth permission missing")
                 }
                 val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
@@ -788,7 +788,7 @@ class DeviceSession(
                 TransportHandle(g, gatt = g)
             }
             is Target.Spp -> {
-                if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                if (!context.isGranted(Manifest.permission.BLUETOOTH_CONNECT)) {
                     throw DetectorStateException("Bluetooth permission missing")
                 }
                 val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
@@ -1166,7 +1166,7 @@ class DeviceSession(
                             e is UsbBlockedWhileLockedException -> LinkProblem.UnlockRequired(e.message ?: "Unlock phone to reconnect USB")
                             e is UsbPermissionDeniedException -> LinkProblem.PermissionDenied(LinkKind.USB, e.message ?: "USB permission denied")
                             e is UsbDetachedException -> LinkProblem.Detached(e.message ?: "USB device detached")
-                            target is Target.Audio && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ->
+                            target is Target.Audio && !context.isGranted(Manifest.permission.RECORD_AUDIO) ->
                                 LinkProblem.PermissionDenied(LinkKind.AUDIO, e.message ?: "Microphone permission required")
                             activePolicy is LinkReconnectPolicy.LanPauseOnLoss && !_state.value.networkAvailable -> LinkProblem.NetworkUnavailable
                             else -> null

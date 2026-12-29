@@ -4,22 +4,20 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
-import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
-import androidx.core.content.ContextCompat
 import app.fieldtick.audiopulse.android.AudioInputDevices
 import app.fieldtick.ble.DetectorScanner
 import app.fieldtick.detector.DiscoveredEndpoint
 import app.fieldtick.detector.DriverRegistry
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.UsbInterfaceInfo
+import app.fieldtick.engine.android.registerBroadcast
 import app.fieldtick.lan.LocalNetworkPermission
 import app.fieldtick.lan.NsdDiscoveryHelper
 import app.fieldtick.ui.connect.SurveyPermissions
@@ -77,26 +75,23 @@ class UnfilteredDiscovery(
             list.update(CandidateMapper.map(DiscoveredEndpoint.Spp(d.address, name, bonded), reg, now).copy(rssi = rssi))
         }
         runCatching { adapter.bondedDevices.orEmpty() }.getOrDefault(emptySet()).forEach { add(it, true, null) }
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, i: Intent) {
-                if (i.action != BluetoothDevice.ACTION_FOUND) return
-                val d: BluetoothDevice = (if (Build.VERSION.SDK_INT >= 33) {
-                    i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-                } else {
-                    @Suppress("DEPRECATION") i.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
-                }) ?: return
-                val rssi = i.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE).toInt().takeIf { it != Short.MIN_VALUE.toInt() }
-                add(d, d.bondState == BluetoothDevice.BOND_BONDED, rssi)
-            }
+        val registration = context.registerBroadcast(IntentFilter(BluetoothDevice.ACTION_FOUND), exported = true) found@{ i ->
+            if (i.action != BluetoothDevice.ACTION_FOUND) return@found
+            val d: BluetoothDevice = (if (Build.VERSION.SDK_INT >= 33) {
+                i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+            } else {
+                @Suppress("DEPRECATION") i.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
+            }) ?: return@found
+            val rssi = i.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE).toInt().takeIf { it != Short.MIN_VALUE.toInt() }
+            add(d, d.bondState == BluetoothDevice.BOND_BONDED, rssi)
         }
-        ContextCompat.registerReceiver(context, receiver, IntentFilter(BluetoothDevice.ACTION_FOUND), ContextCompat.RECEIVER_EXPORTED)
         runCatching { adapter.startDiscovery() }
         trySend(list.snapshot(now))
         val job = tick(this, list) { trySend(it) }
         awaitClose {
             job.cancel()
             runCatching { adapter.cancelDiscovery() }
-            runCatching { context.unregisterReceiver(receiver) }
+            registration.close()
         }
     }
 
@@ -108,11 +103,10 @@ class UnfilteredDiscovery(
             mgr?.deviceList?.values?.forEach { list.update(CandidateMapper.map(usbEndpoint(it), reg, now)) }
             trySend(list.snapshot(now))
         }
-        val receiver = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = emit() }
         val filter = IntentFilter().apply { addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED); addAction(UsbManager.ACTION_USB_DEVICE_DETACHED) }
-        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        val registration = context.registerBroadcast(filter) { emit() }
         emit()
-        awaitClose { runCatching { context.unregisterReceiver(receiver) } }
+        awaitClose { registration.close() }
     }
 
     private fun usbEndpoint(d: UsbDevice): DiscoveredEndpoint.Usb {

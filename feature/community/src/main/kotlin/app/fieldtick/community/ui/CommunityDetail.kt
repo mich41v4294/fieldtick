@@ -49,6 +49,7 @@ import app.fieldtick.designsystem.StaticChip
 import app.fieldtick.community.R
 import app.fieldtick.map.MapBand
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.sessions.ui.common.LevelBadge
 import app.fieldtick.sessions.ui.common.LevelShape
 import app.fieldtick.sessions.ui.common.Stat
@@ -487,7 +488,7 @@ private fun RouteDetail(sel: Selection.Route, info: SourceInfo, badge: SourceInf
             InfoRow(stringResource(R.string.cm_info_location), d.locationName)
             InfoRow(stringResource(R.string.cm_info_samples), (d.pointsCount ?: d.samples.size).toString())
             d.truncatedFrom?.let { Text(stringResource(R.string.cm_route_partial, d.samples.size, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            InfoRow(stringResource(R.string.cm_info_duration), d.durationS?.let { durationText(it) })
+            InfoRow(stringResource(R.string.cm_info_duration), d.durationS?.let { UnitFormat.duration((it * 1000).toLong()) })
         }
     }
     val hottest = d?.samples?.filter { it.microSvH.isFinite() }?.maxByOrNull { it.microSvH }
@@ -506,11 +507,6 @@ private fun RouteDetail(sel: Selection.Route, info: SourceInfo, badge: SourceInf
             }
         }
     }
-}
-
-private fun durationText(s: Double): String {
-    val m = (s / 60).toInt()
-    return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"
 }
 
 @Composable
@@ -544,7 +540,7 @@ private fun SpectrumDetail(sel: Selection.Spectrum, info: SourceInfo, badge: Sou
             }
         }
         d.description?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-        InfoRow(stringResource(R.string.cm_info_live_time), d.measurementTimeS?.let { durationText(it) })
+        InfoRow(stringResource(R.string.cm_info_live_time), d.measurementTimeS?.let { UnitFormat.duration((it * 1000).toLong()) })
     }
     val lat = d?.lat ?: sel.hit?.lat
     val lon = d?.lon ?: sel.hit?.lon

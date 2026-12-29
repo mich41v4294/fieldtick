@@ -252,7 +252,7 @@ internal object DescriptionHtml {
         private fun entity(i: Int): Int {
             var j = i + 1
             while (j < n && j - i <= 12 && (s[j].isLetterOrDigit() || s[j] == '#')) j++
-            val decoded = if (j < n && s[j] == ';' && j > i + 1) Entities.decode(s.substring(i + 1, j)) else null
+            val decoded = if (j < n && s[j] == ';' && j > i + 1) HtmlEntities.decode(s.substring(i + 1, j)) else null
             if (decoded == null) { text("&"); return i + 1 }
             text(decoded)
             return j + 1
@@ -332,7 +332,7 @@ internal object DescriptionHtml {
                         value = attrs.substring(vs, k)
                     }
                 }
-                if (an.equals(name, ignoreCase = true)) return value?.let(Entities::decodeAll)
+                if (an.equals(name, ignoreCase = true)) return value?.let(HtmlEntities::decodeAll)
                 if (an.isEmpty()) k++
             }
             return null
@@ -343,7 +343,7 @@ internal object DescriptionHtml {
 }
 
 /** HTML character references: numeric ones and the named ones that occur in real descriptions. */
-internal object Entities {
+object HtmlEntities {
     private val NAMED = mapOf(
         "amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to "\u00a0",
         "ndash" to "–", "mdash" to "—", "hellip" to "…", "laquo" to "«", "raquo" to "»", "lsquo" to "‘", "rsquo" to "’",

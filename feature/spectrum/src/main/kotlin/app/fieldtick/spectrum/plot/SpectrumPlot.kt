@@ -34,6 +34,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.ftNumeric
 import app.fieldtick.signal.spectrum.EnergyResolution
 import app.fieldtick.signal.spectrum.GammaLine
 import app.fieldtick.signal.spectrum.HintConfidence
@@ -217,7 +218,7 @@ internal fun SpectrumPlot(
     val measurer = rememberTextMeasurer(cacheSize = 96)
     val typo = MaterialTheme.typography
     val tickStyle = remember(typo, colors) {
-        typo.labelSmall.copy(color = colors.axisText, fontFeatureSettings = "tnum", fontWeight = if (colors.highContrast) FontWeight.SemiBold else FontWeight.Normal)
+        typo.labelSmall.ftNumeric().copy(color = colors.axisText, fontWeight = if (colors.highContrast) FontWeight.SemiBold else FontWeight.Normal)
     }
     val painter = remember { PlotPainter() }
     LaunchedEffect(content.model.domainMinKeV, content.model.domainMaxKeV) {

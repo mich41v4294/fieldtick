@@ -67,6 +67,16 @@ class UnitFormatTest {
         assertThat(UnitFormat.clock(65_000)).isEqualTo("1:05")
         assertThat(UnitFormat.clock(3_725_000)).isEqualTo("1:02:05")
         assertThat(UnitFormat.clock(-5)).isEqualTo("0:00")
+        assertThat(UnitFormat.clock(3_599_999)).isEqualTo("59:59")
+    }
+
+    @Test fun durationExact() {
+        assertThat(UnitFormat.durationExact(0)).isEqualTo("0${nb}s")
+        assertThat(UnitFormat.durationExact(45_000)).isEqualTo("45${nb}s")
+        assertThat(UnitFormat.durationExact(600_000)).isEqualTo("10${nb}min")
+        assertThat(UnitFormat.durationExact(750_000)).isEqualTo("12${nb}min${nb}30${nb}s")
+        assertThat(UnitFormat.durationExact(3_900_000)).isEqualTo("1${nb}h${nb}05${nb}min")
+        assertThat(UnitFormat.durationExact(-5)).isEqualTo("0${nb}s")
     }
 
     @Test fun durationWords() {

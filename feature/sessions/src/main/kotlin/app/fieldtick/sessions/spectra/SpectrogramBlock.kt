@@ -53,8 +53,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtChartStroke
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.connectedToggleButtonShapes
+import app.fieldtick.designsystem.rememberFtChartStyle
+import app.fieldtick.model.chart.Series
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.playback.SessionPlayback
@@ -63,11 +66,11 @@ import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import app.fieldtick.signal.spectrum.Spectrogram
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The spectrum along the walk, as a waterfall under the dose chart: time to the right (the same axis as the chart and the
@@ -259,11 +262,12 @@ private fun SpectrogramCanvas(
     val span = max(toMs - fromMs, 1L)
     val bitmap = remember(grid, fromMs, toMs) { renderBitmap(grid, fromMs, toMs) }
     val measurer = rememberTextMeasurer()
-    val axis = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val chart = rememberFtChartStyle()
+    val axis = chart.axisText
     val bg = MaterialTheme.colorScheme.surfaceContainerHighest
     val cursorColor = MaterialTheme.colorScheme.primary
-    val shade = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.28f)
     val edge = MaterialTheme.colorScheme.tertiary
+    val shade = chart.band(edge)
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
     val labelFrom = remember(fromMs, locale, zone) { SessionFormat.time(fromMs, locale, zone) }
@@ -314,7 +318,7 @@ private fun SpectrogramCanvas(
         while (e <= grid.maxKeV) {
             val y = top + plotH * (1f - (e / grid.maxKeV).toFloat())
             label(measurer, axis, e.toString(), Offset(plotLeft - 4.dp.toPx(), y), alignRight = true, centerY = true)
-            drawLine(Color.White.copy(alpha = 0.12f), Offset(plotLeft, y), Offset(plotLeft + plotW, y), 1f)
+            drawLine(Color.White.copy(alpha = 0.12f), Offset(plotLeft, y), Offset(plotLeft + plotW, y), FtChartStroke.hairline.toPx())
             e += step
         }
         label(measurer, axis, "keV", Offset(plotLeft - 4.dp.toPx(), top + plotH + 2.dp.toPx()), alignRight = true)
@@ -323,9 +327,9 @@ private fun SpectrogramCanvas(
         stretch?.let { r ->
             val x0 = plotLeft + plotW * ((r.first - fromMs).toFloat() / span).coerceIn(0f, 1f)
             val x1 = plotLeft + plotW * ((r.last - fromMs).toFloat() / span).coerceIn(0f, 1f)
-            drawRect(shade, Offset(x0, top), Size(max(x1 - x0, 2f), plotH))
-            drawLine(edge, Offset(x0, top), Offset(x0, top + plotH), 3f)
-            drawLine(edge, Offset(x1, top), Offset(x1, top + plotH), 3f)
+            drawRect(shade, Offset(x0, top), Size(max(x1 - x0, 2.dp.toPx()), plotH))
+            drawLine(edge, Offset(x0, top), Offset(x0, top + plotH), FtChartStroke.marker.toPx())
+            drawLine(edge, Offset(x1, top), Offset(x1, top + plotH), FtChartStroke.marker.toPx())
         }
         cursorMs?.let { c ->
             val x = plotLeft + plotW * ((c - fromMs).toFloat() / span).coerceIn(0f, 1f)
@@ -345,7 +349,7 @@ private fun DrawScope.label(m: TextMeasurer, style: TextStyle, text: String, at:
 internal fun renderBitmap(grid: Spectrogram, fromMs: Long, toMs: Long, columns: Int = COLUMNS): Bitmap {
     val span = max(toMs - fromMs, 1L).toDouble()
     val pixels = IntArray(columns * grid.bins)
-    val slice = grid.rows.map { (it.endMs - it.startMs) }.sorted().let { if (it.isEmpty()) 0L else it[it.size / 2] }
+    val slice = Series.upperMedian(LongArray(grid.rows.size) { grid.rows[it].endMs - grid.rows[it].startMs })
     var hint = 0
     for (c in 0 until columns) {
         val t = fromMs + ((c + 0.5) / columns * span).toLong()
@@ -381,9 +385,10 @@ internal object Ramp {
 @Composable
 fun SpectrumMiniPlot(counts: DoubleArray, calibration: app.fieldtick.signal.spectrum.EnergyCalibration, modifier: Modifier = Modifier) {
     val fill = MaterialTheme.colorScheme.primary
-    val axis = MaterialTheme.colorScheme.onSurfaceVariant
+    val chart = rememberFtChartStyle()
+    val axis = chart.axis
     val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.labelSmall.copy(color = axis)
+    val style = chart.axisText
     val total = counts.sum()
     val maxKeV = calibration.energyKeV(counts.size - 1).coerceAtLeast(1.0)
     val description = stringResource(R.string.swalk_plot_a11y, maxKeV.toInt(), java.text.NumberFormat.getIntegerInstance().format(total.toLong()))
@@ -406,12 +411,12 @@ fun SpectrumMiniPlot(counts: DoubleArray, calibration: app.fieldtick.signal.spec
             close()
         }
         drawPath(path, fill.copy(alpha = 0.55f))
-        drawLine(axis, Offset(left, top + h), Offset(left + w, top + h), 1f)
+        drawLine(axis, Offset(left, top + h), Offset(left + w, top + h), FtChartStroke.hairline.toPx())
         var e = 0
         val step = if (maxKeV > 1800) 500 else 250
         while (e <= maxKeV) {
             val x = left + w * (e / maxKeV).toFloat()
-            drawLine(axis, Offset(x, top + h), Offset(x, top + h + 3.dp.toPx()), 1f)
+            drawLine(axis, Offset(x, top + h), Offset(x, top + h + 3.dp.toPx()), FtChartStroke.hairline.toPx())
             val r = measurer.measure(e.toString(), style)
             drawText(r, topLeft = Offset((x - r.size.width / 2f).coerceIn(0f, size.width - r.size.width), top + h + 3.dp.toPx()))
             e += step

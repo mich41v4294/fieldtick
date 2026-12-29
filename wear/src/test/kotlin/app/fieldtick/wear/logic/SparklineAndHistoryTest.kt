@@ -160,13 +160,6 @@ class FmtTest {
         assertThat(Fmt.errPct(Float.NaN)).isEqualTo("")
     }
 
-    @Test fun ages() {
-        assertThat(Fmt.age(500)).isEqualTo("0 s")
-        assertThat(Fmt.age(23_400)).isEqualTo("23 s")
-        assertThat(Fmt.age(180_000)).isEqualTo("3 min")
-        assertThat(Fmt.age(3 * 3_600_000L)).isEqualTo("3 h")
-    }
-
     /** An unknown dose (NaN, from a detector whose dose channel failed) breaks the sparkline. */
     @Test fun unknownValuesBreakTheLine() {
         val pts = listOf(

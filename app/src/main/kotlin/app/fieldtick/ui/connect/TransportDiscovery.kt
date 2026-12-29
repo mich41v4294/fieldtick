@@ -5,7 +5,6 @@ import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.bluetooth.BluetoothManager
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -15,7 +14,6 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import androidx.annotation.StringRes
-import androidx.core.content.ContextCompat
 import app.fieldtick.R
 import app.fieldtick.audiopulse.android.AudioInputDevices
 import app.fieldtick.audiopulse.android.AudioInputInfo
@@ -27,6 +25,7 @@ import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.UsbId
 import app.fieldtick.detector.hasUsbLink
 import app.fieldtick.engine.SurveyCommands
+import app.fieldtick.engine.android.registerBroadcast
 import app.fieldtick.lan.LocalNetworkPermission
 import app.fieldtick.lan.NsdDiscoveryHelper
 import app.fieldtick.detector.lan.GenericJsonHttpConfig
@@ -335,24 +334,19 @@ class AndroidUsbDiscoverySource(
             _locked.value = runCatching { keyguard?.isDeviceLocked == true }.getOrDefault(false)
             trySend(snapshot())
         }
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, intent: Intent) {
-                emitNow()
-            }
-        }
         val filter = IntentFilter().apply {
             addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
             addAction(Intent.ACTION_USER_PRESENT)
             addAction(Intent.ACTION_SCREEN_OFF)
         }
-        runCatching { ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED) }
+        val registration = runCatching { context.registerBroadcast(filter) { emitNow() } }.getOrNull()
         // Re-snapshot on explicit refresh() (Connect tab open, pull-to-refresh) so the list is never stale.
         val refreshJob = launch { _refreshTick.collect { emitNow() } }
         emitNow()
         awaitClose {
             refreshJob.cancel()
-            runCatching { context.unregisterReceiver(receiver) }
+            registration?.close()
         }
     }
 

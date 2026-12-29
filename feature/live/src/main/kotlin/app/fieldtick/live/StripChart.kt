@@ -65,7 +65,10 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.fieldtick.designsystem.FtChartStroke
 import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.ftNumeric
+import app.fieldtick.designsystem.rememberFtChartStyle
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.HeroValue
@@ -203,7 +206,8 @@ internal fun StripChart(state: LiveUiState, metric: ChartMetric, modifier: Modif
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer(cacheSize = 32)
-    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = scheme.onSurfaceVariant, fontFeatureSettings = "tnum")
+    val style = rememberFtChartStyle(tokens.sunlight)
+    val labelStyle = style.axisText
 
     val now = state.nowWallMs
     val windowMs = chart.range.windowMs ?: (now - (chart.history.firstOrNull()?.wallMs ?: now)).coerceAtLeast(60_000)
@@ -252,17 +256,17 @@ internal fun StripChart(state: LiveUiState, metric: ChartMetric, modifier: Modif
     ) else stringResource(R.string.live_chart_empty)
 
     val strokePx = with(density) { tokens.chartStroke.toPx() }
-    val gridColor = scheme.outlineVariant.copy(alpha = if (tokens.sunlight) 0.9f else 0.6f)
-    val bgColor = scheme.onSurfaceVariant
-    val bandAlpha = if (tokens.sunlight) 0.28f else 0.18f
+    val gridColor = style.grid
+    val bgColor = style.axis
+    val bandAlpha = style.bandAlpha
     val calmLine = levelPalette(LevelColors.calm, scheme.surface, tokens.sunlight).onSoft
     val nowLabel = stringResource(R.string.live_chart_now)
     val bgLabel = stringResource(R.string.live_chart_bg)
     val emptyText = stringResource(R.string.live_chart_empty)
     val unitLabel = if (metric.cps) stringResource(R.string.live_cps) else metric.unit.label
     val agoPattern = stringResource(R.string.live_ago, "\u0000")
-    val tipTitle = MaterialTheme.typography.titleSmall.copy(color = scheme.inverseOnSurface, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
-    val tipBody = MaterialTheme.typography.labelSmall.copy(color = scheme.inverseOnSurface, fontFeatureSettings = "tnum")
+    val tipTitle = MaterialTheme.typography.titleSmall.ftNumeric().copy(color = scheme.inverseOnSurface, fontWeight = FontWeight.Bold)
+    val tipBody = MaterialTheme.typography.labelSmall.ftNumeric().copy(color = scheme.inverseOnSurface)
 
     Box(
         modifier
@@ -299,7 +303,7 @@ internal fun StripChart(state: LiveUiState, metric: ChartMetric, modifier: Modif
             val bgY = if (bgValue != null && scale.contains(bgValue)) y(bgValue) else null
             ChartMath.ticks(scale).forEach { tv ->
                 val yy = y(tv)
-                drawLine(gridColor, Offset(0f, yy), Offset(plotW, yy), 1.dp.toPx())
+                drawLine(gridColor, Offset(0f, yy), Offset(plotW, yy), FtChartStroke.hairline.toPx())
                 if (bgY != null && kotlin.math.abs(yy - bgY) < sampleTick.height + 2.dp.toPx()) return@forEach
                 drawLabel(measurer, ChartMath.tickLabel(tv, scale), labelStyle, Offset(plotW + 6.dp.toPx(), yy), centerY = true)
             }
@@ -317,7 +321,7 @@ internal fun StripChart(state: LiveUiState, metric: ChartMetric, modifier: Modif
                 if (taken.any { kotlin.math.abs(it - yy) < minGap }) return@forEach
                 taken.add(yy)
                 val c = LevelColors.of(line.level)
-                drawLine(c.copy(alpha = 0.9f), Offset(0f, yy), Offset(plotW, yy), 1.5.dp.toPx(), pathEffect = dash)
+                drawLine(c.copy(alpha = 0.9f), Offset(0f, yy), Offset(plotW, yy), FtChartStroke.guide.toPx(), pathEffect = dash)
                 // Label sits just above its line, or just below when the line hugs the top edge.
                 val roomAbove = yy > 16.dp.toPx()
                 drawLabel(
@@ -329,7 +333,7 @@ internal fun StripChart(state: LiveUiState, metric: ChartMetric, modifier: Modif
             // Background line.
             if (bgValue != null && scale.contains(bgValue)) {
                 val yy = y(bgValue)
-                drawLine(bgColor, Offset(0f, yy), Offset(plotW, yy), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 4.dp.toPx())), cap = StrokeCap.Round)
+                drawLine(bgColor, Offset(0f, yy), Offset(plotW, yy), FtChartStroke.guide.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 4.dp.toPx())), cap = StrokeCap.Round)
                 drawLabel(measurer, bgLabel, labelStyle.copy(color = bgColor, fontWeight = FontWeight.Bold), Offset(plotW + 6.dp.toPx(), yy), centerY = true)
             }
 
@@ -379,7 +383,7 @@ internal fun StripChart(state: LiveUiState, metric: ChartMetric, modifier: Modif
             latest?.let {
                 val lvl = LiveVisuals.levelFor(it.value, ladder)
                 val c = if (lvl == AlarmLevel.NONE) calmLine else LevelColors.of(lvl)
-                drawCircle(scheme.surface, strokePx * 2.4f, Offset(x(it.wallMs), y(it.value)))
+                drawCircle(style.halo, strokePx * 2.4f, Offset(x(it.wallMs), y(it.value)))
                 drawCircle(c, strokePx * 1.6f, Offset(x(it.wallMs), y(it.value)))
             }
 
@@ -389,7 +393,7 @@ internal fun StripChart(state: LiveUiState, metric: ChartMetric, modifier: Modif
                 val t = from + (cx / plotW * windowMs).toLong()
                 val p = all.minByOrNull { kotlin.math.abs(it.wallMs - t) } ?: return@let
                 val px = x(p.wallMs)
-                drawLine(scheme.onSurface.copy(alpha = 0.6f), Offset(px, topPad), Offset(px, topPad + plotH), 1.5.dp.toPx())
+                drawLine(style.cursor, Offset(px, topPad), Offset(px, topPad + plotH), FtChartStroke.guide.toPx())
                 drawCircle(scheme.onSurface, strokePx * 1.6f, Offset(px, y(p.value)))
                 // Tooltip bubble: value with unit, ±1σ and age.
                 val err = (p.hi - p.value).coerceAtLeast(0.0)

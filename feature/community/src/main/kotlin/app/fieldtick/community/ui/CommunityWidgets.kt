@@ -38,9 +38,12 @@ import app.fieldtick.community.data.StationSample
 import app.fieldtick.community.data.CommunityColors
 import app.fieldtick.community.data.CommunityImageLoader
 import app.fieldtick.community.data.CommunitySpectrum
+import app.fieldtick.designsystem.FtChartStroke
+import app.fieldtick.designsystem.rememberFtChartStyle
+import app.fieldtick.model.chart.Axis
 import kotlin.math.ln
-import kotlin.math.log10
 import kotlin.math.max
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /** Photo loader used by [CommunityImage]. The route installs the caching loader; tests install a fake. */
@@ -56,8 +59,9 @@ fun CommunityImage(url: String, maxPx: Int, contentDescription: String?, modifie
 fun StationHistoryChart(samples: List<StationSample>, colors: CommunityColors, modifier: Modifier = Modifier) {
     if (samples.size < 2) return
     val tm = rememberTextMeasurer()
-    val label = MaterialTheme.colorScheme.onSurfaceVariant
-    val grid = MaterialTheme.colorScheme.outlineVariant
+    val chart = rememberFtChartStyle()
+    val label = chart.axisText
+    val grid = chart.grid
     val c = Color(colors.argb(samples.last().microSvH))
     Canvas(modifier) {
         val t0 = samples.first().timeMs.toDouble()
@@ -70,7 +74,7 @@ fun StationHistoryChart(samples: List<StationSample>, colors: CommunityColors, m
         val band = 16.sp.toPx()
         fun x(t: Long) = ((t - t0) / (t1 - t0) * size.width).toFloat()
         fun y(v: Double) = (size.height - band - (v - yLo) / (yHi - yLo) * (size.height - 2 * band)).toFloat()
-        for (i in 1..3) drawLine(grid, Offset(0f, size.height * i / 4), Offset(size.width, size.height * i / 4), strokeWidth = 1f)
+        for (i in 1..3) drawLine(grid, Offset(0f, size.height * i / 4), Offset(size.width, size.height * i / 4), strokeWidth = FtChartStroke.hairline.toPx())
         val line = Path()
         val area = Path()
         samples.forEachIndexed { i, s ->
@@ -80,10 +84,10 @@ fun StationHistoryChart(samples: List<StationSample>, colors: CommunityColors, m
         }
         area.lineTo(size.width, size.height)
         area.close()
-        drawPath(area, c.copy(alpha = 0.18f))
-        drawPath(line, c, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
-        drawLabel(tm, CommunityFormat.dose(hi), Offset(4f, 2f), label)
-        drawLabel(tm, CommunityFormat.dose(lo), Offset(4f, size.height - 16.sp.toPx()), label)
+        drawPath(area, chart.band(c))
+        drawPath(line, c, style = Stroke(width = FtChartStroke.lineDense.toPx(), cap = StrokeCap.Round))
+        drawLabel(tm, CommunityFormat.dose(hi), Offset(4.dp.toPx(), 2.dp.toPx()), label)
+        drawLabel(tm, CommunityFormat.dose(lo), Offset(4.dp.toPx(), size.height - 16.sp.toPx()), label)
     }
 }
 
@@ -107,8 +111,9 @@ fun RouteProfileChart(
         return
     }
     val tm = rememberTextMeasurer()
-    val label = MaterialTheme.colorScheme.onSurfaceVariant
-    val grid = MaterialTheme.colorScheme.outlineVariant
+    val chart = rememberFtChartStyle()
+    val label = chart.axisText
+    val grid = chart.grid
     var scrubX by remember { mutableStateOf<Float?>(null) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     val n = samples.size
@@ -143,11 +148,12 @@ fun RouteProfileChart(
     ) {
         val lo = max(samples.minOf { it.microSvH }, 0.01)
         val hi = max(samples.maxOf { it.microSvH }, lo * 1.5)
-        val a = log10(lo) - 0.05
-        val b = log10(hi) + 0.05
+        // A twentieth of a decade of headroom on both ends.
+        val axisLo = lo * 10.0.pow(-0.05)
+        val axisHi = hi * 10.0.pow(0.05)
         val band = 16.sp.toPx()
-        fun y(v: Double) = (size.height - band - (log10(max(v, 0.005)) - a) / (b - a) * (size.height - 2 * band)).toFloat()
-        for (i in 1..3) drawLine(grid, Offset(0f, size.height * i / 4), Offset(size.width, size.height * i / 4), strokeWidth = 1f)
+        fun y(v: Double) = (size.height - band - Axis.logFraction(max(v, 0.005), axisLo, axisHi) * (size.height - 2 * band)).toFloat()
+        for (i in 1..3) drawLine(grid, Offset(0f, size.height * i / 4), Offset(size.width, size.height * i / 4), strokeWidth = FtChartStroke.hairline.toPx())
         // Downsample to ~2 px per step.
         val step = max(1, n / (size.width / 2f).toInt().coerceAtLeast(1))
         var prev: Offset? = null
@@ -157,24 +163,24 @@ fun RouteProfileChart(
             var m = samples[i].microSvH
             for (j in i until chunkEnd) m = max(m, samples[j].microSvH)
             val p = Offset(i.toFloat() / (n - 1) * size.width, y(m))
-            prev?.let { drawLine(Color(colors.argb(m)), it, p, strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round) }
+            prev?.let { drawLine(Color(colors.argb(m)), it, p, strokeWidth = FtChartStroke.lineDense.toPx(), cap = StrokeCap.Round) }
             prev = p
             i = chunkEnd
         }
-        drawLabel(tm, CommunityFormat.dose(hi), Offset(4f, 2f), label)
-        drawLabel(tm, CommunityFormat.dose(lo), Offset(4f, size.height - 16.sp.toPx()), label)
+        drawLabel(tm, CommunityFormat.dose(hi), Offset(4.dp.toPx(), 2.dp.toPx()), label)
+        drawLabel(tm, CommunityFormat.dose(lo), Offset(4.dp.toPx(), size.height - 16.sp.toPx()), label)
         // Scrubber: the callback above publishes this exact sample to the map.
         scrubHit?.let { (si, s) ->
             val xx = si.toFloat() / (n - 1) * size.width
             val yy = y(s.microSvH)
-            drawLine(label.copy(alpha = 0.7f), Offset(xx, 0f), Offset(xx, size.height), strokeWidth = 1.5.dp.toPx())
+            drawLine(chart.cursor, Offset(xx, 0f), Offset(xx, size.height), strokeWidth = FtChartStroke.guide.toPx())
             val c = Color(colors.argb(s.microSvH))
-            drawCircle(Color.White, 5.dp.toPx(), Offset(xx, yy))
+            drawCircle(chart.halo, 5.dp.toPx(), Offset(xx, yy))
             drawCircle(c, 3.5.dp.toPx(), Offset(xx, yy))
             val dose = CommunityFormat.dose(s.microSvH)
-            val m = tm.measure(dose, TextStyle(color = label, fontSize = 11.sp))
-            val lx = (xx + 8.dp.toPx()).coerceAtMost(max(0f, size.width - m.size.width - 2f))
-            drawLabel(tm, dose, Offset(lx, 2f), label)
+            val m = tm.measure(dose, label)
+            val lx = (xx + 8.dp.toPx()).coerceAtMost(max(0f, size.width - m.size.width - 2.dp.toPx()))
+            drawLabel(tm, dose, Offset(lx, 2.dp.toPx()), label)
         }
     }
 }
@@ -190,9 +196,10 @@ internal val SPECTRUM_MARKERS = listOf(
 fun SpectrumChart(s: CommunitySpectrum, modifier: Modifier = Modifier) {
     if (s.counts.size < 8) return
     val tm = rememberTextMeasurer()
-    val lineColor = MaterialTheme.colorScheme.primary
+    val chart = rememberFtChartStyle()
+    val lineColor = chart.line
     val markerColor = MaterialTheme.colorScheme.tertiary
-    val label = MaterialTheme.colorScheme.onSurfaceVariant
+    val label = chart.axisText
     Canvas(modifier) {
         val e0 = s.energiesKeV.first()
         val e1 = max(s.energiesKeV.last(), e0 + 1)
@@ -202,8 +209,8 @@ fun SpectrumChart(s: CommunitySpectrum, modifier: Modifier = Modifier) {
         fun y(c: Double) = (size.height - ln(max(c, 0.0) + 1) / top * size.height * 0.92).toFloat()
         for ((e, name) in SPECTRUM_MARKERS) {
             if (e < e0 || e > e1) continue
-            drawLine(markerColor.copy(alpha = 0.45f), Offset(x(e), 0f), Offset(x(e), size.height), strokeWidth = 1.5f)
-            drawLabel(tm, name, Offset(x(e) + 3f, 2f), markerColor, 9.sp)
+            drawLine(markerColor.copy(alpha = 0.45f), Offset(x(e), 0f), Offset(x(e), size.height), strokeWidth = FtChartStroke.guide.toPx())
+            drawLabel(tm, name, Offset(x(e) + 3.dp.toPx(), 2.dp.toPx()), label.copy(color = markerColor))
         }
         val path = Path()
         for (i in s.counts.indices) {
@@ -211,17 +218,11 @@ fun SpectrumChart(s: CommunitySpectrum, modifier: Modifier = Modifier) {
             val py = y(s.counts[i])
             if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
         }
-        drawPath(path, lineColor, style = Stroke(width = 1.6.dp.toPx()))
+        drawPath(path, lineColor, style = Stroke(width = FtChartStroke.line.toPx()))
         drawLabel(tm, "${e1.toInt()} keV", Offset(size.width - 64.dp.toPx(), size.height - 16.sp.toPx()), label)
     }
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLabel(
-    tm: TextMeasurer,
-    text: String,
-    at: Offset,
-    color: Color,
-    sizeSp: androidx.compose.ui.unit.TextUnit = 11.sp,
-) {
-    drawText(tm, text, at, style = TextStyle(color = color, fontSize = sizeSp))
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLabel(tm: TextMeasurer, text: String, at: Offset, style: TextStyle) {
+    drawText(tm, text, at, style = style)
 }

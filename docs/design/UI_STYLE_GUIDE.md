@@ -51,6 +51,9 @@ Sentence case, short, no exclamation marks, no full stop on titles and buttons. 
 - `ftInkOn(color)`: text colour on a coloured background (avatars, swatches); `ftCodeStyle()`: monospace style for codes the user reads out; `FtTag`: read-only label (`StaticChip` is its old name).
 - Screenshots of the gallery (light, dark, Czech, large font, glove, sunlight) and of `ScreenshotMatrix` scenes are written by `./gradlew :core:designsystem:testDebugUnitTest -Proborazzi.test.record=true` into `core/designsystem/build/outputs/roborazzi/` (not committed). The component gallery itself has no run target: it is a composable used by previews and that test.
 
+## Charts
+Hand-drawn (canvas) charts take their chrome from `rememberFtChartStyle()`: grid and cursor colours, the axis text style (label small, tabular digits), the band alpha and the data-line width (thicker in sunlight mode). Stroke widths are `FtChartStroke` values in dp, converted with `toPx()` in the draw scope; never a raw pixel literal (`1f`, `3f`), which is a hair on dense screens. A legend entry is `FtChartLegendItem` with `FtLegendDot` / `FtLegendLine`. Tick values come from `Axis` and `Series` in `core:model`, not from a private helper. The watch charts cannot use the design system and keep their own dp strokes.
+
 ## Do / don't
 - Do use `FtStatusChip` for state; don't use a `FilterChip` that does nothing.
 - Do use `FtEmptyState` with one action; don't show an empty list with a bare grey sentence.

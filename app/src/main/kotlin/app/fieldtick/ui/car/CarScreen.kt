@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.sessions.ui.TrimStartEndSection
 import app.fieldtick.sessions.ui.rememberShareTrimState
 import androidx.compose.foundation.layout.PaddingValues
@@ -105,7 +106,6 @@ import app.fieldtick.prefs.CarTheme
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
-import java.util.Locale
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 
@@ -479,7 +479,7 @@ internal fun HoldToStopButton(onStop: () -> Unit, height: Dp, modifier: Modifier
 private fun StatsRow(s: CarSurveyState) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Stat(stringResource(R.string.car_stat_distance), distanceText(s.distanceM), Modifier.weight(1f))
-        Stat(stringResource(R.string.car_stat_time), durationText(s.durationMs), Modifier.weight(1f))
+        Stat(stringResource(R.string.car_stat_time), UnitFormat.clock(s.durationMs), Modifier.weight(1f))
         Stat(stringResource(R.string.car_stat_hotspots), s.hotspotCount.toString(), Modifier.weight(1f))
         Stat(stringResource(R.string.car_stat_spots), s.revisitCount.toString(), Modifier.weight(1f))
     }
@@ -589,7 +589,7 @@ private fun SummaryPane(ui: CarScreenUi, actions: CarScreenActions, modifier: Mo
         } else {
             FtSection {
                 SummaryRow(R.string.car_sum_distance, distanceText(sum.distanceM))
-                SummaryRow(R.string.car_sum_duration, durationText(sum.durationMs))
+                SummaryRow(R.string.car_sum_duration, UnitFormat.clock(sum.durationMs))
                 SummaryRow(R.string.car_sum_avg_speed, stringResource(R.string.car_speed_kmh, sum.avgSpeedKmh.toInt()))
                 SummaryRow(R.string.car_sum_max_speed, stringResource(R.string.car_speed_kmh, sum.maxSpeedKmh.toInt()))
                 SummaryRow(R.string.car_sum_too_fast, stringResource(R.string.car_sum_too_fast_value, (sum.tooFastFraction * 100).toInt()))
@@ -692,14 +692,6 @@ private fun doseText(microSvH: Double, unit: DoseRateUnit): String = LiveFormat.
 @Composable
 private fun distanceText(m: Double): String =
     if (m < 1_000) stringResource(R.string.car_distance_m, m.toInt()) else stringResource(R.string.car_distance_km, String.format(androidx.compose.ui.platform.LocalConfiguration.current.locales[0], "%.1f", m / 1000.0))
-
-internal fun durationText(ms: Long): String {
-    val total = (ms / 1000).coerceAtLeast(0)
-    val h = total / 3600
-    val m = (total % 3600) / 60
-    val sec = total % 60
-    return if (h > 0) String.format(Locale.ROOT, "%d:%02d:%02d", h, m, sec) else String.format(Locale.ROOT, "%d:%02d", m, sec)
-}
 
 
 /** The trim map of the car summary: the same MapLibre preview as the share sheets. */

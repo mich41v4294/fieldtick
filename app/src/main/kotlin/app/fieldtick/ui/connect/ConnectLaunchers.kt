@@ -9,7 +9,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -24,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.companion.DetectorCompanion
@@ -34,6 +32,7 @@ import app.fieldtick.ui.permissions.JitFeature
 import app.fieldtick.ui.permissions.PermissionGateState
 import app.fieldtick.ui.permissions.PermissionLogic
 import app.fieldtick.ui.permissions.PermissionStatus
+import app.fieldtick.ui.permissions.isGranted
 import app.fieldtick.ui.permissions.rememberPermissionGate
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -52,7 +51,7 @@ object SurveyPermissions {
     val location: List<String> = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 
     fun granted(context: Context, permission: String): Boolean =
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+        context.isGranted(permission)
 
     fun bluetoothGranted(context: Context): Boolean = bluetooth.all { granted(context, it) }
 

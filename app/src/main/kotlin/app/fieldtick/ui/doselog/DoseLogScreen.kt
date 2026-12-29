@@ -50,7 +50,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.fieldtick.R
@@ -88,6 +87,7 @@ import java.util.Locale
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.rememberFtChartStyle
 
 private enum class Export(val mime: String, val ext: String) { CSV("text/csv", "csv"), PDF("application/pdf", "pdf") }
 
@@ -368,9 +368,8 @@ private fun MonthChart(report: DoseReport, today: LocalDate, locale: Locale) {
     } else stringResource(R.string.ft_dl_chart_desc_none)
     val bar = MaterialTheme.colorScheme.primary
     val empty = MaterialTheme.colorScheme.surfaceContainerHighest
-    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val measurer = rememberTextMeasurer()
-    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = labelColor, fontSize = 10.sp)
+    val labelStyle = rememberFtChartStyle().axisText
     val labels = months.map { it.month.getDisplayName(TextStyle.SHORT_STANDALONE, locale).take(3) }
     FtSection(header = stringResource(R.string.ft_dl_chart_header), supporting = desc) {
         Canvas(Modifier.fillMaxWidth().height(160.dp).semantics { contentDescription = desc }) {

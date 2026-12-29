@@ -2,14 +2,15 @@ package app.fieldtick.ui.records
 
 import app.fieldtick.data.db.SessionSpectrumRow
 import app.fieldtick.data.db.SpectrumSnapshot
+import app.fieldtick.data.storage.FileStore
 import app.fieldtick.export.RcspgFile
 import app.fieldtick.export.RcspgFormat
 import app.fieldtick.export.RcspgSample
+import app.fieldtick.model.chart.Series
 import app.fieldtick.sessions.spectra.SessionSpectraUi
 import app.fieldtick.signal.spectrum.EnergyCalibration
 import app.fieldtick.signal.spectrum.SpectralTrack
 import app.fieldtick.signal.spectrum.SpectrumSlice
-import app.fieldtick.data.storage.FileStore
 import kotlinx.coroutines.withContext
 
 /**
@@ -58,7 +59,7 @@ internal class SpectrogramJobs(
         val samples = slices.map { s ->
             RcspgSample(s.endMs, Math.round(s.liveTimeS).toInt().coerceAtLeast(1), SpectralTrack.rebinned(s, target))
         }
-        val typical = rows.map { it.endWallMs - it.startWallMs }.sorted().let { it[it.size / 2] }
+        val typical = Series.upperMedian(LongArray(rows.size) { rows[it].endWallMs - rows[it].startWallMs })
         val continuous = rows.none { it.flags and SessionSpectrumRow.FLAG_AFTER_RESET != 0 } &&
             rows.zipWithNext().all { (a, b) -> b.startWallMs - a.endWallMs <= typical / 2 + 1_000 }
         val file = RcspgFile(

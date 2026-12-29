@@ -2,8 +2,8 @@ package app.fieldtick.lan
 
 import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.os.Build
+import app.fieldtick.ui.permissions.isGranted
 
 /**
  * Android 17 (`targetSdk 37`) `ACCESS_LOCAL_NETWORK` permission helper.
@@ -35,11 +35,11 @@ object LocalNetworkPermission {
      * - API ≥ 37: requires `INTERNET` and `ACCESS_LOCAL_NETWORK`.
      */
     fun isGranted(context: Context, sdkInt: Int = Build.VERSION.SDK_INT): Boolean {
-        if (context.checkSelfPermission(Manifest.permission.INTERNET) != PackageManager.PERMISSION_GRANTED) {
+        if (!context.isGranted(Manifest.permission.INTERNET)) {
             return false
         }
         return if (isPermissionRequired(sdkInt)) {
-            context.checkSelfPermission(PERMISSION_ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+            context.isGranted(PERMISSION_ACCESS_LOCAL_NETWORK)
         } else {
             true
         }

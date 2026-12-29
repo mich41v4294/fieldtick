@@ -16,12 +16,13 @@ class DriverMetadataTest {
     private val expectedSensor = mapOf(
         "radiacode" to DetectorSensorKind.SCINTILLATOR, "simulator" to DetectorSensorKind.SCINTILLATOR,
         "raysid" to DetectorSensorKind.SCINTILLATOR, "opengamma" to DetectorSensorKind.SCINTILLATOR,
-        "shproto" to DetectorSensorKind.SCINTILLATOR,
+        "shproto" to DetectorSensorKind.SCINTILLATOR, "kc761" to DetectorSensorKind.SCINTILLATOR,
+        "scinticore" to DetectorSensorKind.SCINTILLATOR, "scinticore-sim" to DetectorSensorKind.SCINTILLATOR,
         "bgeigie" to DetectorSensorKind.GEIGER, "multigeiger" to DetectorSensorKind.GEIGER,
         "radpro" to DetectorSensorKind.GEIGER, "gqgmc" to DetectorSensorKind.GEIGER,
         "line-geiger" to DetectorSensorKind.GEIGER, "uradmonitor" to DetectorSensorKind.GEIGER,
-        "atom" to DetectorSensorKind.UNKNOWN, "kc761" to DetectorSensorKind.UNKNOWN,
-        "scinticore" to DetectorSensorKind.UNKNOWN, "scinticore-sim" to DetectorSensorKind.UNKNOWN,
+        // varies per unit: Atom by model, json-http / audio-input by what is attached
+        "atom" to DetectorSensorKind.UNKNOWN,
         "json-http" to DetectorSensorKind.UNKNOWN, "audio-input" to DetectorSensorKind.UNKNOWN,
     )
 

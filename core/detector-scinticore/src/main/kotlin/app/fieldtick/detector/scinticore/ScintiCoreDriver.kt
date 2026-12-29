@@ -80,7 +80,7 @@ object ScintiCoreCommon {
  */
 class ScintiCoreDriver : DetectorDriver {
     override val id = ID
-    override val sensorKind = DetectorSensorKind.UNKNOWN
+    override val sensorKind = DetectorSensorKind.SCINTILLATOR
     override val displayName = "ScintiCore"
     override val vendor = ScintiCoreCommon.VENDOR
 
@@ -141,7 +141,7 @@ class ScintiCoreDriver : DetectorDriver {
  */
 class ScintiCoreSimulatorDriver : SimulatedDetectorDriver {
     override val id = ID
-    override val sensorKind = DetectorSensorKind.UNKNOWN
+    override val sensorKind = DetectorSensorKind.SCINTILLATOR
     override val displayName = "ScintiCore simulator"
     override val vendor = "FieldTick"
     override val links: List<LinkProfile> = listOf(LinkProfile.BleGatt(ScintiCoreWim.profile()))

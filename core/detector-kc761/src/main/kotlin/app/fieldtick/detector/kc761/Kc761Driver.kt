@@ -61,7 +61,7 @@ import java.util.UUID
  */
 class Kc761Driver(serviceUuid: UUID = Kc761Protocol.SERVICE) : DetectorDriver {
     override val id = ID
-    override val sensorKind = DetectorSensorKind.UNKNOWN
+    override val sensorKind = DetectorSensorKind.SCINTILLATOR
     override val displayName = "KC761"
     override val vendor = VENDOR
 

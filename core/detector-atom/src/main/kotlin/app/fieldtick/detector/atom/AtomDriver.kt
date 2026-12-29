@@ -51,7 +51,12 @@ import kotlinx.coroutines.flow.flow
  */
 class AtomDriver : DetectorDriver {
     override val id = ID
+    /** Varies by model; see [sensorKindFor]. An unrecognised model is [DetectorSensorKind.UNKNOWN]. */
     override val sensorKind = DetectorSensorKind.UNKNOWN
+
+    /** AtomFast and AtomSwift are CsI scintillators, AtomTag a Geiger-Müller tube. */
+    override fun sensorKindFor(identity: DetectorIdentity): DetectorSensorKind =
+        AtomProtocol.modelFrom(identity.model, identity.extra["dis.model"]).kind
     override val displayName = "Atom (AtomFast / AtomSwift / AtomTag)"
     override val vendor = VENDOR
 

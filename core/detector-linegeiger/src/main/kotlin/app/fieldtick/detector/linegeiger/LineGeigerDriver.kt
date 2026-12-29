@@ -61,6 +61,10 @@ class LineGeigerDriver(
 ) : DetectorDriver {
     override val id: String = ID
     override val sensorKind = DetectorSensorKind.GEIGER
+
+    /** Per preset (recorded in the identity, else this driver's own config): Pocket Geiger is a PIN photodiode, Custom unknown. */
+    override fun sensorKindFor(identity: DetectorIdentity): DetectorSensorKind =
+        (identity.extra["preset"]?.let(LineGeigerPreset::byId) ?: config.preset).sensorKind
     override val displayName: String = configDisplayName?.takeIf { it.isNotBlank() } ?: "Text-line Geiger"
     override val vendor: String = VENDOR
 

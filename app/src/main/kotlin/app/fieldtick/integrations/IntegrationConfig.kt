@@ -1,7 +1,6 @@
 package app.fieldtick.integrations
 
 import app.fieldtick.detector.DetectorSensorKind
-import app.fieldtick.detector.InstalledDrivers
 import app.fieldtick.engine.AlarmItem
 import app.fieldtick.engine.DeviceInfo
 import app.fieldtick.engine.FindSummary
@@ -133,7 +132,7 @@ object IntegrationEventMapper {
             driver = d.driverId,
             vendor = d.vendor,
             model = d.model.ifBlank { "unknown" },
-            sensorKind = InstalledDrivers.sensorKindOf(d.driverId).toWire(),
+            sensorKind = d.sensorKind.toWire(),
             firmware = d.firmware.takeIf { it.isNotBlank() },
             serial = d.serial.takeIf { it.isNotBlank() },
             simulated = d.simulated,

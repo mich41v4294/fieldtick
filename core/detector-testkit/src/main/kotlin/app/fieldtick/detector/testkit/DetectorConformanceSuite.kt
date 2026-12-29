@@ -16,6 +16,7 @@ import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DiagnosticSectionId
 import app.fieldtick.detector.DiscoveredEndpoint
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.MatchConfidence
@@ -229,6 +230,11 @@ abstract class DetectorConformanceSuite {
             assertThat(firmware).isNotEmpty()
             assertThat(storageKey).isEqualTo(driver.storageKey(serial))
             assertThat(simulated).isEqualTo(driver.isSimulator || simulated)
+        }
+        // The per-unit sensor kind is always answerable, and never less specific than a declared driver default.
+        val unitSensor = driver.sensorKindFor(h.identity)
+        if (driver.sensorKind != DetectorSensorKind.UNKNOWN) {
+            assertWithMessage("sensorKindFor must not drop a declared driver sensor kind").that(unitSensor).isNotEqualTo(DetectorSensorKind.UNKNOWN)
         }
         assertThat(h.capabilities.supported).isNotEmpty()
         assertThat(h.capabilities.supported).containsAtLeastElementsIn(h.capabilities.experimental)

@@ -9,6 +9,7 @@ import app.fieldtick.model.SoundMode
 import app.fieldtick.model.Trend
 import app.fieldtick.detector.Capabilities
 import app.fieldtick.detector.Capability
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DeviceAlarmSettings
 import app.fieldtick.session.Target
 import app.fieldtick.signal.BackgroundSource
@@ -156,6 +157,8 @@ data class DeviceInfo(
     val driverId: String = DEFAULT_DRIVER,
     /** Vendor name for display. */
     val vendor: String = "",
+    /** Sensor physics of this unit (the driver's per-model answer); reported in integration payloads. */
+    val sensorKind: DetectorSensorKind = DetectorSensorKind.UNKNOWN,
     /** Key of per-device data (backgrounds, background spectra): the bare serial for RadiaCode, "driver:serial" otherwise. */
     val storageKey: String = serial,
     /** What the detector can do; gate every control on this. Null = not known (treated as "nothing"). */

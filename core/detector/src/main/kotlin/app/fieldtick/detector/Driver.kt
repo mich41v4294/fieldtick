@@ -50,6 +50,13 @@ interface DetectorDriver {
     val sensorKind: DetectorSensorKind
 
     /**
+     * Sensor physics of the connected unit when it depends on the model or configuration (Atom models, text-line
+     * presets); the driver default [sensorKind] otherwise. Everything that reports the sensor of a connected detector
+     * (integration payloads) goes through this.
+     */
+    fun sensorKindFor(identity: DetectorIdentity): DetectorSensorKind = sensorKind
+
+    /**
      * The link family badge shown for sessions that did not record their actual transport: the family of the
      * first entry of [links] ([TransportKind.SIMULATOR] for simulators). Override when another link is the usual one.
      */
@@ -246,4 +253,8 @@ object InstalledDrivers {
     )
 
     fun sensorKindOf(driverId: String?): DetectorSensorKind = byId(driverId)?.sensorKind ?: DetectorSensorKind.UNKNOWN
+
+    /** Sensor physics of the connected unit [identity] (the driver's per-model/preset answer). */
+    fun sensorKindOf(identity: DetectorIdentity): DetectorSensorKind =
+        byId(identity.driverId)?.sensorKindFor(identity) ?: DetectorSensorKind.UNKNOWN
 }

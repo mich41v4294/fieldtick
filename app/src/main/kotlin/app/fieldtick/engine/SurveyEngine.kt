@@ -35,6 +35,7 @@ import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DetectorStateException
 import app.fieldtick.detector.DeviceAlarmSettings
 import app.fieldtick.detector.HandshakeResult
+import app.fieldtick.detector.InstalledDrivers
 import app.fieldtick.detector.UnsupportedCapabilityException
 import app.fieldtick.location.Geo
 import app.fieldtick.model.AlarmConfig
@@ -1353,7 +1354,7 @@ class SurveyEngine(
                     cpsPerMicroSvH = hs.profile.cpsPerMicroSvH, batteryPct = s.batteryPct.takeIf { b -> b >= 0 }, charging = s.charging,
                     temperatureC = s.temperatureC, deviceDoseMicroSv = s.deviceDoseMicroSv, configSource = id.extra["layouts"],
                     recordCounts = s.recordCounts, incompleteBuffers = s.incompleteBuffers, alarmRegisters = alarmRegisters,
-                    driverId = id.driverId, vendor = id.vendor, storageKey = id.storageKey, capabilities = hs.capabilities,
+                    driverId = id.driverId, vendor = id.vendor, sensorKind = InstalledDrivers.sensorKindOf(id), storageKey = id.storageKey, capabilities = hs.capabilities,
                     doseRateDerived = Capability.DOSE_RATE !in hs.capabilities, simulated = id.simulated,
                     bootloader = id.firmware.firstOrNull { f -> f.id == DetectorIdentity.FW_BOOTLOADER }?.version,
                 ),

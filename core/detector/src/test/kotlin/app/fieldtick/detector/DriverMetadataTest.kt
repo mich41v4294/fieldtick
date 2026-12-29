@@ -46,6 +46,22 @@ class DriverMetadataTest {
         }
     }
 
+    @Test fun theSensorKindOfAUnitDefaultsToTheDriversAndDriversMayRefineIt() {
+        val identity = DetectorIdentity(driverId = "m", vendor = "v", model = "x", serial = "s", firmware = emptyList(), storageKey = "m:s")
+        val plain = MetaDriver("m", emptyList())
+        val refining = object : DetectorDriver by plain {
+            override fun sensorKindFor(identity: DetectorIdentity) = DetectorSensorKind.SEMICONDUCTOR
+        }
+        assertThat(plain.sensorKindFor(identity)).isEqualTo(DetectorSensorKind.GEIGER)
+        InstalledDrivers.install(DriverRegistry(listOf(refining)))
+        try {
+            assertThat(InstalledDrivers.sensorKindOf(identity)).isEqualTo(DetectorSensorKind.SEMICONDUCTOR)
+            assertThat(InstalledDrivers.sensorKindOf(identity.copy(driverId = "other"))).isEqualTo(DetectorSensorKind.UNKNOWN)
+        } finally {
+            InstalledDrivers.install(DriverRegistry(emptyList()))
+        }
+    }
+
     @Test fun theDefaultDriverHasAStoredHistoryEntry() {
         assertThat(DEFAULT_DRIVER).isEqualTo("radiacode")
         assertThat(InstalledDrivers.STORED_HISTORY_TRANSPORTS).containsKey(DEFAULT_DRIVER)

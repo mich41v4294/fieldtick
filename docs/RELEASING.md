@@ -38,6 +38,13 @@ uses few jobs and skips heavy ones that cannot matter:
   comparison has its own, equivalent check; `smoke.yml` uses a path filter). Always running: the unit test shards (which also
   do the debug build and lint, one job per shard so the code is compiled once), *Generated docs, permissions and licences*,
   CodeQL, dependency review and graph.
+- **Drafts and stacked pull requests get the fast checks only.** `changes` reports "not app" (so the three jobs above are
+  skipped and accepted by the aggregate) and `screenshots` and `smoke.yml` are skipped, unless the pull request is ready for
+  review (not a draft) AND its base is the default branch. `ci.yml` and `smoke.yml` run on `opened`, `synchronize`, `reopened`
+  and `ready_for_review`, so marking a draft ready starts the heavy jobs. A ready pull request whose base is changed to
+  `main` is handled by `ci-retarget.yml` (`pull_request_target` `edited`, only on a base change), which starts CI and the smoke
+  tests by `workflow_dispatch` (without the screenshot comparison, which needs a pull request event: push or toggle draft to get it).
+  Labels (`update-screenshots`, `fgs-videos`, `store-assets`) work on drafts as before.
 - **Required checks never go missing.** Required jobs are not skipped at workflow level (a workflow that does not start
   leaves its required check "pending" forever). They always run and report: `Unit tests (core|feature|apps)`,
   `Analyze (actions)`, `Dependency review`. The aggregate **`Build, unit and Robolectric tests, lint`** runs with `if: always()`,

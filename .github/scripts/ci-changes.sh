@@ -3,12 +3,20 @@
 # `app=true`: the change can affect the built app (code, resources, build files, privacy policy, generated screenshots ...):
 # release build (R8, lintVital), build configurations and README screenshots run. `app=false`: only documentation, store
 # listing, emulator or video scripts, other workflows ... changed; those jobs are skipped (they still report to `build`).
+# Fast checks only: a draft pull request, or one whose base is not the default branch (a stacked pull request), is not
+# built with the heavy jobs (HEAVY_PR=false from ci.yml): they are skipped and still report to `build`; marking the pull
+# request ready for review against the default branch runs them.
 # Everything that is not a pull request (push to main, release branch dispatch, by hand) runs everything.
 # On a pull request HEAD is the merge commit and HEAD^1 the base branch. Any doubt means `app=true`.
 set -u
 out="${GITHUB_OUTPUT:-/dev/stdout}"
 if [ "${EVENT_NAME:-}" != "pull_request" ]; then
   echo "app=true" >> "$out"; exit 0
+fi
+if [ "${HEAVY_PR:-true}" = "false" ]; then
+  echo "app=false" >> "$out"
+  echo "::notice::Draft pull request or one that does not target the default branch: only the fast checks run. Mark it ready for review (against the default branch) to run the release build, build configurations and README screenshots."
+  exit 0
 fi
 if ! changed="$(git diff --no-renames --name-only HEAD^1 HEAD)" || [ -z "$changed" ]; then
   echo "app=true" >> "$out"; exit 0

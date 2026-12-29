@@ -358,6 +358,8 @@ data class SessionDetailUiState(
 data class ElevationProfileUi(
     val profile: app.fieldtick.model.profile.TrackProfile,
     val colorsArgb: List<Int>,
+    /** Colour of the peak marker: the band of the real maximum (the line colours follow the per-point mean). Null = the point's colour. */
+    val peakColorArgb: Int? = null,
 )
 
 /** Spectrum attached to a find, with an (indicative) isotope hint. */

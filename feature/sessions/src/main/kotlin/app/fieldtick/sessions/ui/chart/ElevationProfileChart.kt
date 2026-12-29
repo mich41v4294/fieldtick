@@ -106,6 +106,7 @@ fun ElevationProfileChart(
     val topPad = with(density) { 26.dp.toPx() }
     val bottomPad = with(density) { 22.dp.toPx() }
     val plotW = (canvasSize.width - leftPad - rightPad).coerceAtLeast(1f)
+    val doseRuns = remember(model, plotW, viewport) { model.doseRuns(plotW.toInt(), viewport) }
     val plotH = (canvasSize.height - topPad - bottomPad).coerceAtLeast(1f)
 
     fun axisAt(x: Float, vp: ProfileViewport) = vp.from + ((x - leftPad) / plotW).coerceIn(0f, 1f).toDouble() * vp.span
@@ -310,7 +311,6 @@ fun ElevationProfileChart(
 
             // Dose line: the same width-based merge as the dose-rate chart, in the dose-band colour of each column,
             // with a faint line for the column peaks. Runs break at recording gaps.
-            val doseRuns = model.doseRuns(plotW.toInt(), vp)
             clipPlot(leftPad, topPad, plotW, plotH) {
                 for (run in doseRuns) {
                     if (run.size == 1) {
@@ -345,7 +345,7 @@ fun ElevationProfileChart(
                 val xx = px(peakX)
                 val yy = dy(peak.doseMaxMicroSvH)
                 drawCircle(colors.surface, 5.dp.toPx(), Offset(xx, yy))
-                drawCircle(Color(ui.colorsArgb[profile.maxDoseIndex]), 3.5.dp.toPx(), Offset(xx, yy))
+                drawCircle(Color(ui.peakColorArgb ?: ui.colorsArgb[profile.maxDoseIndex]), 3.5.dp.toPx(), Offset(xx, yy))
             }
 
             // Cursor.

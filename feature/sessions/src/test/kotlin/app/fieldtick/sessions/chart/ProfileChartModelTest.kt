@@ -157,19 +157,20 @@ class ProfileChartModelTest {
         val p = ElevationProfiles.build(noisyInputs())!!
         val d = ProfileChartModel(p, ProfileAxis.DISTANCE)
         val t = ProfileChartModel(p, ProfileAxis.TIME)
-        val runsD = d.doseRuns(810, d.full)
-        assertThat(runsD).isEqualTo(t.doseRuns(810, t.full))
+        val runsD = d.doseRuns(200, d.full)
+        assertThat(runsD).isEqualTo(t.doseRuns(200, t.full))
         assertThat(runsD).hasSize(2)
         // Exactly what ChartEnvelope.downsample gives the dose-rate chart for the same points and width.
         val env = p.points.filter { it.wallMs < 10_000_000L + 801_000L }
             .map { EnvelopePoint(it.wallMs, it.doseRateMicroSvH, it.doseRateMicroSvH, it.doseMaxMicroSvH, 1) }
-        val expected = ChartEnvelope.downsample(env, 405, p.startMs, p.endMs)
+        val expected = ChartEnvelope.downsample(env, 100, p.startMs, p.endMs)
+        assertThat(expected.size).isLessThan(env.size) // merging really happened
         assertThat(runsD[0].map { it.mean }).isEqualTo(expected.map { it.avg })
         assertThat(runsD[0].map { it.max }).isEqualTo(expected.map { it.max })
-        assertThat(runsD.sumOf { it.size }).isAtMost(2 * 405)
+        assertThat(runsD.sumOf { it.size }).isAtMost(2 * 100)
         // Zoomed in, the density per pixel holds: more columns for the same width.
         val half = ProfileViewport(d.full.from, d.full.from + d.full.span / 2)
-        assertThat(d.doseRuns(810, half).sumOf { it.size }).isAtLeast(runsD.sumOf { it.size })
+        assertThat(d.doseRuns(200, half).sumOf { it.size }).isAtLeast(runsD.sumOf { it.size })
         // The real peak survives the merge.
         assertThat(runsD.flatten().maxOf { it.max }).isEqualTo(5.0)
     }

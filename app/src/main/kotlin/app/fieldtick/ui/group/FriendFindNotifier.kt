@@ -1,5 +1,8 @@
 package app.fieldtick.ui.group
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
+import app.fieldtick.prefs.KeyValueStore
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -67,7 +70,7 @@ class FriendFindNotifier(
     private val doseUnit: () -> app.fieldtick.model.DoseRateUnit = { app.fieldtick.model.DoseRateUnit.MICRO_SV_H },
 ) {
     private val nm = context.getSystemService(NotificationManager::class.java)
-    private val prefs = context.getSharedPreferences("group_find_notified", Context.MODE_PRIVATE)
+    private val prefs: KeyValueStore = SharedPreferencesKeyValueStore.open(context, PrefsFiles.GROUP_FIND_NOTIFIED)
     private val budget = AlertBudget()
     private val perMember = MemberRateLimiter()
 
@@ -93,13 +96,17 @@ class FriendFindNotifier(
         val me = core.groups.value.firstOrNull { it.group.id == snap.outing.group }?.group?.me ?: return
         val seeding = !prefs.contains(key)
         // A new outing: notifications still showing from an earlier one (it ended while the app was not running) go away.
-        if (seeding && prefs.all.keys.any { it != key }) cancelFindNotifications()
-        val seen = prefs.getStringSet(key, emptySet()).orEmpty()
+        if (seeding && prefs.all().keys.any { it != key }) cancelFindNotifications()
+        val seen = prefs.getStringSet(key)
         val offsets = snap.members.associate { it.id to it.clockOffsetMs }
         val plan = FriendFindPolicy.plan(snap.finds, me, { offsets[it] ?: 0L }, seen, seeding, now())
         if (!seeding && plan.isEmpty && plan.seen == seen) return
         // Keep only this outing's record (an ended outing's finds are never announced again).
-        prefs.edit().apply { prefs.all.keys.filter { it != key }.forEach { remove(it) } }.putStringSet(key, plan.seen.toList().takeLast(MAX_REMEMBERED).toSet()).apply()
+        val stale = prefs.all().keys.filter { it != key }
+        prefs.edit {
+            stale.forEach { remove(it) }
+            putStringSet(key, plan.seen.toList().takeLast(MAX_REMEMBERED).toSet())
+        }
         plan.withdrawn.forEach { NotificationManagerCompat.from(context).cancel(it, FIND_ID) }
         if (plan.individual.isEmpty() && plan.summaryCount == 0) { refreshGroupSummary(); return }
         if (!NotificationChannels.canPost(context, NotificationChannels.GROUP_FINDS)) return
@@ -217,7 +224,7 @@ class FriendFindNotifier(
     /** Outing over (or left): withdraw every notification of its finds. */
     private fun clearAll() {
         cancelFindNotifications()
-        prefs.edit().clear().apply()
+        prefs.clear()
     }
 
     private fun cancelFindNotifications() {

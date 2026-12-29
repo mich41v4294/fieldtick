@@ -29,7 +29,9 @@ import app.fieldtick.detector.linegeiger.LineGeigerDriver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import app.fieldtick.session.Target
-import app.fieldtick.ui.records.SharedRecordsPrefs
+import app.fieldtick.prefs.KeyValueStore
+import app.fieldtick.prefs.PrefsFiles
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
 import app.fieldtick.ui.doselog.DoseLevelNotifier
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -91,8 +93,8 @@ class FieldTickApp : Application() {
         }
         graph.appScope.launch(Dispatchers.IO) {
             // Warm the SharedPreferences the UI reads (remembered detector), so the main thread never waits on disk.
-            getSharedPreferences("device", Context.MODE_PRIVATE).all
-            getSharedPreferences(SharedRecordsPrefs.FILE, Context.MODE_PRIVATE).all
+            deviceStore().all()
+            SharedPreferencesKeyValueStore.open(this@FieldTickApp, PrefsFiles.RECORDS_UI).all()
             // Apply the stored experimental-detectors switch before the first (auto-resume) connect builds its driver
             // environment; the long-lived collector further down only keeps it in sync afterwards.
             runCatching {
@@ -225,7 +227,7 @@ class FieldTickApp : Application() {
     }
 
     fun savedTarget(): Target? {
-        val p = getSharedPreferences("device", Context.MODE_PRIVATE)
+        val p = deviceStore()
         // "simDriver": which simulator (missing = the RadiaCode one, as stored before the driver layer).
         if (p.getBoolean("sim", false)) return Target.simulatorFor(p.getString("simDriver", null) ?: Target.SIMULATOR_DRIVER)
         if (p.getString("kind", "ble") == "usb") {
@@ -296,82 +298,97 @@ class FieldTickApp : Application() {
 
     /** False after "Release detector": don't grab the detector again just because the app opened. */
     var autoResume: Boolean
-        get() = getSharedPreferences("device", Context.MODE_PRIVATE).getBoolean("autoResume", false)
-        set(v) = getSharedPreferences("device", Context.MODE_PRIVATE).edit().putBoolean("autoResume", v).apply()
+        get() = deviceStore().getBoolean("autoResume", false)
+        set(v) = deviceStore().edit { putBoolean("autoResume", v) }
+
+    /** The remembered-detector file (`device`). */
+    private fun deviceStore(): KeyValueStore = SharedPreferencesKeyValueStore.open(this, PrefsFiles.DEVICE)
 
     fun saveTarget(t: Target) {
-        getSharedPreferences("device", Context.MODE_PRIVATE).edit().apply {
+        deviceStore().edit {
             when (t) {
-                is Target.Ble -> putBoolean("sim", false)
-                    .putString("kind", "ble")
-                    .putBoolean("spp", false)
-                    .putString("address", t.address)
-                    .putString("name", t.name)
-                    .putString("driver", t.driverId)
-                    .putString("configId", t.configId)
-                    .putString("configJson", t.configJson)
-                    .putString("configDisplayName", t.configDisplayName)
-                    .putString("bleProfileName", t.bleProfileName)
-                    .remove("host")
-                    .remove("port")
-                    .remove("url")
-                is Target.Usb -> putBoolean("sim", false)
-                    .putString("kind", "usb")
-                    .putBoolean("spp", false)
-                    .putString("usbDeviceId", t.deviceId)
-                    .putInt("usbVid", t.vendorId)
-                    .putInt("usbPid", t.productId)
-                    .putString("name", t.name)
-                    .putString("driver", t.driverId)
-                    .remove("address")
-                    .remove("host")
-                    .remove("port")
-                    .remove("url")
-                is Target.Spp -> putBoolean("sim", false)
-                    .putString("kind", "ble")
-                    .putBoolean("spp", true)
-                    .putString("address", t.address)
-                    .putString("name", t.name)
-                    .putString("driver", t.driverId)
-                    .putString("configId", t.configId)
-                    .putString("configJson", t.configJson)
-                    .putString("configDisplayName", t.configDisplayName)
-                    .remove("host")
-                    .remove("port")
-                    .remove("url")
-                is Target.Lan -> putBoolean("sim", false)
-                    .putString("kind", "lan")
-                    .putBoolean("spp", false)
-                    .putString("host", t.host)
-                    .putInt("port", t.port)
-                    .putString("name", t.name)
-                    .putString("driver", t.driverId)
-                    .putString("url", t.url)
-                    .putString("configId", t.configId)
-                    .putString("configJson", t.configJson)
-                    .putString("configDisplayName", t.configDisplayName)
-                    .remove("address")
-                    .remove("bleProfileName")
-                Target.Simulator, is Target.DriverSimulator -> putBoolean("sim", true)
-                    .putString("simDriver", t.driverId)
-                    .remove("kind")
-                    .remove("host")
-                    .remove("port")
-                    .remove("url")
-                is Target.Audio -> putBoolean("sim", false)
-                    .putString("kind", "audio")
-                    .putBoolean("spp", false)
-                    .putInt("audioInputId", t.inputId)
-                    .putString("audioInputKey", t.inputKey)
-                    .putString("audioInputName", t.inputName)
-                    .putString("audioConfigId", t.configId)
-                    .putString("audioLabel", t.label)
-                    .remove("address")
-                    .remove("host")
-                    .remove("port")
-                    .remove("url")
+                is Target.Ble -> {
+                    putBoolean("sim", false)
+                    putString("kind", "ble")
+                    putBoolean("spp", false)
+                    putString("address", t.address)
+                    putString("name", t.name)
+                    putString("driver", t.driverId)
+                    putString("configId", t.configId)
+                    putString("configJson", t.configJson)
+                    putString("configDisplayName", t.configDisplayName)
+                    putString("bleProfileName", t.bleProfileName)
+                    remove("host")
+                    remove("port")
+                    remove("url")
+                }
+                is Target.Usb -> {
+                    putBoolean("sim", false)
+                    putString("kind", "usb")
+                    putBoolean("spp", false)
+                    putString("usbDeviceId", t.deviceId)
+                    putInt("usbVid", t.vendorId)
+                    putInt("usbPid", t.productId)
+                    putString("name", t.name)
+                    putString("driver", t.driverId)
+                    remove("address")
+                    remove("host")
+                    remove("port")
+                    remove("url")
+                }
+                is Target.Spp -> {
+                    putBoolean("sim", false)
+                    putString("kind", "ble")
+                    putBoolean("spp", true)
+                    putString("address", t.address)
+                    putString("name", t.name)
+                    putString("driver", t.driverId)
+                    putString("configId", t.configId)
+                    putString("configJson", t.configJson)
+                    putString("configDisplayName", t.configDisplayName)
+                    remove("host")
+                    remove("port")
+                    remove("url")
+                }
+                is Target.Lan -> {
+                    putBoolean("sim", false)
+                    putString("kind", "lan")
+                    putBoolean("spp", false)
+                    putString("host", t.host)
+                    putInt("port", t.port)
+                    putString("name", t.name)
+                    putString("driver", t.driverId)
+                    putString("url", t.url)
+                    putString("configId", t.configId)
+                    putString("configJson", t.configJson)
+                    putString("configDisplayName", t.configDisplayName)
+                    remove("address")
+                    remove("bleProfileName")
+                }
+                Target.Simulator, is Target.DriverSimulator -> {
+                    putBoolean("sim", true)
+                    putString("simDriver", t.driverId)
+                    remove("kind")
+                    remove("host")
+                    remove("port")
+                    remove("url")
+                }
+                is Target.Audio -> {
+                    putBoolean("sim", false)
+                    putString("kind", "audio")
+                    putBoolean("spp", false)
+                    putInt("audioInputId", t.inputId)
+                    putString("audioInputKey", t.inputKey)
+                    putString("audioInputName", t.inputName)
+                    putString("audioConfigId", t.configId)
+                    putString("audioLabel", t.label)
+                    remove("address")
+                    remove("host")
+                    remove("port")
+                    remove("url")
+                }
             }
-        }.apply()
+        }
         when (t) {
             is Target.Ble -> graph.appScope.launch {
                 runCatching { graph.data.settings.rememberDevice(t.address, t.name, t.driverId) }
@@ -388,21 +405,21 @@ class FieldTickApp : Application() {
      * thread. The settings' device memory and the CompanionDeviceManager association are cleared by the caller.
      */
     fun forgetTarget() {
-        getSharedPreferences("device", Context.MODE_PRIVATE).edit()
-            .remove("address").remove("name").remove("driver")
-            .remove("kind").remove("usbDeviceId").remove("usbVid").remove("usbPid").remove("simDriver")
-            .remove("host").remove("port").remove("url")
-            .remove("configId").remove("configJson").remove("configDisplayName")
-            .remove("bleProfileName")
-            .remove("audioInputId").remove("audioInputKey").remove("audioInputName")
-            .remove("audioConfigId").remove("audioLabel")
-            .putBoolean("sim", false).putBoolean("spp", false).putBoolean("autoResume", false)
-            .commit()
+        deviceStore().edit(commit = true) {
+            for (key in listOf(
+                "address", "name", "driver", "kind", "usbDeviceId", "usbVid", "usbPid", "simDriver", "host", "port", "url",
+                "configId", "configJson", "configDisplayName", "bleProfileName",
+                "audioInputId", "audioInputKey", "audioInputName", "audioConfigId", "audioLabel",
+            )) remove(key)
+            putBoolean("sim", false)
+            putBoolean("spp", false)
+            putBoolean("autoResume", false)
+        }
     }
 
     /** Drops the simulator as the remembered target (the previous real detector, if any, is remembered again). */
     fun clearSimulatorTarget() {
-        getSharedPreferences("device", Context.MODE_PRIVATE).edit().putBoolean("sim", false).commit()
+        deviceStore().edit(commit = true) { putBoolean("sim", false) }
     }
 
     companion object {

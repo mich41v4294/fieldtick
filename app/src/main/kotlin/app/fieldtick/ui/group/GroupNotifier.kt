@@ -1,5 +1,7 @@
 package app.fieldtick.ui.group
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
 import android.app.PendingIntent
 import android.content.Context
 import androidx.core.app.NotificationCompat
@@ -72,7 +74,7 @@ class GroupNotifier(
         scope.launch {
             // An outing started by someone else that this phone has not joined: offered once per outing (remembered across
             // restarts), and withdrawn as soon as it is joined, ends, or the group is gone, so it never offers a stale outing.
-            val offers = context.getSharedPreferences(OFFER_PREFS, Context.MODE_PRIVATE)
+            val offers = SharedPreferencesKeyValueStore.open(context, PrefsFiles.GROUP_OUTING_OFFERS)
             core.groups.collect { gs ->
                 // Right after a process start the engine reports no groups until it has loaded them: nothing is withdrawn then.
                 if (gs.isEmpty()) return@collect
@@ -85,9 +87,9 @@ class GroupNotifier(
                     // my record missing = the roster of a group I left or was removed from could not be read back after a restart
                     if (o.participating || o.startedBy == s.group.me || s.group.dissolved || !s.active || s.left || s.leaving || me != MemberState.ACTIVE) continue
                     open += o.id.hex
-                    val offered = offers.getStringSet(KEY_OFFERED, emptySet()).orEmpty()
+                    val offered = offers.getStringSet(KEY_OFFERED)
                     if (o.id.hex in offered) continue
-                    offers.edit().putStringSet(KEY_OFFERED, (offered.toList() + o.id.hex).takeLast(MAX_OFFERS).toSet()).apply()
+                    offers.edit { putStringSet(KEY_OFFERED, (offered.toList() + o.id.hex).takeLast(MAX_OFFERS).toSet()) }
                     val by = s.members.firstOrNull { it.id == o.startedBy }?.name.orEmpty()
                     val text = if (current != null && current.id != o.id) context.getString(R.string.ft_group_notif_outing_text_switch, o.name, s.group.name, current.name)
                         else context.getString(R.string.ft_group_notif_outing_text, o.name, s.group.name)
@@ -96,9 +98,9 @@ class GroupNotifier(
                         join = true, open = GroupIntents.openGroup(context, s.group.id.hex),
                     )
                 }
-                val shown = offers.getStringSet(KEY_SHOWN, emptySet()).orEmpty()
+                val shown = offers.getStringSet(KEY_SHOWN)
                 for (gone in shown - open) runCatching { NotificationManagerCompat.from(context).cancel(offerId(gone)) }
-                if (shown != open) offers.edit().putStringSet(KEY_SHOWN, open).apply()
+                if (shown != open) offers.edit { putStringSet(KEY_SHOWN, open) }
             }
         }
         scope.launch {
@@ -175,7 +177,6 @@ class GroupNotifier(
 
     companion object {
         const val CHANNEL = NotificationChannels.GROUP_ACTIVITY
-        private const val OFFER_PREFS = "group_outing_offers"
         private const val KEY_OFFERED = "offered"
         private const val KEY_SHOWN = "shown"
         private const val MAX_OFFERS = 50

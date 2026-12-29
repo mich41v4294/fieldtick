@@ -390,6 +390,14 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
     val heatScope = androidx.compose.runtime.rememberCoroutineScope()
     // Coverage layer, area tools, sweep helper and voice guidance (lives in the activity, not in this screen).
     val coverage = coverageController()
+    LaunchedEffect(coverage) {
+        coverage.simplified.collect { n ->
+            snackbar.showSnackbar(
+                res.getString(R.string.ft_cov_area_simplified, app.fieldtick.model.DoseFormat.grouped(n.before.toDouble()), app.fieldtick.model.DoseFormat.grouped(n.after.toDouble())),
+                withDismissAction = true,
+            )
+        }
+    }
     val heatSource = remember(context) {
         DataHistoryHeatSource({ context.app.graph.dataAsync().heatHistory })
     }

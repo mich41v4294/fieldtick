@@ -208,4 +208,5 @@
     <string name="ft_cov_prop_declined_item">%1$s: “%2$s” (%3$s), declined at %4$s</string>
     <string name="ft_cov_prop_replaced">Replaced by a newer plan. It cannot be accepted any more.</string>
     <string name="ft_cov_prop_accepted_by">Walking it: %1$s</string>
+    <string name="ft_cov_area_simplified">Area simplified from %1$s to %2$s points</string>
 </resources>

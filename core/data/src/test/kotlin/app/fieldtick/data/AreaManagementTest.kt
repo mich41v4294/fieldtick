@@ -28,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Test
@@ -403,6 +404,28 @@ class HugeAreaTest {
         val decoded = app.fieldtick.model.coverage.PolygonCodec.decode(saved.polygon)!!
         assertThat(decoded.outer.size).isAtMost(app.fieldtick.model.coverage.PolygonSimplifier.MAX_VERTICES)
         assertThat(decoded.outer.size).isAtLeast(100)
+    }
+
+    @Test fun simplificationIsReportedWithBothCountsForAHugePolygon() = runBlocking<Unit> {
+        val seen = mutableListOf<AreaSimplification>()
+        val job = CoroutineScope(Dispatchers.Unconfined).launch { repo.simplifications.collect { seen += it } }
+        val id = repo.saveAreaOf("Big", GeoPolygon(hugeRing(100_000)), AreaKind.IMPORTED, "layer")!!
+        val stored = app.fieldtick.model.coverage.PolygonCodec.decode(repo.areas().single { it.id == id }.polygon)!!
+        job.cancel()
+        assertThat(seen).hasSize(1)
+        assertThat(seen.single().before).isEqualTo(100_000)
+        assertThat(seen.single().after).isEqualTo(stored.outer.size)
+        assertThat(seen.single().after).isAtMost(app.fieldtick.model.coverage.PolygonSimplifier.MAX_VERTICES)
+    }
+
+    @Test fun nothingIsReportedForSmallPolygons() = runBlocking<Unit> {
+        val seen = mutableListOf<AreaSimplification>()
+        val job = CoroutineScope(Dispatchers.Unconfined).launch { repo.simplifications.collect { seen += it } }
+        repo.saveArea("Small", rect(60.0, 40.0))
+        repo.saveAreaOf("Small 2", rect(30.0, 40.0), AreaKind.DRAWN)
+        repo.importSharedAreas(listOf("Shared" to rect(20.0, 20.0)), "trip")
+        job.cancel()
+        assertThat(seen).isEmpty()
     }
 
     @Test fun smallAreaIsStoredUnchanged() = runBlocking<Unit> {

@@ -26,6 +26,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -87,6 +88,30 @@ class AreaToolsControllerTest {
         waitFor("saved") { c.ui.areas.any { it.name == "Dump" } }
         assertThat(c.ui.areas.single().kind).isEqualTo(AreaKind.DRAWN)
         waitFor("panel") { c.ui.mode is CoverageMode.AreaPanel }
+    }
+
+    @Test fun theSimplifiedNoteIsEmittedOnlyForAnAreaThatWasThinned() {
+        val notes = java.util.concurrent.CopyOnWriteArrayList<app.fieldtick.data.AreaSimplification>()
+        val job = scope.launch { c.simplified.collect { notes += it } }
+        runBlocking { delay(100) }
+        c.startDrawing()
+        listOf(pt(0.0, 0.0), pt(60.0, 0.0), pt(60.0, 40.0), pt(0.0, 40.0)).forEach(c::editorAdd)
+        c.saveEditing("Small")
+        waitFor("small saved") { c.ui.areas.any { it.name == "Small" } }
+        runBlocking { delay(200) }
+        assertThat(notes).isEmpty()
+        // A wavy ring far above the vertex limit, saved through the external-area path: thinning really removes corners.
+        val n = 20_000
+        val ring = List(n) {
+            val a = 2 * Math.PI * it / n
+            val p = pt(2_000.0 * kotlin.math.cos(a) + 0.2 * kotlin.math.sin(a * 300.0), 2_000.0 * kotlin.math.sin(a))
+            app.fieldtick.model.coverage.GeoPoint(p.lat, p.lon)
+        }
+        c.useExternalArea("Huge", GeoPolygon(ring), "layer")
+        waitFor("note") { notes.isNotEmpty() }
+        assertThat(notes.single().before).isEqualTo(n)
+        assertThat(notes.single().after).isAtMost(app.fieldtick.model.coverage.PolygonSimplifier.MAX_VERTICES)
+        job.cancel()
     }
 
     @Test fun anAreaBelowThreeCornersCannotBeSaved() {

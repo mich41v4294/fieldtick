@@ -58,6 +58,7 @@ import app.fieldtick.map.LatLon
 import app.fieldtick.map.MapFind
 import app.fieldtick.map.MapPosition
 import app.fieldtick.map.MapTrackPoint
+import app.fieldtick.map.ui.FollowInsets
 import app.fieldtick.map.ui.SurveyMap
 import app.fieldtick.map.ui.rememberSurveyMapController
 import app.fieldtick.model.DoseRateUnit
@@ -112,7 +113,7 @@ internal fun TrimMapPreview(style: MapStyle, walks: List<app.fieldtick.sessions.
     RecordsMapPreviewContent(
         style = style, track = kept, heat = emptyList(), finds = emptyList(), colorScale = colorScale,
         description = "", modifier = modifier, interactive = false, doseUnit = app.fieldtick.model.DoseRateUnit.MICRO_SV_H,
-        selection = null, selectedPoint = null, allowFullscreen = false, extraPlugins = listOf(plugin), fitTo = all,
+        selection = null, selectedPoint = null, allowFullscreen = false, extraPlugins = listOf(plugin), fitTo = all, compactFit = true,
     )
 }
 
@@ -187,6 +188,8 @@ private fun RecordsMapPreviewContent(
     extraPlugins: List<app.fieldtick.map.ui.MapOverlayPlugin> = emptyList(),
     /** Frame these points instead of [track] (the trim map frames the whole walk while only the kept part is the track). */
     fitTo: List<MapTrackPoint>? = null,
+    /** Small previews (the 200 dp trim map) keep markers clear of the attribution band only; the default suits big maps. */
+    compactFit: Boolean = false,
 ) {
     val framed = fitTo ?: track
     val bounds = remember(framed, finds, friendTracks) { boundsOf(framed, finds, friendTracks) } ?: return
@@ -204,6 +207,10 @@ private fun RecordsMapPreviewContent(
     val playback = LocalSessionPlayback.current?.takeIf { it.data.isUsable }
     // Full-screen map of a session with a timeline: the camera follows the marker until the user pans; the locate button follows again.
     val followMarker = playback != null && !allowFullscreen && selectedPoint != null
+    // Constant, so the camera does not re-frame as bars change: close button on top, the transport bar and attribution below.
+    val playbackInsets = with(LocalDensity.current) {
+        FollowInsets(left = 24.dp.roundToPx(), top = 72.dp.roundToPx(), right = 24.dp.roundToPx(), bottom = 200.dp.roundToPx())
+    }
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
     val mapDescription = if (selection != null && selectedPoint != null) {
@@ -255,6 +262,7 @@ private fun RecordsMapPreviewContent(
                 colorScale = colorScale,
                 followPosition = followMarker && playback?.followMap == true,
                 onFollowPositionChange = { playback?.followMap = it },
+                playbackInsets = if (followMarker) playbackInsets else null,
                 showControls = interactive && !allowFullscreen,
                 gesturesEnabled = !inlinePreview,
                 onTrackClick = if (interactive && !allowFullscreen) onTrackPointClick else null,
@@ -283,9 +291,9 @@ private fun RecordsMapPreviewContent(
     if (!schematic && (framed.isNotEmpty() || finds.size > 1 || friendTracks.isNotEmpty())) {
         // The attribution band (bottom) and the fullscreen map's close button / bars cover the map's edges:
         // keep the track ends and find markers clear of them (a marker's pin extends above its point).
-        val side = with(density) { 48.dp.roundToPx() }
-        val top = with(density) { (if (allowFullscreen) 56.dp else 88.dp).roundToPx() }
-        val bottom = with(density) { (if (allowFullscreen) 72.dp else if (playback != null) 200.dp else 128.dp).roundToPx() }
+        val side = with(density) { (if (compactFit) 28.dp else 48.dp).roundToPx() }
+        val top = with(density) { (if (compactFit) 28.dp else if (allowFullscreen) 56.dp else 88.dp).roundToPx() }
+        val bottom = with(density) { (if (compactFit) 36.dp else if (allowFullscreen) 72.dp else if (playback != null) 200.dp else 128.dp).roundToPx() }
         LaunchedEffect(bounds, side, top, bottom) {
             // The MapLibre map attaches asynchronously; retry until the camera can be moved.
             repeat(40) {
@@ -295,8 +303,9 @@ private fun RecordsMapPreviewContent(
         }
         // A chart scrub brings the corresponding sample into view, including in the fullscreen map.
         LaunchedEffect(selectedPoint, controller.isReady) {
-            // Full screen with a timeline: the follow mode above moves the camera (and respects a pan).
-            if (!allowFullscreen && playback != null) return@LaunchedEffect
+            // With a timeline the map frames the whole walk (inline) or follows the marker (full screen, respecting a pan):
+            // flying to every replayed sample at 16+ zoom made the inline map zoom in and out and the camera restart.
+            if (playback != null) return@LaunchedEffect
             val p = selectedPoint ?: return@LaunchedEffect
             repeat(40) {
                 if (controller.flyTo(LatLon(p.lat, p.lon), maxOf(controller.zoom, 16.0))) return@LaunchedEffect

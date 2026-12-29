@@ -361,9 +361,12 @@ class MapProxy(
         private val JSON = "application/json".toMediaType()
         private val PNG = "image/png".toMediaType()
 
-        /** 1x1 fully transparent PNG, served for LiDAR tiles with nothing left to show after masking. */
-        private val TRANSPARENT_PNG: ByteArray = java.util.Base64.getDecoder().decode(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+        /**
+         * 256x256 PNG, every pixel RGBA (0,0,0,0), served for LiDAR tiles with nothing left to show after masking.
+         * (The earlier 1x1 constant decoded to RGBA (0,0,255,127), i.e. 50 % blue: it painted solid blue-violet tiles.)
+         */
+        internal val TRANSPARENT_PNG: ByteArray = java.util.Base64.getDecoder().decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAABFUlEQVR42u3BMQEAAADCoPVP7WsIoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAeAMBPAAB2ClDBAAAAABJRU5ErkJggg==",
         )
         private val OFM_PASSTHROUGH = listOf("fonts/", "natural_earth/")
         private val SPRITE_SUFFIXES = listOf("@2x.json", "@2x.png", ".json", ".png")
@@ -435,9 +438,9 @@ class MapProxy(
                         ) Route.LayerTile(provider, z, x, y) else Route.NotFound("outside layer coverage")
                     } ?: Route.NotFound("layers")
                 }
-                // "lidar2" is the masked-tile URL space (a fresh cache key, so tiles cached unmasked by
-                // earlier versions are never reused); "lidar" stays routable for old styles.
-                "lidar", "lidar2" -> {
+                // "lidar3" is the current tile URL space (a fresh cache key: "lidar2" tiles masked to nothing were
+                // cached as blue squares, and "lidar" tiles are unmasked); both old paths stay routable for old styles.
+                "lidar", "lidar2", "lidar3" -> {
                     val provider = LidarProvider.entries.firstOrNull { it.id == seg.getOrNull(1) }
                     if (provider == null) Route.NotFound("lidar")
                     else zxy(2, ".png")?.let { (z, x, y) ->

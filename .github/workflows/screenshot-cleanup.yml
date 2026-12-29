@@ -1,0 +1,38 @@
+name: Screenshot cleanup
+
+# Keeps the `pr-screenshots` branch (images shown in the screenshot comments, see screenshot-comment.yml) small: when a
+# pull request is closed, and once a week, the pr-<number>/ folders of closed pull requests are deleted. A weekly run
+# also squashes the branch into one fresh commit once it has more than 100 commits (force push; the branch is written
+# only by these workflows). Runs from the default branch and never checks out pull request code.
+
+on:
+  pull_request_target:
+    types: [closed]
+  schedule:
+    - cron: "43 3 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: screenshot-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Remove screenshots of closed pull requests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write        # push to the `pr-screenshots` branch
+      pull-requests: read    # state of the pull requests
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Remove closed pull requests and squash old history
+        run: python3 .github/scripts/pr-screenshots.py cleanup

@@ -110,6 +110,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.LevelColors
@@ -155,6 +156,7 @@ import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtTonalButton
 
 /** Callbacks of [SessionDetailScreen]; all default to no-ops. */
@@ -778,24 +780,25 @@ private fun LegendSwatch(colors: List<Color>, line: Boolean, text: String) {
 }
 
 @Composable
-private fun MapBlock(state: SessionDetailUiState, mapSlot: (@Composable (Modifier) -> Unit)?, height: Int, actions: SessionDetailActions) {
+internal fun MapBlock(state: SessionDetailUiState, mapSlot: (@Composable (Modifier) -> Unit)?, height: Int, actions: SessionDetailActions) {
     SectionTitle(stringResource(R.string.st_map_title))
     val shape = MaterialTheme.shapes.extraLarge
     if (state.hasTrack && mapSlot != null) {
         mapSlot(Modifier.fillMaxWidth().height(height.dp).clip(shape))
         val startName = stringResource(R.string.st_share_start)
         val endName = stringResource(R.string.st_share_end)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // 12 dp under the map, like a card gap; below it the next section title brings its own 20 dp.
+        Row(Modifier.fillMaxWidth().padding(top = FtSpacing.m).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
             val sLat = state.startLat; val sLon = state.startLon
             if (sLat != null && sLon != null) {
-                FtTonalButton(onClick = { actions.onShareLocation(sLat, sLon, startName) }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(startName, maxLines = 1)
+                FtTonalButton(onClick = { actions.onShareLocation(sLat, sLon, startName) }, modifier = Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(horizontal = FtSpacing.m, vertical = FtSpacing.s)) {
+                    Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(startName, maxLines = 2, textAlign = TextAlign.Center)
                 }
             }
             val eLat = state.endLat; val eLon = state.endLon
             if (eLat != null && eLon != null) {
-                FtTonalButton(onClick = { actions.onShareLocation(eLat, eLon, endName) }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(endName, maxLines = 1)
+                FtTonalButton(onClick = { actions.onShareLocation(eLat, eLon, endName) }, modifier = Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(horizontal = FtSpacing.m, vertical = FtSpacing.s)) {
+                    Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(endName, maxLines = 2, textAlign = TextAlign.Center)
                 }
             }
         }

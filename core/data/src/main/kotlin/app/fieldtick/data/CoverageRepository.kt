@@ -245,20 +245,35 @@ class CoverageRepository(
      * queries skip them). Each is read in pieces with `substr`, simplified and written back; one that cannot be decoded
      * stays hidden. Returns how many were repaired.
      */
+    /** Oversized rows that could not be read or decoded in this process; skipped instead of re-read on every load. */
+    private val unrepairable = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
+
     suspend fun repairOversizedAreas(): Int = withContext(io) {
         repairMutex.withLock {
             var fixed = 0
             for (id in dao.oversizedAreaIds()) {
-                val length = dao.polygonLength(id)
-                val text = StringBuilder(length)
-                var from = 1
-                while (from <= length) {
-                    text.append(dao.polygonChunk(id, from, REPAIR_CHUNK_CHARS))
-                    from += REPAIR_CHUNK_CHARS
+                if (id in unrepairable) continue
+                // One row that vanished or changed mid-repair, or cannot be decoded, must not break the area list.
+                try {
+                    val length = dao.polygonLength(id)
+                    val text = StringBuilder(length)
+                    var from = 1
+                    while (from <= length) {
+                        text.append(dao.polygonChunk(id, from, REPAIR_CHUNK_CHARS))
+                        from += REPAIR_CHUNK_CHARS
+                    }
+                    val polygon = PolygonCodec.decode(text.toString())
+                    if (polygon == null) {
+                        unrepairable += id // stays hidden; don't re-read megabytes on every list load
+                        continue
+                    }
+                    dao.setPolygonText(id, PolygonCodec.encode(PolygonSimplifier.simplify(polygon).polygon))
+                    fixed++
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    unrepairable += id
                 }
-                val polygon = PolygonCodec.decode(text.toString()) ?: continue
-                dao.setPolygonText(id, PolygonCodec.encode(PolygonSimplifier.simplify(polygon).polygon))
-                fixed++
             }
             fixed
         }

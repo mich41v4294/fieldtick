@@ -86,8 +86,13 @@ class FieldTickData internal constructor(
             .onFailure { Log.e(TAG, "Session recovery failed", it) }.getOrDefault(emptyList())
         // Off the critical path: a long recompute must not delay the caller; it is cancellable via appScope.
         appScope.launch(io) {
-            runCatching { SessionStatsMigration(sessions, settings).runIfNeeded() }
-                .onFailure { if (it is CancellationException) throw it else Log.e(TAG, "Stats recompute failed", it) }
+            try {
+                SessionStatsMigration(sessions, settings).runIfNeeded()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Stats recompute failed", e)
+            }
         }
         runCatching { files.cleanupTransient() }
         runCatching { finds.cleanupOrphanPhotos() }

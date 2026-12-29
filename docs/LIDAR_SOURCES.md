@@ -244,8 +244,8 @@ is tried (the service boxes of neighbouring countries overlap).
     multiplied by the coverage and the tile is re-encoded as PNG with alpha. Masks are cached in a small
     LRU (48 entries) keyed by provider/z/x/y. Rasterising costs about 0.4 ms per tile on a desktop JVM;
     the Android PNG encode dominates on a phone.
-  The tile URL space is `lidar2/<id>/z/x/y.png` (the old `lidar/` path is still routed), so tiles that
-  MapLibre cached unmasked under the old URLs are never reused. Offline regions downloaded with LiDAR
+  The tile URL space is `lidar3/<id>/z/x/y.png` (the old `lidar/` and `lidar2/` paths are still routed), so tiles that
+  MapLibre cached unmasked, or as blue squares (the former "empty" PNG decoded to 50 % blue), are never reused. Offline regions downloaded with LiDAR
   before this change reference the old URLs and need re-downloading.
 - **Border data.** The country polygons that mask every provider are stored in the compact binary asset
   `feature/map/src/main/resources/fieldtick/borders.bin` (about 740 KB, format "FTB1": varint deltas at 1e-6

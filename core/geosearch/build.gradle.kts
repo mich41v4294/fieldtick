@@ -23,6 +23,7 @@ kotlin {
 dependencies {
     // GeoPoint is the one WGS84 point type of the app (also used by the coverage and sweep code).
     api(project(":core:model"))
+    implementation(project(":core:geo"))
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)

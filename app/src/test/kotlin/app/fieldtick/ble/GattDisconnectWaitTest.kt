@@ -108,6 +108,18 @@ class GattDisconnectWaitTest {
         assertThat(rig.logs.any { "radio link down" in it }).isTrue()
     }
 
+    /** A session the user stops or switches ends a healthy link: the ~4 s radio wait would only delay the next start. */
+    @Test fun aHealthyLinkTheUserEndedDoesNotWaitForTheRadioLink() = runTest {
+        val rig = Rig().also { it.markConnected() }
+        val closing = async { rig.transport.closeAndAwaitDisconnect(3_000, aclTimeoutMs = 8_000, awaitRadioLink = false) }
+        runCurrent()
+        rig.stackReportsDown(status = 0)
+        runCurrent()
+        assertThat(closing.isCompleted).isTrue()
+        assertThat(rig.gattIsOpen()).isFalse()
+        assertThat(rig.logs.none { "radio link" in it }).isTrue()
+    }
+
     @Test fun anotherDevicesLinkDoesNotEndTheWait() = runTest {
         val rig = Rig().also { it.markConnected() }
         val closing = async { rig.transport.closeAndAwaitDisconnect(3_000, aclTimeoutMs = 8_000) }

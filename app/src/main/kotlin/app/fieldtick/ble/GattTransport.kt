@@ -219,7 +219,7 @@ class GattTransport(
         // service discovery on it usually gets no answer, so it must not be waited out for the full 10 s.
         val connectMs = monotonicMs() - connectStarted
         val reattached = !autoConnect && connectMs < REATTACH_CONNECT_MS
-        if (reattached) log("GATT: connected after $connectMs ms, probably re-attached to a link the stack still held")
+        if (reattached) log("GATT: connected after $connectMs\u00A0ms, probably re-attached to a link the stack still held")
         if (gattProfile.bonding != Bonding.NONE) {
             ensureBonded()
         } else {
@@ -387,8 +387,16 @@ class GattTransport(
      * detector had stopped answering on it, service discovery times out (twice) behind the unanswered request: ~33 s
      * from loss to data instead of ~15 s. The system broadcasts `ACTION_ACL_DISCONNECTED` when the link is down.
      * A drop the radio caused (status other than success) means the link is down already: no extra wait.
+     *
+     * [awaitRadioLink] = false skips that second wait. It is only worth its ~4 s when the detector may be mute on the
+     * link (this app gave up on it); when the user stops or switches the session the link is healthy, a new connect
+     * to the same detector may simply re-attach to it, and a different detector never needs the wait.
      */
-    suspend fun closeAndAwaitDisconnect(timeoutMs: Long = DISCONNECT_WAIT_MS, aclTimeoutMs: Long = ACL_DOWN_WAIT_MS) {
+    suspend fun closeAndAwaitDisconnect(
+        timeoutMs: Long = DISCONNECT_WAIT_MS,
+        aclTimeoutMs: Long = ACL_DOWN_WAIT_MS,
+        awaitRadioLink: Boolean = true,
+    ) {
         val g = gatt
         if (g == null || connectedAtMs <= 0 || disconnected.isCompleted) {
             close()
@@ -406,14 +414,14 @@ class GattTransport(
                 if (d?.address == device.address) aclDown.complete(Unit)
             }
         }
-        val listening = runCatching {
+        val listening = awaitRadioLink && runCatching {
             ContextCompat.registerReceiver(context, receiver, IntentFilter(BluetoothDevice.ACTION_ACL_DISCONNECTED), ContextCompat.RECEIVER_EXPORTED)
         }.isSuccess
         try {
             runCatching { g.disconnect() }
             val status = withTimeoutOrNull(timeoutMs) { disconnected.await() }
             if (status == null) {
-                log("GATT: no disconnect confirmation within $timeoutMs ms; closing anyway (the stack may keep the link a while)")
+                log("GATT: no disconnect confirmation within $timeoutMs\u00A0ms; closing anyway (the stack may keep the link a while)")
             } else {
                 log("GATT: client down ${monotonicMs() - started}\u00A0ms after disconnect()")
             }
@@ -501,9 +509,14 @@ class GattTransport(
 
         private fun monotonicMs(): Long = android.os.SystemClock.elapsedRealtime()
 
-        /** The phone holds a bond for a detector whose profile uses none (see [unneededSystemBond]). */
+        /**
+         * The phone holds (or is trying to make) a bond for a detector whose profile uses none (see [unneededSystemBond]).
+         * BOND_BONDING counts: with a stale key the stack flips between BONDED and BONDING on every connection (owner
+         * system log: bonded at the drop, "key missing" 0.25 s into the next connection, bonding again for 30 s), so
+         * the state read right after a reconnect is mostly BONDING.
+         */
         fun isUnneededBond(profileBonding: Bonding, bondState: Int): Boolean =
-            profileBonding == Bonding.NONE && bondState == BluetoothDevice.BOND_BONDED
+            profileBonding == Bonding.NONE && bondState != BluetoothDevice.BOND_NONE
 
         /**
          * What a GATT status code in a connection-state callback means, for the session log (HCI / GATT codes as

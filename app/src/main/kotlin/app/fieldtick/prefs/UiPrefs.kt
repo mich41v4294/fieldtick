@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import app.fieldtick.data.storage.DataStoreSingleton
+import app.fieldtick.data.storage.PrefsDataStores
 import app.fieldtick.model.SettingsRegistry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -374,22 +376,14 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
         private val CAR_ALWAYS_DARK = booleanPreferencesKey("carAlwaysDark")
         private val CAR_THEME = stringPreferencesKey("carTheme")
 
-        @Volatile private var instance: UiPrefsStore? = null
+        private val singleton = DataStoreSingleton { context, scope -> create(context, scope) }
 
         /** The process-wide store (a DataStore file must have exactly one instance per process). */
-        fun get(context: Context): UiPrefsStore = instance ?: synchronized(this) {
-            instance ?: create(context, CoroutineScope(SupervisorJob() + Dispatchers.IO)).also { instance = it }
-        }
+        fun get(context: Context): UiPrefsStore = singleton.get(context)
 
         /** A separate store (tests: give each a unique [fileName]). */
         fun create(context: Context, scope: CoroutineScope, fileName: String = FILE_NAME): UiPrefsStore =
-            UiPrefsStore(
-                PreferenceDataStoreFactory.create(
-                    // A corrupt file is replaced with defaults instead of failing every read and write.
-                    corruptionHandler = androidx.datastore.core.handlers.ReplaceFileCorruptionHandler { androidx.datastore.preferences.core.emptyPreferences() },
-                    scope = scope,
-                ) { context.applicationContext.preferencesDataStoreFile(fileName) },
-            )
+            UiPrefsStore(PrefsDataStores.create(context, scope, fileName))
     }
 }
 

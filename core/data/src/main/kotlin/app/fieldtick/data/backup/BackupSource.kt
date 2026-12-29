@@ -19,10 +19,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
+import app.fieldtick.model.FileStamp
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -410,8 +407,7 @@ class BackupSource internal constructor(
         const val WORK_PREFIX = ".work-"
         const val MAX_UNCOMPRESSED = 8L * 1024 * 1024 * 1024
 
-        fun stamp(ms: Long): String = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT)
-            .apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(ms))
+        fun stamp(ms: Long): String = FileStamp.of(ms, FileStamp.Kind.COMPACT_DASH)
 
         fun BackupManifest.toJson(): String = JSONObject()
             .put("format", format).put("createdAt", createdAt).put("dbVersion", dbVersion)

@@ -1,6 +1,7 @@
 package app.fieldtick.ui.shell
 
 import app.fieldtick.designsystem.levelColor
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import android.graphics.Color as AndroidColor
@@ -245,7 +246,7 @@ internal fun AppShell(
                 is AppRequest.OpenLocation -> incomingLocation = r.result
                 is AppRequest.OpenGroupFind -> {
                     val graph = context.app.graph
-                    val find = runCatching { graph.groupMap.first().finds.firstOrNull { it.id == r.uuid } }.getOrNull()
+                    val find = runCatchingCancellable { graph.groupMap.first().finds.firstOrNull { it.id == r.uuid } }.getOrNull()
                     if (r.navigate && find != null) {
                         focus(NavTargets.find(find.lat, find.lon, find.title))
                     } else {
@@ -334,7 +335,7 @@ internal fun AppShell(
             app.fieldtick.ui.location.IncomingLocationHandlers(
                 onShowOnMap = showOnMap,
                 onSaveFind = { loc, name, note ->
-                    runCatching {
+                    runCatchingCancellable {
                         context.app.graph.dataAsync().finds.create(app.fieldtick.ui.location.findFromReceived(loc, name, note, System.currentTimeMillis()))
                     }.isSuccess
                 },

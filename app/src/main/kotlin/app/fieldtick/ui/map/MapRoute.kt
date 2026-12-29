@@ -76,6 +76,7 @@ import app.fieldtick.map.HistoryHeatSource
 import app.fieldtick.map.CustomPointInfo
 import app.fieldtick.map.CustomPointLookup
 import androidx.core.net.toUri
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.ui.settings.startSafely
 import app.fieldtick.map.ui.CustomMapPlugin
 import app.fieldtick.map.ui.HistoryHeatPlugin
@@ -522,12 +523,12 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
             layerPrefs = layerPrefs,
             terrain3dEnabled = uiPrefs.map3dEnabled,
             terrain3dExaggeration = uiPrefs.map3dExaggeration,
-            onTerrain3d = { on, strength -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.copy(map3dEnabled = on, map3dExaggeration = strength) } } } },
-            onLayerPrefs = { change -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.withMapLayerPrefs(change(it.mapLayerPrefs())) } } } },
+            onTerrain3d = { on, strength -> heatScope.launch { runCatchingCancellable { context.app.graph.uiPrefs.update { it.copy(map3dEnabled = on, map3dExaggeration = strength) } } } },
+            onLayerPrefs = { change -> heatScope.launch { runCatchingCancellable { context.app.graph.uiPrefs.update { it.withMapLayerPrefs(change(it.mapLayerPrefs())) } } } },
             // The Settings screen writes the same value (map.style): tiles and the Settings row always agree.
-            onBaseMapStyle = { style -> heatScope.launch { runCatching { context.app.graph.updateSettings { it.copy(map = it.map.copy(style = style)) } } } },
+            onBaseMapStyle = { style -> heatScope.launch { runCatchingCancellable { context.app.graph.updateSettings { it.copy(map = it.map.copy(style = style)) } } } },
             heat = heatPrefs,
-            onHeat = { next -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.withHeatHistory(next) } } } },
+            onHeat = { next -> heatScope.launch { runCatchingCancellable { context.app.graph.uiPrefs.update { it.withHeatHistory(next) } } } },
             heatSource = heatSource,
             heatSessions = heatSessions,
             heatDetectors = heatDetectors,
@@ -951,7 +952,7 @@ internal fun MapContent(
     }
     LaunchedEffect(revisitPlugin, state.recording) {
         revisitPlugin.update(
-            runCatching {
+            runCatchingCancellable {
                 val rows = locateContext.app.graph.dataAsync().database.eventDao().payloadsOfKind(EventKinds.REVISIT)
                 val counters = HashMap<Long, Int>()
                 rows.mapNotNull { r ->
@@ -1461,7 +1462,7 @@ internal fun MapContent(
                         actionLabel = if (target.kind == NavKind.PEAK && peakPin != null) stringResource(R.string.ft_peak_mark_find) else null,
                         onAction = {
                             peakScope.launch {
-                                val id = runCatching { locateContext.app.graph.commands.markPeakFind() }.getOrNull()
+                                val id = runCatchingCancellable { locateContext.app.graph.commands.markPeakFind() }.getOrNull()
                                 android.widget.Toast.makeText(
                                     locateContext,
                                     if (id != null) R.string.ft_peak_find_marked else R.string.ft_live_find_not_saved,
@@ -1864,7 +1865,7 @@ private fun MapSearchHost(
         near = near,
         onlineBias = center?.let { app.fieldtick.model.coverage.GeoPoint(it.lat, it.lon) },
         onlineEnabled = prefs.mapOnlineSearch,
-        onOnlineEnabled = { on -> scope.launch { runCatching { graph.uiPrefs.update { it.copy(mapOnlineSearch = on) } } } },
+        onOnlineEnabled = { on -> scope.launch { runCatchingCancellable { graph.uiPrefs.update { it.copy(mapOnlineSearch = on) } } } },
         onPick = { r ->
             onPick(
                 when (r.kind) {

@@ -27,6 +27,7 @@ import app.fieldtick.groupui.ui.JoinScreen
 import app.fieldtick.groupui.ui.LeaderboardActions
 import app.fieldtick.groupui.ui.LeaderboardScreen
 import app.fieldtick.groupui.vm.LeaderboardViewModel
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -263,7 +264,7 @@ fun GroupLeaderboardRoute(groupKey: String?, outingKey: String?, onBack: () -> U
     fun share(kind: String) {
         val payload = vm.exportable() ?: return
         scope.launch {
-            val ok = runCatching {
+            val ok = runCatchingCancellable {
                 val intent = withContext(Dispatchers.IO) {
                     val files = g.data.files
                     val base = LeaderboardShare.safeName(LeaderboardShare.title(context, payload))

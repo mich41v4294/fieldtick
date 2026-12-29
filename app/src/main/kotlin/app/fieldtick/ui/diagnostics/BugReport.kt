@@ -5,14 +5,15 @@ import app.fieldtick.crash.CrashReportsAccess
 import app.fieldtick.crash.WatchCrashFetch
 import app.fieldtick.crash.WatchCrashFormat
 import app.fieldtick.engine.SurveyState
+import app.fieldtick.model.coroutines.runCatchingCancellable
 
 /** Builds the redacted bug-report ZIP (shared by Diagnostics and the post-crash prompt). */
 internal object BugReport {
     suspend fun write(s: SurveyState, p: app.fieldtick.prefs.UiPrefs, files: DiagnosticsFiles, crash: CrashReportsAccess): Uri {
         val r = files.redactor()
-        val settingsJson = runCatching { r.settings(files.settingsSnapshot()) }.getOrElse { "{\"error\":\"settings unavailable\"}" }
+        val settingsJson = runCatchingCancellable { r.settings(files.settingsSnapshot()) }.getOrElse { "{\"error\":\"settings unavailable\"}" }
         // Ask the watch for its crash records (about 3 s at most); no watch, or an old watch app: report it and go on.
-        val watch = runCatching { crash.watchCrashes() }.getOrDefault(WatchCrashFetch.Unreachable)
+        val watch = runCatchingCancellable { crash.watchCrashes() }.getOrDefault(WatchCrashFetch.Unreachable)
         val texts = linkedMapOf(
             "README.txt" to "FieldTick bug report\n\n" + r.text(files.appInfo()) + "\n" + DiagnosticsViewModel.PRIVACY_NOTE +
                 WatchCrashFormat.readmeLine(watch),
@@ -22,10 +23,10 @@ internal object BugReport {
             "settings.json" to settingsJson,
             "ui_prefs.txt" to r.text(p.toString()),
         )
-        val crashes = runCatching { crash.combinedText() }.getOrDefault("")
+        val crashes = runCatchingCancellable { crash.combinedText() }.getOrDefault("")
         if (crashes.isNotBlank()) texts["crashes.txt"] = r.text(crashes)
         if (watch is WatchCrashFetch.Reply) texts["watch-crashes.txt"] = r.text(WatchCrashFormat.text(watch.report))
-        val bt = runCatching { files.bluetoothLog() }.getOrDefault("")
+        val bt = runCatchingCancellable { files.bluetoothLog() }.getOrDefault("")
         if (bt.isNotBlank()) texts["bluetooth-app-log.txt"] = BluetoothAppLog.HEADER + r.text(bt)
         return files.writeBundle(texts)
     }

@@ -114,7 +114,7 @@ class AppDiagnosticsFiles(private val app: FieldTickApp) : DiagnosticsFiles {
     override fun appInfo(): String = buildString {
         val pm = app.packageManager
         val pi = runCatching {
-            if (Build.VERSION.SDK_INT >= 33) pm.getPackageInfo(app.packageName, PackageManager.PackageInfoFlags.of(0))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) pm.getPackageInfo(app.packageName, PackageManager.PackageInfoFlags.of(0))
             else @Suppress("DEPRECATION") pm.getPackageInfo(app.packageName, 0)
         }.getOrNull()
         appendLine("app=${app.packageName} version=${pi?.versionName} (${pi?.longVersionCode})")

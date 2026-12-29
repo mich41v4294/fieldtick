@@ -18,11 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
@@ -73,6 +71,7 @@ import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.SourceHint
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 
@@ -103,7 +102,7 @@ fun SpectrumListScreen(state: SpectrumListUiState, actions: SpectrumListActions,
                     }
                 },
                 navigationIcon = {
-                    FtIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.sp_back), onClick = actions::onBack)
+                    FtBackButton(actions::onBack)
                 },
                 actions = {
                     FtIconButton(Icons.Rounded.FileUpload, stringResource(R.string.sp_import_cd), onClick = actions::onImport)

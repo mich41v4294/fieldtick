@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
@@ -73,6 +72,7 @@ import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.live.LiveFormat
 import app.fieldtick.live.LiveTheme
@@ -106,7 +106,7 @@ fun RockWizardScreen(state: RockWizardUiState, actions: RockWizardActions, modif
                         }
                     },
                     navigationIcon = {
-                        FtIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.rw_back), onClick = actions::onBack)
+                        FtBackButton(actions::onBack)
                     },
                     actions = {
                         FtIconButton(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.rw_help), onClick = actions::onHelp)

@@ -10,7 +10,8 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 ## Which component
 | Need | Use |
 |---|---|
-| Screen frame, app bar, snackbars, keyboard insets | `FtScreenScaffold` (new screens use it; most existing screens still build their own frame; migrating them is planned) |
+| Screen frame, app bar, snackbars, keyboard insets | `FtScreenScaffold` (new screens use it; Settings pages and the sessions list already do, the other existing screens still build their own frame; migrating them is planned). `barBehavior` (`FtBarBehavior`: `Collapsing` default, `Pinned`, `EnterAlways`), `contentMaxWidth` (centred column on tablets), `navigationIcon` (replaces the back arrow, e.g. cancel selection), `topBarFooter` (tab row under the bar). Titles are headings. |
+| Back arrow in a top bar | `FtBackButton` (one shared "Back" label; never a hand-made `IconButton` + `ArrowBack`) |
 | Titled group of free content | `FtSection` |
 | Group of list rows (settings, pickers) | `FtRowGroup` + `FtSwitchRow` / `FtSliderRow` / `FtNavRow` / `FtValueRow` / `FtRadioRow` / `FtContentRow` (Settings still has its own row set; unifying it is planned) |
 | Read-only state (connected, low battery) | `FtStatusChip` (not a button) |

@@ -5,6 +5,7 @@ import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -57,7 +58,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -202,7 +202,7 @@ fun FindDetailScreen(
             AdaptiveTopAppBar(
                 title = { Text(f?.let { findTitle(it) } ?: stringResource(R.string.st_find_title), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 subtitle = { if (f != null) Text(SessionFormat.dateTime(f.wallMs, locale, zone), maxLines = 1) },
-                navigationIcon = { BackButton(actions::onBack) },
+                navigationIcon = { FtBackButton(actions::onBack) },
                 actions = {
                     if (f != null) {
                         FtIconButton(Icons.Rounded.Edit, stringResource(R.string.st_edit_find), onClick = { editing = true })

@@ -12,6 +12,7 @@ import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.ftHorizontalEdgeFade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +35,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FileDownload
@@ -136,7 +136,7 @@ fun SpectrumScreen(
             TopAppBar(
                 navigationIcon = {
                     if (onBack != null) {
-                        FtIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.sp_back), onClick = onBack)
+                        FtBackButton(onBack)
                     }
                 },
                 title = {

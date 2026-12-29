@@ -1,5 +1,7 @@
 package app.fieldtick.ui.permissions
 
+import android.os.Build
+
 /**
  * Just-in-time runtime permissions. Every permission is asked at the moment its feature is first used, after a
  * short in-context explanation. This file is the pure logic (no Android types) so every state is unit tested;
@@ -58,7 +60,7 @@ object PermissionLogic {
     fun permissions(feature: JitFeature, sdk: Int, nearby: (Int) -> List<String> = ::defaultNearby): List<String> = when (feature) {
         JitFeature.BLUETOOTH -> listOf("android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT")
         JitFeature.LOCATION -> listOf(LOCATION_FINE, LOCATION_COARSE)
-        JitFeature.NOTIFICATIONS -> if (sdk >= 33) listOf("android.permission.POST_NOTIFICATIONS") else emptyList()
+        JitFeature.NOTIFICATIONS -> if (sdk >= Build.VERSION_CODES.TIRAMISU) listOf("android.permission.POST_NOTIFICATIONS") else emptyList()
         JitFeature.NEARBY -> nearby(sdk)
         JitFeature.MICROPHONE -> listOf("android.permission.RECORD_AUDIO")
         JitFeature.CAMERA -> listOf("android.permission.CAMERA")
@@ -75,11 +77,11 @@ object PermissionLogic {
      * was simply never asked yet.
      */
     fun groupNearby(sdk: Int, nearby: (Int) -> List<String> = ::defaultNearby): List<String> =
-        nearby(sdk) + if (sdk >= 37) listOf(ACCESS_LOCAL_NETWORK) else emptyList()
+        nearby(sdk) + if (sdk >= Build.VERSION_CODES.CINNAMON_BUN) listOf(ACCESS_LOCAL_NETWORK) else emptyList()
 
     private fun defaultNearby(sdk: Int): List<String> =
         listOf("android.permission.BLUETOOTH_ADVERTISE", "android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_SCAN") +
-            if (sdk >= 33) listOf("android.permission.NEARBY_WIFI_DEVICES") else listOf(LOCATION_FINE, LOCATION_COARSE)
+            if (sdk >= Build.VERSION_CODES.TIRAMISU) listOf("android.permission.NEARBY_WIFI_DEVICES") else listOf(LOCATION_FINE, LOCATION_COARSE)
 
     /** Location is satisfied by either precision; every other feature needs all of its permissions. */
     private fun satisfied(feature: JitFeature, perms: List<String>, probe: PermissionProbe): Boolean =

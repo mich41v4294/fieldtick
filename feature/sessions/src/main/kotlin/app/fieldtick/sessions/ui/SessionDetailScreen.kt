@@ -1,6 +1,5 @@
 package app.fieldtick.sessions.ui
 
-import androidx.compose.runtime.mutableIntStateOf
 import app.fieldtick.designsystem.FtCheckbox
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtMenu
@@ -10,6 +9,7 @@ import app.fieldtick.export.ShareTrim
 import app.fieldtick.export.TrimSpec
 import app.fieldtick.sessions.model.TrimWalk
 import app.fieldtick.sessions.model.TrimWalkSource
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
@@ -84,7 +84,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -264,7 +263,7 @@ fun SessionDetailScreen(
                         )
                     }
                 },
-                navigationIcon = { BackButton(actions::onBack) },
+                navigationIcon = { FtBackButton(actions::onBack) },
                 actions = {
                     if (h != null) {
                         FtIconButton(Icons.Rounded.IosShare, stringResource(R.string.st_export), onClick = { showExport = true })

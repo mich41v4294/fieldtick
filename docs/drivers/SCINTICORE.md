@@ -167,6 +167,18 @@ i.e. against the DPU (a failed forward reads back as the old value; a DPU that s
 sentinels and is reported `FAILED`). The write is based on a fresh read of `0004`, never on the handshake
 snapshot. The serial link verifies the DPU directly (`$REO`/`$REM` read-back after the `$SEO`/`$SEM` ack).
 
+## Why values may differ from the detector's display
+
+- **Smoothing.** The detector's OLED shows the raw value of each 1 s window (cps as an integer, dose rate with two decimals), so it
+  jumps by Poisson noise every second. FieldTick's Live hero shows an adaptive average over up to 10 s by default, which is
+  steadier and follows real changes within a few seconds. Detector settings > Value display > "As on the detector" switches the
+  hero to the raw per-record value (both modes use the same dose rate the detector sends; nothing is recomputed from cps).
+- **±.** ScintiCore reports no uncertainty, so FieldTick uses Poisson counting statistics, `100 / sqrt(counts)` of the 1 s window,
+  for the raw value; for the smoothed value the error shrinks with the length of the averaged window (about 1/sqrt of its length).
+- **Dose.** The detector's total dose counts since the detector started; the session dose in FieldTick starts with the survey and
+  integrates the same dose-rate samples. Recordings and exports always keep the raw per-second values.
+- cps and dose rate are independent quantities (pulse count versus deposited energy), so their ratio is not constant.
+
 ## Simulator
 
 `ScintiCoreSimulatorDriver` (`scinticore-sim`, developer mode) runs `ScintiCoreWimSimulator` behind

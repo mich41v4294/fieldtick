@@ -2,7 +2,7 @@
 
 package app.fieldtick.ui.detectoradd
 
-import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
@@ -214,7 +212,7 @@ fun DetectorRequestRoute(
             TopAppBar(
                 title = { Text(stringResource(R.string.dreq_title)) },
                 navigationIcon = {
-                    FtIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.ft_setup_back), onClick = ::requestBack)
+                    FtBackButton(::requestBack)
                 },
             )
         },

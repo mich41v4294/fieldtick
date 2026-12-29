@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Refresh
@@ -65,6 +64,7 @@ import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.StaticChip
 import app.fieldtick.detector.DetectorDiagnostics
 import app.fieldtick.detector.DetectorIdentity
@@ -105,7 +105,7 @@ fun DetectorInfoScreen(state: DetectorInfoUiState, actions: DetectorInfoActions,
                 title = { Text(stringResource(R.string.dinfo_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 subtitle = d?.let { { Text(listOf(it.identity.vendor, it.identity.model).distinct().joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                 navigationIcon = {
-                    FtIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.dinfo_back), onClick = actions::onBack)
+                    FtBackButton(actions::onBack)
                 },
                 actions = {
                     FtIconButton(Icons.Rounded.Refresh, stringResource(R.string.dinfo_refresh), onClick = actions::onRefresh, enabled = state.connected && !state.loading)

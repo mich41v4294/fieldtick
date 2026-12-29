@@ -71,6 +71,7 @@ import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.LocalGloveMode
+import app.fieldtick.detector.CustomDetectorConfig
 import app.fieldtick.importer.DetectorSettingsAction
 import app.fieldtick.importer.ImportErrorCode
 import app.fieldtick.importer.ImportHubUiState
@@ -792,9 +793,9 @@ private fun AppSettingsPreview(
 
 @Composable
 private fun DetectorConfigPreview(p: ImportPreview.DetectorConfig) {
-    Text(p.envelope.displayName, style = MaterialTheme.typography.titleSmall)
+    Text(p.config.displayName, style = MaterialTheme.typography.titleSmall)
     Text(
-        stringResource(R.string.imp_det_cfg_driver, p.envelope.driverId, p.envelope.version),
+        stringResource(R.string.imp_det_cfg_driver, p.config.driverId, CustomDetectorConfig.VERSION),
         style = MaterialTheme.typography.bodyMedium,
     )
     Text(

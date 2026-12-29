@@ -69,7 +69,7 @@ class RockWizardInteractionTest {
     @Test
     fun staleBackgroundOffersCaptureAndSkip() {
         val r = show(RockWizardSamples.backgroundStale())
-        compose.onNodeWithText("Background is 1 h old — measure it again here").assertIsDisplayed()
+        compose.onNodeWithText("Background is 1\u00A0h old — measure it again here").assertIsDisplayed()
         compose.onNodeWithText("Measure background (60\u00A0s)").performClick()
         compose.onNodeWithText("Skip (not standard)").performClick()
         assertThat(r.calls).containsExactly("bg", "skip").inOrder()

@@ -29,6 +29,7 @@ fun SurveyState.toCarFacts(): CarEngineFacts {
         },
         recordingActive = recording.active,
         recordingSessionId = recording.activeSessionId,
+        muted = audio.muted,
     )
 }
 
@@ -38,7 +39,6 @@ fun UiPrefs.toCarSettings() = CarSettings(
     voiceCues = carVoiceCues,
     suggestEnter = carSuggestEnter,
     passenger = carPassenger,
-    muted = carMuted,
 )
 
 fun UiPrefs.withCarSettings(s: CarSettings) = copy(
@@ -47,7 +47,6 @@ fun UiPrefs.withCarSettings(s: CarSettings) = copy(
     carVoiceCues = s.voiceCues,
     carSuggestEnter = s.suggestEnter,
     carPassenger = s.passenger,
-    carMuted = s.muted,
 )
 
 fun UiPrefs.carSuggestionMemory() = SuggestionMemory(

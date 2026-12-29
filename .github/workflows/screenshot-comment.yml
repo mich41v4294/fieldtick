@@ -1,0 +1,50 @@
+name: Screenshot comment
+
+# Shows the Roborazzi screenshot changes of a pull request (before | diff | after for changed screens, the image alone
+# for new ones) in ONE sticky comment on the pull request. ci.yml's `screenshots` job builds the `screenshot-report`
+# artifact; this workflow runs after CI has completed.
+#
+# Why workflow_run: a pull request from a fork gets a read-only token, so it cannot comment itself. This workflow runs
+# in the context of the default branch with write access, which is only safe because it
+#   - never checks out or runs pull request code (the checkout below is the default branch: our own trusted scripts), and
+#   - treats the artifact as untrusted data: only a manifest and small .png files with safe names are accepted
+#     (.github/scripts/pr-screenshots.py), and the pull request is found through the API and must have the head SHA
+#     of the CI run. Event data reaches the script through env, never through `run:` interpolation.
+# Images are pushed to the orphan branch `pr-screenshots` (pr-<number>/<sha7>/), which screenshot-cleanup.yml prunes.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+# Pushes to the shared branch race with each other; the script re-clones and retries on a rejected push. (No shared
+# concurrency group: a group keeps only one pending run, which would silently drop the comment of another pull request.)
+concurrency:
+  group: screenshot-comment-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    name: Comment the screenshot changes
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read          # download the artifact of the CI run
+      contents: write        # push the images to the `pr-screenshots` branch
+      pull-requests: write   # create or update the comment
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      # The default branch (never the pull request): only for .github/scripts/pr-screenshots.py.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Publish the screenshots and update the comment
+        run: python3 .github/scripts/pr-screenshots.py publish

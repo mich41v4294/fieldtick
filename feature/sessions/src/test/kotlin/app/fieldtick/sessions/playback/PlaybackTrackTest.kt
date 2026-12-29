@@ -340,7 +340,7 @@ class PlaybackTrackTest {
         val r = PlaybackReading(timeMs = 0, doseMicroSvH = 0.234, cps = 18.2, speedMps = Double.NaN, elevationM = Double.NaN, distanceM = 1234.0)
         val cells = ReadoutText.cells(r, labels, Locale.US, ZoneOffset.UTC, DoseRateUnit.MICRO_SV_H)
         assertThat(cells.first { it.label == "Elevation" }.value).isEqualTo("not recorded")
-        assertThat(cells.first { it.label == "Speed" }.value).isEqualTo("—")
+        assertThat(cells.first { it.label == "Speed" }.value).isEqualTo("–")
         assertThat(cells.first { it.label == "From start" }.value).isEqualTo("1.2\u00a0km")
         assertThat(cells.first { it.label == "Dose rate" }.isDose).isTrue()
         val spoken = ReadoutText.spoken(r, labels, Locale.US, ZoneOffset.UTC, DoseRateUnit.MICRO_SV_H)

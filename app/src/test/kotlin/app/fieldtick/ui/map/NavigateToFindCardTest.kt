@@ -47,7 +47,7 @@ class NavigateToFindCardTest {
         // ~100 m south of the target, facing east: the target lies to the left.
         show(MapPosition(50.0 - 100 / 111_320.0, 14.0, 4f, headingDeg = 90f))
         // The merged card describes itself; the turn text names the direction the arrow shows.
-        compose.onNodeWithContentDescription("Odval u potoka 10, 100 m, Turn\u00A0left\u00A090°", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Odval u potoka 10, 100\u00A0m, Turn\u00A0left\u00A090°", substring = true).assertExists()
     }
 
     @Test

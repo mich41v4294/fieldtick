@@ -8,10 +8,13 @@ Generated from `settings.gradle.kts` and the `api`/`implementation`/`compileOnly
 
 ```mermaid
 graph LR
+  core_geo[":core:geo"]
   core_model[":core:model"]
+  core_model --> core_geo
   core_terrain[":core:terrain"]
   core_terrain --> core_model
   core_geosearch[":core:geosearch"]
+  core_geosearch --> core_geo
   core_geosearch --> core_model
   core_protocol[":core:protocol"]
   core_detector[":core:detector"]
@@ -69,6 +72,7 @@ graph LR
   core_data --> core_location
   core_data --> core_model
   core_location[":core:location"]
+  core_location --> core_geo
   core_location --> core_model
   feature_map[":feature:map"]
   feature_map --> core_designsystem
@@ -135,6 +139,7 @@ graph LR
   core_drive_api[":core:drive-api"]
   core_drive_api --> core_data
   core_integration_schema[":core:integration-schema"]
+  core_integration_schema --> core_geo
   core_integration_mqtt[":core:integration-mqtt"]
   core_integration_mqtt --> core_integration_schema
   core_wearbridge[":core:wearbridge"]
@@ -148,6 +153,7 @@ graph LR
   core_qr --> core_brother
   core_spake2[":core:spake2"]
   core_group[":core:group"]
+  core_group --> core_geo
   core_group --> core_model
   core_group --> core_spake2
   core_group_transport_nearby[":core:group-transport-nearby"]
@@ -217,9 +223,10 @@ graph LR
 
 | Module | Depends on |
 |---|---|
-| `:core:model` | none |
+| `:core:geo` | none |
+| `:core:model` | `:core:geo` |
 | `:core:terrain` | `:core:model` |
-| `:core:geosearch` | `:core:model` |
+| `:core:geosearch` | `:core:geo`, `:core:model` |
 | `:core:protocol` | none |
 | `:core:detector` | `:core:model` |
 | `:core:detector-testkit` | `:core:detector` |
@@ -246,7 +253,7 @@ graph LR
 | `:core:audiopulse-android` | `:core:audiopulse`, `:core:detector` |
 | `:core:audio` | `:core:audiologic` |
 | `:core:data` | `:core:detector`, `:core:group`, `:core:location`, `:core:model` |
-| `:core:location` | `:core:model` |
+| `:core:location` | `:core:geo`, `:core:model` |
 | `:feature:map` | `:core:designsystem`, `:core:export`, `:core:model` |
 | `:feature:live` | `:core:designsystem`, `:core:model` |
 | `:feature:spectrum` | `:core:designsystem`, `:core:model`, `:core:signal` |
@@ -263,14 +270,14 @@ graph LR
 | `:feature:group` | `:core:designsystem`, `:core:model`, `:core:qr` |
 | `:core:drive` | `:core:data`, `:core:drive-api` |
 | `:core:drive-api` | `:core:data` |
-| `:core:integration-schema` | none |
+| `:core:integration-schema` | `:core:geo` |
 | `:core:integration-mqtt` | `:core:integration-schema` |
 | `:core:wearbridge` | `:core:model` |
 | `:core:brother` | none |
 | `:core:car` | `:core:audiologic`, `:core:export`, `:core:model` |
 | `:core:qr` | `:core:brother` |
 | `:core:spake2` | none |
-| `:core:group` | `:core:model`, `:core:spake2` |
+| `:core:group` | `:core:geo`, `:core:model`, `:core:spake2` |
 | `:core:group-transport-nearby` | `:core:group` |
 | `:core:group-transport-lan` | `:core:group` |
 | `:core:adb` | `:core:spake2` |

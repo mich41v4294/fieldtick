@@ -58,7 +58,6 @@ import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.Trend
 import app.fieldtick.wear.R
 import app.fieldtick.wear.WatchActivity
-import app.fieldtick.wear.WatchNotifications
 import app.fieldtick.wear.logic.Fmt
 import app.fieldtick.wear.logic.GaugeGeometry
 import app.fieldtick.wear.logic.LogScale
@@ -164,7 +163,7 @@ object DoseTile {
 
     fun MaterialScope.layout(m: SurfaceModel, feedback: TileFeedback?, nonce: Long, nowWallMs: Long = System.currentTimeMillis()): LayoutElement {
         val d = Dims(deviceConfiguration.screenWidthDp)
-        val levelArgb = WatchNotifications.levelArgb(m.level)
+        val levelArgb = WatchPalette.level(m.level)
         val sessionOn = m.status == SurfaceStatus.LIVE || m.status == SurfaceStatus.LAGGING || m.status == SurfaceStatus.DETECTOR_OFFLINE
         val root = Box.Builder().setWidth(expand()).setHeight(expand())
             .setModifiers(ModifiersBuilders.Modifiers.Builder().setBackground(background(BLACK)).build())
@@ -300,7 +299,7 @@ object DoseTile {
                         col.addContent(spacer(h = 2f))
                         val whyText = text(
                             why.layoutString, typography = if (sessionOn) Typography.BODY_SMALL else Typography.BODY_MEDIUM,
-                            color = WatchNotifications.levelArgb(AlarmLevel.CONNECTION_LOST).argb, maxLines = 2,
+                            color = WatchPalette.level(AlarmLevel.CONNECTION_LOST).argb, maxLines = 2,
                         )
                         // Between the buttons the text gets a fixed width so it wraps instead of pushing them out.
                         val middle = if (sessionOn) {
@@ -347,7 +346,7 @@ object DoseTile {
     private fun MaterialScope.statusRow(m: SurfaceModel, d: Dims): LayoutElement {
         val row = Row.Builder().setWidth(wrap()).setHeight(wrap()).setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
         val phoneLost = m.status == SurfaceStatus.STALE || m.phoneReachable == false
-        val phoneColor = WatchNotifications.levelArgb(
+        val phoneColor = WatchPalette.level(
             when {
                 phoneLost -> AlarmLevel.CONNECTION_LOST
                 m.status == SurfaceStatus.LAGGING -> AlarmLevel.NOTICE
@@ -369,7 +368,7 @@ object DoseTile {
         }
         if (m.batteryPct >= 0) {
             val low = m.batteryPct <= 20
-            val c = if (low) WatchNotifications.levelArgb(AlarmLevel.WARNING) else colorScheme.onSurfaceVariant.staticArgb
+            val c = if (low) WatchPalette.level(AlarmLevel.WARNING) else colorScheme.onSurfaceVariant.staticArgb
             row.addContent(spacer(w = 4f))
             row.addContent(
                 Row.Builder().setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
@@ -398,7 +397,7 @@ object DoseTile {
         val hero = SurfaceFormat.hero(m)
         val value = if (m.showsRate) hero.value else ComplicationFactory.DASH
         val color = when {
-            !m.showsRate && m.status == SurfaceStatus.STALE -> WatchNotifications.levelArgb(AlarmLevel.CONNECTION_LOST)
+            !m.showsRate && m.status == SurfaceStatus.STALE -> WatchPalette.level(AlarmLevel.CONNECTION_LOST)
             !m.showsRate -> GREY
             m.status == SurfaceStatus.LAGGING -> (levelArgb and 0x00FFFFFF) or (0x8C shl 24)
             else -> levelArgb
@@ -462,7 +461,7 @@ object DoseTile {
         // Evidence chips, as in the app: filled only while their own measure is elevated (ratio >= 3x, excess >= 4 sigma),
         // always in the hero's level colour (yellow heads-up while no alarm is up), so they never disagree with it.
         val evidenceLevel = if (m.level == AlarmLevel.WARNING || m.level == AlarmLevel.DANGER) m.level else AlarmLevel.NOTICE
-        val evidence = WatchNotifications.levelArgb(evidenceLevel)
+        val evidence = WatchPalette.level(evidenceLevel)
         val ratioHighlight = if (m.ratio.isFinite() && m.ratio >= 3f) evidence else null
         val sigmaHighlight = if (m.sigma.isFinite() && m.sigma >= 4f) evidence else null
         return Row.Builder().setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
@@ -598,7 +597,8 @@ object DoseTile {
     private fun MaterialScope.clockText(wallMs: Long?): String =
         wallMs?.let { DateFormat.getTimeFormat(context).format(Date(it)) } ?: ComplicationFactory.DASH
 
-    private fun onLevel(level: AlarmLevel): Int = if (level == AlarmLevel.DANGER) WHITE else BLACK
+    /** Ink on a level-coloured fill: the shared palette's choice (dark on every level, WCAG AA on black-surface colours). */
+    private fun onLevel(level: AlarmLevel): Int = WatchPalette.ink(level)
 
     /** A tap that reloads the tile; [DoseTileService] reads the id and sends the action to the phone. */
     private fun actionClickable(action: WatchAction, nonce: Long): Clickable = clickable(loadAction(), TileClicks.id(action, nonce))
@@ -615,8 +615,8 @@ object DoseTile {
     )
 
     private const val BLACK = 0xFF000000.toInt()
-    private const val WHITE = 0xFFFFFFFF.toInt()
-    private const val GREY = 0xFF888888.toInt()
-    private const val TICK = 0xBFFFFFFF.toInt()
-    private const val REC_RED = 0xFFFF4040.toInt()
+    private const val GREY = WatchPalette.NO_DATA
+    /** Safety-ladder ticks: the on-black white at 75 % (the phone-side gauge draws the same). */
+    private const val TICK = (WatchPalette.ON_BLACK and 0xFFFFFF) or (0xBF shl 24)
+    private val REC_RED = WatchPalette.RECORDING
 }

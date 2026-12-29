@@ -1,5 +1,6 @@
 package app.fieldtick.map.ui
 
+import app.fieldtick.map.MapPalette
 import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.AlarmLevel
 import android.graphics.Bitmap
@@ -292,11 +293,11 @@ internal class MapOverlays {
         val TRACK_LAYERS = arrayOf(L_FROZEN_CASING, L_FROZEN, L_TAIL_CASING, L_TAIL, L_TAIL_DOT)
 
         private const val HEADING_IMAGE = "ft-heading-cone"
-        private const val POSITION_COLOR = "#1a73e8"
-        private const val STALE_COLOR = "#80868b"
-        private const val GUIDE_COLOR = "#1a73e8"
-        /** = levelColor(AlarmLevel.CONNECTION_LOST) (connection lost → where the detector was last heard). */
-        private const val DETECTOR_COLOR = "#6a1b9a"
+        private val POSITION_COLOR = MapPalette.hex(MapPalette.POSITION)
+        private val STALE_COLOR = MapPalette.hex(MapPalette.POSITION_STALE)
+        private val GUIDE_COLOR = MapPalette.hex(MapPalette.POSITION)
+        /** Connection lost → where the detector was last heard: the shared level colour, not a copy. */
+        private val DETECTOR_COLOR = MapPalette.hex(MapPalette.DETECTOR_LAST_HEARD)
 
         /** A soft "beam" cone pointing up from the bitmap centre (the position dot sits on top). */
         private fun headingBitmap(density: Float): Bitmap {
@@ -314,7 +315,7 @@ internal class MapOverlays {
                 close()
             }
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = RadialGradient(cx, cy, r, 0xC01A73E8.toInt(), 0x001A73E8, Shader.TileMode.CLAMP)
+                shader = RadialGradient(cx, cy, r, MapPalette.withAlpha(MapPalette.POSITION, 0xC0), MapPalette.withAlpha(MapPalette.POSITION, 0), Shader.TileMode.CLAMP)
             }
             c.drawPath(path, paint)
             return bmp

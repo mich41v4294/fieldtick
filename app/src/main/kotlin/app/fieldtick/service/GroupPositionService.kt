@@ -12,6 +12,7 @@ import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import app.fieldtick.MainActivity
+import app.fieldtick.notify.FieldTickNotification
 import app.fieldtick.R
 import app.fieldtick.notify.NotificationChannels
 import app.fieldtick.app
@@ -85,15 +86,14 @@ class GroupPositionService : LifecycleService() {
         val stop = PendingIntent.getService(
             this, 6, Intent(this, GroupPositionService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
         )
-        return NotificationCompat.Builder(this, NotificationChannels.GROUP_POSITION)
-            .setSmallIcon(R.drawable.ic_stat_radiation)
+        return FieldTickNotification.base(this, NotificationChannels.GROUP_POSITION)
             .setContentTitle(getString(R.string.ft_grp_pos_notif_title))
             .setContentText(getString(R.string.ft_grp_pos_notif_text))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(AndroidAlarmNotifier.openApp(this))
-            .addAction(0, getString(R.string.ft_grp_pos_notif_stop), stop)
+            .addAction(R.drawable.ic_widget_stop, getString(R.string.ft_grp_pos_notif_stop), stop)
             .build()
     }
 

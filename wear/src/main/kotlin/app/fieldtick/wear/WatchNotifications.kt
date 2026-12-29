@@ -10,7 +10,7 @@ import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import app.fieldtick.model.AlarmLevel
-import app.fieldtick.model.LevelPalette
+import app.fieldtick.wear.ui.WatchPalette
 
 object WatchNotifications {
     private const val TAG = "FieldTick"
@@ -127,7 +127,7 @@ object WatchNotifications {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setColor(levelArgb(a.level))
+            .setColor(WatchPalette.level(a.level))
             .setColorized(true)
             .setWhen(a.wallMs)
             .setShowWhen(true)
@@ -161,7 +161,7 @@ object WatchNotifications {
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setColor(levelArgb(AlarmLevel.NOTICE))
+            .setColor(WatchPalette.level(AlarmLevel.NOTICE))
             .setWhen(wallMs)
             .setShowWhen(true)
             .setContentIntent(openAppIntent(context))
@@ -187,7 +187,7 @@ object WatchNotifications {
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setColor(levelArgb(AlarmLevel.CONNECTION_LOST))
+            .setColor(WatchPalette.level(AlarmLevel.CONNECTION_LOST))
             .setContentIntent(openAppIntent(context))
             .setAutoCancel(true)
             .build()
@@ -205,7 +205,7 @@ object WatchNotifications {
             .setContentText(text.ifEmpty { title })
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setColor(levelArgb(level))
+            .setColor(WatchPalette.level(level))
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .setTimeoutAfter(TEST_TIMEOUT_MS)
@@ -286,6 +286,4 @@ object WatchNotifications {
     fun cancelArmGuard(context: Context) {
         context.getSystemService(NotificationManager::class.java)?.cancel(ID_ARM_GUARD)
     }
-
-    fun levelArgb(level: AlarmLevel): Int = LevelPalette.color(level, LevelPalette.Variant.ON_BLACK)
 }

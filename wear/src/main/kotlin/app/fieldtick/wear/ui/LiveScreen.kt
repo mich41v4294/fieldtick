@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -34,11 +33,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -55,6 +52,7 @@ import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LevelPalette
 import app.fieldtick.model.Trend
 import app.fieldtick.wear.LiveStore
 import app.fieldtick.wear.R
@@ -69,8 +67,6 @@ import app.fieldtick.wear.logic.SparkWindow
 import app.fieldtick.wearbridge.LiveFrame
 import kotlinx.coroutines.delay
 import kotlin.math.abs
-
-private val ROCK_BLUE = Color(0xFF7FD3FF)
 
 @Composable
 fun LiveScreen(prefs: WatchPrefs) {
@@ -113,7 +109,7 @@ fun LiveScreen(prefs: WatchPrefs) {
     val color = levelColor(level)
     val valueShown = freshness == Freshness.LIVE || freshness == Freshness.LAGGING
 
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberWearHaptics()
     var rotaryAcc by remember { mutableFloatStateOf(0f) }
 
     // Burn-in protection: move everything (gauge included) a few dp each ambient update,
@@ -133,7 +129,7 @@ fun LiveScreen(prefs: WatchPrefs) {
                     rotaryAcc = 0f
                     if (next != window) {
                         prefs.setSparkWindow(next)
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        haptics.tick()
                     }
                 }
                 true
@@ -145,7 +141,7 @@ fun LiveScreen(prefs: WatchPrefs) {
         if (f != null && freshness != Freshness.SESSION_ENDED) {
             DoseGauge(
                 fraction = if (valueShown) LogScale.DOSE_RATE.fraction(f.doseRateMicroSvH) else 0f,
-                color = if (valueShown) color else Color.Gray,
+                color = if (valueShown) color else Color(WatchPalette.AMBIENT_DIM),
                 ambient = amb.ambient,
             )
             if (f.rockProgress >= 0f && !amb.ambient) RockRing(f.rockProgress)
@@ -172,33 +168,28 @@ fun LiveScreen(prefs: WatchPrefs) {
                     StatusRow(f, freshness, reachable, amb.ambient)
                     Text(
                         stringResource(R.string.live_no_data),
-                        color = if (amb.ambient) Color.White else color,
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Black,
-                        textAlign = TextAlign.Center,
-                        style = if (amb.ambient) TextStyle(drawStyle = Stroke(width = 2f)) else TextStyle.Default,
+                        color = if (amb.ambient) Color(WatchPalette.ON_BLACK) else color,
+                        style = WearType.statement(28.sp, FontWeight.Black).let { if (amb.ambient) it.copy(drawStyle = Stroke(width = 2f)) else it },
                     )
                     // The only text that changes with the clock: it alone recomposes every second.
                     PhoneSilentAge { nowState.value - latest.atElapsed }
                     Text(
                         stringResource(R.string.live_last_value, "${SurfaceFormat.rate(f.doseRateMicroSvH)}"),
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.Gray,
+                        color = Color(WatchPalette.AMBIENT_DIM),
                     )
                 }
                 freshness == Freshness.DETECTOR_OFFLINE -> {
                     StatusRow(f, freshness, reachable, amb.ambient)
                     Text(
                         linkName(f.link),
-                        color = if (amb.ambient) Color.White else levelColor(AlarmLevel.CONNECTION_LOST),
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
+                        color = if (amb.ambient) Color(WatchPalette.ON_BLACK) else levelColor(AlarmLevel.CONNECTION_LOST),
+                        style = WearType.statement(20.sp, FontWeight.Bold),
                     )
                     Text(
                         stringResource(R.string.live_last_value, "${SurfaceFormat.rate(f.doseRateMicroSvH)}"),
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.Gray,
+                        color = Color(WatchPalette.AMBIENT_DIM),
                     )
                 }
                 else -> LiveValues(
@@ -211,7 +202,7 @@ fun LiveScreen(prefs: WatchPrefs) {
                     onToggleUnits = {
                         prefs.setHeroCps(!heroCps)
                         app.fieldtick.wear.surfaces.Surfaces.refreshAll(surfacesContext)
-                        haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                        haptics.select()
                     },
                     sparkline = {
                         // At large font scales the enlarged hero/labels leave no room inside the circle and the
@@ -235,12 +226,12 @@ private fun Message(@DrawableRes icon: Int, title: String, line: String?, hint: 
         Modifier
             .size(44.dp)
             .background(if (amb) Color.Transparent else MaterialTheme.colorScheme.primaryContainer, CircleShape)
-            .border(if (amb) 1.dp else 0.dp, if (amb) Color.Gray else Color.Transparent, CircleShape),
+            .border(if (amb) 1.dp else 0.dp, if (amb) Color(WatchPalette.AMBIENT_DIM) else Color.Transparent, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp),
-            tint = if (amb) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
+            tint = if (amb) Color(WatchPalette.ON_BLACK) else MaterialTheme.colorScheme.onPrimaryContainer,
         )
     }
     Spacer(Modifier.height(8.dp))
@@ -290,7 +281,7 @@ private fun LiveValues(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val heroColor = when {
-            ambient -> Color.White
+            ambient -> Color(WatchPalette.ON_BLACK)
             dim -> color.copy(alpha = 0.55f)
             else -> color
         }
@@ -305,7 +296,7 @@ private fun LiveValues(
                 drawStyle = if (ambient) Stroke(width = 2.5f) else null,
             ),
             maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = if (compact) 42.sp else 52.sp, stepSize = 2.sp),
+            autoSize = WearType.heroAutoSize(compact),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Plain unit text, no container (tapping the value switches units; TalkBack announces it).
@@ -321,7 +312,7 @@ private fun LiveValues(
                 ),
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
-                tint = if (ambient) Color.White else MaterialTheme.colorScheme.onSurface,
+                tint = if (ambient) Color(WatchPalette.ON_BLACK) else MaterialTheme.colorScheme.onSurface,
             )
         }
     }
@@ -351,13 +342,12 @@ private fun LiveValues(
     } else {
         "${Fmt.cps(f.cps)} ${stringResource(R.string.unit_cps)} ${Fmt.errPct(f.cpsErrPct)}".trim()
     }
-    Text(secondary, style = MaterialTheme.typography.bodySmall, color = if (ambient) Color.LightGray else MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(secondary, style = MaterialTheme.typography.bodySmall, color = if (ambient) Color(WatchPalette.AMBIENT_SECONDARY) else MaterialTheme.colorScheme.onSurfaceVariant)
     sparkline()
 }
 
-/** Black or white, whichever reads better on [fill] (the level colours are fixed, see [onLevelColor]). */
-private fun onColorFor(fill: Color): Color =
-    if ((fill.luminance() + 0.05f) / 0.05f >= 1.05f / (fill.luminance() + 0.05f)) Color.Black else Color.White
+/** Ink on [fill]: the shared palette's dark or light ink, whichever contrasts more. */
+private fun onColorFor(fill: Color): Color = Color(LevelPalette.inkOn(fill.toArgb()))
 
 @Composable
 private fun Chip(text: String, highlight: Color?, ambient: Boolean, cd: String) {
@@ -365,7 +355,7 @@ private fun Chip(text: String, highlight: Color?, ambient: Boolean, cd: String) 
     val mod = if (highlight != null && !ambient) {
         Modifier.background(highlight, shape)
     } else {
-        Modifier.border(1.dp, if (ambient) Color.Gray else MaterialTheme.colorScheme.outline, shape)
+        Modifier.border(1.dp, if (ambient) Color(WatchPalette.AMBIENT_DIM) else MaterialTheme.colorScheme.outline, shape)
     }
     Box(mod.padding(horizontal = 8.dp, vertical = 1.dp).clearAndSetSemantics { contentDescription = cd }) {
         Text(
@@ -379,7 +369,7 @@ private fun Chip(text: String, highlight: Color?, ambient: Boolean, cd: String) 
 @Composable
 private fun StatusRow(f: LiveFrame, freshness: Freshness, reachable: Boolean?, ambient: Boolean) {
     val phoneColor = when {
-        ambient -> Color.LightGray
+        ambient -> Color(WatchPalette.AMBIENT_SECONDARY)
         freshness == Freshness.SILENT || reachable == false -> levelColor(AlarmLevel.CONNECTION_LOST)
         freshness == Freshness.LAGGING -> levelColor(AlarmLevel.NOTICE)
         else -> levelColor(AlarmLevel.NONE)
@@ -410,7 +400,7 @@ private fun StatusRow(f: LiveFrame, freshness: Freshness, reachable: Boolean?, a
         }
         if (f.recording) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_record), contentDescription = stringResource(R.string.cd_recording), modifier = Modifier.size(10.dp), tint = if (ambient) Color.LightGray else Color(0xFFFF4040))
+                Icon(painterResource(R.drawable.ic_record), contentDescription = stringResource(R.string.cd_recording), modifier = Modifier.size(10.dp), tint = if (ambient) Color(WatchPalette.AMBIENT_SECONDARY) else Color(WatchPalette.RECORDING))
                 // Small watches: the red dot alone (the label would touch the rock ring).
                 if (!isCompactScreen()) Text(stringResource(R.string.rec), style = MaterialTheme.typography.labelSmall)
             }
@@ -419,7 +409,7 @@ private fun StatusRow(f: LiveFrame, freshness: Freshness, reachable: Boolean?, a
             Text(
                 stringResource(R.string.rock_progress, (f.rockProgress * 100).toInt().coerceIn(0, 100)),
                 style = MaterialTheme.typography.labelSmall,
-                color = if (ambient) Color.LightGray else ROCK_BLUE,
+                color = if (ambient) Color(WatchPalette.AMBIENT_SECONDARY) else Color(WatchPalette.ROCK),
             )
         }
     }
@@ -469,7 +459,7 @@ private fun SparkBlock(now: State<Long>, window: SparkWindow, heroCps: Boolean, 
             modifier = Modifier.width(if (isCompactScreen()) 76.dp else 96.dp).height(if (isCompactScreen()) 20.dp else 24.dp),
         )
         // The window is announced by the crown haptic; on small screens the label would touch the gauge.
-        if (!isCompactScreen()) Text(label, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+        if (!isCompactScreen()) Text(label, style = MaterialTheme.typography.labelSmall, color = Color(WatchPalette.AMBIENT_DIM))
     }
 }
 

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Image
@@ -36,7 +37,7 @@ import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -258,7 +259,7 @@ private fun ImportItemCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val badgeIcon = when {
                     failed?.securityViolation == true -> Icons.Rounded.Security
-                    failed != null -> Icons.Rounded.ErrorOutline
+                    failed != null -> Icons.Rounded.Error
                     done != null -> Icons.Rounded.CheckCircle
                     else -> kind.icon()
                 }
@@ -821,7 +822,7 @@ private fun WarningBanner(text: String) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.Top) {
-            Icon(Icons.Rounded.WarningAmber, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Warning, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(text, style = MaterialTheme.typography.bodySmall)
         }
@@ -865,7 +866,7 @@ private fun ImportKind.icon(): ImageVector = when (this) {
     ImportKind.APP_SETTINGS -> Icons.Rounded.Settings
     ImportKind.DETECTOR_CONFIG -> Icons.Rounded.Memory
     ImportKind.TRIP -> Icons.Rounded.Share
-    ImportKind.UNKNOWN -> Icons.Rounded.ErrorOutline
+    ImportKind.UNKNOWN -> Icons.Rounded.ErrorOutline // a file kind, not an error state
 }
 
 private fun ImportKind.labelRes(): Int = when (this) {

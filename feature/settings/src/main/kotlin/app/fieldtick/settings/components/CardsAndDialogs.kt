@@ -18,9 +18,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -71,8 +71,8 @@ fun NoticeCard(
     icon: ImageVector = when (kind) {
         NoticeKind.INFO -> Icons.Rounded.Info
         NoticeKind.SUCCESS -> Icons.Rounded.CheckCircle
-        NoticeKind.WARNING -> Icons.Rounded.WarningAmber
-        NoticeKind.ERROR -> Icons.Rounded.ErrorOutline
+        NoticeKind.WARNING -> Icons.Rounded.Warning
+        NoticeKind.ERROR -> Icons.Rounded.Error
     },
     actions: (@Composable () -> Unit)? = null,
 ) {
@@ -136,7 +136,7 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     destructive: Boolean = true,
-    icon: ImageVector? = Icons.Rounded.WarningAmber,
+    icon: ImageVector? = Icons.Rounded.Warning,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,

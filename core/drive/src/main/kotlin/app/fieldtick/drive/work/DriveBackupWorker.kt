@@ -129,7 +129,7 @@ class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineW
         private fun progressNotification(context: Context, progress: Float?): Notification {
             ensureChannel(context)
             return NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.stat_sys_upload)
+                .setSmallIcon(R.drawable.ic_stat_drive_upload)
                 .setContentTitle(context.getString(R.string.drive_worker_progress_title))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
@@ -171,7 +171,7 @@ class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineW
             nm.notify(
                 FAILURE_NOTIFICATION_ID,
                 NotificationCompat.Builder(context, CHANNEL_ID)
-                    .setSmallIcon(android.R.drawable.stat_notify_error)
+                    .setSmallIcon(R.drawable.ic_stat_drive_error)
                     .setContentTitle(context.getString(R.string.drive_worker_failed_title))
                     .setContentText(message)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(message))

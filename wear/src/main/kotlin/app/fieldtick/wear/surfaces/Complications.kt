@@ -30,6 +30,7 @@ import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.LinkState
 import app.fieldtick.wear.R
 import app.fieldtick.wear.WatchNotifications
+import app.fieldtick.wear.ui.WatchPalette
 import app.fieldtick.wear.logic.Fmt
 import app.fieldtick.wear.logic.Quantity
 import app.fieldtick.wear.logic.SurfaceFormat
@@ -292,7 +293,7 @@ class ComplicationFactory(
     }
 
     private fun levelColour(m: SurfaceModel): Int =
-        if (levelCode(m) == LEVEL_CODE_NO_DATA) NO_DATA_ARGB else WatchNotifications.levelArgb(m.level)
+        if (levelCode(m) == LEVEL_CODE_NO_DATA) NO_DATA_ARGB else WatchPalette.level(m.level)
 
     /** "Detector offline · ×1.4 background · 1.2σ · Battery 82% · REC" — whatever applies, in that order. */
     private fun statusDetails(m: SurfaceModel): String {
@@ -381,19 +382,19 @@ class ComplicationFactory(
         /** The status gauge: value 0..[LEVEL_CODE_MAX], [LEVEL_CODE_NO_DATA] = nothing live to show. */
         const val LEVEL_CODE_NO_DATA = 5
         const val LEVEL_CODE_MAX = 5
-        private const val NO_DATA_ARGB = 0xFF8B9298.toInt()
+        private val NO_DATA_ARGB = WatchPalette.NO_DATA
 
         /** Green → amber → orange → red along the log gauge (a hint; the watch face may ignore it). */
         private val RAMP = intArrayOf(
-            WatchNotifications.levelArgb(AlarmLevel.NONE),
-            WatchNotifications.levelArgb(AlarmLevel.NOTICE),
-            WatchNotifications.levelArgb(AlarmLevel.WARNING),
-            WatchNotifications.levelArgb(AlarmLevel.DANGER),
+            WatchPalette.level(AlarmLevel.NONE),
+            WatchPalette.level(AlarmLevel.NOTICE),
+            WatchPalette.level(AlarmLevel.WARNING),
+            WatchPalette.level(AlarmLevel.DANGER),
         )
         private val RAMP_DOSE = intArrayOf(
-            WatchNotifications.levelArgb(AlarmLevel.NONE),
-            WatchNotifications.levelArgb(AlarmLevel.NOTICE),
-            WatchNotifications.levelArgb(AlarmLevel.WARNING),
+            WatchPalette.level(AlarmLevel.NONE),
+            WatchPalette.level(AlarmLevel.NOTICE),
+            WatchPalette.level(AlarmLevel.WARNING),
         )
 
         val PREVIEW_MODEL = SurfaceModel(

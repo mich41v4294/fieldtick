@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.fieldtick.MainActivity
+import app.fieldtick.notify.FieldTickNotification
 import app.fieldtick.R
 import app.fieldtick.notify.NotificationChannels
 import app.fieldtick.data.doselog.LevelCrossing
@@ -81,8 +82,7 @@ class DoseLevelNotifier(
         if (!NotificationChannels.canPost(context, CHANNEL)) return
         val id = BASE + c.period.ordinal
         val open = PendingIntent.getActivity(context, id, MainActivity.openLiveIntent(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_radiation)
+        val n = FieldTickNotification.base(context, CHANNEL)
             .setContentTitle(context.getString(R.string.ft_dl_notif_title))
             .setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setCategory(NotificationCompat.CATEGORY_STATUS)

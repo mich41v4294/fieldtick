@@ -18,7 +18,7 @@ import androidx.compose.material.icons.rounded.BroadcastOnPersonal
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.DeleteForever
-import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LocationOn
@@ -705,7 +705,7 @@ private fun TestActionRow(
                 result?.let { r ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(
-                            if (r.ok) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+                            if (r.ok) Icons.Rounded.CheckCircle else Icons.Rounded.Error,
                             contentDescription = null,
                             tint = if (r.ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(18.dp),

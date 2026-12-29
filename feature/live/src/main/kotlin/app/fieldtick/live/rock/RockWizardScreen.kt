@@ -41,7 +41,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Verified
-import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
@@ -123,8 +123,8 @@ fun RockWizardScreen(state: RockWizardUiState, actions: RockWizardActions, modif
                 verticalArrangement = Arrangement.spacedBy(LocalLiveTokens.current.gap),
             ) {
                 StepIndicator(state.step)
-                if (!state.connected && state.step != WizardStep.RESULT) Banner(Icons.Rounded.WarningAmber, stringResource(R.string.rw_not_connected), levelColor(AlarmLevel.NOTICE))
-                state.error?.let { Banner(Icons.Rounded.WarningAmber, it, levelColor(AlarmLevel.WARNING)) }
+                if (!state.connected && state.step != WizardStep.RESULT) Banner(Icons.Rounded.Warning, stringResource(R.string.rw_not_connected), levelColor(AlarmLevel.NOTICE))
+                state.error?.let { Banner(Icons.Rounded.Warning, it, levelColor(AlarmLevel.WARNING)) }
                 AnimatedContent(
                     targetState = state.step,
                     transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -306,7 +306,7 @@ private fun ColumnScope.PrepareStep(state: RockWizardUiState, actions: RockWizar
     CheckRow(state.caseRemoved, stringResource(R.string.rw_check_case), stringResource(R.string.rw_check_case_hint), actions::onCaseRemoved)
     CheckRow(state.bagged, stringResource(R.string.rw_check_bag), stringResource(R.string.rw_check_bag_hint), actions::onBagged)
     CheckRow(state.sensorMarkFound, stringResource(R.string.rw_check_mark), stringResource(R.string.rw_check_mark_hint), actions::onSensorMarkFound)
-    if (!state.caseRemoved) Banner(Icons.Rounded.WarningAmber, stringResource(R.string.rw_case_on_warning), levelColor(AlarmLevel.NOTICE))
+    if (!state.caseRemoved) Banner(Icons.Rounded.Warning, stringResource(R.string.rw_case_on_warning), levelColor(AlarmLevel.NOTICE))
 }
 
 /** A big, rounded, whole-row toggle (easier with gloves than a small checkbox). */
@@ -357,7 +357,7 @@ private fun ColumnScope.BackgroundStep(state: RockWizardUiState) {
                     when {
                         capture != null -> Icons.Rounded.PlayArrow
                         state.background == WizardBackground.OK -> Icons.Rounded.Verified
-                        else -> Icons.Rounded.WarningAmber
+                        else -> Icons.Rounded.Warning
                     },
                     null,
                     tint = color,
@@ -534,7 +534,7 @@ private fun ColumnScope.ResultStep(state: RockWizardUiState, actions: RockWizard
     }
     Surface(shape = CircleShape, color = badgeColor.copy(alpha = 0.2f), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(if (compliant == false) Icons.Rounded.WarningAmber else Icons.Rounded.Verified, null, tint = badgeColor, modifier = Modifier.size(20.dp))
+            Icon(if (compliant == false) Icons.Rounded.Warning else Icons.Rounded.Verified, null, tint = badgeColor, modifier = Modifier.size(20.dp))
             Text(
                 when (compliant) {
                     true -> stringResource(R.string.rw_result_standard) + " · " + stringResource(R.string.rw_protocol)
@@ -581,7 +581,7 @@ private fun ColumnScope.ResultStep(state: RockWizardUiState, actions: RockWizard
     r.repeat?.let { rep ->
         val pct = (if (rep.differencePct >= 0) "+" else "−") + abs(rep.differencePct).roundToInt() + "\u00A0%"
         Banner(
-            if (rep.reproducible) Icons.Rounded.Verified else Icons.Rounded.WarningAmber,
+            if (rep.reproducible) Icons.Rounded.Verified else Icons.Rounded.Warning,
             if (rep.reproducible) stringResource(R.string.rw_result_repeat_ok, pct) else stringResource(R.string.rw_result_repeat_bad, pct),
             if (rep.reproducible) levelColor(AlarmLevel.NONE) else levelColor(AlarmLevel.NOTICE),
         )
@@ -620,7 +620,7 @@ private fun FlagChip(f: WizardFlag) {
     val color = if (f.blocking) levelColor(AlarmLevel.WARNING) else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(shape = CircleShape, color = color.copy(alpha = 0.14f)) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (f.blocking) Icon(Icons.Rounded.WarningAmber, null, Modifier.size(16.dp), tint = color)
+            if (f.blocking) Icon(Icons.Rounded.Warning, null, Modifier.size(16.dp), tint = color)
             Text(stringResource(flagText(f)), style = MaterialTheme.typography.labelLarge)
         }
     }

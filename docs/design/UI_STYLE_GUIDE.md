@@ -7,6 +7,9 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 - Typography stays Roboto (system, no font download). Use the `*Emphasized` styles for titles, hero numbers and values (`titleLargeEmphasized`, `displayMediumEmphasized`, `labelLargeEmphasized`); plain styles for body text.
 - Radiation level colours come only from `LevelPalette` (`:core:model`, plain ARGB ints, shared by phone, widget, car, Android Auto, watch and notifications) with three variants: `LIGHT`, `DARK` and `ON_BLACK` (watch, always-on display, car night). In Compose use `levelColor(level)` / `levelInk(level)` (they follow the theme surface); `LevelColors` is the same table as `Color`. Every colour keeps 3:1 on its surfaces and the ink on a filled level colour 4.5:1 (`LevelPaletteContrastTest`). Level colours are never taken from the wallpaper. Status colours (`FtTone`) are tints with onSurface text; the accent colour is used on icons and swatches only. State is never colour alone: always icon or text too.
 
+- Wear OS and the other surfaces that cannot use these components (watch app, tile, complications, watch faces, Glance widget, Android Auto, notifications) share the tokens, not the code: see [WEAR_STYLE_GUIDE.md](WEAR_STYLE_GUIDE.md).
+- Fixed colours outside the level palette have an owner and a meaning: map furniture and feature accents are `MapPalette`; map base-style thumbnails (`BaseMapPage`) are drawn data swatches, not theme colours; spectrum series colours are `SpectrumColors.seriesColor` (colour-blind-safe set, light and dark variants, contrast-tested by `SpectrumColorsContrastTest`); KML/GPX export bands are `DoseBands` (a deliberate five-step scale for foreign viewers).
+
 ## Which component
 | Need | Use |
 |---|---|
@@ -44,7 +47,7 @@ Touch targets 48 dp (56 dp in glove mode: `ftMinTouchTarget()`; rows grow to 72 
 Sentence case, short, no exclamation marks, no full stop on titles and buttons. Say what to do ("Record your first walk"), not what is missing. Use the same word for the same thing everywhere (see docs/i18n/GLOSSARY.md).
 
 ## Icons
-`Icons.Rounded.*` everywhere (Filled only for a selected state). Decorative icons have `contentDescription = null`; icon-only buttons need a label.
+`Icons.Rounded.*` everywhere (Filled only for a selected state; the navigation bar currently draws the same glyph in both states and the pill indicator shows the selection). One warning and one error glyph: `Icons.Rounded.Warning` and `Icons.Rounded.Error` (the ones `ftToneIcon` uses), never `WarningAmber` or `ErrorOutline`. Decorative icons have `contentDescription = null`; icon-only buttons need a label.
 
 ## Do / don't
 Screenshots of the gallery in light, dark, Czech, large font, glove and sunlight are produced locally with `./gradlew :core:designsystem:testDebugUnitTest -Proborazzi.test.record=true` into `core/designsystem/build/` (not committed).

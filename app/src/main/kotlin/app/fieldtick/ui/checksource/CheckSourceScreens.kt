@@ -20,7 +20,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -232,7 +232,7 @@ internal fun CheckSourceListScreen(state: CheckSourceUiState, vm: CheckSourceVie
                     NavRow(
                         it, c.source.name, onClick = { onOpenSource(c.source.id) },
                         summary = if (c.flagged) summary + "\n" + stringResource(R.string.ft_cs_card_flagged) else summary,
-                        leading = { RowIcon(if (c.flagged) Icons.Rounded.WarningAmber else Icons.Rounded.FactCheck, if (c.flagged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
+                        leading = { RowIcon(if (c.flagged) Icons.Rounded.Warning else Icons.Rounded.FactCheck, if (c.flagged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
                     )
                 }
             }

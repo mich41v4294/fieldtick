@@ -26,6 +26,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.fieldtick.map.MapPalette
 import app.fieldtick.designsystem.drawTopoBackdrop
 import app.fieldtick.designsystem.topoColorsFrom
 import app.fieldtick.map.DetectorLastKnown
@@ -143,15 +144,15 @@ internal fun SchematicMap(
             }
             detector?.let {
                 drawCircle(Color.White, 14.dp.toPx(), p(it.lat, it.lon))
-                drawCircle(Color(0xFF6A1B9A), 11.dp.toPx(), p(it.lat, it.lon))
+                drawCircle(Color(MapPalette.DETECTOR_LAST_HEARD), 11.dp.toPx(), p(it.lat, it.lon))
             }
             position?.let {
                 val c = p(it.lat, it.lon)
                 val accPx = (it.accuracyM / 111_320.0 * proj.scale).toFloat()
-                drawCircle(Color(0x221A73E8), accPx, c)
-                drawCircle(Color(0x661A73E8), accPx, c, style = Stroke(1.dp.toPx()))
+                drawCircle(Color(MapPalette.withAlpha(MapPalette.POSITION, 0x22)), accPx, c)
+                drawCircle(Color(MapPalette.withAlpha(MapPalette.POSITION, 0x66)), accPx, c, style = Stroke(1.dp.toPx()))
                 drawCircle(Color.White, 11.dp.toPx(), c)
-                drawCircle(if (it.stale) Color(0xFF80868B) else Color(0xFF1A73E8), 8.dp.toPx(), c)
+                drawCircle(Color(if (it.stale) MapPalette.POSITION_STALE else MapPalette.POSITION), 8.dp.toPx(), c)
             }
         }
         if (note != null) {

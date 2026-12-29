@@ -15,7 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.SettingsBackupRestore
-import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -132,7 +132,7 @@ private fun RegisterWriteDialog(onWrite: (Long, Long) -> Unit, onDismiss: () -> 
     val invalid = stringResource(R.string.error_not_a_number)
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Rounded.WarningAmber, null) },
+        icon = { Icon(Icons.Rounded.Warning, null) },
         title = { Text(stringResource(R.string.device_register_write)) },
         text = {
             Column {

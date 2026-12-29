@@ -1,5 +1,6 @@
 package app.fieldtick
 
+import app.fieldtick.notify.FieldTickNotification
 import app.fieldtick.protocol.sim.SimulatorOptions
 import app.fieldtick.widget.FieldTickWidgetReceiver
 import app.fieldtick.prefs.KnownDetector
@@ -200,8 +201,7 @@ class FieldTickApp : Application() {
             android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val text = getString(R.string.ft_restore_blocked_text)
-        val n = androidx.core.app.NotificationCompat.Builder(this, NotificationChannels.BACKUP)
-            .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+        val n = FieldTickNotification.base(this, NotificationChannels.BACKUP)
             .setContentTitle(getString(R.string.ft_restore_blocked_title))
             .setContentText(text)
             .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(text))

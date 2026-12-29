@@ -40,8 +40,9 @@ import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -163,8 +164,8 @@ private fun SetupRow(shapes: androidx.compose.material3.ListItemShapes, s: Setup
     val cs = MaterialTheme.colorScheme
     val (statusIcon, tint, statusText) = when (s.status) {
         SetupStatus.OK -> Triple(Icons.Rounded.CheckCircle, cs.primary, stringResource(R.string.setup_status_ok))
-        SetupStatus.NEEDS_ACTION -> Triple(Icons.Rounded.ErrorOutline, cs.error, stringResource(R.string.setup_status_needed))
-        SetupStatus.RECOMMENDED -> Triple(Icons.Rounded.WarningAmber, cs.tertiary, stringResource(R.string.setup_status_recommended))
+        SetupStatus.NEEDS_ACTION -> Triple(Icons.Rounded.Error, cs.error, stringResource(R.string.setup_status_needed))
+        SetupStatus.RECOMMENDED -> Triple(Icons.Rounded.Warning, cs.tertiary, stringResource(R.string.setup_status_recommended))
         SetupStatus.UNKNOWN -> Triple(Icons.AutoMirrored.Rounded.HelpOutline, cs.onSurfaceVariant, stringResource(R.string.setup_status_unknown))
     }
     SegmentedListItem(
@@ -314,7 +315,7 @@ fun SafetyScreen(
 private val safetyPoints: List<Triple<ImageVector, Int, Int>> = listOf(
     Triple(Icons.Rounded.Gavel, R.string.safety_not_dosimeter, R.string.safety_not_dosimeter_body),
     Triple(Icons.Rounded.Tune, R.string.safety_thresholds, R.string.safety_thresholds_body),
-    Triple(Icons.Rounded.WarningAmber, R.string.safety_can_fail, R.string.safety_can_fail_body),
+    Triple(Icons.Rounded.Warning, R.string.safety_can_fail, R.string.safety_can_fail_body),
     Triple(Icons.Rounded.Masks, R.string.safety_minerals, R.string.safety_minerals_body),
     Triple(Icons.Rounded.Forest, R.string.safety_places, R.string.safety_places_body),
 )

@@ -225,7 +225,11 @@ private fun BaseMapTileView(tile: BaseMapTile, selected: Boolean, wide: Boolean,
     }
 }
 
-/** Drawn thumbnails (no bitmaps: they work offline, in any size, and cost nothing). */
+/**
+ * Drawn thumbnails (no bitmaps: they work offline, in any size, and cost nothing). The colours are map-style swatches (terrain,
+ * water, roads, contours as the real base maps draw them), data like a legend, not theme or level colours: they do not follow
+ * the app theme and are deliberately not in `LevelPalette` or `MapPalette`.
+ */
 @Composable
 private fun TilePreview(tile: BaseMapTile, modifier: Modifier) {
     Canvas(modifier.clip(RoundedCornerShape(10.dp))) {

@@ -29,7 +29,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -192,7 +192,7 @@ private fun Banner(text: String, error: Boolean) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (error) Icon(Icons.Rounded.WarningAmber, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+            if (error) Icon(Icons.Rounded.Warning, null, tint = MaterialTheme.colorScheme.onErrorContainer)
             if (error) Spacer(Modifier.width(12.dp))
             Text(text, style = MaterialTheme.typography.bodyLarge)
         }
@@ -522,7 +522,7 @@ private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, la
     if (confirmCalibration) {
         AlertDialog(
             onDismissRequest = { confirmCalibration = false },
-            icon = { Icon(Icons.Rounded.WarningAmber, null) },
+            icon = { Icon(Icons.Rounded.Warning, null) },
             title = { Text(stringResource(R.string.dinfo_return_calibration_q)) },
             text = { Text(stringResource(R.string.dinfo_return_calibration_text)) },
             confirmButton = {

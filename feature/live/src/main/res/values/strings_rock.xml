@@ -4,7 +4,6 @@
     <string name="rw_title">Standard rock measurement</string>
     <string name="rw_protocol">FieldTick Rock Protocol v1</string>
     <string name="rw_help">How to measure</string>
-    <string name="rw_back">Back</string>
     <string name="rw_step_of">Step %1$d of %2$d</string>
     <string name="rw_step_prepare">Prepare</string>
     <string name="rw_step_background">Background</string>

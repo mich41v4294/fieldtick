@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Common actions -->
-    <string name="action_back">Späť</string>
     <string name="action_cancel">Zrušiť</string>
     <string name="action_save">Uložiť</string>
     <string name="action_more">Ďalšie možnosti</string>

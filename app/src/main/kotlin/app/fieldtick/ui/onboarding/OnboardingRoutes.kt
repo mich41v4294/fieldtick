@@ -233,7 +233,7 @@ internal fun ReadyScreen(onFinish: () -> Unit, onTrySimulator: () -> Unit, onBac
             Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.ft_setup_ready_sim_note), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             Spacer(Modifier.size(8.dp))
-            FtTonalButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.ft_setup_back)) }
+            FtTonalButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(app.fieldtick.designsystem.R.string.ft_ds_back)) }
         }
     }
 }

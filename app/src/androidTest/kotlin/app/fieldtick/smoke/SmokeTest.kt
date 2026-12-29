@@ -296,7 +296,7 @@ class SmokeTest {
         assertTrue("no pinned task once expanded", PipProbe.waitFor(10_000, "no pinned task") { !PipProbe.systemHasPinnedTask(d::shell) })
         val after = checkNotNull(PipProbe.activity(PipProbe.MAIN)) { "MainActivity" }.first
         assertTrue("the same activity instance came back (not a fresh start)", after === before)
-        assertNotNull("still on Settings › Display", d.find(By.desc(d.str("action_back")), 10_000))
+        assertNotNull("still on Settings › Display", d.find(By.desc(d.str("ft_ds_back")), 10_000))
         assertNotNull("Display page title", d.find(By.text(d.str("display_title")), 5_000))
         assertFalse("no live_pip layout at full size", d.has(By.res("live_pip"), 1_000))
         assertNotNull("bottom bar back", d.find(By.res("tab_live"), 5_000))
@@ -455,7 +455,7 @@ class SmokeTest {
         ensureTab("ft_tab_settings")
         val title = d.str(titleRes)
         // Back to the root list when a deeper page is still open.
-        if (d.has(By.desc(d.str("action_back")), 1_000)) {
+        if (d.has(By.desc(d.str("ft_ds_back")), 1_000)) {
             d.device.pressBack()
             d.device.waitForIdle()
         }
@@ -463,14 +463,14 @@ class SmokeTest {
         scrollTo(By.text(title))
         tapRow(By.text(title), "settings row $title")
         // The sub-page has a back arrow (the root list in the tab has none): wait for the transition to finish.
-        assertNotNull("settings page '$title' opened", d.find(By.desc(d.str("action_back")), 8_000))
+        assertNotNull("settings page '$title' opened", d.find(By.desc(d.str("ft_ds_back")), 8_000))
         d.device.waitForIdle()
         d.pause(500)
     }
 
     /** The Settings root list is up when no sub-page back arrow is shown (the tab root has none). */
     private fun waitForRoot(): Boolean =
-        d.device.wait(androidx.test.uiautomator.Until.gone(By.desc(d.str("action_back"))), 5_000) == true
+        d.device.wait(androidx.test.uiautomator.Until.gone(By.desc(d.str("ft_ds_back"))), 5_000) == true
 
     /**
      * Taps a list row at the left end of its label: the Diagnostics page has floating buttons at the bottom right, and

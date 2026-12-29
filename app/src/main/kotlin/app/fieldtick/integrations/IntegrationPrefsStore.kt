@@ -1,5 +1,7 @@
 package app.fieldtick.integrations
 
+import app.fieldtick.data.storage.DataStoreSingleton
+import app.fieldtick.data.storage.PrefsDataStores
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -206,18 +208,12 @@ class IntegrationPrefsStore internal constructor(private val store: DataStore<Pr
         private val MQ_COARSEN_M = intPreferencesKey("mq.coarsenMeters")
         private val MQ_HA_TOPICS = stringSetPreferencesKey("mq.haTopics")
 
-        @Volatile private var instance: IntegrationPrefsStore? = null
+        private val singleton = DataStoreSingleton { context, scope -> create(context, scope) }
 
-        fun get(context: Context): IntegrationPrefsStore = instance ?: synchronized(this) {
-            instance ?: create(context, CoroutineScope(SupervisorJob() + Dispatchers.IO)).also { instance = it }
-        }
+        fun get(context: Context): IntegrationPrefsStore = singleton.get(context)
 
+        /** A separate store (tests: unique [fileName]). */
         fun create(context: Context, scope: CoroutineScope, fileName: String = FILE_NAME): IntegrationPrefsStore =
-            IntegrationPrefsStore(
-                PreferenceDataStoreFactory.create(
-                    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
-                    scope = scope,
-                ) { context.applicationContext.preferencesDataStoreFile(fileName) },
-            )
+            IntegrationPrefsStore(PrefsDataStores.create(context, scope, fileName))
     }
 }

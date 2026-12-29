@@ -119,6 +119,8 @@ data class CarEngineFacts(
     val gps: CarGpsStatus = CarGpsStatus.OFF,
     val recordingActive: Boolean = false,
     val recordingSessionId: Long? = null,
+    /** The user's all-silencing mute (the same switch as the phone's Live screen, notification and watch); not persisted. */
+    val muted: Boolean = false,
 )
 
 /** User settings of car mode (persisted by the host). */
@@ -128,7 +130,6 @@ data class CarSettings(
     val voiceCues: Boolean = true,
     val suggestEnter: Boolean = true,
     val passenger: Boolean = false,
-    val muted: Boolean = false,
 )
 
 /** What the car core needs from the app. Implemented over `SurveyEngine`/`SurveyState` and the database in `:app`. */
@@ -136,6 +137,9 @@ interface CarEnginePort {
     val facts: StateFlow<CarEngineFacts>
     val settings: StateFlow<CarSettings>
     suspend fun saveSettings(settings: CarSettings)
+
+    /** Sets the app-wide mute (ticks, speech, alarm sounds and haptics, phone and watch): the one the phone UI uses. */
+    fun setMuted(muted: Boolean)
     fun nowWallMs(): Long
 
     /**

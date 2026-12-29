@@ -7,11 +7,8 @@ import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** A WGS84 position. Pure model type of the coverage and sweep code (no Android, no map engine). */
-data class GeoPoint(val lat: Double, val lon: Double) {
-    val isValid: Boolean
-        get() = lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0
-}
+/** A WGS84 position. The canonical type lives in `:core:geo`; this alias keeps the coverage and sweep code unchanged. */
+typealias GeoPoint = app.fieldtick.geo.GeoPoint
 
 /** A polygon: an outer ring and holes. Rings are implicitly closed (a repeated first point is tolerated). */
 data class GeoPolygon(val outer: List<GeoPoint>, val holes: List<List<GeoPoint>> = emptyList()) {

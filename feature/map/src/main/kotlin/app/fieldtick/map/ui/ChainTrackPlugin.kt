@@ -1,7 +1,6 @@
 package app.fieldtick.map.ui
 
 import app.fieldtick.map.LatLon
-import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.LineLayer
@@ -16,24 +15,22 @@ import java.util.Locale
  * grey where the counts are too few). Drawn over the dose-coloured track and under the position, find and detector markers, so
  * everything else on the map stays where it was. Not tappable. Without segments it draws nothing and the dose colours show.
  */
-class ChainTrackPlugin : MapOverlayPlugin {
+class ChainTrackPlugin : GeoJsonOverlayPlugin() {
     /** One coloured stretch of the track. */
     class Segment(val points: List<LatLon>, val argb: Int)
 
-    private var style: Style? = null
     private var segments: List<Segment> = emptyList()
 
     fun update(newSegments: List<Segment>) {
         if (newSegments === segments) return
         segments = newSegments
-        val st = style ?: return
-        if (!st.isFullyLoaded) return
-        st.getSourceAs<GeoJsonSource>(SRC)?.setGeoJson(json(newSegments))
+        setSourceJson(SRC, json(newSegments))
     }
 
-    override fun install(map: MapLibreMap, style: Style, belowLayerId: String) {
-        this.style = style
-        if (!style.isFullyLoaded || style.getSource(SRC) != null) return
+    override val sourceIds = listOf(SRC)
+    override val layerIds = listOf(LAYER)
+
+    override fun addContent(style: Style, belowLayerId: String) {
         style.addSource(GeoJsonSource(SRC, json(segments)))
         val layer = LineLayer(LAYER, SRC).withProperties(
             PropertyFactory.lineColor(Expression.get(P_COLOR)),
@@ -47,8 +44,6 @@ class ChainTrackPlugin : MapOverlayPlugin {
         val above = listOf(MapOverlays.L_TAIL_DOT, MapOverlays.L_TAIL, MapOverlays.L_FROZEN).firstOrNull { style.getLayer(it) != null }
         if (above != null) style.addLayerAbove(layer, above) else style.addLayer(layer)
     }
-
-    override fun detach() { style = null }
 
     override fun schematic(): MapOverlayPlugin.Schematic = MapOverlayPlugin.Schematic(
         marks = emptyList(),

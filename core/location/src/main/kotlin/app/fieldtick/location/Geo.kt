@@ -2,25 +2,15 @@ package app.fieldtick.location
 
 import android.location.Location
 import app.fieldtick.model.GeoFix
-import kotlin.math.asin
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 /** Pure geodesy helpers (WGS-84 sphere approximation, ample for walking-scale tracks). */
 object Geo {
-    /** Mean Earth radius in metres (IUGG). */
-    const val EARTH_RADIUS_M: Double = 6_371_008.8
+    /** Mean Earth radius in metres (IUGG); the constant lives in `:core:geo`. */
+    const val EARTH_RADIUS_M: Double = app.fieldtick.geo.Geo.EARTH_RADIUS_M
 
-    /** Great-circle distance between two lat/lon points in metres (haversine). */
-    fun distanceM(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        val p1 = Math.toRadians(lat1)
-        val p2 = Math.toRadians(lat2)
-        val dp = p2 - p1
-        val dl = Math.toRadians(lon2 - lon1)
-        val h = sin(dp / 2).let { it * it } + cos(p1) * cos(p2) * sin(dl / 2).let { it * it }
-        return 2 * EARTH_RADIUS_M * asin(sqrt(h.coerceIn(0.0, 1.0)))
-    }
+    /** Great-circle distance between two lat/lon points in metres (haversine, see `:core:geo`). */
+    fun distanceM(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double =
+        app.fieldtick.geo.Geo.distanceM(lat1, lon1, lat2, lon2)
 
     /** Distance between two fixes in metres. */
     fun distanceM(a: GeoFix, b: GeoFix): Double = distanceM(a.lat, a.lon, b.lat, b.lon)

@@ -74,6 +74,7 @@ val externalParserSources = listOf(
     "feature/community/src/main/kotlin/app/fieldtick/community/data/CommunityModels.kt",
     "feature/community/src/main/kotlin/app/fieldtick/community/data/DoseUnits.kt",
     "feature/community/src/main/kotlin/app/fieldtick/community/data/AreaGrid.kt",
+    "feature/community/src/main/kotlin/app/fieldtick/community/data/LenientTime.kt",
     "feature/safecast/src/main/kotlin/app/fieldtick/safecast/data/SafecastJson.kt",
     "feature/safecast/src/main/kotlin/app/fieldtick/safecast/data/SafecastUnits.kt",
     "feature/zhava/src/main/kotlin/app/fieldtick/zhava/data/ZhavaJson.kt",

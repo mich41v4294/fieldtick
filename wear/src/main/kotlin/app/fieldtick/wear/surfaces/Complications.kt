@@ -82,7 +82,7 @@ class ComplicationFactory(
      */
     fun supports(kind: ComplicationKind, type: ComplicationType): Boolean = when {
         // GOAL_PROGRESS exists from Wear OS 4 (API 33); on older watches the platform has no such type.
-        Build.VERSION.SDK_INT >= 33 && type == ComplicationType.GOAL_PROGRESS -> kind == ComplicationKind.CUMULATIVE_DOSE
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && type == ComplicationType.GOAL_PROGRESS -> kind == ComplicationKind.CUMULATIVE_DOSE
         type == ComplicationType.SHORT_TEXT || type == ComplicationType.LONG_TEXT || type == ComplicationType.RANGED_VALUE ||
             type == ComplicationType.MONOCHROMATIC_IMAGE || type == ComplicationType.SMALL_IMAGE -> true
         else -> false
@@ -196,7 +196,7 @@ class ComplicationFactory(
                     .setTapAction(tapAction).build()
             }
 
-            else -> if (Build.VERSION.SDK_INT >= 33 && type == ComplicationType.GOAL_PROGRESS) {
+            else -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && type == ComplicationType.GOAL_PROGRESS) {
                 goalProgress(m, has, cd, session, ageTitle)
             } else {
                 iconOnly(type, iconDose, cd)

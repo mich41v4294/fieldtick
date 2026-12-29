@@ -137,7 +137,7 @@ object NotificationChannels {
 
     fun blockOf(context: Context, channelId: String): Block {
         val nm = NotificationManagerCompat.from(context)
-        val granted = Build.VERSION.SDK_INT < 33 ||
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         val channel = nm.getNotificationChannel(channelId)
         val group = channel?.group?.let { nm.getNotificationChannelGroup(it) }

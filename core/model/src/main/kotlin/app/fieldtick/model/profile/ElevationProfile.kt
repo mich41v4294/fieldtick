@@ -1,5 +1,6 @@
 package app.fieldtick.model.profile
 
+import app.fieldtick.model.chart.Series
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -128,44 +129,8 @@ object ElevationProfiles {
     fun pressureToAltitudeM(hPa: Double, seaLevelHpa: Double = 1013.25): Double =
         44_330.0 * (1.0 - (hPa / seaLevelHpa).pow(0.1903))
 
-    /** Median filter with a window of [window] samples (odd; clamped at the ends). */
-    fun median(values: DoubleArray, window: Int): DoubleArray {
-        val n = values.size
-        val w = window.coerceAtLeast(1) or 1
-        if (n == 0 || w == 1) return values.copyOf()
-        val half = w / 2
-        val out = DoubleArray(n)
-        val buf = DoubleArray(w)
-        for (i in 0 until n) {
-            val from = max(0, i - half)
-            val to = min(n - 1, i + half)
-            val len = to - from + 1
-            for (k in 0 until len) buf[k] = values[from + k]
-            java.util.Arrays.sort(buf, 0, len)
-            out[i] = if (len % 2 == 1) buf[len / 2] else (buf[len / 2 - 1] + buf[len / 2]) / 2.0
-        }
-        return out
-    }
-
-    /** Centred moving average of [window] samples (clamped at the ends). */
-    fun movingAverage(values: DoubleArray, window: Int): DoubleArray {
-        val n = values.size
-        val w = window.coerceAtLeast(1) or 1
-        if (n == 0 || w == 1) return values.copyOf()
-        val half = w / 2
-        val out = DoubleArray(n)
-        for (i in 0 until n) {
-            val from = max(0, i - half)
-            val to = min(n - 1, i + half)
-            var sum = 0.0
-            for (k in from..to) sum += values[k]
-            out[i] = sum / (to - from + 1)
-        }
-        return out
-    }
-
     fun smooth(values: DoubleArray, smoothing: ElevationSmoothing): DoubleArray =
-        movingAverage(median(values, smoothing.medianWindow), smoothing.averageWindow)
+        Series.movingAverageWindow(Series.medianFilter(values, smoothing.medianWindow), smoothing.averageWindow)
 
     /**
      * Total ascent and descent of [series] with hysteresis: the reference level only moves once the series has
@@ -306,19 +271,4 @@ object ElevationProfiles {
     }
 
     private fun dose(s: ProfileInput): Double = if (s.doseRateMicroSvH.isFinite()) s.doseRateMicroSvH else 0.0
-
-    /** "Nice" tick values covering [lo]..[hi] with about [count] steps (1/2/5 × 10^n). */
-    fun niceTicks(lo: Double, hi: Double, count: Int = 4): List<Double> {
-        if (!lo.isFinite() || !hi.isFinite() || hi <= lo) return listOf(lo)
-        val raw = (hi - lo) / count.coerceAtLeast(1)
-        val mag = 10.0.pow(kotlin.math.floor(kotlin.math.log10(raw)))
-        val step = listOf(1.0, 2.0, 5.0, 10.0).map { it * mag }.first { it >= raw }
-        val out = ArrayList<Double>()
-        var v = kotlin.math.ceil(lo / step) * step
-        while (v <= hi + step * 1e-6) {
-            out += v
-            v += step
-        }
-        return out
-    }
 }

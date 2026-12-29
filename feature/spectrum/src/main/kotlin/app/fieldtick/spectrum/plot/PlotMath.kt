@@ -1,5 +1,7 @@
 package app.fieldtick.spectrum.plot
 
+import app.fieldtick.model.chart.Axis
+import app.fieldtick.model.chart.Series
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -24,20 +26,7 @@ object PlotMath {
     // ------------------------------------------------------------------------------------------
 
     /** The "nice" step (1, 2, 2.5 or 5 × 10ⁿ) closest to [rough] from above. */
-    fun niceStep(rough: Double): Double {
-        if (!(rough > 0) || !rough.isFinite()) return 1.0
-        val exp = floor(log10(rough))
-        val base = 10.0.pow(exp)
-        val f = rough / base
-        val nice = when {
-            f <= 1.0 + 1e-9 -> 1.0
-            f <= 2.0 + 1e-9 -> 2.0
-            f <= 2.5 + 1e-9 -> 2.5
-            f <= 5.0 + 1e-9 -> 5.0
-            else -> 10.0
-        }
-        return nice * base
-    }
+    fun niceStep(rough: Double): Double = Axis.niceStep(rough)
 
     /**
      * Linear ticks covering `[min, max]`: at most about [targetMajor] labelled ticks (the step is rounded *up*
@@ -136,23 +125,15 @@ object PlotMath {
 
     /** Centred moving average with half-width [half] (window 2·half+1, shrunk at the edges). */
     fun movingAverage(values: DoubleArray, half: Int): DoubleArray =
-        if (half <= 0) values.copyOf() else adaptiveMovingAverage(values, IntArray(values.size) { half })
+        Series.movingAverage(values, half, Series.Edge.SHRINK)
 
     /**
      * Centred moving average whose half-width varies per channel (e.g. a fraction of the detector FWHM, which
      * grows with energy). O(n) via prefix sums; the window is truncated symmetrically at the edges so peaks
      * near the ends are not shifted.
      */
-    fun adaptiveMovingAverage(values: DoubleArray, halfWidths: IntArray): DoubleArray {
-        require(values.size == halfWidths.size) { "size mismatch" }
-        val n = values.size
-        val prefix = DoubleArray(n + 1)
-        for (i in 0 until n) prefix[i + 1] = prefix[i] + values[i]
-        return DoubleArray(n) { i ->
-            val h = minOf(max(halfWidths[i], 0), i, n - 1 - i)
-            (prefix[i + h + 1] - prefix[i - h]) / (2 * h + 1)
-        }
-    }
+    fun adaptiveMovingAverage(values: DoubleArray, halfWidths: IntArray): DoubleArray =
+        Series.adaptiveMovingAverage(values, halfWidths, Series.Edge.SHRINK)
 
     /** Half-widths (channels) of a resolution-adaptive smoothing window: [fraction] × FWHM, at least 1. */
     fun resolutionHalfWidths(channels: Int, fraction: Double, fwhmChannels: (Int) -> Double): IntArray =

@@ -14,7 +14,9 @@ import app.fieldtick.wearbridge.ApkChunk
 import app.fieldtick.wearbridge.ApkStatus
 import app.fieldtick.wearbridge.ApkStatusCode
 import app.fieldtick.wearbridge.ApkTransfer
-import androidx.core.content.edit
+import app.fieldtick.prefs.KeyValueStore
+import app.fieldtick.prefs.PrefsFiles
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
 import com.google.android.gms.wearable.Wearable
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -47,7 +49,8 @@ object WatchApkReceiver {
     internal const val TRANSFER_FILE = "fieldtick-watch-transfer.apk"
 
     /** Where the phone node of a pending install is remembered for [ApkInstallResultReceiver]. */
-    internal const val STATUS_PREFS = "watch_prefs"
+    internal fun statusStore(context: Context): KeyValueStore =
+        SharedPreferencesKeyValueStore.open(context, PrefsFiles.WATCH_PREFS)
 
     internal const val KEY_NODE = "apk_status_node"
     internal const val KEY_SESSION = "apk_status_session"
@@ -146,7 +149,7 @@ object WatchApkReceiver {
                 }
                 // Remember the phone: a self-update kills this process before the result arrives, and
                 // [ApkInstallResultReceiver] then runs in the *new* process, which reads these prefs.
-                app.getSharedPreferences(STATUS_PREFS, Context.MODE_PRIVATE).edit {
+                statusStore(app).edit {
                     putString(KEY_NODE, nodeId)
                     putInt(KEY_SESSION, session)
                     putBoolean(KEY_PENDING, true)
@@ -166,7 +169,7 @@ object WatchApkReceiver {
             } catch (e: Exception) {
                 Log.w(TAG, "apk install could not start", e)
                 runCatching { openSession?.abandon() }
-                runCatching { app.getSharedPreferences(STATUS_PREFS, Context.MODE_PRIVATE).edit { remove(KEY_PENDING) } }
+                runCatching { statusStore(app).remove(KEY_PENDING) }
                 sendStatus(app, nodeId, ApkStatus(session, ApkStatusCode.INSTALL_FAILED, 0, received))
             }
         }
@@ -196,7 +199,7 @@ class ApkInstallResultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_RESULT) return
         val app = context.applicationContext
-        val sp = app.getSharedPreferences(WatchApkReceiver.STATUS_PREFS, Context.MODE_PRIVATE)
+        val sp = WatchApkReceiver.statusStore(app)
         if (!sp.getBoolean(WatchApkReceiver.KEY_PENDING, false)) return
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
@@ -217,7 +220,7 @@ class ApkInstallResultReceiver : BroadcastReceiver() {
             return
         }
         InstallConfirmNotification.cancel(app)
-        val node = sp.getString(WatchApkReceiver.KEY_NODE, null)
+        val node = sp.getString(WatchApkReceiver.KEY_NODE)
         val session = sp.getInt(WatchApkReceiver.KEY_SESSION, 0)
         sp.edit {
             remove(WatchApkReceiver.KEY_PENDING)

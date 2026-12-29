@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.5.3" type="baseline" client="gradle" dependencies="false" name="AGP (9.5.3)" variant="all" version="9.5.3">
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `detect` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            val conf = runCatching { h.detect(file, sniff) }.getOrDefault(ImportConfidence.NONE)"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/importer/ImportRegistry.kt"
+            line="48"
+            column="24"/>
+    </issue>
+
+</issues>

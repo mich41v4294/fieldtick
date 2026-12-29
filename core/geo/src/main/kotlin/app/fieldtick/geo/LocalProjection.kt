@@ -1,0 +1,43 @@
+package app.fieldtick.geo
+
+import kotlin.math.cos
+
+/**
+ * Equirectangular local metre plane around an origin (x east, y north), using [Geo.METERS_PER_DEG_LAT] and
+ * `cos(originLat)` for longitude. Longitude differences are wrapped so a walk across the antimeridian stays contiguous.
+ * Accurate to well under a metre per kilometre within a few kilometres of the origin; not a general-purpose projection.
+ */
+class LocalProjection(val originLat: Double, val originLon: Double) {
+    private val mPerLon = Geo.METERS_PER_DEG_LAT * cos(Math.toRadians(originLat)).coerceAtLeast(1e-6)
+
+    fun x(lon: Double): Double = Geo.wrapLonDelta(lon - originLon) * mPerLon
+    fun y(lat: Double): Double = (lat - originLat) * Geo.METERS_PER_DEG_LAT
+
+    fun lon(x: Double): Double = Geo.wrapLon(originLon + x / mPerLon)
+    fun lat(y: Double): Double = (originLat + y / Geo.METERS_PER_DEG_LAT).coerceIn(-90.0, 90.0)
+
+    fun toXY(p: GeoPoint): Pt = Pt(x(p.lon), y(p.lat))
+    fun toGeo(p: Pt): GeoPoint = GeoPoint(lat(p.y), lon(p.x))
+
+    data class Pt(val x: Double, val y: Double)
+
+    companion object {
+        /** Projection centred on the bounding box of [points] (longitudes taken relative to the first point). */
+        fun around(points: List<GeoPoint>): LocalProjection {
+            require(points.isNotEmpty())
+            val lon0 = points.first().lon
+            var minLat = Double.MAX_VALUE
+            var maxLat = -Double.MAX_VALUE
+            var minD = Double.MAX_VALUE
+            var maxD = -Double.MAX_VALUE
+            for (p in points) {
+                minLat = minOf(minLat, p.lat)
+                maxLat = maxOf(maxLat, p.lat)
+                val d = Geo.wrapLonDelta(p.lon - lon0)
+                minD = minOf(minD, d)
+                maxD = maxOf(maxD, d)
+            }
+            return LocalProjection((minLat + maxLat) / 2, Geo.wrapLon(lon0 + (minD + maxD) / 2))
+        }
+    }
+}

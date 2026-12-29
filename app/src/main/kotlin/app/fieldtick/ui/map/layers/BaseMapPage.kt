@@ -281,7 +281,7 @@ private fun LidarRow(layers: MapLayers, onLayers: (MapLayers) -> Unit, state: Li
         stringResource(R.string.ft_map_lidar_row),
         subtitle,
         layers.lidar,
-        trailing = {
+        beforeSwitch = {
             val glove = LocalGloveMode.current
             IconButton(onClick = { info = true }, modifier = Modifier.size(if (glove) 56.dp else 48.dp)) {
                 Icon(Icons.Rounded.Info, stringResource(R.string.ft_map_lidar_info), tint = MaterialTheme.colorScheme.onSurfaceVariant)

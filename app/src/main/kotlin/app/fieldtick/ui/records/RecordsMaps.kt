@@ -112,7 +112,7 @@ internal fun TrimMapPreview(style: MapStyle, walks: List<app.fieldtick.sessions.
     RecordsMapPreviewContent(
         style = style, track = kept, heat = emptyList(), finds = emptyList(), colorScale = colorScale,
         description = "", modifier = modifier, interactive = false, doseUnit = app.fieldtick.model.DoseRateUnit.MICRO_SV_H,
-        selection = null, selectedPoint = null, allowFullscreen = false, extraPlugins = listOf(plugin), fitTo = all,
+        selection = null, selectedPoint = null, allowFullscreen = false, extraPlugins = listOf(plugin), fitTo = all, compactFit = true,
     )
 }
 
@@ -187,6 +187,8 @@ private fun RecordsMapPreviewContent(
     extraPlugins: List<app.fieldtick.map.ui.MapOverlayPlugin> = emptyList(),
     /** Frame these points instead of [track] (the trim map frames the whole walk while only the kept part is the track). */
     fitTo: List<MapTrackPoint>? = null,
+    /** Small previews (the 200 dp trim map) keep markers clear of the attribution band only; the default suits big maps. */
+    compactFit: Boolean = false,
 ) {
     val framed = fitTo ?: track
     val bounds = remember(framed, finds, friendTracks) { boundsOf(framed, finds, friendTracks) } ?: return
@@ -283,9 +285,9 @@ private fun RecordsMapPreviewContent(
     if (!schematic && (framed.isNotEmpty() || finds.size > 1 || friendTracks.isNotEmpty())) {
         // The attribution band (bottom) and the fullscreen map's close button / bars cover the map's edges:
         // keep the track ends and find markers clear of them (a marker's pin extends above its point).
-        val side = with(density) { 48.dp.roundToPx() }
-        val top = with(density) { (if (allowFullscreen) 56.dp else 88.dp).roundToPx() }
-        val bottom = with(density) { (if (allowFullscreen) 72.dp else if (playback != null) 200.dp else 128.dp).roundToPx() }
+        val side = with(density) { (if (compactFit) 28.dp else 48.dp).roundToPx() }
+        val top = with(density) { (if (compactFit) 28.dp else if (allowFullscreen) 56.dp else 88.dp).roundToPx() }
+        val bottom = with(density) { (if (compactFit) 36.dp else if (allowFullscreen) 72.dp else if (playback != null) 200.dp else 128.dp).roundToPx() }
         LaunchedEffect(bounds, side, top, bottom) {
             // The MapLibre map attaches asynchronously; retry until the camera can be moved.
             repeat(40) {

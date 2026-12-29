@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.5.3" type="baseline" client="gradle" dependencies="false" name="AGP (9.5.3)" variant="all" version="9.5.3">
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `recoverUnfinished` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        val recovered = runCatching { sessions.recoverUnfinished() }"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/data/FieldTickData.kt"
+            line="83"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `cleanupOrphanPhotos` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        runCatching { finds.cleanupOrphanPhotos() }"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/data/FieldTickData.kt"
+            line="86"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `deleteOrphanFiles` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        runCatching { mapLayers.deleteOrphanFiles() }"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/data/FieldTickData.kt"
+            line="87"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `sweepOrphanFiles` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="            runCatching { sweepOrphanFiles() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/data/group/RoomGroupStore.kt"
+            line="76"
+            column="13"/>
+    </issue>
+
+</issues>

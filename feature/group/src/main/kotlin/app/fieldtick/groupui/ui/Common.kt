@@ -3,6 +3,7 @@
 package app.fieldtick.groupui.ui
 
 import app.fieldtick.designsystem.FtSnackbarHost
+import app.fieldtick.designsystem.ftInkOn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -41,7 +42,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -126,7 +126,7 @@ internal fun syncText(sync: SyncUi): String = when {
 @Composable
 internal fun MemberAvatar(member: MemberUi, freshness: Freshness, modifier: Modifier = Modifier, size: Dp = 40.dp, describe: Boolean = true) {
     val fill = Color(member.colourArgb)
-    val text = if (fill.luminance() > 0.5f) Color(0xFF1B1B1B) else Color.White
+    val text = ftInkOn(fill)
     val ringColour = MaterialTheme.colorScheme.onSurface
     val a11y = if (describe) {
         val fresh = when (freshness) {

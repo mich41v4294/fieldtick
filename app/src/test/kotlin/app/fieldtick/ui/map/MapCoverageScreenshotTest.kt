@@ -33,6 +33,10 @@ import app.fieldtick.model.coverage.GeoPoint
 import app.fieldtick.model.coverage.GeoPolygon
 import app.fieldtick.model.coverage.LocalProjection
 import app.fieldtick.model.terrain.DemGrid
+import app.fieldtick.R
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertIsNotEnabled
 import app.fieldtick.model.terrain.TerrainInfo
 import app.fieldtick.model.terrain.TerrainKind
 import app.fieldtick.prefs.UiPrefs
@@ -93,7 +97,7 @@ class MapCoverageScreenshotTest {
         repo = CoverageRepository(db, Dispatchers.IO) { 1_000L }
         c = CoverageSweepController(
             scope = scope, repo = { repo }, prefs = flowOf(UiPrefs()), updatePrefs = {}, activeSessionId = { null }, group = MutableStateFlow(null),
-            speak = {}, tickMs = 3_600_000, ownFix = { null }, terrain = Hill,
+            speak = {}, nowMs = { 1_000L + 47 * 60_000L }, tickMs = 3_600_000, ownFix = { null }, terrain = Hill,
         )
         c.start()
         // Let the collectors started above deliver their first values before a test changes state from the test thread:
@@ -181,7 +185,7 @@ class MapCoverageScreenshotTest {
     }
 
     private fun areas() { savedArea(); waitFor("listed") { c.ui.areas.size == 1 }; c.openAreas() }
-    private fun panel() { val id = savedArea(); waitFor("listed") { c.ui.areas.size == 1 }; c.openArea(id) }
+    private fun panel() { val id = savedArea(); waitFor("listed") { c.ui.areas.size == 1 }; c.openArea(id); waitFor("coverage measured") { c.ui.panelCoverage != null } }
     private fun circle() { c.startCircle() }
     private fun sweep() { plan(); c.startPlanned(); waitFor("sweep") { c.ui.sweep != null } }
 
@@ -228,6 +232,30 @@ class MapCoverageScreenshotTest {
         compose.waitForIdle()
         snap("plan_expanded")
         compose.onNodeWithText("Line spacing", useUnmergedTree = true).assertExists()
+    }
+
+    private fun str(id: Int) = ApplicationProvider.getApplicationContext<Context>().getString(id)
+
+    @Test fun theDirectionControlIsGreyedOutWhenAutomaticFollowsTheTerrain() {
+        RuntimeEnvironment.setQualifiers("+cs-w360dp-h800dp-xhdpi")
+        plan() // the hillside: Automatic resolves to terrain-following lines
+        setCards()
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithContentDescription(str(R.string.ft_cov_sheet_expand)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(str(R.string.ft_cov_dir_manual)).assertIsNotEnabled()
+        compose.onNodeWithText(str(R.string.ft_cov_dir_manual)).performScrollTo()
+        compose.waitForIdle()
+        snap("plan_direction_automatic")
+        c.setPlanMode(app.fieldtick.model.coverage.SweepMode.STRAIGHT)
+        waitFor("straight") { c.ui.plan?.computation?.preview?.plan?.mode == app.fieldtick.model.coverage.SweepMode.STRAIGHT }
+        compose.waitForIdle()
+        compose.onNodeWithText(str(R.string.ft_cov_dir_manual)).assertIsEnabled()
+        c.setPlanBearing(40f)
+        compose.waitForIdle()
+        compose.onNodeWithText(str(R.string.ft_cov_dir_manual)).performScrollTo()
+        compose.waitForIdle()
+        snap("plan_direction_manual")
     }
 
     @Test fun theRunningSweepSheetPeeksFirstAndKeepsStopOnScreen() {

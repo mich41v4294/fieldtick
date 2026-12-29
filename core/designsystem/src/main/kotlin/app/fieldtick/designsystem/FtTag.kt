@@ -16,26 +16,38 @@ import androidx.compose.ui.unit.dp
 /**
  * A read-only label that looks like a Material 3 assist chip but is not interactive: no ripple, no
  * button role for TalkBack. Use it for status/value tags; use a real chip when it can be tapped.
+ * With a [tone] it is filled with the tone container (like [FtStatusChip] without the icon).
  */
 @Composable
-fun StaticChip(
+fun FtTag(
     text: String,
     modifier: Modifier = Modifier,
+    tone: FtTone? = null,
     containerColor: Color = Color.Transparent,
     outlined: Boolean = true,
 ) {
+    val colors = tone?.let { ftToneColors(it) }
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.small,
-        color = containerColor,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        border = if (outlined) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+        color = colors?.container ?: containerColor,
+        contentColor = colors?.content ?: MaterialTheme.colorScheme.onSurfaceVariant,
+        border = if (colors != null) ftSunlightBorder(1.dp) else if (outlined) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
     ) {
         Row(
-            modifier = Modifier.defaultMinSize(minHeight = 32.dp).padding(horizontal = 12.dp),
+            modifier = Modifier.defaultMinSize(minHeight = FtSize.chip).padding(horizontal = FtSpacing.m),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(text, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
+
+/** Former name of [FtTag] (no tone); kept so existing call sites compile. */
+@Composable
+fun StaticChip(
+    text: String,
+    modifier: Modifier = Modifier,
+    containerColor: Color = Color.Transparent,
+    outlined: Boolean = true,
+) = FtTag(text, modifier, containerColor = containerColor, outlined = outlined)

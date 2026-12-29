@@ -165,6 +165,13 @@ data class AudioConfig(
 /** App-wide light/dark appearance. [AppearanceMode.AUTO] follows the system; sunlight mode overrides either explicit choice. */
 enum class AppearanceMode { AUTO, LIGHT, DARK }
 
+/**
+ * Which value the Live hero (and its ±) shows. [SMOOTHED]: the app's adaptive average over up to 10 s, with an error that
+ * matches that window. [DETECTOR]: the detector's own per-record value, like its display, with the detector's error
+ * (Poisson over the 1 s window when it reports none). Recordings and exports always keep the raw values.
+ */
+enum class ValueDisplay { SMOOTHED, DETECTOR }
+
 data class DisplayConfig(
     val hero: HeroValue = HeroValue.DOSE_RATE,
     val doseRateUnit: DoseRateUnit = DoseRateUnit.MICRO_SV_H,
@@ -179,6 +186,8 @@ data class DisplayConfig(
      * video player). The system's own per-app picture-in-picture switch still wins.
      */
     val pictureInPicture: Boolean = true,
+    /** Smoothed (default) or the detector's raw per-record value in the Live hero; set in the Detector screen. */
+    val valueDisplay: ValueDisplay = ValueDisplay.SMOOTHED,
 )
 
 data class WatchConfig(

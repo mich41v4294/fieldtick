@@ -32,7 +32,7 @@ class SettingsCodecTest {
             relativeInteresting = 2.5, relativeHot = 8.0, hotspotEnabled = false, hotspotSigma = 5.0,
             sessionDoseEnabled = false, sessionDoseMicroSv = 20.0, noDataWarnMs = 3_000, noDataAlarmMs = 9_000,
             detectorBatteryWarnPct = 30, detectorBatteryCriticalPct = 5, phoneBatteryWarnPct = 25,
-            phoneBatteryCriticalPct = 7, writeDeviceAlarms = false,
+            phoneBatteryCriticalPct = 7, writeDeviceAlarms = false, peakLocatorAvailable = false,
             connectionAlertsEnabled = false, connectionAlertsOnWatch = false, connectionReAlertMs = 300_000, announceReconnect = false,
         ),
         audio = AudioConfig(

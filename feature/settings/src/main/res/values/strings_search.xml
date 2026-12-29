@@ -32,6 +32,7 @@
     <string name="search_kw_alarm_doseRateNotice">threshold, limit, level, alert</string>
     <string name="search_kw_alarm_doseRateWarning">threshold, limit, level, alert</string>
     <string name="search_kw_alarm_doseRateDanger">threshold, limit, level, alert</string>
+    <string name="search_kw_alarm_peakLocatorAvailable">pinpoint, locate, find source, hide, button, switch, master</string>
     <string name="search_kw_alarm_hotspotSigma">sigma, statistics, sensitivity</string>
     <string name="search_kw_alarm_noDataWarnMs">watchdog, connection lost, silence, timeout</string>
     <string name="search_kw_alarm_noDataAlarmMs">watchdog, connection lost, silence, timeout</string>

@@ -76,6 +76,8 @@
 
     <string name="alarms_device_header">Backup alarm on the detector</string>
     <string name="alarms_peak_header">Peak locator</string>
+    <string name="alarms_peak_available">Peak locator and precision finding</string>
+    <string name="alarms_peak_available_summary">Show the peak locator on the Live screen. Off hides its button and turns the feature off.</string>
     <string name="alarms_peak_enabled">Estimate where the peak was</string>
     <string name="alarms_peak_enabled_summary">After a hotspot, estimates where the maximum was on your path (corrected for the detector’s delay) and offers a map pin, navigation and a pinpoint mode</string>
     <string name="alarms_peak_speak">Say it in the earbuds</string>

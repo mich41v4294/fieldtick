@@ -197,7 +197,7 @@ private fun StatusIcons(state: LiveUiState, onChip: (StatusChipKind) -> Unit, ac
             onOpenSettings = { onChip(StatusChipKind.SOUND) },
         )
         // The peak locator's quick switch: tap toggles it (same preference as Settings), long press estimates now.
-        if (actions != null && state.surveying) {
+        if (actions != null && state.surveying && state.peak.available) {
             val on = state.peak.enabled
             StatusChip(
                 if (on) Icons.Rounded.MyLocation else Icons.Rounded.LocationDisabled, null,

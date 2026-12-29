@@ -33,7 +33,7 @@ class RestoreDefaultsTest {
             detectorBatteryWarnPct = 30, detectorBatteryCriticalPct = 15, phoneBatteryWarnPct = 30,
             phoneBatteryCriticalPct = 15, writeDeviceAlarms = false,
             connectionAlertsEnabled = false, connectionAlertsOnWatch = false, connectionReAlertMs = 0, announceReconnect = false,
-            peakLocatorEnabled = false, peakLocatorSpeak = false,
+            peakLocatorAvailable = false, peakLocatorEnabled = false, peakLocatorSpeak = false,
         ),
         audio = AudioConfig(
             soundMode = SoundMode.entries.first { it != AudioConfig().soundMode }, volume = 0.3f, announceEnabled = false,

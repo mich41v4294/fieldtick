@@ -67,6 +67,10 @@ while muted, when audio is not running or when *Say it in the earbuds* is off. N
 - **Live card** (`PeakCard`): the sentence, "Estimated, within about 4 m", and *Navigate to* (opens the Map with the usual
   navigate card and compass arrow), *Pinpoint*, *Mark as find*, dismiss. Distance and direction are recomputed from the
   current position and heading as the user moves.
+- **Master switch** (Settings > Alarms > Peak locator and precision finding, `AlarmConfig.peakLocatorAvailable`, default on):
+  when off the chip, card and pinpoint are not offered on Live (the detector pill gets the chip's width back), the engine
+  estimates nothing, a running pinpoint ends (the watch gets its final inactive message) and the other two rows are
+  disabled. The effective state is `available && enabled`; `enabled` stays the quick toggle of the chip.
 - **Status-row chip**: tap switches the locator on or off (the same preference as Settings > Alarms > Peak locator), long
   press estimates now. When off nothing is estimated, announced or shown.
 - **Map**: `PeakMapPlugin` draws a dashed circle (the radius) and a ringed pin; a tap starts *Navigate to* with a *Mark as

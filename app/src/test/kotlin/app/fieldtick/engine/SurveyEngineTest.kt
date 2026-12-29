@@ -1493,6 +1493,36 @@ class SurveyEngineTest {
     }
 
     @Test
+    fun peakLocatorUnavailable_estimatesNothing_cannotPinpoint_andEndsARunningPinpoint() = runTest {
+        val off = Harness(this, settings = AppSettings(alarm = AppSettings().alarm.copy(peakLocatorAvailable = false)))
+        off.startWithBackground()
+        off.walkPastSource()
+        assertThat(off.state.peak.available).isFalse()
+        assertThat(off.state.peak.enabled).isFalse()
+        assertThat(off.state.peak.estimate).isNull()
+        off.engine.startPinpoint()
+        off.advance(1_000)
+        assertThat(off.state.peak.pinpointActive).isFalse()
+        off.engine.stopSurvey()
+        off.advance(1_000)
+
+        val h = Harness(this)
+        h.startWithBackground()
+        h.walkPastSource()
+        h.engine.startPinpoint()
+        h.advance(2_000)
+        assertThat(h.state.peak.pinpointActive).isTrue()
+        h.store.settings.value = h.store.settings.value.let { it.copy(alarm = it.alarm.copy(peakLocatorAvailable = false)) }
+        h.advance(2_500)
+        assertThat(h.state.peak.pinpointActive).isFalse()
+        assertThat(h.state.peak.estimate).isNull()
+        assertThat(h.state.peak.available).isFalse()
+        assertThat(h.watch.pinpoints.last().active).isFalse()
+        h.engine.stopSurvey()
+        h.advance(1_000)
+    }
+
+    @Test
     fun peakLocatorOffEstimatesNothing_andPinpointRunsAgainstTheEpisodePeak() = runTest {
         val off = Harness(this, settings = AppSettings(alarm = AppSettings().alarm.copy(peakLocatorEnabled = false)))
         off.startWithBackground()

@@ -272,6 +272,22 @@ class SettingsBehaviourTest {
         assertThat(r.changes.last().alarm.connectionReAlertMs).isEqualTo(60_000L)
     }
 
+    @Test fun peakLocatorMasterSwitchEmitsAndDisablesTheOtherRows() {
+        val r = Recorder()
+        rule.setContent { SettingsPreviewTheme { AlarmsSettingsScreen(Samples.settings, r) } }
+        scrollTo("Peak locator and precision finding")
+        rule.onNodeWithText("Peak locator and precision finding").performClick()
+        assertThat(r.changes.last().alarm.peakLocatorAvailable).isFalse()
+    }
+
+    @Test fun peakLocatorUnavailableDisablesTheOtherPeakRows() {
+        val off = Samples.settings.let { it.copy(settings = it.settings.copy(alarm = it.settings.alarm.copy(peakLocatorAvailable = false))) }
+        rule.setContent { SettingsPreviewTheme { AlarmsSettingsScreen(off, Recorder()) } }
+        scrollTo("Estimate where the peak was")
+        rule.onNodeWithText("Estimate where the peak was").assertIsNotEnabled()
+        rule.onNodeWithText("Say it in the earbuds").assertIsNotEnabled()
+    }
+
     @Test fun switchingLinkAlertsOffShowsTheSafetyWarningAndDisablesRepeat() {
         val off = Samples.settings.let { it.copy(settings = it.settings.copy(alarm = it.settings.alarm.copy(connectionAlertsEnabled = false, connectionAlertsOnWatch = false))) }
         rule.setContent { SettingsPreviewTheme { AlarmsSettingsScreen(off, Recorder()) } }

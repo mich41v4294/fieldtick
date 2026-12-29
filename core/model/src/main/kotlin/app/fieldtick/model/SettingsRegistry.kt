@@ -205,6 +205,7 @@ object SettingsRegistry {
         app("alarm.phoneBatteryWarnPct", SettingType.INT, d.alarm.phoneBatteryWarnPct, alarms + "alarms_battery_header", "alarms_battery_phone", unit = "% (warning)") { it.alarm.phoneBatteryWarnPct },
         app("alarm.phoneBatteryCriticalPct", SettingType.INT, d.alarm.phoneBatteryCriticalPct, alarms + "alarms_battery_header", "alarms_battery_phone", unit = "% (critical)") { it.alarm.phoneBatteryCriticalPct },
         app("alarm.writeDeviceAlarms", SettingType.BOOLEAN, d.alarm.writeDeviceAlarms, alarms + "alarms_device_header", "alarms_device_write") { it.alarm.writeDeviceAlarms },
+        app("alarm.peakLocatorAvailable", SettingType.BOOLEAN, d.alarm.peakLocatorAvailable, alarms + "alarms_peak_header", "alarms_peak_available", "alarms_peak_available_summary") { it.alarm.peakLocatorAvailable },
         app("alarm.peakLocatorEnabled", SettingType.BOOLEAN, d.alarm.peakLocatorEnabled, alarms + "alarms_peak_header", "alarms_peak_enabled", "alarms_peak_enabled_summary") { it.alarm.peakLocatorEnabled },
         app("alarm.peakLocatorSpeak", SettingType.BOOLEAN, d.alarm.peakLocatorSpeak, alarms + "alarms_peak_header", "alarms_peak_speak", "alarms_peak_speak_summary") { it.alarm.peakLocatorSpeak },
         // ---- Sound & speech

@@ -144,4 +144,14 @@ class SettingsFeatureRendersTest {
         compose.waitForIdle()
         save("connection_watchdog_cs")
     }
+
+    @Test @Config(qualifiers = "cs-w360dp-h900dp-xhdpi")
+    fun peakLocatorUnavailableCs() {
+        val off = Samples.settings.let { it.copy(settings = it.settings.copy(alarm = it.settings.alarm.copy(peakLocatorAvailable = false))) }
+        compose.setContent { SettingsPreviewTheme { AlarmsSettingsScreen(off, NoSettingsActions) } }
+        compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction())
+            .performScrollToNode(androidx.compose.ui.test.hasText("Hledač vrcholu a přesné hledání"))
+        compose.waitForIdle()
+        save("peak_locator_unavailable_cs")
+    }
 }

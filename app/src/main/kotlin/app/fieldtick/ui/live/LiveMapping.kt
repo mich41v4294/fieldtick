@@ -212,14 +212,14 @@ object LiveMapping {
             reduceMotion = x.reduceMotion,
             staleAfterMs = staleAfter,
             alarmNotificationsBlocked = x.alarmNotificationsBlocked,
-            peak = if (running) peak(s, x) else PeakUiState(enabled = settings.alarm.peakLocatorEnabled),
+            peak = if (running) peak(s, x) else PeakUiState(enabled = settings.alarm.peakLocatorAvailable && settings.alarm.peakLocatorEnabled, available = settings.alarm.peakLocatorAvailable),
         )
     }
 
     /** Peak locator state for the Live screen: the estimate seen from where the user stands now. */
     internal fun peak(s: SurveyState, x: LiveExtras): PeakUiState {
         val p = s.peak
-        if (!p.enabled) return PeakUiState(enabled = false)
+        if (!p.enabled) return PeakUiState(enabled = false, available = p.available)
         val fix = s.gps.lastFix
         val e = p.estimate
         val estimate = if (e != null && fix != null) {

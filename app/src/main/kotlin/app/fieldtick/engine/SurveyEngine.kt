@@ -515,7 +515,7 @@ class SurveyEngine(
                 link = LinkInfo(bluetoothOn = it.link.bluetoothOn), device = null, reading = null,
                 background = BackgroundInfo(), alarms = AlarmInfo(), sessionDoseMicroSv = 0.0,
                 recording = RecordingInfo(), rock = RockInfo(), spectrum = SpectrumInfo(), finds = FindsInfo(), history = emptyList(),
-                peak = PeakInfo(enabled = settings.alarm.peakLocatorEnabled),
+                peak = peakInfoFor(settings.alarm),
                 health = HealthInfo(), detectorPoweredOff = false, gps = it.gps.copy(fromDetector = false, detectorFix = null),
             )
         }
@@ -777,7 +777,7 @@ class SurveyEngine(
             feedPeak(snap, fix)
             snap.backgroundCaptured?.let { onBackgroundCaptured(it) }
             snap.hotspotEvent?.let { ev ->
-                if (ev.type == HotspotEventType.EXITED && settings.alarm.peakLocatorEnabled) locatePeak(s.wallMs, auto = true)
+                if (ev.type == HotspotEventType.EXITED && peakOn(settings.alarm)) locatePeak(s.wallMs, auto = true)
                 if (ev.type == HotspotEventType.ENTERED) {
                     peakSession.onHotspotEntered(s.wallMs)
                     log("hotspot: ${fmt(ev.peak.sigma)} σ, ×${fmt(ev.peak.ratio)}")
@@ -1416,9 +1416,13 @@ class SurveyEngine(
             log("audio config failed: ${e.message}")
         }
         publishAudio()
-        if (old.alarm.peakLocatorEnabled != s.alarm.peakLocatorEnabled) {
-            if (!s.alarm.peakLocatorEnabled) peakSession.clear()
-            _state.update { it.copy(peak = PeakInfo(enabled = s.alarm.peakLocatorEnabled)) }
+        if (peakOn(old.alarm) != peakOn(s.alarm) || old.alarm.peakLocatorAvailable != s.alarm.peakLocatorAvailable) {
+            if (!peakOn(s.alarm)) {
+                peakSession.stopPinpoint()
+                peakSession.clear()
+                pinpointLatest = null
+            }
+            _state.update { it.copy(peak = peakInfoFor(s.alarm)) }
         }
         if (running && watchSettingsMessage(old, lastAudioStatus.muted) != watchSettingsMessage(s, lastAudioStatus.muted)) post { guarded("watch settings") { sendWatchSettings() } }
         val thresholdsChanged = old.alarm.doseRateNotice != s.alarm.doseRateNotice ||
@@ -1497,8 +1501,13 @@ class SurveyEngine(
     // Peak locator
     // =============================================================================================
 
+    /** The locator works only with the master switch and the quick toggle both on. */
+    private fun peakOn(a: AlarmConfig) = a.peakLocatorAvailable && a.peakLocatorEnabled
+
+    private fun peakInfoFor(a: AlarmConfig) = PeakInfo(enabled = peakOn(a), available = a.peakLocatorAvailable)
+
     private fun feedPeak(snap: SignalSnapshot, fix: GeoFix?) {
-        if (!settings.alarm.peakLocatorEnabled) return
+        if (!peakOn(settings.alarm)) return
         if (fix != null && fix.wallMs != lastPeakFixWallMs) {
             lastPeakFixWallMs = fix.wallMs
             peakSession.onFix(app.fieldtick.signal.peak.PeakFix(fix.wallMs, fix.lat, fix.lon, fix.accuracyM.toDouble()))
@@ -1534,7 +1543,7 @@ class SurveyEngine(
     }
 
     private fun locatePeak(nowWall: Long, auto: Boolean) {
-        if (!settings.alarm.peakLocatorEnabled) return
+        if (!peakOn(settings.alarm)) return
         when (val res = peakSession.locate(nowWall, lastBackgroundCps)) {
             is app.fieldtick.signal.peak.PeakResult.Found -> {
                 val e = res.estimate
@@ -1641,7 +1650,7 @@ class SurveyEngine(
 
     override fun startPinpoint() {
         post {
-            if (!settings.alarm.peakLocatorEnabled) return@post
+            if (!peakOn(settings.alarm)) return@post
             val snap = currentSnap ?: return@post
             val est = _state.value.peak.estimate
             val peakCps = est?.peakCps ?: recent.maxOfOrNull { it.cps } ?: snap.cps

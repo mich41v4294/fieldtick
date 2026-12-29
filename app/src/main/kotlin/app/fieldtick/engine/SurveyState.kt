@@ -70,6 +70,8 @@ enum class SurveyPhase { IDLE, RUNNING }
 data class PeakInfo(
     /** The feature is switched on (`AlarmConfig.peakLocatorEnabled`); everything below is empty when off. */
     val enabled: Boolean = true,
+    /** The master switch (`AlarmConfig.peakLocatorAvailable`); when false the Live UI hides the feature and [enabled] is false. */
+    val available: Boolean = true,
     val estimate: app.fieldtick.signal.peak.PeakEstimate? = null,
     /** Wall time of [estimate]. */
     val estimatedAtWallMs: Long = 0,

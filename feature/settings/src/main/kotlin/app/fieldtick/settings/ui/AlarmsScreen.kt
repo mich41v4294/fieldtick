@@ -213,8 +213,16 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
         group("peak", header = { stringResource(R.string.alarms_peak_header) }) {
             row {
                 SwitchRow(
+                    it, stringResource(R.string.alarms_peak_available), a.peakLocatorAvailable, { v -> set(a.copy(peakLocatorAvailable = v)) },
+                    summary = stringResource(R.string.alarms_peak_available_summary),
+                    leading = { RowIcon(Icons.Rounded.MyLocation) },
+                )
+            }
+            row {
+                SwitchRow(
                     it, stringResource(R.string.alarms_peak_enabled), a.peakLocatorEnabled, { v -> set(a.copy(peakLocatorEnabled = v)) },
                     summary = stringResource(R.string.alarms_peak_enabled_summary),
+                    enabled = a.peakLocatorAvailable,
                     leading = { RowIcon(Icons.Rounded.MyLocation) },
                 )
             }
@@ -222,7 +230,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                 SwitchRow(
                     it, stringResource(R.string.alarms_peak_speak), a.peakLocatorSpeak, { v -> set(a.copy(peakLocatorSpeak = v)) },
                     summary = stringResource(R.string.alarms_peak_speak_summary),
-                    enabled = a.peakLocatorEnabled,
+                    enabled = a.peakLocatorAvailable && a.peakLocatorEnabled,
                     leading = { RowIcon(Icons.Rounded.RecordVoiceOver) },
                 )
             }

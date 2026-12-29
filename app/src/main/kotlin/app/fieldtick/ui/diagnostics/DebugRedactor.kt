@@ -160,7 +160,7 @@ class DebugRedactor(private val salt: String) {
             "alarm.detectorBatteryCriticalPct", "alarm.detectorBatteryWarnPct", "alarm.doseRateDanger", "alarm.doseRateNotice",
             "alarm.doseRateWarning", "alarm.hotspotEnabled", "alarm.hotspotSigma", "alarm.noDataAlarmMs", "alarm.noDataWarnMs", "alarm.connectionAlertsEnabled", "alarm.connectionAlertsOnWatch", "alarm.connectionReAlertMs", "alarm.announceReconnect",
             "alarm.phoneBatteryCriticalPct", "alarm.phoneBatteryWarnPct", "alarm.relativeEnabled", "alarm.relativeHot",
-            "alarm.relativeInteresting", "alarm.sessionDoseEnabled", "alarm.sessionDoseMicroSv", "alarm.writeDeviceAlarms", "alarm.peakLocatorEnabled", "alarm.peakLocatorSpeak",
+            "alarm.relativeInteresting", "alarm.sessionDoseEnabled", "alarm.sessionDoseMicroSv", "alarm.writeDeviceAlarms", "alarm.peakLocatorAvailable", "alarm.peakLocatorEnabled", "alarm.peakLocatorSpeak",
             "audio.alarmsOnPhoneSpeaker", "audio.announceEnabled", "audio.announceIntervalS", "audio.announceItems",
             "audio.announceMinChangePct", "audio.headsetButtonAnnounces", "audio.soundMode", "audio.speechRate",
             "audio.ttsLanguageTag", "audio.volume",

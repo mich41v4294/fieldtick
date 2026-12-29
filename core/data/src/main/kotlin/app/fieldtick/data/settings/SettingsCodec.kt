@@ -91,6 +91,7 @@ object SettingsCodec {
     private val aPhoneBattWarn = intPreferencesKey("alarm.phoneBatteryWarnPct")
     private val aPhoneBattCrit = intPreferencesKey("alarm.phoneBatteryCriticalPct")
     private val aWriteDevice = booleanPreferencesKey("alarm.writeDeviceAlarms")
+    private val aPeakAvailable = booleanPreferencesKey("alarm.peakLocatorAvailable")
     private val aPeakLocator = booleanPreferencesKey("alarm.peakLocatorEnabled")
     private val aPeakSpeak = booleanPreferencesKey("alarm.peakLocatorSpeak")
 
@@ -179,6 +180,7 @@ object SettingsCodec {
                 phoneBatteryWarnPct = p.get(aPhoneBattWarn, dA.phoneBatteryWarnPct).coerceIn(0, 100),
                 phoneBatteryCriticalPct = p.get(aPhoneBattCrit, dA.phoneBatteryCriticalPct).coerceIn(0, 100),
                 writeDeviceAlarms = p.get(aWriteDevice, dA.writeDeviceAlarms),
+                peakLocatorAvailable = p.get(aPeakAvailable, dA.peakLocatorAvailable),
                 peakLocatorEnabled = p.get(aPeakLocator, dA.peakLocatorEnabled),
                 peakLocatorSpeak = p.get(aPeakSpeak, dA.peakLocatorSpeak),
             ),
@@ -253,6 +255,7 @@ object SettingsCodec {
             p[aDetBattWarn] = detectorBatteryWarnPct; p[aDetBattCrit] = detectorBatteryCriticalPct
             p[aPhoneBattWarn] = phoneBatteryWarnPct; p[aPhoneBattCrit] = phoneBatteryCriticalPct
             p[aWriteDevice] = writeDeviceAlarms
+            p[aPeakAvailable] = peakLocatorAvailable
             p[aPeakLocator] = peakLocatorEnabled
             p[aPeakSpeak] = peakLocatorSpeak
         }

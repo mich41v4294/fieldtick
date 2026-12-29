@@ -82,6 +82,8 @@
 
     <string name="alarms_device_header">Záložný alarm v detektore</string>
     <string name="alarms_peak_header">Hľadač vrcholu</string>
+    <string name="alarms_peak_available">Hľadač vrcholu a presné hľadanie</string>
+    <string name="alarms_peak_available_summary">Zobraziť hľadač vrcholu na obrazovke Naživo. Vypnutím sa skryje jeho tlačidlo a funkcia sa vypne.</string>
     <string name="alarms_peak_enabled">Odhadnúť, kde bol vrchol</string>
     <string name="alarms_peak_enabled_summary">Po anomálii odhadne, kde na vašej trase bolo maximum (s korekciou oneskorenia detektora), a ponúkne špendlík na mape, navigáciu a režim presného hľadania</string>
     <string name="alarms_peak_speak">Povedať to v slúchadlách</string>

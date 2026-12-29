@@ -34,6 +34,7 @@
     <string name="search_kw_alarm_doseRateNotice">práh, limit, úroveň, výstraha</string>
     <string name="search_kw_alarm_doseRateWarning">práh, limit, úroveň, výstraha</string>
     <string name="search_kw_alarm_doseRateDanger">práh, limit, úroveň, výstraha</string>
+    <string name="search_kw_alarm_peakLocatorAvailable">hledání, přesné hledání, lokalizace, skrýt, tlačítko, vypínač</string>
     <string name="search_kw_alarm_hotspotSigma">sigma, statistika, citlivost</string>
     <string name="search_kw_alarm_noDataWarnMs">hlídač, ztráta spojení, ticho, časový limit</string>
     <string name="search_kw_alarm_noDataAlarmMs">hlídač, ztráta spojení, ticho, časový limit</string>

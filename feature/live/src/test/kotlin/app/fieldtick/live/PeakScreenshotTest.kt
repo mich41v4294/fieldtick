@@ -3,6 +3,7 @@ package app.fieldtick.live
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -81,6 +82,16 @@ class PeakScreenshotTest {
     /** The status row at a normal width (the pill keeps its name) and at 360 dp in Czech (the pill squeezed to its icon, centred). */
     @Test fun statusRowNormalWidth() = shoot("live_peak_chip_on_411", base(PeakUiState(enabled = true)), qualifiers = "w411dp-h915dp-xxhdpi")
     @Test fun statusRowCs360() = shoot("live_peak_chip_cs_360", base(PeakUiState(enabled = true)), qualifiers = "cs-w360dp-h740dp-xxhdpi")
+
+    /** Master switch off in Settings: no chip at all (the detector pill keeps the width), at 360 dp in Czech. */
+    @Test fun chipAbsentWhenUnavailableCs360() = shoot(
+        "live_peak_unavailable_chip_cs_360", base(PeakUiState(enabled = false, available = false)), qualifiers = "cs-w360dp-h740dp-xxhdpi",
+    ) {
+        val res = RuntimeEnvironment.getApplication().resources
+        assert(res.getString(R.string.live_peak_chip_on).startsWith("Hledač"))
+        compose.onAllNodes(hasContentDescription(res.getString(R.string.live_peak_chip_on))).assertCountEquals(0)
+        compose.onAllNodes(hasContentDescription(res.getString(R.string.live_peak_chip_off))).assertCountEquals(0)
+    }
 
     @Test fun pinpointEn360() = shoot("live_pinpoint_360", base(PeakUiState(estimate = estimate, pinpoint = pinpoint))) {
         compose.onNodeWithText("72\u00A0%").assertIsDisplayed()

@@ -130,6 +130,8 @@ data class AlarmConfig(
     val phoneBatteryCriticalPct: Int = 10,
     /** Also write dose-rate thresholds to the detector as a backup alarm (clicks off, alarm beep/vibration on). */
     val writeDeviceAlarms: Boolean = true,
+    /** Master switch: the peak locator exists at all (Live chip, card, pinpoint, estimates). Off hides it and turns it off. */
+    val peakLocatorAvailable: Boolean = true,
     /** After a hotspot, estimate where the peak was (card, map pin, pinpoint mode). */
     val peakLocatorEnabled: Boolean = true,
     /** Say the estimate in the earbuds (respects mute). */

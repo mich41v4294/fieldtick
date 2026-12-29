@@ -297,6 +297,8 @@ data class PinpointUi(
 data class PeakUiState(
     /** The peak locator is switched on (Settings and the chip in the status row). */
     val enabled: Boolean = true,
+    /** The master switch in Settings: when false the chip, card and pinpoint are not offered at all. */
+    val available: Boolean = true,
     val estimate: PeakEstimateUi? = null,
     val unavailable: PeakUnavailableUi? = null,
     /** Non-null while the pinpoint mode runs. */

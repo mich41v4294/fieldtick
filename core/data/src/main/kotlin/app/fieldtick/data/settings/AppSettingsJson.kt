@@ -94,6 +94,7 @@ object AppSettingsJson {
             .put("phoneBatteryWarnPct", settings.alarm.phoneBatteryWarnPct)
             .put("phoneBatteryCriticalPct", settings.alarm.phoneBatteryCriticalPct)
             .put("writeDeviceAlarms", settings.alarm.writeDeviceAlarms)
+            .put("peakLocatorAvailable", settings.alarm.peakLocatorAvailable)
             .put("peakLocatorEnabled", settings.alarm.peakLocatorEnabled)
             .put("peakLocatorSpeak", settings.alarm.peakLocatorSpeak)
 
@@ -242,6 +243,7 @@ object AppSettingsJson {
                 phoneBatteryWarnPct = aObj.optIntIn("phoneBatteryWarnPct", d.phoneBatteryWarnPct, 0, 100),
                 phoneBatteryCriticalPct = aObj.optIntIn("phoneBatteryCriticalPct", d.phoneBatteryCriticalPct, 0, 100),
                 writeDeviceAlarms = aObj.optBool("writeDeviceAlarms", d.writeDeviceAlarms),
+                peakLocatorAvailable = aObj.optBool("peakLocatorAvailable", d.peakLocatorAvailable),
                 peakLocatorEnabled = aObj.optBool("peakLocatorEnabled", d.peakLocatorEnabled),
                 peakLocatorSpeak = aObj.optBool("peakLocatorSpeak", d.peakLocatorSpeak),
             )
@@ -381,6 +383,7 @@ object AppSettingsJson {
         cmp("alarm", "phoneBatteryWarnPct", current.alarm.phoneBatteryWarnPct, incoming.alarm.phoneBatteryWarnPct)
         cmp("alarm", "phoneBatteryCriticalPct", current.alarm.phoneBatteryCriticalPct, incoming.alarm.phoneBatteryCriticalPct)
         cmp("alarm", "writeDeviceAlarms", current.alarm.writeDeviceAlarms, incoming.alarm.writeDeviceAlarms)
+        cmp("alarm", "peakLocatorAvailable", current.alarm.peakLocatorAvailable, incoming.alarm.peakLocatorAvailable)
         cmp("alarm", "peakLocatorEnabled", current.alarm.peakLocatorEnabled, incoming.alarm.peakLocatorEnabled)
         cmp("alarm", "peakLocatorSpeak", current.alarm.peakLocatorSpeak, incoming.alarm.peakLocatorSpeak)
 
@@ -489,7 +492,7 @@ object AppSettingsJson {
         "noDataWarnMs", "noDataAlarmMs", "connectionAlertsEnabled", "connectionAlertsOnWatch", "connectionReAlertMs", "announceReconnect",
         "detectorBatteryWarnPct", "detectorBatteryCriticalPct",
         "phoneBatteryWarnPct", "phoneBatteryCriticalPct", "writeDeviceAlarms",
-        "peakLocatorEnabled", "peakLocatorSpeak",
+        "peakLocatorAvailable", "peakLocatorEnabled", "peakLocatorSpeak",
     )
     private val AUDIO_KEYS = setOf(
         "soundMode", "volume", "announceEnabled", "announceIntervalS", "announceMinChangePct",

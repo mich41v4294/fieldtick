@@ -77,7 +77,7 @@ class UnfilteredDiscovery(
         runCatching { adapter.bondedDevices.orEmpty() }.getOrDefault(emptySet()).forEach { add(it, true, null) }
         val registration = context.registerBroadcast(IntentFilter(BluetoothDevice.ACTION_FOUND), exported = true) found@{ i ->
             if (i.action != BluetoothDevice.ACTION_FOUND) return@found
-            val d: BluetoothDevice = (if (Build.VERSION.SDK_INT >= 33) {
+            val d: BluetoothDevice = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
             } else {
                 @Suppress("DEPRECATION") i.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)

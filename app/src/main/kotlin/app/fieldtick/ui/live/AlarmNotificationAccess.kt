@@ -25,7 +25,7 @@ object AlarmNotificationAccess {
     fun status(context: Context): Block {
         val nm = NotificationManagerCompat.from(context)
         if (!nm.areNotificationsEnabled()) return Block.APP
-        if (Build.VERSION.SDK_INT >= 33 &&
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             !context.isGranted(Manifest.permission.POST_NOTIFICATIONS)
         ) {
             return Block.APP

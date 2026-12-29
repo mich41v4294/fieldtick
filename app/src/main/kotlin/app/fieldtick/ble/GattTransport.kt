@@ -281,7 +281,7 @@ class GattTransport(
         if (device.bondState == BluetoothDevice.BOND_BONDED) return
         val bonded = CompletableDeferred<Boolean>()
         val onBondChange: (Intent) -> Unit = bond@{ i ->
-            val d: BluetoothDevice? = if (Build.VERSION.SDK_INT >= 33) {
+            val d: BluetoothDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
             } else {
                 @Suppress("DEPRECATION") i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)

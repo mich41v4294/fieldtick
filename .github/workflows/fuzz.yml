@@ -2,7 +2,7 @@ name: Fuzz
 
 # Coverage-guided fuzzing (Jazzer) of every parser and codec in core/fuzz: file importers, trip/backup/capture zips,
 # group wire formats, detector protocols, pairing/handshake messages, DEM decoders. Never a pull-request check (it
-# is long and randomised, so a finding must not block an unrelated change): it runs weekly on main (nightly once the repo is public) and on demand.
+# is long and randomised, so a finding must not block an unrelated change): it runs nightly on main and on demand.
 # The checked-in seed corpus is replayed on every pull request by the ordinary `./gradlew build` (:core:fuzz:test, regression
 # mode, seconds). A finding fails this run and uploads the crashing input: add it to the target's seed directory
 # (core/fuzz/src/test/resources/app/fieldtick/fuzz/<Class>Inputs/<target>/) together with the fix.

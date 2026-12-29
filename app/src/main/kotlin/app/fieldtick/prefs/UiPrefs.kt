@@ -116,7 +116,6 @@ data class UiPrefs(
     val carVoiceCues: Boolean = SettingsRegistry.UiDefaults.CAR_VOICE_CUES,
     val carSuggestEnter: Boolean = SettingsRegistry.UiDefaults.CAR_SUGGEST_ENTER,
     val carPassenger: Boolean = SettingsRegistry.UiDefaults.CAR_PASSENGER,
-    val carMuted: Boolean = SettingsRegistry.UiDefaults.CAR_MUTED,
     /** "Never" was chosen on the "open car mode?" question; [carSuggestDismissals] = comma-separated epoch ms of "Not now" (last 24 h). */
     val carSuggestNever: Boolean = SettingsRegistry.UiDefaults.CAR_SUGGEST_NEVER,
     val carSuggestDismissals: String = SettingsRegistry.UiDefaults.CAR_SUGGEST_DISMISSALS,
@@ -216,7 +215,6 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
             p[CAR_VOICE] = next.carVoiceCues
             p[CAR_SUGGEST] = next.carSuggestEnter
             p[CAR_PASSENGER] = next.carPassenger
-            p[CAR_MUTED] = next.carMuted
             p[CAR_NEVER] = next.carSuggestNever
             p[CAR_DISMISSALS] = next.carSuggestDismissals
             p[CAR_THEME] = next.carTheme.key
@@ -292,7 +290,6 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
         carVoiceCues = p[CAR_VOICE] ?: UiPrefs().carVoiceCues,
         carSuggestEnter = p[CAR_SUGGEST] ?: UiPrefs().carSuggestEnter,
         carPassenger = p[CAR_PASSENGER] ?: UiPrefs().carPassenger,
-        carMuted = p[CAR_MUTED] ?: UiPrefs().carMuted,
         carSuggestNever = p[CAR_NEVER] ?: UiPrefs().carSuggestNever,
         carSuggestDismissals = p[CAR_DISMISSALS] ?: UiPrefs().carSuggestDismissals,
         carTheme = CarTheme.fromKey(p[CAR_THEME])
@@ -369,7 +366,6 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
         private val CAR_VOICE = booleanPreferencesKey("carVoiceCues")
         private val CAR_SUGGEST = booleanPreferencesKey("carSuggestEnter")
         private val CAR_PASSENGER = booleanPreferencesKey("carPassenger")
-        private val CAR_MUTED = booleanPreferencesKey("carMuted")
         private val CAR_NEVER = booleanPreferencesKey("carSuggestNever")
         private val CAR_DISMISSALS = stringPreferencesKey("carSuggestDismissals")
         /** Legacy (until carTheme): only read to migrate, then removed. */

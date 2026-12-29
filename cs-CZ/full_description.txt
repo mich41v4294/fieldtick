@@ -1,0 +1,45 @@
+Prospektujte s přáteli: FieldTick ukazuje na jedné mapě polohy, trasy a nálezy vaší skupiny, šifrované end-to-end mezi telefony a bez serveru. Funguje s 38 modely detektorů z 15 rodin, například RadiaCode, Raysid, GQ GMC, Rad Pro, ScintiCore a KC761, a telefon vám zůstane v kapse: hodnoty slyšíte jako tikání nebo hlasové hlášení ve sluchátkách, hodinky ukazují dávkový příkon a při alarmu vibrují, vše se ukládá do zařízení.
+
+FieldTick není certifikovaný dozimetr ani bezpečnostní přístroj. Nepoužívejte ho k rozhodnutí, zda je místo bezpečné. Ukazuje pouze to, co změří detektor.
+
+Skupinový režim
+- Polohy, trasy a nálezy přátel naživo na vaší mapě, a ty vaše na jejich
+- Šifrování end-to-end mezi zařízeními, bez serveru a bez účtu
+- Více organizátorů ve skupině; nový člen vidí dřívější vycházky, jen když je organizátor sdílí
+- Žebříčky pro každou vycházku i pro celou skupinu
+
+Detektory (38 modelů)
+- Rodiny (15): Atom (AtomFast / AtomSwift / AtomTag), Atom Spectra (shproto), Audio input, Generic JSON HTTP detector, GQ GMC, KC761 (A / B / C / CN), MultiGeiger, Open Gamma Detector, Rad Pro, RadiaCode (RC-101/102/103/103G/110), Raysid, Safecast bGeigie, ScintiCore, Text-line Geiger, uRADMonitor
+- Připojení: Bluetooth LE a Classic, USB OTG, LAN nebo Wi-Fi a zvukový vstup, podle detektoru
+Některé ovladače jsou jen pro čtení. Co který ovladač umí a neumí, uvádí seznam v README projektu.
+
+Měření naživo
+- Dávkový příkon v µSv/h s násobkem pozadí, statistickou významností a trendem
+- Alarmy při zvýšení záření podle významnosti, zvlášť úroveň varování a nebezpečí
+- Hledač vrcholu: po horkém místě odhadne, kde na vaší trase bylo maximum, na telefonu i na hodinkách
+- Tikání, hlasové hlášení a vibrace, s rychlými zvukovými profily; reproduktor telefonu mlčí, dokud jej nezapnete
+
+Spektrum a měření
+- Gama spektrum s píky a značkami čar U, Th a K
+- Spektra zaznamenaná během chůze: spektrogram, spektrum libovolného úseku a trasa obarvená podle U, Th a K
+- Orientační nápověda k izotopům a standardní měření horniny, které počítá, dokud se výsledek neustálí
+- Katalog hornin s fotkami, filtry, porovnáním vedle sebe a tisknutelným listem minerálu
+
+Mapy, záznamy a nálezy
+- Vaše trasa a nálezy na mapě s offline podporou, volitelně komunitní vrstvy
+- Volitelná geologická vrstva s určením horninové jednotky klepnutím (Macrostrat, online)
+- Překryvná vrstva terénu z LiDARu pro 15 oblastí, například Česko, Slovensko, Polsko a Německo
+- Záznamy s grafem dávkového příkonu, horkými místy a trasou a s časovou osou, která přehraje průchod na mapě
+- Nálezy s fotkou, poznámkou a kartou ke sdílení, na které je místo rozostřené
+- Rychlý záznam na obrazovce Živě: fotka, hlasová poznámka a název, aniž byste opustili měření
+- Import a export GPX, CSV a dalších běžných formátů
+
+Wear OS
+- Aktuální hodnota a ukazatel, rychlé akce, dlaždice, komplikace a ciferníky
+
+Soukromí
+- FieldTick neshromažďuje žádná data. Nemá účet, analytiku ani reklamy. Cokoli opustí zařízení, například export, záloha, sdílení nebo skupinový režim, se stane jen tehdy, když to spustíte vy.
+
+Jazyky aplikace: angličtina, čeština a slovenština
+
+FieldTick je open source pod licencí Apache-2.0. Zdrojový kód a dokumentace jsou na GitHubu. Dotazy a hlášení chyb: github.com/mich41v4294/fieldtick/issues

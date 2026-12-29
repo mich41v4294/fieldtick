@@ -90,11 +90,9 @@ internal object Listing {
                 "sk" to c("Čítajte gama spektrum", "Detekcia vrcholov a značky čiar U, Th a K"),
             ),
         ),
-        // Candidate, DISABLED: the list is already at Play's maximum of eight. To use it, set enabled = true and remove the shot it
-        // replaces (suggested: phone_session_detail, "Review every session", which this screen extends with the spectrogram).
+        // Replaced "Review every session" (phone_session_detail): the same session screen, scrolled to the spectrogram.
         Shot(
             raw = listOf("phone_session_spectrogram"),
-            enabled = false,
             captions = mapOf(
                 "en-US" to c("See the spectrum along your walk", "Spectrogram, spectrum of any stretch and track colour by U, Th and K"),
                 "cs-CZ" to c("Spektrum po celé trase", "Spektrogram, spektrum úseku a barva trasy podle U, Th a K"),
@@ -107,14 +105,6 @@ internal object Listing {
                 "en-US" to c("Keep every find with its place", "Photos, notes and a share card that blurs the exact spot"),
                 "cs-CZ" to c("Každý nález i s jeho místem", "Fotky, poznámky a karta ke sdílení s rozostřeným místem"),
                 "sk" to c("Každý nález aj s jeho miestom", "Fotky, poznámky a karta na zdieľanie s rozmazaným miestom"),
-            ),
-        ),
-        Shot(
-            raw = listOf("phone_session_detail"),
-            captions = mapOf(
-                "en-US" to c("Review every session", "Dose-rate chart, hotspots and the track you walked"),
-                "cs-CZ" to c("Projděte si každý záznam", "Graf dávkového příkonu, horká místa a vaše trasa"),
-                "sk" to c("Prejdite si každý záznam", "Graf dávkového príkonu, horúce miesta a vaša trasa"),
             ),
         ),
     )

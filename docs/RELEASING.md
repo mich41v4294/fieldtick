@@ -29,11 +29,11 @@ Two informational jobs of `ci.yml` are not part of the required check (`build` d
   To add a ratchet later: add `reports { verify { rule { minBound(<percent>) } } }` there, run `koverVerifyUnit` in this job and add
   the job to `build`'s `needs`; raise the number as coverage grows.
 - **Dependency health (informational)** runs `./gradlew buildHealth -Pfieldtick.dependencyAnalysis=true`
-  (dependency-analysis-gradle-plugin) on pull requests and `main`, and prints unused, misdeclared (`implementation` vs `api`) and
+  (dependency-analysis-gradle-plugin) on `main` and on pull requests labelled `coverage`, and prints unused, misdeclared (`implementation` vs `api`) and
   undeclared-but-used dependencies in the job summary. It never fails; open findings are cleaned up gradually.
 
 Both plugins are applied only when their `-Pfieldtick.*` property is set, so they are never on a runtime classpath, in the dependency
-graph, the licensee export or the normal builds.
+graph or the licensee export; normal builds only resolve them on the build classpath without applying them.
 
 Dependency updates come from Renovate ([`renovate.json5`](../renovate.json5), see [Dependency updates](#dependency-updates)); GitHub-side setup is in [GitHub setup](GITHUB_SETUP.md).
 

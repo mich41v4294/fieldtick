@@ -420,6 +420,8 @@ jobs:
   # Informational dependency health (dependency-analysis-gradle-plugin): unused, misdeclared and undeclared dependencies.
   dependency-health:
     name: Dependency health (informational)
+    # About 8 runner minutes: only on main or when a pull request carries the `coverage` label.
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'coverage'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

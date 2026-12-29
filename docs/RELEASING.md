@@ -11,6 +11,10 @@ GitHub Actions workflows build, check and release FieldTick:
 | [`codeql.yml`](../.github/workflows/codeql.yml) | pull requests, `main`, weekly | CodeQL static analysis of the Kotlin/Java sources (manual build: compiles `:app` and `:wear` only) and of the workflow files. Results: Security > Code scanning. |
 | [`dependency-review.yml`](../.github/workflows/dependency-review.yml) | pull requests | Fails a PR that adds or bumps a dependency with a known high or critical vulnerability. Licences are checked by licensee at build time, not here. |
 | [`fgs-videos.yml`](../.github/workflows/fgs-videos.yml) | by hand, a published release, or the `fgs-videos` label | Play foreground-service declaration videos (see below). |
+| [`smoke.yml`](../.github/workflows/smoke.yml) | pull requests that touch app code, and `main` | Instrumented smoke suite on an emulator with the built-in simulator (first launch, live values, a survey, every Settings page, accessibility checks). Informational. |
+| [`store-assets.yml`](../.github/workflows/store-assets.yml) | weekly when inputs changed, a release, the `store-assets` label, by hand | The Play listing images and filled texts (see [Play listing assets](#play-listing-assets)). |
+| [`fuzz.yml`](../.github/workflows/fuzz.yml) | nightly on `main`, by hand | Coverage-guided fuzzing of the parsers and codecs in `core/fuzz`; never a pull-request check. |
+| [`dependency-graph.yml`](../.github/workflows/dependency-graph.yml) | pushes to `main`, pull requests, by hand | Submits the resolved Gradle dependencies to GitHub's dependency graph (Dependabot alerts, dependency review). |
 
 Dependency updates come from Renovate ([`renovate.json5`](../renovate.json5), see [Dependency updates](#dependency-updates)); GitHub-side setup is in [GitHub setup](GITHUB_SETUP.md).
 
@@ -262,12 +266,12 @@ signed with the same key as the APKs. Locally: `./gradlew :app:bundleRelease :we
 (`app/build/outputs/bundle/release/app-release.aab`, `wear/build/outputs/bundle/release/wear-release.aab`; the watch faces:
 `:wear-watchface:bundleAnalogRelease`, `bundleDigitalRelease`).
 
-| File | Goes to | versionCode (0.1.0) |
+| File | Goes to | versionCode (0.2.0) |
 |---|---|---|
-| `fieldtick-phone-play-<tag>.aab` | the FieldTick listing (`app.fieldtick`), phone form factor | 10000 |
-| `fieldtick-watch-play-<tag>.aab` | **the same listing**, Wear OS form factor (Play Console > Release > Advanced settings > Form factors) | 10001 |
-| `fieldtick-watchface-analog-play-<tag>.aab` | its own app and listing (`app.fieldtick.watchface.analog`) | 10002 |
-| `fieldtick-watchface-digital-play-<tag>.aab` | its own app and listing (`app.fieldtick.watchface.digital`) | 10002 |
+| `fieldtick-phone-play-<tag>.aab` | the FieldTick listing (`app.fieldtick`), phone form factor | 20000 |
+| `fieldtick-watch-play-<tag>.aab` | **the same listing**, Wear OS form factor (Play Console > Release > Advanced settings > Form factors) | 20001 |
+| `fieldtick-watchface-analog-play-<tag>.aab` | its own app and listing (`app.fieldtick.watchface.analog`) | 20002 |
+| `fieldtick-watchface-digital-play-<tag>.aab` | its own app and listing (`app.fieldtick.watchface.digital`) | 20002 |
 
 The versionCodes are unique within a listing (the last digit is the form factor, see [Versioning](#versioning-and-changelog)); the two watch faces are
 different apps, so they may share a code. Upload the phone and watch bundles to the same release of the same track.
@@ -543,8 +547,8 @@ captures (`docs/screenshots/emulator`), round on black. Captions are localised; 
 (one Czech Live shot exists but is a different scene, so it is not substituted).
 
 Listing texts are templates in `tools/readme-composer/store-listing/<locale>/` (the tracked `fastlane/.../*.txt` are generated from them by `generateDocs`). Captions, the order of the shots and the taglines are in `tools/readme-composer/.../store/Captions.kt`. **Group mode:** the list has
-an entry `phone_group` marked as a placeholder. It is skipped (with a note) until a `*ReadmeShots` test renders a raw image named
-`phone_group` or `phone_group_dark` (and that module is listed in `readmeShotModules`); then it appears as image 2 with no other change.
+an entry `phone_group` (image 2), rendered by `GroupReadmeShots` (`phone_group` / `phone_group_dark`). It is marked optional, so it is skipped with a note
+if a raw image of that name is ever missing.
 
 ### Generating
 
@@ -603,7 +607,7 @@ fastlane supply --package_name <application id> --metadata_path <download>/andro
   --skip_upload_changelogs --json_key <service-account.json>
 ```
 
-Before the first release with group mode, re-read the Group mode paragraph and caption against the shipped feature.
+Before a release, re-read the listing texts and the captions against the shipped features (group mode, spectra along the walk, geology overlay, sound profiles).
 
 ## Privacy policy and Play Data safety
 

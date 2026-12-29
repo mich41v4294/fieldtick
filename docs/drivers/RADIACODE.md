@@ -11,6 +11,8 @@ FieldTick's RadiaCode driver supports the RC-101, RC-102, RC-103, RC-103G and RC
 | Bluetooth LE (BLE GATT) | `RadiacodeGattProfile` and `GattTransport` | Service `e63215e5-7003-49d8-96b0-b024798fb901`; write characteristic `e63215e6-7003-49d8-96b0-b024798fb901`; notify characteristic `e63215e7-7003-49d8-96b0-b024798fb901`. Requests use 18-byte write chunks and are serialized. |
 | USB bulk (USB OTG) | `RadiacodeUsbBulkProfile` and `UsbBulkTransport` | Vendor bulk interface `0483:F123`, interface class `0xFF`, OUT `0x01`, IN `0x81`, with 256-byte reads. This is not USB CDC and does not match STM32 CDC or DFU devices. See [USB transports](USB_TRANSPORTS.md). |
 
+The detector needs no Bluetooth pairing in Android. If it is paired there anyway, Android drops the link about every 30 s and only the user can remove the pairing, so a warning card on the Live tab says so and opens the Bluetooth settings.
+
 The same RadiaCode request/response protocol is used over both links. The driver polls `DATA_BUF` approximately every 500 ms while a survey is active. BLE hand-off releases the exclusive link so the official vendor app can connect; USB remains a phone-side transport.
 
 ## Implemented capabilities
@@ -18,6 +20,7 @@ The same RadiaCode request/response protocol is used over both links. The driver
 | Area | What the driver provides |
 |---|---|
 | Live readings | Count rate, device dose rate, count/dose-rate uncertainty, accumulated dose, battery, charging state and temperature. Invalid or negative measurements are not silently converted to zero. |
+| Backfill after a link drop | After a reconnect the detector replays the readings it recorded while the link was down. The driver turns them into past readings (marked as backfilled, positioned from the phone's own GPS track) only when the replay's time base checks out against the newest current record; otherwise nothing is added and the reason is logged. How far back the detector keeps history is not documented. |
 | Device events | Dose-rate, dose and count-rate alarms, temperature and battery events, charge/discharge notices, resets and other device notices. |
 | Spectra | Current and accumulated spectra, spectrum reset, and dose reset. The RadiaCode spectrum model uses 1024 channels and a quadratic energy calibration. |
 | Device controls | Alarm thresholds and event masks, sound, vibration, display settings, locator beep, time sync, device units/language, power off and validated register writes. |

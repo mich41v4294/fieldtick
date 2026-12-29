@@ -461,6 +461,7 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
                 coverage.useExternalArea(name, app.fieldtick.model.coverage.GeoPolygon(ring(rings.first()), rings.drop(1).map(::ring)), sourceName)
             },
             onFitRoute = cvm::fitRoute,
+            onNeedNames = cvm::requestPointNames,
             onNearbyClick = cvm::selectNearby,
             onCloseSelection = cvm::clearSelection,
             onRetryDetail = cvm::retryDetail,

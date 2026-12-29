@@ -29,6 +29,7 @@ import app.fieldtick.detector.SubscribeMode
 import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.WriteType
 import app.fieldtick.detector.splitForWrite
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -245,7 +246,7 @@ class GattTransport(
 
         val wantMtu = maxOf(gattProfile.preferredMtu, gattProfile.minimumMtu).coerceAtMost(MAX_MTU)
         if (wantMtu > 23) {
-            val s = runCatching { op("mtu", GattOpQueue.Kind.MTU, null) { g.requestMtu(wantMtu) } }
+            val s = runCatchingCancellable { op("mtu", GattOpQueue.Kind.MTU, null) { g.requestMtu(wantMtu) } }
                 .onFailure { log("MTU request $wantMtu failed: ${it.message}") }.getOrNull()
             log("MTU request $wantMtu → status ${s ?: "-"}, negotiated mtu=$mtu")
         }
@@ -361,7 +362,7 @@ class GattTransport(
 
     override suspend fun readRssi(): Int? {
         val g = gatt ?: return null
-        return runCatching { op("rssi", GattOpQueue.Kind.RSSI, null, timeoutMs = 2_000) { g.readRemoteRssi() } }
+        return runCatchingCancellable { op("rssi", GattOpQueue.Kind.RSSI, null, timeoutMs = 2_000) { g.readRemoteRssi() } }
             .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             .getOrNull()?.takeIf { it == BluetoothGatt.GATT_SUCCESS }?.let { lastRssi }
     }

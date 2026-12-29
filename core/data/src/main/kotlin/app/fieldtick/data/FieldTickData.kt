@@ -14,6 +14,7 @@ import app.fieldtick.data.settings.SettingsDetectorConfigStore
 import app.fieldtick.data.settings.SettingsRepository
 import app.fieldtick.data.storage.FileStore
 import app.fieldtick.detector.DetectorConfigStore
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -82,7 +83,7 @@ class FieldTickData internal constructor(
 
     /** Start-up housekeeping. Safe to call more than once. Returns ids of recovered sessions. */
     suspend fun onAppStart(): List<Long> = withContext(Dispatchers.IO) {
-        val recovered = runCatching { sessions.recoverUnfinished() }
+        val recovered = runCatchingCancellable { sessions.recoverUnfinished() }
             .onFailure { Log.e(TAG, "Session recovery failed", it) }.getOrDefault(emptyList())
         // Off the critical path: a long recompute must not delay the caller; it is cancellable via appScope.
         appScope.launch(io) {
@@ -95,8 +96,8 @@ class FieldTickData internal constructor(
             }
         }
         runCatching { files.cleanupTransient() }
-        runCatching { finds.cleanupOrphanPhotos() }
-        runCatching { mapLayers.deleteOrphanFiles() }
+        runCatchingCancellable { finds.cleanupOrphanPhotos() }
+        runCatchingCancellable { mapLayers.deleteOrphanFiles() }
         recovered
     }
 

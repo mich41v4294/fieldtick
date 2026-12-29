@@ -37,11 +37,11 @@ class OnDeviceTranscriber(context: Context) {
     private val appContext = context.applicationContext
 
     fun isAvailable(): Boolean =
-        Build.VERSION.SDK_INT >= 33 && runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(appContext) }.getOrDefault(false)
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(appContext) }.getOrDefault(false)
 
     /** The recognised text, or the reason there is none. */
     suspend fun transcribe(audio: File, locale: Locale = Locale.getDefault()): Result<String> {
-        if (Build.VERSION.SDK_INT < 33 || !isAvailable()) return Result.failure(TranscribeException(TranscribeFailure.UNAVAILABLE))
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !isAvailable()) return Result.failure(TranscribeException(TranscribeFailure.UNAVAILABLE))
         val pcm = File(appContext.cacheDir, "transcribe-${System.nanoTime()}.pcm")
         return try {
             val format = withContext(Dispatchers.IO) { decodeToPcm(audio, pcm) }

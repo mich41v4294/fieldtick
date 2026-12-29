@@ -17,6 +17,7 @@ kotlin {
 // print-job runner over an abstract byte link. No Android types, no third-party dependencies (clean-room from
 // Brother's published Raster Command References; see docs/printing/BROTHER.md).
 dependencies {
+    testImplementation(testFixtures(project(":core:model")))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
 }

@@ -1,5 +1,6 @@
 package app.fieldtick.signal.calibration
 
+import app.fieldtick.model.chart.Series
 import app.fieldtick.signal.spectrum.EnergyCalibration
 import app.fieldtick.signal.spectrum.EnergyResolution
 import app.fieldtick.signal.spectrum.PeakFit
@@ -299,12 +300,8 @@ object PeakAssigner {
 
     /** Channel of the strongest smoothed excess over the straight line between the window ends, not within 2 channels of an end. */
     private fun strongestInterior(counts: DoubleArray, lo: Int, hi: Int, smoothHalf: Int, flank: Int, expected: Double, priorWidth: Double): Int? {
-        fun smooth(i: Int): Double {
-            var s = 0.0
-            var c = 0
-            for (k in max(0, i - smoothHalf)..min(counts.size - 1, i + smoothHalf)) { s += counts[k]; c++ }
-            return s / c
-        }
+        val smoothed = Series.movingAverage(counts, smoothHalf, Series.Edge.CLAMP)
+        fun smooth(i: Int): Double = smoothed[i]
         val ends = max(2, smoothHalf)
         val bl = (lo until lo + ends).map { smooth(it) }.average()
         val br = (hi - ends + 1..hi).map { smooth(it) }.average()

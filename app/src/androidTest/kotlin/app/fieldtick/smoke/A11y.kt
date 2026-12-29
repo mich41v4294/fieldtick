@@ -40,14 +40,23 @@ internal object A11y {
      * marked "not visible to user". Needs API 34; older devices keep the cache.
      */
     fun dropCache() {
-        if (android.os.Build.VERSION.SDK_INT >= 34) inst.uiAutomation.clearCache()
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) inst.uiAutomation.clearCache()
     }
 
     /** Result lines of the findings of [screen] (empty = clean). */
     fun findings(screen: String): List<String> {
         dropCache()
         val ua = inst.uiAutomation
-        val root: AccessibilityNodeInfo = ua.rootInActiveWindow ?: return listOf("$screen: no active window")
+        // "No active window" is transient while the activity is being recreated (the system reconfigured, e.g. right after
+        // the first launch): wait for the app's window to be stable again and look once more. Only this one case is
+        // re-tried; a screen with real findings is never re-run.
+        val root: AccessibilityNodeInfo = ua.rootInActiveWindow
+            ?: run {
+                app.fieldtick.demo.Demo().awaitStableAppWindow()
+                dropCache()
+                ua.rootInActiveWindow
+            }
+            ?: return listOf("$screen: no active window")
         if (root.packageName != inst.targetContext.packageName) return emptyList() // system UI/dialog on top
         val shot: Bitmap? = ua.takeScreenshot()
         val hierarchy = AccessibilityHierarchyAndroid.newBuilder(root, inst.targetContext).build()

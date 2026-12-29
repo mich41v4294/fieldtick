@@ -5,8 +5,8 @@ import app.fieldtick.model.UnitFormat
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.SourceHint
 import java.text.DecimalFormatSymbols
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.roundToLong
@@ -82,7 +82,7 @@ internal object Fmt {
 
     /** [date] with a localised [pattern] (string resource `sp_date_pattern`) and [locale]. */
     fun date(wallMs: Long, pattern: String, locale: Locale, zone: TimeZone = TimeZone.getDefault()): String =
-        SimpleDateFormat(pattern, locale).apply { timeZone = zone }.format(Date(wallMs))
+        DateTimeFormatter.ofPattern(pattern, locale).format(Instant.ofEpochMilli(wallMs).atZone(zone.toZoneId()))
 
     fun hintShort(h: SourceHint): String = when (h) {
         SourceHint.NONE -> UnitFormat.DASH

@@ -19,6 +19,11 @@ for _ in $(seq 1 90); do
 done
 adb shell settings put global hide_error_dialogs 1   # no "isn't responding" dialog over the app under test
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+# Background package updates of the emulator image's Google apps (and the keyboard-layout reconfiguration they cause)
+# made the system recreate the app's activity during the first test. Keep the image still: no store, no verifier.
+adb shell pm disable-user --user 0 com.android.vending >/dev/null 2>&1 || true
+adb shell settings put global package_verifier_enable 0 >/dev/null 2>&1 || true
+adb shell settings put global verifier_verify_adb_installs 0 >/dev/null 2>&1 || true
 sleep 20
 
 # The emulator comes from a cached snapshot that may still hold a build signed with another runner's debug key:

@@ -258,7 +258,7 @@ internal class SetupFixer(
                 else -> vm.refresh()
             }
             SetupItem.NOTIFICATIONS -> when {
-                Build.VERSION.SDK_INT >= 33 && s?.notificationPermission != true &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && s?.notificationPermission != true &&
                     !SurveyPermissions.permanentlyDenied(activity, Manifest.permission.POST_NOTIFICATIONS) ->
                     requestOrSettings(SurveyPermissions.notifications)
                 s != null && s.notificationsEnabled && !s.alarmChannelEnabled -> open(
@@ -274,7 +274,7 @@ internal class SetupFixer(
             }
             SetupItem.BATTERY_OPTIMISATION -> if (!BatteryExemption.request(context)) noApp()
             SetupItem.LIVE_UPDATES -> {
-                val opened = Build.VERSION.SDK_INT >= 36 && context.startActivitySafely(
+                val opened = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && context.startActivitySafely(
                     Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
                 )
                 if (!opened) openNotificationSettings()

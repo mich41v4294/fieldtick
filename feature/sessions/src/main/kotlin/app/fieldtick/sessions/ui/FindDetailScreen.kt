@@ -1,5 +1,6 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity

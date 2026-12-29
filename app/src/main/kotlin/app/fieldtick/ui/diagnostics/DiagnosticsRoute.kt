@@ -2,6 +2,7 @@
 
 package app.fieldtick.ui.diagnostics
 
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -136,7 +137,7 @@ fun DiagnosticsRoute(
                 // Usually pasted into a bug report: same redaction as the debug bundle (serial, MAC, positions).
                 cm?.setPrimaryClip(ClipData.newPlainText("FieldTick log", vm.redactForSharing(text)))
                 // Android 13+ confirms clipboard writes itself.
-                vm.onLogCopied(showMessage = Build.VERSION.SDK_INT < 33)
+                vm.onLogCopied(showMessage = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
             }
             override fun onClearLog() = vm.clearLog()
             override fun onShareCapture(name: String) = vm.shareCapture(name)

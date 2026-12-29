@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.SourceHint
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtScreenScaffold

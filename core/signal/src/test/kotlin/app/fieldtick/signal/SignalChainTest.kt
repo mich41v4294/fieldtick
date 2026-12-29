@@ -208,6 +208,51 @@ class SignalChainTest {
         assertThat(step.last().smoothedDoseRateMicroSvH).isGreaterThan(70.0 / 77.0)
     }
 
+    // ---- Errors that match the displayed value ------------------------------------------------------
+
+    @Test
+    fun snapshotCarriesTheDoseRateErrorSeparatelyFromTheCountRateError() {
+        val p = SignalProcessor(rc110)
+        val s = p.onSample(Sample(500, 0, cps = 20.0, cpsErrPct = 4.3, doseRateMicroSvH = 0.26, doseRateErrPct = 15.0))!!
+        assertThat(s.cpsErrPct).isEqualTo(4.3)
+        assertThat(s.doseRateErrPct).isEqualTo(15.0)
+        // Right after a reset the smoothed value is the raw sample, so its error is the raw error.
+        assertThat(s.smoothedCpsErrPct).isEqualTo(4.3)
+        assertThat(s.smoothedDoseRateErrPct).isEqualTo(15.0)
+    }
+
+    @Test
+    fun unknownDoseGivesUnknownDoseErrors() {
+        val p = SignalProcessor(rc110)
+        val s = p.onSample(Sample(500, 0, cps = 20.0, cpsErrPct = 4.3, doseRateMicroSvH = Double.NaN, doseRateErrPct = 15.0))!!
+        assertThat(s.doseRateErrPct.isNaN()).isTrue()
+        assertThat(s.smoothedDoseRateErrPct.isNaN()).isTrue()
+        assertThat(s.smoothedCpsErrPct).isEqualTo(4.3)
+    }
+
+    @Test
+    fun smoothedErrorOfOneSecondPoissonRecordsShrinksLikeTheWindow() {
+        // A 1 s counting detector (no device error): 400 counts per record = 5 % each.
+        val p = SignalProcessor(DetectorProfile("SC", "SN", 30.0))
+        var last: SignalSnapshot? = null
+        for (i in 1..10) last = p.onSample(Sample(i * 1_000L, 0, 400.0, 5.0, 13.0, 5.0))
+        // Ten records over a 9 s span plus the 1 s window: ~10 s of counting, so 5 % / sqrt(10) = 1.6 %.
+        assertThat(last!!.smoothedCpsErrPct).isWithin(0.15).of(5.0 / kotlin.math.sqrt(10.0))
+        assertThat(last.smoothedCpsErrPct).isLessThan(last.cpsErrPct)
+        assertThat(last.smoothedDoseRateErrPct).isEqualTo(last.smoothedCpsErrPct)
+    }
+
+    @Test
+    fun smoothedErrorOfOverlappingDeviceRecordsShrinksLessThanIndependentOnes() {
+        // Device-filtered records already average ~8 s (err 5 % at 400 cps -> N = 400, teff = 1 s; use 20 cps: N = 400, 20 s).
+        val p = SignalProcessor(rc110)
+        var last: SignalSnapshot? = null
+        for (i in 1..10) last = p.onSample(Sample(i * 1_000L, 0, 20.0, 5.0, 0.26, 5.0))
+        val independent = 5.0 / kotlin.math.sqrt(10.0)
+        assertThat(last!!.smoothedCpsErrPct).isGreaterThan(independent)
+        assertThat(last.smoothedCpsErrPct).isLessThan(5.0)
+    }
+
     @Test
     fun smootherUnit() {
         val sm = AdaptiveSmoother()

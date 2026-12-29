@@ -147,6 +147,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                     )
                 }
             }
+            deviceValueDisplaySection(state, actions)
             group("add_detector") {
                 row {
                     NavRow(
@@ -221,6 +222,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
         deviceSoundSection(state, actions, idle)
         deviceAlarmsSection(state, idle) { dialog = it }
         deviceUnitsSection(state, actions, idle)
+        deviceValueDisplaySection(state, actions)
         deviceMeasurementSection(state)
         deviceBackupSection(state, actions)
 

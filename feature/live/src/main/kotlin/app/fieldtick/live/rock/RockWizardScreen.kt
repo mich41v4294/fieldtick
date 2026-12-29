@@ -69,6 +69,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.live.LiveFormat
 import app.fieldtick.live.LiveTheme

@@ -4,6 +4,7 @@ import app.fieldtick.export.ShareTrim
 import app.fieldtick.export.TrimSpec
 import app.fieldtick.sessions.model.TrimWalk
 import app.fieldtick.sessions.model.TrimWalkSource
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke

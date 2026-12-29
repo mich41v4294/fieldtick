@@ -48,30 +48,68 @@ class SmokeTest {
     }
 
     /** The runner finishes every activity after each test, so each test starts the app again (state persists). */
+    @get:org.junit.Rule
+    val testName = org.junit.rules.TestName()
+
+    /**
+     * Every test establishes its own precondition: when the first-run flow is shown (t01 aborted, or the app was
+     * relaunched with fresh data), it is completed here, so a failure of t01 does not cascade into t02..t15. t01 walks
+     * the flow itself, with the accessibility checks.
+     */
     @org.junit.Before
     fun launch() {
         d.closeShade()
         d.launchApp()
+        if (!testName.methodName.startsWith("t01")) completeOnboardingIfShown(withA11y = false)
+    }
+
+    /** Waits for either the welcome step or the main tab bar; true when the first-run flow was shown. */
+    private fun onboardingShown(): Boolean {
+        val welcome = By.text(d.str("welcome_start"))
+        val tabs = By.res("tab_live")
+        val end = SystemClock.uptimeMillis() + 20_000
+        while (SystemClock.uptimeMillis() < end) {
+            if (d.device.hasObject(welcome)) return true
+            if (d.device.hasObject(tabs)) return false
+            d.dismissAnrDialog()
+            SystemClock.sleep(300)
+        }
+        return false
+    }
+
+    /**
+     * Walks the first-run flow from whichever step is on screen (the app resumes at the step it was on when the activity
+     * is recreated, so the flow cannot be assumed to start at "welcome") until the Live screen shows. Each step is
+     * answered once per sighting; the loop ends when the main tab bar is shown or the deadline passes.
+     */
+    private fun completeOnboardingIfShown(withA11y: Boolean) {
+        if (!onboardingShown()) return
+        val steps = listOf(
+            Triple("onboarding-welcome", d.str("welcome_start"), "Get started"),
+            Triple("onboarding-safety", d.str("safety_accept"), "I understand"),
+            Triple("onboarding-permissions", d.str("jit_explainer_continue"), "Continue (permissions explainer step)"),
+            Triple("onboarding-ready", d.str("ft_setup_ready_simulator"), "Try with simulator"),
+        )
+        val checked = mutableSetOf<String>()
+        val deadline = SystemClock.uptimeMillis() + 90_000
+        while (SystemClock.uptimeMillis() < deadline && !d.device.hasObject(By.res("tab_live"))) {
+            val (screen, label, what) = steps.firstOrNull { d.device.hasObject(By.text(it.second)) }
+                ?: run {
+                    // Just-in-time explainer sheet ("Why FieldTick is asking"), then the system permission dialogs.
+                    if (!d.tap(d.text(d.str("jit_continue")), 1_000)) d.allowPermissionDialogs(maxDialogs = 1, waitMs = 1_000)
+                    if (d.device.hasObject(By.desc(d.str("live_stop_survey")))) return
+                    SystemClock.sleep(300)
+                    null
+                } ?: continue
+            if (withA11y && checked.add(screen)) A11y.check(screen)
+            d.tapRequired(d.text(label), what)
+            d.pause(1_000)
+        }
     }
 
     @Test
     fun t01_firstLaunchOnboardingToConnectedSimulator() {
-        if (d.has(d.text(d.str("welcome_start")), 15_000)) {
-            A11y.check("onboarding-welcome")
-            d.tapRequired(d.text(d.str("welcome_start")), "Get started")
-            d.pause(1_000)
-            A11y.check("onboarding-safety")
-            d.tapRequired(d.text(d.str("safety_accept")), "I understand")
-            d.pause(1_000)
-            A11y.check("onboarding-permissions")
-            d.tapRequired(d.text(d.str("jit_explainer_continue")), "Continue (permissions explainer step)")
-            d.pause(1_000)
-            A11y.check("onboarding-ready")
-            d.tapRequired(d.text(d.str("ft_setup_ready_simulator")), "Try with simulator")
-            // Just-in-time explainer sheet ("Why FieldTick is asking") first, then the system dialog.
-            d.tap(d.text(d.str("jit_continue")), 5_000)
-            d.allowPermissionDialogs()
-        }
+        completeOnboardingIfShown(withA11y = true)
         // Survey with the simulator and mock location is running: the Live screen offers to stop it. On a slow emulator a
         // system permission dialog (e.g. notifications) can appear after allowPermissionDialogs() stopped waiting: keep
         // answering such late dialogs while waiting for the Live screen.

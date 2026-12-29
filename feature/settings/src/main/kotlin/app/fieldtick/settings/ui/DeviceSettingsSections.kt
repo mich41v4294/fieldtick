@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyListScope
+import app.fieldtick.model.ValueDisplay
 import app.fieldtick.settings.DeviceActions
 import app.fieldtick.settings.DeviceAlarmQuantity
 import app.fieldtick.settings.DeviceCommand
@@ -301,6 +302,20 @@ internal fun LazyListScope.deviceUnitsSection(state: DeviceUiState, actions: Dev
                 it, stringResource(R.string.device_language), f.languages, c.language ?: "",
                 actions::onDeviceLanguageChange, label = { tag -> languageName(tag) },
                 enabled = idle && c.language != null, leading = { FtRowIcon(Icons.Rounded.Language) },
+            )
+        }
+    }
+}
+
+/** Live reading: the smoothed value (default) or the detector's own per-record value. App-side, so it needs no connection. */
+internal fun LazyListScope.deviceValueDisplaySection(state: DeviceUiState, actions: DeviceActions) {
+    group("device_value_display", header = { stringResource(R.string.device_value_header) }) {
+        row {
+            ChoiceRow(
+                it, stringResource(R.string.device_value_display), ValueDisplay.entries, state.valueDisplay,
+                actions::onValueDisplayChange,
+                label = { v -> stringResource(if (v == ValueDisplay.SMOOTHED) R.string.device_value_smoothed else R.string.device_value_detector) },
+                summary = stringResource(R.string.device_value_display_summary), leading = { RowIcon(Icons.Rounded.FilterAlt) },
             )
         }
     }

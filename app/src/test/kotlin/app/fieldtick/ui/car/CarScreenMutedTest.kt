@@ -38,7 +38,7 @@ class CarScreenMutedTest {
         rule.setContent { FieldTickTheme(display = DisplayConfig(), darkTheme = true) { CarScreen(ui(muted = true, alarm = true), CarScreenActions(onToggleMute = { toggles++ })) } }
         rule.waitForIdle()
         rule.onNodeWithTag(CarTags.MUTED_BANNER).assertIsDisplayed()
-        rule.onRoot().captureRoboImage("/private/tmp/claude-501/-Users-michal-Documents-repos-radiacode-app/bb40f54d-ecfd-441e-9546-ae26315d2b30/scratchpad/car-mute/car_muted_cs_360dp.png")
+        rule.onRoot().captureRoboImage("build/outputs/roborazzi/car_muted_cs_360dp.png")
         rule.onNodeWithText("Zrušit ztlumení").performClick()
         assertThat(toggles).isEqualTo(1)
     }

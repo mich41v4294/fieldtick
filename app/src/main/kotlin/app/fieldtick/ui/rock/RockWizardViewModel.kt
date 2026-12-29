@@ -18,6 +18,7 @@ import app.fieldtick.live.rock.WizardSpectrum
 import app.fieldtick.live.rock.WizardStep
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.LinkState
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.signal.BackgroundCheck
 import app.fieldtick.signal.ComparableScore
 import app.fieldtick.signal.RockGeometry
@@ -173,7 +174,7 @@ class RockWizardViewModel(
             local.update { it.copy(rank = id to (0 to 0)) }
             viewModelScope.launch {
                 val geometry = (rock.protocol?.geometry ?: RockGeometry.SPECIMEN).name
-                val r = runCatching { records.standardRank(id, geometry) }.getOrNull() ?: return@launch
+                val r = runCatchingCancellable { records.standardRank(id, geometry) }.getOrNull() ?: return@launch
                 local.update { it.copy(rank = id to r) }
             }
         }
@@ -379,7 +380,7 @@ class RockWizardViewModel(
         local.update { it.copy(name = "") }
         if (name.isEmpty() || findId == null) { then(); return }
         viewModelScope.launch {
-            runCatching { records.nameFind(findId, name) }
+            runCatchingCancellable { records.nameFind(findId, name) }
             then()
         }
     }
@@ -398,7 +399,7 @@ class RockWizardViewModel(
         if (result != null) {
             viewModelScope.launch {
                 val createdFind = rock.savedFindId.takeIf { rock.savedFindCreated }
-                runCatching { records.discardRock(rock.savedRockId, createdFind, rock.savedSpectrumId, result.startedAtWallMs) }
+                runCatchingCancellable { records.discardRock(rock.savedRockId, createdFind, rock.savedSpectrumId, result.startedAtWallMs) }
             }
         }
         _effects.trySend(RockWizardEffect.Close)

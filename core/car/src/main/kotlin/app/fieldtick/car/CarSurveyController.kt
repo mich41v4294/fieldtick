@@ -137,8 +137,8 @@ class CarSurveyController(
     }
 
     override fun setMuted(muted: Boolean) {
-        scope.launch { port.saveSettings(port.settings.value.copy(muted = muted)) }
-        synchronized(mutex) { publish(lastLevelFacts, mutedOverride = muted) }
+        // The app-wide mute: the state follows the engine's facts, so Live, the notification and the watch agree with it.
+        port.setMuted(muted)
     }
 
     override fun setPassenger(passenger: Boolean) {
@@ -267,7 +267,7 @@ class CarSurveyController(
 
     private fun cue(c: CarCue) {
         val s = port.settings.value
-        if (s.muted || !s.voiceCues) return
+        if (port.facts.value.muted || !s.voiceCues) return
         if (alertPolicy.offer(c, port.nowWallMs())) port.speak(c)
     }
 
@@ -283,7 +283,7 @@ class CarSurveyController(
         if (phase == CarPhase.DRIVING && tracker.lastFixWallMs != null) tracker.currentSpeedMps
         else f.fix?.speedMps?.toDouble()
 
-    private fun publish(f: CarEngineFacts, mutedOverride: Boolean? = null, passengerOverride: Boolean? = null) {
+    private fun publish(f: CarEngineFacts, passengerOverride: Boolean? = null) {
         val settings = port.settings.value
         val passenger = passengerOverride ?: settings.passenger
         val speed = speedFor(f)
@@ -304,7 +304,7 @@ class CarSurveyController(
             revisitCount = revisits,
             hotspotActive = phase == CarPhase.DRIVING && tracker.activeHotspot != null,
             lastHotspot = lastHotspot,
-            muted = mutedOverride ?: settings.muted,
+            muted = f.muted,
             passenger = passenger,
             locked = lock.locked(passenger),
             summary = summary,

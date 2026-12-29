@@ -115,7 +115,6 @@ object SettingsRegistry {
         const val CAR_VOICE_CUES = true
         const val CAR_SUGGEST_ENTER = true
         const val CAR_PASSENGER = false
-        const val CAR_MUTED = false
         const val CAR_SUGGEST_NEVER = false
         const val CAR_THEME = "dark"
         const val CAR_SUGGEST_DISMISSALS = ""
@@ -331,7 +330,6 @@ object SettingsRegistry {
         ui("carVoiceCues", SettingType.BOOLEAN, UiDefaults.CAR_VOICE_CUES, emptyList(), "settings_title"),
         ui("carSuggestEnter", SettingType.BOOLEAN, UiDefaults.CAR_SUGGEST_ENTER, emptyList(), "settings_title"),
         ui("carPassenger", SettingType.BOOLEAN, UiDefaults.CAR_PASSENGER, emptyList(), "settings_title"),
-        ui("carMuted", SettingType.BOOLEAN, UiDefaults.CAR_MUTED, emptyList(), "settings_title"),
         ui("carSuggestNever", SettingType.BOOLEAN, UiDefaults.CAR_SUGGEST_NEVER, emptyList(), "settings_title"),
         ui("carTheme", SettingType.STRING, UiDefaults.CAR_THEME, emptyList(), "settings_title"),
         ui("carSuggestDismissals", SettingType.STRING, UiDefaults.CAR_SUGGEST_DISMISSALS, emptyList(), "settings_title"),

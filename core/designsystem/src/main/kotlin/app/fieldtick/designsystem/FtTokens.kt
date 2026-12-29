@@ -55,7 +55,6 @@ object FtSize {
     /** Drag handle of a bottom sheet (modal or over the map): bar width, bar height and the tappable strip around it. */
     val sheetHandleWidth: Dp = 36.dp
     val sheetHandleHeight: Dp = 4.dp
-    val sheetHandleArea: Dp = 32.dp
 }
 
 /**

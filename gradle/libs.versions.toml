@@ -1,6 +1,8 @@
 [versions]
 agp = "9.5.3"
 kotlin = "2.5.0"
+# Android Lint API for tools/lint-rules: always AGP + 23.0.0 (AGP 9.5.3 -> 32.5.3), so bump together with agp.
+lintApi = "32.5.3"
 coroutines = "1.11.0"
 composeBom = "2026.12.00"
 activityCompose = "1.13.1"
@@ -158,6 +160,12 @@ hivemq-mqtt-client = { module = "com.hivemq:hivemq-mqtt-client", version.ref = "
 hivemq-ce-embedded = { module = "com.hivemq:hivemq-community-edition-embedded", version.ref = "hivemqCe" }
 json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "jsonSchemaValidator" }
 bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
+
+# Custom lint checks (tools/lint-rules).
+lint-api = { module = "com.android.tools.lint:lint-api", version.ref = "lintApi" }
+lint-checks = { module = "com.android.tools.lint:lint-checks", version.ref = "lintApi" }
+lint-core = { module = "com.android.tools.lint:lint", version.ref = "lintApi" }
+lint-tests = { module = "com.android.tools.lint:lint-tests", version.ref = "lintApi" }
 
 # ---- Security floors (bundle "security-floors", applied in build.gradle.kts) ----------------------------------------
 # Old transitive versions of these come from build tooling (AGP, lint, bundletool, jetifier, licensee), test libraries

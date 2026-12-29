@@ -77,7 +77,7 @@ object WatchNotifications {
      * system toggle (ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).
      */
     fun canUseFullScreenIntent(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT < 34) return true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return true
         return context.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true
     }
 

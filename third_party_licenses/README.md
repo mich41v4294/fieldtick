@@ -28,8 +28,10 @@ Map, imagery and community data sources (Žhavá místa CC BY-NC, Safecast CC0, 
 cloudless CC BY 4.0, OpenTopoMap CC BY-SA 3.0, the national orthophotos and LIDAR/terrain
 services) are data, not code: they are read at run time, never bundled or redistributed, and are
 attributed in `../NOTICE` and in the app's About screen. The one exception is a set of simplified
-country borders derived from Natural Earth (public domain) that ships inside the app and only
-prunes terrain tile requests; it is credited in `../NOTICE` and the About screen.
+country borders derived from OpenStreetMap admin_level=2 boundaries (© OpenStreetMap contributors, ODbL 1.0) that
+ships inside the app as the data file `borders.bin` and masks LiDAR tiles to their country; that file is offered
+under the ODbL (`../tools/borders/DATA_LICENCE.md`), the rest of the app is Apache-2.0. It is credited in `../NOTICE`
+and the About screen.
 
 ## Build tools (not shipped)
 

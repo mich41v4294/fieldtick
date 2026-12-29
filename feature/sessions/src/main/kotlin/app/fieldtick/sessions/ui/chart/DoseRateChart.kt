@@ -43,19 +43,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.fieldtick.data.db.ChartPoint
+import app.fieldtick.designsystem.LocalSunlightMode
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
+import app.fieldtick.model.chart.Axis
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.chart.ChartEnvelope
 import app.fieldtick.sessions.chart.EnvelopePoint
 import app.fieldtick.sessions.format.SessionFormat
-import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.SessionChartSelection
+import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
-import app.fieldtick.designsystem.LocalSunlightMode
-import kotlin.math.log10
 import kotlin.math.max
 
 /**
@@ -194,8 +194,7 @@ fun DoseRateChart(
             fun x(t: Long) = leftPad + ((t - t0).toDouble() / (t1 - t0) * plotW).toFloat()
             fun y(v: Double): Float {
                 val f = if (log) {
-                    val vv = max(v, yLo)
-                    (log10(vv) - log10(yLo)) / (log10(yHi) - log10(yLo))
+                    Axis.logFraction(max(v, yLo), yLo, yHi)
                 } else {
                     (v - yLo) / (yHi - yLo)
                 }

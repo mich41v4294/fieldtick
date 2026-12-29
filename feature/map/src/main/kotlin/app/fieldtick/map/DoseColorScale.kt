@@ -3,7 +3,7 @@ package app.fieldtick.map
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.LevelPalette
-import kotlin.math.log10
+import app.fieldtick.model.chart.Axis
 
 /** Map colour bands, ordered from least to most significant. */
 enum class MapBand {
@@ -126,7 +126,7 @@ data class DoseColorScale(
                 val hi = anchors[i + 1]
                 if (v < hi) {
                     if (hi <= lo) return (i + 1).toDouble()
-                    return i + (log10(v) - log10(lo)) / (log10(hi) - log10(lo))
+                    return i + Axis.logFraction(v, lo, hi)
                 }
             }
             return (anchors.size - 1).toDouble()

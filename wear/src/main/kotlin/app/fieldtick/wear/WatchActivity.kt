@@ -104,7 +104,7 @@ class WatchActivity : ComponentActivity() {
     }
 
     private fun needsNotificationRationale(prefs: WatchPrefs): Boolean =
-        Build.VERSION.SDK_INT >= 33 &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
             System.currentTimeMillis() >= prefs.notificationRationaleSnoozedUntilMs
 

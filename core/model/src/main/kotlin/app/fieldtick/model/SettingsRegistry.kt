@@ -178,6 +178,7 @@ object SettingsRegistry {
     private val diag = listOf("settings_title", "diag_title")
     private val privacy = listOf("settings_title", "privacy_title")
     private val group = listOf("settings_title", "ft_grp_title")
+    private val device = listOf("settings_title", "device_title")
     private val checkSource = listOf("settings_title", "device_title", "ft_cs_title")
     private val doseLog = listOf("settings_title", "ft_dl_title")
 
@@ -231,6 +232,8 @@ object SettingsRegistry {
         app("display.appearance", SettingType.ENUM, d.display.appearance, display + "display_appearance_header", "display_appearance", "display_appearance_summary") { it.display.appearance },
         app("display.dynamicColor", SettingType.BOOLEAN, d.display.dynamicColor, display + "display_appearance_header", "display_dynamic", "display_dynamic_summary") { it.display.dynamicColor },
         app("display.pictureInPicture", SettingType.BOOLEAN, d.display.pictureInPicture, display + "quick_header", "display_pip", "display_pip_summary") { it.display.pictureInPicture },
+        // Lives on the Detector screen (not Display): it decides what the Live hero shows of the detector's reading.
+        app("display.valueDisplay", SettingType.ENUM, d.display.valueDisplay, device + "device_value_header", "device_value_display", "device_value_display_summary") { it.display.valueDisplay },
         // ---- Watch
         app("watch.hapticGeiger", SettingType.BOOLEAN, d.watch.hapticGeiger, watch + "watch_on_watch_header", "watch_haptic_geiger") { it.watch.hapticGeiger },
         app("watch.relayHz", SettingType.INT, d.watch.relayHz, watch + "watch_on_watch_header", "watch_relay", unit = "Hz") { it.watch.relayHz },

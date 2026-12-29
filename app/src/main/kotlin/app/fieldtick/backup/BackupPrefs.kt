@@ -1,5 +1,7 @@
 package app.fieldtick.backup
 
+import app.fieldtick.data.storage.DataStoreSingleton
+import app.fieldtick.data.storage.PrefsDataStores
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -167,19 +169,12 @@ class BackupPrefsStore internal constructor(private val store: DataStore<Prefere
         private val FOLDER_PROBLEM = stringPreferencesKey("folderProblem")
         private val FOLDER_ERROR = stringPreferencesKey("folderError")
 
-        @Volatile private var instance: BackupPrefsStore? = null
+        private val singleton = DataStoreSingleton { context, scope -> create(context, scope) }
 
-        fun get(context: Context): BackupPrefsStore = instance ?: synchronized(this) {
-            instance ?: create(context, CoroutineScope(SupervisorJob() + Dispatchers.IO)).also { instance = it }
-        }
+        fun get(context: Context): BackupPrefsStore = singleton.get(context)
 
         /** A separate store (tests: unique [fileName]). */
         fun create(context: Context, scope: CoroutineScope, fileName: String = FILE_NAME): BackupPrefsStore =
-            BackupPrefsStore(
-                PreferenceDataStoreFactory.create(
-                    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
-                    scope = scope,
-                ) { context.applicationContext.preferencesDataStoreFile(fileName) },
-            )
+            BackupPrefsStore(PrefsDataStores.create(context, scope, fileName))
     }
 }

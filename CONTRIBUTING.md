@@ -32,6 +32,10 @@ Generated documentation and screenshots have their own checks; see [Generated do
 
 See [Releasing FieldTick](docs/RELEASING.md) for release workflows, signing, and screenshot details.
 
+### Architecture lint rules
+
+Custom Android Lint checks (`tools/lint-rules`) enforce the conventions from AGENTS.md and the style guide in every module's `lintDebug`. What each rule means, how to fix a finding and how the baselines shrink: [docs/LINT_RULES.md](docs/LINT_RULES.md).
+
 ### Fuzzing
 
 Every file importer, archive reader, wire codec and detector protocol has a Jazzer fuzz target in `core/fuzz`. `./gradlew :core:fuzz:test` replays the checked-in seed inputs in seconds and is part of `./gradlew build`. `./gradlew :core:fuzz:fuzz --continue` runs real coverage-guided fuzzing, 30 to 60 seconds per target and about 40 minutes for all of them; run one target with `:core:fuzz:fuzz<Class><Method>`. If you change a parser, add a seed for the new format to the target's directory under `core/fuzz/src/test/resources/`. If fuzzing finds a crash, commit the crashing input there together with the fix.

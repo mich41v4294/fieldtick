@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.5.3" type="baseline" client="gradle" dependencies="false" name="AGP (9.5.3)" variant="all" version="9.5.3">
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… keV&quot;"
+        errorLine1="        FtTonalButton(onClick = onEditEnergy) { Text(&quot;${fmt1(p.energyKeV)} keV&quot;) }"
+        errorLine2="                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/audiopulse/ui/AudioPulseSetupScreen.kt"
+            line="511"
+            column="54"/>
+    </issue>
+
+</issues>

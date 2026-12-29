@@ -7,24 +7,34 @@ import app.fieldtick.alarms.AlarmKind
 import app.fieldtick.alarms.AlarmState
 import app.fieldtick.alarms.AlarmUpdate
 import app.fieldtick.alarms.DeviceAlarmEvent
-import app.fieldtick.alarms.DeviceAlarmLevels
 import app.fieldtick.alarms.DeviceAlarmKind
+import app.fieldtick.alarms.DeviceAlarmLevels
 import app.fieldtick.audio.AlertKind
 import app.fieldtick.audio.AudioAlert
 import app.fieldtick.audio.AudioReading
 import app.fieldtick.audio.WatchCoverage
 import app.fieldtick.audio.media.HeadsetGesture
+import app.fieldtick.audio.speech.RockPrompt
 import app.fieldtick.data.SessionStats
 import app.fieldtick.data.db.EventKinds
-import app.fieldtick.data.doselog.DeviceDoseTracker
-import app.fieldtick.data.doselog.DoseMath
 import app.fieldtick.data.db.Find
 import app.fieldtick.data.db.FindVisibility
-import app.fieldtick.data.db.withVisibility
 import app.fieldtick.data.db.RockMeasurement
-import app.fieldtick.data.db.SpectrumSnapshot
 import app.fieldtick.data.db.SessionSpectrumRow
+import app.fieldtick.data.db.SpectrumSnapshot
+import app.fieldtick.data.db.withVisibility
+import app.fieldtick.data.doselog.DeviceDoseTracker
+import app.fieldtick.data.doselog.DoseMath
 import app.fieldtick.data.settings.DeviceBackground
+import app.fieldtick.detector.AlertSource
+import app.fieldtick.detector.Capability
+import app.fieldtick.detector.DetectorCommand
+import app.fieldtick.detector.DetectorEvent
+import app.fieldtick.detector.DetectorIdentity
+import app.fieldtick.detector.DetectorStateException
+import app.fieldtick.detector.DeviceAlarmSettings
+import app.fieldtick.detector.HandshakeResult
+import app.fieldtick.detector.UnsupportedCapabilityException
 import app.fieldtick.location.Geo
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
@@ -34,41 +44,34 @@ import app.fieldtick.model.CalibrationSourceKind
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.Sample
-import app.fieldtick.detector.Capability
-import app.fieldtick.detector.DetectorCommand
-import app.fieldtick.detector.DetectorEvent
-import app.fieldtick.detector.DetectorIdentity
-import app.fieldtick.detector.DetectorStateException
-import app.fieldtick.detector.DeviceAlarmSettings
-import app.fieldtick.detector.AlertSource
-import app.fieldtick.detector.HandshakeResult
-import app.fieldtick.detector.UnsupportedCapabilityException
 import app.fieldtick.session.DeviceSession
 import app.fieldtick.session.DeviceUpdate
 import app.fieldtick.session.SessionState
 import app.fieldtick.session.Target
 import app.fieldtick.session.isSimulated
-import app.fieldtick.signal.BackgroundState
-import app.fieldtick.signal.RockPhase
-import app.fieldtick.signal.RockResult
 import app.fieldtick.signal.BackgroundSource
+import app.fieldtick.signal.BackgroundState
+import app.fieldtick.signal.HotspotEventType
 import app.fieldtick.signal.RockAssessment
+import app.fieldtick.signal.RockPhase
 import app.fieldtick.signal.RockProtocol
 import app.fieldtick.signal.RockProtocolSetup
-import app.fieldtick.signal.spectrum.Series
-import app.fieldtick.audio.speech.RockPrompt
+import app.fieldtick.signal.RockResult
 import app.fieldtick.signal.SignalConfig
 import app.fieldtick.signal.SignalProcessor
 import app.fieldtick.signal.SignalSnapshot
-import app.fieldtick.signal.HotspotEventType
+import app.fieldtick.signal.spectrum.EnergyCalibration
 import app.fieldtick.signal.spectrum.IsotopeClassifier
 import app.fieldtick.signal.spectrum.IsotopeHint
+import app.fieldtick.signal.spectrum.Series
 import app.fieldtick.signal.spectrum.SpectrumData
-import app.fieldtick.signal.spectrum.EnergyCalibration
 import app.fieldtick.wearbridge.AlarmMessage
 import app.fieldtick.wearbridge.LiveFrame
 import app.fieldtick.wearbridge.WatchAction
 import app.fieldtick.wearbridge.WatchSettingsMessage
+import java.time.LocalDateTime
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -79,26 +82,25 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.time.LocalDateTime
-import kotlin.math.roundToInt
-import kotlin.math.sqrt
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /** [runCatching] that lets cancellation propagate (never swallow a CancellationException). */
 internal suspend inline fun <T> runSafe(block: () -> T): Result<T> = try {
@@ -2621,11 +2623,9 @@ class SurveyEngine(
             return BackgroundState(serial, model, b.cps, cpsSigma, b.microSvH, doseSigma, (durationS * 1000).toLong(), b.capturedAt)
         }
         private fun fmt(v: Double) = if (v.isFinite()) String.format(java.util.Locale.ROOT, "%.2f", v) else "–"
-        private fun jsonString(key: String, value: String) =
-            "{\"$key\":\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}"
+        /** Event payloads are built as JSON objects so a reason with a line break or quote cannot break the document. */
+        private fun jsonString(key: String, value: String) = jsonObject(key to value)
         private fun jsonObject(vararg pairs: Pair<String, String>): String =
-            pairs.joinToString(",", "{", "}") { (k, v) ->
-                "\"$k\":\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
-            }
+            buildJsonObject { for ((k, v) in pairs) put(k, v) }.toString()
     }
 }

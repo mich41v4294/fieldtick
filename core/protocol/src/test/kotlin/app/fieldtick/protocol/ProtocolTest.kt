@@ -1,9 +1,11 @@
 package app.fieldtick.protocol
 
+import app.fieldtick.codec.hexToBytes
+import app.fieldtick.codec.toHex
 import com.google.common.truth.Truth.assertThat
+import kotlin.random.Random
 import org.junit.Assert.assertThrows
 import org.junit.Test
-import kotlin.random.Random
 
 private fun fixture(name: String): String =
     ProtocolTest::class.java.getResource("/fixtures/$name")!!.readText(Charsets.UTF_8)

@@ -1,5 +1,7 @@
 package app.fieldtick.group
 
+import app.fieldtick.codec.Hex
+
 /** 16-byte member identity: `SHA-256(signPub65 || agreePub65)[0..16)`, 32 lowercase hex characters. */
 @JvmInline
 value class MemberId(val hex: String) {
@@ -216,23 +218,3 @@ data class GroupAlarm(
     val member: MemberId, val outing: OutingId, val seq: Long, val level: Int, val tMs: Long,
     val latE7: Int?, val lonE7: Int?, val doseNSvH: Long, val kind: AlarmKind, val cleared: Boolean = false,
 )
-
-/** Hex helpers (kept here to keep the module dependency free). */
-object Hex {
-    private const val DIGITS = "0123456789abcdef"
-    fun encode(b: ByteArray): String {
-        val sb = StringBuilder(b.size * 2)
-        for (x in b) { sb.append(DIGITS[(x.toInt() shr 4) and 15]); sb.append(DIGITS[x.toInt() and 15]) }
-        return sb.toString()
-    }
-    fun decode(s: String): ByteArray {
-        require(s.length % 2 == 0) { "odd hex" }
-        return ByteArray(s.length / 2) { ((digit(s[it * 2]) shl 4) or digit(s[it * 2 + 1])).toByte() }
-    }
-    private fun digit(c: Char): Int = when (c) {
-        in '0'..'9' -> c - '0'
-        in 'a'..'f' -> c - 'a' + 10
-        in 'A'..'F' -> c - 'A' + 10
-        else -> throw IllegalArgumentException("bad hex")
-    }
-}

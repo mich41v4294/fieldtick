@@ -1,5 +1,7 @@
 package app.fieldtick.capture
 
+import app.fieldtick.codec.hexToBytesOrNull
+import app.fieldtick.codec.toHex
 import java.security.MessageDigest
 import java.util.Locale
 
@@ -14,7 +16,7 @@ class SaltedHasher(private val salt: String) : IdHasher {
         val v = value.trim().uppercase(Locale.ROOT)
         if (v.isEmpty()) return ""
         val d = MessageDigest.getInstance("SHA-256").digest((salt + "\u0000" + v).toByteArray(Charsets.UTF_8))
-        return "#" + d.take(4).joinToString("") { "%02x".format(it) }
+        return "#" + d.copyOf(4).toHex()
     }
 }
 

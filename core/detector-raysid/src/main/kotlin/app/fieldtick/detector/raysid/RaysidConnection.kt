@@ -27,7 +27,6 @@ import app.fieldtick.detector.HandshakeResult
 import app.fieldtick.detector.LinkDiagnosticKind
 import app.fieldtick.detector.NoteKeys
 import app.fieldtick.detector.ReadingStamper
-import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.framing.FramerOutput
 import app.fieldtick.detector.raysid.RaysidProtocol.toHex
 import kotlinx.coroutines.CancellationException
@@ -95,7 +94,7 @@ class RaysidConnection(
 
     init {
         transport.setInboundHandler { p -> onInbound(p.bytes) }
-        transport.setLinkListener { if (it is TransportEvent.Disconnected) abort("link lost: ${it.reason}") }
+        abortOnLinkEvents(transport)
     }
 
     private class Discard(val reason: String, val bytes: Int)
@@ -371,7 +370,7 @@ class RaysidConnection(
         DetectorCommand.ReadDeviceAlarms -> alarmsOf(readSettings()) as R
         is DetectorCommand.WriteDeviceAlarms -> writeAlarms(command.settings) as R
         // Everything else is not advertised, so BaseDetectorConnection already refused it.
-        else -> throw IllegalStateException("${command.name} reached perform() without capability")
+        else -> super.perform(command)
     }
 
     /**
@@ -493,7 +492,7 @@ class RaysidConnection(
     private fun firmwareInfo(): FirmwareInfo {
         val v = lastVersion?.takeIf { experimental }
         return FirmwareInfo(
-            components = identity!!.firmware,
+            components = ident.firmware,
             details = listOf(
                 DiagnosticEntry(
                     "fw.source", "Version source",
@@ -519,7 +518,7 @@ class RaysidConnection(
     }
 
     private suspend fun diagnostics(withExperimental: Boolean): DetectorDiagnostics {
-        val id = identity!!
+        val id = ident
         val rssi = try { transport.readRssi() } catch (e: CancellationException) { throw e } catch (e: Throwable) { null }
         val settings = readSettingsOrNull() ?: lastSettings
         val st = lastStatus
@@ -614,7 +613,7 @@ class RaysidConnection(
     private suspend fun settingsSnapshot(): DeviceSettingsSnapshot {
         val s = readSettingsOrNull()
         return DeviceSettingsSnapshot(
-            identity = identity!!,
+            identity = ident,
             takenAtWallMs = env.clock.wallMs(),
             values = buildMap {
                 s?.let {

@@ -1,5 +1,6 @@
 package app.fieldtick.capture
 
+import app.fieldtick.codec.toHex
 import app.fieldtick.detector.Channel
 import app.fieldtick.detector.FrameDirection
 import app.fieldtick.detector.RawFrameTap

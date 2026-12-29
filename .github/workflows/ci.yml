@@ -429,20 +429,27 @@ jobs:
         continue-on-error: true
         run: ./gradlew compareRoborazziDebug --continue --stacktrace
 
+      # Builds the `screenshot-report` folder (changed + new screenshots, manifest.json). screenshot-comment.yml
+      # publishes it as a PR comment; it validates everything in it again because it is untrusted data.
       - name: Summarise differences
         id: summary
         if: steps.compare.outcome != 'skipped'
-        run: .github/scripts/roborazzi-summary.sh screenshot-diffs "the baseline of main (${{ steps.baseline.outputs.baseline_run || steps.mergebase.outputs.baseline_run }})"
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASELINE: the baseline of main (${{ steps.baseline.outputs.baseline_run || steps.mergebase.outputs.baseline_run }})
+        run: .github/scripts/roborazzi-summary.sh screenshot-report "$BASELINE"
 
       - name: No baseline available
         if: steps.baseline.outcome == 'failure' && steps.mergebase.outcome != 'success'
         run: echo "::warning::No screenshot baseline could be restored or recorded; the screenshot comparison was skipped."
 
-      - name: Upload screenshot diffs
-        if: steps.summary.outputs.differing != '' && steps.summary.outputs.differing != '0'
+      # Always uploaded when the comparison ran (an empty report lets the comment say "No screenshot changes").
+      - name: Upload screenshot report
+        if: steps.summary.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: screenshot-diffs
-          path: screenshot-diffs
+          name: screenshot-report
+          path: screenshot-report
           retention-days: 14
           if-no-files-found: ignore

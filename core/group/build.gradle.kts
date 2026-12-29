@@ -16,6 +16,7 @@ kotlin {
 
 dependencies {
     api(project(":core:model"))
+    implementation(project(":core:geo"))
     api(project(":core:spake2"))
     api(libs.kotlinx.coroutines.core)
 

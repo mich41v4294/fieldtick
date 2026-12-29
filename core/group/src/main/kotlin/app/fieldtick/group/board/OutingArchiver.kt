@@ -100,19 +100,10 @@ object OutingArchiver {
         for (i in 1 until sorted.size) {
             val a = sorted[i - 1]
             val b = sorted[i]
-            val step = haversine(a.lat, a.lon, b.lat, b.lon)
+            val step = app.fieldtick.geo.Geo.distanceM(a.lat, a.lon, b.lat, b.lon)
             val dt = (b.tMs - a.tMs).coerceAtLeast(1) / 1000.0
             if (step / dt < MAX_WALKING_MPS) d += step
         }
         return d
-    }
-
-    private fun haversine(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        val p1 = Math.toRadians(lat1)
-        val p2 = Math.toRadians(lat2)
-        val dp = p2 - p1
-        val dl = Math.toRadians(lon2 - lon1)
-        val h = sin(dp / 2) * sin(dp / 2) + cos(p1) * cos(p2) * sin(dl / 2) * sin(dl / 2)
-        return 2 * 6_371_008.8 * asin(sqrt(h))
     }
 }

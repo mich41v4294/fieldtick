@@ -12,7 +12,7 @@ import java.util.Locale
 
 class MapSearchSourcesTest {
     @Test fun distancesUseNonBreakingUnits() {
-        assertThat(formatDistance(42.0, Locale.ENGLISH)).isEqualTo("40\u00A0m")
+        assertThat(formatDistance(42.0, Locale.ENGLISH)).isEqualTo("42\u00A0m")
         assertThat(formatDistance(1_540.0, Locale.ENGLISH)).isEqualTo("1.5\u00A0km")
         assertThat(formatDistance(48_900.0, Locale.ENGLISH)).isEqualTo("49\u00A0km")
         assertThat(formatDistance(1_540.0, Locale.forLanguageTag("cs"))).isEqualTo("1,5\u00A0km")

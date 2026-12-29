@@ -196,19 +196,6 @@ object OfflinePlanner {
         return if (lo == hi) lo else "$lo\u00A0–\u00A0$hi"
     }
 
-    /** "12 kB", "3.4 MB" (no-break space before the unit; decimal separator of [locale]). */
-    fun formatBytes(b: Long, locale: java.util.Locale = java.util.Locale.ROOT): String {
-        // At most three significant digits (the app's number rule): 34.6 MB, 172 MB, 2.50 GB, 17.2 GB, 172 GB.
-        val mb = b / (1024.0 * 1024)
-        val gb = mb / 1024
-        return when {
-            b < 1024 -> "$b\u00A0B"
-            b < 1024 * 1024 -> "${(b / 1024.0).roundToInt()}\u00A0kB"
-            mb < 100 -> String.format(locale, "%.1f\u00A0MB", mb)
-            mb < 1000 -> String.format(locale, "%.0f\u00A0MB", mb)
-            gb < 10 -> String.format(locale, "%.2f\u00A0GB", gb)
-            gb < 100 -> String.format(locale, "%.1f\u00A0GB", gb)
-            else -> String.format(locale, "%.0f\u00A0GB", gb)
-        }
-    }
+    /** "12.0 kB", "3.40 MB" (SI units, no-break space before the unit, decimal separator of [locale]). */
+    fun formatBytes(b: Long, locale: java.util.Locale = java.util.Locale.ROOT): String = app.fieldtick.model.UnitFormat.bytes(b, locale)
 }

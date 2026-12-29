@@ -95,6 +95,7 @@
     <string name="cm_photo_open_browser">Open in browser</string>
     <string name="cm_photo_counter">%1$d / %2$d</string>
     <string name="cm_untitled_point">Measurement</string>
+    <string name="cm_untitled_point_dated">Measurement · %1$s</string>
     <string name="cm_other_not_shown">This kind of entry is not drawn in FieldTick; open it on %1$s.</string>
     <string name="cm_ratio_own_bg">≈\u00A0×%1$s your captured background</string>
     <string name="cm_ratio_typical_bg">≈\u00A0×%1$s typical background (%2$s\u00A0μSv/h)</string>

@@ -34,3 +34,10 @@ Screenshot captions and the feature-graphic tagline (`Captions.kt`) use the same
 release pull request.
 
 Adding a placeholder: implement it in `ListingFacts` (`Detectors.kt`), add its name to `NAMES`, and document it in the table above.
+
+## Release notes
+
+`<locale>/changelogs/<major.minor.patch>.txt` holds the "What's new" text of one release (at most 500 characters; no placeholders,
+the text is copied as written). `generateStoreListing` copies each to `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt`
+for the phone (last digit 0) and the watch app (1); `checkStoreListing` fails on a text over 500 characters, differing languages, stale
+copies, and when the newest notes are older than `version.txt`. Add one file per language for every release.

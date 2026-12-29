@@ -54,8 +54,8 @@ fun main(args: Array<String>) {
         // listing generate <out> | listing check <out>
         val templates = File(root, "tools/readme-composer/store-listing")
         val outDir = File(pos[2])
-        if (pos[1] == "generate") { ListingText.generate(templates, outDir, facts); println("store listing texts written to $outDir (${facts.models.size} models, ${facts.families.size} families, version ${facts.version})"); return }
-        val problems = ListingText.check(templates, outDir, facts)
+        if (pos[1] == "generate") { ListingText.generate(templates, outDir, facts); Changelogs.generate(templates, outDir); println("store listing texts written to $outDir (${facts.models.size} models, ${facts.families.size} families, version ${facts.version})"); return }
+        val problems = ListingText.check(templates, outDir, facts) + Changelogs.check(templates, outDir, facts.version)
         problems.forEach { System.err.println("FAIL: $it") }
         if (problems.isNotEmpty()) exitProcess(1)
         return
@@ -63,6 +63,7 @@ fun main(args: Array<String>) {
     require(pos.size == 5) { "usage: StoreAssets <rawDir> <emulatorDir> <Theme.kt> <app res dir> <out dir> --fonts dir --root dir [--require-locales]" }
     val raw = File(pos[0]); val emulator = File(pos[1]); val themeKt = File(pos[2]); val res = File(pos[3]); val out = File(pos[4])
     ListingText.generate(File(root, "tools/readme-composer/store-listing"), out, facts)
+    Changelogs.generate(File(root, "tools/readme-composer/store-listing"), out)
     val fonts = Fonts.load(fontsDir)
     val (light, dark) = Scheme.load(themeKt)
     val rawDirs = mapOf("en-US" to File(raw, "raw"), "cs-CZ" to File(raw, "raw-cs"), "sk" to File(raw, "raw-sk"))
@@ -93,6 +94,7 @@ fun main(args: Array<String>) {
         save(composer.featureGraphic(icon, facts.expand(Listing.tagline.getValue(locale), locale), ImageIO.read(rawFiles.getValue(heroRaw))), File(images, "featureGraphic.png"))
         var n = 0
         for (shot in Listing.shots) {
+            if (!shot.enabled) { println("  disabled: ${shot.raw.first()}"); continue }
             val name = shot.perLocaleRaw[locale]?.takeIf { it in rawFiles } ?: shot.raw.firstOrNull { it in rawFiles }
             if (name == null) {
                 check(shot.optional) { "missing raw screenshot ${shot.raw}: run tools/store-shots.sh" }

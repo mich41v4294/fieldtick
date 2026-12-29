@@ -67,7 +67,7 @@ and checksums, `store-assets.yml` the Play listing images. The full process is i
 
 1. Pre-flight: CI green on `main`, `checkDocs` passes, a personal-data check of the changes (text and new images).
 2. Documentation pass: verify README, CONTRIBUTING, PRIVACY*, SECURITY, docs/ and the Play listing templates
-   (`tools/readme-composer/store-listing/`) against the code; write the "What's new" texts (en/cs/sk, ≤ 500 characters).
+   (`tools/readme-composer/store-listing/`) against the code; write the "What's new" texts (en/cs/sk, ≤ 500 characters) as `tools/readme-composer/store-listing/<locale>/changelogs/<version>.txt` and run `generateDocs`.
 3. Maintainer approves the release PR; merge it (squash).
 4. Watch the release workflows; verify the assets (same signing certificate for all, versionCodes phone …0 / watch …1 /
    faces …2, versionName = tag, no Android Auto in the Play bundle, SHA256SUMS).

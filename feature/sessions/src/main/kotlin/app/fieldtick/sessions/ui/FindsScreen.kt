@@ -100,7 +100,7 @@ import app.fieldtick.sessions.model.SessionsDisplay
 import app.fieldtick.sessions.photo.PhotoImage
 import app.fieldtick.sessions.ui.common.EmptyState
 import app.fieldtick.sessions.ui.common.LevelShape
-import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.model.FindVisibility
 import app.fieldtick.sessions.ui.common.VisibilityIcon
 import app.fieldtick.sessions.ui.common.visibilityIcon
 import app.fieldtick.sessions.ui.common.visibilityLabel

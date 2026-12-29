@@ -3,21 +3,16 @@ package app.fieldtick.ui.records
 import androidx.lifecycle.viewModelScope
 import app.fieldtick.R
 import app.fieldtick.data.db.Session
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.data.storage.FileStore
 import app.fieldtick.map.DoseColorScale
 import app.fieldtick.map.HeatCell
 import app.fieldtick.map.HeatGridAggregator
 import app.fieldtick.map.MapFind
 import app.fieldtick.map.MapTrackPoint
-import app.fieldtick.location.TrackBuilder
-import app.fieldtick.location.TrackConfig
-import app.fieldtick.location.TrackStep
 import app.fieldtick.export.ShareTrim
 import app.fieldtick.importer.trip.TripTrim
 import app.fieldtick.model.AppSettings
-import app.fieldtick.model.GeoFix
-import app.fieldtick.model.profile.ElevationProfiles
-import app.fieldtick.model.profile.ProfileInput
 import app.fieldtick.model.profile.TrackProfile
 import app.fieldtick.model.TransportKind
 import app.fieldtick.sessions.model.ElevationProfileUi
@@ -28,15 +23,16 @@ import app.fieldtick.sessions.model.SessionExportFormat
 import app.fieldtick.sessions.model.SessionFilter
 import app.fieldtick.sessions.model.SessionsMapper
 import app.fieldtick.sessions.model.SessionsUiState
+import app.fieldtick.sessions.flow.RecordingKey
+import app.fieldtick.sessions.flow.recordingAware
+import app.fieldtick.sessions.track.SessionTrack
 import app.fieldtick.sessions.ui.SessionDetailActions
 import app.fieldtick.sessions.ui.SessionsActions
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -48,7 +44,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
 import kotlin.math.max
@@ -231,7 +226,7 @@ data class SessionMapData(
     val friendTracks: List<app.fieldtick.map.GroupMapMember> = emptyList(),
 )
 
-/** Derived from the samples (needs a full read, so it is recomputed only on a slow tick while recording). */
+/** Derived from the samples (needs a full read, so it is recomputed at the [recordingAware] throttle while recording). */
 internal data class TrackSummary(
     val hasTrack: Boolean,
     val hottestLat: Double?,
@@ -242,6 +237,9 @@ internal data class TrackSummary(
     /** Full-resolution time index of the track for the timeline playback; null without a GPS fix. */
     val playback: app.fieldtick.sessions.playback.PlaybackTrack? = null,
 )
+
+/** The key that tells [recordingAware] whether the session's data changed. */
+internal fun Session.recordingKey() = RecordingKey(startWallMs, endWallMs, sampleCount)
 
 class SessionDetailViewModel(
     private val sessionId: Long,
@@ -265,40 +263,23 @@ class SessionDetailViewModel(
     private val tripBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     private val sessionFlow = store.observeSession(sessionId)
 
-    /** Changes when the stored data changes enough to re-read samples. */
-    private data class DataKey(val start: Long, val end: Long?, val samples: Int)
+    // One operator for everything that is re-read from the samples while the walk records (Room invalidation of the
+    // session row, throttled by activeRefreshMs); see [recordingAware].
+    private fun <R> loadWhileRecording(load: suspend (RecordingKey) -> R) =
+        sessionFlow.recordingAware(activeRefreshMs, Session::recordingKey, load)
 
-    private val chart = sessionFlow.filterNotNull()
-        .map { DataKey(it.startWallMs, it.endWallMs, it.sampleCount) }
-        .distinctUntilChanged()
-        .conflate()
-        .transform { k ->
-            // observeChart(…, Long.MAX_VALUE) would put a recording session into one bucket: use "now".
-            emit(store.chart(sessionId, k.start, k.end ?: max(clock(), k.start + 1), MAX_CHART_POINTS))
-            if (k.end == null) delay(activeRefreshMs)
-        }
+    private val chart = loadWhileRecording { k ->
+        // observeChart(…, Long.MAX_VALUE) would put a recording session into one bucket: use "now".
+        store.chart(sessionId, k.start, k.end ?: max(clock(), k.start + 1), MAX_CHART_POINTS)
+    }
 
-    private val trackSummary = sessionFlow.filterNotNull()
-        .map { DataKey(it.startWallMs, it.endWallMs, it.sampleCount) }
-        .distinctUntilChanged()
-        .conflate()
-        .transform { k ->
-            emit(withContext(dispatchers.io) { summarize(store.samples(sessionId)) })
-            if (k.end == null) delay(activeRefreshMs)
-        }
+    private val trackSummary = loadWhileRecording { withContext(dispatchers.io) { summarize(store.samples(sessionId)) } }
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     private val spectraJobs = SpectrogramJobs(store, files, dispatchers)
 
     /** The walk's spectrum slices (re-read while it records); null when it has none. */
-    private val spectra = sessionFlow.filterNotNull()
-        .map { DataKey(it.startWallMs, it.endWallMs, it.sampleCount) }
-        .distinctUntilChanged()
-        .conflate()
-        .transform { k ->
-            emit(spectraJobs.load(sessionId))
-            if (k.end == null) delay(activeRefreshMs)
-        }
+    private val spectra = loadWhileRecording { spectraJobs.load(sessionId) }
 
     private val findItems = combine(store.observeSessionFinds(sessionId), sessionFlow, store.settings) { finds, s, settings ->
         finds.map { SessionsMapper.find(RecordsViewModel.withRockScore(it), { n -> photoPath(files, n) }, s, settings.alarm) }
@@ -467,7 +448,6 @@ class SessionDetailViewModel(
 
     internal companion object {
         const val MAX_CHART_POINTS = 600
-        const val MAX_MAP_POINTS = 2_000
 
         fun groupMapFind(f: app.fieldtick.sessions.model.GroupFindRecordUi): MapFind? = MapFind(
             id = "group:${f.uuid}", lat = f.lat ?: return null, lon = f.lon ?: return null,
@@ -480,65 +460,21 @@ class SessionDetailViewModel(
             doseRateMicroSvH = f.peakDoseRate, level = f.level,
         )
 
-        /**
-         * Elevation profile of [geo] (samples with a valid position, in order). The distance runs through the same
-         * gated [TrackBuilder] as the session's header distance, so the profile's end matches the Distance tile; samples
-         * the builder rejects (poor accuracy, outliers) are left out. Fixes without a recorded accuracy (imports such as
-         * bGeigie logs) count as 10 m.
-         */
-        internal fun profileOf(geo: List<app.fieldtick.data.db.SamplePoint>): TrackProfile? {
-            if (geo.none { it.altitudeM != null || it.pressureHpa != null }) return null
-            val builder = TrackBuilder(TrackConfig())
-            val inputs = ArrayList<ProfileInput>(geo.size)
-            for (s in geo) {
-                val lat = s.lat ?: continue
-                val lon = s.lon ?: continue
-                val step = builder.add(GeoFix(s.wallMs, s.elapsedMs, lat, lon, s.accuracyM ?: 10f, s.altitudeM))
-                if (step is TrackStep.Duplicate || step is TrackStep.PoorAccuracy || step is TrackStep.Outlier) continue
-                inputs += ProfileInput(s.wallMs, builder.distanceM, lat, lon, s.altitudeM, s.pressureHpa, s.doseRateMicroSvH)
-            }
-            return ElevationProfiles.build(inputs)
-        }
+        /** See [SessionTrack.profileOf] (moved to feature/sessions; kept here so callers and tests keep their entry point). */
+        internal fun profileOf(geo: List<SamplePoint>): TrackProfile? = SessionTrack.profileOf(geo)
 
-        /**
-         * Cumulative distance at every sample of [geo] (samples with a valid position), through the same gated
-         * [TrackBuilder] as the header's distance and [profileOf]; rejected samples repeat the last distance.
-         */
-        internal fun distancesOf(geo: List<app.fieldtick.data.db.SamplePoint>): DoubleArray {
-            val builder = TrackBuilder(TrackConfig())
-            val out = DoubleArray(geo.size)
-            for ((i, s) in geo.withIndex()) {
-                builder.add(GeoFix(s.wallMs, s.elapsedMs, s.lat ?: 0.0, s.lon ?: 0.0, s.accuracyM ?: 10f, s.altitudeM))
-                out[i] = builder.distanceM
-            }
-            return out
-        }
+        /** See [SessionTrack.distancesOf]. */
+        internal fun distancesOf(geo: List<SamplePoint>): DoubleArray = SessionTrack.distancesOf(geo)
 
-        /** Track preview (≤ [MAX_MAP_POINTS], hottest point always kept), hottest valid position, "has GPS". */
-        fun summarize(samples: List<app.fieldtick.data.db.SamplePoint>): TrackSummary {
-            val geo = samples.filter { s ->
-                val lat = s.lat; val lon = s.lon
-                lat != null && lon != null && RecordsExports.validPosition(lat, lon)
-            }
-            if (geo.isEmpty()) return TrackSummary(false, null, null, emptyList())
-            val profile = profileOf(geo)
-            val hottest = geo.maxBy { if (it.doseRateMicroSvH.isFinite()) it.doseRateMicroSvH else Double.NEGATIVE_INFINITY }
-            val stride = max(1, (geo.size + MAX_MAP_POINTS - 1) / MAX_MAP_POINTS)
-            val kept = geo.filterIndexed { i, s -> i % stride == 0 || i == geo.lastIndex || s === hottest }
-            return TrackSummary(
-                hasTrack = true,
-                hottestLat = hottest.lat,
-                hottestLon = hottest.lon,
-                profile = profile,
-                playback = app.fieldtick.sessions.playback.PlaybackTrack.build(geo, distancesOf(geo), profile, rawAltitude = profile != null),
-                track = kept.mapNotNull {
-                    val lat = it.lat ?: return@mapNotNull null
-                    val lon = it.lon ?: return@mapNotNull null
-                    MapTrackPoint(
-                        lat, lon, it.doseRateMicroSvH,
-                        elapsedMs = it.elapsedMs, wallMs = it.wallMs,
-                    )
-                },
+        /** Track preview (≤ [SessionTrack.MAX_MAP_POINTS], hottest point always kept), hottest valid position, "has GPS". */
+        fun summarize(samples: List<SamplePoint>): TrackSummary = SessionTrack.summarize(samples).let { t ->
+            TrackSummary(
+                hasTrack = t.hasTrack,
+                hottestLat = t.hottestLat,
+                hottestLon = t.hottestLon,
+                track = t.track.map { MapTrackPoint(it.lat, it.lon, it.doseRateMicroSvH, elapsedMs = it.elapsedMs, wallMs = it.wallMs) },
+                profile = t.profile,
+                playback = t.playback,
             )
         }
     }

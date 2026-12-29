@@ -7,7 +7,7 @@ import app.fieldtick.data.TripSpectrumData
 import app.fieldtick.data.db.CustomMapLayerRecord
 import app.fieldtick.data.db.DEFAULT_DRIVER
 import app.fieldtick.data.db.Find
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SpectrumSnapshot
 import app.fieldtick.data.db.VoiceNote

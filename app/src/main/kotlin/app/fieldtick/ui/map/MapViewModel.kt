@@ -9,10 +9,10 @@ import app.fieldtick.FieldTickApp
 import app.fieldtick.data.FindSort
 import app.fieldtick.data.SharedTrips
 import app.fieldtick.data.db.Find
-import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.model.FindVisibility
 import app.fieldtick.data.db.withVisibility
 import app.fieldtick.data.db.FindWithRock
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.map.BaseMap
 import app.fieldtick.model.CustomMapLayer

@@ -1,7 +1,7 @@
 package app.fieldtick.ui.map
 
 import app.fieldtick.data.db.OriginSession
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.model.CustomMapLayer
 import app.fieldtick.model.CustomMapPath
 import app.fieldtick.model.CustomMapPathKind

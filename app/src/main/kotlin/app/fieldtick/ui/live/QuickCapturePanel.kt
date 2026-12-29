@@ -76,7 +76,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import app.fieldtick.R
-import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.model.FindVisibility
 import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.designsystem.ftMinTouchTarget
 import app.fieldtick.designsystem.ftSunlightBorder

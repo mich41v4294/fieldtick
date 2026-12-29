@@ -1,7 +1,7 @@
 package app.fieldtick.sessions.model
 
 import androidx.compose.runtime.Immutable
-import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.model.FindVisibility
 import app.fieldtick.signal.RockComparison
 import app.fieldtick.signal.spectrum.Chain
 import app.fieldtick.signal.spectrum.MainChain

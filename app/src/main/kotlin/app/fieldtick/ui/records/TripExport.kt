@@ -1,6 +1,6 @@
 package app.fieldtick.ui.records
 
-import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.model.FindVisibility
 import app.fieldtick.data.db.visibility
 import android.content.Context
 import app.fieldtick.R
@@ -163,7 +163,7 @@ internal class TrimWalks(
     }
 
     companion object {
-        fun of(session: app.fieldtick.data.db.Session, title: String, samples: List<app.fieldtick.data.db.SamplePoint>, findTimes: List<Long>): TrimWalk {
+        fun of(session: app.fieldtick.data.db.Session, title: String, samples: List<app.fieldtick.model.SamplePoint>, findTimes: List<Long>): TrimWalk {
             val s = samples.sortedBy { it.wallMs }
             return TrimWalk(
                 sessionId = session.id,

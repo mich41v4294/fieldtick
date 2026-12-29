@@ -17,7 +17,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.fieldtick.app
-import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.model.FindVisibility
 import app.fieldtick.data.db.visibility
 import app.fieldtick.sessions.R as SessionsR
 import app.fieldtick.sessions.ui.common.visibilityIcon

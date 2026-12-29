@@ -3,7 +3,7 @@ package app.fieldtick.data
 import app.fieldtick.data.coverage.GroupSweepPlan
 import app.fieldtick.data.coverage.InMemoryCoverageHub
 import app.fieldtick.data.db.CoverageState
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.data.db.SampleRow
 import app.fieldtick.data.db.Session
 import app.fieldtick.model.coverage.AreaCoverage
 import app.fieldtick.model.coverage.CoverageGrid
@@ -37,7 +37,7 @@ class CoverageRepositoryTest {
     private fun walk(sid: Long, from: Int, n: Int, speed: Double, y: Double = 0.0, acc: Float? = 4f) =
         (from until from + n).map { s ->
             val p = proj.toGeo(LocalProjection.Pt(speed * s, y))
-            SamplePoint(sessionId = sid, wallMs = 1_000_000L + s * 1000L, elapsedMs = s * 1000L, cps = 20.0, cpsErrPct = 5.0,
+            SampleRow(sessionId = sid, wallMs = 1_000_000L + s * 1000L, elapsedMs = s * 1000L, cps = 20.0, cpsErrPct = 5.0,
                 doseRateMicroSvH = 0.1, lat = p.lat, lon = p.lon, accuracyM = acc)
         }
 
@@ -179,7 +179,7 @@ class CoverageRepositoryTest {
         val p = LocalProjection(10.0, 180.0)
         db.sampleDao().insertAll((0 until 40).map { s ->
             val q = p.toGeo(LocalProjection.Pt(-20.0 + s * 1.4, 0.0))
-            SamplePoint(sessionId = a, wallMs = 1_000_000L + s * 1000L, elapsedMs = s * 1000L, cps = 1.0, cpsErrPct = 1.0, doseRateMicroSvH = 0.1, lat = q.lat, lon = q.lon, accuracyM = 4f)
+            SampleRow(sessionId = a, wallMs = 1_000_000L + s * 1000L, elapsedMs = s * 1000L, cps = 1.0, cpsErrPct = 1.0, doseRateMicroSvH = 0.1, lat = q.lat, lon = q.lon, accuracyM = 4f)
         })
         repo.catchUp()
         val cells = repo.cells(CoverageBox(9.9, 179.99, 10.1, -179.99)).cells

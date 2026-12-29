@@ -1,13 +1,16 @@
 package app.fieldtick.data
 
 import androidx.room.withTransaction
-import app.fieldtick.data.db.ChartPoint
+import app.fieldtick.model.ChartPoint
 import app.fieldtick.data.db.DEFAULT_DRIVER
 import app.fieldtick.data.db.EventKinds
 import app.fieldtick.data.db.FieldTickDatabase
 import app.fieldtick.data.db.HeatCell
 import app.fieldtick.data.db.OriginSession
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.data.db.SampleRow
+import app.fieldtick.data.db.toModel
+import app.fieldtick.data.db.toRow
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SessionEvent
 import app.fieldtick.data.db.SessionSummary
@@ -21,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -175,7 +179,7 @@ class SessionRepository internal constructor(
         var maxDose = 0.0
         var maxCps = 0.0
         var dose = 0.0
-        var prev: SamplePoint? = null
+        var prev: SampleRow? = null
         while (true) {
             val page = sampleDao.page(sessionId, after, PAGE)
             if (page.isEmpty()) break
@@ -215,15 +219,15 @@ class SessionRepository internal constructor(
     suspend fun events(sessionId: Long): List<SessionEvent> = withContext(io) { eventDao.all(sessionId) }
 
     /** All samples of a session in time order (≈30k rows max; fine for export). */
-    suspend fun samples(sessionId: Long): List<SamplePoint> = withContext(io) { sampleDao.all(sessionId) }
+    suspend fun samples(sessionId: Long): List<SamplePoint> = withContext(io) { sampleDao.all(sessionId).map { it.toModel() } }
 
     /** Keyset page of samples (insertion order) for streaming large exports. */
     suspend fun samplesPage(sessionId: Long, afterRowId: Long = 0, limit: Int = PAGE): List<SamplePoint> =
-        withContext(io) { sampleDao.page(sessionId, afterRowId, limit) }
+        withContext(io) { sampleDao.page(sessionId, afterRowId, limit).map { it.toModel() } }
 
     /** Raw samples in a time window (e.g. the last minutes of a live session). */
     fun observeSamples(sessionId: Long, fromMs: Long, toMs: Long = Long.MAX_VALUE): Flow<List<SamplePoint>> =
-        sampleDao.observeRange(sessionId, fromMs, toMs)
+        sampleDao.observeRange(sessionId, fromMs, toMs).map { rows -> rows.map { it.toModel() } }
 
     /**
      * Chart data downsampled in SQL to at most ~[maxPoints] min/avg/max buckets over [fromMs, toMs].
@@ -274,7 +278,7 @@ class SessionRepository internal constructor(
                 var i = 0
                 while (i < samples.size) {
                     val end = minOf(i + batchSize, samples.size)
-                    sampleDao.insertAll(samples.subList(i, end).map { it.copy(rowId = 0, sessionId = sid) })
+                    sampleDao.insertAll(samples.subList(i, end).map { it.copy(rowId = 0, sessionId = sid).toRow() })
                     i = end
                 }
             }

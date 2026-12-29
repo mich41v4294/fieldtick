@@ -1,7 +1,7 @@
 package app.fieldtick.ui.records
 
 import app.fieldtick.data.db.Find
-import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.model.FindVisibility
 import app.fieldtick.data.db.withVisibility
 import app.fieldtick.group.Group
 import app.fieldtick.group.Outing

@@ -1,7 +1,7 @@
 package app.fieldtick.sessions.model
 
 import androidx.compose.runtime.Immutable
-import app.fieldtick.data.db.ChartPoint
+import app.fieldtick.model.ChartPoint
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
@@ -173,11 +173,11 @@ data class FindItem(
     val coverPhoto: PhotoRef? get() = photos.firstOrNull()
 
     /** Private / Group / Public. */
-    val visibility: app.fieldtick.data.db.FindVisibility
+    val visibility: app.fieldtick.model.FindVisibility
         get() = when {
-            !isPrivate -> app.fieldtick.data.db.FindVisibility.PUBLIC
-            shareWithGroup -> app.fieldtick.data.db.FindVisibility.GROUP
-            else -> app.fieldtick.data.db.FindVisibility.PRIVATE
+            !isPrivate -> app.fieldtick.model.FindVisibility.PUBLIC
+            shareWithGroup -> app.fieldtick.model.FindVisibility.GROUP
+            else -> app.fieldtick.model.FindVisibility.PRIVATE
         }
 
     /**

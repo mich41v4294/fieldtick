@@ -1,7 +1,6 @@
 package app.fieldtick.community
 
 import android.content.Context
-import app.fieldtick.appinfo.AppInfo
 import app.fieldtick.community.data.CachingImageLoader
 import app.fieldtick.community.data.CommunityImageLoader
 import app.fieldtick.community.data.CommunitySource
@@ -16,13 +15,10 @@ object CommunityGraph {
     @Volatile private var importedImages: CommunityImageLoader? = null
     @Volatile private var prefs: CommunityPrefs? = null
 
-    fun userAgent(context: Context): String = AppInfo.of(context).userAgent
-
     /** One photo loader for every source; it fetches only from the sources' declared photo hosts. */
     fun imageLoader(context: Context, sources: List<CommunitySource>): CommunityImageLoader = images ?: synchronized(this) {
         images ?: CachingImageLoader(
             File(context.applicationContext.cacheDir, "community/photos"),
-            userAgent(context),
             hosts = sources.flatMap { it.info.photoHosts }.toSet(),
         ).also { images = it }
     }
@@ -34,7 +30,6 @@ object CommunityGraph {
     fun importedPhotoLoader(context: Context): CommunityImageLoader = importedImages ?: synchronized(this) {
         importedImages ?: CachingImageLoader(
             File(context.applicationContext.cacheDir, "imported/photos"),
-            userAgent(context),
             anyHttpsHost = true,
             maxDiskBytes = 64L * 1024 * 1024,
         ).also { importedImages = it }

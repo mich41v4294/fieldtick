@@ -44,7 +44,6 @@ dependencies {
     implementation(libs.maplibre.android.sdk)
     implementation(libs.okhttp)
     implementation(project(":core:net"))
-    implementation(project(":core:appinfo"))
     // JSON tree API only: their responses are loosely typed (numbers as strings, varying envelopes).
     implementation(libs.kotlinx.serialization.json)
 

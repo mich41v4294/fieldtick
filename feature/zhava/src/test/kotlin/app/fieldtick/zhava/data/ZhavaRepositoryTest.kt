@@ -39,7 +39,7 @@ class ZhavaRepositoryTest {
     }
 
     private fun newRepo() = ZhavaRepository(
-        api = ZhavaApi(server.url("/").toString(), ZhavaApi.userAgent("1.0"), gate = clock.gate(minIntervalMs = 0), now = clock::now),
+        api = ZhavaApi(server.url("/").toString(), gate = clock.gate(minIntervalMs = 0), now = clock::now),
         cache = cache,
         now = clock::now,
     )

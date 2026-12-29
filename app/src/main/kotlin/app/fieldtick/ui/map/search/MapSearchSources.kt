@@ -3,7 +3,6 @@ package app.fieldtick.ui.map.search
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import app.fieldtick.community.CommunityGraph
 import app.fieldtick.geosearch.Fold
 import app.fieldtick.geosearch.OnlineSearch
 import java.util.Locale
@@ -101,7 +100,7 @@ internal object MapSearchSources {
 
     /** One online searcher per process, so the result cache and Nominatim's 1 request/second gap survive closing the search. */
     fun online(context: Context): OnlineSearch = online ?: synchronized(this) {
-        online ?: OnlineSearch.create(CommunityGraph.userAgent(context.applicationContext), Locale.getDefault().language).also { online = it }
+        online ?: OnlineSearch.create(Locale.getDefault().language).also { online = it }
     }
 
     fun isOnline(context: Context): Boolean {

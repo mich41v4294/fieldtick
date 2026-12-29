@@ -9,8 +9,15 @@ import java.util.concurrent.TimeUnit
  * (and, unless a profile asks for its own, one dispatcher); a profile only sets that service's timeouts.
  */
 object FieldTickHttp {
-    /** The shared base: default OkHttp settings, no interceptors. */
-    val base: OkHttpClient by lazy { OkHttpClient() }
+    /**
+     * The User-Agent every request carries unless it names its own: `FieldTick/<version> (Android; personal viewer)`, set
+     * once at app start (the format lives in `:core:appinfo`). The placeholder is only seen before that and in tests.
+     */
+    @Volatile
+    var userAgent: String = "FieldTick/0"
+
+    /** The shared base: default OkHttp settings and the [UserAgentInterceptor]; every client derives from it. */
+    val base: OkHttpClient by lazy { OkHttpClient.Builder().addInterceptor(UserAgentInterceptor { userAgent }).build() }
 
     /** Timeouts in seconds (0 = none) of one kind of traffic. OkHttp's defaults are 10 / 10 / 10 / no call timeout. */
     enum class Profile(val connect: Long, val read: Long, val write: Long, val call: Long) {
@@ -28,6 +35,9 @@ object FieldTickHttp {
 
         /** Photos linked from imported map files. */
         COMMUNITY_IMAGES(15, 30, 10, 0),
+
+        /** A detector on the user's own network (HTTP poll): short timeouts, the call fails fast when the device is gone. */
+        LAN(5, 10, 10, 15),
 
         /** Google Drive backup uploads and auth. */
         DRIVE(20, 60, 60, 0),

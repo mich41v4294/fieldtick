@@ -45,7 +45,6 @@ dependencies {
     // User-Agent / proxy interceptor (same version MapLibre ships with).
     implementation(libs.okhttp)
     implementation(project(":core:net"))
-    implementation(project(":core:appinfo"))
     // JSON tree API only (no compiler plugin) for style rewriting; pure Kotlin so it is unit-testable.
     implementation(libs.kotlinx.serialization.json)
 

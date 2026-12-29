@@ -1,5 +1,7 @@
 package app.fieldtick.model.coverage
 
+import app.fieldtick.geo.Geo
+import app.fieldtick.geo.LocalProjection
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -196,7 +198,7 @@ class CoverageMarkerTest {
         val m = CoverageMarker()
         val all = HashSet<Long>()
         for (s in 0..40) {
-            val lonS = LocalProjection.wrapLon(179.9996 + s * 1.4 / 109_500.0)
+            val lonS = Geo.wrapLon(179.9996 + s * 1.4 / 109_500.0)
             m.onFix(s * 1000L, 10.0, lonS, 4f).forEach(all::add)
         }
         assertThat(all.any { CoverageGrid.cellX(it) > (1 shl 22) }).isTrue()

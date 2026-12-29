@@ -5,7 +5,7 @@ import app.fieldtick.model.GeoFix
 /** Tuning for [TrackBuilder]. Defaults suit walking prospecting with a phone in a pocket. */
 data class TrackConfig(
     /** Fixes with a worse (larger) horizontal accuracy than this are ignored entirely. */
-    val maxAccuracyM: Float = 25f,
+    val maxAccuracyM: Float = app.fieldtick.geo.FixQuality.TRACK_RECORDING_AND_HEAT_M,
     /** Minimum displacement from the last anchor before distance is added (jitter floor). */
     val minStepM: Double = 3.0,
     /** Displacement must also exceed `factor × fix accuracy` before it counts (accuracy-scaled jitter gate). */
@@ -87,7 +87,7 @@ class TrackBuilder(private val config: TrackConfig = TrackConfig()) {
             val first = window.firstOrNull() ?: return null
             val dt = (last.elapsedMs - first.elapsedMs) / 1000.0
             if (dt < 1.0) return null
-            return Geo.distanceM(first, last) / dt
+            return first.distanceTo(last) / dt
         }
 
     /** Feeds one fix and reports what happened to it. */
@@ -103,7 +103,7 @@ class TrackBuilder(private val config: TrackConfig = TrackConfig()) {
         val prev = lastGood
         if (prev != null) {
             val dt = (fix.elapsedMs - prev.elapsedMs) / 1000.0
-            val d = Geo.distanceM(prev, fix)
+            val d = prev.distanceTo(fix)
             val excess = d - prev.accuracyM - fix.accuracyM
             if (dt > 0 && excess > 0 && excess / dt > config.maxSpeedMps) {
                 outlierStreak++
@@ -124,7 +124,7 @@ class TrackBuilder(private val config: TrackConfig = TrackConfig()) {
             anchor = fix
             return TrackStep.Anchored
         }
-        val step = Geo.distanceM(a, fix)
+        val step = a.distanceTo(fix)
         val gate = maxOf(config.minStepM, config.accuracyStepFactor * fix.accuracyM)
         return if (step >= gate) {
             distanceM += step

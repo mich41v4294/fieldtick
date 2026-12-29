@@ -1,5 +1,6 @@
 package app.fieldtick
 
+import app.fieldtick.geo.Coordinates
 import app.fieldtick.ui.permissions.PermissionWatch
 import android.Manifest
 import app.fieldtick.ui.map.NavKind
@@ -131,7 +132,7 @@ class MainActivity : ComponentActivity() {
         if (intent.action == ACTION_NAVIGATE_SPOT) {
             val lat = intent.getDoubleExtra(EXTRA_LAT, Double.NaN)
             val lon = intent.getDoubleExtra(EXTRA_LON, Double.NaN)
-            if (lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0) {
+            if (Coordinates.isValid(lat, lon)) {
                 val name = intent.getStringExtra(EXTRA_NAME).orEmpty().take(60)
                 requests.trySend(AppRequest.NavigateTo(MapFocus.Target(
                     lat, lon, name, kind = NavKind.REVISIT_SPOT,

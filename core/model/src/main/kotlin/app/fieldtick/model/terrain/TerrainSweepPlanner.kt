@@ -2,7 +2,7 @@ package app.fieldtick.model.terrain
 
 import app.fieldtick.model.coverage.GeoPoint
 import app.fieldtick.model.coverage.GeoPolygon
-import app.fieldtick.model.coverage.LocalProjection
+import app.fieldtick.geo.LocalProjection
 import app.fieldtick.model.coverage.Polyline
 import app.fieldtick.model.coverage.SweepLine
 import app.fieldtick.model.coverage.SweepMode
@@ -107,10 +107,10 @@ object TerrainSweepPlanner {
         val all = lines.flatMap { it.points }
         val proj = LocalProjection.around(all)
         val local = dem?.let { d ->
-            val xy = all.map(proj::toPoint)
+            val xy = all.map(proj::toXY)
             LocalDem.from(d, proj, xy.minOf { it.x } - 2, xy.minOf { it.y } - 2, xy.maxOf { it.x } + 2, xy.maxOf { it.y } + 2, max(d.cellSizeM, 2.0))
         }
-        return toblerSeconds(lines.map { l -> l.points.map { val q = proj.toPoint(it); V2(q.x, q.y) } }, local)
+        return toblerSeconds(lines.map { l -> l.points.map { val q = proj.toXY(it); V2(q.x, q.y) } }, local)
     }
 
     // ---- straight modes ----------------------------------------------------------------------------------------
@@ -127,7 +127,7 @@ object TerrainSweepPlanner {
     private fun flatSeconds(lines: List<SweepLine>): Double {
         var total = 0.0
         for (l in lines) total += l.lengthM
-        for (i in 1 until lines.size) total += app.fieldtick.model.coverage.Geo.distanceM(lines[i - 1].end, lines[i].start)
+        for (i in 1 until lines.size) total += app.fieldtick.geo.Geo.distanceM(lines[i - 1].end, lines[i].start)
         return total / (FLAT_PACE_MS)
     }
 
@@ -515,7 +515,7 @@ object TerrainSweepPlanner {
         val coherence: Double,
         val contourBearingDeg: Double,
     ) {
-        fun toV2(p: GeoPoint): V2 { val q = proj.toPoint(p); return V2(q.x, q.y) }
+        fun toV2(p: GeoPoint): V2 { val q = proj.toXY(p); return V2(q.x, q.y) }
         fun toGeo(p: V2): GeoPoint = proj.toGeo(LocalProjection.Pt(p.x, p.y))
 
         fun slopeTanAt(x: Double, y: Double): Double {
@@ -608,7 +608,7 @@ object TerrainSweepPlanner {
                 val proj = LocalProjection.around(ring0)
                 val rings = (listOf(poly.outer) + poly.holes).map { r ->
                     val open = if (r.size >= 2 && r.first() == r.last()) r.dropLast(1) else r
-                    open.map { val q = proj.toPoint(it); V2(q.x, q.y) }
+                    open.map { val q = proj.toXY(it); V2(q.x, q.y) }
                 }
                 val minX = rings[0].minOf { it.x }
                 val maxX = rings[0].maxOf { it.x }

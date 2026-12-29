@@ -1,5 +1,6 @@
 package app.fieldtick.model.coverage
 
+import app.fieldtick.geo.LocalProjection
 import app.fieldtick.model.terrain.TerrainInfo
 import app.fieldtick.model.terrain.TerrainKind
 import java.io.ByteArrayOutputStream
@@ -54,7 +55,7 @@ object SweepPlanCodec {
     private fun simplify(l: SweepLine, ref: GeoPoint, tol: Double): SweepLine {
         if (l.points.size <= 2) return l
         val proj = LocalProjection(ref.lat, ref.lon)
-        val pts = l.points.map { proj.toPoint(it) }
+        val pts = l.points.map { proj.toXY(it) }
         val open = if (l.closed) pts.dropLast(1) else pts
         val keep = BooleanArray(open.size)
         fun mark(ptsIdx: List<Int>) {
@@ -111,13 +112,13 @@ object SweepPlanCodec {
             prevTrack = l.track
             l.elevationM?.let { val e = (it * 10).roundToInt().toLong(); w.zigzag(e - prevElev); prevElev = e }
             for (p in pts) {
-                val q = proj.toPoint(p)
+                val q = proj.toXY(p)
                 val qx = Math.round(q.x / QUANT_M)
                 val qy = Math.round(q.y / QUANT_M)
                 w.zigzag(qx - px); w.zigzag(qy - py)
                 px = qx; py = qy
             }
-            if (l.closed) { val q = proj.toPoint(pts.first()); px = Math.round(q.x / QUANT_M); py = Math.round(q.y / QUANT_M) }
+            if (l.closed) { val q = proj.toXY(pts.first()); px = Math.round(q.x / QUANT_M); py = Math.round(q.y / QUANT_M) }
         }
         val deflater = Deflater(9, true)
         deflater.setInput(w.toByteArray())

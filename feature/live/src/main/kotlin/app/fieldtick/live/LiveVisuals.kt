@@ -1,5 +1,6 @@
 package app.fieldtick.live
 
+import app.fieldtick.model.AlarmLadder
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.LinkState
 
@@ -75,9 +76,6 @@ object LiveVisuals {
     }
 
     /** Level reached by [value] against an ascending threshold ladder. */
-    fun levelFor(value: Double, thresholds: List<Threshold>): AlarmLevel {
-        var l = AlarmLevel.NONE
-        for (t in thresholds) if (value >= t.value && t.level.ordinal > l.ordinal) l = t.level
-        return l
-    }
+    fun levelFor(value: Double, thresholds: List<Threshold>): AlarmLevel =
+        AlarmLadder.levelOn(value, thresholds.map { it.value to it.level })
 }

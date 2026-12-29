@@ -2,6 +2,8 @@ package app.fieldtick.alarms
 
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.ladder
+import app.fieldtick.model.relativeLadder
 
 /**
  * Pure-Kotlin alarm rule engine. Call [update] once per tick (≥ 1 Hz, also when no samples arrive) and hand
@@ -134,11 +136,7 @@ class AlarmEngine(
         run {
             val r = rules.getValue(AlarmKind.DOSE_RATE)
             val v = if (stale) null else input.doseRateMicroSvH?.takeIf { it.isFinite() }
-            val ladder = listOf(
-                AlarmLevel.NOTICE to cfg.doseRateNotice,
-                AlarmLevel.WARNING to cfg.doseRateWarning,
-                AlarmLevel.DANGER to cfg.doseRateDanger,
-            ).filter { it.second > 0 && it.second.isFinite() }
+            val ladder = cfg.ladder().map { (threshold, level) -> level to threshold }
             ladderRule(r, v, ladder, now, events, raiseAllowed = true)
         }
 
@@ -156,10 +154,7 @@ class AlarmEngine(
                 // No value this tick → freeze.
                 ladderRule(r, null, emptyList(), now, events, raiseAllowed = false)
             } else {
-                val ladder = listOf(
-                    AlarmLevel.NOTICE to cfg.relativeInteresting,
-                    AlarmLevel.WARNING to cfg.relativeHot,
-                ).filter { it.second > 0 && it.second.isFinite() }
+                val ladder = cfg.relativeLadder().map { (threshold, level) -> level to threshold }
                 val significant = sigma == null || sigma >= tuning.relativeMinSigma
                 ladderRule(r, input.ratio, ladder, now, events, raiseAllowed = significant)
             }

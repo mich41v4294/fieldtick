@@ -1,5 +1,6 @@
 package app.fieldtick.model.coverage
 
+import app.fieldtick.geo.Geo
 import app.fieldtick.model.terrain.SynthDem
 import app.fieldtick.model.terrain.TerrainInfo
 import app.fieldtick.model.terrain.TerrainKind

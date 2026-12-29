@@ -213,7 +213,7 @@ class HeatHistoryRepository(
         const val ALGO_VERSION = 1
 
         /** Samples less accurate than this are not counted (same limit as the per-session grid). */
-        const val MAX_ACCURACY_M = 25f
+        const val MAX_ACCURACY_M = app.fieldtick.geo.FixQuality.TRACK_RECORDING_AND_HEAT_M
 
         const val PAGE = 20_000
         const val MAX_CELLS = 30_000

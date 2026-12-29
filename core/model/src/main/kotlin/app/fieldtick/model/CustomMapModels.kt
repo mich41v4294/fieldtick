@@ -1,5 +1,7 @@
 package app.fieldtick.model
 
+import app.fieldtick.geo.Coordinates
+
 /**
  * Format-neutral geographic content used by imported map layers.
  *
@@ -93,7 +95,7 @@ data class CustomMapPoint(
     val extensionXml: String = "",
 ) {
     val isValid: Boolean
-        get() = lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0
+        get() = Coordinates.isValid(lat, lon)
 }
 
 enum class CustomMapPathKind { ROUTE, TRACK }

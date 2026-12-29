@@ -1,7 +1,9 @@
 package app.fieldtick.model.terrain
 
+import app.fieldtick.geo.Coordinates
+import app.fieldtick.geo.Geo
 import app.fieldtick.model.coverage.GeoPolygon
-import app.fieldtick.model.coverage.LocalProjection
+import app.fieldtick.geo.LocalProjection
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
@@ -25,7 +27,7 @@ object ElevationSamplesCodec {
             val lat = f[0].toDoubleOrNull() ?: continue
             val lon = f[1].toDoubleOrNull() ?: continue
             val alt = f[2].toDoubleOrNull() ?: continue
-            if (lat.isFinite() && lon.isFinite() && alt.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0 && alt in -500.0..9000.0) out += ElevationSample(lat, lon, alt)
+            if (Coordinates.isValid(lat, lon) && alt.isFinite() && alt in -500.0..9000.0) out += ElevationSample(lat, lon, alt)
             if (out.size >= MAX_SAMPLES) break
         }
         return out
@@ -46,7 +48,7 @@ object WalkElevation {
     fun grid(samples: List<ElevationSample>, polygon: GeoPolygon, cellM: Double = 5.0): DemGrid? {
         if (samples.size < MIN_SAMPLES || !polygon.isUsable) return null
         val proj = LocalProjection.around(polygon.outer)
-        val ring = polygon.outer.map(proj::toPoint)
+        val ring = polygon.outer.map(proj::toXY)
         var minX = ring.minOf { it.x }
         var maxX = ring.maxOf { it.x }
         var minY = ring.minOf { it.y }
@@ -56,7 +58,7 @@ object WalkElevation {
         val cell = max(cellM, max(maxX - minX, maxY - minY) / DemGrid.MAX_CELLS_PER_SIDE)
         val cols = Math.ceil((maxX - minX) / cell).toInt().coerceAtLeast(2)
         val rows = Math.ceil((maxY - minY) / cell).toInt().coerceAtLeast(2)
-        val pts = samples.map { val q = proj.toPoint(app.fieldtick.model.coverage.GeoPoint(it.lat, it.lon)); doubleArrayOf(q.x, q.y, it.altM) }
+        val pts = samples.map { val q = proj.toXY(app.fieldtick.model.coverage.GeoPoint(it.lat, it.lon)); doubleArrayOf(q.x, q.y, it.altM) }
         // Buckets of MAX_REACH_M: a cell only looks at its own and the 8 neighbouring buckets.
         val bucket = HashMap<Long, ArrayList<DoubleArray>>()
         fun key(bx: Int, by: Int) = (bx.toLong() shl 32) xor (by.toLong() and 0xFFFFFFFFL)
@@ -84,10 +86,10 @@ object WalkElevation {
                 z[r * cols + c] = (sz / sw).toFloat()
             }
         }
-        val dLat = cell / LocalProjection.METERS_PER_DEG
+        val dLat = cell / Geo.METERS_PER_DEG_LAT
         val south = proj.lat(minY)
         val west = proj.lon(minX)
-        val dLon = cell / (LocalProjection.METERS_PER_DEG * Math.cos(Math.toRadians(proj.originLat)).coerceAtLeast(1e-6))
+        val dLon = cell / (Geo.METERS_PER_DEG_LAT * Math.cos(Math.toRadians(proj.originLat)).coerceAtLeast(1e-6))
         return DemGrid(south, west, dLat, dLon, rows, cols, z)
     }
 

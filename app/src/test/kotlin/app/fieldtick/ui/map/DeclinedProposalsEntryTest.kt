@@ -37,7 +37,7 @@ import app.fieldtick.map.LatLon
 import app.fieldtick.model.DisplayConfig
 import app.fieldtick.model.coverage.GeoPoint
 import app.fieldtick.model.coverage.GeoPolygon
-import app.fieldtick.model.coverage.LocalProjection
+import app.fieldtick.geo.LocalProjection
 import app.fieldtick.prefs.UiPrefs
 import app.fieldtick.ui.group.proposalsRowCount
 import com.google.common.truth.Truth.assertThat

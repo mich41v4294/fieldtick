@@ -21,6 +21,7 @@ import app.fieldtick.export.RcTrackWriter
 import app.fieldtick.export.SpectrumXmlWriter
 import app.fieldtick.export.KeptRange
 import app.fieldtick.export.ShareTrim
+import app.fieldtick.geo.Coordinates
 import app.fieldtick.importer.trip.TripTrim
 import app.fieldtick.model.SharingConfig
 import app.fieldtick.signal.spectrum.SpectrumEnergy
@@ -339,7 +340,7 @@ object RecordsExports {
     }
 
     fun validPosition(lat: Double, lon: Double): Boolean =
-        lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0 && !(lat == 0.0 && lon == 0.0)
+        Coordinates.isUsable(lat, lon)
 
     /** MIME for `ACTION_SEND` / SAF. `.rctrk` is declared as octet-stream for SAF so providers keep the extension. */
     fun sessionMime(format: SessionExportFormat, forSaf: Boolean): String =

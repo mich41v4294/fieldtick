@@ -38,7 +38,7 @@ class SpeedEstimator(
         if (dtMs < minIntervalMs) return if (reported != null) fix else fix.copy(speedMps = recent(fix))
         anchor = fix
         // Displacement inside the combined position error is not movement.
-        val d = Geo.distanceM(a, fix)
+        val d = a.distanceTo(fix)
         val noise = (a.accuracyM + fix.accuracyM) / 2.0
         val raw = if (d <= noise * 0.5) 0.0 else d / (dtMs / 1000.0)
         val derived = if (raw.isFinite() && raw <= maxPlausibleMps) raw else null

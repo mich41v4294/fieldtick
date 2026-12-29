@@ -1,5 +1,7 @@
 package app.fieldtick.model.coverage
 
+import app.fieldtick.geo.Geo
+
 /**
  * When two consecutive fixes of a recorded track are a jump and not a walk: the first fix after a GNSS cold start far from
  * the last one, a recording resumed elsewhere, an emulator teleport. Drawing, GPX/KML/GeoJSON export and the coverage all

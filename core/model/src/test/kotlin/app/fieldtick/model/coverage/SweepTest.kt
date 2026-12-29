@@ -1,5 +1,6 @@
 package app.fieldtick.model.coverage
 
+import app.fieldtick.geo.Geo
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 

@@ -15,7 +15,7 @@ internal object Geo {
     const val BITS = 15
     const val AXIS = 1 shl BITS
     const val E7 = 1e7
-    private const val MAX_LAT = 85.0511287798
+    private const val MAX_LAT = app.fieldtick.geo.Geo.MAX_MERCATOR_LAT
 
     fun e7(degrees: Double): Int = Math.round(degrees * E7).toInt()
 
@@ -48,7 +48,7 @@ internal object Geo {
 
     /** Metres covered by one screen pixel at [zoom] (512 px tiles, as MapLibre) at latitude [latDeg]. */
     fun metersPerPixel(latDeg: Double, zoom: Double): Double =
-        78_271.517 * cos(Math.toRadians(latDeg.coerceIn(-85.0, 85.0))) / Math.pow(2.0, zoom)
+        (2.0 * PI * app.fieldtick.geo.Geo.WEB_MERCATOR_RADIUS_M / 512.0) * cos(Math.toRadians(latDeg.coerceIn(-85.0, 85.0))) / Math.pow(2.0, zoom)
 
     fun hypot(a: Double, b: Double): Double = sqrt(a * a + b * b)
 }

@@ -2,6 +2,7 @@ package app.fieldtick.alarms
 
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.doseLevel
 
 /** Which rule an alarm comes from. */
 enum class AlarmKind {
@@ -131,12 +132,8 @@ object DeviceAlarmLevels {
     fun forDoseRateRegisters(level1MicroSvH: Double?, level2MicroSvH: Double?, config: AlarmConfig): Map<DeviceAlarmKind, AlarmLevel> {
         fun levelFor(v: Double?, kind: DeviceAlarmKind): AlarmLevel {
             if (v == null || !v.isFinite() || v <= 0) return DEFAULT.getValue(kind)
-            val reach = v * (1 + ROUNDING_SLACK)
-            return when {
-                config.doseRateDanger > 0 && reach >= config.doseRateDanger -> AlarmLevel.DANGER
-                config.doseRateWarning > 0 && reach >= config.doseRateWarning -> AlarmLevel.WARNING
-                else -> AlarmLevel.NOTICE
-            }
+            // Never below NOTICE: a device alarm is always worth a notice, even when the app's own ladder has no rung there.
+            return maxOf(config.doseLevel(v * (1 + ROUNDING_SLACK)), AlarmLevel.NOTICE)
         }
         return mapOf(
             DeviceAlarmKind.DOSE_RATE_ALARM1 to levelFor(level1MicroSvH, DeviceAlarmKind.DOSE_RATE_ALARM1),

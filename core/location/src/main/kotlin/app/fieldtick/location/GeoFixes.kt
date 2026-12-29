@@ -1,20 +1,11 @@
 package app.fieldtick.location
 
 import android.location.Location
+import app.fieldtick.geo.Geo
 import app.fieldtick.model.GeoFix
 
-/** Pure geodesy helpers (WGS-84 sphere approximation, ample for walking-scale tracks). */
-object Geo {
-    /** Mean Earth radius in metres (IUGG); the constant lives in `:core:geo`. */
-    const val EARTH_RADIUS_M: Double = app.fieldtick.geo.Geo.EARTH_RADIUS_M
-
-    /** Great-circle distance between two lat/lon points in metres (haversine, see `:core:geo`). */
-    fun distanceM(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double =
-        app.fieldtick.geo.Geo.distanceM(lat1, lon1, lat2, lon2)
-
-    /** Distance between two fixes in metres. */
-    fun distanceM(a: GeoFix, b: GeoFix): Double = distanceM(a.lat, a.lon, b.lat, b.lon)
-}
+/** Distance to [other] in metres (haversine from `:core:geo`). */
+fun GeoFix.distanceTo(other: GeoFix): Double = Geo.distanceM(lat, lon, other.lat, other.lon)
 
 /** Accuracy reported for fixes that carry none; large enough to fail any sane accuracy gate. */
 const val UNKNOWN_ACCURACY_M: Float = 9_999f

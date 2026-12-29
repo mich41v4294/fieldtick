@@ -1,5 +1,7 @@
 package app.fieldtick.model.coverage
 
+import app.fieldtick.geo.Geo
+
 /**
  * What "this ground has been scanned" means.
  *
@@ -19,7 +21,7 @@ package app.fieldtick.model.coverage
  */
 data class CoverageParams(
     val footprintRadiusM: Double = DEFAULT_FOOTPRINT_M,
-    val maxAccuracyM: Float = 15f,
+    val maxAccuracyM: Float = app.fieldtick.geo.FixQuality.PEAK_AND_AREA_M,
     val fullSpeedMps: Double = 1.8,
     val maxSpeedMps: Double = 3.5,
     val minRadiusFraction: Double = 0.4,

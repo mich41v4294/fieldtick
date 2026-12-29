@@ -1,8 +1,9 @@
 package app.fieldtick.ui.map
 
+import app.fieldtick.geo.Geo
 import app.fieldtick.model.coverage.CoverageLookup
 import app.fieldtick.model.coverage.GeoPolygon
-import app.fieldtick.model.coverage.LocalProjection
+import app.fieldtick.geo.LocalProjection
 import app.fieldtick.model.coverage.SweepMode
 import com.google.common.truth.Truth.assertThat
 import app.fieldtick.model.terrain.DemGrid
@@ -93,8 +94,8 @@ class SweepPlanningTest {
     private fun plane(slopeDeg: Double): TerrainLoad {
         val cell = 2.0
         val rows = 100; val cols = 100
-        val dLat = cell / LocalProjection.METERS_PER_DEG
-        val dLon = cell / (LocalProjection.METERS_PER_DEG * cos(Math.toRadians(50.0)))
+        val dLat = cell / Geo.METERS_PER_DEG_LAT
+        val dLon = cell / (Geo.METERS_PER_DEG_LAT * cos(Math.toRadians(50.0)))
         val south = proj.lat(-rows * cell / 2); val west = proj.lon(-cols * cell / 2)
         val rise = Math.tan(Math.toRadians(slopeDeg))
         val z = FloatArray(rows * cols) { i -> val r = i / cols; ((rows - r - 0.5) * cell * rise).toFloat() }

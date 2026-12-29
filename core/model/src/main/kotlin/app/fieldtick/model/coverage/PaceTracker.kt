@@ -1,5 +1,7 @@
 package app.fieldtick.model.coverage
 
+import app.fieldtick.geo.Geo
+
 /** How fast the walker moves relative to the coverage rules ([CoverageParams.speedFactor]). */
 enum class Pace {
     /** Unknown (no recent movement data) or at walking pace: the full footprint counts. */

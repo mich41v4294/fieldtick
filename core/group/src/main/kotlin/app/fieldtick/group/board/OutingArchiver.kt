@@ -24,9 +24,6 @@ data class ViewerFind(val uuid: String, val tMs: Long, val lat: Double?, val lon
  * and totals is copied: no ids (they become pseudonymous keys), keys, events, photos or counts per second.
  */
 object OutingArchiver {
-    /** Same plausibility rule as Records: a step faster than this is a GNSS jump, not a walk. */
-    const val MAX_WALKING_MPS = 40.0
-
     fun fromSnapshot(
         snap: OutingSnapshot,
         groupHex: String,
@@ -94,16 +91,7 @@ object OutingArchiver {
         return sum
     }
 
-    fun distanceM(pts: List<TrackPoint>): Double {
-        var d = 0.0
-        val sorted = pts.sortedBy { it.tMs }
-        for (i in 1 until sorted.size) {
-            val a = sorted[i - 1]
-            val b = sorted[i]
-            val step = app.fieldtick.geo.Geo.distanceM(a.lat, a.lon, b.lat, b.lon)
-            val dt = (b.tMs - a.tMs).coerceAtLeast(1) / 1000.0
-            if (step / dt < MAX_WALKING_MPS) d += step
-        }
-        return d
-    }
+    /** Track length with the shared speed gate of `PathLength` (the Records screen calls this too). */
+    fun distanceM(pts: List<TrackPoint>): Double =
+        app.fieldtick.geo.PathLength.gatedM(pts.sortedBy { it.tMs }, TrackPoint::lat, TrackPoint::lon, TrackPoint::tMs)
 }

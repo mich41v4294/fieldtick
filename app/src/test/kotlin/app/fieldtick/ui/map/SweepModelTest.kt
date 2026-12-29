@@ -3,7 +3,7 @@ package app.fieldtick.ui.map
 import app.fieldtick.map.SweepLineState
 import app.fieldtick.model.coverage.GeoPoint
 import app.fieldtick.model.coverage.GeoPolygon
-import app.fieldtick.model.coverage.LocalProjection
+import app.fieldtick.geo.LocalProjection
 import app.fieldtick.model.coverage.SweepPlan
 import app.fieldtick.model.coverage.SweepPlanner
 import app.fieldtick.model.coverage.SweepResult

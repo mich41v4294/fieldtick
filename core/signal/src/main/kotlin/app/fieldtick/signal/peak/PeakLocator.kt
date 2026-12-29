@@ -1,8 +1,8 @@
 package app.fieldtick.signal.peak
 
-import app.fieldtick.model.coverage.Geo
+import app.fieldtick.geo.Geo
 import app.fieldtick.model.coverage.GeoPoint
-import app.fieldtick.model.coverage.LocalProjection
+import app.fieldtick.geo.LocalProjection
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -24,7 +24,7 @@ data class PeakParams(
      */
     val detectorLagS: Double = 2.0,
     /** Fixes worse than this are ignored; when the median of those left is worse, no estimate is made. */
-    val maxAccuracyM: Double = 15.0,
+    val maxAccuracyM: Double = app.fieldtick.geo.FixQuality.PEAK_AND_AREA_M.toDouble(),
     val minFixes: Int = 5,
     val minReadings: Int = 6,
     /** Positions are not interpolated across a hole in the fixes longer than this. */

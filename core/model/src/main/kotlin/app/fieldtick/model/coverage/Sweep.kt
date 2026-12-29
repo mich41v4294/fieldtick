@@ -1,5 +1,7 @@
 package app.fieldtick.model.coverage
 
+import app.fieldtick.geo.Geo
+import app.fieldtick.geo.LocalProjection
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -74,7 +76,7 @@ object SweepPlanner {
         if (!spacingM.isFinite() || spacingM < MIN_SPACING_M || spacingM > MAX_SPACING_M) return SweepResult.Failure.BAD_SPACING
         val rings = polygon.openRings()
         val proj = LocalProjection.around(rings.first())
-        val planar = rings.map { r -> r.map(proj::toPoint) }
+        val planar = rings.map { r -> r.map(proj::toXY) }
         val bearing = bearingDeg?.takeIf { it.isFinite() }?.let(::normalize360) ?: autoBearingPlanar(planar.first())
         val rad = Math.toRadians(bearing)
         val ux = sin(rad)
@@ -166,7 +168,7 @@ object SweepPlanner {
         if (!polygon.isUsable) return null
         val ring = polygon.openRings().first()
         val proj = LocalProjection.around(ring)
-        return autoBearingPlanar(ring.map(proj::toPoint))
+        return autoBearingPlanar(ring.map(proj::toXY))
     }
 
     private fun autoBearingPlanar(ring: List<LocalProjection.Pt>): Double {
@@ -261,8 +263,8 @@ object SweepProgress {
 
     /** Linear interpolation in the local plane (short lines; antimeridian-safe via the projection). */
     fun lerp(a: GeoPoint, b: GeoPoint, t: Double): GeoPoint {
-        val dLon = LocalProjection.wrapLonDelta(b.lon - a.lon)
-        return GeoPoint(a.lat + (b.lat - a.lat) * t, LocalProjection.wrapLon(a.lon + dLon * t))
+        val dLon = Geo.wrapLonDelta(b.lon - a.lon)
+        return GeoPoint(a.lat + (b.lat - a.lat) * t, Geo.wrapLon(a.lon + dLon * t))
     }
 }
 

@@ -2,6 +2,7 @@ package app.fieldtick.sessions.model
 
 import androidx.compose.runtime.Immutable
 import app.fieldtick.data.db.ChartPoint
+import app.fieldtick.geo.Coordinates
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
@@ -169,7 +170,7 @@ data class FindItem(
     val originLabel: String? = null,
 ) {
     val hasLocation: Boolean
-        get() = lat != null && lon != null && lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0
+        get() = lat != null && lon != null && Coordinates.isValid(lat, lon)
     val coverPhoto: PhotoRef? get() = photos.firstOrNull()
 
     /** Private / Group / Public. */

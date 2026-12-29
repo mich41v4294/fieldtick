@@ -1,6 +1,6 @@
 package app.fieldtick.model.terrain
 
-import app.fieldtick.model.coverage.LocalProjection
+import app.fieldtick.geo.LocalProjection
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.hypot

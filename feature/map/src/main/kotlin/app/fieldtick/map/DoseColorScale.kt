@@ -2,6 +2,8 @@ package app.fieldtick.map
 
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.doseLevel
+import app.fieldtick.model.ratioLevel
 import kotlin.math.log10
 
 /** Map colour bands, ordered from least to most significant. */
@@ -46,20 +48,18 @@ data class DoseColorScale(
 
     fun band(doseMicroSvH: Double): MapBand {
         if (!doseMicroSvH.isFinite() || doseMicroSvH < 0) return MapBand.CALM
-        val abs = when {
-            doseMicroSvH >= alarm.doseRateDanger -> MapBand.DANGER
-            doseMicroSvH >= alarm.doseRateWarning -> MapBand.WARNING
-            doseMicroSvH >= alarm.doseRateNotice -> MapBand.NOTICE
-            doseMicroSvH >= elevatedMicroSvH -> MapBand.ELEVATED
-            else -> MapBand.CALM
+        // The alarm rungs come from the shared ladder (disabled rungs skipped); only the "elevated" steps are map-specific.
+        val abs = when (alarm.doseLevel(doseMicroSvH)) {
+            AlarmLevel.DANGER -> MapBand.DANGER
+            AlarmLevel.WARNING -> MapBand.WARNING
+            AlarmLevel.NOTICE -> MapBand.NOTICE
+            else -> if (doseMicroSvH >= elevatedMicroSvH) MapBand.ELEVATED else MapBand.CALM
         }
         val r = if (alarm.relativeEnabled) ratio(doseMicroSvH) else null
-        val rel = when {
-            r == null -> MapBand.CALM
-            r >= alarm.relativeHot -> MapBand.WARNING
-            r >= alarm.relativeInteresting -> MapBand.NOTICE
-            r >= elevatedRatio -> MapBand.ELEVATED
-            else -> MapBand.CALM
+        val rel = when (alarm.ratioLevel(r)) {
+            AlarmLevel.WARNING -> MapBand.WARNING
+            AlarmLevel.NOTICE -> MapBand.NOTICE
+            else -> if (r != null && r >= elevatedRatio) MapBand.ELEVATED else MapBand.CALM
         }
         return maxOf(abs, rel)
     }

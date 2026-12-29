@@ -1,6 +1,6 @@
 package app.fieldtick.car
 
-import app.fieldtick.model.coverage.Geo
+import app.fieldtick.geo.Geo
 import app.fieldtick.model.coverage.GeoPoint
 import kotlin.math.max
 import kotlin.math.sqrt

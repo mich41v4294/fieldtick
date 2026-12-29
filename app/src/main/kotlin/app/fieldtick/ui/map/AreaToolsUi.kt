@@ -37,10 +37,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.data.db.AreaKind
+import app.fieldtick.geo.Geo
 import app.fieldtick.map.GeoMath
 import app.fieldtick.model.coverage.BoundaryFailure
 import app.fieldtick.model.coverage.CircleArea
-import app.fieldtick.model.coverage.Geo
 import kotlin.math.exp
 import kotlin.math.ln
 

@@ -239,7 +239,7 @@ class SessionRepository internal constructor(
      * Heat-map grid of a session with square-ish cells of [cellMeters] around [refLat] (use the session's
      * area; the cell width in longitude is scaled by cos(lat)). Samples worse than [maxAccuracyM] are excluded.
      */
-    fun observeHeatCells(sessionId: Long, cellMeters: Double, refLat: Double, maxAccuracyM: Float = 25f): Flow<List<HeatCell>> {
+    fun observeHeatCells(sessionId: Long, cellMeters: Double, refLat: Double, maxAccuracyM: Float = app.fieldtick.geo.FixQuality.TRACK_RECORDING_AND_HEAT_M): Flow<List<HeatCell>> {
         val cellLat = cellMeters / METERS_PER_DEG_LAT
         val cellLon = cellMeters / (METERS_PER_DEG_LAT * cos(Math.toRadians(refLat)).coerceAtLeast(0.01))
         return sampleDao.observeHeatCells(sessionId, cellLat, cellLon, maxAccuracyM)

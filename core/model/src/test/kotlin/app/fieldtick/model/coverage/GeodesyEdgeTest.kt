@@ -1,5 +1,6 @@
 package app.fieldtick.model.coverage
 
+import app.fieldtick.geo.Geo
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import kotlin.math.PI
@@ -77,7 +78,7 @@ class GeodesyEdgeTest {
 
     @Test fun longitudeWrappingNeverLeavesTheRange() {
         for (d in listOf(-1e9, -540.0, -360.0, -180.0, -179.999, 0.0, 179.999, 180.0, 360.0, 540.0, 1e9)) {
-            val w = LocalProjection.wrapLon(d)
+            val w = Geo.wrapLon(d)
             assertThat(w).isAtLeast(-180.0)
             assertThat(w).isLessThan(180.0)
             assertThat(sin(Math.toRadians(w))).isWithin(1e-6).of(sin(Math.toRadians(d % 360.0)))

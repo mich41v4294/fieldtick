@@ -1,5 +1,7 @@
 package app.fieldtick.model.coverage
 
+import app.fieldtick.geo.Geo
+import app.fieldtick.geo.LocalProjection
 import app.fieldtick.model.terrain.ElevationSample
 import kotlin.math.PI
 import kotlin.math.acos
@@ -26,7 +28,7 @@ object RingGeometry {
     }
 
     fun midpoint(a: GeoPoint, b: GeoPoint): GeoPoint =
-        GeoPoint((a.lat + b.lat) / 2, LocalProjection.wrapLon(a.lon + LocalProjection.wrapLonDelta(b.lon - a.lon) / 2))
+        GeoPoint((a.lat + b.lat) / 2, Geo.wrapLon(a.lon + Geo.wrapLonDelta(b.lon - a.lon) / 2))
 
     /**
      * Whether two non-adjacent edges of the closed ring cross (a bow-tie). Edges that only touch at a shared corner are
@@ -36,7 +38,7 @@ object RingGeometry {
         val n = points.size
         if (n < 4) return false
         val proj = LocalProjection.around(points)
-        val p = points.map(proj::toPoint)
+        val p = points.map(proj::toXY)
         for (i in 0 until n) {
             val a1 = p[i]
             val a2 = p[(i + 1) % n]
@@ -229,7 +231,7 @@ class BoundaryRecorder(private val maxAccuracyM: Float = MAX_ACCURACY_M, private
 
     companion object {
         const val MAX_ELEVATIONS = 400
-        const val MAX_ACCURACY_M = 15f
+        const val MAX_ACCURACY_M = app.fieldtick.geo.FixQuality.PEAK_AND_AREA_M
         const val MIN_STEP_M = 1.0
         const val TOLERANCE_M = 2.0
         /** The group's sweep plan event holds at most 500 points. */
@@ -246,7 +248,7 @@ object BoundaryWalk {
         val open = if (points.size >= 2 && points.first() == points.last()) points.dropLast(1) else points
         if (open.size <= 3) return open
         val proj = LocalProjection.around(open)
-        val path = open.map(proj::toPoint) + proj.toPoint(open.first())
+        val path = open.map(proj::toXY) + proj.toXY(open.first())
         var tol = toleranceM.coerceAtLeast(0.0)
         var kept: List<Int>
         do {

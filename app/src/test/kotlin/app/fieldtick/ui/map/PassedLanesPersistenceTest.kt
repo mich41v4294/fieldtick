@@ -9,7 +9,7 @@ import app.fieldtick.data.db.AreaKind
 import app.fieldtick.data.db.FieldTickDatabase
 import app.fieldtick.model.coverage.GeoPoint
 import app.fieldtick.model.coverage.GeoPolygon
-import app.fieldtick.model.coverage.LocalProjection
+import app.fieldtick.geo.LocalProjection
 import app.fieldtick.prefs.UiPrefs
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope

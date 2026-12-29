@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.geo.LocalProjection
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -101,6 +102,6 @@ class GeoMathTest {
         val e = b.expandedBy(100.0)
         assertThat(GeoMath.distanceMeters(e.south, 14.1, b.south, 14.1)).isWithin(0.5).of(100.0)
         assertThat(b.heightMeters).isWithin(50.0).of(11_120.0)
-        assertThat(b.include(LatLon(49.0, 14.1)).south).isEqualTo(49.0)
+        assertThat(b.including(LatLon(49.0, 14.1)).south).isEqualTo(49.0)
     }
 }

@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import app.fieldtick.map.GeoJsonBuilder
 import app.fieldtick.map.LatLon
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -15,7 +16,6 @@ import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonOptions
 import org.maplibre.android.style.sources.GeoJsonSource
-import java.util.Locale
 
 /** A "to revisit" spot marked in car mode (session event kind `revisit`). */
 data class RevisitSpot(val id: String, val lat: Double, val lon: Double, val name: String, val wallMs: Long = 0L)
@@ -25,7 +25,7 @@ data class RevisitSpot(val id: String, val lat: Double, val lon: Double, val nam
  * host can start "Navigate to". Spots are never published anywhere; this only draws what is stored on the phone.
  */
 class RevisitMapPlugin : GeoJsonOverlayPlugin() {
-    private var json = EMPTY
+    private var json = GeoJsonBuilder.EMPTY
     private var spots: List<RevisitSpot> = emptyList()
     private var image: Bitmap? = null
 
@@ -87,17 +87,12 @@ class RevisitMapPlugin : GeoJsonOverlayPlugin() {
         const val IMAGE = "ftrv:flag"
         const val P_ID = "id"
         const val COLOR = 0xFF7B1FA2.toInt()
-        private const val EMPTY = "{\"type\":\"FeatureCollection\",\"features\":[]}"
 
         fun toGeoJson(spots: List<RevisitSpot>): String {
-            if (spots.isEmpty()) return EMPTY
-            return spots.joinToString(prefix = "{\"type\":\"FeatureCollection\",\"features\":[", postfix = "]}", separator = ",") {
-                String.format(
-                    Locale.ROOT,
-                    "{\"type\":\"Feature\",\"properties\":{\"%s\":\"%s\"},\"geometry\":{\"type\":\"Point\",\"coordinates\":[%.7f,%.7f]}}",
-                    P_ID, it.id.replace("\"", ""), it.lon, it.lat,
-                )
-            }
+            if (spots.isEmpty()) return GeoJsonBuilder.EMPTY
+            val b = GeoJsonBuilder(capacity = 128 * spots.size)
+            for (s in spots) b.point(s.lat, s.lon, mapOf(P_ID to s.id))
+            return b.build()
         }
 
         /** A flag on a pole with a white outline: distinct from the round and diamond markers of finds and groups. */

@@ -8,12 +8,12 @@ import app.fieldtick.group.MemberState
 import app.fieldtick.group.OutingId
 import app.fieldtick.group.OutingSnapshot
 import app.fieldtick.group.TrackPoint
+import app.fieldtick.group.board.OutingArchiver
 import app.fieldtick.groupui.model.ExportAttribution
 import app.fieldtick.importer.trip.GroupTripExport
 import app.fieldtick.importer.trip.GroupTripFind
 import app.fieldtick.importer.trip.GroupTripMember
 import app.fieldtick.importer.trip.GroupTripPoint
-import app.fieldtick.map.GeoMath
 import app.fieldtick.sessions.model.GroupChipUi
 import app.fieldtick.sessions.model.GroupFindRecordUi
 import app.fieldtick.sessions.model.GroupMemberRecordUi
@@ -71,8 +71,6 @@ class CoreGroupRecords(private val core: () -> GroupRepository?, private val tim
 
 /** Pure mapping from group-engine snapshots to the plain models of Records and of trip files. */
 object GroupRecordsMapper {
-    private const val MAX_WALKING_MPS = 40.0
-
     /** People of an outing = everyone who is, or was, part of its group and was not removed. */
     fun chips(groups: List<GroupSummary>): Map<String, GroupChipUi> = buildMap {
         for (g in groups) {
@@ -87,7 +85,7 @@ object GroupRecordsMapper {
 
     /** At most [GroupMemberRecordUi.MAX_TRACK_POINTS] evenly spaced points (first and last kept), in time order. */
     internal fun thinned(pts: List<TrackPoint>): List<Pair<Double, Double>> {
-        val sorted = pts.sortedBy { it.tMs }.filter { it.lat in -90.0..90.0 && it.lon in -180.0..180.0 }
+        val sorted = pts.sortedBy { it.tMs }.filter { app.fieldtick.geo.Coordinates.isValid(it.lat, it.lon) }
         val max = GroupMemberRecordUi.MAX_TRACK_POINTS
         val picked = if (sorted.size <= max) sorted else List(max) { i -> sorted[(i.toLong() * (sorted.size - 1) / (max - 1)).toInt()] }
         return picked.map { it.lat to it.lon }
@@ -110,7 +108,7 @@ object GroupRecordsMapper {
                 val sync = snap.sync.members.firstOrNull { it.member == m.id }?.takeIf { live && it.linked }
                 GroupMemberRecordUi(
                     key = m.id.hex, name = ExportAttribution.label(m.name), colourArgb = colours[m.id] ?: m.colourArgb, isMe = m.id == me,
-                    distanceM = distance(pts),
+                    distanceM = OutingArchiver.distanceM(pts),
                     maxDoseRateMicroSvH = pts.mapNotNull { it.doseNSvH }.maxOrNull()?.let { it / 1000.0 },
                     durationMs = if (pts.size < 2) 0 else (pts.maxOf { it.tMs } - pts.minOf { it.tMs }).coerceAtLeast(0),
                     points = pts.size,
@@ -152,18 +150,5 @@ object GroupRecordsMapper {
             )
         }
         return GroupTripExport(snap.outing.id.hex, snap.outing.name, members, finds)
-    }
-
-    private fun distance(pts: List<TrackPoint>): Double {
-        var d = 0.0
-        val sorted = pts.sortedBy { it.tMs }
-        for (i in 1 until sorted.size) {
-            val a = sorted[i - 1]
-            val b = sorted[i]
-            val step = GeoMath.distanceMeters(a.lat, a.lon, b.lat, b.lon)
-            val dt = (b.tMs - a.tMs).coerceAtLeast(1) / 1000.0
-            if (step / dt < MAX_WALKING_MPS) d += step
-        }
-        return d
     }
 }

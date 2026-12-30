@@ -1,5 +1,6 @@
 package app.fieldtick.capture
 
+import app.fieldtick.appinfo.AppInfo
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
 import android.hardware.usb.UsbManager
@@ -252,7 +253,7 @@ class AndroidDetectorCapturePort(private val app: FieldTickApp) : DetectorCaptur
         return app.getString(R.string.dcap_removed, parts.joinToString(", "))
     }
 
-    private fun versionName(): String = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull().orEmpty()
+    private fun versionName(): String = AppInfo.of(app).versionName
 
     private companion object {
         const val PREVIEW_LINES = 12

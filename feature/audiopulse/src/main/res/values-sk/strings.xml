@@ -27,7 +27,6 @@
     <string name="ap_kind_usb_interface">Zvukové rozhranie USB</string>
     <string name="ap_kind_wired">Konektor pre headset</string>
     <string name="ap_kind_line">Linkový vstup</string>
-    <string name="ap_rates">%1$s</string>
 
     <string name="ap_mode_header">Čo je pripojené</string>
     <string name="ap_mode">Režim</string>

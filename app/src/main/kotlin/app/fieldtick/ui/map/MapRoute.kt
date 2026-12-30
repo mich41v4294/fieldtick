@@ -1,5 +1,6 @@
 package app.fieldtick.ui.map
 
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,7 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.FiberManualRecord
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +74,7 @@ import app.fieldtick.map.HistoryHeatSource
 import app.fieldtick.map.CustomPointInfo
 import app.fieldtick.map.CustomPointLookup
 import androidx.core.net.toUri
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.ui.settings.startSafely
 import app.fieldtick.map.ui.CustomMapPlugin
 import app.fieldtick.map.ui.HistoryHeatPlugin
@@ -460,6 +461,7 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
                 coverage.useExternalArea(name, app.fieldtick.model.coverage.GeoPolygon(ring(rings.first()), rings.drop(1).map(::ring)), sourceName)
             },
             onFitRoute = cvm::fitRoute,
+            onNeedNames = cvm::requestPointNames,
             onNearbyClick = cvm::selectNearby,
             onCloseSelection = cvm::clearSelection,
             onRetryDetail = cvm::retryDetail,
@@ -521,12 +523,12 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
             layerPrefs = layerPrefs,
             terrain3dEnabled = uiPrefs.map3dEnabled,
             terrain3dExaggeration = uiPrefs.map3dExaggeration,
-            onTerrain3d = { on, strength -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.copy(map3dEnabled = on, map3dExaggeration = strength) } } } },
-            onLayerPrefs = { change -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.withMapLayerPrefs(change(it.mapLayerPrefs())) } } } },
+            onTerrain3d = { on, strength -> heatScope.launch { runCatchingCancellable { context.app.graph.uiPrefs.update { it.copy(map3dEnabled = on, map3dExaggeration = strength) } } } },
+            onLayerPrefs = { change -> heatScope.launch { runCatchingCancellable { context.app.graph.uiPrefs.update { it.withMapLayerPrefs(change(it.mapLayerPrefs())) } } } },
             // The Settings screen writes the same value (map.style): tiles and the Settings row always agree.
-            onBaseMapStyle = { style -> heatScope.launch { runCatching { context.app.graph.updateSettings { it.copy(map = it.map.copy(style = style)) } } } },
+            onBaseMapStyle = { style -> heatScope.launch { runCatchingCancellable { context.app.graph.updateSettings { it.copy(map = it.map.copy(style = style)) } } } },
             heat = heatPrefs,
-            onHeat = { next -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.withHeatHistory(next) } } } },
+            onHeat = { next -> heatScope.launch { runCatchingCancellable { context.app.graph.uiPrefs.update { it.withHeatHistory(next) } } } },
             heatSource = heatSource,
             heatSessions = heatSessions,
             heatDetectors = heatDetectors,
@@ -950,7 +952,7 @@ internal fun MapContent(
     }
     LaunchedEffect(revisitPlugin, state.recording) {
         revisitPlugin.update(
-            runCatching {
+            runCatchingCancellable {
                 val rows = locateContext.app.graph.dataAsync().database.eventDao().payloadsOfKind(EventKinds.REVISIT)
                 val counters = HashMap<Long, Int>()
                 rows.mapNotNull { r ->
@@ -1393,7 +1395,7 @@ internal fun MapContent(
                         onRetry = { geologyId.retry() },
                         onOpenLink = openPointLink,
                         maxHeight = sheetMax,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     customPoint != null -> CustomPointCallout(
                         info = customPoint!!,
@@ -1410,7 +1412,7 @@ internal fun MapContent(
                         onOpenLink = openPointLink,
                         photoLoader = importedPhotos,
                         maxHeight = sheetMax,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     selectedFind != null -> FindCallout(
                         find = selectedFind,
@@ -1426,7 +1428,7 @@ internal fun MapContent(
                             shareLocation(app.fieldtick.ui.location.ShareLocationRequest(selectedFind.lat, selectedFind.lon, selectedFind.title, app.fieldtick.ui.location.LocationPrivacy.FIND_PRIVATE))
                         },
                         onClose = { selectedFindId = null },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     // A friend's callout sits in the bottom stack like a find's, so the control column rides above it (it used to
                     // float on its own and run under the zoom and track buttons, e2e round 2).
@@ -1460,7 +1462,7 @@ internal fun MapContent(
                         actionLabel = if (target.kind == NavKind.PEAK && peakPin != null) stringResource(R.string.ft_peak_mark_find) else null,
                         onAction = {
                             peakScope.launch {
-                                val id = runCatching { locateContext.app.graph.commands.markPeakFind() }.getOrNull()
+                                val id = runCatchingCancellable { locateContext.app.graph.commands.markPeakFind() }.getOrNull()
                                 android.widget.Toast.makeText(
                                     locateContext,
                                     if (id != null) R.string.ft_peak_find_marked else R.string.ft_live_find_not_saved,
@@ -1472,7 +1474,7 @@ internal fun MapContent(
                         voiceGuidance = coverage?.ui?.navVoice,
                         onVoiceGuidance = { on -> coverage?.setNavVoice(on) },
                         onClose = onCloseFocus,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -1742,7 +1744,7 @@ internal fun LiveValuePill(state: MapUiState) {
 @Composable
 private fun AddFindDialog(at: LatLon, onConfirm: (String) -> Unit, onDismiss: () -> Unit, onNavigate: () -> Unit = {}, onShare: (() -> Unit)? = null) {
     var note by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.ft_map_add_find_title)) },
         text = {
@@ -1863,7 +1865,7 @@ private fun MapSearchHost(
         near = near,
         onlineBias = center?.let { app.fieldtick.model.coverage.GeoPoint(it.lat, it.lon) },
         onlineEnabled = prefs.mapOnlineSearch,
-        onOnlineEnabled = { on -> scope.launch { runCatching { graph.uiPrefs.update { it.copy(mapOnlineSearch = on) } } } },
+        onOnlineEnabled = { on -> scope.launch { runCatchingCancellable { graph.uiPrefs.update { it.copy(mapOnlineSearch = on) } } } },
         onPick = { r ->
             onPick(
                 when (r.kind) {

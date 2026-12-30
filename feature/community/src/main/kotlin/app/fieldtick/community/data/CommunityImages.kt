@@ -5,11 +5,11 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import app.fieldtick.net.FieldTickHttp
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.security.MessageDigest
-import java.util.concurrent.TimeUnit
 
 /** Loads photos for the detail sheet. Injected via a CompositionLocal so tests can fake it. */
 fun interface CommunityImageLoader {
@@ -37,10 +37,7 @@ class CachingImageLoader(
     private val maxDownloadBytes: Long = 15L * 1024 * 1024,
 ) : CommunityImageLoader {
     private val ua = userAgent
-    private val http = (client ?: OkHttpClient()).newBuilder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .build()
+    private val http = FieldTickHttp.client(FieldTickHttp.Profile.COMMUNITY_IMAGES, client ?: FieldTickHttp.base)
     private val memory = object : LruCache<String, Bitmap>(12 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
     }

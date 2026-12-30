@@ -50,7 +50,10 @@ fun SettingsPreviewTheme(
             LocalDensity provides if (fontScale != null) Density(density.density, fontScale) else density,
         ) {
             CompositionLocalProvider(app.fieldtick.designsystem.LocalSunlightMode provides sunlight) {
-                ProvideGloveMode(glove, content)
+                ProvideGloveMode(glove) {
+                    // Previews and screenshots have no app shell: the theme surface stands in for it (dark must not sit on white).
+                    androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background, content = content)
+                }
             }
         }
     }

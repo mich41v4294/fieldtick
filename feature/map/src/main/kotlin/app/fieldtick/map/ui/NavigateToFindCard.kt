@@ -5,14 +5,11 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
+import app.fieldtick.designsystem.FtSpacing
+import app.fieldtick.designsystem.FtMapSheet
 import app.fieldtick.designsystem.FtTonalButton
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -85,13 +82,13 @@ fun NavigateToFindCard(
     val distance = g?.let { GeoMath.formatDistance(it.distanceM, LocalConfiguration.current.locales[0]) } ?: ""
     val cd = describe(targetName, g, distance)
 
-    Card(
+    FtMapSheet(
+        onClose = onClose,
         modifier = modifier,
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-    ) {
-        Column {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        closeLabel = stringResource(R.string.nav_stop),
+        draggable = false, // a live navigation stops only with the explicit Stop button, never by an accidental pull down
+        actionsArrangement = Arrangement.spacedBy(FtSpacing.s, Alignment.End),
+        header = {
             Surface(
                 shape = MaterialShapes.Cookie9Sided.toShape(),
                 color = accentColor.copy(alpha = 0.16f),
@@ -153,19 +150,9 @@ fun NavigateToFindCard(
                     )
                 }
             }
-            if (onClose != null) {
-                IconButton(onClick = onClose, modifier = Modifier.size(56.dp)) {
-                    Icon(MapIcons.Close, contentDescription = stringResource(R.string.nav_stop))
-                }
-            }
-        }
-        if (actionLabel != null) {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.End) {
-                FtTonalButton(onClick = onAction) { Text(actionLabel) }
-            }
-        }
-        }
-    }
+        },
+        actions = if (actionLabel == null) null else ({ FtTonalButton(onClick = onAction) { Text(actionLabel) } }),
+    ) {}
 }
 
 /** Which way to turn for a target [rel] degrees off the heading (pure, for tests). */

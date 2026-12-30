@@ -27,6 +27,7 @@ import app.fieldtick.groupui.ui.JoinScreen
 import app.fieldtick.groupui.ui.LeaderboardActions
 import app.fieldtick.groupui.ui.LeaderboardScreen
 import app.fieldtick.groupui.vm.LeaderboardViewModel
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -193,7 +194,8 @@ internal fun defaultOutingName(context: android.content.Context, nowMs: Long): S
     val locale = context.resources.configuration.locales[0] ?: java.util.Locale.getDefault()
     val skeleton = if (android.text.format.DateFormat.is24HourFormat(context)) "dMMMHHmm" else "dMMMhmma"
     val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton)
-    val time = java.text.SimpleDateFormat(pattern, locale).format(java.util.Date(nowMs))
+    val time = java.time.format.DateTimeFormatter.ofPattern(pattern, locale)
+        .format(java.time.Instant.ofEpochMilli(nowMs).atZone(java.time.ZoneId.systemDefault()))
     return context.getString(app.fieldtick.groupui.R.string.ft_grp_outing_default_name, time)
 }
 
@@ -262,7 +264,7 @@ fun GroupLeaderboardRoute(groupKey: String?, outingKey: String?, onBack: () -> U
     fun share(kind: String) {
         val payload = vm.exportable() ?: return
         scope.launch {
-            val ok = runCatching {
+            val ok = runCatchingCancellable {
                 val intent = withContext(Dispatchers.IO) {
                     val files = g.data.files
                     val base = LeaderboardShare.safeName(LeaderboardShare.title(context, payload))

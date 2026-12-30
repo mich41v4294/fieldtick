@@ -64,7 +64,16 @@ class SettingsPersistenceTest {
             val edit1 = first.copy(audio = first.audio.copy(soundMode = SoundMode.VARIO))
             vm.onSettingsChange(edit1)
             // Built from what the screen shows right after edit 1, before the store answered.
-            val shown = vm.state.value!!.settings
+            // The state pipeline (combine + stateIn) may resume on another thread, so let the screen's state reflect
+            // edit 1 before reading it, like a user tapping again only after the screen shows the first change.
+            val shown = withTimeout(10_000) {
+                var s = vm.state.value!!.settings
+                while (s.audio.soundMode != SoundMode.VARIO) {
+                    delay(5)
+                    s = vm.state.value!!.settings
+                }
+                s
+            }
             assertThat(shown.audio.soundMode).isEqualTo(SoundMode.VARIO)
             vm.onSettingsChange(shown.copy(display = shown.display.copy(doseRateUnit = DoseRateUnit.entries.last())))
 

@@ -1,5 +1,7 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -43,7 +45,6 @@ import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -57,7 +58,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -203,7 +203,7 @@ fun FindDetailScreen(
             AdaptiveTopAppBar(
                 title = { Text(f?.let { findTitle(it) } ?: stringResource(R.string.st_find_title), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 subtitle = { if (f != null) Text(SessionFormat.dateTime(f.wallMs, locale, zone), maxLines = 1) },
-                navigationIcon = { BackButton(actions::onBack) },
+                navigationIcon = { FtBackButton(actions::onBack) },
                 actions = {
                     if (f != null) {
                         IconButton(onClick = { editing = true }) { Icon(Icons.Rounded.Edit, stringResource(R.string.st_edit_find)) }
@@ -321,7 +321,7 @@ fun FindDetailScreen(
             }
         }
         if (deleting) {
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { deleting = false },
                 icon = { Icon(Icons.Rounded.Delete, null) },
                 title = { Text(stringResource(R.string.st_delete_find_title)) },
@@ -331,7 +331,7 @@ fun FindDetailScreen(
             )
         }
         removing?.let { p ->
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { removing = null },
                 title = { Text(stringResource(R.string.st_remove_photo_title)) },
                 confirmButton = { FtDialogConfirmButton(onClick = { actions.onRemovePhoto(p); removing = null }, destructive = true) { Text(stringResource(R.string.st_delete)) } },

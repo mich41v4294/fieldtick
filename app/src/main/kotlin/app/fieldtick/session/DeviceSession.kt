@@ -10,6 +10,7 @@ import app.fieldtick.audiopulse.android.AudioInputInfo
 import app.fieldtick.audiopulse.android.AudioInputTransport
 import app.fieldtick.ble.BtSppTransport
 import app.fieldtick.ble.GattTransport
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.usb.OpenableTransport
 import app.fieldtick.usb.UsbBulkTransport
 import app.fieldtick.usb.UsbDeviceMonitor
@@ -689,7 +690,7 @@ class DeviceSession(
     fun executeAsync(command: DetectorCommand<*>, name: String = command.name) {
         val parent = job ?: run { log("$name: not connected"); return }
         if (connection == null) { log("$name: not connected"); return }
-        CoroutineScope(scope.coroutineContext + parent).launch { runCatching { execute(command, name) } }
+        CoroutineScope(scope.coroutineContext + parent).launch { runCatchingCancellable { execute(command, name) } }
     }
 
     /** Updates state only if [gen] is still the current session (stale runs must not write). */
@@ -998,6 +999,9 @@ class DeviceSession(
             var unsupportedFirmware = false
             var mtuTooSmall = false
             var poweredOff = false
+            // The detector may be mute on a link the radio still holds: this app gave up on it, the stack did not report
+            // a drop (see GattTransport.closeAndAwaitDisconnect). Not for a session the user stops or switches.
+            var linkMaybeMute = false
             var terminalEvent: TransportEvent? = null
             var activeLink: LinkProfile? = null
             var usbPermissionDenied = false
@@ -1155,6 +1159,7 @@ class DeviceSession(
                 } else {
                     unsupportedFirmware = e is UnsupportedFirmwareException
                     mtuTooSmall = e is MtuTooSmallException
+                    linkMaybeMute = e !is DetectorLinkLostException && !unsupportedFirmware && !mtuTooSmall
                     val msg = if (unsupportedFirmware) "unsupported firmware: ${e.message} — update the detector with its vendor's app" else e.message
                     if (e !is BluetoothOffException) log("link error: ${e.javaClass.simpleName}: $msg")
                     val problem = when (val ev = terminalEvent) {
@@ -1200,7 +1205,7 @@ class DeviceSession(
                 c?.let { conn -> withContext(NonCancellable) { runCatching { conn.close() } } }
                 runCatching { openable?.close() }
                 // Wait for the link to be really down before the next attempt connects (see closeAndAwaitDisconnect).
-                gatt?.let { g -> withContext(NonCancellable) { g.closeAndAwaitDisconnect() } }
+                gatt?.let { g -> withContext(NonCancellable) { g.closeAndAwaitDisconnect(awaitRadioLink = linkMaybeMute) } }
                 spp?.close()
                 managed?.close()
             }

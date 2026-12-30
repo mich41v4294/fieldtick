@@ -1,5 +1,6 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtAlertDialog
 import android.content.ClipData
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
@@ -26,7 +27,6 @@ import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -243,7 +243,7 @@ class ExactLocationGuard internal constructor() {
 fun rememberExactLocationGuard(): ExactLocationGuard {
     val guard = remember { ExactLocationGuard() }
     guard.pending?.let { action ->
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { guard.pending = null },
             icon = { Icon(Icons.Rounded.GppMaybe, null) },
             title = { Text(stringResource(R.string.st_exact_confirm_title)) },
@@ -262,7 +262,7 @@ fun rememberExactLocationGuard(): ExactLocationGuard {
 /** "Did you publish it?" — asked after the Žhavá místa map was opened for a private item; never flips by itself. */
 @Composable
 fun PublishedQuestionDialog(onMarkPublished: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.Public, null) },
         title = { Text(stringResource(R.string.st_published_title)) },

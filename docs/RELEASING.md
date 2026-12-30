@@ -38,6 +38,13 @@ uses few jobs and skips heavy ones that cannot matter:
   comparison has its own, equivalent check; `smoke.yml` uses a path filter). Always running: the unit test shards (which also
   do the debug build and lint, one job per shard so the code is compiled once), *Generated docs, permissions and licences*,
   CodeQL, dependency review and graph.
+- **Drafts and stacked pull requests get the fast checks only.** `changes` reports "not app" (so the three jobs above are
+  skipped and accepted by the aggregate) and `screenshots` and `smoke.yml` are skipped, unless the pull request is ready for
+  review (not a draft) AND its base is the default branch. `ci.yml` and `smoke.yml` run on `opened`, `synchronize`, `reopened`
+  and `ready_for_review`, so marking a draft ready starts the heavy jobs. A ready pull request whose base is changed to
+  `main` is handled by `ci-retarget.yml` (`pull_request_target` `edited`, only on a base change), which starts CI and the smoke
+  tests by `workflow_dispatch` (without the screenshot comparison, which needs a pull request event: push or toggle draft to get it).
+  Labels (`update-screenshots`, `fgs-videos`, `store-assets`) work on drafts as before.
 - **Required checks never go missing.** Required jobs are not skipped at workflow level (a workflow that does not start
   leaves its required check "pending" forever). They always run and report: `Unit tests (core|feature|apps)`,
   `Analyze (actions)`, `Dependency review`. The aggregate **`Build, unit and Robolectric tests, lint`** runs with `if: always()`,
@@ -489,11 +496,11 @@ entry. See [Adding a detector](drivers/ADDING_A_DETECTOR.md) for the metadata fo
 
 ## Screenshots in pull requests
 
-Every pull request that changes what the screens are rendered from gets one sticky comment (marker `<!-- fieldtick-screenshots -->`) with a collapsible section per screenshot: **changed** screens as the Roborazzi compare image (reference | diff | new), **new** screens (no baseline on `main` yet) as the image alone. If nothing changed, an existing comment is updated to "No screenshot changes"; no comment is created for that.
+Every pull request that changes what the screens are rendered from gets one sticky comment (marker `<!-- fieldtick-screenshots -->`) with a collapsible section per screenshot: **changed** screens as the Roborazzi compare image (reference | diff | new), **new** screens (no reference image in that baseline, although Roborazzi still writes a compare image for them) as the actual image alone. `roborazzi-report.py --self-test` covers the classification and runs in CI. If nothing changed, an existing comment is updated to "No screenshot changes"; no comment is created for that.
 
 Flow:
 
-1. `ci.yml`, job `screenshots` (pull requests only): compares against the `roborazzi-baseline` of `main`, then `.github/scripts/roborazzi-report.py` builds the artifact `screenshot-report` (14 days): `manifest.json` (`pr`, `head_sha`, `items[] {name, kind: changed|new, file}`) and `images/NNN-<name>.png` (at most 40 images of at most 2 MB each; the rest is listed as omitted). It stays informational and never fails the pull request. Pull requests that change only docs, store listing, workflows (other than `ci.yml`/scripts) skip the comparison and get no comment.
+1. `ci.yml`, job `screenshots` (pull requests only): compares against the `roborazzi-baseline` that `main` recorded for the commit the pull request is merged onto (`HEAD^1` of the merge commit; `roborazzi-fetch-baseline.sh` waits up to 15 minutes for that commit's recording job, and if there is no artifact for it records the baseline from that same commit; never a newer or older one, so changes of other pull requests do not show up; the comparison names the baseline used), then `.github/scripts/roborazzi-report.py` builds the artifact `screenshot-report` (14 days): `manifest.json` (`pr`, `head_sha`, `items[] {name, kind: changed|new, file}`) and `images/NNN-<name>.png` (at most 40 images of at most 2 MB each; the rest is listed as omitted). It stays informational and never fails the pull request. Pull requests that change only docs, store listing, workflows (other than `ci.yml`/scripts) skip the comparison and get no comment.
 2. `screenshot-comment.yml` (`workflow_run` after `CI`, runs in the context of the default branch): downloads the artifact, validates it, looks up the pull request through the API and publishes. Images go to the orphan branch **`pr-screenshots`** as `pr-<number>/<sha7>/NNN-<name>.png` (only the latest SHA of a pull request is kept; commits are by `github-actions[bot]`), and the comment links them by the commit SHA of that branch (`raw.githubusercontent.com/<repo>/<commit>/...`), so each link is immutable.
 3. `screenshot-cleanup.yml` removes `pr-<number>/` when the pull request is closed and weekly; once the branch has more than 100 commits the weekly run replaces its history with one commit. Comments on still open pull requests may then show broken images until the next CI run of that pull request. If a ruleset protects every branch, exempt `pr-screenshots` for `github-actions`.
 
@@ -704,5 +711,5 @@ reasonably expects the data to be shared"**, and anonymised data; on-device-only
 **Decision (2026-12-26): declare "No data collected".** Nothing is collected unless the user opts in for debugging
 (*Capture raw data*, off by default, and the bug-report ZIP), and even then the files stay on the device until the user shares
 them; nothing is shared automatically. Requests the user triggers straight to third-party services (map tiles, Žhavá místa,
-Safecast reads, photos linked in an imported GPX point the user opens, the user's own MQTT broker) go to those services, never to the developer, and the policy (section 3) lists them.
+Safecast reads (the map area, plus individual point details by id for the rows of an open list, at most 20 per list, to show real names), photos linked in an imported GPX point the user opens, the user's own MQTT broker) go to those services, never to the developer, and the policy (section 3) lists them.
 Safecast/Žhavá místa are read-only; the app uploads no measurements anywhere.

@@ -1,5 +1,6 @@
 package app.fieldtick
 
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.protocol.sim.SimulatorOptions
 import app.fieldtick.widget.FieldTickWidgetReceiver
 import app.fieldtick.prefs.KnownDetector
@@ -91,11 +92,15 @@ class FieldTickApp : Application() {
         }
         graph.appScope.launch(Dispatchers.IO) {
             // Warm the SharedPreferences the UI reads (remembered detector), so the main thread never waits on disk.
-            getSharedPreferences("device", Context.MODE_PRIVATE).all
-            getSharedPreferences(SharedRecordsPrefs.FILE, Context.MODE_PRIVATE).all
+            // Best effort: a failure (e.g. the process or a Robolectric test environment going away under this IO
+            // coroutine) must not escape as an uncaught exception from the app scope.
+            runCatching {
+                getSharedPreferences("device", Context.MODE_PRIVATE).all
+                getSharedPreferences(SharedRecordsPrefs.FILE, Context.MODE_PRIVATE).all
+            }.onFailure { Log.w(TAG, "preferences warm-up", it) }
             // Apply the stored experimental-detectors switch before the first (auto-resume) connect builds its driver
             // environment; the long-lived collector further down only keeps it in sync afterwards.
-            runCatching {
+            runCatchingCancellable {
                 val p = graph.uiPrefs.prefs.first()
                 graph.session.experimentalFeatures = p.experimentalDetectors
                 graph.experimentalDetectors = p.experimentalDetectors
@@ -103,13 +108,13 @@ class FieldTickApp : Application() {
                 SimulatorOptions.randomHotspots = p.simulatorHotspots
             }.onFailure { Log.w(TAG, "initial ui prefs", it) }
             // Close sessions left open by a crash, clean transient files — before any survey records.
-            runCatching { graph.data.onAppStart() }.onFailure { Log.e(TAG, "data start-up failed", it) }
+            runCatchingCancellable { graph.data.onAppStart() }.onFailure { Log.e(TAG, "data start-up failed", it) }
             // A staged restore was held back (data recorded since it was prepared): say so, don't apply silently.
             runCatching { if (graph.data.restoreBlockedOnStart) notifyRestoreBlocked() }.onFailure { Log.w(TAG, "restore notice", it) }
             // Drive backup: registers itself as the data layer's backup transport and re-applies the schedule.
             runCatching { DriveSupport.install(this@FieldTickApp) }.onFailure { Log.w(TAG, "Drive backup unavailable", it) }
             // Widget picker preview drawn by the real layout (Android 15+; older versions use the static preview layout).
-            if (android.os.Build.VERSION.SDK_INT >= 35) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 runCatching { androidx.glance.appwidget.GlanceAppWidgetManager(this@FieldTickApp).setWidgetPreviews(FieldTickWidgetReceiver::class) }
                     .onFailure { Log.w(TAG, "widget preview", it) }
             }
@@ -123,7 +128,7 @@ class FieldTickApp : Application() {
             // A hand-off to the vendor app that was pending when the process died.
             runCatching { graph.handOff.load() }.onFailure { Log.w(TAG, "hand-off state", it) }
             // Backup bookkeeping: start the "never backed up" reminder clock once.
-            runCatching { BackupPrefsStore.get(this@FieldTickApp).ensureFirstSeen(System.currentTimeMillis()) }
+            runCatchingCancellable { BackupPrefsStore.get(this@FieldTickApp).ensureFirstSeen(System.currentTimeMillis()) }
             // Check-source reminder (opt-in): schedule or cancel the daily check whenever the switch changes.
             launch {
                 graph.uiPrefs.prefs.map { it.checkSourceReminder }.distinctUntilChanged().collect { on ->
@@ -138,7 +143,7 @@ class FieldTickApp : Application() {
                 graph.state.collect { s ->
                     if (wasRecording && !s.recording.active) {
                         runCatching { graph.drive?.onSessionEnded() }
-                        runCatching {
+                        runCatchingCancellable {
                             val folder = BackupPrefsStore.get(this@FieldTickApp).current().folder
                             FolderBackupWorker.onSessionEnded(this@FieldTickApp, folder)
                         }.onFailure { Log.w(TAG, "after-session folder backup", it) }
@@ -155,7 +160,7 @@ class FieldTickApp : Application() {
                     runCatching { graph.knownDetectors.remember(KnownDetector(d.storageKey, graph.detectorName(d), d.driverId, caps)) }
                 }
             }
-            runCatching {
+            runCatchingCancellable {
                 graph.uiPrefs.prefs.collect { p ->
                     graph.session.rawCapture = p.rawCapture
                     graph.session.experimentalFeatures = p.experimentalDetectors
@@ -374,10 +379,10 @@ class FieldTickApp : Application() {
         }.apply()
         when (t) {
             is Target.Ble -> graph.appScope.launch {
-                runCatching { graph.data.settings.rememberDevice(t.address, t.name, t.driverId) }
+                runCatchingCancellable { graph.data.settings.rememberDevice(t.address, t.name, t.driverId) }
             }
             is Target.Spp -> graph.appScope.launch {
-                runCatching { graph.data.settings.rememberDevice(t.address, t.name, t.driverId) }
+                runCatchingCancellable { graph.data.settings.rememberDevice(t.address, t.name, t.driverId) }
             }
             else -> Unit
         }

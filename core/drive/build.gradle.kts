@@ -55,9 +55,13 @@ kotlin {
 dependencies {
     api(project(":core:drive-api"))
     implementation(project(":core:data"))
+    implementation(project(":core:prefs"))
+    testImplementation(testFixtures(project(":core:prefs")))
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
+    implementation(project(":core:net"))
+    implementation(project(":core:appinfo"))
     implementation(libs.kotlinx.serialization.json)
     api(libs.appauth)
     api(libs.androidx.work.runtime.ktx)

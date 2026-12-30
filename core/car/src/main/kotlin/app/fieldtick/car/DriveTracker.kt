@@ -1,5 +1,6 @@
 package app.fieldtick.car
 
+import app.fieldtick.model.chart.Series
 import app.fieldtick.model.coverage.Geo
 import app.fieldtick.model.coverage.GeoPoint
 import kotlin.math.max
@@ -363,9 +364,7 @@ class DriveTracker(val params: CarParams = CarParams()) {
 
     private fun median(values: Collection<Double>): Double? {
         if (values.isEmpty()) return null
-        val s = values.sorted()
-        val n = s.size
-        return if (n % 2 == 1) s[n / 2] else (s[n / 2 - 1] + s[n / 2]) / 2
+        return Series.median(values.toDoubleArray())
     }
 
     private companion object {

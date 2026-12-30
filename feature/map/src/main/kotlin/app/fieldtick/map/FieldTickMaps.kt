@@ -4,13 +4,14 @@ import android.content.Context
 import android.os.Looper
 import android.os.StrictMode
 import android.util.Log
-import app.fieldtick.map.pack.PoliteHostInterceptor
-import okhttp3.Dispatcher
-import okhttp3.OkHttpClient
+import app.fieldtick.appinfo.AppInfo
+import app.fieldtick.map.pack.PackActivity
+import app.fieldtick.net.FieldTickHttp
+import app.fieldtick.net.PoliteHostInterceptor
+import app.fieldtick.net.UserAgentInterceptor
 import org.maplibre.android.MapLibre
 import org.maplibre.android.module.http.HttpRequestUtil
 import org.maplibre.android.offline.OfflineManager
-import java.util.concurrent.TimeUnit
 
 /**
  * One-time map engine setup on the main thread. The composables and [OfflineMapManager] call [ensure]
@@ -43,22 +44,9 @@ object FieldTickMaps {
             } finally {
                 StrictMode.setThreadPolicy(policy)
             }
-            val base = OkHttpClient.Builder()
-                .dispatcher(
-                    Dispatcher().apply {
-                        // OpenFreeMap: "use at most 4 parallel requests" for downloads. All map traffic
-                        // goes to the single virtual host, so this caps every provider at 4 in flight.
-                        maxRequestsPerHost = 4
-                        maxRequests = 16
-                    },
-                )
-                .connectTimeout(15, TimeUnit.SECONDS)
-                .readTimeout(30, TimeUnit.SECONDS)
-                .retryOnConnectionFailure(true)
-                .addInterceptor(UserAgentInterceptor(userAgent))
-                .build()
+            val base = FieldTickHttp.client(FieldTickHttp.Profile.MAP) { addInterceptor(UserAgentInterceptor(userAgent)) }
             // Real tile hosts are paced and backed off only while an offline pack downloads (PackActivity).
-            val upstream = base.newBuilder().addInterceptor(PoliteHostInterceptor()).build()
+            val upstream = base.newBuilder().addInterceptor(PoliteHostInterceptor(isActive = { PackActivity.active })).build()
             val mapClient = base.newBuilder().addInterceptor(MapProxy(upstream = upstream)).build()
             HttpRequestUtil.setOkHttpClient(mapClient)
             OfflineManager.getInstance(app).setMaximumAmbientCacheSize(
@@ -77,12 +65,5 @@ object FieldTickMaps {
         if (!initialized) init(context, defaultUserAgent(context))
     }
 
-    fun defaultUserAgent(context: Context): String {
-        val version = try {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0"
-        } catch (_: Exception) {
-            "0"
-        }
-        return "FieldTick/$version (Android; ${context.packageName})"
-    }
+    fun defaultUserAgent(context: Context): String = AppInfo.of(context).userAgent
 }

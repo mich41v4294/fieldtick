@@ -66,6 +66,7 @@ class SettingsBehaviourTest {
         override fun onResetDose() { events += "resetDose" }
         override fun onRelease() { events += "release" }
         override fun onLocator() { events += "locator" }
+        override fun onValueDisplayChange(value: app.fieldtick.model.ValueDisplay) { events += "valueDisplay:$value" }
         override fun onBack() { events += "back" }
     }
 
@@ -313,6 +314,16 @@ class SettingsBehaviourTest {
         assertThat(r.events).isEmpty()
         rule.onAllNodesWithText("Reset").filter(androidx.compose.ui.test.hasClickAction()).onFirst().performClick()
         assertThat(r.events).containsExactly("resetDose")
+    }
+
+    /** The value-display choice sits on the Detector screen: smoothed by default, the detector's own value on tap. */
+    @Test fun deviceValueDisplayChoice() {
+        val r = Recorder()
+        rule.setContent { SettingsPreviewTheme { DeviceScreen(Samples.device, r) } }
+        scrollTo("Value display")
+        rule.onNodeWithText("Smoothed: steadier reading", substring = true).assertExists()
+        rule.onNodeWithText("As on the detector").performClick()
+        assertThat(r.events).containsExactly("valueDisplay:DETECTOR")
     }
 
     @Test fun deviceLocator() {

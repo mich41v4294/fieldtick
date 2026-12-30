@@ -1,6 +1,6 @@
 # FieldTick UI style guide
 
-Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/designsystem` (prefix `Ft`); see `FtGallery.kt` for the components it covers (rows, status, banners, buttons, loading, empty state; previews and the screenshot test `FtComponentsScreenshotTest`). Components marked _planned_ below do not exist yet.
+Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/designsystem` (prefix `Ft`); see `FtGallery.kt` for the components it covers (five pages: rows and status, feedback, buttons, labels and misc, tokens; previews and the screenshot test `FtComponentsScreenshotTest`). Every new design-system component or token object gets a gallery entry; `GalleryCoverageTest` scans the public `@Composable` components and fails when one is missing (non-visual helpers go on its documented allow-list). Components marked _planned_ below do not exist yet.
 
 ## Theme
 - `FieldTickTheme` wraps `MaterialExpressiveTheme` with `MotionScheme.expressive()`. Dynamic colour on Android 12+, brand moss-green palette otherwise (and in previews/tests). Sunlight mode is a separate always-light, black-outline scheme.

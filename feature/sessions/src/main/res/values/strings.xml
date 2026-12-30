@@ -6,7 +6,6 @@
     <string name="st_save">Save</string>
     <string name="st_delete">Delete</string>
     <string name="st_undo">Undo</string>
-    <string name="st_close">Close</string>
     <string name="st_share">Share</string>
     <string name="st_rename">Rename</string>
     <string name="st_name">Name</string>
@@ -18,9 +17,7 @@
     <string name="st_private_cd">Private: not shared</string>
     <string name="st_public_cd">Marked as shareable</string>
     <string name="st_recording">Recording</string>
-    <string name="st_unknown_device">Unknown detector</string>
     <string name="st_no_location">No GPS position</string>
-    <string name="st_loading">Loading</string>
     <string name="st_copied">Copied to clipboard</string>
     <string name="st_records_finds">Finds</string>
     <string name="st_records_sessions">Sessions</string>
@@ -35,14 +32,11 @@
 
     <!-- Units / stat labels -->
     <string name="st_max">Max</string>
-    <string name="st_peak">Peak</string>
-    <string name="st_dose">Dose</string>
     <string name="st_distance">Distance</string>
     <string name="st_duration">Duration</string>
     <string name="st_background">Background</string>
     <string name="st_background_short">bg</string>
     <string name="st_times_background">%1$s background</string>
-    <string name="st_samples">Samples</string>
     <string name="st_device">Detector</string>
     <string name="st_firmware">Firmware %1$s</string>
     <string name="st_not_captured">not captured</string>
@@ -67,8 +61,6 @@
     <string name="st_delete_session_finds">Also delete its finds and photos</string>
     <string name="st_cannot_delete_active">Stop the recording before deleting it</string>
     <string name="st_rename_session">Rename session</string>
-    <string name="st_open_finds">Finds leaderboard</string>
-    <string name="st_open_rocks">Rock ranking</string>
     <string name="st_export">Export</string>
 
     <!-- Session detail -->
@@ -161,7 +153,6 @@
     <string name="st_zhava_step_copy">2. Copy the summary</string>
     <string name="st_zhava_step_open">3. Open the map and add the place</string>
     <string name="st_zhava_open">Copy summary &amp; open map</string>
-    <string name="st_zhava_open_map">Open map</string>
     <string name="st_zhava_private_warning">This item is private. FieldTick does not change that by itself: after you publish it, you can mark it as shareable.</string>
 
     <!-- Finds leaderboard -->
@@ -183,7 +174,6 @@
     <string name="st_rock_no_bg">No background</string>
     <string name="st_rank">#%1$d</string>
     <string name="st_measured_by">Measured by %1$s</string>
-    <string name="st_me">me</string>
     <string name="st_photo_count">%1$d photos</string>
 
     <!-- Comparison -->
@@ -206,7 +196,6 @@
 
     <!-- Find detail -->
     <string name="st_find_title">Find</string>
-    <string name="st_add_photo">Add photo</string>
     <string name="st_take_photo">Take photo</string>
     <string name="st_pick_photo">From gallery</string>
     <string name="st_remove_photo">Remove photo</string>
@@ -214,7 +203,6 @@
     <string name="st_photo_cd">Photo %1$d of %2$d</string>
     <string name="st_no_photos">No photo yet. A photo of the rock makes the share card.</string>
     <string name="st_edit_find">Edit find</string>
-    <string name="st_values">Readings</string>
     <string name="st_peak_dose_rate">Peak dose rate</string>
     <string name="st_peak_cps">Peak count rate</string>
     <string name="st_ratio">Relative to background</string>

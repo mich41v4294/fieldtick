@@ -1,8 +1,7 @@
 package app.fieldtick.crash
 
+import app.fieldtick.appinfo.AppInfo
 import android.app.Application
-import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
 import android.os.Build
 import app.fieldtick.model.crash.CrashHandler
 import app.fieldtick.model.crash.CrashStore
@@ -25,12 +24,8 @@ object CrashReporting {
 
     /** App, Android and device model: no identifiers, no locations. */
     fun header(app: Application): String = buildString {
-        val pi = runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) app.packageManager.getPackageInfo(app.packageName, PackageManager.PackageInfoFlags.of(0))
-            else @Suppress("DEPRECATION") app.packageManager.getPackageInfo(app.packageName, 0)
-        }.getOrNull()
-        val debuggable = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        appendLine("app=${app.packageName} version=${pi?.versionName} (${pi?.longVersionCode}) build=${if (debuggable) "debug" else "release"}")
+        val info = AppInfo.of(app)
+        appendLine("app=${info.packageName} version=${info.versionName} (${info.versionCode}) build=${info.buildType}")
         appendLine("android=${Build.VERSION.RELEASE} sdk=${Build.VERSION.SDK_INT} device=${Build.MANUFACTURER} ${Build.MODEL}")
         append("process=" + Application.getProcessName())
     }

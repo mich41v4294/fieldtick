@@ -70,6 +70,14 @@ class ZhavaJsonTest {
     }
 
     @Test
+    fun `bulk points carry no name (null title), a title or name key is normalised when present`() {
+        val byId = ZhavaJson.points(text("points_names.json")).associateBy { it.id }
+        assertThat(byId.getValue(301).title).isNull()
+        assertThat(byId.getValue(302).title).isNull()
+        assertThat(byId.getValue(303).title).isEqualTo("Příklad & název")
+    }
+
+    @Test
     fun `points bare array skips garbage, private and duplicates`() {
         val pts = ZhavaJson.points(text("points_array.json"))
         assertThat(pts.map { it.id }).containsExactly(201L, 202L).inOrder()

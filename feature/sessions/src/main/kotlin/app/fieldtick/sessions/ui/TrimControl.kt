@@ -24,7 +24,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RangeSlider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,6 +55,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.TrimColors
 import app.fieldtick.export.KeptRange
 import app.fieldtick.export.ShareTrim
 import app.fieldtick.export.TrimSpec
@@ -261,11 +261,11 @@ fun trimSummary(cut: TrimCut): String {
 @Composable
 private fun TrimLegend() {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        LegendItem(Color(TRIM_START_ARGB), CircleShape, stringResource(R.string.st_trim_legend_start))
-        LegendItem(Color(TRIM_END_ARGB), RoundedCornerShape(2.dp), stringResource(R.string.st_trim_legend_end))
+        LegendItem(Color(TrimColors.START_ARGB), CircleShape, stringResource(R.string.st_trim_legend_start))
+        LegendItem(Color(TrimColors.END_ARGB), RoundedCornerShape(2.dp), stringResource(R.string.st_trim_legend_end))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.width(20.dp).height(4.dp)) {
-                drawLine(Color(TRIM_CUT_ARGB), Offset(0f, size.height / 2), Offset(size.width, size.height / 2), strokeWidth = size.height,
+                drawLine(Color(TrimColors.CUT_ARGB), Offset(0f, size.height / 2), Offset(size.width, size.height / 2), strokeWidth = size.height,
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f)))
             }
             Spacer(Modifier.size(6.dp))
@@ -282,11 +282,6 @@ private fun LegendItem(color: Color, shape: androidx.compose.ui.graphics.Shape, 
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
-
-/** The same colours as the map overlay (`TrimMapPlugin`). */
-const val TRIM_START_ARGB: Int = 0xFF2E7D32.toInt()
-const val TRIM_END_ARGB: Int = 0xFFC62828.toInt()
-const val TRIM_CUT_ARGB: Int = 0xFF8A8F98.toInt()
 
 /** The walks drawn without a base map (previews, tests, or when the map is off): kept track solid, cut parts dashed grey. */
 @Composable
@@ -312,17 +307,17 @@ fun TrimTrackSketch(walks: List<TrimMapWalk>, modifier: Modifier = Modifier) {
                 drawPath(path, color, style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round, pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(10f, 10f)) else null))
             }
             for (w in walks) {
-                line(w.cutStart, Color(TRIM_CUT_ARGB), dashed = true)
-                line(w.cutEnd, Color(TRIM_CUT_ARGB), dashed = true)
+                line(w.cutStart, Color(TrimColors.CUT_ARGB), dashed = true)
+                line(w.cutEnd, Color(TrimColors.CUT_ARGB), dashed = true)
                 line(w.kept, kept, dashed = false)
                 for (p in listOfNotNull(w.realStart, w.realEnd)) {
-                    drawCircle(Color.White, 4.dp.toPx(), at(p)); drawCircle(Color(TRIM_CUT_ARGB), 4.dp.toPx(), at(p), style = Stroke(2.dp.toPx()))
+                    drawCircle(Color.White, 4.dp.toPx(), at(p)); drawCircle(Color(TrimColors.CUT_ARGB), 4.dp.toPx(), at(p), style = Stroke(2.dp.toPx()))
                 }
-                w.newStart?.let { drawCircle(Color.White, 8.dp.toPx(), at(it)); drawCircle(Color(TRIM_START_ARGB), 6.dp.toPx(), at(it)) }
+                w.newStart?.let { drawCircle(Color.White, 8.dp.toPx(), at(it)); drawCircle(Color(TrimColors.START_ARGB), 6.dp.toPx(), at(it)) }
                 w.newEnd?.let {
                     val c = at(it); val r = 6.dp.toPx()
                     drawRect(Color.White, Offset(c.x - r - 2, c.y - r - 2), androidx.compose.ui.geometry.Size(2 * r + 4, 2 * r + 4))
-                    drawRect(Color(TRIM_END_ARGB), Offset(c.x - r, c.y - r), androidx.compose.ui.geometry.Size(2 * r, 2 * r))
+                    drawRect(Color(TrimColors.END_ARGB), Offset(c.x - r, c.y - r), androidx.compose.ui.geometry.Size(2 * r, 2 * r))
                 }
             }
         }

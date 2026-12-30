@@ -29,6 +29,7 @@ import app.fieldtick.audiopulse.ui.MicPermission
 import app.fieldtick.audiopulse.ui.PhaPeakUi
 import app.fieldtick.audiopulse.ui.PhaUi
 import app.fieldtick.detector.DetectorConfigStore
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.ui.connect.AudioConfigCodec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -116,7 +117,7 @@ class AudioPulseSetupViewModel(
     init {
         viewModelScope.launch {
             val saved = withContext(Dispatchers.IO) {
-                runCatching { configStore().get(configId) }.getOrNull()
+                runCatchingCancellable { configStore().get(configId) }.getOrNull()
             }?.let(AudioConfigCodec::fromCustomConfig)
             if (saved != null) settings.value = saved
         }

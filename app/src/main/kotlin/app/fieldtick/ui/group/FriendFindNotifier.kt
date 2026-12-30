@@ -17,6 +17,7 @@ import app.fieldtick.group.GroupRepository
 import app.fieldtick.group.OutingSnapshot
 import app.fieldtick.groupui.port.GroupSettingsPort
 import app.fieldtick.map.GeoMath
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.notify.NotificationChannels
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -84,7 +85,7 @@ class FriendFindNotifier(
                 val ended = current != null && id == null
                 current = id
                 if (id == null) { if (ended) clearAll(); emptyFlow<OutingSnapshot>() } else core.outing(app.fieldtick.group.OutingId(id))
-            }.collect { snap -> runCatching { onSnapshot(snap) } }
+            }.collect { snap -> runCatchingCancellable { onSnapshot(snap) } }
         }
     }
 
@@ -118,7 +119,7 @@ class FriendFindNotifier(
     private suspend fun postFind(f: GroupFind, memberName: String, mine: app.fieldtick.group.Presence?, alert: Boolean, mirror: Boolean) {
         val name = memberName.ifBlank { context.getString(R.string.ft_gnotif_someone) }
         val text = findText(f, mine)
-        val thumb = f.photoBlobs.firstOrNull()?.let { runCatching { core.readBlob(it.blobId) }.getOrNull() }?.let(::decodeThumbnail)
+        val thumb = f.photoBlobs.firstOrNull()?.let { runCatchingCancellable { core.readBlob(it.blobId) }.getOrNull() }?.let(::decodeThumbnail)
         val b = base(mirror)
             .setContentTitle(context.getString(R.string.ft_gnotif_find_title, name))
             .setContentText(text)

@@ -23,6 +23,7 @@ import app.fieldtick.groupui.port.GroupSettingsPort
 import app.fieldtick.groupui.port.GroupUiRepository
 import app.fieldtick.groupui.port.InviteHandle
 import app.fieldtick.groupui.port.JoinHandle
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -59,10 +60,10 @@ class GroupHomeViewModel(private val repo: GroupUiRepository) : ViewModel() {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GroupHomeUiState())
 
     /** "Keep" in "Delete friends' data from this group?". */
-    fun keepFriendsData(groupId: String) { viewModelScope.launch { runCatching { repo.keepFriendsData(groupId) } } }
+    fun keepFriendsData(groupId: String) { viewModelScope.launch { runCatchingCancellable { repo.keepFriendsData(groupId) } } }
 
     /** "Delete" in "Delete friends' data from this group?". */
-    fun deleteFriendsData(groupId: String) { viewModelScope.launch { runCatching { repo.deleteFriendsData(groupId) } } }
+    fun deleteFriendsData(groupId: String) { viewModelScope.launch { runCatchingCancellable { repo.deleteFriendsData(groupId) } } }
 }
 
 // ---- Create -------------------------------------------------------------------------------------

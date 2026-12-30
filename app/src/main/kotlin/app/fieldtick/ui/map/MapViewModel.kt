@@ -29,6 +29,7 @@ import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.GeoFix
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -205,7 +206,7 @@ class MapViewModel(
         var after = 0L
         emit(emptyList())
         while (true) {
-            val page = runCatching { sources.samplesAfter(sessionId, after, PAGE) }.getOrDefault(emptyList())
+            val page = runCatchingCancellable { sources.samplesAfter(sessionId, after, PAGE) }.getOrDefault(emptyList())
             if (page.isNotEmpty()) {
                 after = page.last().rowId
                 val alarm = alarmConfig
@@ -263,7 +264,7 @@ class MapViewModel(
                 peakCps = r?.smoothedCps?.takeIf { it.isFinite() } ?: 0.0,
                 ratio = if (r != null && bg != null) (r.smoothedCps / bg).takeIf { it.isFinite() } else null,
             )
-            val id = runCatching { sources.createFind(find) }.getOrNull()
+            val id = runCatchingCancellable { sources.createFind(find) }.getOrNull()
             _messages.trySend(if (id != null) MapMessage.FindSaved(id) else MapMessage.FindNotSaved)
         }
     }
@@ -271,7 +272,7 @@ class MapViewModel(
     /** Undo a find just added by a long press. */
     fun undoFind(findId: Long) {
         viewModelScope.launch {
-            if (runCatching { sources.deleteFind(findId) }.getOrDefault(false)) _messages.trySend(MapMessage.FindUndone)
+            if (runCatchingCancellable { sources.deleteFind(findId) }.getOrDefault(false)) _messages.trySend(MapMessage.FindUndone)
         }
     }
 

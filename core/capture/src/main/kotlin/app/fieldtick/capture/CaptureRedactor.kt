@@ -1,21 +1,9 @@
 package app.fieldtick.capture
 
-import java.security.MessageDigest
-import java.util.Locale
 
 /** Turns an identifier into a short stable code such as `#1a2b3c4d` (salted, not reversible). */
 fun interface IdHasher {
     fun hash(value: String): String
-}
-
-/** Default hasher: `#` + first 4 bytes of SHA-256(salt, NUL, upper-cased value). */
-class SaltedHasher(private val salt: String) : IdHasher {
-    override fun hash(value: String): String {
-        val v = value.trim().uppercase(Locale.ROOT)
-        if (v.isEmpty()) return ""
-        val d = MessageDigest.getInstance("SHA-256").digest((salt + "\u0000" + v).toByteArray(Charsets.UTF_8))
-        return "#" + d.take(4).joinToString("") { "%02x".format(it) }
-    }
 }
 
 /** What the user asked to keep. Everything else is redacted. */

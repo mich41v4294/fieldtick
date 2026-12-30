@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import app.fieldtick.engine.GpsStatus
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.model.LinkState
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.prefs.UiPrefsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -41,7 +42,7 @@ class CarSuggestionMonitor(
 
     init {
         scope.launch {
-            val first = runCatching { uiPrefs.current() }.getOrNull()
+            val first = runCatchingCancellable { uiPrefs.current() }.getOrNull()
             if (first != null) synchronized(lock) { detector = CarContextDetector(memory = first.carSuggestionMemory()) }
             launch { uiPrefs.prefs.collect { enabled = it.carSuggestEnter } }
             launch { carConnection.collect { carSignal = it; synchronized(lock) { detector.onCarConnection(it || uiModeCar()) } } }
@@ -75,7 +76,7 @@ class CarSuggestionMonitor(
     }
 
     private fun persist(memory: SuggestionMemory) {
-        scope.launch { runCatching { uiPrefs.update { it.withCarSuggestionMemory(memory) } } }
+        scope.launch { runCatchingCancellable { uiPrefs.update { it.withCarSuggestionMemory(memory) } } }
     }
 
     companion object {

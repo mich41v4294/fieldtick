@@ -137,14 +137,6 @@ data class DoseColorScale(
             fun mix(s: Int) = (ch(a, s) + (ch(b, s) - ch(a, s)) * t).toInt().coerceIn(0, 255)
             return (mix(24) shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
         }
-
-        /** "#RRGGBB" for MapLibre expressions. */
-        fun hex(argb: Int): String {
-            val digits = "0123456789abcdef"
-            val sb = StringBuilder(7).append('#')
-            for (shift in intArrayOf(20, 16, 12, 8, 4, 0)) sb.append(digits[(argb ushr shift) and 0xF])
-            return sb.toString()
-        }
     }
 }
 

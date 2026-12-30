@@ -4,6 +4,7 @@ import app.fieldtick.map.DoseColorScale
 import app.fieldtick.map.GeoJsonBuilder
 import app.fieldtick.map.GeoMath
 import app.fieldtick.map.LatLon
+import app.fieldtick.model.Argb
 import app.fieldtick.model.chart.Axis
 import kotlin.math.ln
 import kotlin.math.log10
@@ -233,7 +234,7 @@ object CompareFinds {
 data class CommunityColors(val scale: DoseColorScale = DoseColorScale()) {
     fun argb(microSvH: Double?): Int = if (microSvH == null || !microSvH.isFinite()) UNKNOWN_ARGB else scale.heatColorArgb(microSvH)
 
-    fun hex(microSvH: Double?): String = DoseColorScale.hex(argb(microSvH))
+    fun hex(microSvH: Double?): String = Argb.hex(argb(microSvH))
 
     /** Log-spaced (value, "#rrggbb") stops for MapLibre `interpolate` expressions (cluster colour). */
     fun stops(from: Double = 0.03, to: Double = 300.0, n: Int = 12): List<Pair<Double, String>> {

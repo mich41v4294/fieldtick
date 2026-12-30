@@ -7,9 +7,7 @@ import app.fieldtick.geo.Simplify as GeoSimplify
 object Simplify {
     fun track(points: List<TrackPoint>, maxPoints: Int = Limits.MAX_SUMMARY_POINTS): List<SummaryPoint> {
         if (points.isEmpty()) return emptyList()
-        var eps = 3.0
-        var keep = dp(points, eps)
-        while (keep.size > maxPoints) { eps *= 1.6; keep = dp(points, eps) }
+        val keep = GeoSimplify.fitIndices(3.0, 1.6, maxPoints) { dp(points, it) }
         return keep.map { SummaryPoint(points[it].tMs, points[it].latE7, points[it].lonE7) }
     }
 

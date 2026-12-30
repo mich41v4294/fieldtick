@@ -1,5 +1,6 @@
 package app.fieldtick.community.data
 
+import app.fieldtick.geo.WebMercator
 import app.fieldtick.map.GeoBounds
 import app.fieldtick.map.GeoMath
 import app.fieldtick.map.LatLon
@@ -20,20 +21,20 @@ object AreaGrid {
     /** Grid zoom = floor(view zoom) − [coarser], clamped to [minGrid]..[maxGrid]. */
     fun quantize(b: GeoBounds, viewZoom: Double, coarser: Int = 1, minGrid: Int = 2, maxGrid: Int = 14): GridBox {
         val z = (floor(viewZoom).toInt() - coarser).coerceIn(minGrid, maxGrid)
-        val x0 = floor(GeoMath.lonToTileX(b.west, z)).toInt()
-        val x1 = ceil(GeoMath.lonToTileX(b.east, z)).toInt()
-        val y0 = floor(GeoMath.latToTileY(b.north, z)).toInt()
-        val y1 = ceil(GeoMath.latToTileY(b.south, z)).toInt()
+        val x0 = floor(WebMercator.lonToTileX(b.west, z)).toInt()
+        val x1 = ceil(WebMercator.lonToTileX(b.east, z)).toInt()
+        val y0 = floor(WebMercator.latToTileY(b.north, z)).toInt()
+        val y1 = ceil(WebMercator.latToTileY(b.south, z)).toInt()
         val max = 1 shl z
         val cx0 = x0.coerceIn(0, max)
         val cx1 = x1.coerceIn(0, max)
         val cy0 = y0.coerceIn(0, max)
         val cy1 = y1.coerceIn(0, max)
         val snapped = GeoBounds(
-            south = GeoMath.tileYToLat(cy1.toDouble(), z),
-            west = GeoMath.tileXToLon(cx0.toDouble(), z),
-            north = GeoMath.tileYToLat(cy0.toDouble(), z),
-            east = GeoMath.tileXToLon(cx1.toDouble(), z),
+            south = WebMercator.tileYToLat(cy1.toDouble(), z),
+            west = WebMercator.tileXToLon(cx0.toDouble(), z),
+            north = WebMercator.tileYToLat(cy0.toDouble(), z),
+            east = WebMercator.tileXToLon(cx1.toDouble(), z),
         )
         return GridBox(snapped, "z$z/$cx0-$cx1/$cy0-$cy1", z)
     }

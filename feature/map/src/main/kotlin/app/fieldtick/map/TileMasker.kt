@@ -1,11 +1,7 @@
 package app.fieldtick.map
 
-import kotlin.math.PI
-import kotlin.math.atan
+import app.fieldtick.geo.WebMercator
 import kotlin.math.floor
-import kotlin.math.ln
-import kotlin.math.sinh
-import kotlin.math.tan
 
 /** Provider-specific opaque "no data" pixel colours (0xRRGGBB) that must become transparent. */
 class NoData(val rgb: IntArray, val tolerance: Int = 0)
@@ -28,8 +24,8 @@ object TileMasker {
         val ox = x.toDouble() * size
         val oy = y.toDouble() * size
         // Latitude band of the tile rows: edges outside it are skipped before the costly Mercator projection.
-        val latTop = Math.toDegrees(atan(sinh(PI * (1.0 - 2.0 * oy / world))))
-        val latBottom = Math.toDegrees(atan(sinh(PI * (1.0 - 2.0 * (oy + size) / world))))
+        val latTop = WebMercator.latOfUnitY(oy / world)
+        val latBottom = WebMercator.latOfUnitY((oy + size) / world)
         var edgeCount = 0
         for (r in rings) edgeCount += r.size / 2 - 1
         val ex0 = DoubleArray(edgeCount); val ey0 = DoubleArray(edgeCount)
@@ -135,10 +131,7 @@ object TileMasker {
         return mask
     }
 
-    private fun mercY(lat: Double): Double {
-        val l = lat.coerceIn(-app.fieldtick.geo.Geo.MAX_MERCATOR_LAT, app.fieldtick.geo.Geo.MAX_MERCATOR_LAT)
-        return 0.5 - ln(tan(PI / 4.0 + Math.toRadians(l) / 2.0)) / (2.0 * PI)
-    }
+    private fun mercY(lat: Double): Double = WebMercator.unitY(lat)
 
     /** Multiplies each pixel's alpha by the matching [mask] coverage. Returns the number of visible pixels left. */
     fun applyMask(argb: IntArray, mask: ByteArray): Int {
@@ -238,7 +231,7 @@ class LidarTileProcessor(private val codec: TileCodec, private val maxMasks: Int
 
     fun process(provider: LidarProvider, z: Int, x: Int, y: Int, bytes: ByteArray): LidarTileResult {
         val rings = CountryBorders.rings(provider.id) ?: return LidarTileResult.PassThrough
-        val cls = CountryBorders.classify(rings, GeoMath.tileBounds(z, x, y))
+        val cls = CountryBorders.classify(rings, WebMercator.tileBounds(z, x, y))
         if (cls == CountryBorders.OUTSIDE) return LidarTileResult.Empty
         val noData = provider.noData
         val flat = provider.flattenOnto

@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.geo.WebMercator
 import app.fieldtick.map.pack.OfflineProviderTermsRegistry
 import app.fieldtick.map.pack.offlineCachingAllowed
 import kotlin.math.ceil
@@ -161,10 +162,10 @@ object OfflinePlanner {
     fun tileCount(b: GeoBounds, z: Int): Long {
         if (z == 0) return 1
         val maxTile = 2.0.pow(z)
-        val x1 = floor(GeoMath.lonToTileX(b.west, z))
-        val x2 = ceil(GeoMath.lonToTileX(b.east, z)) - 1
-        val y1 = floor(GeoMath.latToTileY(b.south, z)).coerceIn(0.0, maxTile - 1)
-        val y2 = floor(GeoMath.latToTileY(b.north, z)).coerceIn(0.0, maxTile - 1)
+        val x1 = floor(WebMercator.lonToTileX(b.west, z))
+        val x2 = ceil(WebMercator.lonToTileX(b.east, z)) - 1
+        val y1 = floor(WebMercator.latToTileY(b.south, z)).coerceIn(0.0, maxTile - 1)
+        val y2 = floor(WebMercator.latToTileY(b.north, z)).coerceIn(0.0, maxTile - 1)
         val dx = if (x1 > x2) (maxTile - x1) + x2 else x2 - x1
         val dy = y1 - y2
         return ((dx + 1) * (dy + 1)).toLong()

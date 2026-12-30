@@ -1,13 +1,8 @@
 package app.fieldtick.model.coverage
 
-import kotlin.math.PI
-import kotlin.math.atan
-import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.ln
-import kotlin.math.sinh
-import kotlin.math.tan
 import app.fieldtick.geo.Geo
+import app.fieldtick.geo.WebMercator
 
 /**
  * The coverage grid: Web-Mercator tiles at zoom [Z] (the group-mode contract's cell encoding with a dedicated grid
@@ -26,8 +21,6 @@ object CoverageGrid {
     const val Z = 23
     const val GRID_ID = "wm-z23"
     private const val N = 1 shl Z
-    private const val MAX_LAT = app.fieldtick.geo.Geo.MAX_MERCATOR_LAT
-    private const val EARTH_CIRC_M = 40_075_016.686
 
     /** Cells a single stamp may touch; longer segments are refused (a gap, not a walk). */
     private const val MAX_CELLS_PER_STAMP = 20_000
@@ -37,15 +30,11 @@ object CoverageGrid {
     fun cellX(cell: Long): Int = ((cell shr 28) and 0xFFFFFFFL).toInt()
     fun cellY(cell: Long): Int = (cell and 0xFFFFFFFL).toInt()
 
-    fun tileX(lon: Double): Double = (Geo.wrapLon(lon) + 180.0) / 360.0 * N
-    fun tileY(lat: Double): Double {
-        val l = lat.coerceIn(-MAX_LAT, MAX_LAT)
-        val r = Math.toRadians(l)
-        return (1.0 - ln(tan(r) + 1.0 / cos(r)) / PI) / 2.0 * N
-    }
+    fun tileX(lon: Double): Double = WebMercator.lonToTileX(Geo.wrapLon(lon), Z)
+    fun tileY(lat: Double): Double = WebMercator.latToTileY(lat, Z)
 
-    fun lonOfTileX(x: Double): Double = x / N * 360.0 - 180.0
-    fun latOfTileY(y: Double): Double = Math.toDegrees(atan(sinh(PI * (1.0 - 2.0 * y / N))))
+    fun lonOfTileX(x: Double): Double = WebMercator.tileXToLon(x, Z)
+    fun latOfTileY(y: Double): Double = WebMercator.tileYToLat(y, Z)
 
     fun cellOf(lat: Double, lon: Double): Long {
         val x = floor(tileX(lon)).toInt().coerceIn(0, N - 1)
@@ -59,7 +48,8 @@ object CoverageGrid {
     fun centerOf(cell: Long): GeoPoint = GeoPoint(latOfTileY(cellY(cell) + 0.5), lonOfTileX(cellX(cell) + 0.5))
 
     /** Edge length of a cell at [lat], metres. */
-    fun cellSizeM(lat: Double): Double = EARTH_CIRC_M * cos(Math.toRadians(lat.coerceIn(-MAX_LAT, MAX_LAT))) / N
+    fun cellSizeM(lat: Double): Double =
+        WebMercator.tileEdgeM(Z, lat.coerceIn(-Geo.MAX_MERCATOR_LAT, Geo.MAX_MERCATOR_LAT))
 
     /** Metres per tile unit at [lat] (the same in x and y, Mercator being conformal). */
     private fun metersPerUnit(lat: Double): Double = cellSizeM(lat)

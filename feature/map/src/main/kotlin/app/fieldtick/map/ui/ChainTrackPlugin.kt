@@ -2,13 +2,13 @@ package app.fieldtick.map.ui
 
 import app.fieldtick.map.GeoJsonBuilder
 import app.fieldtick.map.LatLon
+import app.fieldtick.model.Argb
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
-import java.util.Locale
 
 /**
  * The walk's own track recoloured by what the detector's spectrum says along it (the "Track colour: U / Th / K" option of the
@@ -56,11 +56,9 @@ class ChainTrackPlugin : GeoJsonOverlayPlugin() {
         const val LAYER = "ft-chain-track-line"
         private const val P_COLOR = "c"
 
-        fun hex(argb: Int): String = String.format(Locale.ROOT, "#%06X", argb and 0xFFFFFF)
-
         fun json(segments: List<Segment>): String {
             val b = GeoJsonBuilder()
-            for (s in segments) b.lineString(s.points, mapOf(P_COLOR to hex(s.argb))) // fewer than two points draw nothing
+            for (s in segments) b.lineString(s.points, mapOf(P_COLOR to Argb.hex(s.argb))) // fewer than two points draw nothing
             return b.build()
         }
     }

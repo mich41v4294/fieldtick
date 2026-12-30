@@ -24,6 +24,7 @@ import app.fieldtick.community.data.CommunityPoint
 import app.fieldtick.community.data.CommunityStation
 import app.fieldtick.community.data.MarkerShape
 import app.fieldtick.community.data.SourceInfo
+import app.fieldtick.model.Argb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -270,19 +271,17 @@ class CommunityMapPlugin(val info: SourceInfo, private val density: Float) : Map
         for (id in listOf(L_AREA_FILL, L_AREA_LINE, L_AREA_LABEL, L_ROUTE_CASING, L_ROUTE, L_SCRUB, L_SELECTED, L_STATIONS)) vis(id, true)
     }
 
-    private fun hex(argb: Int) = DoseColorScale.hex(argb)
-
     private fun layers(t: CommunityMapTheme, hasGlyphs: Boolean): List<Layer> {
         val c = colors
         val color = Expression.toColor(get(CommunityGeoJson.P_COLOR))
         val isCluster = has("point_count")
         val zoom = Expression.zoom()
-        val outline = hex(t.outlineArgb)
-        val sel = hex(t.selectionArgb)
+        val outline = Argb.hex(t.outlineArgb)
+        val sel = Argb.hex(t.selectionArgb)
         val stops = c.stops().map { (v, h) -> Expression.stop(v, Expression.color(android.graphics.Color.parseColor(h))) }
         val out = ArrayList<Layer>()
         // Community areas draw first, i.e. below everything else of this layer.
-        val areaColor = hex(t.areaArgb)
+        val areaColor = Argb.hex(t.areaArgb)
         val areaSel = Expression.eq(get(CommunityAreas.P_SELECTED), literal(true))
         out += FillLayer(L_AREA_FILL, SRC_AREAS).withProperties(
             PropertyFactory.fillColor(areaColor),
@@ -379,7 +378,7 @@ class CommunityMapPlugin(val info: SourceInfo, private val density: Float) : Map
                 PropertyFactory.textSize(12.5f),
                 // The fonts OpenFreeMap's glyph endpoint serves (MapLibre's default stack is not available there).
                 PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
-                PropertyFactory.textColor(hex(t.labelArgb)),
+                PropertyFactory.textColor(Argb.hex(t.labelArgb)),
                 PropertyFactory.textAllowOverlap(true),
                 PropertyFactory.textIgnorePlacement(true),
             ).also { it.setFilter(isCluster) }

@@ -1,5 +1,7 @@
 package app.fieldtick.geo
 
+import kotlin.math.hypot
+
 /**
  * The one Douglas-Peucker implementation of the app (planar metres, iterative so 30 000-point walks cannot overflow the
  * stack). Callers keep their own tolerance policy (start tolerance, budget loop, closed rings) on top of [mask].
@@ -41,6 +43,50 @@ object Simplify {
         }
         return keep
     }
+
+    /**
+     * Keep-mask for a closed ring given by its vertices WITHOUT the repeated closing point. The ring is split at the
+     * vertex farthest from vertex 0 and each half is simplified on its own, so the result is still a ring (a plain
+     * polyline DP would collapse it to the segment between its two ends). Rings of three or fewer vertices keep all.
+     */
+    fun closedMask(xs: DoubleArray, ys: DoubleArray, tol: Double): BooleanArray {
+        val n = xs.size
+        require(ys.size == n)
+        if (n <= 3 || tol < 0.0) return BooleanArray(n) { true }
+        var far = 1
+        var best = -1.0
+        for (i in 1 until n) {
+            val d = hypot(xs[i] - xs[0], ys[i] - ys[0])
+            if (d > best) { best = d; far = i }
+        }
+        val keep = BooleanArray(n)
+        fun half(idx: IntArray) {
+            val m = mask(DoubleArray(idx.size) { xs[idx[it]] }, DoubleArray(idx.size) { ys[idx[it]] }, tol)
+            for (k in idx.indices) if (m[k]) keep[idx[k]] = true
+        }
+        half(IntArray(far + 1) { it })
+        half(IntArray(n - far + 1) { if (it == n - far) 0 else far + it }) // wraps back to vertex 0
+        return keep
+    }
+
+    /**
+     * The shared "grow the tolerance until it fits" loop: [simplify] returns the kept indices for a tolerance; the
+     * tolerance starts at [startTol] and is multiplied by [growth] (a zero start jumps to [ZERO_START_STEP_M]) until at most
+     * [maxKept] remain. A [maxKept] below 2 is treated as 2, the least a polyline keeps, so the loop always ends.
+     */
+    fun fitIndices(startTol: Double, growth: Double, maxKept: Int, simplify: (Double) -> List<Int>): List<Int> {
+        require(growth > 1.0)
+        var tol = startTol.coerceAtLeast(0.0)
+        var kept = simplify(tol)
+        while (kept.size > maxKept.coerceAtLeast(2)) {
+            tol = if (tol <= 0.0) ZERO_START_STEP_M else tol * growth
+            kept = simplify(tol)
+        }
+        return kept
+    }
+
+    /** First non-zero tolerance of [fitIndices] after a zero start, metres. */
+    const val ZERO_START_STEP_M = 0.5
 
     /** Indices (ascending) kept by [mask]. */
     fun indices(xs: DoubleArray, ys: DoubleArray, tol: Double): List<Int> {

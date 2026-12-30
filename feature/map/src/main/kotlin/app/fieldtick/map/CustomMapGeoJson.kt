@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.model.Argb
 import app.fieldtick.model.CustomMapLayer
 import app.fieldtick.model.CustomMapPath
 import app.fieldtick.model.CustomMapPoint
@@ -110,7 +111,7 @@ object CustomMapGeoJson {
         namedColors[value.lowercase()]?.let { return it }
         value.toLongOrNull()?.let { number ->
             val argb = number and 0xffffffffL
-            return "#%06x".format(argb and 0xffffffL)
+            return Argb.hex(argb.toInt())
         }
         return fallback
     }

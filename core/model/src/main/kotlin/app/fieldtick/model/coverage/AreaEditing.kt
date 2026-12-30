@@ -249,13 +249,7 @@ object BoundaryWalk {
         val open = openRing(points)
         if (open.size <= 3) return open
         val ring = ClosedRing(open, LocalProjection.around(open))
-        var tol = toleranceM.coerceAtLeast(0.0)
-        var kept: List<GeoPoint>
-        do {
-            kept = ring.simplified(tol)
-            tol = if (tol <= 0.0) 0.5 else tol * 1.5
-        } while (kept.size > maxPoints)
-        return kept
+        return ring.fit(toleranceM, maxPoints)
     }
 
     /** The ring without a repeated closing vertex. */
@@ -272,6 +266,11 @@ object BoundaryWalk {
         /** The vertices that stay at [toleranceM], in ring order, without the closing copy. */
         fun simplified(toleranceM: Double): List<GeoPoint> =
             douglasPeucker(path, toleranceM).dropLast(1).map { open[it] }
+
+        /** [simplified] with the tolerance grown by half until at most [maxPoints] remain. */
+        fun fit(toleranceM: Double, maxPoints: Int): List<GeoPoint> =
+            app.fieldtick.geo.Simplify.fitIndices(toleranceM, 1.5, maxPoints + 1) { douglasPeucker(path, it) }
+                .dropLast(1).map { open[it] }
     }
 
     /** Indices (ascending, including both ends) of the points that stay (the shared `:core:geo` Douglas-Peucker). */

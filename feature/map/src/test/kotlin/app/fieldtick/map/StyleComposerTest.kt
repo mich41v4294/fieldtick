@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.geo.WebMercator
 import com.google.common.truth.Truth.assertThat
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -118,8 +119,8 @@ class StyleComposerTest {
             .isLessThan(ids.indexOf(MapLayerProvider.SATELLITE_CZ.layerId))
         // The layer route resolves to the same intended provider URL as the base Aerial style.
         val z = 14
-        val x = GeoMath.lonToTileX(17.10, z).toInt()
-        val y = GeoMath.latToTileY(48.14, z).toInt()
+        val x = WebMercator.lonToTileX(17.10, z).toInt()
+        val y = WebMercator.latToTileY(48.14, z).toInt()
         val route = MapProxy.route("/layers/satellite/sk/$z/$x/$y.png") as MapProxy.Route.LayerTile
         assertThat(route.provider).isEqualTo(MapLayerProvider.SATELLITE_SK)
         assertThat(route.provider.upstreamUrl(z, x, y)).isEqualTo(MapProxy.skWmsUrl(z, x, y))

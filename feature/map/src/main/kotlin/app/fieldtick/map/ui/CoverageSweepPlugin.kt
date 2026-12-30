@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import app.fieldtick.map.LatLon
+import app.fieldtick.model.Argb
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
@@ -133,10 +134,10 @@ class CoverageSweepPlugin : GeoJsonOverlayPlugin() {
             PropertyFactory.fillColor(color), PropertyFactory.fillOpacity(coverageOpacity), PropertyFactory.fillAntialias(false),
         ))
         place(st, FillLayer(L_AREA, SRC_AREA).withProperties(
-            PropertyFactory.fillColor(MapPalette.hex(MapPalette.COVERAGE)), PropertyFactory.fillOpacity(0.07f),
+            PropertyFactory.fillColor(Argb.hex(MapPalette.COVERAGE)), PropertyFactory.fillOpacity(0.07f),
         ))
         place(st, LineLayer(L_AREA_LINE, SRC_AREA_LINE).withProperties(
-            PropertyFactory.lineColor(MapPalette.hex(MapPalette.COVERAGE)), PropertyFactory.lineWidth(2f), PropertyFactory.lineDasharray(arrayOf(4f, 3f)),
+            PropertyFactory.lineColor(Argb.hex(MapPalette.COVERAGE)), PropertyFactory.lineWidth(2f), PropertyFactory.lineDasharray(arrayOf(4f, 3f)),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         ))
         fun lines(id: String, which: String, width: Float, opacity: Float, dash: Array<Float>?): LineLayer =

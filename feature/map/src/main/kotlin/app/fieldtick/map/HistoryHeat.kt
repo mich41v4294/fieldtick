@@ -1,6 +1,7 @@
 package app.fieldtick.map
 
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.Argb
 
 /*
  * The all-surveys ("history") heat map: model, colour ramp and GeoJSON. Pure Kotlin (no Android, no
@@ -60,7 +61,7 @@ object HeatRamp {
     fun colorArgb(scale: DoseColorScale, doseMicroSvH: Double): Int =
         colorAt(scale.heatPosition(doseMicroSvH) / MapBand.DANGER.ordinal)
 
-    fun colorHex(scale: DoseColorScale, doseMicroSvH: Double): String = DoseColorScale.hex(colorArgb(scale, doseMicroSvH))
+    fun colorHex(scale: DoseColorScale, doseMicroSvH: Double): String = Argb.hex(colorArgb(scale, doseMicroSvH))
 
     /** A labelled point on the legend bar. */
     data class Tick(val band: MapBand, val microSvH: Double, val argb: Int, val fraction: Float)

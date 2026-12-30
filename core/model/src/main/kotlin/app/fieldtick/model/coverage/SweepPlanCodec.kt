@@ -60,25 +60,10 @@ object SweepPlanCodec {
         val proj = LocalProjection(ref.lat, ref.lon)
         val pts = l.points.map { proj.toXY(it) }
         val open = if (l.closed) pts.dropLast(1) else pts
-        val keep = BooleanArray(open.size)
-        fun mark(ptsIdx: List<Int>) {
-            // DP over the chain of vertices [ptsIdx]; the shared implementation keeps its ends.
-            val m = app.fieldtick.geo.Simplify.mask(DoubleArray(ptsIdx.size) { open[ptsIdx[it]].x }, DoubleArray(ptsIdx.size) { open[ptsIdx[it]].y }, tol)
-            for (k in ptsIdx.indices) if (m[k]) keep[ptsIdx[k]] = true
-        }
-        if (l.closed) {
-            if (open.size <= 3) return l
-            var far = 1
-            var fd = -1.0
-            for (i in 1 until open.size) {
-                val d = Math.hypot(open[i].x - open[0].x, open[i].y - open[0].y)
-                if (d > fd) { fd = d; far = i }
-            }
-            mark((0..far).toList())
-            mark((far until open.size).toList() + 0) // wraps to vertex 0
-        } else {
-            mark(open.indices.toList())
-        }
+        if (l.closed && open.size <= 3) return l
+        val xs = DoubleArray(open.size) { open[it].x }
+        val ys = DoubleArray(open.size) { open[it].y }
+        val keep = if (l.closed) app.fieldtick.geo.Simplify.closedMask(xs, ys, tol) else app.fieldtick.geo.Simplify.mask(xs, ys, tol)
         val kept = l.points.filterIndexed { i, _ -> i < open.size && keep[i] }
         val out = if (l.closed) {
             if (kept.size < 3) return l

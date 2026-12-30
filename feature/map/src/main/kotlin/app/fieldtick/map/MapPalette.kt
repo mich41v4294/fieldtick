@@ -33,9 +33,6 @@ object MapPalette {
     /** Where the detector was last heard: the "connection lost" level colour. */
     val DETECTOR_LAST_HEARD: Int = LevelPalette.color(AlarmLevel.CONNECTION_LOST, LevelPalette.Variant.LIGHT)
 
-    /** `#rrggbb` for MapLibre style expressions. */
-    fun hex(argb: Int): String = "#%06x".format(argb and 0xFFFFFF)
-
     /** [argb] with its alpha channel replaced by [alpha] (0..255). */
     fun withAlpha(argb: Int, alpha: Int): Int = (argb and 0xFFFFFF) or (alpha.coerceIn(0, 255) shl 24)
 }

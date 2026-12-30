@@ -1,6 +1,7 @@
 package app.fieldtick.map
 
 import app.fieldtick.geo.LocalProjection
+import app.fieldtick.model.Argb
 
 /**
  * Builds the GeoJSON payloads for every overlay source. Property names here are the contract with
@@ -34,7 +35,7 @@ object OverlayGeoJson {
             b.rectangle(
                 c.bounds,
                 mapOf(
-                    P_COLOR to DoseColorScale.hex(scale.heatColorArgb(c.meanDoseRateMicroSvH)),
+                    P_COLOR to Argb.hex(scale.heatColorArgb(c.meanDoseRateMicroSvH)),
                     P_OPACITY to heatOpacity(c.sampleCount),
                     P_BAND to scale.band(c.meanDoseRateMicroSvH).ordinal,
                     P_COUNT to c.sampleCount,
@@ -61,7 +62,7 @@ object OverlayGeoJson {
                 f.lat, f.lon,
                 mapOf(
                     P_ID to f.id,
-                    P_COLOR to DoseColorScale.hex(FindStyle.colorArgb(f, scale)),
+                    P_COLOR to Argb.hex(FindStyle.colorArgb(f, scale)),
                     P_SHAPE to FindStyle.shapeOf(f, scale).name.lowercase(),
                     P_BUCKET to FindStyle.bucket(f, scale),
                     P_SELECTED to (f.id == selectedId),

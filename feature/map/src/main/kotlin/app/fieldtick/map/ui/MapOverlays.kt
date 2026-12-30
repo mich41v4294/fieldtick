@@ -13,6 +13,7 @@ import app.fieldtick.map.FindShape
 import app.fieldtick.map.FindStyle
 import app.fieldtick.map.GeoJsonBuilder
 import app.fieldtick.map.OverlayGeoJson
+import app.fieldtick.model.Argb
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.expressions.Expression.get
@@ -292,11 +293,11 @@ internal class MapOverlays {
         val TRACK_LAYERS = arrayOf(L_FROZEN_CASING, L_FROZEN, L_TAIL_CASING, L_TAIL, L_TAIL_DOT)
 
         private const val HEADING_IMAGE = "ft-heading-cone"
-        private val POSITION_COLOR = MapPalette.hex(MapPalette.POSITION)
-        private val STALE_COLOR = MapPalette.hex(MapPalette.POSITION_STALE)
-        private val GUIDE_COLOR = MapPalette.hex(MapPalette.POSITION)
+        private val POSITION_COLOR = Argb.hex(MapPalette.POSITION)
+        private val STALE_COLOR = Argb.hex(MapPalette.POSITION_STALE)
+        private val GUIDE_COLOR = Argb.hex(MapPalette.POSITION)
         /** Connection lost → where the detector was last heard: the shared level colour, not a copy. */
-        private val DETECTOR_COLOR = MapPalette.hex(MapPalette.DETECTOR_LAST_HEARD)
+        private val DETECTOR_COLOR = Argb.hex(MapPalette.DETECTOR_LAST_HEARD)
 
         /** A soft "beam" cone pointing up from the bitmap centre (the position dot sits on top). */
         private fun headingBitmap(density: Float): Bitmap {

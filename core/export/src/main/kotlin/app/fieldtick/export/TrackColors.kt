@@ -1,5 +1,6 @@
 package app.fieldtick.export
 
+import app.fieldtick.model.Argb
 import java.util.Locale
 
 /**
@@ -19,10 +20,10 @@ object TrackColors {
     const val FIND_RGB: Int = 0xFF0000
 
     /** `RRGGBB`, upper case. */
-    fun hexNoHash(rgb: Int): String = String.format(Locale.ROOT, "%06X", rgb and 0xFFFFFF)
+    fun hexNoHash(rgb: Int): String = hex(rgb).substring(1)
 
     /** `#RRGGBB`, upper case. */
-    fun hex(rgb: Int): String = "#" + hexNoHash(rgb)
+    fun hex(rgb: Int): String = Argb.hex(rgb)
 
     /** KML `aabbggrr`, lower case; [alpha] 0..255. */
     fun kml(rgb: Int, alpha: Int = 0xFF): String {

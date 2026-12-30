@@ -220,6 +220,16 @@ internal fun GalleryTokens() {
             "chip" to FtSize.chip, "illustration" to FtSize.illustration, "loading" to FtSize.loading, "loadingContained" to FtSize.loadingContained,
         ).forEach { (n, v) -> Swatch(n, v.value.toInt().toString() + " dp", Modifier.size(v), MaterialTheme.colorScheme.secondary) }
     }
+    FtSection(header = "FtElevation") {
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.l), modifier = Modifier.padding(FtSpacing.s)) {
+            listOf("tonal" to FtElevation.tonal, "chip" to FtElevation.chip, "floating" to FtElevation.floating, "sheet" to FtElevation.sheet).forEach { (n, v) ->
+                androidx.compose.material3.Surface(
+                    modifier = Modifier.size(FtSize.touch + FtSpacing.l), shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = v,
+                ) { Box(contentAlignment = Alignment.Center) { Text("$n\n${v.value.toInt()}\u00A0dp", style = MaterialTheme.typography.labelSmall) } }
+            }
+        }
+    }
     FtSection(header = "FtAlpha (primary at each step)") {
         listOf(
             "disabledContainer" to FtAlpha.disabledContainer, "disabled" to FtAlpha.disabled, "tintDark" to FtAlpha.tintDark,

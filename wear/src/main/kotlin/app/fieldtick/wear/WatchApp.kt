@@ -1,5 +1,6 @@
 package app.fieldtick.wear
 
+import app.fieldtick.appinfo.AppInfo
 import android.app.Application
 import android.os.Build
 import app.fieldtick.model.crash.CrashHandler
@@ -34,10 +35,8 @@ class WatchApp : Application() {
     }
 
     private fun header(): String {
-        val pi = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
-        @Suppress("DEPRECATION")
-        val code = pi?.longVersionCode
-        return "app=$packageName version=${pi?.versionName} ($code)\n" +
+        val info = AppInfo.of(this)
+        return "app=$packageName version=${info.versionName} (${info.versionCode})\n" +
             "android=${Build.VERSION.RELEASE} sdk=${Build.VERSION.SDK_INT} device=${Build.MANUFACTURER} ${Build.MODEL}\n" +
             "process=" + getProcessName()
     }

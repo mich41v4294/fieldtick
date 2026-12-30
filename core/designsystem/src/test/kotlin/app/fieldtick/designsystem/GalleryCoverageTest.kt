@@ -24,6 +24,7 @@ class GalleryCoverageTest {
         "FieldTickTheme" to "wrapper every gallery page already runs inside",
         "ProvideGloveMode" to "composition-local provider, no visual output (glove mode is shown by the glove screenshots)",
         "ProvideTickingNow" to "composition-local provider, no visual output",
+        "SyncWindowBackground" to "non-visual side effect: paints the activity window background to match the theme",
         "FtTrackedText" to "internal plumbing of the row components (line counting), shown through every row",
     )
 
@@ -46,7 +47,8 @@ class GalleryCoverageTest {
                 val name = m.groupValues[2]
                 if (visibility != "private" && visibility != "internal" && name.first().isUpperCase()) names += name
             }
-            tokenObject.findAll(text).forEach { names += it.groupValues[1] }
+            // `Ft...Tags` objects only hold test-tag constants (no visual output): not tokens.
+            tokenObject.findAll(text).forEach { if (!it.groupValues[1].endsWith("Tags")) names += it.groupValues[1] }
         }
         assertTrue("scan found suspiciously few components: $names", names.size > 25)
         val missing = names.filter { it !in ALLOWED && !Regex("""\b$it\b""").containsMatchIn(gallery) }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -320,7 +321,7 @@ private fun PlotCard(
             }
             Legend(state, model.subtracted, plotState, colors, actions, Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(6.dp))
-            val plotMod = if (plotHeight != null) Modifier.fillMaxWidth().height(plotHeight) else Modifier.fillMaxWidth().weight(1f)
+            val plotMod = if (plotHeight != null) Modifier.fillMaxWidth().height(plotHeight) else Modifier.fillMaxWidth().weight(1f).heightIn(min = 240.dp)
             SpectrumPlot(
                 content = content,
                 state = plotState,
@@ -733,6 +734,23 @@ private fun SectionLabel(text: String) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ConnectedToggleRow(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    // At large font scales the labels would be clipped in one row: stack the options, each with its full label.
+    if (LocalDensity.current.fontScale >= 1.5f) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            options.forEachIndexed { i, label ->
+                ToggleButton(
+                    checked = i == selected,
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    onCheckedChange = { onSelect(i) },
+                    modifier = Modifier.fillMaxWidth().semantics { role = Role.RadioButton },
+                    colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+                ) {
+                    Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         options.forEachIndexed { i, label ->
             ToggleButton(

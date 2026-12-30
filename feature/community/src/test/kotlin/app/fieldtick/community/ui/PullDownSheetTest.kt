@@ -45,12 +45,12 @@ class PullDownSheetTest {
             }
         }
 
-        rule.onNodeWithTag("community_pull_down_sheet").assertExists()
+        rule.onNodeWithTag("ft_map_sheet").assertExists()
         rule.onNodeWithText("Route details").assertExists()
         rule.onNodeWithTag("map").performClick()
         assertThat(mapClicks).isEqualTo(1)
 
-        rule.onNodeWithTag("community_pull_down_sheet_handle").performTouchInput {
+        rule.onNodeWithTag("ft_map_sheet_handle").performTouchInput {
             swipe(
                 Offset(center.x, center.y),
                 Offset(center.x, center.y + 500),
@@ -72,7 +72,7 @@ class PullDownSheetTest {
         }
 
         // Below the dismiss distance (96 dp) and slow: the sheet must return to rest, not close.
-        rule.onNodeWithTag("community_pull_down_sheet_handle").performTouchInput {
+        rule.onNodeWithTag("ft_map_sheet_handle").performTouchInput {
             swipe(
                 Offset(center.x, center.y),
                 Offset(center.x, center.y + 40),
@@ -81,7 +81,7 @@ class PullDownSheetTest {
         }
         rule.waitForIdle()
         assertThat(closed).isFalse()
-        rule.onNodeWithTag("community_pull_down_sheet").assertExists()
+        rule.onNodeWithTag("ft_map_sheet").assertExists()
         rule.onNodeWithText("Point details").assertExists()
     }
 
@@ -95,7 +95,7 @@ class PullDownSheetTest {
             }
         }
 
-        rule.onNodeWithTag("community_pull_down_sheet_handle").performTouchInput {
+        rule.onNodeWithTag("ft_map_sheet_handle").performTouchInput {
             swipe(
                 Offset(center.x, center.y),
                 Offset(center.x, center.y + 60),

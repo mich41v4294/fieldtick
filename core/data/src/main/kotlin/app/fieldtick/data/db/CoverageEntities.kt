@@ -82,6 +82,19 @@ data class SurveyArea(
     val groupProposerHex: String? = null,
 )
 
+/**
+ * Rows read through Android's 2 MB cursor window: an area whose polygon (or running sweep plan) text is longer than this is
+ * skipped / blanked by the list queries instead of throwing `SQLiteBlobTooBigException`. Normal areas (at most 5 000 vertices,
+ * about 110 000 characters) are far below it.
+ */
+const val AREA_MAX_READ_CHARS = 1_000_000
+
+/** Every [SurveyArea] column; the sweep plan of an oversized row reads as null (the lines are regenerated). */
+private const val AREA_COLUMNS =
+    "id, name, polygon, createdWallMs, sourceLabel, sweepActive, sweepSpacingM, sweepBearingDeg, sweepStartLat, sweepStartLon, " +
+        "sweepStartedWallMs, groupPlanId, kind, circleLat, circleLon, circleRadiusM, lastSweptWallMs, elevationSamples, " +
+        "CASE WHEN length(sweepPlan) > $AREA_MAX_READ_CHARS THEN NULL ELSE sweepPlan END AS sweepPlan, groupProposerHex"
+
 /** Where an area came from. */
 enum class AreaKind { DRAWN, WALKED, CIRCLE, IMPORTED;
 
@@ -184,14 +197,27 @@ interface CoverageDao {
     suspend fun cellCount(sessionId: Long): Int
 
     // ---- Areas of interest / sweep
-    @Query("SELECT * FROM survey_areas ORDER BY createdWallMs DESC, id DESC")
+    @Query("SELECT $AREA_COLUMNS FROM survey_areas WHERE length(polygon) <= $AREA_MAX_READ_CHARS ORDER BY createdWallMs DESC, id DESC")
     fun observeAreas(): Flow<List<SurveyArea>>
 
-    @Query("SELECT * FROM survey_areas ORDER BY createdWallMs DESC, id DESC")
+    @Query("SELECT $AREA_COLUMNS FROM survey_areas WHERE length(polygon) <= $AREA_MAX_READ_CHARS ORDER BY createdWallMs DESC, id DESC")
     suspend fun areas(): List<SurveyArea>
 
-    @Query("SELECT * FROM survey_areas WHERE id = :id")
+    @Query("SELECT $AREA_COLUMNS FROM survey_areas WHERE id = :id AND length(polygon) <= $AREA_MAX_READ_CHARS")
     suspend fun area(id: Long): SurveyArea?
+
+    /** Areas too big to read through the cursor window (saved by older versions); see `CoverageRepository.repairOversizedAreas`. */
+    @Query("SELECT id FROM survey_areas WHERE length(polygon) > $AREA_MAX_READ_CHARS")
+    suspend fun oversizedAreaIds(): List<Long>
+
+    @Query("SELECT length(polygon) FROM survey_areas WHERE id = :id")
+    suspend fun polygonLength(id: Long): Int
+
+    @Query("SELECT substr(polygon, :from, :count) FROM survey_areas WHERE id = :id")
+    suspend fun polygonChunk(id: Long, from: Int, count: Int): String
+
+    @Query("UPDATE survey_areas SET polygon = :polygon WHERE id = :id")
+    suspend fun setPolygonText(id: Long, polygon: String)
 
     @Insert
     suspend fun insertArea(area: SurveyArea): Long

@@ -35,7 +35,6 @@ import app.fieldtick.detector.LinkDiagnosticKind
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.ReadingStamper
 import app.fieldtick.detector.SubscribeMode
-import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.WriteType
 import app.fieldtick.detector.readDeviceInformation
 import kotlinx.coroutines.channels.Channel
@@ -115,7 +114,7 @@ class AtomConnection(
                 is AtomProtocol.Parsed.Bad -> { badFrames++; data.trySend(Item.Bad(r.reason)) }
             }
         }
-        transport.setLinkListener { if (it is TransportEvent.Disconnected) abort("link lost: ${it.reason}") }
+        abortOnLinkEvents(transport)
     }
 
     override fun onAbort(reason: String) { data.close(DetectorLinkLostException(reason)) }
@@ -180,16 +179,8 @@ class AtomConnection(
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
-    override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
-        DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
-        is DetectorCommand.ReadDiagnostics -> diagnostics() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), emptyMap()) as R
-        else -> throw IllegalStateException("${command.name} reached perform() without capability")
-    }
-
-    private fun firmwareInfo() = FirmwareInfo(
-        components = identity!!.firmware,
+    override suspend fun readFirmwareInfo() = FirmwareInfo(
+        components = ident.firmware,
         details = listOfNotNull(
             dis.modelNumber?.let { DiagnosticEntry(DiagnosticKeys.HW_PRODUCT_NAME, "Model number (DIS)", it) },
             dis.hardwareRevision?.let { DiagnosticEntry("hw.revision", "Hardware revision", it) },
@@ -199,20 +190,14 @@ class AtomConnection(
         updatePath = FirmwareUpdatePath.Unknown,
     )
 
-    private suspend fun diagnostics(): DetectorDiagnostics {
-        val id = identity!!
+    override suspend fun readDiagnostics(experimental: Boolean): DetectorDiagnostics {
+        val id = ident
         val rssi = transport.readRssi()
         val f = lastFrame
         return DetectorDiagnostics(
             identity = id,
             sections = listOf(
-                DiagnosticSection(DiagnosticSectionId.IDENTITY, listOf(
-                    DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", id.vendor),
-                    DiagnosticEntry(DiagnosticKeys.MODEL, "Model", id.model),
-                    DiagnosticEntry(DiagnosticKeys.SERIAL, "Serial number", id.serial, sensitive = true,
-                        note = if (dis.serialNumber == null) "Bluetooth address; the device reports no serial number" else null),
-                    DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
-                )),
+                identitySection("Serial number", serialNote = if (dis.serialNumber == null) "Bluetooth address; the device reports no serial number" else null),
                 DiagnosticSection(DiagnosticSectionId.FIRMWARE, listOf(
                     DiagnosticEntry(DiagnosticKeys.FW_APPLICATION, "Firmware", id.applicationFirmware?.version ?: UNKNOWN_VERSION),
                 )),
@@ -232,7 +217,7 @@ class AtomConnection(
                     DiagnosticEntry("link.bad_frames", "Frames rejected", "$badFrames"),
                 )),
             ),
-            firmware = firmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.wallMs(),
+            firmware = readFirmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.wallMs(),
         )
     }
 

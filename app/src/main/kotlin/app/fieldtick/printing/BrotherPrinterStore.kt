@@ -1,7 +1,9 @@
 package app.fieldtick.printing
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
+import app.fieldtick.prefs.KeyValueStore
 import android.content.Context
-import android.content.SharedPreferences
 import app.fieldtick.brother.BrotherModel
 import app.fieldtick.brother.LinkKind
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -86,8 +88,8 @@ object PrinterAddress {
 }
 
 /** Persistent list of configured printers plus the default one. Small, synchronous, process-wide. */
-class BrotherPrinterStore(private val prefs: SharedPreferences) {
-    constructor(context: Context) : this(context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE))
+class BrotherPrinterStore(private val prefs: KeyValueStore) {
+    constructor(context: Context) : this(SharedPreferencesKeyValueStore.open(context, PrefsFiles.BROTHER_PRINTERS))
 
     private val _printers = MutableStateFlow(BrotherPrinterCodec.decode(prefs.getString(KEY_LIST, null)))
     private val _defaultId = MutableStateFlow(prefs.getString(KEY_DEFAULT, null))
@@ -116,19 +118,18 @@ class BrotherPrinterStore(private val prefs: SharedPreferences) {
 
     @Synchronized
     fun setDefault(id: String?) {
-        prefs.edit().apply { if (id == null) remove(KEY_DEFAULT) else putString(KEY_DEFAULT, id) }.apply()
+        prefs.edit { if (id == null) remove(KEY_DEFAULT) else putString(KEY_DEFAULT, id) }
         _defaultId.value = id
     }
 
     fun get(id: String): BrotherPrinter? = _printers.value.firstOrNull { it.id == id }
 
     private fun save(list: List<BrotherPrinter>) {
-        prefs.edit().putString(KEY_LIST, BrotherPrinterCodec.encode(list)).apply()
+        prefs.edit { putString(KEY_LIST, BrotherPrinterCodec.encode(list)) }
         _printers.value = list
     }
 
     companion object {
-        const val FILE = "fieldtick_brother_printers"
         private const val KEY_LIST = "printers"
         private const val KEY_DEFAULT = "default"
     }

@@ -1,5 +1,6 @@
 package app.fieldtick.ui.checksource
 
+import app.fieldtick.codec.Csv
 import app.fieldtick.data.db.CheckRunRecord
 import app.fieldtick.data.db.CheckSourceRecord
 import app.fieldtick.prefs.UiPrefs
@@ -146,8 +147,5 @@ object CheckSourceCsv {
     private fun num(v: Double?): String = if (v == null || !v.isFinite()) "" else java.math.BigDecimal(v).round(java.math.MathContext(6)).stripTrailingZeros().toPlainString()
 
     /** Quoted when needed; a leading `=`, `+`, `-` or `@` is neutralised so a spreadsheet never runs a source name as a formula. */
-    private fun text(s: String): String {
-        val safe = if (s.isNotEmpty() && s[0] in "=+-@\t\r") "'$s" else s
-        return if (safe.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + safe.replace("\"", "\"\"") + "\"" else safe
-    }
+    private fun text(s: String): String = Csv.field(s)
 }

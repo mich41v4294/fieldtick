@@ -55,10 +55,17 @@ Community map data (read at run time, never bundled):
   taken from Safecast/safecastapi (cron/dump_measurements_ios.sql, MIT-licensed repository);
   reimplemented, no code copied. "Safecast" is a trademark of the Momoko Ito Foundation.
 
-Bundled map data: simplified national border polygons (CZ, SK, PL, DE, AT, HU, SI) in
-feature/map CountryBorders.kt, derived from Natural Earth ne_50m_admin_0_countries
-(https://www.naturalearthdata.com, public domain; credit "Made with Natural Earth" given as a
-courtesy). They only decide which terrain/LIDAR tiles are requested.
+Bundled map data: simplified country border polygons for the LiDAR providers (CZ, SK, PL, DE, AT,
+HU, SI, CH, FR, ES, BE, NL, GB, IT) in the resource feature/map/src/main/resources/fieldtick/borders.bin,
+derived from OpenStreetMap admin_level=2 boundary relations (snapshot of 2026-12-29, simplified to
+about 10 m and clipped to each provider's coverage box). © OpenStreetMap contributors, Open Database
+Licence 1.0 (https://www.openstreetmap.org/copyright). That one file is a derived database and is
+offered under the ODbL (tools/borders/DATA_LICENCE.md; generator and source description in
+tools/borders); the rest of FieldTick stays under Apache-2.0. The polygons only decide which LiDAR
+tiles are requested and where a tile is made transparent.
+
+Natural Earth (https://www.naturalearthdata.com, public domain): the low-zoom shaded-relief
+background raster served through OpenFreeMap; credit "Made with Natural Earth" given as a courtesy.
 
 Map imagery, satellite and terrain layers (read at run time, never bundled):
 - EOX IT Services GmbH, Sentinel-2 cloudless 2016 mosaic (global satellite imagery): required

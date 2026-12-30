@@ -1,5 +1,6 @@
 package app.fieldtick.integration.schema
 
+import app.fieldtick.codec.JsonText
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -116,27 +117,8 @@ object IntegrationJson {
         return if (s == "-0") "0" else s
     }
 
-    /** Escapes a JSON string per RFC 8259. */
-    fun escapeString(s: String): String = buildString(s.length + 2) {
-        append('"')
-        for (ch in s) {
-            when (ch) {
-                '"' -> append("\\\"")
-                '\\' -> append("\\\\")
-                '\b' -> append("\\b")
-                '\u000C' -> append("\\f")
-                '\n' -> append("\\n")
-                '\r' -> append("\\r")
-                '\t' -> append("\\t")
-                else -> if (ch.code < 0x20) {
-                    append("\\u%04x".format(ch.code))
-                } else {
-                    append(ch)
-                }
-            }
-        }
-        append('"')
-    }
+    /** Escapes a JSON string per RFC 8259 (the shared [JsonText.quote]). */
+    fun escapeString(s: String): String = JsonText.quote(s)
 }
 
 /** Small deterministic JSON object builder (used by both schema and MQTT HA discovery). */

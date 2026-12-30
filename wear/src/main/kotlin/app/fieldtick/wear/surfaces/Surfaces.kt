@@ -5,12 +5,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.SharedPreferences
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
-import androidx.core.content.edit
+import app.fieldtick.prefs.KeyValueStore
+import app.fieldtick.prefs.PrefsFiles
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
 import android.provider.Settings
 import app.fieldtick.wear.LiveStore
 import androidx.wear.tiles.TileService
@@ -45,7 +46,6 @@ import kotlinx.coroutines.launch
  */
 object Surfaces {
     private const val TAG = "FieldTick"
-    private const val PREFS = "surfaces"
     private const val KEY_SNAPSHOT = "snapshot"
     private const val KEY_ACTIVE_COMPLICATIONS = "active_complications"
     private const val KEY_TILE_ACTIVE = "tile_active"
@@ -65,8 +65,7 @@ object Surfaces {
     private var watchdog: Job? = null
     @Volatile private var screenReceiverRegistered = false
 
-    private fun prefs(context: Context): SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(context: Context): KeyValueStore = SharedPreferencesKeyValueStore.open(context, PrefsFiles.WATCH_SURFACES)
 
     // ---- Snapshot ------------------------------------------------------------------------------------------
 
@@ -194,7 +193,10 @@ object Surfaces {
                     }
                 },
                 IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) },
-                ContextCompat.RECEIVER_NOT_EXPORTED,
+                // Screen on/off are protected system broadcasts (no other app can send them). NOT_EXPORTED would make
+                // androidx guard the receiver with an app-private permission below API 33, which the system does not hold,
+                // so the broadcast would never arrive on Wear OS 3 (API 30) watches.
+                ContextCompat.RECEIVER_EXPORTED,
             )
         }.onFailure { Log.w(TAG, "screen receiver failed", it) }
     }
@@ -208,7 +210,7 @@ object Surfaces {
 
     private fun updateActive(context: Context, change: (Set<String>) -> Set<String>) = synchronized(lock) {
         val p = prefs(context)
-        val now = change(p.getStringSet(KEY_ACTIVE_COMPLICATIONS, emptySet()).orEmpty().toSet())
+        val now = change(p.getStringSet(KEY_ACTIVE_COMPLICATIONS))
         p.edit { putStringSet(KEY_ACTIVE_COMPLICATIONS, now) }
     }
 
@@ -218,7 +220,7 @@ object Surfaces {
      */
     private fun hasActiveComplications(context: Context): Boolean {
         val p = prefs(context)
-        return !p.contains(KEY_ACTIVE_COMPLICATIONS) || p.getStringSet(KEY_ACTIVE_COMPLICATIONS, emptySet())!!.isNotEmpty()
+        return !p.contains(KEY_ACTIVE_COMPLICATIONS) || p.getStringSet(KEY_ACTIVE_COMPLICATIONS).isNotEmpty()
     }
 
     fun setTileActive(context: Context, active: Boolean) {

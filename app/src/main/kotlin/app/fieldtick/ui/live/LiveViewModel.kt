@@ -1,5 +1,6 @@
 package app.fieldtick.ui.live
 
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.ui.map.CompassHeadingSource
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
@@ -181,7 +182,7 @@ class LiveViewModel(
         viewModelScope.launch {
             survey.map { it.rock.savedRockId }.distinctUntilChanged().collect { id ->
                 if (id == null) return@collect
-                val rank = runCatching { records.rockRank(id) }.getOrNull()
+                val rank = runCatchingCancellable { records.rockRank(id) }.getOrNull()
                 local.update { it.copy(rank = rank, rankedRockId = id) }
             }
         }
@@ -209,7 +210,7 @@ class LiveViewModel(
         onOpenCarMode = onOpenCarMode,
         onToggleHero = {
             viewModelScope.launch {
-                runCatching { updateSettings { s ->
+                runCatchingCancellable { updateSettings { s ->
                     val next = if (s.display.hero == HeroValue.DOSE_RATE) HeroValue.CPS else HeroValue.DOSE_RATE
                     s.copy(display = s.display.copy(hero = next))
                 } }
@@ -217,12 +218,12 @@ class LiveViewModel(
         },
         onToggleMute = commands::toggleMute,
         onSelectSoundProfile = { id ->
-            viewModelScope.launch { runCatching { updateSettings { s -> s.copy(audio = s.audio.copy(soundProfile = id)) } } }
+            viewModelScope.launch { runCatchingCancellable { updateSettings { s -> s.copy(audio = s.audio.copy(soundProfile = id)) } } }
         },
         onAnnounce = commands::announceNow,
         onMarkFind = {
             viewModelScope.launch {
-                val id = runCatching { commands.markFind() }.getOrNull()
+                val id = runCatchingCancellable { commands.markFind() }.getOrNull()
                 _messages.trySend(if (id != null) LiveMessage.FindSaved(id, surveyState.value.finds.count) else LiveMessage.FindNotSaved)
             }
         },
@@ -260,7 +261,7 @@ class LiveViewModel(
                 viewModelScope.launch {
                     // Only a find the engine created for this measurement may go with it (not one marked before).
                     val createdFind = rock.savedFindId.takeIf { rock.savedFindCreated }
-                    runCatching { records.discardRock(rock.savedRockId, createdFind, rock.savedSpectrumId, result.startedAtWallMs) }
+                    runCatchingCancellable { records.discardRock(rock.savedRockId, createdFind, rock.savedSpectrumId, result.startedAtWallMs) }
                         .onSuccess { _messages.trySend(LiveMessage.RockDiscarded) }
                         .onFailure { _messages.trySend(LiveMessage.Error(it.message ?: "")) }
                 }
@@ -268,7 +269,7 @@ class LiveViewModel(
         },
         onPeakEnabledChange = { on ->
             viewModelScope.launch {
-                runCatching { updateSettings { s -> s.copy(alarm = s.alarm.copy(peakLocatorEnabled = on)) } }
+                runCatchingCancellable { updateSettings { s -> s.copy(alarm = s.alarm.copy(peakLocatorEnabled = on)) } }
                 _messages.trySend(LiveMessage.PeakLocator(on))
             }
         },
@@ -276,7 +277,7 @@ class LiveViewModel(
         onPeakNavigate = { surveyState.value.peak.estimate?.let { onNavigateToPeak(it.lat, it.lon) } },
         onPeakMarkFind = {
             viewModelScope.launch {
-                val id = runCatching { commands.markPeakFind() }.getOrNull()
+                val id = runCatchingCancellable { commands.markPeakFind() }.getOrNull()
                 _messages.trySend(if (id != null) LiveMessage.FindSaved(id, surveyState.value.finds.count) else LiveMessage.FindNotSaved)
             }
         },
@@ -287,7 +288,7 @@ class LiveViewModel(
         onPinpointAudioChange = commands::setPinpointAudio,
         onPinpointMarkFind = {
             viewModelScope.launch {
-                val id = runCatching { commands.markFind() }.getOrNull()
+                val id = runCatchingCancellable { commands.markFind() }.getOrNull()
                 if (id != null) {
                     commands.stopPinpoint()
                     commands.dismissPeak()

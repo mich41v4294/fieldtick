@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="dinfo_title">Detector details</string>
-    <string name="dinfo_back">Back</string>
     <string name="dinfo_refresh">Refresh</string>
     <string name="dinfo_export">Export as text</string>
     <string name="dinfo_loading">Reading detector information…</string>

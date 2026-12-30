@@ -1,5 +1,6 @@
 package app.fieldtick.group
 
+import app.fieldtick.codec.Hex
 import java.math.BigInteger
 import java.security.AlgorithmParameters
 import java.security.KeyFactory

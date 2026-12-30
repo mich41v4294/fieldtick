@@ -1,5 +1,6 @@
 package app.fieldtick.export
 
+import app.fieldtick.codec.XmlText
 import app.fieldtick.model.CustomMapArea
 import app.fieldtick.model.CustomMapBounds
 import app.fieldtick.model.CustomMapLayer
@@ -1050,16 +1051,11 @@ object GpxReader {
             }
             for ((key, value) in attributes) sb.append(" $key=\"${escape(value)}\"")
             if (children.isEmpty() && text.isEmpty()) return sb.append("/>").toString()
-            sb.append('>').append(escape(text))
+            sb.append('>').append(XmlText.escapeText(text))
             children.forEach { sb.append(it.toXml()) }
             return sb.append("</$tag>").toString()
         }
 
-        private fun escape(value: String): String = buildString(value.length) {
-            for (c in value) when (c) {
-                '&' -> append("&amp;"); '<' -> append("&lt;"); '>' -> append("&gt;")
-                '"' -> append("&quot;"); '\'' -> append("&apos;"); else -> append(c)
-            }
-        }
+        private fun escape(value: String): String = XmlText.escapeAttr(value)
     }
 }

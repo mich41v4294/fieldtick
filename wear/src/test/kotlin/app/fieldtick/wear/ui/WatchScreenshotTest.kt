@@ -76,7 +76,7 @@ abstract class WatchScreenshotTest(private val sizeName: String) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             FieldTickTheme {
-                CompositionLocalProvider(LocalAmbient provides ambient) { content() }
+                CompositionLocalProvider(LocalAmbient provides ambient, LocalWatchTimeSource provides PinnedWatchTime) { content() }
             }
         }
         compose.mainClock.advanceTimeBy(3_000)

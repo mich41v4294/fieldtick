@@ -87,8 +87,9 @@ class GpxWriterTest {
 
     @Test
     fun structure_waypointsBeforeTrack_extensionsLast_segmentsSplit() {
+        TestSupport.writeSample("track.gpx", GpxWriter.toString(Geo.track(), Geo.finds))
+        // Default: one plain trk with a trkseg per continuous segment; the opt-in colours are in ExportColoursTest.
         val xml = GpxWriter.toString(Geo.track(), Geo.finds)
-        TestSupport.writeSample("track.gpx", xml)
         val root = TestSupport.parseXml(xml).documentElement
         assertThat(root.namespaceURI).isEqualTo(GpxWriter.GPX_NAMESPACE)
         assertThat(root.getAttribute("version")).isEqualTo("1.1")
@@ -237,7 +238,8 @@ class GeoJsonWriterTest {
         val root = parse(s)
         assertThat(root["type"]).isEqualTo("FeatureCollection")
         val features = root["features"] as List<Map<String, Any?>>
-        assertThat(features).hasSize(3)
+        // data feature + 4 coloured band runs (see ExportColoursTest) + 2 finds
+        assertThat(features).hasSize(7)
         val track = features[0]
         val geom = track["geometry"] as Map<String, Any?>
         assertThat(geom["type"]).isEqualTo("MultiLineString")
@@ -252,7 +254,7 @@ class GeoJsonWriterTest {
         val times = cp["times"] as List<List<String>>
         assertThat(times[0][0]).isEqualTo("2025-12-23T08:56:55.347Z")
         assertThat((cp["doseRateMicroSvH"] as List<List<Double>>)[0]).containsExactly(0.1, 0.5, 0.5, 2.0, 0.1).inOrder()
-        val find = features[1]
+        val find = features[5]
         assertThat((find["geometry"] as Map<String, Any?>)["coordinates"]).isEqualTo(listOf(12.9105678, 50.3701234, 712.3))
         val fp = find["properties"] as Map<String, Any?>
         assertThat(fp["kind"]).isEqualTo("find")
@@ -279,7 +281,7 @@ class GeoJsonWriterTest {
         val dose = ((features[0]["properties"] as Map<String, Any?>)["coordinateProperties"] as Map<String, Any?>)["doseRateMicroSvH"] as List<Any?>
         assertThat(dose[0]).isNull()
         // samplePoints: one Point per sample, including the lone one.
-        assertThat(features.drop(1).map { (it["properties"] as Map<String, Any?>)["kind"] }).containsExactly("sample", "sample", "sample")
+        assertThat(features.drop(1).map { (it["properties"] as Map<String, Any?>)["kind"] }).containsExactly("track-band", "sample", "sample", "sample")
     }
 
     @Suppress("UNCHECKED_CAST")

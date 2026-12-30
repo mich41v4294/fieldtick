@@ -1,5 +1,6 @@
 package app.fieldtick.ui.settings
 
+import app.fieldtick.appinfo.AppInfo
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -15,6 +16,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.fieldtick.DriveSupport
 import app.fieldtick.FieldTickApp
 import app.fieldtick.R
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.settings.R as SettingsR
 import app.fieldtick.audio.AlertKind
 import app.fieldtick.audio.AnnouncerState
@@ -163,7 +165,7 @@ class SettingsViewModel(
     private var driveInstance: DriveBackup? = null
     private val driveFlow: Flow<DriveBackup?> = deps.drive?.let { get ->
         flow {
-            val d = runCatching { withContext(deps.io) { get() } }.getOrNull()
+            val d = runCatchingCancellable { withContext(deps.io) { get() } }.getOrNull()
             driveInstance = d
             emit(d)
         }
@@ -356,7 +358,7 @@ class SettingsViewModel(
     fun refreshOnResume() {
         viewModelScope.launch {
             val missing = withContext(deps.io) { runCatching { deps.missingPermissions() }.getOrDefault(0) }
-            val saved = withContext(deps.io) { runCatching { deps.savedTarget() }.getOrNull() }
+            val saved = withContext(deps.io) { runCatchingCancellable { deps.savedTarget() }.getOrNull() }
             val hasData = deps.backupPrefs != null && withContext(deps.io) { runCatching { deps.hasBackupData() }.getOrDefault(false) }
             val snapshot = runCatching { deps.setupSnapshot() }.onFailure { if (it is CancellationException) throw it }.getOrNull()
             local.update { it.copy(setupIssues = missing, setupSnapshot = snapshot, savedTarget = saved, hasBackupData = hasData) }
@@ -475,7 +477,7 @@ class SettingsViewModel(
         }
         if (watch != null) {
             val msg = AlarmMessage(level, deps.strings(R.string.ft_settings_test_alarm_watch))
-            viewModelScope.launch { runCatching { watch(msg) } }
+            viewModelScope.launch { runCatchingCancellable { watch(msg) } }
         }
     }
 
@@ -501,7 +503,7 @@ class SettingsViewModel(
     private fun probeWatch() {
         val probe = deps.watchProbe ?: return
         viewModelScope.launch {
-            val r = runCatching { probe.probe() }.getOrElse { WatchProbeResult(unavailable = true) }
+            val r = runCatchingCancellable { probe.probe() }.getOrElse { WatchProbeResult(unavailable = true) }
             local.update { l ->
                 // A probe that sees no watch (or no app) invalidates an older successful ping.
                 val ping = when {
@@ -530,7 +532,7 @@ class SettingsViewModel(
                 else SettingsMessage(R.string.ft_settings_msg_ping_failed),
             )
             if (deps.watchProbe != null) {
-                val r = runCatching { deps.watchProbe.probe() }.getOrNull()
+                val r = runCatchingCancellable { deps.watchProbe.probe() }.getOrNull()
                 if (r != null) local.update { it.copy(probe = r) }
             }
         }
@@ -575,13 +577,13 @@ class SettingsViewModel(
     }
 
     fun disconnectDrive() = withDrive { d ->
-        runCatching { withContext(deps.io) { d.disconnect() } }
+        runCatchingCancellable { withContext(deps.io) { d.disconnect() } }
         local.update { it.copy(backups = emptyList()) }
         _messages.trySend(SettingsMessage(DriveSupport.Msg.DISCONNECTED))
     }
 
     fun backupNow() = withDrive { d ->
-        runCatching { withContext(deps.io) { d.scheduleBackupNow() } }
+        runCatchingCancellable { withContext(deps.io) { d.scheduleBackupNow() } }
             .onSuccess { _messages.trySend(SettingsMessage(R.string.ft_settings_msg_backup_scheduled)) }
             .onFailure { e -> _messages.trySend(SettingsMessage(R.string.ft_settings_msg_backup_failed, listOf(e.message ?: "?"))) }
     }
@@ -614,13 +616,13 @@ class SettingsViewModel(
     }
 
     fun setAutoBackup(enabled: Boolean) = withDrive { d ->
-        runCatching { withContext(deps.io) { d.updateSchedule(d.schedule.value.copy(periodicEnabled = enabled)) } }
+        runCatchingCancellable { withContext(deps.io) { d.updateSchedule(d.schedule.value.copy(periodicEnabled = enabled)) } }
             .onFailure { e -> _messages.trySend(SettingsMessage(R.string.ft_settings_msg_schedule_failed, listOf(e.message ?: "?"))) }
     }
 
     private fun withDrive(block: suspend (DriveBackup) -> Unit) {
         viewModelScope.launch {
-            val d = driveInstance ?: deps.drive?.let { get -> runCatching { withContext(deps.io) { get() } }.getOrNull() }
+            val d = driveInstance ?: deps.drive?.let { get -> runCatchingCancellable { withContext(deps.io) { get() } }.getOrNull() }
             if (d == null) {
                 _messages.trySend(SettingsMessage(DriveSupport.Msg.NOT_CONFIGURED))
                 return@launch
@@ -752,7 +754,7 @@ class SettingsViewModel(
                 }
                 is FolderCheck.Unsupported -> {
                     // Keep nothing of a folder we can't use (unless it's the one already configured).
-                    val current = runCatching { deps.backupPrefs?.first()?.folder?.treeUri }.getOrNull()
+                    val current = runCatchingCancellable { deps.backupPrefs?.first()?.folder?.treeUri }.getOrNull()
                     if (current != tree.toString()) runCatching { port.releaseFolder(tree) }
                     local.update { it.copy(folderPick = check) }
                 }
@@ -815,8 +817,8 @@ class SettingsViewModel(
     fun refreshPendingRestore() {
         val port = deps.pendingRestore ?: return
         viewModelScope.launch {
-            val status = runCatching { port.status() }.getOrNull() ?: return@launch
-            val blockedAt = if (status == PendingRestoreStatus.BLOCKED) runCatching { port.blockedByDataAt() }.getOrNull() else null
+            val status = runCatchingCancellable { port.status() }.getOrNull() ?: return@launch
+            val blockedAt = if (status == PendingRestoreStatus.BLOCKED) runCatchingCancellable { port.blockedByDataAt() }.getOrNull() else null
             local.update { it.copy(pendingRestore = status.toUi(), pendingRestoreBlockedAt = blockedAt) }
         }
     }
@@ -826,7 +828,7 @@ class SettingsViewModel(
         _restartPending.value = false
         val port = deps.pendingRestore ?: return
         viewModelScope.launch {
-            val ok = runCatching { port.discard() }.getOrDefault(false)
+            val ok = runCatchingCancellable { port.discard() }.getOrDefault(false)
             _messages.trySend(SettingsMessage(if (ok) R.string.ft_settings_msg_restore_discarded else R.string.ft_settings_msg_restore_busy))
             refreshPendingRestore()
         }
@@ -836,7 +838,7 @@ class SettingsViewModel(
      * The user chose to restart now: records the confirmation (data up to now may be replaced) so the next
      * start applies the restore even if it was held back. Call after the survey stopped, right before restarting.
      */
-    suspend fun confirmPendingRestore(): Boolean = runCatching { deps.pendingRestore?.confirm() ?: false }.getOrDefault(false)
+    suspend fun confirmPendingRestore(): Boolean = runCatchingCancellable { deps.pendingRestore?.confirm() ?: false }.getOrDefault(false)
 
     /** Called right before the process restarts: ends a running survey cleanly. */
     fun prepareRestart() {
@@ -921,7 +923,7 @@ class SettingsViewModel(
                 } else {
                     flowOf(null)
                 },
-                appVersion = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull().orEmpty(),
+                appVersion = AppInfo.of(app).versionName,
                 stores = { TtsLinks.stores(app) },
                 strings = app::getString,
             )

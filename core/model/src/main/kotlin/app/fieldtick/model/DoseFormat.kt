@@ -1,5 +1,8 @@
 package app.fieldtick.model
 
+import java.math.BigDecimal
+import java.math.MathContext
+import java.math.RoundingMode
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.pow
@@ -97,13 +100,48 @@ object DoseFormat {
         return Measure(significant(a, locale) + suffix, "cps")
     }
 
-    private fun scaled(value: Double, labels: List<String>, baseIndex: Int, locale: Locale, scaleLike: Double = value): Measure {
+    private fun scaled(
+        value: Double,
+        labels: List<String>,
+        baseIndex: Int,
+        locale: Locale,
+        scaleLike: Double = value,
+        stepUp: Double = STEP_UP,
+        format: (Double) -> String = { significant(it, locale) },
+    ): Measure {
         if (!value.isFinite()) return Measure(DASH, labels[baseIndex])
         var ref = if (scaleLike.isFinite()) scaleLike else value
         var v = value
         var i = baseIndex
-        while (i > 0 && abs(ref) >= STEP_UP) { ref /= 1000.0; v /= 1000.0; i-- }
-        return Measure(significant(v, locale), labels[i])
+        while (i > 0 && abs(ref) >= stepUp) { ref /= 1000.0; v /= 1000.0; i-- }
+        return Measure(format(v), labels[i])
+    }
+
+    /**
+     * Dose given in µSv for approximate figures (reference doses): [digits] significant digits, trailing zeros dropped
+     * ("0.1 µSv", "4 µSv", "1.6 mSv", "20 mSv"); the unit steps up at a value that would round to 1000.
+     */
+    fun approxDose(microSv: Double, digits: Int = 2, locale: Locale = Locale.getDefault()): Measure =
+        scaled(
+            microSv, listOf("Sv", "mSv", "\u03BCSv"), 2, locale,
+            stepUp = 1000.0 - 0.5 * 10.0.pow(3 - digits),
+            format = { significant(it, digits, trimZeros = true, locale = locale) },
+        )
+
+    /**
+     * [v] rounded to [digits] significant digits (half up), for approximate values: 2.5, 38, 8.3, 0.1, 4. With
+     * [trimZeros] trailing zeros after the decimal separator are dropped ("2.5", not "2.50"; "4", not "4.0"), otherwise
+     * the decimals are kept so every value shows [digits] digits. Locale decimal separator; whole numbers of five or
+     * more digits are grouped with a thin no-break space like [grouped].
+     */
+    fun significant(v: Double, digits: Int, trimZeros: Boolean, locale: Locale = Locale.getDefault()): String {
+        if (!v.isFinite()) return DASH
+        if (v == 0.0) return fixed(0.0, if (trimZeros) 0 else (digits - 1).coerceAtLeast(0), locale)
+        val rounded = BigDecimal(v).round(MathContext(digits.coerceAtLeast(1), RoundingMode.HALF_UP))
+        // precision - scale - 1 is the decimal exponent of the leading digit.
+        val exponent = rounded.precision() - rounded.scale() - 1
+        val decimals = if (trimZeros) rounded.stripTrailingZeros().scale().coerceAtLeast(0) else (digits - 1 - exponent).coerceAtLeast(0)
+        return if (decimals == 0) grouped(rounded.toDouble()) else fixed(rounded.toDouble(), decimals, locale)
     }
 
     /**

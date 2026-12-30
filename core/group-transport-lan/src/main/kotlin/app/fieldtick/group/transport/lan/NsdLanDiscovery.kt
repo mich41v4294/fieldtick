@@ -3,8 +3,8 @@ package app.fieldtick.group.transport.lan
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
+import app.fieldtick.codec.Hex
 import app.fieldtick.group.GroupHint
-import app.fieldtick.group.Hex
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -140,7 +140,7 @@ class NsdLanDiscovery(
         val mh = info.attributes["mh"]?.let { runCatching { Hex.decode(String(it, Charsets.US_ASCII)) }.getOrNull() } ?: return null
         if (mh.size != 4) return null
         @Suppress("DEPRECATION")
-        val addresses = if (Build.VERSION.SDK_INT >= 34) info.hostAddresses.orEmpty() else listOfNotNull(info.host)
+        val addresses = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) info.hostAddresses.orEmpty() else listOfNotNull(info.host)
         // private IPv4 first; an IPv6 link-local keeps its scope (it used to be stripped, which made it undialable)
         val host = LanInterfaces.preferredHost(addresses) ?: return null
         if (info.port !in 1..65_535) return null

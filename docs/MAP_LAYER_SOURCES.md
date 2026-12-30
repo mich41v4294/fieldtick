@@ -20,6 +20,14 @@ controller exposes loading, ready, HTTP/network error, invalid-response, no-data
 states. MapLibre remains responsible for cached-tile fallback; FieldTick does not draw synthetic terrain
 or satellite imagery when a provider is unavailable.
 
+## Bundled data: LiDAR country borders
+
+The only map data shipped inside the app is `feature/map/src/main/resources/fieldtick/borders.bin`: country
+polygons derived from OpenStreetMap admin_level=2 boundaries (**ODbL 1.0**, credit `© OpenStreetMap contributors`),
+used to make LiDAR tiles transparent outside their provider's country. The file is a derived database offered under
+the ODbL (`tools/borders/DATA_LICENCE.md`); the rest of the app is Apache-2.0. Rebuild instructions and the pinned
+snapshot are in `docs/LIDAR_SOURCES.md` and `tools/borders/SOURCE.json`. No runtime request is involved.
+
 ## Endpoint and licence references
 
 - ČÚZK orthophoto service and terms: <https://ags.cuzk.gov.cz/arcgis1/rest/services/ORTOFOTO_WM/MapServer> and <https://www.cuzk.gov.cz/Predpisy/Podminky-poskytovani-prostor-dat-a-sitovych-sluzeb.aspx>.

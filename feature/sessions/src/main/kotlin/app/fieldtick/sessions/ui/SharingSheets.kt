@@ -1,5 +1,6 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtAlertDialog
 import android.content.ClipData
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
@@ -23,10 +24,10 @@ import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,14 +36,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
@@ -62,6 +61,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.model.BlurChoices
 import app.fieldtick.sessions.model.ExportTarget
@@ -109,6 +109,7 @@ private fun info(f: SessionExportFormat) = when (f) {
     SessionExportFormat.GPX -> FormatInfo(Icons.Rounded.TravelExplore, R.string.st_fmt_gpx, R.string.st_fmt_gpx_desc)
     SessionExportFormat.KML -> FormatInfo(Icons.Rounded.Public, R.string.st_fmt_kml, R.string.st_fmt_kml_desc)
     SessionExportFormat.GEOJSON -> FormatInfo(Icons.Rounded.Map, R.string.st_fmt_geojson, R.string.st_fmt_geojson_desc)
+    SessionExportFormat.LOG -> FormatInfo(Icons.Rounded.Sensors, R.string.st_fmt_log, R.string.st_fmt_log_desc)
 }
 
 /** Formats that need GPS points to be meaningful. */
@@ -218,7 +219,7 @@ fun ExportSheet(
     trimWalks: TrimWalkSource? = null,
     trimMap: TrimMapSlot? = null,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    FtModalSheet(onDismissRequest = onDismiss, scrollContent = false, padContent = false) {
         ExportSheetContent(hasTrack, exporting, onExport, Modifier.navigationBarsPadding(), onShareTrip, groupLines, trimDefault, trimWalks, trimMap)
     }
 }
@@ -243,7 +244,7 @@ class ExactLocationGuard internal constructor() {
 fun rememberExactLocationGuard(): ExactLocationGuard {
     val guard = remember { ExactLocationGuard() }
     guard.pending?.let { action ->
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { guard.pending = null },
             icon = { Icon(Icons.Rounded.GppMaybe, null) },
             title = { Text(stringResource(R.string.st_exact_confirm_title)) },
@@ -262,7 +263,7 @@ fun rememberExactLocationGuard(): ExactLocationGuard {
 /** "Did you publish it?" — asked after the Žhavá místa map was opened for a private item; never flips by itself. */
 @Composable
 fun PublishedQuestionDialog(onMarkPublished: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.Public, null) },
         title = { Text(stringResource(R.string.st_published_title)) },
@@ -407,7 +408,7 @@ fun ZhavaMistaSheet(
     trimSection: (@Composable () -> Unit)? = null,
     trimBlocked: Boolean = false,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    FtModalSheet(onDismissRequest = onDismiss, scrollContent = false, padContent = false) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
             Text(stringResource(R.string.st_zhava_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 12.dp))
             ZhavaMistaContent(

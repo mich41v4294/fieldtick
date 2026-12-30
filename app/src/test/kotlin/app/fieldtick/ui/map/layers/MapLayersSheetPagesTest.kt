@@ -102,7 +102,7 @@ class MapLayersSheetPagesTest {
         compose.onNodeWithContentDescription("Prospecting layers", substring = true).performClick()
         compose.waitForIdle()
         compose.onNodeWithText("My data").assertIsDisplayed()
-        compose.onNodeWithTag("community_pull_down_sheet").assertExists()
+        compose.onNodeWithTag("ft_map_sheet").assertExists()
     }
 
     // ---- Base map page

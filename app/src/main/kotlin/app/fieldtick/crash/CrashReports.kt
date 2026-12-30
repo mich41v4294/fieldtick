@@ -1,6 +1,7 @@
 package app.fieldtick.crash
 
 import android.app.Application
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.model.crash.CrashRecord
 import app.fieldtick.model.crash.CrashStore
 import kotlinx.coroutines.Dispatchers
@@ -64,7 +65,7 @@ class AppCrashReports(
     override suspend fun combinedText(): String = withContext(Dispatchers.IO) { store.combinedText() }
 
     override suspend fun watchCrashes(): WatchCrashFetch =
-        runCatching { watch().fetch() }.getOrDefault(WatchCrashFetch.Unreachable)
+        runCatchingCancellable { watch().fetch() }.getOrDefault(WatchCrashFetch.Unreachable)
 
-    override suspend fun deleteWatchCrashes(): Boolean = runCatching { watch().deleteAll() }.getOrDefault(false)
+    override suspend fun deleteWatchCrashes(): Boolean = runCatchingCancellable { watch().deleteAll() }.getOrDefault(false)
 }

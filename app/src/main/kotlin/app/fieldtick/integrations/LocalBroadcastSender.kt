@@ -1,5 +1,6 @@
 package app.fieldtick.integrations
 
+import app.fieldtick.R
 import android.content.Context
 import android.content.Intent
 import app.fieldtick.integration.mqtt.EventRateLimiter
@@ -101,13 +102,13 @@ class LocalBroadcastSender(
         return try {
             val count = dispatch(sample, cfg, countTowardsStats = false)
             val detail = when (cfg.deliveryMode) {
-                BroadcastDeliveryMode.OPEN -> "Sent open broadcast (${ACTION_READING})"
+                BroadcastDeliveryMode.OPEN -> context.getString(R.string.ft_bcast_sent_open, ACTION_READING)
                 BroadcastDeliveryMode.ALLOW_LIST -> if (count == 0) {
-                    "No target packages configured in allow-list"
+                    context.getString(R.string.ft_bcast_no_targets)
                 } else {
-                    "Sent explicit broadcast to $count target package(s)"
+                    context.resources.getQuantityString(R.plurals.ft_bcast_sent_explicit, count, count)
                 }
-                BroadcastDeliveryMode.PERMISSION -> "Sent permission-gated broadcast ($PERMISSION_RECEIVE_DATA)"
+                BroadcastDeliveryMode.PERMISSION -> context.getString(R.string.ft_bcast_sent_permission, PERMISSION_RECEIVE_DATA)
             }
             BroadcastTestResult(ok = count > 0, deliveredTargets = count, mode = cfg.deliveryMode, detail = detail)
         } catch (e: Exception) {

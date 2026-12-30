@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,14 +35,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fieldtick.R
 import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtRadioButton
+import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.settings.WatchLinkStatus
 import app.fieldtick.wear.WatchAdbIssue
 import app.fieldtick.wear.WatchAdbStep
-import app.fieldtick.wear.WatchInstallers
 import app.fieldtick.wear.WatchApkInstallResult
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
-import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.wear.WatchInstallers
 
 /** What the file picker result is for. */
 private enum class PickFor { ASK, ADB }
@@ -250,7 +250,7 @@ private fun AdbWizardDialog(ui: app.fieldtick.wear.WatchAdbUi, installer: app.fi
                         Text(stringResource(R.string.ft_adbinstall_pair_body))
                         EndpointList(endpoints, ui.discoveryFailed, address) { address = "${it.host}:${it.port}" }
                         AddressField(address, { address = it }, ui.busy)
-                        OutlinedTextField(
+                        FtTextField(
                             value = code,
                             onValueChange = { v -> code = v.filter(Char::isDigit).take(6) },
                             label = { Text(stringResource(R.string.ft_adbinstall_code_label)) },
@@ -347,7 +347,7 @@ private fun IssueText(issue: WatchAdbIssue?) {
 
 @Composable
 private fun AddressField(value: String, onChange: (String) -> Unit, busy: Boolean) {
-    OutlinedTextField(
+    FtTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(stringResource(R.string.ft_adbinstall_address_label)) },
@@ -373,7 +373,7 @@ private fun EndpointList(
                 Modifier.fillMaxWidth().clickable(role = Role.RadioButton) { onPick(e) }.padding(vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                RadioButton(selected = address == selectedAddress, onClick = null)
+                FtRadioButton(selected = address == selectedAddress, onClick = null)
                 Column(Modifier.padding(start = 12.dp)) {
                     Text(e.name, style = MaterialTheme.typography.bodyMedium)
                     Text(address, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

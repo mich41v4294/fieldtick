@@ -12,9 +12,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,18 +25,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtSwitchRow
+import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.GroupFormat
 import app.fieldtick.groupui.model.GroupSettingsUi
 import app.fieldtick.groupui.model.TransportKind
 import app.fieldtick.groupui.model.TransportProblem
-import kotlinx.coroutines.launch
 import app.fieldtick.groupui.model.TransportStatusUi
 import app.fieldtick.groupui.vm.GroupSettingsScreenState
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
-import app.fieldtick.designsystem.FtTonalButton
+import kotlinx.coroutines.launch
 
 /** Group settings: who you are, what is shared, notifications, transports (with the no-Play-services guidance). */
 @Composable
@@ -93,7 +92,7 @@ fun GroupSettingsScreen(
             state.transports.firstOrNull { it.kind == TransportKind.LAN }?.takeIf { it.problem == TransportProblem.NEEDS_PERMISSION }?.let {
                 InfoCard(container = MaterialTheme.colorScheme.secondaryContainer) {
                     Text(stringResource(R.string.ft_grp_transport_lan_needs_permission), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                    FilledTonalButton(onClick = onRequestNearbyPermission) { Text(stringResource(R.string.ft_grp_nearby_allow)) }
+                    FtTonalButton(onClick = onRequestNearbyPermission) { Text(stringResource(R.string.ft_grp_nearby_allow)) }
                 }
             }
 
@@ -135,7 +134,7 @@ private fun TransportNote(t: TransportStatusUi?, onRequestPermission: () -> Unit
         TransportProblem.NOT_AVAILABLE -> NearbyMissingCard()
         TransportProblem.NEEDS_PERMISSION -> InfoCard(container = MaterialTheme.colorScheme.secondaryContainer) {
             Text(stringResource(R.string.ft_grp_nearby_permission), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-            FilledTonalButton(onClick = onRequestPermission) { Text(stringResource(R.string.ft_grp_nearby_allow)) }
+            FtTonalButton(onClick = onRequestPermission) { Text(stringResource(R.string.ft_grp_nearby_allow)) }
         }
         else -> Unit
     }
@@ -174,14 +173,14 @@ private fun LanLog(read: () -> List<String>) {
 private fun ManualConnect(onConnect: (String, Int) -> Unit, result: Boolean?) {
     var host by rememberSaveable { mutableStateOf("10.0.2.2") }
     var port by rememberSaveable { mutableStateOf("7001") }
-    OutlinedTextField(host, { host = it }, singleLine = true, label = { Text(stringResource(R.string.ft_grp_debug_host)) }, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(
+    FtTextField(host, { host = it }, singleLine = true, label = { Text(stringResource(R.string.ft_grp_debug_host)) }, modifier = Modifier.fillMaxWidth())
+    FtTextField(
         port, { port = it.filter(Char::isDigit).take(5) }, singleLine = true,
         label = { Text(stringResource(R.string.ft_grp_debug_port)) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
     )
     Row(verticalAlignment = Alignment.CenterVertically) {
-        FilledTonalButton(onClick = { port.toIntOrNull()?.takeIf { it in 1..65535 }?.let { onConnect(host, it) } }, enabled = host.isNotBlank()) {
+        FtTonalButton(onClick = { port.toIntOrNull()?.takeIf { it in 1..65535 }?.let { onConnect(host, it) } }, enabled = host.isNotBlank()) {
             Text(stringResource(R.string.ft_grp_debug_connect))
         }
         result?.let { FtTonalButton(onClick = {}, enabled = false) { Text(stringResource(if (it) R.string.ft_grp_debug_ok else R.string.ft_grp_debug_fail)) } }

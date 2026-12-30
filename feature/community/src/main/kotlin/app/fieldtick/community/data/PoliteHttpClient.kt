@@ -7,11 +7,11 @@ import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import app.fieldtick.net.FieldTickHttp
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resumeWithException
 
 /** Conditional-request validators remembered from an earlier answer. */
@@ -46,20 +46,13 @@ interface HttpGetter {
  */
 class PoliteHttpClient(
     private val baseUrl: String,
-    userAgent: String,
     client: OkHttpClient? = null,
     private val gate: RequestGate = RequestGate(),
     private val now: () -> Long = System::currentTimeMillis,
     private val extraHeaders: Map<String, String> = emptyMap(),
     private val accept: String = "application/json",
 ) : HttpGetter {
-    private val ua = userAgent
-    private val http: OkHttpClient = (client ?: OkHttpClient()).newBuilder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(45, TimeUnit.SECONDS)
-        .callTimeout(90, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .build()
+    private val http: OkHttpClient = FieldTickHttp.client(FieldTickHttp.Profile.COMMUNITY, client ?: FieldTickHttp.base)
 
     private val inflight = HashMap<String, CompletableDeferred<ApiResult>>()
 
@@ -92,7 +85,6 @@ class PoliteHttpClient(
         return gate.run {
             val req = Request.Builder()
                 .url(url.toHttpUrl())
-                .header("User-Agent", ua)
                 .header("Accept", accept)
                 .apply {
                     for ((k, v) in extraHeaders) header(k, v)
@@ -131,9 +123,6 @@ class PoliteHttpClient(
 
     companion object {
         const val MAX_WAIT_FOR_BACKOFF_MS = 15_000L
-
-        /** The app's User-Agent towards community servers (identifies the app, never the user). */
-        fun userAgent(appVersion: String) = "FieldTick/$appVersion (Android; personal viewer)"
     }
 }
 

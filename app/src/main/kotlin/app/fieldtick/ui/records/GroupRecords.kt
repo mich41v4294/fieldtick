@@ -13,7 +13,6 @@ import app.fieldtick.importer.trip.GroupTripExport
 import app.fieldtick.importer.trip.GroupTripFind
 import app.fieldtick.importer.trip.GroupTripMember
 import app.fieldtick.importer.trip.GroupTripPoint
-import app.fieldtick.map.GeoMath
 import app.fieldtick.sessions.model.GroupChipUi
 import app.fieldtick.sessions.model.GroupFindRecordUi
 import app.fieldtick.sessions.model.GroupMemberRecordUi
@@ -71,7 +70,6 @@ class CoreGroupRecords(private val core: () -> GroupRepository?, private val tim
 
 /** Pure mapping from group-engine snapshots to the plain models of Records and of trip files. */
 object GroupRecordsMapper {
-    private const val MAX_WALKING_MPS = 40.0
 
     /** People of an outing = everyone who is, or was, part of its group and was not removed. */
     fun chips(groups: List<GroupSummary>): Map<String, GroupChipUi> = buildMap {
@@ -154,16 +152,6 @@ object GroupRecordsMapper {
         return GroupTripExport(snap.outing.id.hex, snap.outing.name, members, finds)
     }
 
-    private fun distance(pts: List<TrackPoint>): Double {
-        var d = 0.0
-        val sorted = pts.sortedBy { it.tMs }
-        for (i in 1 until sorted.size) {
-            val a = sorted[i - 1]
-            val b = sorted[i]
-            val step = GeoMath.distanceMeters(a.lat, a.lon, b.lat, b.lon)
-            val dt = (b.tMs - a.tMs).coerceAtLeast(1) / 1000.0
-            if (step / dt < MAX_WALKING_MPS) d += step
-        }
-        return d
-    }
+    /** The same jitter-filtered length as the archived outing (shared filter in `:core:geo`). */
+    private fun distance(pts: List<TrackPoint>): Double = app.fieldtick.group.board.OutingArchiver.distanceM(pts)
 }

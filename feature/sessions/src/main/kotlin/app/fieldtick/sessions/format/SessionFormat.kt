@@ -63,7 +63,7 @@ object SessionFormat {
 
     /** Background ratio with the multiplication sign: `×12`, `×3.4` (`×3,4` in cs). */
     fun ratio(r: Double?, locale: Locale): String =
-        if (r == null || !r.isFinite() || r <= 0) DASH else "×" + localize(FindValues.ratio(r), locale)
+        if (r == null || !r.isFinite() || r <= 0) DASH else UnitFormat.ratio(r, locale)
 
     /**
      * `± 0.06` style uncertainty with the same number of decimals as [value]'s formatting.
@@ -96,7 +96,7 @@ object SessionFormat {
 
     /** Significance in σ: `6.2σ`, `14σ`. */
     fun sigma(s: Double, locale: Locale): String =
-        if (!s.isFinite()) DASH else localize(if (abs(s) < 10) ExportFormat.decimal(s, 1) else ExportFormat.decimal(s, 0), locale) + "σ"
+        UnitFormat.sigma(s, locale)
 
     /** Compact duration: `38 s`, `12 min`, `1 h 05 min`, `4 h`, `2 d 3 h`; negative/unknown is the dash. */
     fun duration(ms: Long): String = UnitFormat.duration(ms)

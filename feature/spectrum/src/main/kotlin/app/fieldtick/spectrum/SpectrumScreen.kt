@@ -1,5 +1,6 @@
 package app.fieldtick.spectrum
 
+import app.fieldtick.designsystem.FtAlertDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
@@ -43,7 +44,6 @@ import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.KeyboardDoubleArrowLeft
 import androidx.compose.material.icons.rounded.KeyboardDoubleArrowRight
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
@@ -774,7 +774,7 @@ private fun ExportButton(enabled: Boolean, onExport: (SpectrumExportFormat) -> U
 
 @Composable
 internal fun ResetDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.RestartAlt, contentDescription = null) },
         title = { Text(stringResource(R.string.sp_reset_title)) },
@@ -790,7 +790,7 @@ internal fun ResetDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
 internal fun SaveSnapshotDialog(defaultName: String, onDismiss: () -> Unit, onSave: (String, Boolean) -> Unit) {
     var name by rememberSaveable { mutableStateOf(defaultName) }
     var asBg by rememberSaveable { mutableStateOf(false) }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.BookmarkAdd, contentDescription = null) },
         title = { Text(stringResource(R.string.sp_save_snapshot)) },

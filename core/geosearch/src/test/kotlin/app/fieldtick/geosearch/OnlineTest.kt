@@ -1,9 +1,9 @@
 package app.fieldtick.geosearch
 
 import app.fieldtick.model.coverage.GeoPoint
+import app.fieldtick.net.FieldTickHttp
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
-import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
@@ -11,6 +11,8 @@ import org.junit.Before
 import org.junit.Test
 
 class OnlineTest {
+    private fun ua() = FieldTickHttp.client().also { FieldTickHttp.userAgent = "FieldTickTest/1.0 (test)" }
+
     private lateinit var server: MockWebServer
     private val slept = mutableListOf<Long>()
     private var now = 10_000L
@@ -23,7 +25,7 @@ class OnlineTest {
 
     private fun search(): OnlineSearch {
         val base = server.url("/").toString()
-        val g = OnlineGeocoder(OkHttpClient(), "FieldTickTest/1.0 (test)", base + "api/", base + "search", "cs")
+        val g = OnlineGeocoder(ua(), base + "api/", base + "search", "cs")
         return OnlineSearch(g, debounceMs = 450, clock = { now }, sleep = { slept += it })
     }
 
@@ -86,7 +88,7 @@ class OnlineTest {
     @Test fun offlineIsReportedAsOffline(): Unit = runBlocking {
         val base = server.url("/").toString()
         server.shutdown()
-        val g = OnlineGeocoder(OkHttpClient(), "ua", base + "api/", base + "search")
+        val g = OnlineGeocoder(ua(), base + "api/", base + "search")
         val r = OnlineSearch(g, sleep = {}).typeAhead("jachymov", null)
         assertThat(r).isEqualTo(OnlineResult.Failed(offline = true))
     }

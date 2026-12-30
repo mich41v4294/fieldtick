@@ -126,7 +126,7 @@ Found a bug, missing a feature, or own a detector FieldTick does not support yet
   - isotope markers;
   - an *indicative* K / U / Th hint.
 - **Export and sharing:**
-  - RadiaCode `.rctrk` track and spectrum XML, N42, CSV, GPX, KML, GeoJSON;
+  - RadiaCode `.rctrk` track and spectrum XML, N42, CSV, GPX, KML, GeoJSON, and a Safecast-ready bGeigie `.LOG` that you upload yourself (no network request);
   - shareable "find cards";
   - coordinate blurring for public sharing;
   - *Trim start and end* in every share and export of a walk: drag two handles to leave out the part near where it started and ended (your home, car or cottage) and see the cut live on a map; Settings › Sharing sets where the handles start. Only the shared copy is trimmed.

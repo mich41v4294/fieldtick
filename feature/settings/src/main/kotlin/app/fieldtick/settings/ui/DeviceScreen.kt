@@ -65,6 +65,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.model.DoseFormat
 import app.fieldtick.model.LinkState
 import app.fieldtick.designsystem.ExperimentalBadge
 import app.fieldtick.settings.DeviceActions
@@ -256,7 +257,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                     leading = { RowIcon(signalIcon(rssi)) },
                     trailing = {
                         Text(
-                            if (rssi == null) stringResource(R.string.value_unknown) else stringResource(R.string.device_rssi_value, rssi),
+                            if (rssi == null) stringResource(R.string.value_unknown) else stringResource(R.string.device_rssi_value, DoseFormat.fixed(rssi.toDouble(), 0, currentLocale())),
                             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
                         )
                     },
@@ -522,7 +523,7 @@ private fun FoundRow(shapes: androidx.compose.material3.ListItemShapes, d: Found
     val motion = MaterialTheme.motionScheme
     NavRow(
         shapes, d.name, onClick = { actions.onConnect(d.address) },
-        summary = d.address + (d.rssiDbm?.let { " · " + stringResource(R.string.device_rssi_value, it) } ?: ""),
+        summary = d.address + (d.rssiDbm?.let { " · " + stringResource(R.string.device_rssi_value, DoseFormat.fixed(it.toDouble(), 0, currentLocale())) } ?: ""),
         leading = { RowIcon(signalIcon(d.rssiDbm)) },
         enabled = connectingAddress == null,
         trailing = {

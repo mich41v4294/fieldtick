@@ -579,7 +579,10 @@ private fun polarityLabel(p: Polarity) = when (p) {
 }
 
 internal fun dbfs(v: Float): Double = if (v <= 0f) -120.0 else 20 * log10(v.toDouble())
-private fun fmt0(v: Double) = String.format(java.util.Locale.getDefault(), "%.0f", v)
-private fun fmt1(v: Double) = String.format(java.util.Locale.getDefault(), "%.1f", v)
-private fun fmt2(v: Double) = String.format(java.util.Locale.getDefault(), "%.2f", v)
-private fun fmt3(v: Double) = String.format(java.util.Locale.getDefault(), "%.3f", v)
+private fun fmt0(v: Double) = signed(String.format(java.util.Locale.getDefault(), "%.0f", v))
+private fun fmt1(v: Double) = signed(String.format(java.util.Locale.getDefault(), "%.1f", v))
+private fun fmt2(v: Double) = signed(String.format(java.util.Locale.getDefault(), "%.2f", v))
+private fun fmt3(v: Double) = signed(String.format(java.util.Locale.getDefault(), "%.3f", v))
+
+/** Display text uses the typographic minus U+2212, not the hyphen-minus. */
+private fun signed(formatted: String): String = formatted.replace('-', '\u2212')

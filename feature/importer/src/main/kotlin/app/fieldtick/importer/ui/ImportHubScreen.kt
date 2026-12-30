@@ -71,6 +71,7 @@ import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.LocalGloveMode
+import app.fieldtick.designsystem.ftMinTouchTarget
 import app.fieldtick.detector.CustomDetectorConfig
 import app.fieldtick.importer.DetectorSettingsAction
 import app.fieldtick.importer.ImportErrorCode
@@ -828,9 +829,9 @@ private fun WarningBanner(text: String) {
 
 @Composable
 private fun SwitchOptionRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    // The whole row is the switch: 48 dp target and one TalkBack node ("label, switch, on").
+    // The whole row is the switch: touch-target height (larger in glove mode) and one TalkBack node ("label, switch, on").
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        modifier = Modifier.fillMaxWidth().heightIn(min = ftMinTouchTarget())
             .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -844,7 +845,7 @@ private fun SwitchOptionRow(label: String, checked: Boolean, onCheckedChange: (B
 @Composable
 private fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        Modifier.fillMaxWidth().heightIn(min = ftMinTouchTarget()).selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FtRadioButton(selected = selected, onClick = null)

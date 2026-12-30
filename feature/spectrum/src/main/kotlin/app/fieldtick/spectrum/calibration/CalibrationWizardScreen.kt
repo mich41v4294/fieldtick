@@ -305,6 +305,7 @@ private fun DriftSection(state: CalibrationUiState, actions: CalibrationActions)
 
 // ---- measure ---------------------------------------------------------------------------------------------
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MeasurePage(state: CalibrationUiState, actions: CalibrationActions) {
     val c = state.capture ?: return
@@ -323,7 +324,8 @@ private fun MeasurePage(state: CalibrationUiState, actions: CalibrationActions) 
     }
     if (c.running) {
         FtProgressBar(progress = { c.fraction })
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        // Wraps instead of running the three values together at large font scales.
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FtSpacing.l), verticalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
             Stat(stringResource(R.string.ec_measure_time), formatDuration(c.elapsedS))
             Stat(stringResource(R.string.ec_measure_counts), countsText(c.totalCounts.toDouble()))
             Stat(stringResource(R.string.ec_measure_window, num(c.source.anchorKeV, 1)).replace("\u00A0", " "), countsText(c.windowCounts.toDouble()))
@@ -454,10 +456,14 @@ private fun warningText(w: FitWarning): String = stringResource(
     },
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FitPage(state: CalibrationUiState, actions: CalibrationActions) {
     Text(stringResource(R.string.ec_fit_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+    FlowRow(
+        verticalArrangement = Arrangement.spacedBy(FtSpacing.s), horizontalArrangement = Arrangement.spacedBy(FtSpacing.s),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(stringResource(R.string.ec_degree_label), style = MaterialTheme.typography.labelLarge)
         FtFilterChip(state.degree == FitDegree.LINEAR, { actions.onDegree(FitDegree.LINEAR) }, label = { Text(stringResource(R.string.ec_degree_linear)) })
         FtFilterChip(

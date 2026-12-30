@@ -21,7 +21,7 @@
 
     <string name="device_link_header">Kvalita spojení</string>
     <string name="device_rssi">Síla signálu</string>
-    <string name="device_rssi_value">%1$d\u00A0dBm</string>
+    <string name="device_rssi_value">%1$s\u00A0dBm</string>
     <string name="device_rssi_unknown">Zatím neměřeno</string>
     <string name="signal_excellent">Výborný</string>
     <string name="signal_good">Dobrý</string>

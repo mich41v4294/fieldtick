@@ -228,7 +228,7 @@
     <string name="st_navigate">Navigovať sem</string>
     <string name="st_privacy">Súkromie</string>
     <string name="st_blur_title">Rozmazať súradnice pri zdieľaní</string>
-    <string name="st_blur_exact">Bez</string>
+    <string name="st_blur_exact">Presne</string>
     <string name="st_blur_m">%1$s\u00A0m</string>
     <string name="st_blur_km">%1$s\u00A0km</string>
     <string name="st_share_card">Zdieľať kartu s fotkou</string>

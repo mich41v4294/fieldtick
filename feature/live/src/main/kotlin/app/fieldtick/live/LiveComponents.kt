@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -200,6 +202,16 @@ private fun StatusIcons(state: LiveUiState, onChip: (StatusChipKind) -> Unit, ac
                 onLongClickLabel = stringResource(R.string.live_peak_chip_long_click),
             )
         }
+}
+
+@Composable
+private fun linkLabel(link: LinkUiState): String = when (link.state) {
+    LinkState.CONNECTED -> link.deviceName ?: stringResource(R.string.live_status_connected)
+    LinkState.SCANNING -> stringResource(R.string.live_link_scanning)
+    LinkState.CONNECTING -> stringResource(R.string.live_link_connecting)
+    LinkState.RECONNECTING -> stringResource(R.string.live_link_reconnecting)
+    LinkState.NO_DATA -> stringResource(R.string.live_link_no_data)
+    LinkState.DISCONNECTED -> stringResource(R.string.live_link_disconnected)
 }
 
 @Composable

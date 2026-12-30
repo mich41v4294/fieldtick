@@ -13,6 +13,7 @@ import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorProfile
 import app.fieldtick.detector.DetectorProtocolException
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DeviceSettingsSnapshot
 import app.fieldtick.detector.DiagnosticEntry
@@ -51,6 +52,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 class GqGmcDriver : DetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.GEIGER
     override val displayName = "GQ GMC"
     override val vendor = VENDOR
 

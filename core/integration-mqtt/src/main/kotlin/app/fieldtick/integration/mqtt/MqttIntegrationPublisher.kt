@@ -1,12 +1,12 @@
 package app.fieldtick.integration.mqtt
 
+import app.fieldtick.codec.JsonWriter
 import app.fieldtick.integration.schema.AlarmEvent
 import app.fieldtick.integration.schema.DetectorPayload
 import app.fieldtick.integration.schema.FindEvent
 import app.fieldtick.integration.schema.IntegrationEvent
 import app.fieldtick.integration.schema.IntegrationIds
 import app.fieldtick.integration.schema.IntegrationJson
-import app.fieldtick.integration.schema.JsonWriter
 import app.fieldtick.integration.schema.ReadingEvent
 import app.fieldtick.integration.schema.SessionEvent
 import app.fieldtick.integration.schema.WireAlarmLevel
@@ -498,7 +498,7 @@ class MqttIntegrationPublisher(
     }
 
     companion object {
-        internal fun buildStatusJson(r: ReadingEvent): String = JsonWriter().apply {
+        internal fun buildStatusJson(r: ReadingEvent): String = JsonWriter.buffered().apply {
             obj {
                 field("timestamp", r.timestamp)
                 field("timestampMs", r.timestampMs)
@@ -513,7 +513,7 @@ class MqttIntegrationPublisher(
             }
         }.toString()
 
-        internal fun buildLocationJson(lat: Double, lon: Double, accuracyM: Double?): String = JsonWriter().apply {
+        internal fun buildLocationJson(lat: Double, lon: Double, accuracyM: Double?): String = JsonWriter.buffered().apply {
             obj {
                 number("latitude", lat, 6)
                 number("longitude", lon, 6)

@@ -10,6 +10,7 @@ import app.fieldtick.capture.CandidateMapper
 import app.fieldtick.capture.DiscoveredCandidate
 import app.fieldtick.codec.toHex
 import app.fieldtick.detector.Advertisement
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.detector.DiscoveredEndpoint
 import app.fieldtick.detector.DriverRegistry
 import app.fieldtick.detector.MatchConfidence
@@ -25,7 +26,7 @@ data class FoundDevice(
     val address: String,
     val name: String,
     val rssi: Int,
-    val driverId: String = "radiacode",
+    val driverId: String = DEFAULT_DRIVER,
     val vendorLabel: String? = null,
     val confidence: MatchConfidence = MatchConfidence.NAME_AND_SERVICE,
     /** The matched driver is still experimental (badge in the pickers). */

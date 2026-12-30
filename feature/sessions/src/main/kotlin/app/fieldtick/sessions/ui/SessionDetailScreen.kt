@@ -1,5 +1,6 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtCard
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -601,7 +602,7 @@ private fun ChartBlock(state: SessionDetailUiState, playback: SessionPlayback) {
             ) { Text(stringResource(R.string.st_chart_log), style = MaterialTheme.typography.labelLarge) }
         }
     })
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column {
             DoseRateChart(
                 points = state.chart,
@@ -695,7 +696,7 @@ private fun ProfileBlock(state: SessionDetailUiState, playback: SessionPlayback)
             ) { Text(stringResource(R.string.st_profile_axis_time), style = MaterialTheme.typography.labelLarge) }
         }
     })
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 8.dp, end = 12.dp, top = 12.dp, bottom = 10.dp)) {
             Row(Modifier.padding(start = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 LegendSwatch(listOf(MaterialTheme.colorScheme.secondary), line = false, stringResource(R.string.st_profile_elevation) + " (m)")
@@ -759,7 +760,7 @@ private fun ProfileBlock(state: SessionDetailUiState, playback: SessionPlayback)
 @Composable
 private fun ProfileEmptyBlock() {
     SectionTitle(stringResource(R.string.st_profile_title))
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Terrain, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Column {
@@ -916,7 +917,7 @@ private fun TimelineBlock(events: List<TimelineEvent>, display: SessionsDisplay,
     val shown = if (expanded || events.size <= COLLAPSED_EVENTS) events else events.take(COLLAPSED_EVENTS)
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 8.dp).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
             shown.forEachIndexed { i, e ->
                 val accent = if (e.level >= AlarmLevel.NOTICE) levelColor(e.level) else MaterialTheme.colorScheme.secondary

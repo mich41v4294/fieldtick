@@ -1,5 +1,6 @@
 package app.fieldtick.audiopulse
 
+import app.fieldtick.lang.Erf
 import kotlin.math.max
 import kotlin.math.min
 
@@ -64,18 +65,11 @@ object PeakFinder {
             for (i in from..to) v += (counts[i] - bg(i + 0.5)) * (i + 0.5 - cNew) * (i + 0.5 - cNew)
             val k = h / sigma
             val phi = kotlin.math.exp(-k * k / 2) / kotlin.math.sqrt(2 * kotlin.math.PI)
-            val inside = erf(k / kotlin.math.sqrt(2.0))
+            val inside = Erf.erf(k / kotlin.math.sqrt(2.0))
             val truncation = 1 - 2 * k * phi / inside
             val s = kotlin.math.sqrt(((v / s0 - 1.0 / 12) / truncation).coerceAtLeast(1e-6))
             c = cNew; sigma = s; sum = s0 / inside
         }
         return SpectrumPeak(c, 2.3548 * sigma, sum)
     }
-}
-
-/** Error function (Abramowitz & Stegun 7.1.26, |error| < 1.5e-7). */
-internal fun erf(x: Double): Double {
-    val t = 1 / (1 + 0.3275911 * kotlin.math.abs(x))
-    val y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * kotlin.math.exp(-x * x)
-    return if (x >= 0) y else -y
 }

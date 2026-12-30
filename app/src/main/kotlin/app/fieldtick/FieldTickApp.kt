@@ -1,5 +1,6 @@
 package app.fieldtick
 
+import app.fieldtick.detector.DEFAULT_DRIVER
 import android.app.Application
 import android.app.NotificationManager
 import android.bluetooth.BluetoothAdapter
@@ -254,7 +255,7 @@ class FieldTickApp : Application() {
         if (p.getBoolean("sim", false)) return Target.simulatorFor(p.getString("simDriver", null) ?: Target.SIMULATOR_DRIVER)
         if (p.getString("kind", "ble") == "usb") {
             val deviceId = p.getString("usbDeviceId", null) ?: return null
-            val driver = p.getString("driver", null) ?: Target.DEFAULT_DRIVER
+            val driver = p.getString("driver", null) ?: DEFAULT_DRIVER
             return Target.Usb(
                 deviceId = deviceId,
                 name = p.getString("name", deviceId) ?: deviceId,
@@ -310,7 +311,7 @@ class FieldTickApp : Application() {
         return Target.Ble(
             address = addr,
             name = name,
-            driverId = driver ?: Target.DEFAULT_DRIVER,
+            driverId = driver ?: DEFAULT_DRIVER,
             configId = p.getString("configId", null),
             configJson = p.getString("configJson", null),
             configDisplayName = p.getString("configDisplayName", null),

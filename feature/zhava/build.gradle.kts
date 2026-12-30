@@ -37,6 +37,7 @@ dependencies {
     implementation(libs.okhttp)
     // JSON tree API only: their responses are loosely typed (numbers as strings, varying envelopes).
     implementation(libs.kotlinx.serialization.json)
+    implementation(project(":core:json"))
 
     testImplementation(project(":feature:community-testkit"))
     testImplementation(libs.junit)

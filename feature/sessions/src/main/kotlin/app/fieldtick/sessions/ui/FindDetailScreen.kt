@@ -1,5 +1,6 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -448,7 +449,7 @@ private fun AddPhotoLabel(icon: androidx.compose.ui.graphics.vector.ImageVector,
 private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDetailActions) {
     val locale = currentLocale()
     val unit = state.display.doseUnit
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+    FtCard(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LevelShape(f.level, size = 60.dp)
@@ -535,7 +536,7 @@ private fun ShareBlock(f: FindItem, onCard: () -> Unit, onCopy: () -> Unit, onZh
 private fun LabelBlock(f: FindItem, onMake: () -> Unit) {
     if (!app.fieldtick.qr.label.LabelContent.canLabel(f.uuid)) return
     val id = remember(f.uuid) { app.fieldtick.qr.LabelId.fromUuid(f.uuid.trim().lowercase()) }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+    FtCard(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
         // Large fonts: the button drops under the ID instead of squeezing it into a column of 3 characters.
         val stacked = LocalDensity.current.fontScale > 1.15f
         val button: @Composable (Modifier) -> Unit = { m ->
@@ -574,7 +575,7 @@ private fun LabelBlock(f: FindItem, onMake: () -> Unit) {
 private fun RockBlock(rock: RockUi?, older: Int, doseUnit: DoseRateUnit, onStartRockMeasurement: () -> Unit) {
     val locale = currentLocale()
     SectionTitle(stringResource(R.string.st_rock_title))
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         if (rock == null) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -589,7 +590,7 @@ private fun RockBlock(rock: RockUi?, older: Int, doseUnit: DoseRateUnit, onStart
                 }
                 MeasureRockButton(onStartRockMeasurement)
             }
-            return@Surface
+            return@FtCard
         }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -726,7 +727,7 @@ private fun analysisLine(chain: MainChain): String {
 @Composable
 private fun LocationBlock(f: FindItem, mapSlot: (@Composable (Modifier) -> Unit)?, actions: FindDetailActions) {
     SectionTitle(stringResource(R.string.st_location))
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column {
             if (f.hasLocation && mapSlot != null) {
                 mapSlot(Modifier.fillMaxWidth().height(200.dp).clip(MaterialTheme.shapes.extraLarge))
@@ -760,7 +761,7 @@ private fun LocationBlock(f: FindItem, mapSlot: (@Composable (Modifier) -> Unit)
 @Composable
 private fun PrivacyBlock(f: FindItem, blurMeters: Int, actions: FindDetailActions) {
     SectionTitle(stringResource(R.string.st_privacy))
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.st_vis_title), style = MaterialTheme.typography.labelLarge)
             val levels = FindVisibility.entries

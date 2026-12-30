@@ -1,8 +1,8 @@
 package app.fieldtick.integration.schema
 
 import app.fieldtick.codec.JsonText
-import java.math.BigDecimal
-import java.math.RoundingMode
+import app.fieldtick.codec.JsonWriter
+import app.fieldtick.codec.NumberText
 
 /**
  * Deterministic, zero-dependency RFC 8259 JSON encoder for FieldTick v1 integration events.
@@ -20,7 +20,7 @@ object IntegrationJson {
      */
     fun encode(event: IntegrationEvent, privacy: PrivacyOptions = PrivacyOptions.STRICT, pretty: Boolean = false): String {
         val safe = privacy.applyTo(event)
-        val w = JsonWriter(pretty)
+        val w = JsonWriter.buffered(pretty)
         w.obj {
             field("schema", safe.schema)
             field("version", safe.version)
@@ -107,132 +107,9 @@ object IntegrationJson {
     }
 
     /** Formats a finite double deterministically with at most [maxDecimals] fractional digits (no trailing zeros). */
-    fun formatNumber(value: Double, maxDecimals: Int): String {
-        if (!value.isFinite()) return "null"
-        val normalized = if (value == 0.0) 0.0 else value
-        val bd = BigDecimal.valueOf(normalized)
-            .setScale(maxDecimals, RoundingMode.HALF_UP)
-            .stripTrailingZeros()
-        val s = bd.toPlainString()
-        return if (s == "-0") "0" else s
-    }
+    fun formatNumber(value: Double, maxDecimals: Int): String =
+        if (value.isFinite()) NumberText.decimal(value, maxDecimals) else "null"
 
     /** Escapes a JSON string per RFC 8259 (the shared [JsonText.quote]). */
     fun escapeString(s: String): String = JsonText.quote(s)
-}
-
-/** Small deterministic JSON object builder (used by both schema and MQTT HA discovery). */
-class JsonWriter(private val pretty: Boolean = false) {
-    private val sb = StringBuilder(256)
-    private var depth = 0
-    private val needsComma = ArrayDeque<Boolean>()
-
-    fun obj(block: JsonWriter.() -> Unit) {
-        sb.append('{')
-        depth++
-        needsComma.addLast(false)
-        block()
-        val hadAny = needsComma.removeLast()
-        depth--
-        if (pretty && hadAny) {
-            sb.append('\n')
-            indent()
-        }
-        sb.append('}')
-    }
-
-    fun arr(block: JsonWriter.() -> Unit) {
-        sb.append('[')
-        depth++
-        needsComma.addLast(false)
-        block()
-        val hadAny = needsComma.removeLast()
-        depth--
-        if (pretty && hadAny) {
-            sb.append('\n')
-            indent()
-        }
-        sb.append(']')
-    }
-
-    private fun separator() {
-        val last = needsComma.lastOrNull() ?: false
-        if (last) sb.append(',')
-        if (pretty && needsComma.isNotEmpty()) {
-            sb.append('\n')
-            indent()
-        }
-        if (needsComma.isNotEmpty()) {
-            needsComma[needsComma.lastIndex] = true
-        }
-    }
-
-    private fun indent() {
-        repeat(depth) { sb.append("  ") }
-    }
-
-    private fun key(name: String) {
-        separator()
-        sb.append(IntegrationJson.escapeString(name))
-        sb.append(if (pretty) ": " else ":")
-    }
-
-    fun field(name: String, value: String) {
-        key(name)
-        sb.append(IntegrationJson.escapeString(value))
-    }
-
-    fun field(name: String, value: Int) {
-        key(name)
-        sb.append(value)
-    }
-
-    fun field(name: String, value: Long) {
-        key(name)
-        sb.append(value)
-    }
-
-    fun field(name: String, value: Boolean) {
-        key(name)
-        sb.append(value)
-    }
-
-    fun number(name: String, value: Double, maxDecimals: Int = 6) {
-        key(name)
-        sb.append(if (value.isFinite()) IntegrationJson.formatNumber(value, maxDecimals) else "0")
-    }
-
-    fun nullableNumber(name: String, value: Double?, maxDecimals: Int = 6) {
-        key(name)
-        sb.append(if (value != null && value.isFinite()) IntegrationJson.formatNumber(value, maxDecimals) else "null")
-    }
-
-    fun optionalNumber(name: String, value: Double?, maxDecimals: Int = 6) {
-        if (value != null && value.isFinite()) {
-            key(name)
-            sb.append(IntegrationJson.formatNumber(value, maxDecimals))
-        }
-    }
-
-    fun objField(name: String, block: JsonWriter.() -> Unit) {
-        key(name)
-        obj(block)
-    }
-
-    fun arrField(name: String, block: JsonWriter.() -> Unit) {
-        key(name)
-        arr(block)
-    }
-
-    fun item(value: String) {
-        separator()
-        sb.append(IntegrationJson.escapeString(value))
-    }
-
-    fun itemRaw(rawJson: String) {
-        separator()
-        sb.append(rawJson)
-    }
-
-    override fun toString(): String = sb.toString()
 }

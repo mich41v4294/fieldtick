@@ -1,6 +1,7 @@
 package app.fieldtick.live.rock
 
 import androidx.compose.animation.AnimatedContent
+import app.fieldtick.designsystem.FtCard
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -290,7 +291,7 @@ private fun ColumnScope.PrepareStep(state: RockWizardUiState, actions: RockWizar
             }
         }
     }
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.geometry == WizardGeometry.SPECIMEN) {
                 SpecimenIllustration(stringResource(R.string.rh_fig_specimen))
@@ -390,7 +391,7 @@ private fun ColumnScope.SearchStep(state: RockWizardUiState, actions: RockWizard
         stringResource(R.string.rw_search_title),
         stringResource(if (state.geometry == WizardGeometry.OUTCROP) R.string.rw_search_outcrop_body else R.string.rw_search_body),
     )
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
@@ -479,7 +480,7 @@ private fun ColumnScope.MeasureStep(state: RockWizardUiState) {
             }
         }
     }
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
@@ -629,7 +630,7 @@ private fun FlagChip(f: WizardFlag) {
 
 @Composable
 private fun SpectrumCard(state: RockWizardUiState, r: WizardResult) {
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.rw_result_spectrum), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             val sp = r.spectrum

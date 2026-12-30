@@ -1,6 +1,7 @@
 package app.fieldtick.ui.settings
 
 import android.content.ActivityNotFoundException
+import app.fieldtick.designsystem.FtProgressBar
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -132,12 +132,12 @@ private fun DataLayerDialog(ui: app.fieldtick.wear.WatchApkInstallUi, installer:
                     ui.confirming -> {
                         Text(stringResource(R.string.ft_settings_watch_install_confirming))
                         Spacer(Modifier.height(12.dp))
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        FtProgressBar(Modifier.fillMaxWidth())
                     }
                     else -> {
                         Text(stringResource(R.string.ft_settings_watch_install_sending, ui.sentChunks, ui.totalChunks))
                         Spacer(Modifier.height(12.dp))
-                        LinearProgressIndicator(
+                        FtProgressBar(
                             progress = { if (ui.totalChunks > 0) ui.sentChunks.toFloat() / ui.totalChunks else 0f },
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -240,7 +240,7 @@ private fun AdbWizardDialog(ui: app.fieldtick.wear.WatchAdbUi, installer: app.fi
                         Text(stringResource(R.string.ft_adbinstall_prepare_body))
                         if (!ui.apkReady) {
                             Text(stringResource(R.string.ft_adbinstall_preparing), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                            FtProgressBar(Modifier.fillMaxWidth())
                         }
                         FtTonalButton(onClick = { installer.goTo(WatchAdbStep.CONNECT) }, enabled = ui.apkReady) {
                             Text(stringResource(R.string.ft_adbinstall_already_paired))
@@ -261,7 +261,7 @@ private fun AdbWizardDialog(ui: app.fieldtick.wear.WatchAdbUi, installer: app.fi
                         )
                         if (ui.busy) {
                             Text(stringResource(R.string.ft_adbinstall_pairing), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                            FtProgressBar(Modifier.fillMaxWidth())
                         }
                         IssueText(ui.issue)
                     }
@@ -284,9 +284,9 @@ private fun AdbWizardDialog(ui: app.fieldtick.wear.WatchAdbUi, installer: app.fi
                             },
                         )
                         if (ui.sentBytes == 0) {
-                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                            FtProgressBar(Modifier.fillMaxWidth())
                         } else {
-                            LinearProgressIndicator(progress = { ui.sentBytes.toFloat() / ui.totalBytes }, modifier = Modifier.fillMaxWidth())
+                            FtProgressBar(progress = { ui.sentBytes.toFloat() / ui.totalBytes }, modifier = Modifier.fillMaxWidth())
                         }
                         Text(
                             stringResource(R.string.ft_adbinstall_installing_hint),

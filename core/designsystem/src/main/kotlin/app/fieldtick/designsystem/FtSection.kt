@@ -11,7 +11,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -45,7 +44,7 @@ fun FtSupportingText(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Free-form grouping: a header, optional supporting text and a rounded surface-container card that
+ * Free-form grouping: a header, optional supporting text and an [FtCard] that
  * holds any content (use [FtRowGroup] when the content is a run of list rows).
  */
 @Composable
@@ -58,12 +57,7 @@ fun FtSection(
 ) {
     Column(modifier.fillMaxWidth()) {
         if (header != null) FtSectionHeader(header)
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = ftSunlightBorder(),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
+        FtCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(contentPadding), verticalArrangement = Arrangement.spacedBy(FtSpacing.s), content = content)
         }
         if (supporting != null) FtSupportingText(supporting)

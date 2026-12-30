@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.json.text
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -138,7 +139,7 @@ object UserMapContentParser {
 
     fun parseGeoJson(text: String): UserMapContent {
         val root = Json.parseToJsonElement(text).jsonObject
-        val type = root.string("type")
+        val type = root.text("type")
         val elements = when (type) {
             "FeatureCollection" -> root["features"]?.jsonArray?.toList().orEmpty()
             "Feature" -> listOf(root)
@@ -147,15 +148,15 @@ object UserMapContentParser {
         val features = elements.flatMapIndexed { index, element ->
             val obj = element as? JsonObject ?: return@flatMapIndexed emptyList()
             val properties = obj.properties()
-            val id = obj["id"]?.string() ?: properties["id"] ?: "geojson-$index"
+            val id = obj["id"]?.text() ?: properties["id"] ?: "geojson-$index"
             val name = properties["name"] ?: properties["title"]
-            if (obj.string("type") == "Feature") {
+            if (obj.text("type") == "Feature") {
                 parseGeometry(obj["geometry"] as? JsonObject, id, name, properties)
             } else {
                 parseGeometry(obj, id, name, properties)
             }
         }
-        return UserMapContent(name = root.string("name"), features = features)
+        return UserMapContent(name = root.text("name"), features = features)
     }
 
     private fun parseGeometry(
@@ -168,8 +169,8 @@ object UserMapContentParser {
         fun point(array: JsonElement?): UserMapPoint? {
             val coordinates = array as? JsonArray ?: return null
             if (coordinates.size < 2) return null
-            val lon = coordinates[0].string()?.toDoubleOrNull() ?: return null
-            val lat = coordinates[1].string()?.toDoubleOrNull() ?: return null
+            val lon = coordinates[0].text()?.toDoubleOrNull() ?: return null
+            val lat = coordinates[1].text()?.toDoubleOrNull() ?: return null
             return UserMapPoint(lat, lon).takeIf { it.isValid }
         }
         fun points(array: JsonElement?): List<UserMapPoint> =
@@ -179,7 +180,7 @@ object UserMapContentParser {
             if (result.size < 4) return null
             return if (result.first() == result.last()) result else result + result.first()
         }
-        return when (geometry.string("type")) {
+        return when (geometry.text("type")) {
             "Point" -> point(geometry["coordinates"])?.let {
                 listOf(UserMapFeature.Point(id, name, properties, it))
             }.orEmpty()
@@ -233,14 +234,8 @@ object UserMapContentParser {
 
     private fun JsonObject.properties(): Map<String, String> =
         (this["properties"] as? JsonObject)?.entries?.associate { (key, value) ->
-            key to value.string().orEmpty()
+            key to value.text().orEmpty()
         }.orEmpty()
-
-    private fun JsonElement?.string(): String? = (this as? JsonPrimitive)?.let { primitive ->
-        if (primitive.isString) primitive.content else primitive.toString()
-    }
-
-    private fun JsonObject.string(key: String): String? = this[key].string()
 
     fun geometry(feature: UserMapFeature): JsonObject = when (feature) {
         is UserMapFeature.Point -> pointGeometry(listOf(feature.at))

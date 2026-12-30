@@ -41,7 +41,7 @@ import androidx.compose.material3.IconButton
 import app.fieldtick.model.AlarmLevel
 
 /** A scrolling page showing every shared component; drives previews and screenshot tests.
- * Pages: 0 rows and status, 1 feedback, 2 buttons, 3 labels and misc, 4 tokens, 5 sheets ([GALLERY_PAGES]).
+ * Pages: 0 rows and status, 1 feedback, 2 buttons, 3 labels and misc, 4 tokens, 5 sheets, 6 cards and states ([GALLERY_PAGES]).
  * Every new design-system component gets an entry here; GalleryCoverageTest fails otherwise. */
 @Composable
 internal fun FtGallery(page: Int = 0) {
@@ -71,9 +71,23 @@ internal fun FtGallery(page: Int = 0) {
                 2 -> item { GalleryButtons() }
                 3 -> item { GalleryLabelsAndMisc() }
                 5 -> item { GallerySheets() }
+                6 -> item { GalleryCardsAndStates() }
                 else -> item { GalleryTokens() }
             }
         }
+    }
+}
+
+@Composable
+private fun GalleryCardsAndStates() {
+    Column(verticalArrangement = Arrangement.spacedBy(FtSpacing.m)) {
+        FtCard(Modifier.fillMaxWidth()) { Text("FtCard: neutral, 28 dp, surfaceContainerHigh", Modifier.padding(FtSpacing.l)) }
+        FtCard(Modifier.fillMaxWidth(), onClick = {}) { Text("Tappable FtCard", Modifier.padding(FtSpacing.l)) }
+        FtCard(Modifier.fillMaxWidth()) { FtEmptyHint("No printers yet. Add one below.") }
+        FtCard(Modifier.fillMaxWidth()) { FtLoadingRow("Searching for printers…") }
+        FtCard(Modifier.fillMaxWidth()) { FtErrorState("The map pack could not be downloaded. Check the connection.", onRetry = {}) }
+        FtCard(Modifier.fillMaxWidth()) { FtEmptyState("No records yet", message = "Start a survey and it shows up here.", actionLabel = "Start survey", onAction = {}) }
+        FtProgressBar(progress = { 0.4f })
     }
 }
 
@@ -224,4 +238,4 @@ private fun FtGalleryRowsPreview() = FieldTickTheme(colorScheme = FieldTickPalet
 private fun FtGalleryFeedbackDarkPreview() = FieldTickTheme(colorScheme = FieldTickPalettes.dark, darkTheme = true) { FtGallery(1) }
 
 /** Number of gallery pages. */
-internal const val GALLERY_PAGES = 6
+internal const val GALLERY_PAGES = 7

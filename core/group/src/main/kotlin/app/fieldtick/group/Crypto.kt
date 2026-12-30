@@ -1,5 +1,6 @@
 package app.fieldtick.group
 
+import app.fieldtick.codec.Digests
 import app.fieldtick.codec.Hex
 import java.math.BigInteger
 import java.security.AlgorithmParameters
@@ -249,7 +250,7 @@ class Kdf(private val crypto: GroupCrypto, private val joinHintIterations: Int =
      * another member's outing id with a key of its own (a copy would need a SHA-256 preimage under its own member id).
      */
     fun outingId(group: GroupId, starter: MemberId, keyCheck: ByteArray, startMs: Long): OutingId =
-        OutingId.of(java.security.MessageDigest.getInstance("SHA-256").digest(
+        OutingId.of(Digests.sha256(
             s("ft.grp.outing.v1") + group.bytes() + starter.bytes() + keyCheck + ByteWriter().u64(startMs).toByteArray()).copyOf(16))
 
     /**
@@ -257,7 +258,7 @@ class Kdf(private val crypto: GroupCrypto, private val joinHintIterations: Int =
      * key check only, so every member can check the binding before it holds the outing's key (the start time is not readable then).
      */
     fun sealedOutingId(group: GroupId, starter: MemberId, keyCheck: ByteArray): OutingId =
-        OutingId.of(java.security.MessageDigest.getInstance("SHA-256").digest(
+        OutingId.of(Digests.sha256(
             s("ft.grp.outing.v2") + group.bytes() + starter.bytes() + keyCheck).copyOf(16))
 
     /** Subkey that seals an outing's metadata (name, start) under its generation-0 key; its own nonce space (random nonces), see 2.2. */

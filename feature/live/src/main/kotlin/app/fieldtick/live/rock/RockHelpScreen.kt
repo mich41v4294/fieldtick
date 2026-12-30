@@ -1,6 +1,7 @@
 package app.fieldtick.live.rock
 
 import androidx.compose.foundation.background
+import app.fieldtick.designsystem.FtCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -123,7 +124,7 @@ fun RockHelpScreen(onBack: () -> Unit, onStart: (() -> Unit)? = null, modifier: 
 
 @Composable
 private fun Figure(modifier: Modifier, caption: String, content: @Composable () -> Unit) {
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier) {
+    FtCard(modifier = modifier) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             content()
             Text(caption, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
@@ -135,7 +136,7 @@ private fun Figure(modifier: Modifier, caption: String, content: @Composable () 
 @Composable
 private fun StepCard(index: Int, icon: ImageVector, title: String, body: String) {
     val shapes = listOf(MaterialShapes.Cookie9Sided, MaterialShapes.Sunny, MaterialShapes.Cookie7Sided, MaterialShapes.Clover4Leaf)
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Box(
                 Modifier.size(52.dp).background(MaterialTheme.colorScheme.primaryContainer, shapes[index % shapes.size].toShape()),

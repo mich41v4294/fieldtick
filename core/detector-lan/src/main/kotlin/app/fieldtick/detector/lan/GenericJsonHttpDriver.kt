@@ -12,6 +12,7 @@ import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorProfile
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DeviceSettingsSnapshot
 import app.fieldtick.detector.DiagnosticEntry
@@ -125,6 +126,7 @@ class GenericJsonHttpDriver(
     val configDisplayName: String = "JSON HTTP Detector",
 ) : DetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.UNKNOWN
     override val displayName = configDisplayName
     override val vendor = VENDOR
 

@@ -31,7 +31,6 @@ class ZhavaApiTest {
         gate = clock.gate()
         api = ZhavaApi(
             baseUrl = server.url("/").toString(),
-            userAgent = ZhavaApi.userAgent("1.0"),
             gate = gate,
             now = clock::nowMs,
         )
@@ -48,11 +47,6 @@ class ZhavaApiTest {
         MockResponse().setResponseCode(code).setHeader("Content-Type", "application/json").setBody(body)
 
     @Test
-    fun `user agent string`() {
-        assertThat(ZhavaApi.userAgent("1.0")).isEqualTo("FieldTick/1.0 (Android; personal viewer)")
-    }
-
-    @Test
     fun `sends descriptive headers and no credentials`() = runBlocking {
         server.enqueue(json("[]"))
         val r = api.get(ZhavaUrls.pointsPath())
@@ -61,7 +55,7 @@ class ZhavaApiTest {
         val req = take()
         assertThat(req.method).isEqualTo("GET")
         assertThat(req.path).isEqualTo("/api/1.0/all/points?flag_temporary=1&flag_obsolete=0")
-        assertThat(req.getHeader("User-Agent")).isEqualTo("FieldTick/1.0 (Android; personal viewer)")
+        assertThat(req.getHeader("User-Agent")).startsWith("FieldTick/")
         assertThat(req.getHeader("Accept")).isEqualTo("application/json")
         assertThat(req.getHeader("X-Requested-With")).isEqualTo("XMLHttpRequest")
         assertThat(req.getHeader("Authorization")).isNull()

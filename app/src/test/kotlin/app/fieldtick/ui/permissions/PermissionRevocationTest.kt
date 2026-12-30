@@ -1,5 +1,7 @@
 package app.fieldtick.ui.permissions
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
 import android.Manifest
 import android.app.Application
 import com.google.common.truth.Truth.assertThat
@@ -20,7 +22,7 @@ class PermissionRevocationTest {
 
     @Before fun clean() {
         PermissionWatch.reset()
-        application.getSharedPreferences("jit_permissions", 0).edit().clear().commit()
+        SharedPreferencesKeyValueStore.open(application, PrefsFiles.JIT_PERMISSIONS).clear(commit = true)
     }
 
     private fun status(vararg granted: JitFeature): (JitFeature) -> PermissionStatus =

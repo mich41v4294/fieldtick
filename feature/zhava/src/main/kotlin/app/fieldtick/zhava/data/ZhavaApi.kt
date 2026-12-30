@@ -15,14 +15,12 @@ import okhttp3.OkHttpClient
  */
 class ZhavaApi(
     baseUrl: String = ZhavaUrls.SITE,
-    userAgent: String,
     client: OkHttpClient? = null,
     gate: RequestGate = ZhavaSourceInfo.INFO.gate.newGate(),
     now: () -> Long = System::currentTimeMillis,
 ) : HttpGetter {
     private val http = PoliteHttpClient(
         baseUrl = baseUrl,
-        userAgent = userAgent,
         client = client,
         gate = gate,
         now = now,
@@ -37,7 +35,5 @@ class ZhavaApi(
 
     companion object {
         const val MAX_WAIT_FOR_BACKOFF_MS = PoliteHttpClient.MAX_WAIT_FOR_BACKOFF_MS
-
-        fun userAgent(appVersion: String) = PoliteHttpClient.userAgent(appVersion)
     }
 }

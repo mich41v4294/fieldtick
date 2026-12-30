@@ -1,7 +1,6 @@
 package app.fieldtick.ui.map
 
 import android.content.Context
-import app.fieldtick.community.CommunityGraph
 import app.fieldtick.community.data.CommunitySource
 import app.fieldtick.safecast.SafecastGraph
 import app.fieldtick.zhava.ZhavaGraph
@@ -16,10 +15,9 @@ import app.fieldtick.zhava.ZhavaGraph
  */
 object CommunitySources {
     fun all(context: Context): List<CommunitySource> {
-        val ua = CommunityGraph.userAgent(context)
         return listOf(
-            SafecastGraph.repository(context, ua),
-            ZhavaGraph.repository(context, ua),
+            SafecastGraph.repository(context),
+            ZhavaGraph.repository(context),
         )
     }
 }

@@ -2,6 +2,7 @@ package app.fieldtick.sessions.ui
 
 import app.fieldtick.export.ShareTrim
 import app.fieldtick.export.TrimSpec
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.sessions.model.TrimWalk
 import app.fieldtick.sessions.model.TrimWalkSource
 import app.fieldtick.designsystem.FtBackButton
@@ -155,6 +156,7 @@ import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtDoseComparison
 import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtTonalButton
 
@@ -558,7 +560,7 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
         { m -> StatTile(Icons.Rounded.Bolt, stringResource(R.string.st_max_cps), SessionFormat.cps(h.maxCps, locale), m, unit = "cps") },
         { m ->
             StatTile(
-                Icons.Rounded.Tune, stringResource(R.string.st_device), h.deviceModel.ifBlank { "—" }, m,
+                Icons.Rounded.Tune, stringResource(R.string.st_device), h.deviceModel.ifBlank { UnitFormat.DASH }, m,
                 supporting = listOfNotNull(h.deviceSerial.ifBlank { null }, h.firmware.ifBlank { null }?.let { "fw $it" }).joinToString(" · ").ifBlank { null },
             )
         },
@@ -574,6 +576,8 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
         }
     }
     }
+    // Nothing is drawn for a session without a usable dose.
+    FtDoseComparison(h.sessionDoseMicroSv, Modifier.padding(top = FtSpacing.s))
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

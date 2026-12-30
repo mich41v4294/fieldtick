@@ -19,6 +19,7 @@ class FieldTickHttpTest {
             FieldTickHttp.Profile.GEOLOGY to listOf(10L, 10L, 10L, 15L),
             FieldTickHttp.Profile.COMMUNITY to listOf(15L, 45L, 10L, 90L),
             FieldTickHttp.Profile.COMMUNITY_IMAGES to listOf(15L, 30L, 10L, 0L),
+            FieldTickHttp.Profile.LAN to listOf(5L, 10L, 10L, 15L),
             FieldTickHttp.Profile.DRIVE to listOf(20L, 60L, 60L, 0L),
         )
         assertThat(expected.keys).containsExactlyElementsIn(FieldTickHttp.Profile.values().toList())
@@ -60,11 +61,29 @@ class FieldTickHttpTest {
     }
 
     @Test
-    fun `the user agent interceptor sets the header on every request`() {
+    fun `the shared base sends the app user agent unless a request names its own`() {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("ok"))
-            val c = FieldTickHttp.client { addInterceptor(UserAgentInterceptor("FieldTick/9 (test)")) }
-            c.newCall(Request.Builder().url(server.url("/")).header("User-Agent", "other").build()).execute().close()
+            server.enqueue(MockResponse().setBody("ok"))
+            FieldTickHttp.userAgent = "FieldTick/7 (test)"
+            try {
+                val c = FieldTickHttp.client()
+                c.newCall(Request.Builder().url(server.url("/")).build()).execute().close()
+                c.newCall(Request.Builder().url(server.url("/")).header("User-Agent", "own").build()).execute().close()
+                assertThat(server.takeRequest().getHeader("User-Agent")).isEqualTo("FieldTick/7 (test)")
+                assertThat(server.takeRequest().getHeader("User-Agent")).isEqualTo("own")
+            } finally {
+                FieldTickHttp.userAgent = "FieldTick/0"
+            }
+        }
+    }
+
+    @Test
+    fun `the user agent interceptor sets the header on a request without one`() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("ok"))
+            val c = OkHttpClient.Builder().addInterceptor(UserAgentInterceptor("FieldTick/9 (test)")).build()
+            c.newCall(Request.Builder().url(server.url("/")).build()).execute().close()
             assertThat(server.takeRequest().getHeader("User-Agent")).isEqualTo("FieldTick/9 (test)")
         }
     }

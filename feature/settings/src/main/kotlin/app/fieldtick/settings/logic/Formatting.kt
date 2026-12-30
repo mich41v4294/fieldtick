@@ -60,7 +60,7 @@ object Fmt {
     /** "×3" / "×2,5". */
     fun times(value: Double, locale: Locale): String = "×" + decimal(value, locale, 1)
 
-    fun sigma(value: Double, locale: Locale): String = decimal(value, locale, 1) + " σ"
+    fun sigma(value: Double, locale: Locale): String = UnitFormat.sigma(value, locale)
 
     fun percent(pct: Int): String = "$pct\u00A0%"
 

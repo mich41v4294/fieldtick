@@ -5,6 +5,7 @@ import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.MainChain
 import androidx.compose.foundation.layout.Arrangement
@@ -459,7 +460,7 @@ private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDeta
                     Row(verticalAlignment = Alignment.Bottom) {
                         val headline = SessionFormat.doseRateMeasure(f.headlineDoseRate, locale, unit)
                         Text(
-                            if (f.hasReading) headline.value else "—",
+                            if (f.hasReading) headline.value else UnitFormat.DASH,
                             style = MaterialTheme.typography.displaySmall.tabular().copy(fontWeight = FontWeight.Bold),
                             color = levelContentColor(f.level),
                         )
@@ -476,7 +477,7 @@ private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDeta
             Spacer(Modifier.size(14.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Stat(stringResource(R.string.st_ratio), SessionFormat.ratio(f.headlineRatio, locale))
-                Stat(stringResource(R.string.st_peak_cps), if (f.hasReading) SessionFormat.cps(f.peakCps, locale) else "—", unit = "cps")
+                Stat(stringResource(R.string.st_peak_cps), if (f.hasReading) SessionFormat.cps(f.peakCps, locale) else UnitFormat.DASH, unit = "cps")
                 val who = whoLine(f)
                 if (who.isNotBlank()) Stat(stringResource(R.string.st_device), who)
             }

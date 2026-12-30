@@ -53,7 +53,6 @@ sealed interface OnlineResult {
  */
 class OnlineGeocoder(
     client: OkHttpClient,
-    private val userAgent: String,
     private val photonBase: String = PHOTON_URL,
     private val nominatimBase: String = NOMINATIM_URL,
     private val language: String = "en",
@@ -93,7 +92,7 @@ class OnlineGeocoder(
     }
 
     private suspend fun fetch(url: HttpUrl, parse: (String) -> List<OnlinePlace>?): OnlineResult {
-        val req = Request.Builder().url(url).header("User-Agent", userAgent).header("Accept", "application/json").build()
+        val req = Request.Builder().url(url).header("Accept", "application/json").build()
         val call = http.newCall(req)
         return suspendCancellableCoroutine { cont ->
             cont.invokeOnCancellation { call.cancel() }
@@ -222,8 +221,8 @@ class OnlineSearch(
 
     companion object {
         /** The app's instance: public Photon/Nominatim, the system language for names. */
-        fun create(userAgent: String, language: String): OnlineSearch =
-            OnlineSearch(OnlineGeocoder(FieldTickHttp.client(), userAgent, language = language))
+        fun create(language: String): OnlineSearch =
+            OnlineSearch(OnlineGeocoder(FieldTickHttp.client(), language = language))
 
         const val MIN_CHARS = 3
         const val DEBOUNCE_MS = 450L

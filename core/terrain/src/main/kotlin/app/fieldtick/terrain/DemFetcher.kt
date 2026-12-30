@@ -32,7 +32,6 @@ sealed interface FetchOutcome {
  */
 class DemFetcher(
     client: OkHttpClient,
-    private val userAgent: String,
     private val sources: List<DemSource> = DemSources.ALL,
     private val terrariumBase: String = DemSources.TERRARIUM_URL,
 ) {
@@ -83,7 +82,7 @@ class DemFetcher(
     // ---- national sources -----------------------------------------------------------------------------------------
 
     private fun get(url: HttpUrl, maxBytes: Long): ByteArray? {
-        val req = Request.Builder().url(url).header("User-Agent", userAgent).build()
+        val req = Request.Builder().url(url).build()
         http.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return null
             val type = resp.header("Content-Type").orEmpty().lowercase()
@@ -181,7 +180,7 @@ class DemFetcher(
 
     companion object {
         /** A fetcher with its own HTTP client (callers outside this module need no OkHttp dependency). */
-        fun create(userAgent: String): DemFetcher = DemFetcher(FieldTickHttp.client(), userAgent)
+        fun create(): DemFetcher = DemFetcher(FieldTickHttp.client())
 
         const val MARGIN_M = 40.0
         const val MAX_TILES = 25

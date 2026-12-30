@@ -1,5 +1,6 @@
 package app.fieldtick.ui.shell
 
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -73,7 +74,6 @@ import app.fieldtick.app
 import app.fieldtick.importer.OpenTarget
 import app.fieldtick.ui.importer.ImportHubRoute
 import app.fieldtick.designsystem.FieldTickTheme
-import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.designsystem.ProvideTickingNow
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.settings.SettingsDestination
@@ -308,7 +308,7 @@ internal fun AppShell(
                     badge = if (tab == Tab.LIVE && state.alarm != AlarmLevel.NONE && !selected) {
                         {
                             Badge(
-                                containerColor = LevelColors.of(state.alarm),
+                                containerColor = levelColor(state.alarm),
                                 modifier = Modifier.semantics { contentDescription = alarmDescription },
                             )
                         }

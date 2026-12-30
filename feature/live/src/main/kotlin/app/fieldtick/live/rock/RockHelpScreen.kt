@@ -50,8 +50,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtBackButton
-import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.live.R
+import app.fieldtick.model.AlarmLevel
 
 /**
  * "How to measure a rock": the field version of docs/measurement/ROCK_MEASUREMENT_PROTOCOL.md, reachable from the
@@ -114,7 +115,7 @@ fun RockHelpScreen(onBack: () -> Unit, onStart: (() -> Unit)? = null, modifier: 
                 Note(Icons.Rounded.Science, stringResource(R.string.rh_limits_title), stringResource(R.string.rh_limits_body), MaterialTheme.colorScheme.secondary)
             }
             item {
-                Note(Icons.Rounded.HealthAndSafety, stringResource(R.string.rh_safety_title), stringResource(R.string.rh_safety_body), LevelColors.notice)
+                Note(Icons.Rounded.HealthAndSafety, stringResource(R.string.rh_safety_title), stringResource(R.string.rh_safety_body), levelColor(AlarmLevel.NOTICE))
             }
         }
     }

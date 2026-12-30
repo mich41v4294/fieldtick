@@ -5,7 +5,7 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 ## Theme
 - `FieldTickTheme` wraps `MaterialExpressiveTheme` with `MotionScheme.expressive()`. Dynamic colour on Android 12+, brand moss-green palette otherwise (and in previews/tests). Sunlight mode is a separate always-light, black-outline scheme.
 - Typography stays Roboto (system, no font download). Use the `*Emphasized` styles for titles, hero numbers and values (`titleLargeEmphasized`, `displayMediumEmphasized`, `labelLargeEmphasized`); plain styles for body text.
-- Radiation level colours come only from `LevelColors`; they are never taken from the wallpaper. Status colours (`FtTone`) are tints with onSurface text; the accent colour is used on icons and swatches only. State is never colour alone: always icon or text too.
+- Radiation level colours come only from `LevelPalette` (`:core:model`, plain ARGB ints, shared by phone, widget, car, Android Auto, watch and notifications) with three variants: `LIGHT`, `DARK` and `ON_BLACK` (watch, always-on display, car night). In Compose use `levelColor(level)` / `levelInk(level)` (they follow the theme surface); `LevelColors` is the same table as `Color`. Every colour keeps 3:1 on its surfaces and the ink on a filled level colour 4.5:1 (`LevelPaletteContrastTest`). Level colours are never taken from the wallpaper. Status colours (`FtTone`) are tints with onSurface text; the accent colour is used on icons and swatches only. State is never colour alone: always icon or text too.
 
 ## Which component
 | Need | Use |

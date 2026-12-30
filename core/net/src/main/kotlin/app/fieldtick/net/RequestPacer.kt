@@ -17,8 +17,13 @@ data class PacerPolicy(
      * replaces the exponential value, and the result is capped at [maxBackoffMs].
      */
     val retryAfter: RetryAfter = RetryAfter.LONGER_OF,
+    /** Cap of a server's `Retry-After` under [RetryAfter.LONGER_OF]. */
+    val retryAfterCapMs: Long = maxBackoffMs * 6,
 ) {
     enum class RetryAfter { LONGER_OF, REPLACES }
+
+    /** The exponential back-off after [failures] consecutive failures (1 = [baseBackoffMs]), capped at [maxBackoffMs]. */
+    fun backoffAfter(failures: Int): Long = minOf(baseBackoffMs * (1L shl (failures - 1).coerceIn(0, 16)), maxBackoffMs)
 }
 
 /**
@@ -73,7 +78,7 @@ class RequestPacer(val policy: PacerPolicy = PacerPolicy()) {
         val exp = policy.baseBackoffMs * (1L shl min(failures - 1, 16))
         val backoff = when (policy.retryAfter) {
             PacerPolicy.RetryAfter.LONGER_OF ->
-                maxOf(min(exp, policy.maxBackoffMs), (retryAfterMs ?: 0).coerceAtMost(policy.maxBackoffMs * 6))
+                maxOf(min(exp, policy.maxBackoffMs), (retryAfterMs ?: 0).coerceAtMost(policy.retryAfterCapMs))
             PacerPolicy.RetryAfter.REPLACES -> min(retryAfterMs ?: exp, policy.maxBackoffMs)
         }
         blockedUntil = maxOf(blockedUntil, now + backoff)

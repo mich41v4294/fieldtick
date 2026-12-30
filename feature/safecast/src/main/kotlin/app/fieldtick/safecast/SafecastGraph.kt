@@ -11,9 +11,9 @@ import java.io.File
 object SafecastGraph {
     @Volatile private var repo: SafecastRepository? = null
 
-    fun repository(context: Context, userAgent: String): SafecastRepository = repo ?: synchronized(this) {
+    fun repository(context: Context): SafecastRepository = repo ?: synchronized(this) {
         repo ?: SafecastRepository(
-            PoliteHttpClient(SafecastUrls.API, userAgent, gate = SafecastSourceInfo.INFO.gate.newGate()),
+            PoliteHttpClient(SafecastUrls.API, gate = SafecastSourceInfo.INFO.gate.newGate()),
             ResponseCache(File(context.applicationContext.cacheDir, "safecast/api"), maxBytes = 16L * 1024 * 1024),
         ).also { repo = it }
     }

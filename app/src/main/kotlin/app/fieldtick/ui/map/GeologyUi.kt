@@ -39,7 +39,6 @@ import app.fieldtick.R
 import app.fieldtick.designsystem.FtMapDetailSheet
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.LocalGloveMode
-import app.fieldtick.map.FieldTickMaps
 import app.fieldtick.map.geology.GeologyAge
 import app.fieldtick.map.geology.GeologyAnswerCache
 import app.fieldtick.map.geology.GeologyIdentifier
@@ -52,7 +51,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import app.fieldtick.net.FieldTickHttp
-import app.fieldtick.net.UserAgentInterceptor
 import kotlin.math.roundToInt
 
 /** What the identify card shows: nothing, a running lookup, or the answer for a tapped point. */
@@ -95,8 +93,7 @@ class GeologyIdentifyController(private val scope: CoroutineScope, private val i
     companion object {
         fun create(context: Context, scope: CoroutineScope): GeologyIdentifyController {
             val app = context.applicationContext
-            val ua = FieldTickMaps.defaultUserAgent(app)
-            val client = FieldTickHttp.client(FieldTickHttp.Profile.GEOLOGY) { addInterceptor(UserAgentInterceptor(ua)) }
+            val client = FieldTickHttp.client(FieldTickHttp.Profile.GEOLOGY)
             return GeologyIdentifyController(scope, GeologyIdentifier(OkHttpGeologyFetcher(client), GeologyAnswerCache(File(app.cacheDir, "geology"))))
         }
     }

@@ -6,6 +6,8 @@ import app.fieldtick.widget.FieldTickWidgetReceiver
 import app.fieldtick.prefs.KnownDetector
 import android.app.Application
 import android.app.NotificationManager
+import app.fieldtick.appinfo.AppInfo
+import app.fieldtick.net.FieldTickHttp
 import app.fieldtick.notify.NotificationChannels
 import android.bluetooth.BluetoothAdapter
 import android.content.BroadcastReceiver
@@ -64,6 +66,8 @@ class FieldTickApp : Application() {
     override fun onCreate() {
         super.onCreate()
         SurveyPermissions.init(this)
+        // The one User-Agent of every third-party request (the shared HTTP client adds it).
+        FieldTickHttp.userAgent = AppInfo.of(this).userAgent
         // First thing: record uncaught exceptions of every thread (UI, service, workers) in app-private storage.
         // The graph is only read when it already exists, so a crash during start-up is not made worse by building it.
         runCatching {

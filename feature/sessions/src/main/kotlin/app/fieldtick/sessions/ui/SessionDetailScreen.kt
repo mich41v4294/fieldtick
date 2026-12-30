@@ -1,16 +1,18 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtCard
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.export.ShareTrim
 import app.fieldtick.export.TrimSpec
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.sessions.model.TrimWalk
 import app.fieldtick.sessions.model.TrimWalkSource
-import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -31,26 +33,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.Terrain
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.Sensors
-import androidx.compose.material.icons.rounded.VerticalAlignBottom
-import androidx.compose.material.icons.rounded.VerticalAlignTop
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import app.fieldtick.model.profile.ElevationSource
-import app.fieldtick.sessions.chart.ProfileAxis
-import app.fieldtick.sessions.ui.chart.ElevationProfileChart
-import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BluetoothDisabled
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.Diamond
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Functions
@@ -60,31 +55,28 @@ import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
-import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Place
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.StickyNote2
+import androidx.compose.material.icons.rounded.Terrain
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VerticalAlignBottom
+import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material.icons.rounded.WbTwilight
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -104,31 +96,38 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.FtCheckbox
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtDoseComparison
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtSpacing
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.connectedToggleButtonShapes
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.profile.ElevationSource
 import app.fieldtick.sessions.R
-import app.fieldtick.sessions.spectra.LocalSessionTrackColouring
-import app.fieldtick.sessions.spectra.SessionTrackColouring
-import app.fieldtick.sessions.spectra.SpectrogramBlock
-import app.fieldtick.sessions.spectra.TrackColour
-import app.fieldtick.sessions.spectra.rememberChain
+import app.fieldtick.sessions.chart.ProfileAxis
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.format.ShareText
 import app.fieldtick.sessions.model.ExportTarget
 import app.fieldtick.sessions.model.FindItem
 import app.fieldtick.sessions.model.SessionDetailUiState
 import app.fieldtick.sessions.model.SessionExportFormat
-import app.fieldtick.sessions.model.TripShareOptions
 import app.fieldtick.sessions.model.SessionHeader
 import app.fieldtick.sessions.model.SessionsDisplay
 import app.fieldtick.sessions.model.TimelineEvent
 import app.fieldtick.sessions.model.TimelineKind
+import app.fieldtick.sessions.model.TripShareOptions
 import app.fieldtick.sessions.photo.PhotoImage
 import app.fieldtick.sessions.playback.LocalSessionPlayback
 import app.fieldtick.sessions.playback.PlaybackControls
@@ -139,7 +138,13 @@ import app.fieldtick.sessions.playback.PlaybackScrubber
 import app.fieldtick.sessions.playback.PlaybackTicks
 import app.fieldtick.sessions.playback.SessionPlayback
 import app.fieldtick.sessions.playback.rememberSessionPlayback
+import app.fieldtick.sessions.spectra.LocalSessionTrackColouring
+import app.fieldtick.sessions.spectra.SessionTrackColouring
+import app.fieldtick.sessions.spectra.SpectrogramBlock
+import app.fieldtick.sessions.spectra.TrackColour
+import app.fieldtick.sessions.spectra.rememberChain
 import app.fieldtick.sessions.ui.chart.DoseRateChart
+import app.fieldtick.sessions.ui.chart.ElevationProfileChart
 import app.fieldtick.sessions.ui.common.LevelBadge
 import app.fieldtick.sessions.ui.common.LevelShape
 import app.fieldtick.sessions.ui.common.OriginBadge
@@ -150,10 +155,6 @@ import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.levelContentColor
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
-import app.fieldtick.designsystem.FtSpacing
-import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtScreenScaffold
 
 /** Callbacks of [SessionDetailScreen]; all default to no-ops. */
@@ -256,33 +257,33 @@ fun SessionDetailScreen(
         snackbarHost = { FtSnackbarHost(snackbar) },
         actions = {
             if (h != null) {
-                IconButton(onClick = { showExport = true }) { Icon(Icons.Rounded.IosShare, stringResource(R.string.st_export)) }
+                FtIconButton(Icons.Rounded.IosShare, stringResource(R.string.st_export), onClick = { showExport = true })
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.st_more)) }
-                    DropdownMenu(menu, { menu = false }) {
-                        DropdownMenuItem(
+                    FtIconButton(Icons.Rounded.MoreVert, stringResource(R.string.st_more), onClick = { menu = true })
+                    FtMenu(menu, { menu = false }) {
+                        FtMenuItem(
                             text = { Text(stringResource(R.string.st_rename)) },
                             leadingIcon = { Icon(Icons.Rounded.Edit, null) },
                             onClick = { menu = false; renaming = true },
                         )
-                        DropdownMenuItem(
+                        FtMenuItem(
                             text = { Text(stringResource(if (h.isPrivate) R.string.st_make_public else R.string.st_make_private)) },
                             leadingIcon = { Icon(if (h.isPrivate) Icons.Rounded.Public else Icons.Rounded.Lock, null) },
                             onClick = { menu = false; actions.onSetPrivate(!h.isPrivate) },
                         )
                         if (state.spectra != null) {
-                            DropdownMenuItem(
+                            FtMenuItem(
                                 text = { Text(stringResource(R.string.swalk_export)) },
                                 leadingIcon = { Icon(Icons.Rounded.GraphicEq, null) },
                                 onClick = { menu = false; actions.onExportSpectrogram() },
                             )
                         }
-                        DropdownMenuItem(
+                        FtMenuItem(
                             text = { Text(stringResource(R.string.st_share_zhava)) },
                             leadingIcon = { Icon(Icons.Rounded.Radar, null) },
                             onClick = { menu = false; showZhava = true },
                         )
-                        DropdownMenuItem(
+                        FtMenuItem(
                             text = { Text(stringResource(R.string.st_delete)) },
                             leadingIcon = { Icon(Icons.Rounded.Delete, null) },
                             enabled = !h.isActive,
@@ -423,7 +424,7 @@ fun SessionDetailScreen(
         }
         if (deleting) {
             var alsoFinds by rememberSaveable { mutableStateOf(false) }
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { deleting = false },
                 icon = { Icon(Icons.Rounded.Delete, null) },
                 title = { Text(stringResource(R.string.st_delete_session_title)) },
@@ -435,7 +436,7 @@ fun SessionDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(top = 12.dp).toggleable(alsoFinds, role = Role.Checkbox, onValueChange = { alsoFinds = it }),
                             ) {
-                                Checkbox(alsoFinds, null, modifier = Modifier.padding(end = 12.dp))
+                                FtCheckbox(alsoFinds, null, modifier = Modifier.padding(end = 12.dp))
                                 Text(stringResource(R.string.st_delete_session_finds))
                             }
                         }
@@ -544,7 +545,7 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
         { m -> StatTile(Icons.Rounded.Bolt, stringResource(R.string.st_max_cps), SessionFormat.cps(h.maxCps, locale), m, unit = "cps") },
         { m ->
             StatTile(
-                Icons.Rounded.Tune, stringResource(R.string.st_device), h.deviceModel.ifBlank { "—" }, m,
+                Icons.Rounded.Tune, stringResource(R.string.st_device), h.deviceModel.ifBlank { UnitFormat.DASH }, m,
                 supporting = listOfNotNull(h.deviceSerial.ifBlank { null }, h.firmware.ifBlank { null }?.let { "fw $it" }).joinToString(" · ").ifBlank { null },
             )
         },
@@ -560,6 +561,8 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
         }
     }
     }
+    // Nothing is drawn for a session without a usable dose.
+    FtDoseComparison(h.sessionDoseMicroSv, Modifier.padding(top = FtSpacing.s))
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -583,7 +586,7 @@ private fun ChartBlock(state: SessionDetailUiState, playback: SessionPlayback) {
             ) { Text(stringResource(R.string.st_chart_log), style = MaterialTheme.typography.labelLarge) }
         }
     })
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column {
             DoseRateChart(
                 points = state.chart,
@@ -677,11 +680,11 @@ private fun ProfileBlock(state: SessionDetailUiState, playback: SessionPlayback)
             ) { Text(stringResource(R.string.st_profile_axis_time), style = MaterialTheme.typography.labelLarge) }
         }
     })
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 8.dp, end = 12.dp, top = 12.dp, bottom = 10.dp)) {
             Row(Modifier.padding(start = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 LegendSwatch(listOf(MaterialTheme.colorScheme.secondary), line = false, stringResource(R.string.st_profile_elevation) + " (m)")
-                LegendSwatch(listOf(LevelColors.of(AlarmLevel.NONE), LevelColors.of(AlarmLevel.NOTICE), LevelColors.of(AlarmLevel.WARNING)), line = true, stringResource(R.string.st_chart_title) + " (" + unit.label + ")")
+                LegendSwatch(listOf(levelColor(AlarmLevel.NONE), levelColor(AlarmLevel.NOTICE), levelColor(AlarmLevel.WARNING)), line = true, stringResource(R.string.st_chart_title) + " (" + unit.label + ")")
             }
             ElevationProfileChart(
                 ui = ui,
@@ -741,7 +744,7 @@ private fun ProfileBlock(state: SessionDetailUiState, playback: SessionPlayback)
 @Composable
 private fun ProfileEmptyBlock() {
     SectionTitle(stringResource(R.string.st_profile_title))
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Terrain, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Column {
@@ -817,7 +820,7 @@ private fun MiniFindCard(f: FindItem, display: SessionsDisplay, onClick: () -> U
         Column {
             Box {
                 PhotoImage(f.coverPhoto, null, Modifier.fillMaxWidth().height(96.dp), maxSidePx = 400)
-                Box(Modifier.padding(6.dp).size(10.dp).background(LevelColors.of(f.level), CircleShape))
+                Box(Modifier.padding(6.dp).size(10.dp).background(levelColor(f.level), CircleShape))
             }
             Column(Modifier.padding(10.dp)) {
                 Text(findTitle(f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -898,10 +901,10 @@ private fun TimelineBlock(events: List<TimelineEvent>, display: SessionsDisplay,
     val shown = if (expanded || events.size <= COLLAPSED_EVENTS) events else events.take(COLLAPSED_EVENTS)
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 8.dp).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
             shown.forEachIndexed { i, e ->
-                val accent = if (e.level >= AlarmLevel.NOTICE) LevelColors.of(e.level) else MaterialTheme.colorScheme.secondary
+                val accent = if (e.level >= AlarmLevel.NOTICE) levelColor(e.level) else MaterialTheme.colorScheme.secondary
                 val row = Modifier.fillMaxWidth().height(IntrinsicSize.Min)
                 Surface(
                     onClick = { e.findId?.let(onOpenFind) },
@@ -958,11 +961,11 @@ private fun NoteAndActions(h: SessionHeader, onExport: () -> Unit, onZhava: () -
     }
     Spacer(Modifier.height(20.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-        FilledTonalButton(onClick = onExport, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+        FtTonalButton(onClick = onExport, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
             Icon(Icons.Rounded.IosShare, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.st_export), maxLines = 1)
         }
-        OutlinedButton(onClick = onZhava, modifier = Modifier.weight(1.4f).heightIn(min = 52.dp)) {
+        FtSecondaryButton(onClick = onZhava, modifier = Modifier.weight(1.4f).heightIn(min = 52.dp)) {
             Icon(Icons.Rounded.Radar, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.st_share_zhava), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }

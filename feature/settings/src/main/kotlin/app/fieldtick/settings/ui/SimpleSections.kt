@@ -44,8 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.designsystem.ftCpsCompareNote
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppearanceMode
 import app.fieldtick.model.DisplayConfig
@@ -226,7 +226,7 @@ internal fun LevelLegend() {
             AlarmLevel.CONNECTION_LOST to MaterialShapes.Ghostish,
         ).forEach { (level, shape) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = shape.toShape(), color = LevelColors.of(level), modifier = Modifier.size(18.dp)) {}
+                Surface(shape = shape.toShape(), color = levelColor(level), modifier = Modifier.size(18.dp)) {}
                 Spacer(Modifier.size(6.dp))
                 Text(levelLabel(level), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
             }

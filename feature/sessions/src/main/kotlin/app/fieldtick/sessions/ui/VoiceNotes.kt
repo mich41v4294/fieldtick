@@ -1,6 +1,8 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtAlertDialog
 import android.os.SystemClock
+import app.fieldtick.designsystem.FtCard
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,16 +23,10 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.TextFields
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,6 +49,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtSlider
+import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
@@ -92,7 +93,7 @@ interface VoiceNoteActions {
 fun VoiceNotesBlock(voice: VoiceUiState, actions: VoiceNoteActions, modifier: Modifier = Modifier) {
     Column(modifier) {
         SectionTitle(stringResource(R.string.st_voice_title))
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+        FtCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 VoiceRecorderPanel(voice, actions)
                 if (voice.notes.isEmpty()) {
@@ -241,24 +242,22 @@ private fun VoiceNoteRow(note: VoiceNoteUi, voice: VoiceUiState, actions: VoiceN
                 )
             }
             Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Icon(Icons.Rounded.MoreVert, stringResource(R.string.st_voice_more_cd, title))
-                }
-                DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem(
+                FtIconButton(Icons.Rounded.MoreVert, stringResource(R.string.st_voice_more_cd, title), onClick = { menu = true }, modifier = Modifier.heightIn(min = 48.dp))
+                FtMenu(menu, { menu = false }) {
+                    FtMenuItem(
                         text = { Text(stringResource(R.string.st_voice_rename)) },
                         leadingIcon = { Icon(Icons.Rounded.Edit, null) },
                         onClick = { menu = false; renaming = true },
                     )
                     if (voice.canTranscribe) {
-                        DropdownMenuItem(
+                        FtMenuItem(
                             text = { Text(stringResource(R.string.st_voice_transcribe)) },
                             leadingIcon = { Icon(Icons.Rounded.TextFields, null) },
                             enabled = voice.transcribingId == null,
                             onClick = { menu = false; actions.onVoiceTranscribe(note.id) },
                         )
                     }
-                    DropdownMenuItem(
+                    FtMenuItem(
                         text = { Text(stringResource(R.string.st_delete)) },
                         leadingIcon = { Icon(Icons.Rounded.Delete, null) },
                         onClick = { menu = false; deleting = true },
@@ -270,7 +269,7 @@ private fun VoiceNoteRow(note: VoiceNoteUi, voice: VoiceUiState, actions: VoiceN
     }
     if (renaming) VoiceRenameDialog(note.label, onDismiss = { renaming = false }) { actions.onVoiceRename(note.id, it); renaming = false }
     if (deleting) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { deleting = false },
             icon = { Icon(Icons.Rounded.Delete, null) },
             title = { Text(stringResource(R.string.st_voice_delete_title)) },
@@ -290,7 +289,7 @@ private fun PlaybackBar(p: VoicePlaybackUi, actions: VoiceNoteActions) {
     val label = stringResource(R.string.st_voice_seek_cd)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(mmss(dragging?.let { (it * duration).toLong() } ?: p.positionMs), style = MaterialTheme.typography.labelSmall.tabular())
-        Slider(
+        FtSlider(
             value = value,
             onValueChange = { dragging = it },
             onValueChangeFinished = {
@@ -309,11 +308,11 @@ private fun PlaybackBar(p: VoicePlaybackUi, actions: VoiceNoteActions) {
 @Composable
 private fun VoiceRenameDialog(initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf(initial) }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.st_voice_rename)) },
         text = {
-            OutlinedTextField(
+            FtTextField(
                 text, { text = it.take(80) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.st_voice_name)) },
             )

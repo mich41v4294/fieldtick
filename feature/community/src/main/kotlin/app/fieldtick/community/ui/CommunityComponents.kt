@@ -1,5 +1,6 @@
 package app.fieldtick.community.ui
 
+import app.fieldtick.community.data.CommunityNames
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -9,9 +10,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +20,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,7 +33,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Map
@@ -47,14 +43,11 @@ import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.ZoomIn
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -63,7 +56,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,20 +64,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.fieldtick.community.R
@@ -98,12 +84,15 @@ import app.fieldtick.community.data.MarkerShape
 import app.fieldtick.community.data.NearbyItem
 import app.fieldtick.community.data.RecordKind
 import app.fieldtick.community.data.SourceInfo
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtElevation
+import app.fieldtick.designsystem.FtMapSheet
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.designsystem.LocalSunlightMode
 import app.fieldtick.map.LatLon
 import app.fieldtick.map.Attribution
 import kotlin.math.cos
-import kotlin.math.roundToInt
 import kotlin.math.sin
 import app.fieldtick.designsystem.FtTonalButton
 
@@ -135,6 +124,8 @@ class CommunityActions(
     val onDismissIntro: (sourceId: String) -> Unit = {},
     val onDismissEmpty: (sourceId: String) -> Unit = {},
     val onFitRoute: () -> Unit = {},
+    /** Rows of a list now on screen whose points have no name yet; the host loads them lazily ([listKey] = one list opening). */
+    val onNeedNames: (sourceId: String, ids: List<Long>, listKey: String) -> Unit = { _, _, _ -> },
     /**
      * "Plan a sweep in this area": hands the host an area's [name], its rings (outer first, then holes; open,
      * no repeated closing vertex) and the source name. Null = the host has no sweep helper (button hidden).
@@ -147,92 +138,19 @@ class CommunityActions(
 /** Credits of the enabled layers, for the map's attribution bar (disabled sources are not credited). */
 fun CommunityUiState.attributions(): List<Attribution> = enabledLayers.map { it.info.attribution }
 
-/** Rounded top sheet with a drag-handle look, scrollable content, optional close button. */
+/** A map panel (intro, near me, legend...) in the shared map window ([FtMapSheet]); null [onClose] hides the close button. */
 @Composable
 fun SheetCard(maxHeight: Dp, onClose: (() -> Unit)?, content: @Composable () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).heightIn(max = maxHeight),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 2.dp,
-        shadowElevation = 8.dp,
-    ) {
-        Box {
-            Column(Modifier.fillMaxWidth()) {
-                Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.size(width = 36.dp, height = 4.dp)) {}
-                }
-                content()
-            }
-            if (onClose != null) {
-                IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
-                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cm_close))
-                }
-            }
-        }
-    }
+    FtMapSheet(onClose = onClose, maxHeight = maxHeight, closeLabel = stringResource(R.string.cm_close)) { content() }
 }
 
 /**
- * A non-modal pull-down sheet for map details and panels. Unlike a modal bottom sheet it has no
- * scrim, so the map can still be panned and zoomed while the details are open. Dragging the handle
- * down dismisses it; the ordinary close button remains available to TalkBack and mouse users.
+ * A non-modal pull-down sheet for map details and panels ([FtMapSheet]): no scrim, so the map can still be panned and zoomed
+ * while it is open; drag the handle down to dismiss, the close button stays for TalkBack and mouse users.
  */
 @Composable
 fun PullDownSheet(maxHeight: Dp, onClose: () -> Unit, content: @Composable () -> Unit) {
-    val density = LocalDensity.current
-    var offsetPx by remember { mutableFloatStateOf(0f) }
-    val dismissDistance = with(density) { 96.dp.toPx() }
-    val pullDownLabel = stringResource(R.string.cm_pull_down_sheet)
-    val dragState = rememberDraggableState { delta ->
-        offsetPx = (offsetPx + delta).coerceAtLeast(0f)
-    }
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp)
-            .heightIn(max = maxHeight)
-            .offset { IntOffset(0, offsetPx.roundToInt()) }
-            .semantics { testTag = "community_pull_down_sheet" },
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 2.dp,
-        shadowElevation = 8.dp,
-    ) {
-        Box {
-            Column(Modifier.fillMaxWidth()) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .clickable(onClick = onClose)
-                        .draggable(
-                            orientation = Orientation.Vertical,
-                            state = dragState,
-                            onDragStopped = { velocity ->
-                                if (offsetPx > dismissDistance || velocity > 1_000f) onClose() else offsetPx = 0f
-                            },
-                        )
-                        .semantics {
-                            contentDescription = pullDownLabel
-                            role = Role.Button
-                            testTag = "community_pull_down_sheet_handle"
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                        modifier = Modifier.size(width = 36.dp, height = 4.dp),
-                    ) {}
-                }
-                content()
-            }
-            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
-                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cm_close))
-            }
-        }
-    }
+    FtMapSheet(onClose = onClose, maxHeight = maxHeight, closeLabel = stringResource(R.string.cm_close)) { content() }
 }
 
 /**
@@ -250,7 +168,7 @@ fun CommunityStatusRow(state: CommunityUiState, actions: CommunityActions, nowMs
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (sunlight) 1f else 0.94f),
-                shadowElevation = 2.dp,
+                shadowElevation = FtElevation.chip,
                 onClick = actions.onRefresh,
                 modifier = Modifier.heightIn(min = chipHeight),
             ) {
@@ -295,7 +213,7 @@ fun CommunityStatusRow(state: CommunityUiState, actions: CommunityActions, nowMs
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (sunlight) 1f else 0.94f),
-                shadowElevation = 2.dp,
+                shadowElevation = FtElevation.chip,
                 onClick = { actions.onPanel(Panel.ROUTES) },
                 modifier = Modifier.heightIn(min = chipHeight),
             ) {
@@ -316,7 +234,7 @@ fun CommunityStatusRow(state: CommunityUiState, actions: CommunityActions, nowMs
             shape = CircleShape,
             color = if (nearOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = if (sunlight) 1f else 0.94f),
             contentColor = if (nearOn) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onTertiaryContainer,
-            shadowElevation = 2.dp,
+            shadowElevation = FtElevation.chip,
             onClick = { actions.onPanel(Panel.NEAR_ME) },
             modifier = Modifier.heightIn(min = chipHeight).widthIn(min = chipHeight),
         ) {
@@ -433,7 +351,7 @@ internal fun LoadingDot() {
 fun CommunitySearchResults(state: CommunityUiState, colors: CommunityColors, actions: CommunityActions, modifier: Modifier = Modifier) {
     val s = state.search
     val multi = state.enabledLayers.size > 1
-    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 6.dp, modifier = modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = FtElevation.floating, modifier = modifier.fillMaxWidth()) {
         LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
             if (s.query.trim().length < 2) {
                 item {
@@ -484,7 +402,7 @@ fun CommunitySearchResults(state: CommunityUiState, colors: CommunityColors, act
 }
 
 @Composable
-private fun SearchRowItem(row: SearchRow, state: CommunityUiState, colors: CommunityColors, showSource: Boolean, onClick: () -> Unit) {
+internal fun SearchRowItem(row: SearchRow, state: CommunityUiState, colors: CommunityColors, showSource: Boolean, onClick: () -> Unit) {
     val info = state.info(row.sourceId)
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -493,7 +411,7 @@ private fun SearchRowItem(row: SearchRow, state: CommunityUiState, colors: Commu
         KindIcon(row.kind, row.microSvH, colors, info?.pointShape ?: MarkerShape.DIAMOND)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(row.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (row.unnamed) pointDisplayName(null, null) else row.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (showSource && info != null) {
                     SourceBadge(info)
@@ -624,10 +542,10 @@ internal fun IntroContent(info: SourceInfo, actions: CommunityActions) {
         t.introBody?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
         t.introRules?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { actions.onDismissIntro(info.id) }) { Text(stringResource(R.string.cm_intro_ok)) }
+            FtPrimaryButton(onClick = { actions.onDismissIntro(info.id) }) { Text(stringResource(R.string.cm_intro_ok)) }
             // Label and target are the same site ("Open safecast.org" opens safecast.org).
             val site = runCatching { java.net.URI(info.homepage).host.removePrefix("www.") }.getOrNull() ?: info.domain
-            OutlinedButton(onClick = { actions.onOpenUrl(info.homepage) }) { Text(stringResource(R.string.cm_open_site, site)) }
+            FtSecondaryButton(onClick = { actions.onOpenUrl(info.homepage) }) { Text(stringResource(R.string.cm_open_site, site)) }
         }
     }
 }
@@ -642,10 +560,20 @@ internal fun EmptyContent(info: SourceInfo, error: LoadError?, actions: Communit
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Button(onClick = actions.onRefresh) {
+        FtPrimaryButton(onClick = actions.onRefresh) {
             Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.cm_retry))
         }
     }
 }
+
+/**
+ * Display name of a point: the source's real name when it has one; otherwise "Measurement" with the
+ * date when known. Single place for every list, sheet header and callout.
+ */
+@Composable
+internal fun pointDisplayName(title: String?, createdMs: Long?): String =
+    CommunityNames.normalise(title)
+        ?: createdMs?.let { stringResource(R.string.cm_untitled_point_dated, CommunityFormat.date(it)) }
+        ?: stringResource(R.string.cm_untitled_point)

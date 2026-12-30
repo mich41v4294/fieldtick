@@ -17,6 +17,18 @@ class Round2Test {
 
     // ------------------------------------------------------------------------------------------------ names
 
+    @Test fun outingNamesKeepTheOfferedDefaultWholeAndStayWithinTheWireLimit() {
+        val en = "Outing \u00B7 Dec 29, 10:13 PM"
+        val sk = "Vych\u00E1dzka \u00B7 29. dec 10:13 PM"
+        assertThat(NameSanitizer.cleanOuting(en)).isEqualTo(en)
+        assertThat(NameSanitizer.cleanOuting(sk)).isEqualTo(sk)
+        assertThat(NameSanitizer.cleanOuting("\u202E ")).isEqualTo("Outing")
+        assertThat(NameSanitizer.cleanOuting("x".repeat(100))).hasLength(NameSanitizer.MAX_OUTING_NAME)
+        val wide = NameSanitizer.cleanOuting("\uD83D\uDE00".repeat(60))
+        assertThat(wide.toByteArray(Charsets.UTF_8).size).isAtMost(Limits.MAX_NAME)
+        assertThat(wide).isNotEmpty()
+    }
+
     @Test fun namesAreCleanedAtTheModelBoundary() {
         assertThat(NameSanitizer.clean("Jana\u202Ethis is reversed\u202C")).isEqualTo("Janathis is reversed".take(24))
         assertThat(NameSanitizer.clean("  A \u200B\u0007 B\n\t C ")).isEqualTo("A B C")
@@ -54,7 +66,7 @@ class Round2Test {
 
     @Test fun anAccompliceAdmittedThroughARevokedMembersEndorsementIsASuspect() {
         val o = MemberId("00000000000000000000000000000001")
-        fun mk(n: Int): Triple<MemberId, ByteArray, ByteArray> { val sp = ByteArray(65) { (n + it).toByte() }; val ap = ByteArray(65) { (n * 3 + it).toByte() }; return Triple(RosterFold.memberIdOf(sp, ap), sp, ap) }
+        fun mk(n: Int): Triple<MemberId, ByteArray, ByteArray> { val sp = ByteArray(65) { (n + it).toByte() }; val ap = ByteArray(65) { (n * 3 + it).toByte() }; return Triple(MemberId.derive(sp, ap), sp, ap) }
         val org = mk(1); val b = mk(2); val c = mk(3)
         val seed = listOf(Member(org.first, org.second, org.third, "O", 0, Role.ORGANIZER, MemberState.ACTIVE))
         fun end(w: MemberId, seq: Long, hlc: Long, s: Triple<MemberId, ByteArray, ByteArray>) = GroupEvent.Endorsed(w, seq, hlc, s.first, s.second, s.third, "n", 0, Role.MEMBER)

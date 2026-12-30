@@ -3,6 +3,7 @@ package app.fieldtick.wear.ui
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LevelPalette
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
@@ -24,6 +25,6 @@ class WatchLevelContrastTest {
 
     @Test
     fun `danger uses the higher contrast dark foreground`() {
-        assertThat(onLevelColor(AlarmLevel.DANGER)).isEqualTo(Color.Black)
+        assertThat(onLevelColor(AlarmLevel.DANGER)).isEqualTo(Color(LevelPalette.INK_DARK))
     }
 }

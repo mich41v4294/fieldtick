@@ -1,5 +1,9 @@
 package app.fieldtick.ui.doselog
 
+import app.fieldtick.designsystem.FtDatePickerDialog
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,12 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -60,6 +59,7 @@ import app.fieldtick.data.doselog.DoseLogCsv
 import app.fieldtick.data.doselog.DoseReport
 import app.fieldtick.data.doselog.DoseSource
 import app.fieldtick.designsystem.FtBanner
+import app.fieldtick.designsystem.FtDoseComparison
 import app.fieldtick.designsystem.FtEmptyState
 import app.fieldtick.designsystem.FtHeroValue
 import app.fieldtick.designsystem.FtMetricTile
@@ -136,12 +136,10 @@ fun DoseLogRoute(onBack: () -> Unit, onOpenSession: (Long) -> Unit) {
         onBack = onBack,
         snackbarHost = { FtSnackbarHost(snackbar) },
         actions = {
-            IconButton(onClick = { menu = true }, enabled = state.report?.isEmpty == false) {
-                Icon(Icons.Rounded.FileDownload, contentDescription = stringResource(R.string.ft_dl_export))
-            }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.ft_dl_export_csv)) }, onClick = { export(Export.CSV) })
-                DropdownMenuItem(text = { Text(stringResource(R.string.ft_dl_export_pdf)) }, onClick = { export(Export.PDF) })
+            FtIconButton(Icons.Rounded.FileDownload, stringResource(R.string.ft_dl_export), onClick = { menu = true }, enabled = state.report?.isEmpty == false)
+            FtMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                FtMenuItem(text = { Text(stringResource(R.string.ft_dl_export_csv)) }, onClick = { export(Export.CSV) })
+                FtMenuItem(text = { Text(stringResource(R.string.ft_dl_export_pdf)) }, onClick = { export(Export.PDF) })
             }
         },
     ) { padding ->
@@ -190,6 +188,7 @@ internal fun DoseLogContent(state: DoseLogUiState, vm: DoseLogViewModel, onOpenS
         } else {
             item("totals") { Totals(report, locale) }
             item("compare") { Comparison(report, c.backgroundMicroSvH, locale, usvh) }
+            item("everyday") { FtDoseComparison(report.sinceStart) }
             item("chart") { MonthChart(report, state.today, locale) }
             item("top") { TopSessions(report, locale, onOpenSession) }
             item("sources") { Sources(report) }
@@ -279,7 +278,7 @@ internal fun DoseLogContent(state: DoseLogUiState, vm: DoseLogViewModel, onOpenS
     if (pickingDate) {
         val initial = report?.startDate ?: state.today
         val picker = rememberDatePickerState(initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-        DatePickerDialog(
+        FtDatePickerDialog(
             onDismissRequest = { pickingDate = false },
             confirmButton = {
                 FtDialogConfirmButton(onClick = {
@@ -414,6 +413,8 @@ private fun TopSessions(report: DoseReport, locale: Locale, onOpenSession: (Long
 private fun Sources(report: DoseReport) {
     Column(verticalArrangement = Arrangement.spacedBy(FtSpacing.xs)) {
         FtSupportingText(stringResource(R.string.ft_dl_sources, report.deviceCounterSessions, report.integratedSessions))
+        // QA pass 1: one session read 0.012 µSv in Records and 0.010 here; both are right, the counter just starts at its first reading
+        if (report.deviceCounterSessions > 0) FtSupportingText(stringResource(R.string.ft_dl_sources_note))
         if (report.excludedImported > 0) {
             FtSupportingText(stringResource(R.string.ft_dl_excluded, report.excludedImported))
         }

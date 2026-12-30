@@ -10,6 +10,7 @@ import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LevelPalette
 
 object WatchNotifications {
     private const val TAG = "FieldTick"
@@ -286,11 +287,5 @@ object WatchNotifications {
         context.getSystemService(NotificationManager::class.java)?.cancel(ID_ARM_GUARD)
     }
 
-    fun levelArgb(level: AlarmLevel): Int = when (level) {
-        AlarmLevel.NONE -> 0xFF3DDC97.toInt()
-        AlarmLevel.NOTICE -> 0xFFFFC531.toInt()
-        AlarmLevel.WARNING -> 0xFFFF8A3D.toInt()
-        AlarmLevel.DANGER -> 0xFFFF4040.toInt()
-        AlarmLevel.CONNECTION_LOST -> 0xFFC9A0FF.toInt()
-    }
+    fun levelArgb(level: AlarmLevel): Int = LevelPalette.color(level, LevelPalette.Variant.ON_BLACK)
 }

@@ -30,15 +30,10 @@ import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.WifiFind
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,12 +45,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtCheckbox
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.settings.BroadcastModeUi
-import app.fieldtick.settings.BroadcastSettingsUi
 import app.fieldtick.settings.IntegrationsActions
 import app.fieldtick.settings.IntegrationsUiState
 import app.fieldtick.settings.MqttProtoUi
-import app.fieldtick.settings.MqttSettingsUi
 import app.fieldtick.settings.MqttStatusUi
 import app.fieldtick.settings.MqttTlsModeUi
 import app.fieldtick.settings.R
@@ -76,8 +76,6 @@ import app.fieldtick.settings.components.TextInputDialog
 import app.fieldtick.settings.components.ValueRow
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
 
 private val RateChoicesMs = listOf(1_000L, 2_000L, 5_000L, 10_000L, 30_000L)
 private val CoarsenChoicesM = listOf(0, 100, 500, 1_000, 5_000)
@@ -136,7 +134,7 @@ fun IntegrationsScreen(
                             body = stringResource(R.string.integrations_local_net_body),
                             icon = Icons.Rounded.WifiFind,
                         )
-                        Button(onClick = actions::onRequestLocalNetworkPermission) {
+                        FtPrimaryButton(onClick = actions::onRequestLocalNetworkPermission) {
                             Text(stringResource(R.string.integrations_local_net_grant))
                         }
                     }
@@ -549,7 +547,7 @@ fun IntegrationsScreen(
                         leading = { FtRowIcon(Icons.Rounded.DeleteForever, tint = MaterialTheme.colorScheme.error) },
                         supporting = { Text(stringResource(R.string.integrations_ha_forget_summary)) },
                         trailing = {
-                            OutlinedButton(onClick = { confirmForget = true }, enabled = !state.forgettingMqtt) {
+                            FtSecondaryButton(onClick = { confirmForget = true }, enabled = !state.forgettingMqtt) {
                                 Text(stringResource(R.string.integrations_ha_forget_confirm))
                             }
                         },
@@ -696,7 +694,7 @@ private fun TestActionRow(
         supporting = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = onClick, enabled = !busy) { Text(label) }
+                    FtPrimaryButton(onClick = onClick, enabled = !busy) { Text(label) }
                     if (busy) {
                         Spacer(Modifier.size(12.dp))
                         LoadingIndicator(Modifier.size(28.dp))
@@ -734,13 +732,13 @@ private fun PackageAllowListDialog(
     val allEntries = (available + draft.filter { p -> available.none { it.packageName == p } }.map { ReceiverAppOption(it, it) })
         .distinctBy { it.packageName }
 
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.integrations_bc_packages)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    FtTextField(
                         value = manual,
                         onValueChange = { manual = it },
                         singleLine = true,
@@ -748,7 +746,7 @@ private fun PackageAllowListDialog(
                         placeholder = { Text(stringResource(R.string.integrations_bc_packages_hint)) },
                         modifier = Modifier.weight(1f),
                     )
-                    OutlinedButton(
+                    FtSecondaryButton(
                         onClick = {
                             val pkg = manual.trim()
                             if (pkg.isNotEmpty() && pkg !in draft) draft = draft + pkg
@@ -770,7 +768,7 @@ private fun PackageAllowListDialog(
                                 Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Checkbox(
+                                FtCheckbox(
                                     checked = checked,
                                     onCheckedChange = { c ->
                                         draft = if (c) (draft + opt.packageName).distinct() else draft - opt.packageName
@@ -804,11 +802,11 @@ private fun SecretInputDialog(
     onDismiss: () -> Unit,
 ) {
     var text by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
+            FtTextField(
                 value = text,
                 onValueChange = { text = it },
                 singleLine = singleLine,

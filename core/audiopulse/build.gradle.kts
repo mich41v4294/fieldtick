@@ -16,6 +16,7 @@ kotlin {
 // Pure-JVM pulse counting and pulse-height analysis on PCM audio (no Android APIs), plus a synthetic
 // signal generator for tests and previews. Android capture lives in :core:audiopulse-android.
 dependencies {
+    implementation(project(":core:lang"))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     // The app's own tick sound (Ricker clicks), to test acoustic feedback with the real waveform.

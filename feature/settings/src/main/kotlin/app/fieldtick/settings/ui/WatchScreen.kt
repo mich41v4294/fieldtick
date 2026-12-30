@@ -16,7 +16,6 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material.icons.rounded.WatchOff
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -24,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -32,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.model.WatchConfig
 import app.fieldtick.settings.R
 import app.fieldtick.settings.SettingsDestination
@@ -141,7 +140,7 @@ private fun WatchStatusCard(link: WatchLinkUiState, actions: SettingsActions) {
             // the status detail above explains it, and the raw text stays in the diagnostics report.
             Spacer(Modifier.size(16.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
+                FtPrimaryButton(
                     onClick = actions::onPingWatch,
                     enabled = link.status != WatchLinkStatus.PINGING && link.status != WatchLinkStatus.UNAVAILABLE,
                 ) {

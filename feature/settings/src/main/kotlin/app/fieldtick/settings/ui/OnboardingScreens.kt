@@ -42,9 +42,7 @@ import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Map
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
@@ -66,6 +64,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.ftCpsCompareNote
 import app.fieldtick.settings.PermissionsActions
 import app.fieldtick.settings.PermissionsUiState
@@ -118,7 +117,7 @@ fun PermissionsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.setup_finish)) }
+                        FtPrimaryButton(onClick = onContinue, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.setup_finish)) }
                     }
                 }
             }
@@ -194,7 +193,7 @@ private fun SetupRow(shapes: androidx.compose.material3.ListItemShapes, s: Setup
                     Text(s.detail ?: setupDescription(s.item))
                     if (s.status != SetupStatus.OK) {
                         Spacer(Modifier.size(8.dp))
-                        FilledTonalButton(onClick = { actions.onFix(s.item) }) { Text(setupFixLabel(s.item)) }
+                        FtTonalButton(onClick = { actions.onFix(s.item) }) { Text(setupFixLabel(s.item)) }
                     }
                 }
             }
@@ -276,7 +275,7 @@ fun SafetyScreen(
         bottomBar = {
             if (onAccept != null) {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                    Button(
+                    FtPrimaryButton(
                         onClick = onAccept,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -414,7 +413,7 @@ fun WelcomeScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
             Spacer(Modifier.size(16.dp))
         }
             Spacer(Modifier.size(16.dp))
-            Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) {
+            FtPrimaryButton(onClick = onNext, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.welcome_start))
             }
         }

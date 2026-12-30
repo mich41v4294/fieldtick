@@ -17,7 +17,6 @@
     <string name="ft_map_tile_satellite_hint">National orthophotos where available, Sentinel-2 elsewhere</string>
     <string name="ft_map_section_terrain">Terrain</string>
     <string name="ft_map_lidar_row">LiDAR terrain</string>
-    <string name="ft_map_lidar_info">About LiDAR sources</string>
     <string name="ft_map_lidar_provider">Using %1$s</string>
     <string name="ft_map_lidar_available">Available here: %1$s</string>
     <string name="ft_map_lidar_opacity">LiDAR opacity: %1$d&#160;%%</string>

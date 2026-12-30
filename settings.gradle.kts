@@ -26,8 +26,13 @@ dependencyResolutionManagement {
 
 rootProject.name = "FieldTick"
 
+include(":core:lang")
+include(":core:codec")
+include(":core:json")
 include(":core:geo")
 include(":core:model")
+include(":core:appinfo")
+include(":core:net")
 include(":core:terrain")
 include(":core:geosearch")
 include(":core:protocol")
@@ -55,6 +60,7 @@ include(":core:audiologic")
 include(":core:audiopulse")
 include(":core:audiopulse-android")
 include(":core:audio")
+include(":core:prefs")
 include(":core:data")
 include(":core:location")
 include(":feature:map")

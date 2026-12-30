@@ -1,12 +1,13 @@
 package app.fieldtick.ui.diagnostics
 
+import app.fieldtick.codec.Digests
+import app.fieldtick.codec.toHex
+import java.util.Locale
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
-import java.security.MessageDigest
-import java.util.Locale
 
 /**
  * Strips personal data from the bug-report ZIP: coordinates, notes and names are removed; identifiers
@@ -21,8 +22,8 @@ class DebugRedactor(private val salt: String) {
     fun hash(value: String?): String {
         val v = value?.trim()?.uppercase(Locale.ROOT).orEmpty()
         if (v.isEmpty()) return ""
-        val d = MessageDigest.getInstance("SHA-256").digest((salt + "\u0000" + v).toByteArray(Charsets.UTF_8))
-        return "#" + d.take(4).joinToString("") { "%02x".format(it) }
+        val d = Digests.sha256((salt + "\u0000" + v).toByteArray(Charsets.UTF_8))
+        return "#" + d.copyOf(4).toHex()
     }
 
     /** A RadiaCode serial keeps its model prefix (`RC-110-#1a2b3c4d`), which is useful and not identifying. */

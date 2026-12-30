@@ -1,5 +1,6 @@
 package app.fieldtick.map.ui
 
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -180,7 +180,7 @@ fun OfflineRegionsScreen(
     }
 
     confirmDelete?.let { r ->
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { confirmDelete = null },
             title = { Text(stringResource(R.string.offline_delete_title, r.name)) },
             text = { Text(stringResource(R.string.offline_delete_text, bytes(r.completedBytes))) },

@@ -50,7 +50,14 @@ internal fun MapLoadBanner(
         }
     } else null
     FtBanner(
-        message = stringResource(if (controller.forcedOffline || controller.deviceOffline) R.string.ft_map_load_problem_offline else R.string.ft_map_load_problem),
+        message = stringResource(
+            when {
+                !(controller.forcedOffline || controller.deviceOffline) -> R.string.ft_map_load_problem
+                // Blaming "the offline packs" is wrong when none was ever downloaded (QA pass 1): say what is missing instead.
+                regions.regions.none { it.state == RegionState.COMPLETE } -> R.string.ft_map_load_problem_no_packs
+                else -> R.string.ft_map_load_problem_offline
+            },
+        ),
         modifier = modifier,
         tone = FtTone.Warn,
         actionLabel = stringResource(R.string.ft_map_load_retry),

@@ -1,5 +1,6 @@
 package app.fieldtick.service
 
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.session.SurveyResumeNotice
 import android.Manifest
 import android.app.Notification
@@ -79,7 +80,7 @@ class RadiacodeService : LifecycleService() {
             }
             ACTION_TOGGLE_MUTE -> engine.toggleMute()
             ACTION_MARK_FIND -> lifecycleScope.launch {
-                runCatching { app.graph.commands.markFind() }
+                runCatchingCancellable { app.graph.commands.markFind() }
                     .onFailure { app.graph.session.log("notification find failed: ${it.message}") }
             }
             else -> {
@@ -194,12 +195,12 @@ class RadiacodeService : LifecycleService() {
         val renewal = WakeLockRenewal(WAKELOCK_RENEW_MS, android.os.SystemClock.elapsedRealtime())
         notifJob = lifecycleScope.launch {
             // The reading follows the user's display choice (hero value and dose-rate unit), like the Live screen.
-            launch { runCatching { app.graph.settings.collect { display = it.display } } }
+            launch { runCatchingCancellable { app.graph.settings.collect { display = it.display } } }
             // 1 Hz ongoing notification refresh (notifications are rate limited).
             while (isActive) {
                 val s = app.graph.state.value
                 AndroidAlarmNotifier.notifySafely(this@RadiacodeService, NOTIF_ID, buildNotification(s))
-                runCatching { widgetUpdater.onState(s, display, resources.configuration.locales[0] ?: Locale.getDefault()) }
+                runCatchingCancellable { widgetUpdater.onState(s, display, resources.configuration.locales[0] ?: Locale.getDefault()) }
                 // The wake lock's timeout is only a leak cap: renew it while a survey runs.
                 if (renewal.due(android.os.SystemClock.elapsedRealtime(), s.isRunning)) {
                     runCatching { wakeLock?.acquire(MAX_SESSION_MS) }
@@ -241,7 +242,7 @@ class RadiacodeService : LifecycleService() {
         if (stopSelfResult(latestStartId)) {
             stopGate.onFinished()
             notifJob?.cancel()
-            app.graph.appScope.launch { runCatching { widgetUpdater.onStopped() } }
+            app.graph.appScope.launch { runCatchingCancellable { widgetUpdater.onStopped() } }
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             inForeground = false
         }
@@ -256,7 +257,7 @@ class RadiacodeService : LifecycleService() {
         if (app.graph.engine.isRunning) app.graph.engine.stopSurvey()
         notifJob?.cancel()
         // The service is going away: the widget and tiles must not keep showing a running survey.
-        app.graph.appScope.launch { runCatching { widgetUpdater.onStopped() } }
+        app.graph.appScope.launch { runCatchingCancellable { widgetUpdater.onStopped() } }
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
         NotificationManagerCompat.from(this).cancel(NOTIF_ID)
@@ -423,9 +424,3 @@ internal fun notificationReading(
 
 /** A dose-rate number (µSv/h, no unit) for the developer screens: the shared three-significant-digit rule. */
 fun formatDose(uSvH: Double): String = app.fieldtick.model.DoseFormat.significant(uSvH, Locale.ROOT)
-
-fun formatRatio(r: Double): String = when {
-    !r.isFinite() -> "–"
-    r < 10 -> String.format(Locale.ROOT, "%.1f", r)
-    else -> String.format(Locale.ROOT, "%.0f", r)
-}

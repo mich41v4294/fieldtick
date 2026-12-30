@@ -1,8 +1,8 @@
 package app.fieldtick.geosearch
 
+import app.fieldtick.codec.Digests
 import java.io.File
 import java.io.InputStream
-import java.security.MessageDigest
 import java.util.zip.ZipFile
 
 /**
@@ -48,5 +48,5 @@ object GazetteerTool {
     } else f.inputStream()
 
     private fun sha256(f: File): String =
-        MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+        Digests.sha256Hex(f.readBytes())
 }

@@ -193,8 +193,6 @@
     <string name="ft_grp_detector_linked">Detektor pripojený</string>
     <string name="ft_grp_set_public">Povoliť priateľom verejne zdieľať moje nálezy a trasy</string>
     <string name="ft_grp_set_public_sub">Bez tohto povolenia môžete vaše dáta na verejné miesta, napríklad Žhavá místa, odoslať len vy; priatelia ich môžu naďalej zdieľať medzi sebou. V predvolenom stave vypnuté.</string>
-    <string name="ft_grp_share_included">Zahrnuté: %1$s</string>
-    <string name="ft_grp_share_excluded">Vynechané: %1$s. Verejné zdieľanie nepovolili.</string>
     <plurals name="ft_grp_members_count">
         <item quantity="one">%d člen</item>
         <item quantity="few">%d členovia</item>

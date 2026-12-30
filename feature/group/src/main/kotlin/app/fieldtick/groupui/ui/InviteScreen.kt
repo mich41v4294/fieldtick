@@ -10,13 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,6 +29,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.GroupFormat
 import app.fieldtick.groupui.model.HistoryChoice
@@ -109,7 +109,7 @@ fun InviteScreen(
                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                             )
                         }
-                        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_done)) }
+                        FtPrimaryButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_done)) }
                     }
                     InviteUiState.Declined -> InviteMessage(R.string.ft_grp_invite_declined, onBack, onNewInvite)
                     InviteUiState.Expired -> InviteMessage(R.string.ft_grp_invite_expired, onBack, onNewInvite)
@@ -131,8 +131,8 @@ fun InviteScreen(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    OutlinedButton(onClick = onDecline, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.ft_grp_request_decline)) }
-                    Button(onClick = onApprove, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.ft_grp_request_add, state.joinerName), maxLines = 2) }
+                    FtSecondaryButton(onClick = onDecline, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.ft_grp_request_decline)) }
+                    FtPrimaryButton(onClick = onApprove, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.ft_grp_request_add, state.joinerName), maxLines = 2) }
                 }
             }
         }
@@ -142,8 +142,8 @@ fun InviteScreen(
 @Composable
 private fun InviteMessage(res: Int, onBack: () -> Unit, onNewInvite: (() -> Unit)? = null) {
     InfoCard { Text(stringResource(res), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-    if (onNewInvite != null) Button(onClick = onNewInvite, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_invite_new)) }
-    FilledTonalButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_back_to_group)) }
+    if (onNewInvite != null) FtPrimaryButton(onClick = onNewInvite, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_invite_new)) }
+    FtTonalButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_back_to_group)) }
 }
 
 @Composable

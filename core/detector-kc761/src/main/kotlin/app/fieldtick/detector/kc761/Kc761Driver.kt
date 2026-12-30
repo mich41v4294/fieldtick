@@ -6,6 +6,7 @@ import app.fieldtick.detector.Capabilities
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.Channel as LinkChannel
 import app.fieldtick.detector.DetectorCommand
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.bestEffort
 import app.fieldtick.detector.DetectorConnection
 import app.fieldtick.detector.DetectorDiagnostics
@@ -35,7 +36,6 @@ import app.fieldtick.detector.NordicUart
 import app.fieldtick.detector.NoteKeys
 import app.fieldtick.detector.ReadingStamper
 import app.fieldtick.detector.SpectrumInfo
-import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.WriteType
 import app.fieldtick.detector.framing.FramerOutput
 import kotlinx.coroutines.channels.BufferOverflow
@@ -61,6 +61,7 @@ import java.util.UUID
  */
 class Kc761Driver(serviceUuid: UUID = Kc761Protocol.SERVICE) : DetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.SCINTILLATOR
     override val displayName = "KC761"
     override val vendor = VENDOR
 
@@ -145,15 +146,7 @@ class Kc761Connection(
                 is FramerOutput.Discarded -> { discardedBytes += out.bytes.size; data.trySend(Item.Bad(out.reason)) }
             }
         }
-        transport.setLinkListener {
-            when (it) {
-                is TransportEvent.Disconnected -> abort("link lost: ${it.reason}")
-                is TransportEvent.PermissionLost -> abort("permission denied: ${it.reason}")
-                is TransportEvent.Detached -> abort("detached: ${it.reason}")
-                is TransportEvent.BlockedWhileLocked -> abort("blocked while locked: ${it.reason}")
-                is TransportEvent.MtuChanged -> Unit
-            }
-        }
+        abortOnLinkEvents(transport)
     }
 
     private fun route(bytes: ByteArray) {
@@ -330,10 +323,8 @@ class Kc761Connection(
     @Suppress("UNCHECKED_CAST")
     override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
         is DetectorCommand.ReadSpectrum -> readSpectrum() as R
-        DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
-        is DetectorCommand.ReadDiagnostics -> diagnostics() as R
         DetectorCommand.ReadSettingsSnapshot -> settingsSnapshot() as R
-        else -> throw IllegalStateException("${command.name} reached perform() without capability")
+        else -> super.perform(command)
     }
 
     private suspend fun readSpectrum(): DetectorSpectrum {
@@ -350,10 +341,10 @@ class Kc761Connection(
 
     private fun sensorName(t: Int) = Kc761Protocol.SENSOR_NAMES[t] ?: "unknown (0x%02x)".format(t)
 
-    private fun firmwareInfo(): FirmwareInfo {
+    override suspend fun readFirmwareInfo(): FirmwareInfo {
         val i = info!!
         return FirmwareInfo(
-            components = identity!!.firmware,
+            components = ident.firmware,
             details = listOf(
                 DiagnosticEntry(DiagnosticKeys.HW_PRODUCT_NAME, "Model", i.modelName, raw = "${i.model}"),
                 DiagnosticEntry("hw.revision", "Hardware version", i.hardwareText, raw = "${i.hardwareVersion}"),
@@ -379,11 +370,11 @@ class Kc761Connection(
             values["cal.custom"] = "${c.custom}"
             values["cal.gamma"] = "${c.gammaLow} | ${c.gammaMiddle} | ${c.gammaHigh} @ ${c.node1},${c.node2}"
         }
-        return DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), values)
+        return DeviceSettingsSnapshot(ident, env.clock.wallMs(), values)
     }
 
-    private suspend fun diagnostics(): DetectorDiagnostics {
-        val id = identity!!
+    override suspend fun readDiagnostics(experimental: Boolean): DetectorDiagnostics {
+        val id = ident
         val i = info!!
         val s = lastStatus
         val c = calibration
@@ -444,7 +435,7 @@ class Kc761Connection(
                     },
                 )),
             ),
-            firmware = firmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.wallMs(),
+            firmware = readFirmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.wallMs(),
         )
     }
 

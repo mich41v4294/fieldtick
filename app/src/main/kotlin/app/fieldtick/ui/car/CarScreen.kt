@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.model.LevelPalette
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.sessions.ui.TrimStartEndSection
 import app.fieldtick.sessions.ui.rememberShareTrimState
 import androidx.compose.foundation.layout.PaddingValues
@@ -44,18 +47,14 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -91,23 +90,25 @@ import app.fieldtick.car.CarStartBlock
 import app.fieldtick.car.CarSurveyState
 import app.fieldtick.car.RevisitPin
 import app.fieldtick.designsystem.FtBanner
-import app.fieldtick.designsystem.FtBannerAction
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtSection
 import app.fieldtick.designsystem.FtStatusChip
 import app.fieldtick.designsystem.FtSupportingText
 import app.fieldtick.designsystem.FtSwitchRow
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtTone
-import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.live.LiveFormat
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.prefs.CarTheme
-import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
+import kotlinx.coroutines.launch
 
 /** What the stateless car screen can ask for. */
 class CarScreenActions(
@@ -196,7 +197,7 @@ fun CarScreen(ui: CarScreenUi, actions: CarScreenActions, modifier: Modifier = M
         }
     }
     if (ui.confirmReplace) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = actions.onDismissReplace,
             title = { Text(stringResource(R.string.car_replace_title)) },
             text = { Text(stringResource(R.string.car_replace_body)) },
@@ -219,7 +220,7 @@ private fun TopBar(ui: CarScreenUi, actions: CarScreenActions) {
         }
         Spacer(Modifier.weight(1f))
         if (s.isDriving && !s.locked) {
-            FilterChip(
+            FtFilterChip(
                 selected = s.passenger,
                 onClick = { actions.onSetPassenger(!s.passenger) },
                 label = { Text(stringResource(R.string.car_passenger_short), maxLines = 1) },
@@ -274,7 +275,7 @@ private fun HeroPane(ui: CarScreenUi, actions: CarScreenActions, wide: Boolean, 
                 stringResource(R.string.car_no_reading)
             }
             Text(
-                text = value ?: "\u2014",
+                text = value ?: UnitFormat.DASH,
                 style = MaterialTheme.typography.displayLargeEmphasized.copy(fontSize = maxSize),
                 color = if (value != null) carLevelColor(s.level, dark) else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -362,7 +363,7 @@ private fun ControlsPane(ui: CarScreenUi, actions: CarScreenActions, wide: Boole
                 Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (s.startBlock == CarStartBlock.NO_GPS_PERMISSION) {
-                FilledTonalButton(
+                FtTonalButton(
                     onClick = actions.onGrantLocation,
                     modifier = Modifier.fillMaxWidth().heightIn(min = TOUCH),
                 ) {
@@ -401,7 +402,7 @@ private fun BigButton(
     /** Short landscape layouts: a smaller word and less padding, so the label is not cut at large font scales. */
     compact: Boolean = false,
 ) {
-    Button(
+    FtPrimaryButton(
         onClick = onClick,
         enabled = enabled,
         colors = colors,
@@ -559,7 +560,7 @@ private fun <T> ChoiceRow(
         Text(title, style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             choices.forEach { c ->
-                FilterChip(
+                FtFilterChip(
                     selected = c == selected,
                     onClick = { onSelect(c) },
                     label = { Text(label(c), maxLines = 1, style = MaterialTheme.typography.titleSmall) },
@@ -611,7 +612,7 @@ private fun SummaryPane(ui: CarScreenUi, actions: CarScreenActions, modifier: Mo
                                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            OutlinedButton(onClick = { actions.onNavigateToSpot(pin, i + 1) }, modifier = Modifier.heightIn(min = 56.dp)) {
+                            FtSecondaryButton(onClick = { actions.onNavigateToSpot(pin, i + 1) }, modifier = Modifier.heightIn(min = 56.dp)) {
                                 Icon(Icons.Rounded.NearMe, null, Modifier.size(20.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(stringResource(R.string.ft_nav_to))
@@ -633,7 +634,7 @@ private fun SummaryPane(ui: CarScreenUi, actions: CarScreenActions, modifier: Mo
                         R.string.car_export_gpx to CarExportFormat.GPX, R.string.car_export_kml to CarExportFormat.KML,
                         R.string.car_export_csv to CarExportFormat.CSV, R.string.car_export_safecast to CarExportFormat.SAFECAST,
                     )) {
-                        OutlinedButton(
+                        FtSecondaryButton(
                             onClick = { actions.onExport(format, trimState.choice) },
                             enabled = !ui.busy && !trimState.blocked,
                             modifier = Modifier.heightIn(min = 48.dp),
@@ -656,14 +657,9 @@ private fun SummaryRow(label: Int, value: String) {
     }
 }
 
-/** Level colour with enough contrast on the dark car theme (the brand reds and purple are too dim on near-black). */
-internal fun carLevelColor(level: AlarmLevel, dark: Boolean): Color = if (!dark) LevelColors.of(level) else when (level) {
-    AlarmLevel.NONE -> Color(0xFF7EE0A8)
-    AlarmLevel.NOTICE -> Color(0xFFFFC857)
-    AlarmLevel.WARNING -> Color(0xFFFF8A65)
-    AlarmLevel.DANGER -> Color(0xFFFF6B6B)
-    AlarmLevel.CONNECTION_LOST -> Color(0xFFD7A8F0)
-}
+/** Level colour for the car screen: the day variant on the light theme, the on-black variant on the dark (night) one. */
+internal fun carLevelColor(level: AlarmLevel, dark: Boolean): Color =
+    Color(LevelPalette.color(level, if (dark) LevelPalette.Variant.ON_BLACK else LevelPalette.Variant.LIGHT))
 
 // ---- text helpers ------------------------------------------------------------------------------------
 

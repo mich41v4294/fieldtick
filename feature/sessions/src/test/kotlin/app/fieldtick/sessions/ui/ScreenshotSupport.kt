@@ -54,3 +54,10 @@ fun ComposeContentTestRule.snap(
         roborazziOptions = RoborazziOptions(recordOptions = RoborazziOptions.RecordOptions(resizeScale = if (curated) 0.6 else 1.0)),
     )
 }
+
+/** The app localises the isotope hint before it reaches the UI, so fixtures hand over it in the test locale too. */
+fun sampleIsotopeHint(): String = when (java.util.Locale.getDefault().language) {
+    "cs" -> "Uranová řada, střední jistota (Bi-214 609 keV, Pb-214 352 keV)"
+    "sk" -> "Uránový rad, stredná istota (Bi-214 609 keV, Pb-214 352 keV)"
+    else -> "Uranium series, medium confidence (Bi-214 609 keV, Pb-214 352 keV)"
+}

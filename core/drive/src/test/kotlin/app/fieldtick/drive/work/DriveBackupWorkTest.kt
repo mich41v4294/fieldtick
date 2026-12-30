@@ -12,6 +12,7 @@ import androidx.work.workDataOf
 import app.fieldtick.drive.DriveBackupManager
 import app.fieldtick.drive.DriveClientConfig
 import app.fieldtick.drive.DrivePrefs
+import app.fieldtick.prefs.InMemoryKeyValueStore
 import app.fieldtick.drive.DriveSchedule
 import app.fieldtick.drive.FakeArchives
 import app.fieldtick.drive.FakeAuth
@@ -59,7 +60,7 @@ class DriveBackupWorkTest {
             auth = auth,
             api = api,
             archives = archives,
-            prefs = DrivePrefs(ctx.getSharedPreferences("drive-work-test", Context.MODE_PRIVATE).also { it.edit().clear().commit() }),
+            prefs = DrivePrefs(InMemoryKeyValueStore()),
             scheduler = FakeScheduler(),
             workDir = tmp.newFolder(),
             appProperties = { emptyMap() },

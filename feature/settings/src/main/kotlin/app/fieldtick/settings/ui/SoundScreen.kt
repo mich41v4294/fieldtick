@@ -21,16 +21,12 @@ import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedIconButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +37,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtRadioButton
+import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.model.AnnounceItem
 import app.fieldtick.model.AudioConfig
 import app.fieldtick.model.SoundMode
@@ -115,7 +115,7 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                         selected = au.soundMode == mode,
                         onClick = { set(au.copy(soundMode = mode)) },
                         shapes = shapes,
-                        leadingContent = { RadioButton(selected = au.soundMode == mode, onClick = null) },
+                        leadingContent = { FtRadioButton(selected = au.soundMode == mode, onClick = null) },
                         trailingContent = if (mode != SoundMode.OFF) {
                             {
                                 AuditionButton(
@@ -183,7 +183,7 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AnnounceItem.entries.forEach { item ->
                                 val on = item in au.announceItems
-                                FilterChip(
+                                FtFilterChip(
                                     selected = on,
                                     enabled = au.announceEnabled,
                                     onClick = {
@@ -269,12 +269,12 @@ fun SoundSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
             row {
                 ContentRow(it, supporting = {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(onClick = actions::onTestVoice, enabled = tts.ready) {
+                        FtPrimaryButton(onClick = actions::onTestVoice, enabled = tts.ready) {
                             Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.size(8.dp))
                             Text(stringResource(R.string.tts_test))
                         }
-                        OutlinedButton(onClick = actions::onOpenSystemTtsSettings) {
+                        FtSecondaryButton(onClick = actions::onOpenSystemTtsSettings) {
                             Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.size(8.dp))
                             Text(stringResource(R.string.tts_system_settings))

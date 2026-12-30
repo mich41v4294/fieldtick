@@ -1,5 +1,8 @@
 package app.fieldtick.capture
 
+import app.fieldtick.json.int
+import app.fieldtick.json.long
+import app.fieldtick.json.str
 import app.fieldtick.detector.FrameDirection
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -277,9 +280,6 @@ internal object CaptureJson {
     fun parseLines(text: String): List<JsonObject> = text.lineSequence().filter { it.isNotBlank() }
         .mapNotNull { runCatching { Json.parseToJsonElement(it).jsonObject }.getOrNull() }.toList()
 
-    fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
-    fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
-    fun JsonObject.long(key: String): Long = (this[key] as? JsonPrimitive)?.longOrNull ?: 0L
 }
 
 internal fun JsonArray?.orEmpty(): JsonArray = this ?: JsonArray(emptyList())

@@ -1,5 +1,6 @@
 package app.fieldtick.printing
 
+import app.fieldtick.prefs.InMemoryKeyValueStore
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.brother.BitImage
@@ -55,8 +56,7 @@ class BrotherPrintControllerTest {
     }
 
     private fun env(b: Behaviour, link: LinkKind = LinkKind.WIFI_TCP, permissions: Boolean = true, pauseMs: Long = 0, dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Unconfined): Env {
-        val prefs = ctx.getSharedPreferences("ctl_${System.nanoTime()}", Context.MODE_PRIVATE)
-        val store = BrotherPrinterStore(prefs)
+        val store = BrotherPrinterStore(InMemoryKeyValueStore())
         val printer = store.add(BrotherPrinter("", "Lab QL", model, link, host = "192.0.2.50", btAddress = "02:00:5E:00:00:01"))
         val links = ArrayList<ScriptedLink>()
         val rasterized = ArrayList<String>()
@@ -291,8 +291,7 @@ class BrotherPrintControllerTest {
         // printer on "Checking" for good).
         val n = 8
         repeat(5) { round ->
-            val prefs = ctx.getSharedPreferences("ctl_many_${round}_${System.nanoTime()}", Context.MODE_PRIVATE)
-            val store = BrotherPrinterStore(prefs)
+            val store = BrotherPrinterStore(InMemoryKeyValueStore())
             val printers = List(n) { i -> store.add(BrotherPrinter("", "QL $i", model, LinkKind.WIFI_TCP, host = "192.0.2.${10 + i}")) }
             val together = java.util.concurrent.CyclicBarrier(n)
             val controller = BrotherPrintController(

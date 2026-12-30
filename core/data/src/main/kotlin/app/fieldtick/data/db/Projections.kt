@@ -2,6 +2,7 @@ package app.fieldtick.data.db
 
 import androidx.room.Embedded
 import androidx.room.Relation
+import app.fieldtick.detector.DEFAULT_DRIVER
 
 /** Session row plus derived counts, for the sessions list. */
 data class SessionSummary(

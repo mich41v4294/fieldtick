@@ -18,16 +18,10 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TableChart
-import androidx.compose.material3.Button
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
@@ -57,9 +51,15 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAvatar
 import app.fieldtick.designsystem.FtBanner
 import app.fieldtick.designsystem.FtContentRow
+import app.fieldtick.designsystem.FtDatePickerDialog
 import app.fieldtick.designsystem.FtEmptyState
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtInfoButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtNavRow
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtRowGroup
 import app.fieldtick.designsystem.FtStatusChip
 import app.fieldtick.designsystem.FtSupportingText
@@ -144,7 +144,7 @@ private fun Body(s: LeaderboardUiState, a: LeaderboardActions, pad: PaddingValue
             if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) {
                 // Equal-width segments overlap their labels at large font sizes: plain chips wrap instead.
                 androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().semantics { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    scopes.forEach { (sc, res) -> FilterChip(selected = s.scope == sc, onClick = { a.onScope(sc) }, label = { Text(stringResource(res)) }) }
+                    scopes.forEach { (sc, res) -> FtFilterChip(selected = s.scope == sc, onClick = { a.onScope(sc) }, label = { Text(stringResource(res)) }) }
                 }
             } else SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = label }) {
                 scopes.forEachIndexed { i, (sc, res) ->
@@ -159,7 +159,7 @@ private fun Body(s: LeaderboardUiState, a: LeaderboardActions, pad: PaddingValue
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(BoardKind.entries, key = { it.name }) { k ->
-                    FilterChip(selected = s.kind == k, onClick = { a.onKind(k) }, label = { Text(stringResource(kindTitle(k))) })
+                    FtFilterChip(selected = s.kind == k, onClick = { a.onKind(k) }, label = { Text(stringResource(kindTitle(k))) })
                 }
             }
         }
@@ -205,19 +205,19 @@ private fun RangeChips(s: LeaderboardUiState, a: LeaderboardActions) {
     val header = stringResource(R.string.ft_grp_lb_range_header)
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.semantics { contentDescription = header }) {
         items(presets, key = { it.first.name }) { (p, res) ->
-            FilterChip(selected = s.range == p, onClick = { a.onRange(p) }, label = { Text(stringResource(res)) })
+            FtFilterChip(selected = s.range == p, onClick = { a.onRange(p) }, label = { Text(stringResource(res)) })
         }
         item {
             val custom = if (s.range == RangePreset.CUSTOM && s.customFromMs != null && s.customToMs != null) {
                 val f = DateFormat.getDateInstance(DateFormat.SHORT)
                 "${f.format(Date(s.customFromMs))} – ${f.format(Date(s.customToMs))}"
             } else stringResource(R.string.ft_grp_lb_range_custom)
-            FilterChip(selected = s.range == RangePreset.CUSTOM, onClick = { picking = true }, label = { Text(custom) })
+            FtFilterChip(selected = s.range == RangePreset.CUSTOM, onClick = { picking = true }, label = { Text(custom) })
         }
     }
     if (picking) {
         val st = rememberDateRangePickerState(initialSelectedStartDateMillis = s.customFromMs, initialSelectedEndDateMillis = s.customToMs)
-        DatePickerDialog(
+        FtDatePickerDialog(
             onDismissRequest = { picking = false },
             confirmButton = {
                 FtDialogConfirmButton(
@@ -297,7 +297,7 @@ private fun ActionsBlock(s: LeaderboardUiState, a: LeaderboardActions) {
         if (s.scope == BoardScope.OUTING) FtBanner(stringResource(R.string.ft_grp_lb_saved_note), tone = FtTone.Neutral)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             androidx.compose.foundation.layout.Box {
-                Button(onClick = { menu = true }, enabled = s.set?.isEmpty == false, modifier = Modifier.heightIn(min = 56.dp)) {
+                FtPrimaryButton(onClick = { menu = true }, enabled = s.set?.isEmpty == false, modifier = Modifier.heightIn(min = 56.dp)) {
                     Icon(Icons.Rounded.Share, contentDescription = null)
                     Text(stringResource(R.string.ft_grp_lb_export), modifier = Modifier.padding(start = 8.dp))
                 }
@@ -315,12 +315,12 @@ private fun ActionsBlock(s: LeaderboardUiState, a: LeaderboardActions) {
 /** The two ways to export the board on screen; the route owns the consent rules and the share sheet. */
 @Composable
 private fun ExportMenu(expanded: Boolean, onDismiss: () -> Unit, a: LeaderboardActions) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        DropdownMenuItem(
+    FtMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        FtMenuItem(
             text = { Text(stringResource(R.string.ft_grp_lb_export_csv)) }, leadingIcon = { Icon(Icons.Rounded.TableChart, null) },
             onClick = { onDismiss(); a.onShareCsv() },
         )
-        DropdownMenuItem(
+        FtMenuItem(
             text = { Text(stringResource(R.string.ft_grp_lb_export_image)) }, leadingIcon = { Icon(Icons.Rounded.Image, null) },
             onClick = { onDismiss(); a.onShareImage() },
         )
@@ -338,7 +338,7 @@ private fun ShareAction(enabled: Boolean, a: LeaderboardActions) {
             tooltip = { PlainTooltip { Text(label) } },
             state = rememberTooltipState(),
         ) {
-            IconButton(onClick = { menu = true }, enabled = enabled) { Icon(Icons.Rounded.Share, contentDescription = label) }
+            FtIconButton(Icons.Rounded.Share, label, onClick = { menu = true }, enabled = enabled)
         }
         ExportMenu(menu, { menu = false }, a)
     }

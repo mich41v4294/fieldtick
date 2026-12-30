@@ -193,8 +193,6 @@
     <string name="ft_grp_detector_linked">Detector connected</string>
     <string name="ft_grp_set_public">Allow friends to share my finds and tracks publicly</string>
     <string name="ft_grp_set_public_sub">Without this, only you can send your data to public places such as Žhavá místa; friends can still share it with each other. Off by default.</string>
-    <string name="ft_grp_share_included">Included: %1$s</string>
-    <string name="ft_grp_share_excluded">Left out: %1$s. They have not allowed public sharing.</string>
     <plurals name="ft_grp_members_count">
         <item quantity="one">%d member</item>
         <item quantity="other">%d members</item>

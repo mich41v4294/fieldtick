@@ -12,6 +12,7 @@ import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorProfile
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DeviceSettingsSnapshot
 import app.fieldtick.detector.DiagnosticEntry
@@ -27,7 +28,6 @@ import app.fieldtick.detector.HandshakeResult
 import app.fieldtick.detector.LinkDiagnosticKind
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.ReadingStamper
-import app.fieldtick.detector.TransportEvent
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.Flow
@@ -126,6 +126,7 @@ class GenericJsonHttpDriver(
     val configDisplayName: String = "JSON HTTP Detector",
 ) : DetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.UNKNOWN
     override val displayName = configDisplayName
     override val vendor = VENDOR
 
@@ -197,15 +198,7 @@ class GenericJsonHttpConnection(
                 incoming.trySend(Item.Ok(extracted))
             }
         }
-        transport.setLinkListener { ev ->
-            when (ev) {
-                is TransportEvent.Disconnected -> abort("link lost: ${ev.reason}")
-                is TransportEvent.PermissionLost -> abort("permission denied: ${ev.reason}")
-                is TransportEvent.Detached -> abort("detached: ${ev.reason}")
-                is TransportEvent.BlockedWhileLocked -> abort("blocked while locked: ${ev.reason}")
-                is TransportEvent.MtuChanged -> Unit
-            }
-        }
+        abortOnLinkEvents(transport)
     }
 
     private fun extract(raw: ByteArray): ExtractedReading? {
@@ -340,13 +333,12 @@ class GenericJsonHttpConnection(
     @Suppress("UNCHECKED_CAST")
     override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
         DetectorCommand.ReadFirmwareInfo -> FirmwareInfo(
-            components = identity!!.firmware,
+            components = ident.firmware,
             details = listOf(DiagnosticEntry("link.url", "URL", displayUrl)),
             updatePath = FirmwareUpdatePath.Unknown,
         ) as R
-        is DetectorCommand.ReadDiagnostics -> diagnostics() as R
         DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(
-            identity!!,
+            ident,
             env.clock.wallMs(),
             buildMap {
                 put("url", displayUrl)
@@ -358,18 +350,18 @@ class GenericJsonHttpConnection(
                 config.temperatureCPath?.let { put("temperature_path", it) }
             },
         ) as R
-        else -> throw IllegalStateException("${command.name} reached perform() without capability")
+        else -> super.perform(command)
     }
 
-    private fun diagnostics(): DetectorDiagnostics = DetectorDiagnostics(
-        identity = identity!!,
+    override suspend fun readDiagnostics(experimental: Boolean): DetectorDiagnostics = DetectorDiagnostics(
+        identity = ident,
         sections = listOf(
             DiagnosticSection(
                 DiagnosticSectionId.IDENTITY,
                 listOf(
                     DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", GenericJsonHttpDriver.VENDOR),
                     DiagnosticEntry(DiagnosticKeys.MODEL, "Model", configDisplayName),
-                    DiagnosticEntry(DiagnosticKeys.SERIAL, "Endpoint", identity!!.serial, sensitive = true),
+                    DiagnosticEntry(DiagnosticKeys.SERIAL, "Endpoint", ident.serial, sensitive = true),
                     DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
                 ),
             ),
@@ -383,7 +375,7 @@ class GenericJsonHttpConnection(
                 ),
             ),
         ),
-        firmware = FirmwareInfo(identity!!.firmware, updatePath = FirmwareUpdatePath.Unknown),
+        firmware = FirmwareInfo(ident.firmware, updatePath = FirmwareUpdatePath.Unknown),
         registers = null,
         configurationText = null,
         collectedAtWallMs = env.clock.wallMs(),

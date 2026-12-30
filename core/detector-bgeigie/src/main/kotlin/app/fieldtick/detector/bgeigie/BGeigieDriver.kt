@@ -15,6 +15,7 @@ import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorProfile
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorTimeoutException
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DeviceInformation
@@ -33,7 +34,6 @@ import app.fieldtick.detector.LinkDiagnosticKind
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.ReadingStamper
 import app.fieldtick.detector.SubscribeMode
-import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.WriteType
 import app.fieldtick.detector.framing.FramerOutput
 import app.fieldtick.detector.readDeviceInformation
@@ -53,6 +53,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 class BGeigieDriver : DetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.GEIGER
     override val displayName = "Safecast bGeigie"
     override val vendor = VENDOR
 
@@ -123,7 +124,7 @@ class BGeigieConnection(
                 is FramerOutput.Discarded -> { discardedBytes += out.bytes.size; data.trySend(Item.Bad(out.reason)) }
             }
         }
-        transport.setLinkListener { if (it is TransportEvent.Disconnected) abort("link lost: ${it.reason}") }
+        abortOnLinkEvents(transport)
     }
 
     override fun onAbort(reason: String) {
@@ -199,16 +200,8 @@ class BGeigieConnection(
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
-    override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
-        DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
-        is DetectorCommand.ReadDiagnostics -> diagnostics() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), emptyMap()) as R
-        else -> throw IllegalStateException("${command.name} reached perform() without capability")
-    }
-
-    private fun firmwareInfo() = FirmwareInfo(
-        components = identity!!.firmware,
+    override suspend fun readFirmwareInfo() = FirmwareInfo(
+        components = ident.firmware,
         details = listOfNotNull(
             dis.modelNumber?.let { DiagnosticEntry(DiagnosticKeys.HW_PRODUCT_NAME, "Model number (DIS)", it) },
             dis.manufacturerName?.let { DiagnosticEntry(DiagnosticKeys.HW_MANUFACTURER, "Manufacturer", it) },
@@ -217,19 +210,14 @@ class BGeigieConnection(
         updatePath = FirmwareUpdatePath.Unknown,
     )
 
-    private suspend fun diagnostics(): DetectorDiagnostics {
-        val id = identity!!
+    override suspend fun readDiagnostics(experimental: Boolean): DetectorDiagnostics {
+        val id = ident
         val s = last
         val rssi = transport.readRssi()
         return DetectorDiagnostics(
             identity = id,
             sections = listOf(
-                DiagnosticSection(DiagnosticSectionId.IDENTITY, listOf(
-                    DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", id.vendor),
-                    DiagnosticEntry(DiagnosticKeys.MODEL, "Model", id.model),
-                    DiagnosticEntry(DiagnosticKeys.SERIAL, "Device ID", id.serial, sensitive = true),
-                    DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
-                )),
+                identitySection("Device ID"),
                 DiagnosticSection(DiagnosticSectionId.FIRMWARE, listOf(
                     DiagnosticEntry(DiagnosticKeys.FW_APPLICATION, "Firmware", id.applicationFirmware?.version ?: "unknown"),
                 )),
@@ -252,7 +240,7 @@ class BGeigieConnection(
                     DiagnosticEntry("link.discarded", "Discarded bytes", "$discardedBytes"),
                 )),
             ),
-            firmware = firmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.wallMs(),
+            firmware = readFirmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.wallMs(),
         )
     }
 }

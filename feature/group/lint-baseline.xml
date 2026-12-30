@@ -23,70 +23,10 @@
             column="70"/>
     </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="        else AlertDialog("
-        errorLine2="             ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/groupui/ui/GroupDetailScreen.kt"
-            line="336"
-            column="14"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="    AlertDialog("
-        errorLine2="    ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/groupui/ui/GroupDetailScreen.kt"
-            line="557"
-            column="5"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="    AlertDialog("
-        errorLine2="    ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/groupui/ui/GroupDetailScreen.kt"
-            line="569"
-            column="5"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="    if (confirm) AlertDialog("
-        errorLine2="                 ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/groupui/ui/GroupSettingsScreen.kt"
-            line="128"
-            column="18"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="    AlertDialog("
-        errorLine2="    ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/groupui/ui/OrganizerUi.kt"
-            line="67"
-            column="5"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="    AlertDialog("
-        errorLine2="    ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/groupui/ui/PastGroups.kt"
-            line="33"
-            column="5"/>
-    </issue>
 
 </issues>

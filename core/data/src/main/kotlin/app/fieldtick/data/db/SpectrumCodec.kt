@@ -1,9 +1,9 @@
 package app.fieldtick.data.db
 
+import app.fieldtick.codec.Zlib
 import java.io.ByteArrayOutputStream
 import java.util.zip.DataFormatException
 import java.util.zip.Deflater
-import java.util.zip.Inflater
 
 /**
  * Compact, versioned BLOB encoding for spectrum channel counts.
@@ -100,26 +100,13 @@ object SpectrumCodec {
     }
 
     private fun inflate(input: ByteArray, offset: Int): ByteArray {
-        val inf = Inflater(true)
+        // Raw ("nowrap") inflate wants one extra dummy byte after the stream (see Inflater docs).
+        val padded = ByteArray(input.size - offset + 1).also { input.copyInto(it, 0, offset, input.size) }
         try {
-            // Raw ("nowrap") inflate wants one extra dummy byte after the stream (see Inflater docs).
-            val padded = ByteArray(input.size - offset + 1).also { input.copyInto(it, 0, offset, input.size) }
-            inf.setInput(padded)
-            val out = ByteArrayOutputStream(input.size * 4)
-            val buf = ByteArray(8192)
-            while (!inf.finished()) {
-                val n = inf.inflate(buf)
-                if (n == 0 && (inf.needsInput() || inf.needsDictionary())) {
-                    throw IllegalArgumentException("Truncated or corrupt deflate stream")
-                }
-                out.write(buf, 0, n)
-                require(out.size() <= MAX_CHANNELS * 10 + 16) { "Spectrum blob too large" }
-            }
-            return out.toByteArray()
+            return Zlib.inflate(padded, MAX_CHANNELS * 10 + 16, nowrap = true)
+                ?: throw IllegalArgumentException("Truncated, corrupt or oversized deflate stream")
         } catch (e: DataFormatException) {
             throw IllegalArgumentException("Corrupt deflate stream", e)
-        } finally {
-            inf.end()
         }
     }
 }

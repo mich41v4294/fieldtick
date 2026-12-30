@@ -1,5 +1,11 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtCheckbox
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtBarSize
 import app.fieldtick.designsystem.FtScreenScaffold
 import app.fieldtick.designsystem.FtSnackbarHost
@@ -7,6 +13,8 @@ import androidx.compose.animation.animateContentSize
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import app.fieldtick.designsystem.FtSearchField
+import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.onSecondaryClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.toggleable
@@ -28,12 +36,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import app.fieldtick.designsystem.ftHorizontalEdgeFade
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.Edit
@@ -42,21 +49,13 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -64,8 +63,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,7 +78,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -214,13 +210,13 @@ fun SessionsScreen(
         barSize = if (selectionMode) FtBarSize.Medium else FtBarSize.Large,
         containerColor = MaterialTheme.colorScheme.surface,
         navigationIcon = if (selectionMode) {
-            { IconButton(onClick = { selection = emptySet() }) { Icon(Icons.Rounded.Close, stringResource(R.string.st_trip_cancel_selection)) } }
+            { FtIconButton(Icons.Rounded.Close, stringResource(R.string.st_trip_cancel_selection), onClick = { selection = emptySet() }) }
         } else null,
         actions = {
             if (selectionMode) {
-                IconButton(onClick = { actions.onShareTrip(selected); selection = emptySet() }) { Icon(Icons.Rounded.IosShare, stringResource(R.string.st_trip_title)) }
+                FtIconButton(Icons.Rounded.IosShare, stringResource(R.string.st_trip_title), onClick = { actions.onShareTrip(selected); selection = emptySet() })
             } else {
-                IconButton(onClick = actions::onOpenDoseLog) { Icon(Icons.Rounded.BarChart, stringResource(R.string.st_dose_log)) }
+                FtIconButton(Icons.Rounded.BarChart, stringResource(R.string.st_dose_log), onClick = actions::onOpenDoseLog)
             }
         },
         snackbarHost = { FtSnackbarHost(snackbar) },
@@ -290,7 +286,7 @@ fun SessionsScreen(
     }
     deleting?.let { s ->
         var alsoFinds by rememberSaveable { mutableStateOf(false) }
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { deleting = null },
             icon = { Icon(Icons.Rounded.Delete, null) },
             title = { Text(stringResource(R.string.st_delete_session_title)) },
@@ -302,7 +298,7 @@ fun SessionsScreen(
                             Modifier.fillMaxWidth().padding(top = 12.dp).toggleable(alsoFinds, role = Role.Checkbox, onValueChange = { alsoFinds = it }),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Checkbox(alsoFinds, null, modifier = Modifier.padding(end = 12.dp))
+                            FtCheckbox(alsoFinds, null, modifier = Modifier.padding(end = 12.dp))
                             Text(stringResource(R.string.st_delete_session_finds))
                         }
                     }
@@ -318,23 +314,12 @@ fun SessionsScreen(
 
 @Composable
 private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    TextField(
-        value = query,
-        onValueChange = onChange,
-        modifier = modifier.fillMaxWidth(),
-        placeholder = { Text(stringResource(R.string.st_search_sessions)) },
-        leadingIcon = { Icon(Icons.Rounded.Search, null) },
-        trailingIcon = {
-            if (query.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.st_clear_search)) }
-        },
-        singleLine = true,
-        shape = CircleShape,
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-        ),
+    FtSearchField(
+        query = query,
+        onQueryChange = onChange,
+        placeholder = stringResource(R.string.st_search_sessions),
+        clearLabel = stringResource(R.string.st_clear_search),
+        modifier = modifier,
     )
 }
 
@@ -357,7 +342,7 @@ private fun FilterRow(selected: SessionFilter, onChange: (SessionFilter) -> Unit
                     SessionFilter.SHARED -> R.string.st_filter_shared
                 },
             )
-            FilterChip(
+            FtFilterChip(
                 selected = selected == f,
                 onClick = { onChange(if (selected == f && f != SessionFilter.ALL) SessionFilter.ALL else f) },
                 label = { Text(label) },
@@ -463,7 +448,7 @@ fun SessionRow(
     ) {
         Row(Modifier.padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
             if (selectionMode) {
-                Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(end = 10.dp, top = 10.dp))
+                FtCheckbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(end = 10.dp, top = 10.dp))
             }
             LevelShape(item.level, size = 44.dp)
             Spacer(Modifier.size(14.dp))
@@ -506,20 +491,20 @@ fun SessionRow(
                 }
             }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.st_more)) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(renameLabel) }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { menu = false; onRename() })
-                    DropdownMenuItem(
+                FtIconButton(Icons.Rounded.MoreVert, stringResource(R.string.st_more), onClick = { menu = true })
+                FtMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    FtMenuItem(text = { Text(renameLabel) }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { menu = false; onRename() })
+                    FtMenuItem(
                         text = { Text(privacyLabel) },
                         leadingIcon = { Icon(if (item.isPrivate) Icons.Rounded.Public else Icons.Rounded.Lock, null) },
                         onClick = { menu = false; onTogglePrivate() },
                     )
-                    DropdownMenuItem(
+                    FtMenuItem(
                         text = { Text(stringResource(R.string.st_export)) },
                         leadingIcon = { Icon(Icons.Rounded.IosShare, null) },
                         onClick = { menu = false; onExport() },
                     )
-                    DropdownMenuItem(
+                    FtMenuItem(
                         text = { Text(deleteLabel) },
                         leadingIcon = { Icon(Icons.Rounded.Delete, null) },
                         enabled = !item.isActive,
@@ -553,13 +538,13 @@ internal fun RenameDialog(
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
     var note by rememberSaveable { mutableStateOf(initialNote) }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.widthIn(max = 480.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.st_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(
+                FtTextField(name, { name = it }, label = { Text(stringResource(R.string.st_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                FtTextField(
                     note, { note = it },
                     label = { Text(stringResource(R.string.st_note)) },
                     placeholder = { Text(stringResource(R.string.st_session_note_hint)) },

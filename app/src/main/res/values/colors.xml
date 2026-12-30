@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#FFFFC531</color>
+    <!-- Widget picker preview (Android 12-14 static layout): light card by day, dark card at night, like the live widget. -->
+    <color name="widget_preview_background">@android:color/system_neutral1_50</color>
+    <color name="widget_preview_value">@android:color/system_neutral1_900</color>
+    <color name="widget_preview_unit">@android:color/system_neutral2_700</color>
+    <color name="widget_preview_level">#2E7D5B</color>
 </resources>

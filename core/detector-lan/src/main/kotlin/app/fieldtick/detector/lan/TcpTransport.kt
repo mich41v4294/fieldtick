@@ -2,10 +2,10 @@ package app.fieldtick.detector.lan
 
 import app.fieldtick.detector.Channel
 import app.fieldtick.detector.DetectorLinkLostException
-import app.fieldtick.detector.DetectorTransport
-import app.fieldtick.detector.InboundPacket
 import app.fieldtick.detector.LinkProfile
+import app.fieldtick.detector.StreamTransportBase
 import app.fieldtick.detector.TransportEvent
+import app.fieldtick.detector.terminalReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,8 +44,8 @@ class TcpTransport(
     private val readBufferSize: Int = DEFAULT_READ_BUFFER_SIZE,
     override val peerName: String? = link.name,
     private val onStreamingChanged: (Boolean) -> Unit = {},
-    private val log: (String) -> Unit = {},
-) : DetectorTransport {
+    log: (String) -> Unit = {},
+) : StreamTransportBase(log) {
 
     init {
         require(host.isNotBlank()) { "TCP host must not be blank" }
@@ -58,18 +58,10 @@ class TcpTransport(
     override val peerAddress: String = "$host:$port"
     override val maxWrite: Int = Int.MAX_VALUE
 
-    @Volatile private var inbound: (InboundPacket) -> Unit = {}
-    @Volatile private var linkListener: (TransportEvent) -> Unit = {}
     @Volatile private var socket: Socket? = null
     @Volatile private var readerJob: Job? = null
-    @Volatile private var terminalReason: String? = null
-    private val terminalReported = AtomicBoolean(false)
     private val streamingActive = AtomicBoolean(false)
     private val writeLock = Mutex()
-    private val closed = AtomicBoolean(false)
-
-    override fun setInboundHandler(handler: (InboundPacket) -> Unit) { inbound = handler }
-    override fun setLinkListener(listener: (TransportEvent) -> Unit) { linkListener = listener }
 
     /**
      * Checks local-network permission, connects the TCP socket via [socketFactory], and launches
@@ -79,10 +71,10 @@ class TcpTransport(
      * [TransportEvent.PermissionLost]) or if the TCP connect fails.
      */
     suspend fun open(scope: CoroutineScope) {
-        check(!closed.get()) { "TcpTransport is already closed" }
+        check(!isClosed) { "TcpTransport is already closed" }
         if (!permissionCheck()) {
             val reason = "ACCESS_LOCAL_NETWORK permission denied"
-            reportTerminal(TransportEvent.PermissionLost(reason), reason)
+            emitTerminal(TransportEvent.PermissionLost(reason))
             throw DetectorLinkLostException(reason)
         }
         // Keep the socket reachable from the cancellation path: a NonCancellable withContext can
@@ -110,15 +102,15 @@ class TcpTransport(
             if (!currentCoroutineContext().isActive) throw CancellationException("TCP connect cancelled")
             if (LanTransportSupport.isPermissionError(e)) {
                 val reason = e.message ?: "local network permission denied"
-                reportTerminal(TransportEvent.PermissionLost(reason), reason)
+                emitTerminal(TransportEvent.PermissionLost(reason))
                 throw DetectorLinkLostException(reason, e)
             }
             val reason = "TCP connect to $host:$port failed: ${e.message ?: e.javaClass.simpleName}"
-            reportTerminal(TransportEvent.Disconnected(reason), reason)
+            emitTerminal(TransportEvent.Disconnected(reason))
             throw DetectorLinkLostException(reason, e)
         }
         pendingSocket = null
-        if (closed.get() || !currentCoroutineContext().isActive) {
+        if (isClosed || !currentCoroutineContext().isActive) {
             runCatching { sock.close() }
             if (!currentCoroutineContext().isActive) throw CancellationException("TCP connect cancelled")
             throw DetectorLinkLostException("TCP transport closed during connect")
@@ -133,35 +125,27 @@ class TcpTransport(
         val buf = ByteArray(readBufferSize)
         try {
             val input = sock.getInputStream()
-            while (kotlinx.coroutines.currentCoroutineContext().isActive && !closed.get()) {
+            while (kotlinx.coroutines.currentCoroutineContext().isActive && !isClosed) {
                 val n = input.read(buf)
                 if (n < 0) {
-                    reportTerminal(TransportEvent.Disconnected("TCP peer closed connection"), "TCP peer closed connection")
+                    emitTerminal(TransportEvent.Disconnected("TCP peer closed connection"))
                     return
                 }
                 if (n > 0) {
-                    try {
-                        inbound(InboundPacket(Channel.Stream, buf.copyOf(n)))
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Throwable) {
-                        // A driver parser bug is a link error, not a socket read failure (and not a process crash).
-                        val reason = "inbound handler failed: ${e.message ?: e.javaClass.simpleName}"
-                        reportTerminal(TransportEvent.Disconnected(reason), reason)
-                        return
-                    }
+                    // One shared failure policy (StreamTransportBase): tolerate isolated parser failures, end the link after a run.
+                    if (!deliver(buf, n)) return
                 }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            if (closed.get()) return
+            if (isClosed) return
             if (LanTransportSupport.isPermissionError(e)) {
                 val reason = e.message ?: "local network permission denied"
-                reportTerminal(TransportEvent.PermissionLost(reason), reason)
+                emitTerminal(TransportEvent.PermissionLost(reason))
             } else {
                 val reason = e.message ?: e.javaClass.simpleName
-                reportTerminal(TransportEvent.Disconnected("TCP read failed: $reason"), reason)
+                emitTerminal(TransportEvent.Disconnected("TCP read failed: $reason"))
             }
         } finally {
             setStreaming(false)
@@ -169,12 +153,12 @@ class TcpTransport(
     }
 
     override suspend fun write(data: ByteArray, channel: Channel) {
-        require(channel is Channel.Stream) { "TcpTransport requires Channel.Stream, got $channel" }
-        terminalReason?.let { throw DetectorLinkLostException(it) }
+        requireStream(channel)
+        terminalEvent?.terminalReason?.let { throw DetectorLinkLostException(it) }
         val sock = socket ?: throw DetectorLinkLostException("TCP socket not open")
         writeLock.withLock {
-            terminalReason?.let { throw DetectorLinkLostException(it) }
-            if (closed.get() || sock.isClosed) throw DetectorLinkLostException("TCP socket closed")
+            terminalEvent?.terminalReason?.let { throw DetectorLinkLostException(it) }
+            if (isClosed || sock.isClosed) throw DetectorLinkLostException("TCP socket closed")
             try {
                 withContext(Dispatchers.IO) {
                     val out = sock.getOutputStream()
@@ -186,11 +170,11 @@ class TcpTransport(
             } catch (e: Throwable) {
                 if (LanTransportSupport.isPermissionError(e)) {
                     val reason = e.message ?: "local network permission denied"
-                    reportTerminal(TransportEvent.PermissionLost(reason), reason)
+                    emitTerminal(TransportEvent.PermissionLost(reason))
                     throw DetectorLinkLostException(reason, e)
                 }
                 val reason = "TCP write failed: ${e.message ?: e.javaClass.simpleName}"
-                reportTerminal(TransportEvent.Disconnected(reason), reason)
+                emitTerminal(TransportEvent.Disconnected(reason))
                 throw DetectorLinkLostException(reason, e)
             }
         }
@@ -198,7 +182,7 @@ class TcpTransport(
 
     /** Closes the socket and stops the reader loop. Idempotent. */
     fun close() {
-        if (!closed.compareAndSet(false, true)) return
+        if (!markClosed()) return
         readerJob?.cancel()
         readerJob = null
         val s = socket
@@ -207,7 +191,7 @@ class TcpTransport(
             runCatching { s.close() }
         }
         setStreaming(false)
-        reportTerminal(TransportEvent.Disconnected("TCP transport closed"), "TCP transport closed")
+        emitTerminal(TransportEvent.Disconnected("TCP transport closed"))
     }
 
     private fun setStreaming(active: Boolean) {
@@ -216,12 +200,8 @@ class TcpTransport(
         }
     }
 
-    private fun reportTerminal(event: TransportEvent, reason: String) {
-        if (terminalReason == null) terminalReason = reason
+    override fun onTerminal(event: TransportEvent) {
         setStreaming(false)
-        if (terminalReported.compareAndSet(false, true)) {
-            runCatching { linkListener(event) }
-        }
     }
 
     companion object {

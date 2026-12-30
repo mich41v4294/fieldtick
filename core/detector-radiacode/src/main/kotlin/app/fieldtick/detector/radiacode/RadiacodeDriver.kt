@@ -8,6 +8,7 @@ import app.fieldtick.detector.Chunking
 import app.fieldtick.detector.DetectorConnection
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorProfile
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.GattProfile
@@ -62,6 +63,7 @@ val RadiacodeUsbBulkProfile = LinkProfile.UsbBulk(
 /** RadiaCode 10x / 110 over BLE GATT or raw USB vendor bulk. */
 class RadiacodeDriver : DetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.SCINTILLATOR
     override val displayName = "RadiaCode"
     override val vendor = "RadiaCode"
     override val links: List<LinkProfile> = listOf(
@@ -91,6 +93,7 @@ class SimulatorDriver(
     private val newSimulator: () -> SimulatedRadiacode = { SimulatedRadiacode() },
 ) : SimulatedDetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.SCINTILLATOR
     override val displayName = "RadiaCode simulator"
     override val vendor = "FieldTick"
     override val links: List<LinkProfile> = listOf(LinkProfile.BleGatt(RadiacodeGattProfile))

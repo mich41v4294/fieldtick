@@ -1,5 +1,6 @@
 package app.fieldtick.detector
 
+
 /** Direction of a tapped payload, seen from the phone. */
 enum class FrameDirection { IN, OUT }
 

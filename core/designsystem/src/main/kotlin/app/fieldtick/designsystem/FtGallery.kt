@@ -22,6 +22,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -61,6 +62,8 @@ internal fun FtGallery(page: Int = 0) {
             if (page == 0) {
                 item { GalleryRows() }
                 item { GalleryStatus() }
+            } else if (page == 2) {
+                item { GallerySheets() }
             } else {
                 item { GalleryFeedback() }
             }
@@ -129,6 +132,28 @@ private fun GalleryStatus() {
             FtMetricTile("Members", "4", Modifier.weight(1f), tone = FtTone.Ok)
         }
     }
+}
+
+@Composable
+private fun GallerySheets() {
+    FtSection(header = "Map detail sheet") {
+        FtMapDetailSheet(
+            title = "Find 12", subtitle = "Imported layer · 49.12345, 17.54321", onClose = {},
+            actions = {
+                FtTonalButton(onClick = {}) { Text("Navigate") }
+                FtDialogConfirmButton(onClick = {}) { Text("Open") }
+            },
+        ) { Text("Free text of the point, scrolling when it is long.", style = MaterialTheme.typography.bodyMedium) }
+    }
+    FtSection(header = "Modal sheet header") {
+        Surface(color = FtSheetChrome.containerColor, shape = MaterialTheme.shapes.extraLarge) {
+            Column {
+                FtSheetHandle(label = "Pull down to close", onClick = null)
+                FtSheetHeader(onClose = null, closeLabel = "Close") { FtSheetTitle("Pick a unit") }
+            }
+        }
+    }
+    FtSection(header = "Info dialog") { FtInfoButton("Residual", "How far a peak ends up from the fit.") }
 }
 
 @Composable

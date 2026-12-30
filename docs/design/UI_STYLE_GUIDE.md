@@ -22,7 +22,8 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 | Nothing here yet | `FtEmptyState` (one primary action at most) |
 | Waiting | `FtLoadingIndicator` / `FtLoadingBox`; progress `FtProgressBar` |
 | Related actions side by side | `FtButtonRow` (max three; one Filled; kinds Filled, Tonal, Outlined and Text, the last a plain text button for the lowest-emphasis action) |
-| Detail window on the map (find, imported GPX point, community point or area, geology unit, peak estimate, group member, revisit spot, coverage/sweep info) | _planned_: one shared map detail sheet with drag handle, pull down to close, close button, the same maximum height and the same header/actions layout. Today each map detail has its own window and some (the imported GPX point) cannot be pulled down |
+| Detail window on the map (find, imported GPX point, community point or area, geology unit, peak estimate, group member, revisit spot; the coverage/sweep panels move to it in a follow-up) `FtMapDetailSheet` (title, subtitle, leading glyph, content, pill-button actions); custom header: `FtMapSheet`. Non-modal, so the map stays pannable; drag handle, pull down and close button come built in (`draggable = false` for a card that must not be pulled away, e.g. the live navigation card: no handle, close button only). Panels without a title (community intro, near me, legend) use `FtMapSheet` directly |
+| Picker, form or settings panel over a screen | `FtModalSheet` (modal; same container, handle and header as the map sheets via `FtSheetChrome`) |
 | One of a few options | `FtRadioRow`; in Settings `ConnectedChoice` (lives in `feature/settings`, not the design system) |
 
 Metric tile labels: at most two short words ("Count rate", "Battery"); the tile reserves two lines so a row of tiles stays level. Stack banners with `FtBannerStack` (8 dp gap).
@@ -38,6 +39,8 @@ Use springs from `MaterialTheme.motionScheme` (`fastSpatialSpec`, `defaultEffect
 
 ## Elevation and surfaces
 Prefer tonal surfaces over shadows: page `surfaceContainer`, cards `surfaceContainerHigh` (a number of existing cards still use `surfaceContainerLow`; they move to the standard when touched). In sunlight mode every container is white, so cards and chips get a 2 dp black outline (`ftSunlightBorder()`); do not add your own.
+
+Shadows only through `FtElevation` (`chip` 2, `floating` 6, `sheet` 8 dp; `tonal` 2 dp for sheets). `FtModalSheet` and `FtMapSheet` share one chrome (`FtSheetChrome`, `FtSheetHandle`, `FtSheetHeader`, `FtSheetTitle`: `surfaceContainerLow` container, 36 x 4 dp handle in a 48 dp touch strip (56 dp in glove mode), 16 dp side padding, `titleMedium` heading, 48 dp close button); the only difference is that the non-modal map sheet casts the `sheet` shadow because no scrim separates it from the map.
 
 ## Accessibility
 Touch targets 48 dp (56 dp in glove mode: `ftMinTouchTarget()`, or `Modifier.ftTouchTarget()` on custom clickable boxes; rows grow to 72 dp). Group titles are headings. Merge a tile or chip into one TalkBack node. Test at font scales 1.0, 1.5 and 2.0 and Czech/Slovak (longer words), light and dark: `ScreenshotMatrix` (testFixtures of `core/designsystem`) renders a composable at 360 dp in that matrix: labels wrap or ellipsize, nothing clips.

@@ -1,7 +1,11 @@
 package app.fieldtick.group
 
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.Clock
+import app.fieldtick.model.SystemClock
 import app.fieldtick.model.GeoFix
+import app.fieldtick.model.chart.Series
+import java.security.MessageDigest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -21,7 +25,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.security.MessageDigest
 
 /**
  * The group-mode engine: replicated append-only logs, anti-entropy over any [GroupTransport], per-find/per-scope
@@ -32,14 +35,14 @@ class GroupEngine(
     internal val store: GroupStore,
     cryptoImpl: GroupCrypto,
     internal val config: GroupConfig = GroupConfig(),
-    clock: GroupClock = GroupClock { System.currentTimeMillis() },
+    clock: Clock = SystemClock,
 ) : GroupRepository, GroupFeed, GroupHost, CoverageBridge {
     internal val power = PowerCounters(clock.nowMs())
     internal val crypto: GroupCrypto = CountingCrypto(cryptoImpl, power)
     internal val kdf = Kdf(crypto)
     internal val blobs = BlobManager(this)
     internal val lock = Mutex()
-    internal var clock: GroupClock = clock
+    internal var clock: Clock = clock
     internal val rts = LinkedHashMap<GroupId, GroupRuntime>()
     private var loaded = false
     internal var scope: CoroutineScope? = null
@@ -1539,7 +1542,7 @@ class GroupEngine(
 
     private val trigger = MutableStateFlow(0L)
 
-    private fun offsetOf(rt: GroupRuntime, id: MemberId): Long = rt.clockSamples[id]?.takeIf { it.isNotEmpty() }?.sorted()?.let { it[it.size / 2] } ?: 0L
+    private fun offsetOf(rt: GroupRuntime, id: MemberId): Long = rt.clockSamples[id]?.let { Series.upperMedian(it.toLongArray()) } ?: 0L
 
     internal suspend fun refreshState() {
         val summaries = rts.values.map { rt ->
@@ -1718,7 +1721,7 @@ class GroupEngine(
             val id = if (sealed) kdf.sealedOutingId(group, me, kdf.keyCheck(ok)) else kdf.outingId(group, me, kdf.keyCheck(ok), startMs); val scope = id.hex
             store.saveKey(group, scope, 0, ok)
             rt.keys[scope] = java.util.TreeMap<Int, ByteArray>().also { it[0] = ok }
-            val o = Outing(id, group, NameSanitizer.clean(name, 24, "Outing"), startMs, null, me, 0, OutingState.ACTIVE, null, true)
+            val o = Outing(id, group, NameSanitizer.cleanOuting(name), startMs, null, me, 0, OutingState.ACTIVE, null, true)
             rt.outings[id] = o; rt.lastEventMs[id] = mono(); store.saveOuting(o)
             val wraps = wrapsFor(rt, ok, scope, 0, rt.roster.activeMembers())
             val meta = if (sealed) sealOutingMeta(group, id, ok, o.name, o.startMs) else null
@@ -2051,7 +2054,7 @@ class GroupEngine(
         try {
             val r = ByteReader(plain)
             repeat(r.varintInt(10_000)) {
-                val id = OutingId.of(r.raw(16)); val name = NameSanitizer.clean(r.str(Limits.MAX_NAME), 24, "Outing"); val start = r.svarint()
+                val id = OutingId.of(r.raw(16)); val name = NameSanitizer.cleanOuting(r.str(Limits.MAX_NAME)); val start = r.svarint()
                 val end = r.svarint().takeIf { it >= 0 }; val starter = MemberId.of(r.raw(16))
                 val gens = java.util.TreeMap<Int, ByteArray>(); repeat(r.varintInt(4_096)) { gens[r.u32().toInt()] = r.raw(32) }
                 val k0 = gens[0]
@@ -2419,7 +2422,7 @@ class GroupEngine(
 
     override val needsLocation: Boolean get() = _active.value != null && _sharing.value == SharingState.ON && settings.value.shareLocation
 
-    override fun attach(scope: CoroutineScope, transports: List<GroupTransport>, clock: GroupClock) {
+    override fun attach(scope: CoroutineScope, transports: List<GroupTransport>, clock: Clock) {
         this.scope = scope; this.clock = clock
         val lm = LinkManager(this, transports); links = lm
         for (tr in transports) jobs += scope.launch { tr.status.collect { st -> _transports.value = _transports.value + (tr.id to st) } }

@@ -30,7 +30,7 @@ import app.fieldtick.detector.UsbId
 import app.fieldtick.detector.testkit.LoopbackStreamTransport
 import app.fieldtick.detector.testkit.SimulatedStreamPeer
 import app.fieldtick.detector.testkit.StreamPeerLink
-import app.fieldtick.engine.SurveyClock
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -73,9 +73,9 @@ class DeviceSessionTransportTest {
         override fun stop() = Unit
     }
 
-    private fun TestScope.clock() = object : SurveyClock {
+    private fun TestScope.clock() = object : Clock {
         override fun elapsedMs() = 1_000_000L + testScheduler.currentTime
-        override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
+        override fun nowMs() = 1_798_027_200_000L + testScheduler.currentTime
     }
 
     @Test
@@ -95,6 +95,7 @@ class DeviceSessionTransportTest {
             override val id = "serial-test"
             override val displayName = "Serial test"
             override val vendor = "Test"
+            override val sensorKind = app.fieldtick.detector.DetectorSensorKind.UNKNOWN
             override val links = listOf(usbLink)
             override fun newSimulatorTransport(scope: CoroutineScope): DetectorTransport = error("unused")
             override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection {

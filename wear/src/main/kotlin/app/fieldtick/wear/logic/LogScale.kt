@@ -1,6 +1,6 @@
 package app.fieldtick.wear.logic
 
-import kotlin.math.log10
+import app.fieldtick.model.chart.Axis
 
 /** Maps a positive value onto 0..1 logarithmically between [min] and [max] (clamped). */
 class LogScale(val min: Double, val max: Double) {
@@ -8,13 +8,10 @@ class LogScale(val min: Double, val max: Double) {
         require(min > 0 && max > min) { "need 0 < min < max" }
     }
 
-    private val lo = log10(min)
-    private val span = log10(max) - lo
-
     fun fraction(value: Double): Float {
         if (value.isNaN() || value <= min) return 0f
         if (value >= max) return 1f
-        return ((log10(value) - lo) / span).toFloat().coerceIn(0f, 1f)
+        return Axis.logFraction(value, min, max).toFloat().coerceIn(0f, 1f)
     }
 
     fun fraction(value: Float): Float = fraction(value.toDouble())

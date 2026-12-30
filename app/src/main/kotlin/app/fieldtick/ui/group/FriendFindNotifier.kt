@@ -1,5 +1,8 @@
 package app.fieldtick.ui.group
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
+import app.fieldtick.prefs.KeyValueStore
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -11,12 +14,14 @@ import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.fieldtick.MainActivity
+import app.fieldtick.notify.FieldTickNotification
 import app.fieldtick.R
 import app.fieldtick.group.GroupFind
 import app.fieldtick.group.GroupRepository
 import app.fieldtick.group.OutingSnapshot
 import app.fieldtick.groupui.port.GroupSettingsPort
 import app.fieldtick.map.GeoMath
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.notify.NotificationChannels
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -67,7 +72,7 @@ class FriendFindNotifier(
     private val doseUnit: () -> app.fieldtick.model.DoseRateUnit = { app.fieldtick.model.DoseRateUnit.MICRO_SV_H },
 ) {
     private val nm = context.getSystemService(NotificationManager::class.java)
-    private val prefs = context.getSharedPreferences("group_find_notified", Context.MODE_PRIVATE)
+    private val prefs: KeyValueStore = SharedPreferencesKeyValueStore.open(context, PrefsFiles.GROUP_FIND_NOTIFIED)
     private val budget = AlertBudget()
     private val perMember = MemberRateLimiter()
 
@@ -84,7 +89,7 @@ class FriendFindNotifier(
                 val ended = current != null && id == null
                 current = id
                 if (id == null) { if (ended) clearAll(); emptyFlow<OutingSnapshot>() } else core.outing(app.fieldtick.group.OutingId(id))
-            }.collect { snap -> runCatching { onSnapshot(snap) } }
+            }.collect { snap -> runCatchingCancellable { onSnapshot(snap) } }
         }
     }
 
@@ -93,13 +98,17 @@ class FriendFindNotifier(
         val me = core.groups.value.firstOrNull { it.group.id == snap.outing.group }?.group?.me ?: return
         val seeding = !prefs.contains(key)
         // A new outing: notifications still showing from an earlier one (it ended while the app was not running) go away.
-        if (seeding && prefs.all.keys.any { it != key }) cancelFindNotifications()
-        val seen = prefs.getStringSet(key, emptySet()).orEmpty()
+        if (seeding && prefs.all().keys.any { it != key }) cancelFindNotifications()
+        val seen = prefs.getStringSet(key)
         val offsets = snap.members.associate { it.id to it.clockOffsetMs }
         val plan = FriendFindPolicy.plan(snap.finds, me, { offsets[it] ?: 0L }, seen, seeding, now())
         if (!seeding && plan.isEmpty && plan.seen == seen) return
         // Keep only this outing's record (an ended outing's finds are never announced again).
-        prefs.edit().apply { prefs.all.keys.filter { it != key }.forEach { remove(it) } }.putStringSet(key, plan.seen.toList().takeLast(MAX_REMEMBERED).toSet()).apply()
+        val stale = prefs.all().keys.filter { it != key }
+        prefs.edit {
+            stale.forEach { remove(it) }
+            putStringSet(key, plan.seen.toList().takeLast(MAX_REMEMBERED).toSet())
+        }
         plan.withdrawn.forEach { NotificationManagerCompat.from(context).cancel(it, FIND_ID) }
         if (plan.individual.isEmpty() && plan.summaryCount == 0) { refreshGroupSummary(); return }
         if (!NotificationChannels.canPost(context, NotificationChannels.GROUP_FINDS)) return
@@ -118,7 +127,7 @@ class FriendFindNotifier(
     private suspend fun postFind(f: GroupFind, memberName: String, mine: app.fieldtick.group.Presence?, alert: Boolean, mirror: Boolean) {
         val name = memberName.ifBlank { context.getString(R.string.ft_gnotif_someone) }
         val text = findText(f, mine)
-        val thumb = f.photoBlobs.firstOrNull()?.let { runCatching { core.readBlob(it.blobId) }.getOrNull() }?.let(::decodeThumbnail)
+        val thumb = f.photoBlobs.firstOrNull()?.let { runCatchingCancellable { core.readBlob(it.blobId) }.getOrNull() }?.let(::decodeThumbnail)
         val b = base(mirror)
             .setContentTitle(context.getString(R.string.ft_gnotif_find_title, name))
             .setContentText(text)
@@ -186,8 +195,7 @@ class FriendFindNotifier(
         notifySafe(SUMMARY_TAG, b.build())
     }
 
-    private fun base(mirror: Boolean) = NotificationCompat.Builder(context, NotificationChannels.GROUP_FINDS)
-        .setSmallIcon(R.drawable.ic_stat_radiation)
+    private fun base(mirror: Boolean) = FieldTickNotification.base(context, NotificationChannels.GROUP_FINDS)
         .setCategory(NotificationCompat.CATEGORY_SOCIAL)
         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         .setAutoCancel(true)
@@ -197,8 +205,7 @@ class FriendFindNotifier(
 
     /** Lock screen: no names, no places, no picture. */
     private fun publicVersion(mirror: Boolean): Notification =
-        NotificationCompat.Builder(context, NotificationChannels.GROUP_FINDS)
-            .setSmallIcon(R.drawable.ic_stat_radiation)
+        FieldTickNotification.base(context, NotificationChannels.GROUP_FINDS)
             .setContentTitle(context.getString(R.string.ft_gnotif_public_title))
             .setLocalOnly(!mirror)
             .build()
@@ -217,7 +224,7 @@ class FriendFindNotifier(
     /** Outing over (or left): withdraw every notification of its finds. */
     private fun clearAll() {
         cancelFindNotifications()
-        prefs.edit().clear().apply()
+        prefs.clear()
     }
 
     private fun cancelFindNotifications() {

@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.fieldtick.FieldTickApp
 import app.fieldtick.audiopulse.android.AudioInputSettings
 import app.fieldtick.ble.FoundDevice
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.detector.DetectorConfigStore
 import app.fieldtick.detector.linegeiger.LineGeigerConfigRepository
 import app.fieldtick.detector.linegeiger.LineGeigerDriver
@@ -15,6 +16,7 @@ import app.fieldtick.detector.linegeiger.SavedLineGeigerConfig
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.model.LinkState
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.prefs.UiPrefs
 import app.fieldtick.session.LinkProblem
 import app.fieldtick.session.Target
@@ -251,7 +253,7 @@ class ConnectFlowViewModel(
         val storeFn = configStore ?: return
         viewModelScope.launch {
             val savedCfg = withContext(Dispatchers.IO) {
-                runCatching { storeFn().get(AudioConfigCodec.DEFAULT_CONFIG_ID) }.getOrNull()
+                runCatchingCancellable { storeFn().get(AudioConfigCodec.DEFAULT_CONFIG_ID) }.getOrNull()
             }?.let(AudioConfigCodec::fromCustomConfig)
             extras.update { it.copy(audioConfig = savedCfg) }
         }
@@ -288,7 +290,7 @@ class ConnectFlowViewModel(
     fun prepareConnect(address: String): Target.Ble {
         scan.stop()
         scan.setConnecting(address)
-        return Target.Ble(address, scan.nameOf(address) ?: address, scan.driverOf(address) ?: Target.DEFAULT_DRIVER)
+        return Target.Ble(address, scan.nameOf(address) ?: address, scan.driverOf(address) ?: DEFAULT_DRIVER)
     }
 
     fun cancelConnect() = scan.setConnecting(null)

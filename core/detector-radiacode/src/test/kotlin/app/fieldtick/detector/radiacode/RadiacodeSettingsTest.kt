@@ -4,7 +4,6 @@ import app.fieldtick.detector.AlertSource
 import app.fieldtick.detector.ConfirmationRequiredException
 import app.fieldtick.detector.CountRateUnit
 import app.fieldtick.detector.Capability
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorRejectedException
@@ -18,6 +17,7 @@ import app.fieldtick.detector.RestoreStatus
 import app.fieldtick.detector.SettingKeys
 import app.fieldtick.detector.SettingGroup
 import app.fieldtick.detector.SettingVerifyException
+import app.fieldtick.model.Clock
 import app.fieldtick.protocol.Cmd
 import app.fieldtick.protocol.Vsfr
 import com.google.common.truth.Truth.assertThat
@@ -31,9 +31,9 @@ import org.junit.Test
 
 /** The writable settings of the RadiaCode driver against the byte-level simulator. */
 class RadiacodeSettingsTest {
-    private fun TestScope.clock() = object : DetectorClock {
+    private fun TestScope.clock() = object : Clock {
         override fun elapsedMs() = testScheduler.currentTime
-        override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
+        override fun nowMs() = 1_798_027_200_000L + testScheduler.currentTime
     }
 
     /** The bundled 4.15 configuration with the menu labelled in English and Russian, as bilingual firmware does. */

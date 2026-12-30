@@ -22,6 +22,7 @@ import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorProfile
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorSpectrum
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DeviceSettingsSnapshot
@@ -56,6 +57,7 @@ import java.util.Locale
  */
 class AudioInputDriver : DetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.UNKNOWN
     override val displayName = "Audio input"
     override val vendor = VENDOR
     override val links: List<LinkProfile> = listOf(LinkProfile.AudioInput("Audio input"))
@@ -203,7 +205,7 @@ class AudioInputConnection(
     }
 
     private fun diag(kind: LinkDiagnosticKind, message: String) {
-        data.trySend(DetectorEvent.LinkDiagnostic(env.clock.elapsedMs(), env.clock.wallMs(), kind, message))
+        data.trySend(DetectorEvent.LinkDiagnostic(env.clock.elapsedMs(), env.clock.nowMs(), kind, message))
     }
 
     private fun onInterval(r: IntervalResult) {
@@ -224,7 +226,7 @@ class AudioInputConnection(
             diag(LinkDiagnosticKind.INCOMPLETE_BUFFER, "too little live time in this interval (input gap or noise)")
             return
         }
-        val stamp = stamper.stamp(1, env.clock.elapsedMs(), env.clock.wallMs()).single()
+        val stamp = stamper.stamp(1, env.clock.elapsedMs(), env.clock.nowMs()).single()
         val cps: Double
         val errPct: Double
         if (corrected == null || r.saturated) {
@@ -294,7 +296,7 @@ class AudioInputConnection(
         DetectorCommand.ResetSpectrum -> processor?.resetSpectrum() as R
         DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
         is DetectorCommand.ReadDiagnostics -> diagnosticsNow() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), settingsValues()) as R
+        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(ident, env.clock.nowMs(), settingsValues()) as R
         else -> throw app.fieldtick.detector.UnsupportedCapabilityException(command.name, command.requires)
     }
 
@@ -323,7 +325,7 @@ class AudioInputConnection(
         updatePath = FirmwareUpdatePath.NotUpdatable,
     )
 
-    private fun settingsValues(): Map<String, String> = buildMap {
+    override suspend fun settingsValues(): Map<String, String> = buildMap {
         put("mode", config.mode.name)
         put("polarity", config.polarity.name)
         put("threshold", config.fixedThreshold?.let { "%.5f FS".format(Locale.ROOT, it) } ?: "%.1f σ".format(Locale.ROOT, config.thresholdSigma))
@@ -341,7 +343,7 @@ class AudioInputConnection(
     }
 
     private fun diagnosticsNow(): DetectorDiagnostics {
-        val id = identity!!
+        val id = ident
         val r = last
         val p = processor
         fun e(key: String, label: String, value: String, unit: String? = null, sensitive: Boolean = false) = DiagnosticEntry(key, label, value, unit = unit, sensitive = sensitive)
@@ -383,7 +385,7 @@ class AudioInputConnection(
                 e(DiagnosticKeys.AUDIO_LOST_FRAMES, "Lost frames", "$lostFrames"),
             ) + source.details.map { (k, v) -> e(sourceKey(k), k, v) }),
         )
-        return DetectorDiagnostics(id, sections, firmwareInfo(), null, null, env.clock.wallMs())
+        return DetectorDiagnostics(id, sections, firmwareInfo(), null, null, env.clock.nowMs())
     }
 
     // ---- extras for the setup screen and the app (outside the command API) ---------------------

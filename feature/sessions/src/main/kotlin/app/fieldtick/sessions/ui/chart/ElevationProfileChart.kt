@@ -48,9 +48,10 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.LocalSunlightMode
+import app.fieldtick.designsystem.FtChartStroke
+import app.fieldtick.designsystem.rememberFtChartStyle
 import app.fieldtick.model.DoseRateUnit
-import app.fieldtick.model.profile.ElevationProfiles
+import app.fieldtick.model.chart.Axis
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.chart.ProfileAxis
 import app.fieldtick.sessions.chart.ProfileChartModel
@@ -59,7 +60,6 @@ import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.model.ElevationProfileUi
 import app.fieldtick.sessions.ui.SessionChartSelection
 import app.fieldtick.sessions.ui.common.currentLocale
-import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import androidx.compose.material3.MaterialTheme
 import kotlin.math.abs
@@ -89,10 +89,10 @@ fun ElevationProfileChart(
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
     val colors = MaterialTheme.colorScheme
-    val sunlight = LocalSunlightMode.current
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    val labelStyle = MaterialTheme.typography.labelSmall.tabular().copy(color = colors.onSurfaceVariant)
+    val chart = rememberFtChartStyle()
+    val labelStyle = chart.axisText
     val model = remember(profile, axis, findTimes) { ProfileChartModel(profile, axis, findTimes) }
     var viewport by remember(profile, axis) { mutableStateOf(model.full) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
@@ -106,12 +106,13 @@ fun ElevationProfileChart(
     val topPad = with(density) { 26.dp.toPx() }
     val bottomPad = with(density) { 22.dp.toPx() }
     val plotW = (canvasSize.width - leftPad - rightPad).coerceAtLeast(1f)
+    val doseRuns = remember(model, plotW, viewport) { model.doseRuns(plotW.toInt(), viewport) }
     val plotH = (canvasSize.height - topPad - bottomPad).coerceAtLeast(1f)
 
     fun axisAt(x: Float, vp: ProfileViewport) = vp.from + ((x - leftPad) / plotW).coerceIn(0f, 1f).toDouble() * vp.span
     fun selectionAt(i: Int): SessionChartSelection {
         val p = profile.points[i]
-        return SessionChartSelection(p.wallMs, p.doseRateMicroSvH, p.doseRateMicroSvH)
+        return SessionChartSelection(p.wallMs, p.doseRateMicroSvH, p.doseMaxMicroSvH)
     }
 
     // The highlighted point, if the selection lies on this track.
@@ -141,7 +142,7 @@ fun ElevationProfileChart(
         SessionFormat.elevation(profile.descentM, locale),
         SessionFormat.elevation(profile.minElevationM, locale),
         SessionFormat.elevation(profile.maxElevationM, locale),
-        SessionFormat.doseRateWithUnit(peak.doseRateMicroSvH, locale, doseUnit),
+        SessionFormat.doseRateWithUnit(peak.doseMaxMicroSvH, locale, doseUnit),
         when (axis) {
             ProfileAxis.DISTANCE -> SessionFormat.distance(peak.distanceM, locale)
             ProfileAxis.TIME -> SessionFormat.time(peak.wallMs, locale, zone)
@@ -255,8 +256,8 @@ fun ElevationProfileChart(
             fun px(v: Double) = leftPad + (((v - vp.from) / vp.span) * plotW).toFloat()
             fun ey(v: Double) = topPad + plotH - (((v - eLo) / (eHi - eLo)).coerceIn(-0.2, 1.2) * plotH).toFloat()
             fun dy(v: Double) = topPad + plotH - (((v - dLo) / (dHi - dLo)).coerceIn(0.0, 1.05) * plotH).toFloat()
-            val hair = 1.dp.toPx()
-            val stroke = (if (sunlight) 3.dp else 2.dp).toPx()
+            val hair = FtChartStroke.hairline.toPx()
+            val stroke = chart.lineWidth.toPx()
             val clipRight = leftPad + plotW
 
             // Axis unit captions above each label column, so bare tick numbers are never ambiguous.
@@ -267,14 +268,14 @@ fun ElevationProfileChart(
                 drawText(du, topLeft = Offset(clipRight + 6.dp.toPx(), topPad - du.size.height - 6.dp.toPx()))
             }
             // Elevation grid + left labels.
-            for (v in ElevationProfiles.niceTicks(eLo, eHi, 4)) {
+            for (v in Axis.niceTicks(eLo, eHi, 4).ifEmpty { listOf(eLo) }) {
                 val yy = ey(v)
-                drawLine(colors.outlineVariant.copy(alpha = 0.6f), Offset(leftPad, yy), Offset(clipRight, yy), hair)
+                drawLine(chart.grid, Offset(leftPad, yy), Offset(clipRight, yy), hair)
                 val m = measurer.measure(SessionFormat.elevation(v, locale, withUnit = false), labelStyle)
                 drawText(m, topLeft = Offset((leftPad - m.size.width - 6.dp.toPx()).coerceAtLeast(0f), yy - m.size.height / 2f))
             }
             // Dose right labels.
-            for (v in ElevationProfiles.niceTicks(dLo, dHi, 4)) {
+            for (v in Axis.niceTicks(dLo, dHi, 4).ifEmpty { listOf(dLo) }) {
                 val m = measurer.measure(SessionFormat.doseRate(v, locale, doseUnit), labelStyle.copy(color = colors.onSurfaceVariant))
                 drawText(m, topLeft = Offset(clipRight + 6.dp.toPx(), dy(v) - m.size.height / 2f))
             }
@@ -282,7 +283,7 @@ fun ElevationProfileChart(
             val count = (plotW / 80.dp.toPx()).toInt().coerceAtLeast(2)
             for (t in model.xTicks(vp, count)) {
                 val xx = px(t)
-                drawLine(colors.outlineVariant.copy(alpha = 0.35f), Offset(xx, topPad), Offset(xx, topPad + plotH), hair)
+                drawLine(chart.gridMinor, Offset(xx, topPad), Offset(xx, topPad + plotH), hair)
                 val label = when (axis) {
                     ProfileAxis.DISTANCE -> SessionFormat.distance(t, locale)
                     ProfileAxis.TIME -> SessionFormat.duration(t.toLong())
@@ -308,19 +309,22 @@ fun ElevationProfileChart(
                 }
             }
 
-            // Dose line, one segment per pair of neighbours, in the dose-band colour of the segment's end.
+            // Dose line: the same width-based merge as the dose-rate chart, in the dose-band colour of each column,
+            // with a faint line for the column peaks. Runs break at recording gaps.
             clipPlot(leftPad, topPad, plotW, plotH) {
-                for (i in range.first + 1..range.last) {
-                    if (pts[i].gapBefore) continue
-                    drawLine(
-                        Color(ui.colorsArgb[i]),
-                        Offset(px(model.x(i - 1)), dy(pts[i - 1].doseRateMicroSvH)),
-                        Offset(px(model.x(i)), dy(pts[i].doseRateMicroSvH)),
-                        stroke, StrokeCap.Round,
-                    )
-                }
-                if (range.first == range.last) {
-                    drawCircle(Color(ui.colorsArgb[range.first]), stroke, Offset(px(model.x(range.first)), dy(pts[range.first].doseRateMicroSvH)))
+                for (run in doseRuns) {
+                    if (run.size == 1) {
+                        val c = run[0]
+                        drawCircle(Color(ui.colorsArgb[c.index]), stroke, Offset(px(model.x(c.index)), dy(c.mean)))
+                        continue
+                    }
+                    for (j in 1 until run.size) {
+                        val a = run[j - 1]
+                        val b = run[j]
+                        val col = Color(ui.colorsArgb[b.index])
+                        drawLine(col.copy(alpha = 0.3f), Offset(px(model.x(a.index)), dy(a.max)), Offset(px(model.x(b.index)), dy(b.max)), hair, StrokeCap.Round)
+                        drawLine(col, Offset(px(model.x(a.index)), dy(a.mean)), Offset(px(model.x(b.index)), dy(b.mean)), stroke, StrokeCap.Round)
+                    }
                 }
             }
 
@@ -331,7 +335,7 @@ fun ElevationProfileChart(
                 val yy = ey(e)
                 val s = 5.dp.toPx()
                 val diamond = Path().apply { moveTo(xx, yy - s); lineTo(xx + s, yy); lineTo(xx, yy + s); lineTo(xx - s, yy); close() }
-                drawPath(diamond, colors.surface, style = Stroke(hair * 3))
+                drawPath(diamond, chart.halo, style = Stroke(hair * 3))
                 drawPath(diamond, colors.tertiary)
             }
 
@@ -339,9 +343,9 @@ fun ElevationProfileChart(
             val peakX = model.x(profile.maxDoseIndex)
             if (peakX >= vp.from && peakX <= vp.to) {
                 val xx = px(peakX)
-                val yy = dy(peak.doseRateMicroSvH)
-                drawCircle(colors.surface, 5.dp.toPx(), Offset(xx, yy))
-                drawCircle(Color(ui.colorsArgb[profile.maxDoseIndex]), 3.5.dp.toPx(), Offset(xx, yy))
+                val yy = dy(peak.doseMaxMicroSvH)
+                drawCircle(chart.halo, 5.dp.toPx(), Offset(xx, yy))
+                drawCircle(Color(ui.peakColorArgb ?: ui.colorsArgb[profile.maxDoseIndex]), 3.5.dp.toPx(), Offset(xx, yy))
             }
 
             // Cursor.
@@ -349,9 +353,9 @@ fun ElevationProfileChart(
                 val x = model.x(i)
                 if (x >= vp.from && x <= vp.to) {
                     val xx = px(x)
-                    drawLine(colors.onSurface.copy(alpha = 0.7f), Offset(xx, topPad), Offset(xx, topPad + plotH), hair * 1.5f)
+                    drawLine(chart.cursor, Offset(xx, topPad), Offset(xx, topPad + plotH), FtChartStroke.guide.toPx())
                     drawCircle(colors.onSurface, 4.dp.toPx(), Offset(xx, ey(pts[i].elevationM)))
-                    drawCircle(colors.surface, 5.dp.toPx(), Offset(xx, dy(pts[i].doseRateMicroSvH)))
+                    drawCircle(chart.halo, 5.dp.toPx(), Offset(xx, dy(pts[i].doseRateMicroSvH)))
                     drawCircle(Color(ui.colorsArgb[i]), 3.5.dp.toPx(), Offset(xx, dy(pts[i].doseRateMicroSvH)))
                     selectedLabel?.let { label ->
                         drawTooltip(measurer.measure(label, labelStyle.copy(color = colors.inverseOnSurface)), xx, colors.inverseSurface)

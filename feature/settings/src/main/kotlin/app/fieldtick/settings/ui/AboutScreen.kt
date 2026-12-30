@@ -38,7 +38,7 @@ import app.fieldtick.settings.AboutActions
 import app.fieldtick.settings.AboutUiState
 import app.fieldtick.settings.R
 import app.fieldtick.settings.components.NavRow
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
@@ -87,7 +87,7 @@ fun AboutScreen(state: AboutUiState, actions: AboutActions, modifier: Modifier =
             row {
                 NavRow(
                     it, stringResource(R.string.safety_title), onClick = actions::onOpenSafety,
-                    summary = stringResource(R.string.about_safety_summary), leading = { RowIcon(Icons.Rounded.HealthAndSafety) },
+                    summary = stringResource(R.string.about_safety_summary), leading = { FtRowIcon(Icons.Rounded.HealthAndSafety) },
                 )
             }
         }
@@ -95,7 +95,7 @@ fun AboutScreen(state: AboutUiState, actions: AboutActions, modifier: Modifier =
             row {
                 NavRow(
                     it, stringResource(R.string.about_privacy_title), onClick = { showPrivacy = true },
-                    summary = stringResource(R.string.about_privacy_summary), leading = { RowIcon(Icons.Rounded.PrivacyTip) },
+                    summary = stringResource(R.string.about_privacy_summary), leading = { FtRowIcon(Icons.Rounded.PrivacyTip) },
                 )
             }
         }
@@ -104,7 +104,7 @@ fun AboutScreen(state: AboutUiState, actions: AboutActions, modifier: Modifier =
             row {
                 NavRow(
                     it, stringResource(R.string.about_texts_title), onClick = { showLicenceTexts = true },
-                    summary = stringResource(R.string.about_texts_summary), leading = { RowIcon(Icons.Rounded.Description) },
+                    summary = stringResource(R.string.about_texts_summary), leading = { FtRowIcon(Icons.Rounded.Description) },
                 )
             }
             CuratedNotices.forEach { n ->

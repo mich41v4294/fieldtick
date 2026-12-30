@@ -5,10 +5,10 @@ import org.junit.Test
 
 class StatisticsTest {
     @Test fun erfcKnownValues() {
-        assertThat(HotspotMath.erfc(0.0)).isWithin(1e-7).of(1.0)
-        assertThat(HotspotMath.erfc(1.0)).isWithin(1e-7).of(0.157299207)
-        assertThat(HotspotMath.erfc(-1.0)).isWithin(1e-7).of(1.842700793)
-        assertThat(HotspotMath.erfc(3.0)).isWithin(1e-9).of(2.209049700e-5)
+        assertThat(app.fieldtick.lang.Erf.erfc(0.0)).isWithin(1e-7).of(1.0)
+        assertThat(app.fieldtick.lang.Erf.erfc(1.0)).isWithin(1e-7).of(0.157299207)
+        assertThat(app.fieldtick.lang.Erf.erfc(-1.0)).isWithin(1e-7).of(1.842700793)
+        assertThat(app.fieldtick.lang.Erf.erfc(3.0)).isWithin(1e-9).of(2.209049700e-5)
     }
 
     @Test fun upperTailMatchesNormalTable() {

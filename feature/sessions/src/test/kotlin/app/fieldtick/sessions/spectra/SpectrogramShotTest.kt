@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.unit.dp
 import app.fieldtick.sessions.fixtures.FakeData
 import app.fieldtick.sessions.playback.LocalSessionPlayback
@@ -101,12 +102,16 @@ class SpectrogramShotTest {
         }
     }
 
-    @Test fun spectrogram_light() = rule.snap("spectrogram_light") { Block() }
+    /** The spectrogram is built off the main thread: wait for its placeholder to go before the image is taken. */
+    private fun loaded(r: androidx.compose.ui.test.junit4.ComposeContentTestRule) =
+        r.waitUntil(10_000) { r.onAllNodesWithTag(LOADING_TAG).fetchSemanticsNodes().isEmpty() }
 
-    @Test fun spectrogram_dark_chain_colouring() = rule.snap("spectrogram_dark_chain", dark = true) { Block(TrackColour.CHAIN) }
+    @Test fun spectrogram_light() = rule.snap("spectrogram_light", settle = ::loaded) { Block() }
+
+    @Test fun spectrogram_dark_chain_colouring() = rule.snap("spectrogram_dark_chain", dark = true, settle = ::loaded) { Block(TrackColour.CHAIN) }
 
     @Config(qualifiers = "cs-rCZ-w360dp-h900dp-xhdpi")
-    @Test fun spectrogram_cs_360() = rule.snap("spectrogram_cs_360") { Block(cursor = null) }
+    @Test fun spectrogram_cs_360() = rule.snap("spectrogram_cs_360", settle = ::loaded) { Block(cursor = null) }
 
     @Test fun stretch_content() = rule.snap("spectrum_stretch_sheet") {
         Column(Modifier.padding(8.dp)) { StretchContent(spectra, start, start + 30 * 20_000L, { _, _ -> }) }

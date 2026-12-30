@@ -1,5 +1,6 @@
 package app.fieldtick.group
 
+import app.fieldtick.model.Clock
 import app.fieldtick.model.GeoFix
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -63,7 +64,7 @@ class SimNetwork(val seed: Long) {
      * Two limits of the real transports, on by default (`-Dgroup.sim.lenient=1` switches both off): a phone holds at most 4 links on
      * Nearby (plane 0, `NearbyConfig.maxLinks`) and 12 on LAN (`LanConfig.maxLinks`), and refuses or never completes a link beyond that;
      * and a failed or dropped connection is not retried before a back-off of 2 s doubling to 60 s (reset by a link that lived 10 s),
-     * like `ReconnectBackoff`.
+     * like `ExponentialBackoff`.
      */
     var linkCaps = System.getProperty("group.sim.lenient") == null
     var connectBackoff = System.getProperty("group.sim.lenient") == null
@@ -333,7 +334,7 @@ class SimNode(val net: SimNetwork, val name: String, var skewMs: Long, val confi
     lateinit var transports: List<SimTransport>
     var running = false
         private set
-    val clock = GroupClock { net.wallNow(skewMs) }
+    val clock = Clock { net.wallNow(skewMs) }
     val repo: GroupRepository get() = engine
     val feed: GroupFeed get() = engine
     val id: MemberId get() = crypto.identity().memberId

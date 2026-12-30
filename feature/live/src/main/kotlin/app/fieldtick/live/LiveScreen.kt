@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -65,6 +64,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.model.LinkState
 
 /**
@@ -130,9 +130,9 @@ val LocalLiveSnackbarHeight = compositionLocalOf { 0.dp }
  */
 val LocalLiveDockedHeight = compositionLocalOf { 0.dp }
 
-/** Height left for the hero above a docked card: the screen minus its bottom clearance, the top gap and the status row. */
+/** Height left for the hero above a docked card: the screen minus its bottom clearance, the top gap and the status row (which may wrap to a second line). */
 internal fun liveHeroRoom(maxHeight: Dp, bottomClearance: Dp, fontScale: Float = 1f): Dp =
-    maxHeight - bottomClearance - (64.dp + 34.dp * (fontScale.coerceAtLeast(1f) - 1f))
+    maxHeight - bottomClearance - (88.dp + 34.dp * (fontScale.coerceAtLeast(1f) - 1f))
 
 /**
  * Bottom clearance of the scrolling content: the floating controls, or the snackbar above them when it shows.
@@ -282,7 +282,7 @@ private fun SinglePane(state: LiveUiState, actions: LiveActions, maxWidth: Dp, m
     val docked = LocalLiveDockedHeight.current
     val heroSize = min(min(maxWidth - tokens.pad * 2, 340.dp), maxHeight * 0.44f).coerceAtLeast(200.dp).let { normal ->
         // A docked card (quick capture) never covers the dose: the hero takes what is left above it, down to a floor.
-        if (docked > 0.dp) min(normal, liveHeroRoom(maxHeight, toolbarClearance(state), LocalDensity.current.fontScale)).coerceAtLeast(170.dp) else normal
+        if (docked > 0.dp) min(normal, liveHeroRoom(maxHeight, toolbarClearance(state), LocalDensity.current.fontScale)).coerceAtLeast(150.dp) else normal
     }
     Column(
         Modifier
@@ -526,7 +526,7 @@ private fun SessionCardIfUseful(state: LiveUiState, actions: LiveActions) {
 private fun ConnectButton(state: LiveUiState, actions: LiveActions) {
     if (state.link.state != LinkState.DISCONNECTED) return
     val tokens = LocalLiveTokens.current
-    Button(
+    FtPrimaryButton(
         onClick = actions.onConnect,
         modifier = Modifier.heightIn(min = if (tokens.glove) 72.dp else 56.dp).widthIn(min = 220.dp),
         contentPadding = ButtonDefaults.contentPaddingFor(56.dp),

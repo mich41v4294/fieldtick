@@ -166,7 +166,7 @@ class IntegrationsViewModel(
 
     /** The core MQTT module reports validation problems in English; show them in the app language. */
     private fun localizedValidationDetail(errorKind: String?, detail: String): String {
-        if (errorKind != "validation") return detail
+        if (errorKind != "validation") return localizedConnected(detail)
         val res = when (detail) {
             "Broker host is empty" -> R.string.ft_mqtt_err_host_empty
             "Port must be between 1 and 65535" -> R.string.ft_mqtt_err_port
@@ -177,6 +177,12 @@ class IntegrationsViewModel(
             else -> return detail
         }
         return messageText(res)
+    }
+
+    /** "Connected to mqtts://host:8883 (42 ms)" from the core module, in the app language. */
+    private fun localizedConnected(detail: String): String {
+        val m = Regex("""Connected to (\S+) \((\d+) ms\)""").matchEntire(detail) ?: return detail
+        return messageText(R.string.ft_mqtt_connected).format(m.groupValues[1], m.groupValues[2].toInt())
     }
 
     fun forgetMqtt() {

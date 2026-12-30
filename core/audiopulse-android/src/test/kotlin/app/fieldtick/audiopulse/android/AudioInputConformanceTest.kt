@@ -14,11 +14,11 @@ import app.fieldtick.audiopulse.ShapedPulse
 import app.fieldtick.audiopulse.SyntheticSignal
 import app.fieldtick.audiopulse.TubePresets
 import app.fieldtick.detector.Advertisement
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DiscoveredEndpoint
 import app.fieldtick.detector.testkit.DetectorConformanceSuite
 import app.fieldtick.detector.testkit.SimulatedDetector
+import app.fieldtick.model.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -111,17 +111,17 @@ class AudioSimulatedDetector(scope: CoroutineScope, mode: InputMode, cps: Double
 class AudioInputWiredConformanceTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = AudioInputDriver()
     override val discoveredByBleScan = false
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = AudioSimulatedDetector(scope, InputMode.WIRED_PULSES)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = AudioSimulatedDetector(scope, InputMode.WIRED_PULSES)
 }
 
 class AudioInputAcousticConformanceTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = AudioInputDriver()
     override val discoveredByBleScan = false
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = AudioSimulatedDetector(scope, InputMode.ACOUSTIC, cps = 3.0, seed = 2)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = AudioSimulatedDetector(scope, InputMode.ACOUSTIC, cps = 3.0, seed = 2)
 }
 
 class AudioInputSpectrumConformanceTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = AudioInputDriver()
     override val discoveredByBleScan = false
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = AudioSimulatedDetector(scope, InputMode.PULSE_HEIGHT_SPECTRUM, cps = 50.0, seed = 3)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = AudioSimulatedDetector(scope, InputMode.PULSE_HEIGHT_SPECTRUM, cps = 50.0, seed = 3)
 }

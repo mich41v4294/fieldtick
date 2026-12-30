@@ -1,5 +1,6 @@
 package app.fieldtick.wear
 
+import app.fieldtick.appinfo.AppInfo
 import android.app.Application
 import android.content.Context
 import android.os.Build
@@ -39,9 +40,8 @@ class WatchCrashResponder(
 
         fun forContext(context: Context): WatchCrashResponder {
             val app = context.applicationContext as Application
-            val pi = runCatching { app.packageManager.getPackageInfo(app.packageName, 0) }.getOrNull()
-            @Suppress("DEPRECATION")
-            val version = "${pi?.versionName} (${pi?.longVersionCode})"
+            val info = AppInfo.of(app)
+            val version = "${info.versionName} (${info.versionCode})"
             return WatchCrashResponder(
                 CrashStore(WatchApp.crashDir(app)),
                 appVersion = version,

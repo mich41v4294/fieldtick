@@ -1,11 +1,12 @@
 package app.fieldtick.wear.logic
 
+import app.fieldtick.model.UnitFormat
 import java.util.Locale
 import kotlin.math.abs
 
 /** Number formatting for the watch. Locale-aware (Czech/Slovak use a decimal comma). */
 object Fmt {
-    private const val DASH = "–"
+    private const val DASH = UnitFormat.DASH
 
     /**
      * At most three significant digits and at most five characters (separator included), whatever the magnitude:
@@ -59,34 +60,14 @@ object Fmt {
     /** Counts per second, three significant digits ([sig3]); an exact zero is a plain "0". */
     fun cps(v: Float, locale: Locale = Locale.getDefault()): String = if (v == 0f) "0" else sig3(v, locale)
 
-    /** "×2.4" (one decimal below 10, integer above). */
-    fun ratio(r: Float, locale: Locale = Locale.getDefault()): String = when {
-        !r.isFinite() || r < 0f -> "×$DASH"
-        r < 10f -> "×" + String.format(locale, "%.1f", r)
-        else -> "×" + String.format(locale, "%.0f", r)
-    }
+    fun ratio(r: Float, locale: Locale = Locale.getDefault()): String = UnitFormat.ratio(r.toDouble(), locale)
 
-    /** "4.2σ" with sign for negative deviations; whole numbers from ±100 so the chip stays narrow. */
-    fun sigma(s: Float, locale: Locale = Locale.getDefault()): String = when {
-        !s.isFinite() -> "${DASH}σ"
-        abs(s) >= 100f -> String.format(locale, "%.0fσ", s)
-        else -> String.format(locale, "%.1fσ", s)
-    }
+    /** "4.2σ", "14σ" ([UnitFormat.sigma]); a negative deviation gets U+2212. */
+    fun sigma(s: Float, locale: Locale = Locale.getDefault()): String = UnitFormat.sigma(s.toDouble(), locale)
 
     /** Accumulated dose number (the unit is chosen by [SurfaceFormat.dose]), three significant digits. */
     fun dose(v: Float, locale: Locale = Locale.getDefault()): String = sig3(v, locale)
 
     /** "±12%" relative error. */
     fun errPct(p: Float): String = if (!p.isFinite() || p < 0f) "" else "±${(p + 0.5f).toInt()}%"
-
-    /** Compact age: "now", "8 s", "3 min", "2 h". */
-    fun age(ms: Long): String {
-        val s = abs(ms) / 1000
-        return when {
-            s < 2 -> "0 s"
-            s < 120 -> "$s s"
-            s < 7200 -> "${s / 60} min"
-            else -> "${s / 3600} h"
-        }
-    }
 }

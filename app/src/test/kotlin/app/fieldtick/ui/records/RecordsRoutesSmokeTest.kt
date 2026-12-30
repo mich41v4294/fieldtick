@@ -30,7 +30,7 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.data.db.Find
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.storage.FileStore
 import app.fieldtick.map.DoseColorScale

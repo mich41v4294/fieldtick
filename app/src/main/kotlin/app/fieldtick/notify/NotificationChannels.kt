@@ -6,12 +6,13 @@ import android.app.NotificationChannelGroup
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationManagerCompat
 import app.fieldtick.R
+import app.fieldtick.android.isGranted
+import app.fieldtick.drive.DriveBackup
 
 /** Channel groups, as the system settings show them (one heading per group). */
 enum class ChannelGroup(val id: String, @StringRes val title: Int) {
@@ -55,7 +56,7 @@ object NotificationChannels {
     const val CHECK_SOURCE = "check-source"
     const val DETECTOR_REQUEST = "detector-request"
     const val DOSE_LEVELS = "dose_log_levels"
-    const val BACKUP = "fieldtick_drive_backup"
+    const val BACKUP = DriveBackup.NOTIFICATION_CHANNEL_ID
 
     private const val HIGH = NotificationManager.IMPORTANCE_HIGH
     private const val DEFAULT = NotificationManager.IMPORTANCE_DEFAULT
@@ -137,8 +138,8 @@ object NotificationChannels {
 
     fun blockOf(context: Context, channelId: String): Block {
         val nm = NotificationManagerCompat.from(context)
-        val granted = Build.VERSION.SDK_INT < 33 ||
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            context.isGranted(Manifest.permission.POST_NOTIFICATIONS)
         val channel = nm.getNotificationChannel(channelId)
         val group = channel?.group?.let { nm.getNotificationChannelGroup(it) }
         return decide(nm.areNotificationsEnabled(), granted, channel?.importance, group?.isBlocked == true)

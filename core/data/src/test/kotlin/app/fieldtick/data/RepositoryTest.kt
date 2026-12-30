@@ -167,19 +167,19 @@ class RepositoryTest {
 
     @Test fun findVisibilityLevelsKeepIsPrivateInSync() = runBlocking<Unit> {
         val id = g.finds.create(Find(wallMs = T0))
-        assertThat(g.finds.get(id)!!.visibility).isEqualTo(app.fieldtick.data.db.FindVisibility.PRIVATE)
-        g.finds.setVisibility(id, app.fieldtick.data.db.FindVisibility.GROUP)
+        assertThat(g.finds.get(id)!!.visibility).isEqualTo(app.fieldtick.model.FindVisibility.PRIVATE)
+        g.finds.setVisibility(id, app.fieldtick.model.FindVisibility.GROUP)
         g.finds.get(id)!!.let {
-            assertThat(it.visibility).isEqualTo(app.fieldtick.data.db.FindVisibility.GROUP)
+            assertThat(it.visibility).isEqualTo(app.fieldtick.model.FindVisibility.GROUP)
             assertThat(it.isPrivate).isTrue() // a group find is never published
         }
-        g.finds.setVisibility(id, app.fieldtick.data.db.FindVisibility.PUBLIC)
+        g.finds.setVisibility(id, app.fieldtick.model.FindVisibility.PUBLIC)
         g.finds.get(id)!!.let { assertThat(it.isPrivate).isFalse(); assertThat(it.shareWithGroup).isFalse() }
         g.finds.setPrivate(id, true) // legacy toggle: back to Private, not Group
-        assertThat(g.finds.get(id)!!.visibility).isEqualTo(app.fieldtick.data.db.FindVisibility.PRIVATE)
+        assertThat(g.finds.get(id)!!.visibility).isEqualTo(app.fieldtick.model.FindVisibility.PRIVATE)
         val other = g.finds.create(Find(wallMs = T0 + 1))
-        g.finds.setVisibility(listOf(id, other), app.fieldtick.data.db.FindVisibility.GROUP)
-        assertThat(g.finds.get(other)!!.visibility).isEqualTo(app.fieldtick.data.db.FindVisibility.GROUP)
+        g.finds.setVisibility(listOf(id, other), app.fieldtick.model.FindVisibility.GROUP)
+        assertThat(g.finds.get(other)!!.visibility).isEqualTo(app.fieldtick.model.FindVisibility.GROUP)
     }
 
     @Test fun orphanPhotoCleanup() = runBlocking<Unit> {

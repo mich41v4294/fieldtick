@@ -14,6 +14,7 @@ import app.fieldtick.groupui.model.ExportAttribution
 import app.fieldtick.groupui.port.LeaderboardSource
 import app.fieldtick.model.board.ArchiveKeys
 import app.fieldtick.model.board.OutingArchive
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.model.coverage.CoverageGrid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -109,7 +110,7 @@ class CoreLeaderboardSource(
 ) : LeaderboardSource {
     private fun builder(repo: GroupRepository, d: FieldTickData) = GroupArchiveBuilder(
         repo,
-        coverageOf = { id -> runCatching { store().coverage(id, CoverageGrid.GRID_ID) }.getOrDefault(emptyMap()) },
+        coverageOf = { id -> runCatchingCancellable { store().coverage(id, CoverageGrid.GRID_ID) }.getOrDefault(emptyMap()) },
         viewerFinds = { id -> d.finds.privateFindsOfOuting(id.hex).map { ViewerFind(it.uuid, it.wallMs, it.lat, it.lon, it.name, it.peakDoseRate, it.ratio) } },
     )
 
@@ -144,7 +145,7 @@ class CoreLeaderboardSource(
         return false
     }
 
-    override suspend fun localFindId(findUuid: String): Long? = runCatching { data().finds.idForUuid(findUuid) }.getOrNull()
+    override suspend fun localFindId(findUuid: String): Long? = runCatchingCancellable { data().finds.idForUuid(findUuid) }.getOrNull()
 
     /** Each member's public-sharing flag from the roster as it is now (exports apply it, not the flag saved with the results). */
     override fun publicConsent(): Flow<Map<String, Map<String, Boolean>>> {

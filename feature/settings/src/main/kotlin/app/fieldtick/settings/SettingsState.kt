@@ -564,6 +564,8 @@ data class DeviceUiState(
     /** Shows the developer section (register write). */
     val developerMode: Boolean = false,
     val lastRegisterWrite: RegisterWriteUi? = null,
+    /** What the Live hero shows: the app-smoothed value or the detector's raw per-record value (an app setting). */
+    val valueDisplay: app.fieldtick.model.ValueDisplay = app.fieldtick.model.ValueDisplay.SMOOTHED,
 )
 
 // ---------------------------------------------------------------------------------------------

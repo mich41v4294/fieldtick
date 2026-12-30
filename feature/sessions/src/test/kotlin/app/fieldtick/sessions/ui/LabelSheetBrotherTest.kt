@@ -74,6 +74,17 @@ class LabelSheetBrotherTest {
         rule.waitForIdle()
     }
 
+    /**
+     * Scrolls to the node and checks it is on screen. The preview bitmap is produced on Dispatchers.Default, which `waitForIdle`
+     * does not wait for; when it arrives the sheet grows and can push an already scrolled-to node out of view. Poll until the layout
+     * has settled instead of asserting once.
+     */
+    private fun SemanticsNodeInteraction.scrollToAndAssertDisplayed() {
+        rule.waitUntil(timeoutMillis = 10_000) {
+            runCatching { performScrollTo().assertIsDisplayed() }.isSuccess
+        }
+    }
+
     private fun show(port: LabelPrintPort?, onRequest: (app.fieldtick.sessions.model.LabelRequest) -> Unit = {}) = rule.setContent {
         CompositionLocalProvider(LocalLabelPrint provides port) {
             LabelSheet(finds = listOf(find), display = SessionsDisplay(), onRequest = onRequest, onDismiss = {})
@@ -153,11 +164,11 @@ class LabelSheetBrotherTest {
         // The reason is on the disabled chip itself, not only in a line further down the scrolling sheet.
         rule.onNodeWithText("Radiation chain \u00b7 no spectrum", substring = true).assertExists()
         rule.onNodeWithText("Person \u00b7 no name set", substring = true).assertExists()
-        rule.onNodeWithText("Radiation chain: none of the selected finds has a spectrum measurement.", substring = true).performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Person: set your name in Settings › Sharing.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Radiation chain: none of the selected finds has a spectrum measurement.", substring = true).scrollToAndAssertDisplayed()
+        rule.onNodeWithText("Person: set your name in Settings › Sharing.").scrollToAndAssertDisplayed()
         rule.onNodeWithContentDescription("One copy more").performScrollTo().tap()
         rule.waitForIdle()
-        rule.onNodeWithText("2 labels, chain print, cut after each").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("2 labels, chain print, cut after each").scrollToAndAssertDisplayed()
         rule.onNodeWithText("Print on Brother").assertIsEnabled().tap()
         rule.waitForIdle()
         assertThat(port.printed.single().third).hasSize(2) // one for the bag, one for the sample

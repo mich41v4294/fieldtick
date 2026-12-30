@@ -21,7 +21,7 @@ import app.fieldtick.detector.UsbId
 import app.fieldtick.detector.testkit.LoopbackStreamTransport
 import app.fieldtick.detector.testkit.SimulatedStreamPeer
 import app.fieldtick.detector.testkit.StreamPeerLink
-import app.fieldtick.engine.SurveyClock
+import app.fieldtick.model.Clock
 import app.fieldtick.model.LinkState
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +59,7 @@ class DeviceSessionLinkDiagnosticsTest {
         override val id = "scripted"
         override val displayName = "Scripted"
         override val vendor = "Test"
+        override val sensorKind = app.fieldtick.detector.DetectorSensorKind.UNKNOWN
         override val links = listOf(LinkProfile.UsbSerial("test", listOf(UsbId(1, 2, UsbId.CLASS_VENDOR)), 115_200))
         var connections = 0
         override fun newSimulatorTransport(scope: CoroutineScope): DetectorTransport = error("injected")
@@ -84,9 +85,9 @@ class DeviceSessionLinkDiagnosticsTest {
         }
     }
 
-    private fun TestScope.clock() = object : SurveyClock {
+    private fun TestScope.clock() = object : Clock {
         override fun elapsedMs() = 1_000_000L + testScheduler.currentTime
-        override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
+        override fun nowMs() = 1_798_027_200_000L + testScheduler.currentTime
     }
 
     private fun TestScope.advance(ms: Long) {

@@ -1,5 +1,8 @@
 package app.fieldtick
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
+import app.fieldtick.prefs.KeyValueStore
 import android.content.Context
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.DetectorCommand
@@ -10,6 +13,7 @@ import app.fieldtick.detector.SettingKeys
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.model.LinkState
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.session.Target
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,13 +71,13 @@ interface HandOffStore {
 }
 
 class PrefsHandOffStore(private val context: Context) : HandOffStore {
-    private val prefs get() = context.getSharedPreferences("handoff", Context.MODE_PRIVATE)
+    private val prefs: KeyValueStore get() = SharedPreferencesKeyValueStore.open(context, PrefsFiles.HANDOFF)
     override fun pendingFile(): File? = prefs.getString("file", null)?.let(::File)?.takeIf { it.isFile }
     override fun setPending(file: File?) {
         // Recording a pending hand-off must be durable before the vendor app opens (commit, called
         // off the main thread by begin()); clearing it from dismiss() on the main thread can be async.
-        if (file == null) prefs.edit().remove("file").apply()
-        else prefs.edit().putString("file", file.absolutePath).commit()
+        if (file == null) prefs.edit { remove("file") }
+        else prefs.edit(commit = true) { putString("file", file.absolutePath) }
     }
     // The folder core:data backs up and restores.
     override val snapshotsDir: File get() = File(context.filesDir, app.fieldtick.data.storage.FileStore.DEVICE_SNAPSHOTS)
@@ -132,7 +136,7 @@ class HandOffCoordinator(
      * Snapshot, store, release. Returns the stored file; on failure nothing is released (the caller may still
      * open the vendor app, but without a snapshot there is nothing to compare).
      */
-    suspend fun begin(): Result<File> = runCatching {
+    suspend fun begin(): Result<File> = runCatchingCancellable {
         val snap = commands().executeDetector(DetectorCommand.ReadSettingsSnapshot).getOrThrow()
         val dir = store.snapshotsDir
         val safeKey = snap.identity.storageKey.replace(Regex("[^A-Za-z0-9._:-]"), "_")
@@ -189,7 +193,7 @@ class HandOffCoordinator(
 
     private suspend fun compare(snap: DeviceSettingsSnapshot) {
         val device = survey().value.device
-        val fwAfter = runCatching { commands().executeDetector(DetectorCommand.ReadFirmwareInfo).getOrThrow() }
+        val fwAfter = runCatchingCancellable { commands().executeDetector(DetectorCommand.ReadFirmwareInfo).getOrThrow() }
             .getOrNull()?.components?.firstOrNull { it.id == "application" }?.version ?: device?.firmware
         val after = commands().executeDetector(DetectorCommand.ReadSettingsSnapshot)
         after.onSuccess { a ->

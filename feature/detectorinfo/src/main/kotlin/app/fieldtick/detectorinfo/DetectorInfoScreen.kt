@@ -22,50 +22,48 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumFlexibleTopAppBar
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSwitch
+import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.StaticChip
 import app.fieldtick.detector.DetectorDiagnostics
 import app.fieldtick.detector.DetectorIdentity
@@ -74,15 +72,15 @@ import app.fieldtick.detector.DiagnosticKeys
 import app.fieldtick.detector.DiagnosticSection
 import app.fieldtick.detector.DiagnosticSectionId
 import app.fieldtick.detector.FirmwareTexts
-import app.fieldtick.detector.NoteKeys
 import app.fieldtick.detector.FirmwareUpdatePath
+import app.fieldtick.detector.NoteKeys
 import app.fieldtick.detector.RegisterRow
+import app.fieldtick.model.UnitFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import app.fieldtick.designsystem.FtDialogDismissButton
-import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtScreenScaffold
 
 /** Rows shown before asking the user to refine the register search. */
 private const val REGISTER_PAGE = 120
@@ -95,35 +93,18 @@ private const val REGISTER_PAGE = 120
 @Composable
 fun DetectorInfoScreen(state: DetectorInfoUiState, actions: DetectorInfoActions, modifier: Modifier = Modifier) {
     val d = state.diagnostics
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var handOff by rememberSaveable { mutableStateOf(false) }
     val labels = rememberLabels()
-    Scaffold(
-        modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        topBar = {
-            MediumFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.dinfo_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                subtitle = d?.let { { Text(listOf(it.identity.vendor, it.identity.model).distinct().joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-                navigationIcon = {
-                    IconButton(onClick = actions::onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.dinfo_back)) }
-                },
-                actions = {
-                    IconButton(onClick = actions::onRefresh, enabled = state.connected && !state.loading) {
-                        Icon(Icons.Rounded.Refresh, stringResource(R.string.dinfo_refresh))
-                    }
-                    if (d != null) {
-                        IconButton(onClick = { actions.onExport(DetectorInfoExport.toText(d, state.exportIncludesSerials, labels)) }) {
-                            Icon(Icons.Rounded.Share, stringResource(R.string.dinfo_export))
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-                scrollBehavior = scroll,
-            )
+    FtScreenScaffold(
+        title = stringResource(R.string.dinfo_title),
+        modifier = modifier,
+        onBack = actions::onBack,
+        subtitle = d?.let { listOf(it.identity.vendor, it.identity.model).distinct().joinToString(" · ") },
+        actions = {
+            FtIconButton(Icons.Rounded.Refresh, stringResource(R.string.dinfo_refresh), onClick = actions::onRefresh, enabled = state.connected && !state.loading)
+            if (d != null) {
+                FtIconButton(Icons.Rounded.Share, stringResource(R.string.dinfo_export), onClick = { actions.onExport(DetectorInfoExport.toText(d, state.exportIncludesSerials, labels)) })
+            }
         },
     ) { padding ->
         LazyColumn(
@@ -147,7 +128,7 @@ fun DetectorInfoScreen(state: DetectorInfoUiState, actions: DetectorInfoActions,
             item(key = "options") { OptionsCard(state, actions) }
             if (d != null) {
                 item(key = "export") {
-                    FilledTonalButton(
+                    FtTonalButton(
                         onClick = { actions.onExport(DetectorInfoExport.toText(d, state.exportIncludesSerials, labels)) },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     ) {
@@ -192,7 +173,7 @@ private fun Banner(text: String, error: Boolean) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (error) Icon(Icons.Rounded.WarningAmber, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+            if (error) Icon(Icons.Rounded.Warning, null, tint = MaterialTheme.colorScheme.onErrorContainer)
             if (error) Spacer(Modifier.width(12.dp))
             Text(text, style = MaterialTheme.typography.bodyLarge)
         }
@@ -242,8 +223,8 @@ private fun FirmwareCard(
     Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (app != null) Text(stringResource(R.string.dinfo_fw_version, app.version), style = MaterialTheme.typography.headlineSmall)
-            app?.build?.let { Text(stringResource(R.string.dinfo_fw_build, it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            boot?.let { Text(stringResource(R.string.dinfo_fw_bootloader, listOfNotNull(it.version, it.build).joinToString(" · ")), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            app?.build?.let { Text(stringResource(R.string.dinfo_fw_build, localizedBuildStamp(it)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            boot?.let { Text(stringResource(R.string.dinfo_fw_bootloader, listOfNotNull(it.version, it.build?.let(::localizedBuildStamp)).joinToString(" · ")), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             path?.bluetoothPossible?.let { Text(stringResource(if (it) R.string.dinfo_fw_ota_yes else R.string.dinfo_fw_ota_no), style = MaterialTheme.typography.bodyMedium) }
             Spacer(Modifier.size(4.dp))
             Surface(
@@ -266,7 +247,7 @@ private fun FirmwareCard(
             if (path != null) {
                 Spacer(Modifier.size(4.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onUpdate, enabled = state.connected, modifier = Modifier.heightIn(min = 48.dp)) {
+                    FtPrimaryButton(onClick = onUpdate, enabled = state.connected, modifier = Modifier.heightIn(min = 48.dp)) {
                         Icon(Icons.Rounded.SystemUpdate, null)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(if (state.officialAppInstalled) R.string.dinfo_fw_update_button else R.string.dinfo_fw_get_app))
@@ -344,7 +325,7 @@ private fun LazyListScope.registerItems(all: List<RegisterRow>, source: String, 
     item(key = "reg_header") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionTitle(stringResource(R.string.dinfo_section_registers))
-            OutlinedTextField(
+            FtTextField(
                 value = query,
                 onValueChange = actions::onRegisterQueryChange,
                 leadingIcon = { Icon(Icons.Rounded.Search, null) },
@@ -452,7 +433,7 @@ private fun SwitchRow(title: String, summary: String, checked: Boolean, onChange
             Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
+        FtSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 
@@ -491,7 +472,7 @@ private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, la
                     Text(stringResource(R.string.dinfo_return_changes, changes.size), style = MaterialTheme.typography.bodyMedium)
                     changes.take(16).forEach { c ->
                         Text(
-                            "${labels(c.key, c.key.removePrefix("reg."))}: ${c.before ?: "—"} → ${c.after ?: "—"}",
+                            "${labels(c.key, c.key.removePrefix("reg."))}: ${c.before ?: UnitFormat.DASH} → ${c.after ?: UnitFormat.DASH}",
                             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                         )
                     }
@@ -502,15 +483,15 @@ private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, la
             h.error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (h.pending && !h.checking) {
-                    Button(onClick = actions::onCheckAfterHandOff) { Text(stringResource(R.string.dinfo_return_check)) }
+                    FtPrimaryButton(onClick = actions::onCheckAfterHandOff) { Text(stringResource(R.string.dinfo_return_check)) }
                 }
                 if (h.restorableSettings > 0) {
-                    Button(onClick = actions::onRestoreSettings, enabled = !h.restoring) {
+                    FtPrimaryButton(onClick = actions::onRestoreSettings, enabled = !h.restoring) {
                         Text(stringResource(R.string.dinfo_return_restore, h.restorableSettings))
                     }
                 }
                 if (h.restorableCalibration > 0) {
-                    FilledTonalButton(onClick = { confirmCalibration = true }, enabled = !h.restoring) {
+                    FtTonalButton(onClick = { confirmCalibration = true }, enabled = !h.restoring) {
                         Text(stringResource(R.string.dinfo_return_restore_calibration))
                     }
                 }
@@ -520,13 +501,13 @@ private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, la
         }
     }
     if (confirmCalibration) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { confirmCalibration = false },
-            icon = { Icon(Icons.Rounded.WarningAmber, null) },
+            icon = { Icon(Icons.Rounded.Warning, null) },
             title = { Text(stringResource(R.string.dinfo_return_calibration_q)) },
             text = { Text(stringResource(R.string.dinfo_return_calibration_text)) },
             confirmButton = {
-                Button(onClick = { confirmCalibration = false; actions.onRestoreCalibration() }) {
+                FtPrimaryButton(onClick = { confirmCalibration = false; actions.onRestoreCalibration() }) {
                     Text(stringResource(R.string.dinfo_return_calibration_confirm))
                 }
             },
@@ -537,7 +518,7 @@ private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, la
 
 @Composable
 private fun HandOffDialog(path: FirmwareUpdatePath.VendorApp, installed: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.SystemUpdate, null) },
         title = { Text(stringResource(R.string.dinfo_handoff_title)) },
@@ -548,7 +529,7 @@ private fun HandOffDialog(path: FirmwareUpdatePath.VendorApp, installed: Boolean
             }
         },
         confirmButton = {
-            Button(onClick = onConfirm) { Text(stringResource(if (installed) R.string.dinfo_handoff_confirm else R.string.dinfo_handoff_confirm_store)) }
+            FtPrimaryButton(onClick = onConfirm) { Text(stringResource(if (installed) R.string.dinfo_handoff_confirm else R.string.dinfo_handoff_confirm_store)) }
         },
         dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.dinfo_handoff_cancel)) } },
     )
@@ -668,3 +649,16 @@ private fun rememberLabels(): (String, String) -> String {
 
 private fun formatTime(wallMs: Long): String =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(wallMs))
+
+private val BUILD_STAMP = DateTimeFormatter.ofPattern("MMM d yyyy HH:mm:ss", java.util.Locale.ENGLISH)
+
+/**
+ * Firmware build stamps arrive as the compiler's English `__DATE__ __TIME__` text ("Oct 15 2026 10:18:57"); shown in the
+ * phone's date format like the other timestamps on this screen. Anything else is shown as received.
+ */
+internal fun localizedBuildStamp(raw: String, locale: java.util.Locale = java.util.Locale.getDefault()): String = try {
+    val parsed = java.time.LocalDateTime.parse(raw.trim().replace(Regex("\\s+"), " "), BUILD_STAMP)
+    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withLocale(locale).format(parsed)
+} catch (_: java.time.format.DateTimeParseException) {
+    raw
+}

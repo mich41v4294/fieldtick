@@ -2,7 +2,6 @@ package app.fieldtick.wear.ui
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.ActivityNotFoundException
 import androidx.core.net.toUri
 import android.os.Build
@@ -14,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,11 +39,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
@@ -63,8 +60,10 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
+import app.fieldtick.android.isGranted
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.LinkState
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.wear.AlarmCenter
 import app.fieldtick.wear.GuardState
 import app.fieldtick.wear.LiveStore
@@ -72,8 +71,11 @@ import app.fieldtick.wear.R
 import app.fieldtick.wear.Received
 import app.fieldtick.wear.WatchGuardService
 import app.fieldtick.wear.WatchNotifications
+import app.fieldtick.wear.ui.components.WearActionButton
+import app.fieldtick.wear.ui.components.WearActionTone
+import app.fieldtick.wear.ui.components.WearCardLevel
+import app.fieldtick.wear.ui.components.WearStatusCard
 import app.fieldtick.wear.logic.AlarmEvent
-import app.fieldtick.wear.logic.Fmt
 import kotlinx.coroutines.delay
 import java.util.Date
 
@@ -100,7 +102,7 @@ fun StatusScreen(inFront: Boolean = true) {
     val armed by remember { derivedStateOf { latestState.value; now; LiveStore.armed } }
     // "Last message: 3 s ago" as shown (null = nothing received yet): a frame arriving within the same shown second
     // changes nothing on screen, and neither does a frame while the page is not in front (its clock is stopped).
-    val phoneAge by remember { derivedStateOf { latestState.value?.let { Fmt.age(maxOf(0L, now - it.atElapsed)) } } }
+    val phoneAge by remember { derivedStateOf { latestState.value?.let { UnitFormat.age(now - it.atElapsed) } } }
     val timeFmt = remember(context) { android.text.format.DateFormat.getTimeFormat(context) }
 
     // Re-check permissions whenever the app comes back (e.g. from Settings).
@@ -122,8 +124,8 @@ fun StatusScreen(inFront: Boolean = true) {
     }
     // System calls: asked again when the page resumes or the permission dialog returns, not on every recomposition.
     val notificationsDenied = remember(permTick) {
-        Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !context.isGranted(Manifest.permission.POST_NOTIFICATIONS)
     }
     val fsiDenied = remember(permTick) { !WatchNotifications.canUseFullScreenIntent(context) }
 
@@ -152,7 +154,7 @@ fun StatusScreen(inFront: Boolean = true) {
             if (fsiDenied) {
                 item {
                     WarnButton(this, spec, R.string.status_fsi_off, secondary = stringResource(R.string.status_tap_to_allow)) {
-                        if (Build.VERSION.SDK_INT >= 34) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                             try {
                                 context.startActivity(
                                     Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, "package:${context.packageName}".toUri()),
@@ -262,14 +264,7 @@ private data class StatusFrameUi(val link: LinkState, val batteryPct: Int, val s
 
 @Composable
 private fun InfoRow(scope: TransformingLazyColumnItemScope, spec: TransformationSpec, icon: Int, title: String, value: String) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .transformedHeight(scope, spec)
-            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(24.dp))
-            .padding(horizontal = 14.dp, vertical = 8.dp)
-            .semantics(mergeDescendants = true) {},
-    ) {
+    WearStatusCard(scope, spec) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(8.dp))
@@ -289,33 +284,13 @@ private fun WarnButton(
     secondary: String? = null,
     onClick: () -> Unit,
 ) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().transformedHeight(scope, spec),
-        transformation = with(scope) { SurfaceTransformation(spec) },
-        colors = ButtonDefaults.buttonColors(
-            containerColor = levelColor(AlarmLevel.NOTICE),
-            contentColor = androidx.compose.ui.graphics.Color.Black,
-            secondaryContentColor = androidx.compose.ui.graphics.Color.Black,
-            iconColor = androidx.compose.ui.graphics.Color.Black,
-        ),
-        icon = { Icon(painterResource(R.drawable.ic_warning), contentDescription = null) },
-        secondaryLabel = secondary?.let { { Text(it) } },
-        label = { Text(stringResource(label)) },
-    )
+    WearActionButton(scope, spec, R.drawable.ic_warning, stringResource(label), onClick, secondary = secondary, tone = WearActionTone.Attention)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HistoryRow(scope: TransformingLazyColumnItemScope, spec: TransformationSpec, e: AlarmEvent, time: String) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .transformedHeight(scope, spec)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(20.dp))
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .semantics(mergeDescendants = true) {},
-    ) {
+    WearStatusCard(scope, spec, level = WearCardLevel.Quiet, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(10.dp).background(levelColor(e.level), CircleShape))
             Column {

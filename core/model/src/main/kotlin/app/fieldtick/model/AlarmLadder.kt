@@ -11,10 +11,13 @@ package app.fieldtick.model
  *  - a reading reaches a rung when `value >= threshold`; the level is the highest rung reached.
  */
 object AlarmLadder {
-    /** One rung: reached at [Pair.first] (threshold, in the unit of the reading), gives [Pair.second]. */
+    /** True when a rung with this [threshold] is in force: zero, negative, NaN and infinite rungs are disabled. */
     fun isActive(threshold: Double): Boolean = threshold > 0.0 && threshold.isFinite()
 
-    /** Highest level of [ladder] reached by [value]; NONE for a non-finite [value] or when no rung is reached. */
+    /**
+     * Highest level of [ladder] reached by [value]. One rung is a [Pair]: reached at [Pair.first] (threshold, in the unit
+     * of the reading), it gives [Pair.second]. NONE for a non-finite [value] or when no rung is reached.
+     */
     fun levelOn(value: Double, ladder: List<Pair<Double, AlarmLevel>>): AlarmLevel {
         if (!value.isFinite()) return AlarmLevel.NONE
         var level = AlarmLevel.NONE

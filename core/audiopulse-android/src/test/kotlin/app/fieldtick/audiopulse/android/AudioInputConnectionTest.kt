@@ -5,11 +5,11 @@ import app.fieldtick.audiopulse.Codec
 import app.fieldtick.audiopulse.InputMode
 import app.fieldtick.audiopulse.SyntheticSignal
 import app.fieldtick.audiopulse.TubePresets
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.LinkDiagnosticKind
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -21,9 +21,9 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AudioInputConnectionTest {
-    private fun TestScope.clock() = object : DetectorClock {
+    private fun TestScope.clock() = object : Clock {
         override fun elapsedMs() = testScheduler.currentTime
-        override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
+        override fun nowMs() = 1_798_027_200_000L + testScheduler.currentTime
     }
 
     private fun TestScope.collectFor(det: AudioSimulatedDetector, ms: Long): Pair<AudioInputConnection, List<DetectorEvent>> {

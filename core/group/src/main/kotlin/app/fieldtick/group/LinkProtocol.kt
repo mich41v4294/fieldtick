@@ -1,5 +1,6 @@
 package app.fieldtick.group
 
+import app.fieldtick.codec.Hex
 import app.fieldtick.geo.Coordinates
 
 /** Link frame types. Frames: `[u8 type][8B tag][varint len][body]`; after authentication the body is `nonce12 || AES-GCM`. */

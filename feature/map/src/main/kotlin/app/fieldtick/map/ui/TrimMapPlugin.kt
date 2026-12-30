@@ -1,5 +1,6 @@
 package app.fieldtick.map.ui
 
+import app.fieldtick.designsystem.TrimColors
 import app.fieldtick.map.GeoJsonBuilder
 import app.fieldtick.map.LatLon
 import org.maplibre.android.maps.Style
@@ -80,10 +81,10 @@ class TrimMapPlugin : GeoJsonOverlayPlugin() {
         private const val KIND_START = "s"
         private const val KIND_END = "e"
         private const val KIND_REAL = "r"
-        const val CUT_COLOR = 0xFF8A8F98.toInt()
-        private const val CUT_HEX = "#8A8F98"
-        const val START_COLOR = 0xFF2E7D32.toInt()
-        const val END_COLOR = 0xFFC62828.toInt()
+        const val CUT_COLOR = TrimColors.CUT_ARGB
+        private const val CUT_HEX = TrimColors.CUT_HEX
+        const val START_COLOR = TrimColors.START_ARGB
+        const val END_COLOR = TrimColors.END_ARGB
 
         fun linesJson(s: State): String {
             val b = GeoJsonBuilder()

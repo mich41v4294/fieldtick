@@ -2,7 +2,6 @@ package app.fieldtick.wear
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -23,6 +22,7 @@ import androidx.wear.compose.material3.AnimatedPage
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.HorizontalPagerScaffold
 import androidx.wear.compose.material3.ScreenScaffold
+import app.fieldtick.android.isGranted
 import app.fieldtick.wear.ui.ActionsScreen
 import app.fieldtick.wear.ui.AmbientUi
 import app.fieldtick.wear.ui.CapFontScale
@@ -104,8 +104,8 @@ class WatchActivity : ComponentActivity() {
     }
 
     private fun needsNotificationRationale(prefs: WatchPrefs): Boolean =
-        Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !isGranted(Manifest.permission.POST_NOTIFICATIONS) &&
             System.currentTimeMillis() >= prefs.notificationRationaleSnoozedUntilMs
 
     override fun onResume() {

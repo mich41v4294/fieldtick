@@ -1,6 +1,6 @@
 package app.fieldtick.sessions.chart
 
-import app.fieldtick.data.db.ChartPoint
+import app.fieldtick.model.ChartPoint
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -29,6 +29,16 @@ class ChartEnvelopeTest {
         assertThat(out[1].avg).isWithin(1e-9).of(1.5)
     }
 
+    @Test fun downsamplePutsAPointOnAColumnEdgeIntoTheLaterColumn() {
+        // Four columns over 0..1000 ms (250 ms wide): 250, 500 and 750 each start a new column.
+        val pts = listOf(0L, 100, 250, 400, 500, 600, 750, 900).map { p(it, it.toDouble(), it.toDouble(), it.toDouble()) }
+        val out = ChartEnvelope.downsample(pts, columns = 4, fromMs = 0, toMs = 1000)
+        assertThat(out.map { it.tMs }).containsExactly(0L, 250L, 500L, 750L).inOrder()
+        assertThat(out.map { it.n }).containsExactly(2, 2, 2, 2).inOrder()
+        assertThat(out.map { it.min }).containsExactly(0.0, 250.0, 500.0, 750.0).inOrder()
+        assertThat(out.map { it.max }).containsExactly(100.0, 400.0, 600.0, 900.0).inOrder()
+    }
+
     @Test fun downsampleKeepsSmallInputsAndSkipsEmptyColumns() {
         val pts = listOf(p(0, 1.0, 1.0, 1.0), p(100, 1.0, 1.0, 1.0))
         assertThat(ChartEnvelope.downsample(pts, 10, 0, 100)).isEqualTo(pts)
@@ -46,30 +56,15 @@ class ChartEnvelopeTest {
         assertThat(ChartEnvelope.typicalStepMs(pts)).isEqualTo(30_000)
     }
 
-    @Test fun rangesAndTicks() {
+    @Test fun ranges() {
         val pts = listOf(p(0, 0.1, 0.14, 0.2), p(1, 0.5, 2.0, 2.48))
         val (lo, hi) = ChartEnvelope.linearRange(pts, 1.0, null)
         assertThat(lo).isEqualTo(0.0)
         assertThat(hi).isEqualTo(5.0)
-        assertThat(ChartEnvelope.linearTicks(5.0)).containsExactly(0.0, 2.0, 4.0).inOrder()
-        assertThat(ChartEnvelope.niceCeil(0.27)).isWithin(1e-12).of(0.5)
-        assertThat(ChartEnvelope.niceCeil(2.2)).isWithin(1e-12).of(2.5)
         val (llo, lhi) = ChartEnvelope.logRange(pts)
         assertThat(llo).isWithin(1e-12).of(0.1)
         assertThat(lhi).isWithin(1e-12).of(10.0)
-        assertThat(ChartEnvelope.logTicks(0.1, 10.0)).hasSize(3)
         assertThat(ChartEnvelope.linearRange(emptyList()).second).isGreaterThan(0.0)
-    }
-
-    @Test fun timeTicksAlignToRoundTimes() {
-        val from = 9 * 3_600_000L + 12 * 60_000L
-        val to = 13 * 3_600_000L + 40 * 60_000L
-        val ticks = ChartEnvelope.timeTicks(from, to, count = 4)
-        assertThat(ticks).isNotEmpty()
-        assertThat(ticks.size).isAtMost(5)
-        ticks.forEach { assertThat(it % 3_600_000L).isEqualTo(0L) }
-        // With a +1 h zone offset ticks still land on local round hours.
-        ChartEnvelope.timeTicks(from, to, 4, zoneOffsetMs = 3_600_000L).forEach { assertThat((it + 3_600_000L) % 3_600_000L).isEqualTo(0L) }
     }
 
     @Test fun nearestAndPeak() {

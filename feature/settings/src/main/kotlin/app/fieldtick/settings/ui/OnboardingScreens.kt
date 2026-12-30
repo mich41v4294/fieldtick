@@ -40,11 +40,11 @@ import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
@@ -66,6 +66,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.ftCpsCompareNote
 import app.fieldtick.settings.PermissionsActions
 import app.fieldtick.settings.PermissionsUiState
@@ -74,7 +75,7 @@ import app.fieldtick.settings.SetupItem
 import app.fieldtick.settings.SetupItemState
 import app.fieldtick.settings.SetupStatus
 import app.fieldtick.settings.components.SettingsScaffold
-import app.fieldtick.settings.components.ShapeIcon
+import app.fieldtick.designsystem.FtShapeIcon
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
 import app.fieldtick.designsystem.FtTonalButton
@@ -118,7 +119,7 @@ fun PermissionsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.setup_finish)) }
+                        FtPrimaryButton(onClick = onContinue, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.setup_finish)) }
                     }
                 }
             }
@@ -163,14 +164,14 @@ private fun SetupRow(shapes: androidx.compose.material3.ListItemShapes, s: Setup
     val cs = MaterialTheme.colorScheme
     val (statusIcon, tint, statusText) = when (s.status) {
         SetupStatus.OK -> Triple(Icons.Rounded.CheckCircle, cs.primary, stringResource(R.string.setup_status_ok))
-        SetupStatus.NEEDS_ACTION -> Triple(Icons.Rounded.ErrorOutline, cs.error, stringResource(R.string.setup_status_needed))
-        SetupStatus.RECOMMENDED -> Triple(Icons.Rounded.WarningAmber, cs.tertiary, stringResource(R.string.setup_status_recommended))
+        SetupStatus.NEEDS_ACTION -> Triple(Icons.Rounded.Error, cs.error, stringResource(R.string.setup_status_needed))
+        SetupStatus.RECOMMENDED -> Triple(Icons.Rounded.Warning, cs.tertiary, stringResource(R.string.setup_status_recommended))
         SetupStatus.UNKNOWN -> Triple(Icons.AutoMirrored.Rounded.HelpOutline, cs.onSurfaceVariant, stringResource(R.string.setup_status_unknown))
     }
     SegmentedListItem(
         shapes = shapes,
         leadingContent = {
-            ShapeIcon(
+            FtShapeIcon(
                 setupIcon(s.item),
                 (if (s.status == SetupStatus.OK) MaterialShapes.Cookie9Sided else MaterialShapes.Square).toShape(),
                 if (s.status == SetupStatus.OK) cs.primaryContainer else cs.surfaceContainerHighest,
@@ -194,7 +195,7 @@ private fun SetupRow(shapes: androidx.compose.material3.ListItemShapes, s: Setup
                     Text(s.detail ?: setupDescription(s.item))
                     if (s.status != SetupStatus.OK) {
                         Spacer(Modifier.size(8.dp))
-                        FilledTonalButton(onClick = { actions.onFix(s.item) }) { Text(setupFixLabel(s.item)) }
+                        FtTonalButton(onClick = { actions.onFix(s.item) }) { Text(setupFixLabel(s.item)) }
                     }
                 }
             }
@@ -276,7 +277,7 @@ fun SafetyScreen(
         bottomBar = {
             if (onAccept != null) {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                    Button(
+                    FtPrimaryButton(
                         onClick = onAccept,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -300,7 +301,7 @@ fun SafetyScreen(
                     SegmentedListItem(
                         shapes = it,
                         leadingContent = {
-                            ShapeIcon(icon, MaterialShapes.Cookie6Sided.toShape(), MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+                            FtShapeIcon(icon, MaterialShapes.Cookie6Sided.toShape(), MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
                         },
                         verticalAlignment = Alignment.Top,
                         supportingContent = { Text(stringResource(body)) },
@@ -314,7 +315,7 @@ fun SafetyScreen(
 private val safetyPoints: List<Triple<ImageVector, Int, Int>> = listOf(
     Triple(Icons.Rounded.Gavel, R.string.safety_not_dosimeter, R.string.safety_not_dosimeter_body),
     Triple(Icons.Rounded.Tune, R.string.safety_thresholds, R.string.safety_thresholds_body),
-    Triple(Icons.Rounded.WarningAmber, R.string.safety_can_fail, R.string.safety_can_fail_body),
+    Triple(Icons.Rounded.Warning, R.string.safety_can_fail, R.string.safety_can_fail_body),
     Triple(Icons.Rounded.Masks, R.string.safety_minerals, R.string.safety_minerals_body),
     Triple(Icons.Rounded.Forest, R.string.safety_places, R.string.safety_places_body),
 )
@@ -414,7 +415,7 @@ fun WelcomeScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
             Spacer(Modifier.size(16.dp))
         }
             Spacer(Modifier.size(16.dp))
-            Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) {
+            FtPrimaryButton(onClick = onNext, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.welcome_start))
             }
         }
@@ -425,7 +426,7 @@ fun WelcomeScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
 private fun WelcomePoint(icon: ImageVector, polygon: androidx.graphics.shapes.RoundedPolygon, text: String) {
     val cs = MaterialTheme.colorScheme
     Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        ShapeIcon(icon, polygon.toShape(), cs.secondaryContainer, cs.onSecondaryContainer)
+        FtShapeIcon(icon, polygon.toShape(), cs.secondaryContainer, cs.onSecondaryContainer)
         Spacer(Modifier.size(16.dp))
         Text(text, style = MaterialTheme.typography.bodyLarge)
     }

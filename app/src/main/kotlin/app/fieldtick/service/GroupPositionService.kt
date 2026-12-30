@@ -5,18 +5,19 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import app.fieldtick.MainActivity
+import app.fieldtick.notify.FieldTickNotification
 import app.fieldtick.R
 import app.fieldtick.notify.NotificationChannels
 import app.fieldtick.app
 import app.fieldtick.engine.android.AndroidAlarmNotifier
 import app.fieldtick.group.GroupFeed
+import app.fieldtick.android.isGranted
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,7 +48,7 @@ class GroupPositionService : LifecycleService() {
         val ok = runCatching {
             ServiceCompat.startForeground(this, NOTIF_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         }.isSuccess
-        val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val fine = isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
         if (!ok || !fine) {
             stopSelf()
             return START_NOT_STICKY
@@ -85,15 +86,14 @@ class GroupPositionService : LifecycleService() {
         val stop = PendingIntent.getService(
             this, 6, Intent(this, GroupPositionService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
         )
-        return NotificationCompat.Builder(this, NotificationChannels.GROUP_POSITION)
-            .setSmallIcon(R.drawable.ic_stat_radiation)
+        return FieldTickNotification.base(this, NotificationChannels.GROUP_POSITION)
             .setContentTitle(getString(R.string.ft_grp_pos_notif_title))
             .setContentText(getString(R.string.ft_grp_pos_notif_text))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(AndroidAlarmNotifier.openApp(this))
-            .addAction(0, getString(R.string.ft_grp_pos_notif_stop), stop)
+            .addAction(R.drawable.ic_widget_stop, getString(R.string.ft_grp_pos_notif_stop), stop)
             .build()
     }
 
@@ -124,7 +124,7 @@ class GroupPositionService : LifecycleService() {
         }
 
         internal fun locationHeld(context: Context): Boolean =
-            context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            context.isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
 
         fun stop(context: Context) {
             context.startService(Intent(context, GroupPositionService::class.java).setAction(ACTION_STOP))

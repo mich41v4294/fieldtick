@@ -44,11 +44,9 @@ import androidx.compose.material.icons.rounded.SignalCellularAlt2Bar
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
@@ -66,6 +64,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.model.DoseFormat
 import app.fieldtick.model.LinkState
 import app.fieldtick.designsystem.ExperimentalBadge
 import app.fieldtick.settings.DeviceActions
@@ -80,10 +80,10 @@ import app.fieldtick.settings.components.NavRow
 import app.fieldtick.settings.components.NoticeButton
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SettingsGroup
 import app.fieldtick.settings.components.SettingsScaffold
-import app.fieldtick.settings.components.ShapeIcon
+import app.fieldtick.designsystem.FtShapeIcon
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
 import app.fieldtick.settings.logic.Fmt
@@ -133,7 +133,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                 row {
                     NavRow(
                         it, stringResource(R.string.device_check_source), onClick = actions::onOpenCheckSource,
-                        summary = stringResource(R.string.device_check_source_summary), leading = { RowIcon(Icons.Rounded.FactCheck) },
+                        summary = stringResource(R.string.device_check_source_summary), leading = { FtRowIcon(Icons.Rounded.FactCheck) },
                     )
                 }
             }
@@ -147,11 +147,12 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                     )
                 }
             }
+            deviceValueDisplaySection(state, actions)
             group("add_detector") {
                 row {
                     NavRow(
                         it, stringResource(R.string.device_request_support), onClick = actions::onOpenDetectorRequest,
-                        summary = stringResource(R.string.device_request_support_summary), leading = { RowIcon(Icons.Rounded.Add) }, showChevron = false,
+                        summary = stringResource(R.string.device_request_support_summary), leading = { FtRowIcon(Icons.Rounded.Add) }, showChevron = false,
                     )
                 }
             }
@@ -221,6 +222,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
         deviceSoundSection(state, actions, idle)
         deviceAlarmsSection(state, idle) { dialog = it }
         deviceUnitsSection(state, actions, idle)
+        deviceValueDisplaySection(state, actions)
         deviceMeasurementSection(state)
         deviceBackupSection(state, actions)
 
@@ -229,7 +231,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
             if (f.doseReset) row {
                 NavRow(
                     it, stringResource(R.string.device_reset_dose), onClick = { confirm = DeviceConfirm.RESET_DOSE },
-                    summary = stringResource(R.string.device_reset_dose_summary), leading = { RowIcon(Icons.Rounded.RestartAlt) },
+                    summary = stringResource(R.string.device_reset_dose_summary), leading = { FtRowIcon(Icons.Rounded.RestartAlt) },
                     enabled = connected && state.busy == null, showChevron = false,
                     trailing = if (state.busy == DeviceCommand.RESET_DOSE) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
                 )
@@ -237,7 +239,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
             if (f.spectrumReset) row {
                 NavRow(
                     it, stringResource(R.string.device_reset_spectrum), onClick = { confirm = DeviceConfirm.RESET_SPECTRUM },
-                    summary = stringResource(R.string.device_reset_spectrum_summary), leading = { RowIcon(Icons.Rounded.Science) },
+                    summary = stringResource(R.string.device_reset_spectrum_summary), leading = { FtRowIcon(Icons.Rounded.Science) },
                     enabled = connected && state.busy == null, showChevron = false,
                     trailing = if (state.busy == DeviceCommand.RESET_SPECTRUM) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
                 )
@@ -252,10 +254,10 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                 val rssi = state.rssiDbm
                 ContentRow(
                     it,
-                    leading = { RowIcon(signalIcon(rssi)) },
+                    leading = { FtRowIcon(signalIcon(rssi)) },
                     trailing = {
                         Text(
-                            if (rssi == null) stringResource(R.string.value_unknown) else stringResource(R.string.device_rssi_value, rssi),
+                            if (rssi == null) stringResource(R.string.value_unknown) else stringResource(R.string.device_rssi_value, DoseFormat.fixed(rssi.toDouble(), 0, currentLocale())),
                             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
                         )
                     },
@@ -289,13 +291,13 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
             if (f.details) row {
                 NavRow(
                     it, stringResource(R.string.device_details), onClick = actions::onOpenDetectorDetails,
-                    summary = stringResource(R.string.device_details_summary), leading = { RowIcon(Icons.Rounded.Memory) },
+                    summary = stringResource(R.string.device_details_summary), leading = { FtRowIcon(Icons.Rounded.Memory) },
                 )
             }
             row {
                 NavRow(
                     it, stringResource(R.string.device_check_source), onClick = actions::onOpenCheckSource,
-                    summary = stringResource(R.string.device_check_source_summary), leading = { RowIcon(Icons.Rounded.FactCheck) },
+                    summary = stringResource(R.string.device_check_source_summary), leading = { FtRowIcon(Icons.Rounded.FactCheck) },
                 )
             }
         }
@@ -304,35 +306,35 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
             row {
                 NavRow(
                     it, stringResource(R.string.device_request_support), onClick = actions::onOpenDetectorRequest,
-                    summary = stringResource(R.string.device_request_support_summary), leading = { RowIcon(Icons.Rounded.Add) }, showChevron = false,
+                    summary = stringResource(R.string.device_request_support_summary), leading = { FtRowIcon(Icons.Rounded.Add) }, showChevron = false,
                 )
             }
             if (state.link == LinkState.DISCONNECTED) {
                 row {
                     NavRow(
                         it, stringResource(R.string.device_reconnect), onClick = actions::onReconnect,
-                        summary = stringResource(R.string.device_reconnect_summary), leading = { RowIcon(transportIcon(state.transport)) }, showChevron = false,
+                        summary = stringResource(R.string.device_reconnect_summary), leading = { FtRowIcon(transportIcon(state.transport)) }, showChevron = false,
                     )
                 }
             } else {
                 row {
                     NavRow(
                         it, stringResource(R.string.device_release), onClick = { confirm = DeviceConfirm.RELEASE },
-                        summary = stringResource(R.string.device_release_summary), leading = { RowIcon(Icons.Rounded.LinkOff) }, showChevron = false,
+                        summary = stringResource(R.string.device_release_summary), leading = { FtRowIcon(Icons.Rounded.LinkOff) }, showChevron = false,
                     )
                 }
             }
             row {
                 NavRow(
                     it, stringResource(R.string.diag_title), onClick = actions::onOpenDiagnostics,
-                    summary = stringResource(R.string.settings_diag_summary), leading = { RowIcon(Icons.Rounded.MonitorHeart) },
+                    summary = stringResource(R.string.settings_diag_summary), leading = { FtRowIcon(Icons.Rounded.MonitorHeart) },
                 )
             }
             row {
                 NavRow(
                     it, stringResource(R.string.device_forget), onClick = { confirm = DeviceConfirm.FORGET },
                     summary = stringResource(R.string.device_forget_summary),
-                    leading = { RowIcon(Icons.Rounded.DeleteForever, tint = MaterialTheme.colorScheme.error) }, showChevron = false,
+                    leading = { FtRowIcon(Icons.Rounded.DeleteForever, tint = MaterialTheme.colorScheme.error) }, showChevron = false,
                 )
             }
         }
@@ -384,7 +386,7 @@ private fun DeviceHeroCard(state: DeviceUiState, actions: DeviceActions) {
                     LoadingIndicator(Modifier.size(56.dp))
                 } else {
                     Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                        ShapeIcon(
+                        FtShapeIcon(
                             transportIcon(state.transport),
                             (if (connected) MaterialShapes.Cookie9Sided else MaterialShapes.Pentagon).toShape(),
                             if (connected) cs.primary else cs.outline,
@@ -419,14 +421,14 @@ private fun DeviceHeroCard(state: DeviceUiState, actions: DeviceActions) {
             Spacer(Modifier.size(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (state.features.locator) {
-                    Button(onClick = actions::onLocator, enabled = connected && state.busy == null) {
+                    FtPrimaryButton(onClick = actions::onLocator, enabled = connected && state.busy == null) {
                         Icon(Icons.Rounded.Campaign, null, Modifier.size(18.dp))
                         Spacer(Modifier.size(8.dp))
                         Text(stringResource(R.string.device_locator))
                     }
                 }
                 if (state.features.timeSync) {
-                    FilledTonalButton(onClick = actions::onSyncTime, enabled = connected && state.busy == null) {
+                    FtTonalButton(onClick = actions::onSyncTime, enabled = connected && state.busy == null) {
                         Icon(Icons.Rounded.Sync, null, Modifier.size(18.dp))
                         Spacer(Modifier.size(8.dp))
                         Text(stringResource(R.string.device_sync_time))
@@ -478,7 +480,7 @@ private fun PairCard(state: DeviceUiState, actions: DeviceActions) {
     ) {
         Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (scan.scanning) LoadingIndicator(Modifier.size(72.dp))
-            else ShapeIcon(Icons.AutoMirrored.Rounded.BluetoothSearching, MaterialShapes.Cookie9Sided.toShape(), cs.primaryContainer, cs.onPrimaryContainer)
+            else FtShapeIcon(Icons.AutoMirrored.Rounded.BluetoothSearching, MaterialShapes.Cookie9Sided.toShape(), cs.primaryContainer, cs.onPrimaryContainer)
             Spacer(Modifier.size(12.dp))
             Text(
                 stringResource(if (scan.scanning) R.string.device_scanning else R.string.device_pair_title),
@@ -504,9 +506,9 @@ private fun PairCard(state: DeviceUiState, actions: DeviceActions) {
                     },
                 ) { scanning ->
                     if (scanning) {
-                        FilledTonalButton(onClick = actions::onStopScan) { Text(stringResource(R.string.device_stop_scan)) }
+                        FtTonalButton(onClick = actions::onStopScan) { Text(stringResource(R.string.device_stop_scan)) }
                     } else {
-                        Button(onClick = actions::onStartScan) { Text(stringResource(R.string.device_scan)) }
+                        FtPrimaryButton(onClick = actions::onStartScan) { Text(stringResource(R.string.device_scan)) }
                     }
                 }
                 FtTonalButton(onClick = actions::onUseSimulator) { Text(stringResource(R.string.device_use_simulator)) }
@@ -521,8 +523,8 @@ private fun FoundRow(shapes: androidx.compose.material3.ListItemShapes, d: Found
     val motion = MaterialTheme.motionScheme
     NavRow(
         shapes, d.name, onClick = { actions.onConnect(d.address) },
-        summary = d.address + (d.rssiDbm?.let { " · " + stringResource(R.string.device_rssi_value, it) } ?: ""),
-        leading = { RowIcon(signalIcon(d.rssiDbm)) },
+        summary = d.address + (d.rssiDbm?.let { " · " + stringResource(R.string.device_rssi_value, DoseFormat.fixed(it.toDouble(), 0, currentLocale())) } ?: ""),
+        leading = { FtRowIcon(signalIcon(d.rssiDbm)) },
         enabled = connectingAddress == null,
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -559,7 +561,7 @@ private fun StatRow(
 ) {
     ContentRow(
         shapes,
-        leading = icon?.let { { RowIcon(it) } },
+        leading = icon?.let { { FtRowIcon(it) } },
         trailing = {
             Text(
                 value, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,

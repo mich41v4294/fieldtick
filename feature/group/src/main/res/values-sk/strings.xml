@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ft_grp_title">Skupina</string>
-    <string name="ft_grp_back">Späť</string>
     <string name="ft_grp_back_to_group">Späť do skupiny</string>
     <string name="ft_grp_cancel">Zrušiť</string>
     <string name="ft_grp_done">Hotovo</string>
@@ -194,8 +193,6 @@
     <string name="ft_grp_detector_linked">Detektor pripojený</string>
     <string name="ft_grp_set_public">Povoliť priateľom verejne zdieľať moje nálezy a trasy</string>
     <string name="ft_grp_set_public_sub">Bez tohto povolenia môžete vaše dáta na verejné miesta, napríklad Žhavá místa, odoslať len vy; priatelia ich môžu naďalej zdieľať medzi sebou. V predvolenom stave vypnuté.</string>
-    <string name="ft_grp_share_included">Zahrnuté: %1$s</string>
-    <string name="ft_grp_share_excluded">Vynechané: %1$s. Verejné zdieľanie nepovolili.</string>
     <plurals name="ft_grp_members_count">
         <item quantity="one">%d člen</item>
         <item quantity="few">%d členovia</item>
@@ -207,24 +204,6 @@
         <item quantity="few">Členovia (%1$d z %2$d)</item>
         <item quantity="many">Členovia (%1$d z %2$d)</item>
         <item quantity="other">Členovia (%1$d z %2$d)</item>
-    </plurals>
-    <plurals name="ft_grp_ago_min">
-        <item quantity="one">pred %d min</item>
-        <item quantity="few">pred %d min</item>
-        <item quantity="many">pred %d min</item>
-        <item quantity="other">pred %d min</item>
-    </plurals>
-    <plurals name="ft_grp_ago_h">
-        <item quantity="one">pred %d h</item>
-        <item quantity="few">pred %d h</item>
-        <item quantity="many">pred %d h</item>
-        <item quantity="other">pred %d h</item>
-    </plurals>
-    <plurals name="ft_grp_ago_d">
-        <item quantity="one">pred %d dňom</item>
-        <item quantity="few">pred %d dňami</item>
-        <item quantity="many">pred %d dňa</item>
-        <item quantity="other">pred %d dňami</item>
     </plurals>
     <plurals name="ft_grp_sync_catching_up">
         <item quantity="one">Doháňanie: %d udalosť</item>

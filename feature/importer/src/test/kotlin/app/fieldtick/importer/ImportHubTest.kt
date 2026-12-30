@@ -1,5 +1,6 @@
 package app.fieldtick.importer
 
+import app.fieldtick.detector.CustomDetectorConfig
 import android.content.ClipData
 import android.content.ContentProvider
 import android.content.ContentValues
@@ -16,7 +17,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.data.backup.BackupManifest
 import app.fieldtick.data.db.CustomMapLayerRecord
 import app.fieldtick.data.db.Find
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SpectrumSnapshot
 import app.fieldtick.data.settings.AppSettingsJson
@@ -831,17 +832,18 @@ class ImportHubTest {
             object : DetectorConfigPlugin {
                 override val driverId = "serial-line"
                 override val displayName = "Serial text-line"
-                override fun validate(envelope: DetectorConfigEnvelope) = DetectorConfigValidation(valid = true)
-                override suspend fun apply(envelope: DetectorConfigEnvelope): Result<String> {
-                    appliedDriver = envelope.driverId
-                    return Result.success("Configured ${envelope.displayName}")
+                override fun validate(config: CustomDetectorConfig) = DetectorConfigValidation(valid = true)
+                override suspend fun apply(config: CustomDetectorConfig): Result<String> {
+                    appliedDriver = config.driverId
+                    return Result.success("Configured ${config.displayName}")
                 }
             },
         )
-        val env = DetectorConfigEnvelope(
+        val env = CustomDetectorConfig(
+            id = "diy",
             driverId = "serial-line",
             displayName = "DIY Geiger",
-            config = buildJsonObject { put("baud", 9600) },
+            configJson = buildJsonObject { put("baud", 9600) }.toString(),
             createdAt = 1_735_000_000_000L,
         )
         val file = File(tmp.root, "diy.fieldtick-detector.json").apply { writeText(env.toJson()) }
@@ -851,6 +853,21 @@ class ImportHubTest {
 
         assertThat(appliedDriver).isEqualTo("serial-line")
         assertThat(controller.state.value.items.single().status).isInstanceOf(ImportItemStatus.Done::class.java)
+    }
+
+    @Test
+    fun detectorConfig_rejectsWhatTheSharedCodecRejects() = runTest {
+        val bad = mapOf(
+            "blank-name.fieldtick-detector.json" to """{"schema":"fieldtick.detector-config","version":1,"driverId":"serial-line","displayName":" ","config":{}}""",
+            "newer.fieldtick-detector.json" to """{"schema":"fieldtick.detector-config","version":2,"driverId":"serial-line","displayName":"X","config":{}}""",
+            "long.fieldtick-detector.json" to """{"schema":"fieldtick.detector-config","version":1,"driverId":"serial-line","displayName":"X","config":{"u":"${"u".repeat(3_000)}"}}""",
+        )
+        for ((name, text) in bad) {
+            val file = File(tmp.root, name).apply { writeText(text) }
+            val controller = ImportSessionController(ingestion, registry, ContextImportStrings(context))
+            controller.inspectFiles(listOf(stage(file, file.name, "application/json")))
+            assertThat(controller.state.value.items.single().status).isInstanceOf(ImportItemStatus.Failed::class.java)
+        }
     }
 
     @Test

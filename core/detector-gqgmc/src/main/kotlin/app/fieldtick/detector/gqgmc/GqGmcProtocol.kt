@@ -1,5 +1,7 @@
 package app.fieldtick.detector.gqgmc
 
+import app.fieldtick.codec.Hex
+
 /**
  * Pure protocol helpers for GQ GMC Geiger counters running stock firmware
  * (GQ-RFC1201 v1.40 for GMC-280/300/320; GQ-RFC1801 v1.00 for GMC-500/500+/600/600+/800).
@@ -132,7 +134,7 @@ object GqGmcProtocol {
     /** Formats the 7-byte raw `<GETSERIAL>>` response as uppercase hex. */
     fun formatSerial(bytes: ByteArray): String? {
         if (bytes.size != SERIAL_BYTES) return null
-        return bytes.joinToString("") { "%02X".format(it.toInt() and 0xFF) }
+        return Hex.encode(bytes, upper = true)
     }
 
     private val VERSION_REGEX = Regex("^(GMC-[0-9A-Za-z+]+?)(?:Re\\s*|\\s+)?([0-9]+\\.[0-9]+.*)?$", RegexOption.IGNORE_CASE)

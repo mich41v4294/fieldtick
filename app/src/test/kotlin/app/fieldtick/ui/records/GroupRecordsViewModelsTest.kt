@@ -1,7 +1,7 @@
 package app.fieldtick.ui.records
 
 import app.fieldtick.R
-import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.model.FindVisibility
 import app.fieldtick.data.db.withVisibility
 import app.fieldtick.export.TripArchive
 import app.fieldtick.importer.trip.GroupTripExport

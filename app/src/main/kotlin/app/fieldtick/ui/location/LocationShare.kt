@@ -1,5 +1,7 @@
 package app.fieldtick.ui.location
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -8,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import app.fieldtick.export.CoordinateBlur
+import app.fieldtick.geo.Coordinates
 import app.fieldtick.geosearch.CoordinateStyle
 import app.fieldtick.geosearch.LocationLinks
 import app.fieldtick.model.SharingConfig
@@ -51,7 +54,8 @@ object LocationSharePolicy {
 
     /** [exact] is only honoured for a request that asks (an OPEN place is always exact). */
     fun resolve(request: ShareLocationRequest, exact: Boolean, settingBlurM: Int): SharedPoint {
-        if (!asksPrecision(request.privacy) || exact) return SharedPoint(request.lat, request.lon, 0, 6)
+        // No real position (NaN, out of range, the 0,0 "no fix" value): nothing to blur, and CoordinateBlur rejects it.
+        if (!asksPrecision(request.privacy) || exact || !Coordinates.isUsable(request.lat, request.lon)) return SharedPoint(request.lat, request.lon, 0, 6)
         val b = CoordinateBlur.blur(request.lat, request.lon, approximateMeters(settingBlurM))
         return SharedPoint(b.lat, b.lon, b.radiusM, b.decimals)
     }
@@ -118,13 +122,13 @@ class LocationShareActions(private val context: Context) {
     }
 
     /** The format used last time (a remembered choice of the sheet, not a setting). */
-    fun lastStyle(): CoordinateStyle = prefs().getString(KEY_STYLE, null)?.let { runCatching { CoordinateStyle.valueOf(it) }.getOrNull() } ?: CoordinateStyle.DECIMAL
+    fun lastStyle(): CoordinateStyle = prefs().getString(KEY_STYLE)?.let { runCatching { CoordinateStyle.valueOf(it) }.getOrNull() } ?: CoordinateStyle.DECIMAL
 
     fun rememberStyle(style: CoordinateStyle) {
-        prefs().edit().putString(KEY_STYLE, style.name).apply()
+        prefs().edit { putString(KEY_STYLE, style.name) }
     }
 
-    private fun prefs() = context.getSharedPreferences("location_share", Context.MODE_PRIVATE)
+    private fun prefs() = SharedPreferencesKeyValueStore.open(context, PrefsFiles.LOCATION_SHARE)
 
     companion object {
         const val GOOGLE_MAPS = "com.google.android.apps.maps"

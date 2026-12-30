@@ -1,6 +1,6 @@
 package app.fieldtick.sessions.fixtures
 
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.model.profile.ElevationSource
 import app.fieldtick.model.profile.ProfilePoint
 import app.fieldtick.model.profile.TrackProfile

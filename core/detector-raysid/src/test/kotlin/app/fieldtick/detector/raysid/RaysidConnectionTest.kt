@@ -1,7 +1,6 @@
 package app.fieldtick.detector.raysid
 
 import app.fieldtick.detector.Capability
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorRejectedException
@@ -18,6 +17,7 @@ import app.fieldtick.detector.PeripheralLink
 import app.fieldtick.detector.SimulatedPeripheral
 import app.fieldtick.detector.UnsupportedCapabilityException
 import app.fieldtick.detector.raysid.RaysidProtocol.toHex
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -28,9 +28,9 @@ import org.junit.Test
 import java.util.UUID
 
 class RaysidConnectionTest {
-    private fun TestScope.clock() = object : DetectorClock {
+    private fun TestScope.clock() = object : Clock {
         override fun elapsedMs() = testScheduler.currentTime
-        override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
+        override fun nowMs() = 1_798_027_200_000L + testScheduler.currentTime
     }
 
     @Test

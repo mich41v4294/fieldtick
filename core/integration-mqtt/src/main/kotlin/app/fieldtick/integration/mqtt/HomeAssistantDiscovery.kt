@@ -1,7 +1,7 @@
 package app.fieldtick.integration.mqtt
 
+import app.fieldtick.codec.JsonWriter
 import app.fieldtick.integration.schema.DetectorPayload
-import app.fieldtick.integration.schema.JsonWriter
 import app.fieldtick.integration.schema.PrivacyOptions
 
 /** One Home Assistant MQTT discovery publication (empty [payload] removes the entity). */
@@ -116,7 +116,7 @@ object HomeAssistantDiscovery {
         ): DiscoveryMessage {
             val uid = "fieldtick_${detectorId}_$objectId"
             val topic = "$prefix/sensor/$detectorId/$objectId/config"
-            val payload = JsonWriter(pretty).apply {
+            val payload = JsonWriter.buffered(pretty).apply {
                 obj {
                     field("name", name)
                     field("unique_id", uid)
@@ -151,7 +151,7 @@ object HomeAssistantDiscovery {
             val devId = if (phoneOwned) config.phoneDeviceId else detectorId
             val uid = "fieldtick_${devId}_$objectId"
             val topic = "$prefix/binary_sensor/$devId/$objectId/config"
-            val payload = JsonWriter(pretty).apply {
+            val payload = JsonWriter.buffered(pretty).apply {
                 obj {
                     field("name", name)
                     field("unique_id", uid)
@@ -319,7 +319,7 @@ object HomeAssistantDiscovery {
             if (config.privacy.includeLocation) {
                 val uid = "fieldtick_${detectorId}_location"
                 val topic = "$prefix/device_tracker/$detectorId/location/config"
-                val payload = JsonWriter(pretty).apply {
+                val payload = JsonWriter.buffered(pretty).apply {
                     obj {
                         field("name", "Location")
                         field("unique_id", uid)

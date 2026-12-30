@@ -24,6 +24,6 @@ object FixQuality {
     /** Walked boundaries, coverage lanes and peak localisation: a position error beyond this moves the result by a cell or a lane. */
     const val PEAK_AND_AREA_M: Float = 15f
 
-    /** Distance totals: a fix poorer than this adds no length (the jitter would inflate it); speed gate: [PathLength.MAX_WALKING_MPS]. */
+    /** Distance totals: a fix poorer than this adds no length (the jitter would inflate it); speed gate: `DistanceFilterConfig.maxSpeedMps`. */
     const val DISTANCE_M: Double = 50.0
 }

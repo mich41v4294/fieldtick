@@ -3,37 +3,27 @@ package app.fieldtick.settings.ui
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtEmptyState
+import app.fieldtick.designsystem.FtSearchField
 import app.fieldtick.model.SearchEntry
 import app.fieldtick.settings.R
 import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.settings.components.NavRow
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SettingsSearchFocus
 import app.fieldtick.settings.components.group
 
@@ -89,28 +79,13 @@ const val SEARCH_FIELD_TAG = "settings_search_field"
 
 @Composable
 internal fun SettingsSearchField(query: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    val keyboard = LocalSoftwareKeyboardController.current
-    TextField(
-        value = query,
-        onValueChange = onChange,
-        modifier = modifier.fillMaxWidth().testTag(SEARCH_FIELD_TAG),
-        placeholder = { Text(stringResource(R.string.search_hint)) },
-        leadingIcon = { Icon(Icons.Rounded.Search, null) },
-        trailingIcon = {
-            if (query.isNotEmpty()) IconButton(onClick = { onChange("") }) {
-                Icon(Icons.Rounded.Close, stringResource(R.string.search_clear))
-            }
-        },
-        singleLine = true,
-        shape = CircleShape,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-        ),
+    FtSearchField(
+        query = query,
+        onQueryChange = onChange,
+        placeholder = stringResource(R.string.search_hint),
+        clearLabel = stringResource(R.string.search_clear),
+        modifier = modifier,
+        testTag = SEARCH_FIELD_TAG,
     )
 }
 
@@ -142,7 +117,7 @@ internal fun LazyListScope.searchResults(query: String, hits: List<SearchEntry>,
                 title = e.title,
                 summary = resultSummary(e),
                 onClick = { onOpen(e) },
-                leading = { RowIcon(Icons.Rounded.Search) },
+                leading = { FtRowIcon(Icons.Rounded.Search) },
             )
         }
     }

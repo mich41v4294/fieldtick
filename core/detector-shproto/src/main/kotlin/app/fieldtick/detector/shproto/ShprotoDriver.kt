@@ -13,6 +13,7 @@ import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorProfile
 import app.fieldtick.detector.DetectorProtocolException
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorSpectrum
 import app.fieldtick.detector.DetectorTimeoutException
 import app.fieldtick.detector.DetectorTransport
@@ -30,14 +31,12 @@ import app.fieldtick.detector.LinkDiagnosticKind
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.ReadingStamper
 import app.fieldtick.detector.SpectrumInfo
-import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.UsbId
 import app.fieldtick.detector.UsbMatcher
 import app.fieldtick.detector.framing.FramerOutput
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.selects.onTimeout
@@ -56,6 +55,7 @@ import kotlinx.coroutines.sync.withLock
  */
 class ShprotoDriver : DetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.SCINTILLATOR
     override val displayName = "Atom Spectra (shproto)"
     override val vendor = VENDOR
 
@@ -130,15 +130,7 @@ class ShprotoConnection(
                 }
             }
         }
-        transport.setLinkListener { event ->
-            when (event) {
-                is TransportEvent.Disconnected -> abort("link lost: ${event.reason}")
-                is TransportEvent.Detached -> abort("device detached: ${event.reason}")
-                is TransportEvent.PermissionLost -> abort("permission lost: ${event.reason}")
-                is TransportEvent.BlockedWhileLocked -> abort(event.reason)
-                is TransportEvent.MtuChanged -> Unit
-            }
-        }
+        abortOnLinkEvents(transport)
     }
 
     private fun handleFrame(raw: ByteArray) {
@@ -213,10 +205,7 @@ class ShprotoConnection(
     }
 
     override fun onAbort(reason: String) {
-        val e = DetectorLinkLostException(reason)
-        firstSweepReady.completeExceptionally(e)
-        data.close(e)
-        textReplies.close(e)
+        firstSweepReady.completeExceptionally(failChannels(reason, data, textReplies))
     }
 
     override suspend fun onClose() {
@@ -240,11 +229,7 @@ class ShprotoConnection(
     private suspend fun queryInfo(): ShprotoProtocol.DeviceInfo = linkLock.withLock {
         while (textReplies.tryReceive().isSuccess) Unit
         sendText(ShprotoProtocol.TEXT_INFO)
-        val reply = try {
-            textReplies.receiveWithin(REPLY_TIMEOUT_MS)
-        } catch (_: ClosedReceiveChannelException) {
-            throw DetectorLinkLostException("closed")
-        }
+        val reply = receiveOrLinkLost(recheck = false) { textReplies.receiveWithin(REPLY_TIMEOUT_MS) }
         if (reply == null) {
             throw DetectorTimeoutException("shproto: no reply to -inf within $REPLY_TIMEOUT_MS ms")
         }
@@ -311,18 +296,13 @@ class ShprotoConnection(
     override fun events(): Flow<DetectorEvent> = flow {
         // Emit initial temperature from -inf if present.
         info.primaryTemperatureC?.let { temp ->
-            emit(DetectorEvent.Status(env.clock.elapsedMs(), env.clock.wallMs(), temperatureC = temp))
+            emit(DetectorEvent.Status(env.clock.elapsedMs(), env.clock.nowMs(), temperatureC = temp))
         }
         while (true) {
             checkUsable()
-            val item = try {
-                data.receiveWithin(NOMINAL_INTERVAL_MS) ?: continue
-            } catch (_: ClosedReceiveChannelException) {
-                checkUsable()
-                throw DetectorLinkLostException("closed")
-            }
+            val item = receiveOrLinkLost { data.receiveWithin(NOMINAL_INTERVAL_MS) } ?: continue
             val now = env.clock.elapsedMs()
-            val wall = env.clock.wallMs()
+            val wall = env.clock.nowMs()
             when (item) {
                 is InboundItem.Bad -> emit(
                     DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, "shproto: ${item.reason}")
@@ -341,14 +321,13 @@ class ShprotoConnection(
         }
     }
 
+    override suspend fun settingsValues(): Map<String, String> = info.fields
+
     @Suppress("UNCHECKED_CAST")
     override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
         is DetectorCommand.ReadSpectrum -> readSpectrum() as R
         DetectorCommand.ResetSpectrum -> resetSpectrum() as R
-        DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
-        is DetectorCommand.ReadDiagnostics -> diagnostics() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), info.fields) as R
-        else -> throw IllegalStateException("${command.name} reached perform() without capability")
+        else -> super.perform(command)
     }
 
     private fun readSpectrum(): DetectorSpectrum {
@@ -374,24 +353,19 @@ class ShprotoConnection(
         }
     }
 
-    private fun firmwareInfo() = FirmwareInfo(
-        components = identity!!.firmware,
+    override suspend fun readFirmwareInfo() = FirmwareInfo(
+        components = ident.firmware,
         details = info.fields.map { (k, v) -> DiagnosticEntry("info.$k", k, v) },
         updatePath = FirmwareUpdatePath.Unknown,
     )
 
-    private fun diagnostics(): DetectorDiagnostics {
-        val id = identity!!
+    override suspend fun readDiagnostics(experimental: Boolean): DetectorDiagnostics {
+        val id = ident
         val st = lastStat
         return DetectorDiagnostics(
             identity = id,
             sections = listOf(
-                DiagnosticSection(DiagnosticSectionId.IDENTITY, listOf(
-                    DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", id.vendor),
-                    DiagnosticEntry(DiagnosticKeys.MODEL, "Model", id.model),
-                    DiagnosticEntry(DiagnosticKeys.SERIAL, "Identifier", id.serial, sensitive = true),
-                    DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
-                )),
+                identitySection("Identifier"),
                 DiagnosticSection(DiagnosticSectionId.FIRMWARE, listOf(
                     DiagnosticEntry(DiagnosticKeys.FW_APPLICATION, "Firmware", id.applicationFirmware?.version ?: "unknown"),
                 )),
@@ -415,10 +389,10 @@ class ShprotoConnection(
                     DiagnosticEntry("link.discarded_bytes", "Discarded bytes", "$discardedBytes"),
                 )),
             ),
-            firmware = firmwareInfo(),
+            firmware = readFirmwareInfo(),
             registers = null,
             configurationText = info.rawText.ifEmpty { null },
-            collectedAtWallMs = env.clock.wallMs(),
+            collectedAtWallMs = env.clock.nowMs(),
         )
     }
 

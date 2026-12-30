@@ -31,12 +31,12 @@ import java.util.Locale
 class UnitFormatShotTest {
     @get:Rule val compose = createComposeRule()
 
-    private val rows: List<String> = buildList {
-        for (v in listOf(0.085, 1.234, 999.4, 999.5, 12_345.0, 2_500_000.0)) add(LiveFormat.doseRateText(v, DoseRateUnit.MICRO_SV_H, Locale.ENGLISH))
-        add(LiveFormat.doseRateText(0.9995, DoseRateUnit.NANO_SV_H, Locale.ENGLISH))
-        add(LiveFormat.doseRateText(9.9951, DoseRateUnit.MICRO_R_H, Locale.ENGLISH))
-        add(LiveFormat.doseText(999.5, Locale.ENGLISH))
-        add(LiveFormat.cps(1234.0, Locale.ENGLISH) + "\u00A0cps")
+    private fun rows(locale: Locale): List<String> = buildList {
+        for (v in listOf(0.085, 1.234, 999.4, 999.5, 12_345.0, 2_500_000.0)) add(LiveFormat.doseRateText(v, DoseRateUnit.MICRO_SV_H, locale))
+        add(LiveFormat.doseRateText(0.9995, DoseRateUnit.NANO_SV_H, locale))
+        add(LiveFormat.doseRateText(9.9951, DoseRateUnit.MICRO_R_H, locale))
+        add(LiveFormat.doseText(999.5, locale))
+        add(LiveFormat.cps(1234.0, locale) + "\u00A0cps")
         add("old: 0.12\u00A0\u00B5Sv/h   new: 0.12\u00A0\u03BCSv/h")
     }
 
@@ -45,7 +45,7 @@ class UnitFormatShotTest {
             FieldTickTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.surface) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (r in rows) Text(r, style = MaterialTheme.typography.headlineSmall)
+                        for (r in rows(locale)) Text(r, style = MaterialTheme.typography.headlineSmall)
                         Text(LiveFormat.doseRateText(1234.0, DoseRateUnit.MICRO_SV_H, locale), style = MaterialTheme.typography.headlineSmall)
                     }
                 }

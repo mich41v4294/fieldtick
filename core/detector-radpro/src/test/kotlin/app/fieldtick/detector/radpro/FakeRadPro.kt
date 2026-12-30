@@ -1,8 +1,8 @@
 package app.fieldtick.detector.radpro
 
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.testkit.SimulatedStreamPeer
 import app.fieldtick.detector.testkit.StreamPeerLink
+import app.fieldtick.model.Clock
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -11,7 +11,7 @@ import java.util.Locale
  * Responds to the read-only `GET` commands defined in `docs/comm.md` using virtual [clock] time.
  */
 class FakeRadPro(
-    private val clock: DetectorClock,
+    private val clock: Clock,
     val hardwareId: String = "FS2011 (STM32F051C8)",
     val softwareId: String = "Rad Pro 2.0",
     val deviceId: String = "9748af1b",

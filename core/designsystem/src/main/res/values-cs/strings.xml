@@ -2,6 +2,7 @@
 <resources>
     <string name="ft_ds_back">Zpět</string>
     <string name="ft_ds_loading">Načítání</string>
+    <string name="ft_ds_retry">Zkusit znovu</string>
     <string name="ft_ds_dismiss">Zavřít</string>
     <string name="ft_ds_more_actions">Další akce</string>
     <string name="ft_ds_cps_compare_note">Počet impulzů za sekundu závisí na detektoru – cps různých detektorů nelze porovnávat. K porovnání použijte dávkový příkon (μSv/\u2060h).</string>
@@ -9,4 +10,26 @@
     <string name="ft_ds_info_close">Zavřít</string>
     <!-- Overrides androidx.compose.ui's "close_sheet" (the bottom-sheet scrim label): its Czech text reads "Close notebook". -->
     <string name="close_sheet">Zavřít panel</string>
+    <!-- Relative age, one rule for all screens (FtRelativeAge.kt): just now / minutes < 60 / hours < 24 / days. -->
+    <string name="ft_ds_ago_now">právě teď</string>
+    <plurals name="ft_ds_ago_min">
+        <item quantity="one">před %1$d\u00A0min</item>
+        <item quantity="few">před %1$d\u00A0min</item>
+        <item quantity="many">před %1$d\u00A0min</item>
+        <item quantity="other">před %1$d\u00A0min</item>
+    </plurals>
+    <plurals name="ft_ds_ago_h">
+        <item quantity="one">před %1$d\u00A0h</item>
+        <item quantity="few">před %1$d\u00A0h</item>
+        <item quantity="many">před %1$d\u00A0h</item>
+        <item quantity="other">před %1$d\u00A0h</item>
+    </plurals>
+    <plurals name="ft_ds_ago_d">
+        <item quantity="one">před %1$d\u00A0dnem</item>
+        <item quantity="few">před %1$d\u00A0dny</item>
+        <item quantity="many">před %1$d\u00A0dne</item>
+        <item quantity="other">před %1$d\u00A0dny</item>
+    </plurals>
+    <string name="ft_ds_sheet_close">Zavřít</string>
+    <string name="ft_ds_sheet_pull_down">Stáhnout pro zavření</string>
 </resources>

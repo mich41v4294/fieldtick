@@ -1,13 +1,10 @@
 package app.fieldtick.sessions.ui
 
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
+import app.fieldtick.designsystem.FtTab
+import app.fieldtick.designsystem.FtTabRow
 import app.fieldtick.sessions.R
 
 /**
@@ -24,36 +21,19 @@ private val RecordsTab.label: Int
     }
 
 /**
- * The Material 3 primary tab row between the Records peers. Each tab root screen renders it under its
- * app bar; the selected tab stays actionable so keyboard, switch-access and TalkBack users get the
- * same navigation semantics as touch users.
+ * The tab row between the Records peers ([FtTabRow]). Each tab root screen renders it under its app bar; the selected
+ * tab stays actionable so keyboard, switch-access and TalkBack users get the same navigation semantics as touch users.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecordsTabRow(
     selected: RecordsTab,
     onTabSelected: (RecordsTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    PrimaryTabRow(
-        selectedTabIndex = selected.ordinal,
+    FtTabRow(
+        tabs = RecordsTab.entries.map { FtTab(stringResource(it.label)) },
+        selectedIndex = selected.ordinal,
+        onSelect = { onTabSelected(RecordsTab.entries[it]) },
         modifier = modifier,
-    ) {
-        RecordsTab.entries.forEach { tab ->
-            Tab(
-                selected = selected == tab,
-                onClick = { onTabSelected(tab) },
-                text = {
-                    // Three tabs share the width: past 1.3x the label would be cut ("Sessi…") in a landscape window.
-                    app.fieldtick.designsystem.FtCapFontScale(1.3f) {
-                        Text(
-                            stringResource(tab.label),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                },
-            )
-        }
-    }
+    )
 }

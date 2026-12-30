@@ -1,6 +1,8 @@
 [versions]
 agp = "9.5.3"
 kotlin = "2.5.0"
+# Android Lint API for tools/lint-rules: always AGP + 23.0.0 (AGP 9.5.3 -> 32.5.3), so bump together with agp.
+lintApi = "32.5.3"
 coroutines = "1.11.0"
 composeBom = "2026.12.00"
 activityCompose = "1.13.1"
@@ -159,6 +161,12 @@ hivemq-ce-embedded = { module = "com.hivemq:hivemq-community-edition-embedded", 
 json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "jsonSchemaValidator" }
 bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
 
+# Custom lint checks (tools/lint-rules).
+lint-api = { module = "com.android.tools.lint:lint-api", version.ref = "lintApi" }
+lint-checks = { module = "com.android.tools.lint:lint-checks", version.ref = "lintApi" }
+lint-core = { module = "com.android.tools.lint:lint", version.ref = "lintApi" }
+lint-tests = { module = "com.android.tools.lint:lint-tests", version.ref = "lintApi" }
+
 # ---- Security floors (bundle "security-floors", applied in build.gradle.kts) ----------------------------------------
 # Old transitive versions of these come from build tooling (AGP, lint, bundletool, jetifier, licensee), test libraries
 # (Accessibility Test Framework, json-schema-validator) and AndroidX/Truth/Robolectric. GitHub's dependency graph sees
@@ -176,14 +184,19 @@ floor-jdom2 = { module = "org.jdom:jdom2", version = "2.0.6.1" }
 floor-jose4j = { module = "org.bitbucket.b_c:jose4j", version = "0.9.7" }
 # 3.x line: maven-model 3.9 (licensee) needs the plexus-utils 3 XML classes that 4.x moved out.
 floor-plexus-utils = { module = "org.codehaus.plexus:plexus-utils", version = "3.7.0" }
+# Kover (intellij-coverage-reporter) report templates: GHSA-27j2-h3m2-8237 (path traversal, fixed in 2.3.35).
+floor-freemarker = { module = "org.freemarker:freemarker", version = "2.3.35" }
 
 [bundles]
 security-floors = [
     "floor-bcprov", "floor-bcutil", "floor-bcpkix", "floor-jackson-core", "floor-jackson-databind", "floor-jsoup",
-    "floor-commons-lang3", "floor-httpclient", "floor-jdom2", "floor-jose4j", "floor-plexus-utils",
+    "floor-commons-lang3", "floor-httpclient", "floor-jdom2", "floor-jose4j", "floor-plexus-utils", "floor-freemarker",
 ]
 
 [plugins]
+# Build-time reports only (-Pfieldtick.coverage / -Pfieldtick.dependencyAnalysis); never on a runtime classpath.
+kover = { id = "org.jetbrains.kotlinx.kover", version = "0.9.11" }
+dependency-analysis = { id = "com.autonomousapps.dependency-analysis", version = "3.21.0" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

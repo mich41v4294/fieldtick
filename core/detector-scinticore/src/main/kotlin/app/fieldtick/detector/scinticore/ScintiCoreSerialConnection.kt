@@ -13,8 +13,8 @@ import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorProfile
 import app.fieldtick.detector.DetectorProtocolException
 import app.fieldtick.detector.DetectorRejectedException
-import app.fieldtick.detector.DetectorSpectrum
 import app.fieldtick.detector.DetectorSettings
+import app.fieldtick.detector.DetectorSpectrum
 import app.fieldtick.detector.DetectorTimeoutException
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DeviceSettingsSnapshot
@@ -37,7 +37,7 @@ import app.fieldtick.detector.SettingKeys
 import app.fieldtick.detector.SettingVerifyException
 import app.fieldtick.detector.SettingsRestore
 import app.fieldtick.detector.SpectrumInfo
-import app.fieldtick.detector.TransportEvent
+import app.fieldtick.detector.bestEffort
 import app.fieldtick.detector.framing.FramerOutput
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -122,15 +122,7 @@ class ScintiCoreSerialConnection(
                 }
             }
         }
-        transport.setLinkListener { ev ->
-            when (ev) {
-                is TransportEvent.Disconnected -> abort("link lost: ${ev.reason}")
-                is TransportEvent.Detached -> abort("detached: ${ev.reason}")
-                is TransportEvent.PermissionLost -> abort("permission lost: ${ev.reason}")
-                is TransportEvent.BlockedWhileLocked -> abort(ev.reason)
-                is TransportEvent.MtuChanged -> Unit
-            }
-        }
+        abortOnLinkEvents(transport)
     }
 
     private fun handleFrame(frame: ByteArray) {
@@ -159,9 +151,7 @@ class ScintiCoreSerialConnection(
     }
 
     override fun onAbort(reason: String) {
-        val e = DetectorLinkLostException(reason)
-        replies.close(e)
-        data.close(e)
+        failChannels(reason, replies, data)
     }
 
     override suspend fun onClose() {
@@ -205,11 +195,7 @@ class ScintiCoreSerialConnection(
         val r = withTimeoutOrNull(timeoutMs) {
             var resp: ScintiCoreProtocol.Response
             do {
-                resp = try {
-                    replies.receive()
-                } catch (e: ClosedReceiveChannelException) {
-                    throw DetectorLinkLostException("closed")
-                }
+                resp = receiveOrLinkLost(recheck = false) { replies.receive() }
             } while (resp.command != cmd && resp.command != ScintiCoreProtocol.CMD_ERR)
             resp
         } ?: run {
@@ -233,17 +219,10 @@ class ScintiCoreSerialConnection(
      * Informational handshake read: a failure degrades the session (the field stays null and the
      * command is recorded in [degradedReads], surfaced in diagnostics) instead of failing the
      * whole connection — the protocol has already been proven by the `$RUS` ping. Only for reads
-     * nothing else depends on; [DetectorLinkLostException] still propagates.
+     * nothing else depends on; it is the shared [bestEffort] (cancellation and [DetectorLinkLostException] still propagate).
      */
-    private suspend inline fun <reified T : ScintiCoreProtocol.Response> bestEffort(cmd: String): T? =
-        try {
-            request(cmd).expect<T>(cmd)
-        } catch (e: DetectorLinkLostException) {
-            throw e
-        } catch (e: DetectorException) {
-            degradedReads += cmd
-            null
-        }
+    private suspend inline fun <reified T : ScintiCoreProtocol.Response> optionalReply(cmd: String): T? =
+        bestEffort { request(cmd).expect<T>(cmd) }.also { if (it == null) degradedReads += cmd }
 
     private inline fun <reified T : ScintiCoreProtocol.Response> ScintiCoreProtocol.Response.expect(cmd: String): T {
         if (this !is T) throw DetectorProtocolException("ScintiCore DPU: unexpected \$$cmd reply ${this::class.simpleName}")
@@ -286,12 +265,12 @@ class ScintiCoreSerialConnection(
         // a firmware that does not answer them degrades the session, it does not break it. $REO/$REM
         // (calibration) and $RPS (peripherals) stay strict — spectrum reporting, settings read-back
         // and verified writes depend on them.
-        detectorHead = bestEffort(ScintiCoreProtocol.CMD_RST)
+        detectorHead = optionalReply(ScintiCoreProtocol.CMD_RST)
         energyOffset = request(ScintiCoreProtocol.CMD_REO).expect<ScintiCoreProtocol.EnergyOffset>(ScintiCoreProtocol.CMD_REO)
         energyMult = request(ScintiCoreProtocol.CMD_REM).expect<ScintiCoreProtocol.EnergyMultiplier>(ScintiCoreProtocol.CMD_REM)
         peripherals = request(ScintiCoreProtocol.CMD_RPS).expect<ScintiCoreProtocol.PeripheralState>(ScintiCoreProtocol.CMD_RPS)
-        clickOutput = bestEffort(ScintiCoreProtocol.CMD_RCE)
-        divider = bestEffort(ScintiCoreProtocol.CMD_RID)
+        clickOutput = optionalReply(ScintiCoreProtocol.CMD_RCE)
+        divider = optionalReply(ScintiCoreProtocol.CMD_RID)
         accumulationStartMs = env.clock.elapsedMs()
 
         val serial = transport.peerAddress?.trim()?.ifEmpty { null } ?: "DPU-UART"
@@ -342,12 +321,7 @@ class ScintiCoreSerialConnection(
             }
             val now = env.clock.elapsedMs()
             if (now < nextPollMs) {
-                val item = try {
-                    data.receiveWithin(nextPollMs - now)
-                } catch (e: ClosedReceiveChannelException) {
-                    checkUsable()
-                    throw DetectorLinkLostException("closed")
-                }
+                val item = receiveOrLinkLost { data.receiveWithin(nextPollMs - now) }
                 if (item != null) {
                     drainInbound(item)?.let { emit(it) }
                     continue
@@ -355,7 +329,7 @@ class ScintiCoreSerialConnection(
             }
             // 1 Hz poll: counts + device dose rate; every 5 s the temperature.
             val pollAt = env.clock.elapsedMs()
-            val wall = env.clock.wallMs()
+            val wall = env.clock.nowMs()
             nextPollMs = pollAt + ScintiCoreCommon.NOMINAL_INTERVAL_MS
             polls++
             var cps: Int? = null
@@ -409,10 +383,10 @@ class ScintiCoreSerialConnection(
                 try {
                     val t = request(ScintiCoreProtocol.CMD_RDT).expect<ScintiCoreProtocol.Temperature>(ScintiCoreProtocol.CMD_RDT).celsius
                     lastTemperatureC = t
-                    emit(DetectorEvent.Status(tempAt, env.clock.wallMs(), temperatureC = t))
+                    emit(DetectorEvent.Status(tempAt, env.clock.nowMs(), temperatureC = t))
                 } catch (e: DetectorException) {
                     if (e is DetectorLinkLostException) throw e
-                    emit(DetectorEvent.LinkDiagnostic(tempAt, env.clock.wallMs(), LinkDiagnosticKind.POLL_FAILED, "\$RDT failed: ${e.message}"))
+                    emit(DetectorEvent.LinkDiagnostic(tempAt, env.clock.nowMs(), LinkDiagnosticKind.POLL_FAILED, "\$RDT failed: ${e.message}"))
                 }
             }
         }
@@ -422,7 +396,7 @@ class ScintiCoreSerialConnection(
     private fun drainInbound(item: SerialInbound? = null): DetectorEvent? {
         val i = item ?: data.tryReceive().getOrNull() ?: return null
         val now = env.clock.elapsedMs()
-        val wall = env.clock.wallMs()
+        val wall = env.clock.nowMs()
         return when (i) {
             is SerialInbound.Bad -> DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, "ScintiCore DPU: ${i.reason}")
             is SerialInbound.Unsolicited -> DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.INFO, "unsolicited \$${i.response.command} frame")
@@ -431,6 +405,8 @@ class ScintiCoreSerialConnection(
 
     // ---- commands ----------------------------------------------------------------------------------------------------
 
+    override suspend fun settingsValues(): Map<String, String> = readDeviceSettings().toValues()
+
     @Suppress("UNCHECKED_CAST")
     override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
         is DetectorCommand.ReadSpectrum -> readSpectrum(command.accumulated) as R
@@ -438,11 +414,8 @@ class ScintiCoreSerialConnection(
         is DetectorCommand.SetSoundEnabled -> setPeripheral(vibrator = null, buzzer = command.on) as R
         is DetectorCommand.SetVibrationEnabled -> setPeripheral(vibrator = command.on, buzzer = null) as R
         DetectorCommand.ReadDeviceSettings -> readDeviceSettings() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), readDeviceSettings().toValues()) as R
-        DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
-        is DetectorCommand.ReadDiagnostics -> diagnostics() as R
         is DetectorCommand.RestoreSettings -> restoreSettings(command) as R
-        else -> throw IllegalStateException("${command.name} reached perform() without capability")
+        else -> super.perform(command)
     }
 
     private suspend fun readSpectrum(accumulated: Boolean): DetectorSpectrum {
@@ -502,7 +475,7 @@ class ScintiCoreSerialConnection(
      * (`$SEO`/`$SEM`, persisted to the SiPM carrier EEPROM). Everything else is reported skipped.
      */
     private suspend fun restoreSettings(command: DetectorCommand.RestoreSettings): RestoreReport {
-        val id = identity!!
+        val id = ident
         val snap = command.snapshot
         val settings = readDeviceSettings()
         val current = settings.toValues()
@@ -642,8 +615,8 @@ class ScintiCoreSerialConnection(
         }
     }
 
-    private fun firmwareInfo() = FirmwareInfo(
-        components = identity!!.firmware,
+    override suspend fun readFirmwareInfo() = FirmwareInfo(
+        components = ident.firmware,
         details = listOf(
             DiagnosticEntry("fw.update_path", "Firmware update", ScintiCoreCommon.UPDATE_PATH_NOTE),
             detectorHead?.let { DiagnosticEntry("hw.detector_head", "Detector head", it.name) },
@@ -651,8 +624,8 @@ class ScintiCoreSerialConnection(
         updatePath = FirmwareUpdatePath.Unknown,
     )
 
-    private suspend fun diagnostics(): DetectorDiagnostics {
-        val id = identity!!
+    override suspend fun readDiagnostics(experimental: Boolean): DetectorDiagnostics {
+        val id = ident
         // Best-effort live hardware reads for the details screen; failures end up in `errors`.
         val errors = mutableListOf<String>()
         suspend fun probe(cmd: String, block: suspend () -> Unit) {
@@ -707,13 +680,7 @@ class ScintiCoreSerialConnection(
         return DetectorDiagnostics(
             identity = id,
             sections = listOf(
-                DiagnosticSection(DiagnosticSectionId.IDENTITY, listOf(
-                    DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", id.vendor),
-                    DiagnosticEntry(DiagnosticKeys.MODEL, "Model", id.model),
-                    DiagnosticEntry(DiagnosticKeys.SERIAL, "Serial number", id.serial, sensitive = true),
-                    DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
-                    DiagnosticEntry("link.mode", "Link", "USB serial (DPU UART)"),
-                )),
+                identitySection(extras = listOf(DiagnosticEntry("link.mode", "Link", "USB serial (DPU UART)"))),
                 DiagnosticSection(DiagnosticSectionId.FIRMWARE, listOf(
                     DiagnosticEntry(DiagnosticKeys.FW_APPLICATION, "Firmware", id.applicationFirmware?.version ?: "?"),
                     DiagnosticEntry(DiagnosticKeys.FW_OTA_POSSIBLE, "In-app firmware update", "no"),
@@ -737,10 +704,10 @@ class ScintiCoreSerialConnection(
                     }
                 }),
             ),
-            firmware = firmwareInfo(),
+            firmware = readFirmwareInfo(),
             registers = null,
             configurationText = null,
-            collectedAtWallMs = env.clock.wallMs(),
+            collectedAtWallMs = env.clock.nowMs(),
             errors = errors,
         )
     }

@@ -1,7 +1,7 @@
 package app.fieldtick.importer.trip
 
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.export.KeptRange
-import app.fieldtick.geo.Geo
 import app.fieldtick.export.SessionTrim
 import app.fieldtick.export.TrimSpec
 import app.fieldtick.export.TrimWindow
@@ -9,6 +9,8 @@ import app.fieldtick.export.TripContent
 import app.fieldtick.export.TripFind
 import app.fieldtick.export.TripPrivacy
 import app.fieldtick.export.TripTrack
+import app.fieldtick.geo.DistanceAccumulator
+import app.fieldtick.geo.DistanceFilterConfig
 import java.security.MessageDigest
 import java.util.UUID
 import kotlin.math.max
@@ -176,13 +178,10 @@ object TripGroup {
         val n = pts.size
         val start = pts.first().tMs
         val end = max(pts.last().tMs, start)
-        var dist = 0.0
-        for (i in 1 until n) {
-            val d = meters(pts[i - 1], pts[i])
-            // A jump faster than a car on a walking track is a bad fix, not distance.
-            val dt = (pts[i].tMs - pts[i - 1].tMs).coerceAtLeast(1) / 1000.0
-            if (d / dt < 40.0) dist += d
-        }
+        // The shared jitter filter (`:core:geo`), so a friend's standing-still track adds no distance; a jump faster than a car is a bad fix.
+        val track = DistanceAccumulator(DistanceFilterConfig(maxSpeedMps = 40.0))
+        for (p in pts) track.add(p.tMs, p.lat, p.lon, p.accuracyM)
+        val dist = track.distanceM
         val dose = DoubleArray(n) { pts[it].doseRateMicroSvH?.takeIf { v -> v.isFinite() } ?: 0.0 }
         val cps = DoubleArray(n) { pts[it].cps?.takeIf { v -> v.isFinite() } ?: 0.0 }
         return TripTrack(
@@ -192,7 +191,7 @@ object TripGroup {
             startMs = start,
             endMs = end,
             deviceModel = "",
-            deviceDriver = "radiacode",
+            deviceDriver = DEFAULT_DRIVER,
             maxDoseRate = dose.maxOrNull() ?: 0.0,
             maxCps = cps.maxOrNull() ?: 0.0,
             sessionDoseMicroSv = 0.0,
@@ -209,6 +208,4 @@ object TripGroup {
             author = m.name.trim().take(80),
         )
     }
-
-    private fun meters(a: GroupTripPoint, b: GroupTripPoint): Double = Geo.distanceM(a.lat, a.lon, b.lat, b.lon)
 }

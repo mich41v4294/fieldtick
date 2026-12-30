@@ -1,5 +1,7 @@
 package app.fieldtick.community.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import app.fieldtick.community.data.CommunityNames
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,13 +25,11 @@ import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,10 +45,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.StaticChip
 import app.fieldtick.community.R
 import app.fieldtick.map.MapBand
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.sessions.ui.common.LevelBadge
 import app.fieldtick.sessions.ui.common.LevelShape
 import app.fieldtick.sessions.ui.common.Stat
@@ -63,6 +66,7 @@ import app.fieldtick.community.data.CommunityPhoto
 import app.fieldtick.community.data.CommunityRoute
 import app.fieldtick.community.data.SourceInfo
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.ftAgoText
 
 /** Content of the detail sheet for any [Selection]. */
 @Composable
@@ -84,7 +88,7 @@ internal fun DetailContent(sel: Selection, state: CommunityUiState, colors: Comm
                 KindHeader(sel.kind, badge = badge)
                 Text(sel.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Hint(stringResource(R.string.cm_other_not_shown, info.domain), inset = false)
-                OutlinedButton(onClick = { actions.onOpenUrl(info.pageUrl(sel.kind, sel.id)) }) { OpenOriginalLabel(info) }
+                FtSecondaryButton(onClick = { actions.onOpenUrl(info.pageUrl(sel.kind, sel.id)) }) { OpenOriginalLabel(info) }
             }
         }
         HorizontalDivider()
@@ -219,14 +223,14 @@ private fun Actions(
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (lat != null && lon != null) {
-            Button(onClick = { actions.onNavigate(lat, lon, name) }) {
+            FtPrimaryButton(onClick = { actions.onNavigate(lat, lon, name) }) {
                 Icon(Icons.Rounded.Directions, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(navigateLabel))
             }
         }
         extra?.invoke()
-        OutlinedButton(onClick = { actions.onOpenUrl(url) }) { OpenOriginalLabel(info) }
+        FtSecondaryButton(onClick = { actions.onOpenUrl(url) }) { OpenOriginalLabel(info) }
     }
 }
 
@@ -236,7 +240,7 @@ private fun PointDetail(sel: Selection.Point, info: SourceInfo, badge: SourceInf
     val d = (sel.detail as? Remote.Ready)?.value?.data
     val p = sel.point
     KindHeader(RecordKind.POINT, "#${sel.id}", badge, info.texts.pointKind)
-    val title = d?.title ?: p?.title ?: stringResource(R.string.cm_untitled_point)
+    val title = pointDisplayName(CommunityNames.normalise(d?.title) ?: p?.title, d?.createdMs ?: p?.createdMs)
     Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
     val meta = listOfNotNull(
         (d?.createdMs ?: p?.createdMs)?.let { CommunityFormat.date(it) },
@@ -280,7 +284,7 @@ private fun PointDetail(sel: Selection.Point, info: SourceInfo, badge: SourceInf
     val routeId = d?.routeId ?: p?.routeId
     Actions(lat, lon, title, info.pageUrl(RecordKind.POINT, sel.id), info, actions) {
         if (routeId != null) {
-            OutlinedButton(onClick = { actions.onRouteClick(sel.sourceId, CommunityRoute(routeId, "#$routeId", null, null, null, d?.device ?: p?.device, null, null)) }) {
+            FtSecondaryButton(onClick = { actions.onRouteClick(sel.sourceId, CommunityRoute(routeId, "#$routeId", null, null, null, d?.device ?: p?.device, null, null)) }) {
                 Icon(Icons.Rounded.Route, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.cm_show_route))
@@ -371,7 +375,7 @@ private fun StationDetail(sel: Selection.Station, info: SourceInfo, badge: Sourc
     reading?.let { BigValue(it, colors) }
     Text(st?.name ?: "#${sel.id}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
     (latest?.timeMs ?: st?.latestMs)?.let {
-        Text(stringResource(R.string.cm_station_updated, ago(it, nowMs)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.cm_station_updated, ftAgoText(it, nowMs)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     when (val h = sel.history) {
         Remote.Loading -> Loading()
@@ -410,21 +414,23 @@ private fun AreaDetail(sel: Selection.Area, info: SourceInfo, badge: SourceInfo?
     )
     InfoRow(stringResource(R.string.cm_info_size), CommunityFormat.areaSize(CommunityAreas.areaM2(a)))
     state.layer(sel.sourceId)?.areasFetchedAtMs?.let {
-        Text(stringResource(R.string.cm_updated, ago(it, nowMs)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.cm_updated, ftAgoText(it, nowMs)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     // Local only: the places of the already loaded list that lie inside the polygon.
     val inside = remember(a, state.layer(sel.sourceId)?.allPoints) { CommunityAreas.placesInside(a, state.layer(sel.sourceId)?.allPoints.orEmpty()) }
+    val shown = inside.take(MAX_AREA_PLACES)
+    LaunchedEffect(sel.sourceId, a.id, shown.map { it.id }) { actions.onNeedNames(sel.sourceId, shown.filter { it.title == null }.map { it.id }, "area:${sel.sourceId}:${a.id}") }
     SectionLabel(stringResource(R.string.cm_area_places_title), inset = false)
     if (inside.isEmpty()) {
         Text(stringResource(R.string.cm_area_no_places), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     } else {
         Text(pluralStringResource(R.plurals.cm_area_places_count, inside.size, inside.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        for (p in inside.take(MAX_AREA_PLACES)) {
+        for (p in shown) {
             Row(
                 Modifier.fillMaxWidth().clickable { actions.onPointClick(sel.sourceId, p.id) }.padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(p.title ?: stringResource(R.string.cm_untitled_point), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(pointDisplayName(p.title, p.createdMs), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 val (num, unit) = CommunityFormat.reading(p.reading)
                 Text("$num $unit", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             }
@@ -435,7 +441,7 @@ private fun AreaDetail(sel: Selection.Area, info: SourceInfo, badge: SourceInfo?
         at.lat, at.lon, a.name, info.pageUrl(RecordKind.AREA, sel.id), info, actions,
         extra = actions.onPlanSweep?.let { plan ->
             {
-                OutlinedButton(onClick = { plan(a.name, a.rings, info.displayName) }) {
+                FtSecondaryButton(onClick = { plan(a.name, a.rings, info.displayName) }) {
                     Icon(Icons.Rounded.Route, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.cm_area_plan_sweep))
@@ -487,30 +493,25 @@ private fun RouteDetail(sel: Selection.Route, info: SourceInfo, badge: SourceInf
             InfoRow(stringResource(R.string.cm_info_location), d.locationName)
             InfoRow(stringResource(R.string.cm_info_samples), (d.pointsCount ?: d.samples.size).toString())
             d.truncatedFrom?.let { Text(stringResource(R.string.cm_route_partial, d.samples.size, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            InfoRow(stringResource(R.string.cm_info_duration), d.durationS?.let { durationText(it) })
+            InfoRow(stringResource(R.string.cm_info_duration), d.durationS?.let { UnitFormat.duration((it * 1000).toLong()) })
         }
     }
     val hottest = d?.samples?.filter { it.microSvH.isFinite() }?.maxByOrNull { it.microSvH }
     val first = d?.samples?.firstOrNull()
     Actions(first?.lat, first?.lon, name, info.pageUrl(RecordKind.ROUTE, sel.id), info, actions, navigateLabel = R.string.cm_navigate_start) {
-        OutlinedButton(onClick = actions.onFitRoute) {
+        FtSecondaryButton(onClick = actions.onFitRoute) {
             Icon(Icons.Rounded.Fullscreen, null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.cm_fit_route))
         }
         if (hottest != null) {
-            OutlinedButton(onClick = { actions.onNavigate(hottest.lat, hottest.lon, "$name · max ${CommunityFormat.dose(hottest.microSvH)} μSv/h") }) {
+            FtSecondaryButton(onClick = { actions.onNavigate(hottest.lat, hottest.lon, "$name · max ${CommunityFormat.dose(hottest.microSvH)} μSv/h") }) {
                 Icon(Icons.Rounded.LocalFireDepartment, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.cm_navigate_hottest))
             }
         }
     }
-}
-
-private fun durationText(s: Double): String {
-    val m = (s / 60).toInt()
-    return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"
 }
 
 @Composable
@@ -544,7 +545,7 @@ private fun SpectrumDetail(sel: Selection.Spectrum, info: SourceInfo, badge: Sou
             }
         }
         d.description?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-        InfoRow(stringResource(R.string.cm_info_live_time), d.measurementTimeS?.let { durationText(it) })
+        InfoRow(stringResource(R.string.cm_info_live_time), d.measurementTimeS?.let { UnitFormat.duration((it * 1000).toLong()) })
     }
     val lat = d?.lat ?: sel.hit?.lat
     val lon = d?.lon ?: sel.hit?.lon

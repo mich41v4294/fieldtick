@@ -19,6 +19,7 @@ import androidx.car.app.constraints.ConstraintManager
 import app.fieldtick.R
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.Trend
+import app.fieldtick.widget.surveyElapsedText
 import java.text.DateFormat
 import java.util.Date
 
@@ -132,12 +133,8 @@ object CarTemplates {
         CarLink.CONNECTING -> ctx.getString(R.string.widget_connecting)
         CarLink.NO_DATA -> ctx.getString(R.string.widget_no_data)
         CarLink.LOST -> ctx.getString(R.string.widget_connection_lost)
-        CarLink.LIVE -> view.elapsedMinutes?.let { elapsed(ctx, it) } ?: ctx.getString(R.string.widget_survey_running)
+        CarLink.LIVE -> surveyElapsedText(ctx, view.elapsedMinutes)
     }
-
-    private fun elapsed(ctx: CarContext, minutes: Long): String =
-        if (minutes < 60) ctx.getString(R.string.widget_survey_elapsed_min, minutes.toInt())
-        else ctx.getString(R.string.widget_survey_elapsed_hours, (minutes / 60).toInt(), (minutes % 60).toInt())
 
     fun lastAlertText(ctx: CarContext, alert: CarAlert?): String =
         if (alert == null) ctx.getString(R.string.auto_no_alert) else ctx.getString(R.string.auto_pair, time(alert), alertText(ctx, alert))
@@ -167,11 +164,7 @@ object CarTemplates {
     private fun time(alert: CarAlert): String =
         DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(alert.atWallMs))
 
-    private fun levelColor(level: AlarmLevel): CarColor? = when (level) {
-        AlarmLevel.NONE -> null
-        AlarmLevel.NOTICE, AlarmLevel.WARNING -> CarColor.YELLOW
-        AlarmLevel.DANGER, AlarmLevel.CONNECTION_LOST -> CarColor.RED
-    }
+    private fun levelColor(level: AlarmLevel): CarColor? = CarLevelColors.carColorOf(level)
 
     private const val DEFAULT_LIST_LIMIT = 6
 }

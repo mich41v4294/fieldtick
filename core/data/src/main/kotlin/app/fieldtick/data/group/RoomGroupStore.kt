@@ -1,12 +1,13 @@
 package app.fieldtick.data.group
 
 import androidx.room.withTransaction
+import app.fieldtick.codec.Hex
 import app.fieldtick.data.db.FieldTickDatabase
+import app.fieldtick.data.db.GroupBlobRow
 import app.fieldtick.data.db.GroupCoverageRow
 import app.fieldtick.data.db.GroupDao
 import app.fieldtick.data.db.GroupEquivocationRow
 import app.fieldtick.data.db.GroupEventRow
-import app.fieldtick.data.db.GroupBlobRow
 import app.fieldtick.data.db.GroupFindRow
 import app.fieldtick.data.db.GroupKvRow
 import app.fieldtick.data.db.GroupMemberRow
@@ -23,7 +24,6 @@ import app.fieldtick.group.GroupFind
 import app.fieldtick.group.GroupId
 import app.fieldtick.group.GroupStore
 import app.fieldtick.group.Limits
-import app.fieldtick.group.Hex
 import app.fieldtick.group.Member
 import app.fieldtick.group.MemberId
 import app.fieldtick.group.MemberState
@@ -38,6 +38,7 @@ import app.fieldtick.group.SweepPlan
 import app.fieldtick.group.SweepState
 import app.fieldtick.group.TrackPoint
 import app.fieldtick.group.VersionVector
+import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -45,7 +46,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 
 /**
  * Room implementation of [GroupStore]. State lives in the `group_*` tables ([GroupDao]); the symmetric keys in

@@ -1,5 +1,6 @@
 package app.fieldtick.capture
 
+import app.fieldtick.codec.toHex
 import app.fieldtick.detector.FrameDirection
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred

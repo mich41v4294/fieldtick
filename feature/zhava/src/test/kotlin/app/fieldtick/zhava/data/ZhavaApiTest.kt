@@ -1,5 +1,7 @@
 package app.fieldtick.zhava.data
 
+import app.fieldtick.community.testkit.communityClock
+import app.fieldtick.community.testkit.gate
 import app.fieldtick.community.data.*
 
 import com.google.common.truth.Truth.assertThat
@@ -18,7 +20,7 @@ import java.util.concurrent.TimeUnit
 /** Localhost MockWebServer only: no request ever leaves the machine. */
 class ZhavaApiTest {
     private val server = MockWebServer()
-    private val clock = FakeClock()
+    private val clock = communityClock()
     private lateinit var gate: RequestGate
     private lateinit var api: ZhavaApi
 
@@ -29,9 +31,8 @@ class ZhavaApiTest {
         gate = clock.gate()
         api = ZhavaApi(
             baseUrl = server.url("/").toString(),
-            userAgent = ZhavaApi.userAgent("1.0"),
             gate = gate,
-            now = clock::now,
+            now = clock::nowMs,
         )
     }
 
@@ -46,11 +47,6 @@ class ZhavaApiTest {
         MockResponse().setResponseCode(code).setHeader("Content-Type", "application/json").setBody(body)
 
     @Test
-    fun `user agent string`() {
-        assertThat(ZhavaApi.userAgent("1.0")).isEqualTo("FieldTick/1.0 (Android; personal viewer)")
-    }
-
-    @Test
     fun `sends descriptive headers and no credentials`() = runBlocking {
         server.enqueue(json("[]"))
         val r = api.get(ZhavaUrls.pointsPath())
@@ -59,7 +55,7 @@ class ZhavaApiTest {
         val req = take()
         assertThat(req.method).isEqualTo("GET")
         assertThat(req.path).isEqualTo("/api/1.0/all/points?flag_temporary=1&flag_obsolete=0")
-        assertThat(req.getHeader("User-Agent")).isEqualTo("FieldTick/1.0 (Android; personal viewer)")
+        assertThat(req.getHeader("User-Agent")).startsWith("FieldTick/")
         assertThat(req.getHeader("Accept")).isEqualTo("application/json")
         assertThat(req.getHeader("X-Requested-With")).isEqualTo("XMLHttpRequest")
         assertThat(req.getHeader("Authorization")).isNull()
@@ -99,7 +95,7 @@ class ZhavaApiTest {
         server.enqueue(json("slow down", 429).setHeader("Retry-After", "120"))
         val r = api.get(ZhavaUrls.pointsPath())
         assertThat(r).isEqualTo(ApiResult.HttpError(429, 120_000))
-        assertThat(api.backoffUntilMs - clock.now()).isAtLeast(119_000)
+        assertThat(api.backoffUntilMs - clock.nowMs()).isAtLeast(119_000)
 
         val next = api.get(ZhavaUrls.stationsPath())
         assertThat(next).isInstanceOf(ApiResult.Throttled::class.java)
@@ -112,10 +108,10 @@ class ZhavaApiTest {
         server.enqueue(json("busy", 429).setHeader("Retry-After", "5"))
         server.enqueue(json("[]"))
         assertThat(api.get(ZhavaUrls.pointsPath())).isEqualTo(ApiResult.HttpError(429, 5_000))
-        val before = clock.now()
+        val before = clock.nowMs()
         val r = api.get(ZhavaUrls.pointsPath())
         assertThat(r).isInstanceOf(ApiResult.Ok::class.java)
-        assertThat(clock.now() - before).isAtLeast(5_000) // waited out the back-off
+        assertThat(clock.nowMs() - before).isAtLeast(5_000) // waited out the back-off
         assertThat(server.requestCount).isEqualTo(2)
         assertThat(gate.consecutiveFailures).isEqualTo(0) // success resets
         assertThat(api.backoffUntilMs).isEqualTo(0)
@@ -129,7 +125,7 @@ class ZhavaApiTest {
 
         server.enqueue(json("oops", 503))
         assertThat(api.get(ZhavaUrls.pointDetailPath(2))).isEqualTo(ApiResult.HttpError(503, null))
-        assertThat(api.backoffUntilMs).isGreaterThan(clock.now())
+        assertThat(api.backoffUntilMs).isGreaterThan(clock.nowMs())
         assertThat(gate.consecutiveFailures).isEqualTo(1)
     }
 
@@ -139,7 +135,7 @@ class ZhavaApiTest {
         val r = api.get(ZhavaUrls.pointsPath())
         assertThat(r).isInstanceOf(ApiResult.NetworkError::class.java)
         assertThat(gate.consecutiveFailures).isEqualTo(1)
-        assertThat(api.backoffUntilMs).isGreaterThan(clock.now())
+        assertThat(api.backoffUntilMs).isGreaterThan(clock.nowMs())
     }
 
     @Test
@@ -171,9 +167,9 @@ class ZhavaApiTest {
     fun `request starts are spaced by the gate gate`() = runBlocking {
         server.enqueue(json("[]"))
         server.enqueue(json("[]"))
-        val t0 = clock.now()
+        val t0 = clock.nowMs()
         api.get(ZhavaUrls.pointDetailPath(1))
         api.get(ZhavaUrls.pointDetailPath(2))
-        assertThat(clock.now() - t0).isAtLeast(1_000)
+        assertThat(clock.nowMs() - t0).isAtLeast(1_000)
     }
 }

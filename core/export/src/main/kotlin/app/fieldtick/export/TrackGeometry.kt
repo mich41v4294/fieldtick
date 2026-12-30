@@ -63,20 +63,29 @@ object TrackGeometry {
  * [rgb] is `0xRRGGBB`.
  */
 data class DoseBand(val minMicroSvH: Double, val rgb: Int, val label: String) {
-    /** `#RRGGBB`. */
-    val hex: String get() = "#" + String.format(java.util.Locale.ROOT, "%06X", rgb and 0xFFFFFF)
+    /** `#RRGGBB` (see [TrackColors]). */
+    val hex: String get() = TrackColors.hex(rgb)
+
+    /** `RRGGBB`. */
+    val hexNoHash: String get() = TrackColors.hexNoHash(rgb)
 
     /** KML `aabbggrr` colour (opaque). */
-    val kmlColor: String
-        get() {
-            val r = (rgb shr 16) and 0xFF
-            val g = (rgb shr 8) and 0xFF
-            val b = rgb and 0xFF
-            return String.format(java.util.Locale.ROOT, "ff%02x%02x%02x", b, g, r)
-        }
+    val kmlColor: String get() = TrackColors.kml(rgb)
+
+    /** Nearest Garmin `gpxx:DisplayColor` name. */
+    val garminColor: String get() = TrackColors.garmin(rgb)
 }
 
-/** An ordered set of [DoseBand]s. The first band should start at 0. */
+/**
+ * An ordered set of [DoseBand]s. The first band should start at 0.
+ *
+ * Colour decision (design pass, owner decision pending): the export bands are deliberately NOT the `LevelPalette` levels. They
+ * are a five-step green, yellow, orange, red, purple scale for foreign viewers (Google Earth, GIS) on arbitrary and satellite
+ * base maps, where the app's darker "notice" amber and its purple top step (which means "connection lost" in the app, not
+ * "above danger") would read differently. Proposal if the owner wants one vocabulary: top band becomes `LevelPalette` DANGER
+ * (LIGHT) and the purple step is dropped, the rest map to NONE/NOTICE/WARNING; that changes every exported KML/GPX style, so it
+ * is not done here.
+ */
 class DoseBands(bands: List<DoseBand>) {
     val bands: List<DoseBand> = bands.sortedBy { it.minMicroSvH }
 

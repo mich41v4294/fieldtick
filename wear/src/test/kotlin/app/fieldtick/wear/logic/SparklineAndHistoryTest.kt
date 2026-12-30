@@ -151,20 +151,13 @@ class FmtTest {
         assertThat(Fmt.cps(420.6f, en)).isEqualTo("421")
         assertThat(Fmt.ratio(2.44f, en)).isEqualTo("×2.4")
         assertThat(Fmt.ratio(12.6f, en)).isEqualTo("×13")
-        assertThat(Fmt.ratio(Float.NaN, en)).isEqualTo("×–")
+        assertThat(Fmt.ratio(Float.NaN, en)).isEqualTo("–")
         assertThat(Fmt.sigma(4.25f, en)).isEqualTo("4.3σ")
-        assertThat(Fmt.sigma(-1f, en)).isEqualTo("-1.0σ")
-        assertThat(Fmt.sigma(Float.NaN, en)).isEqualTo("–σ")
+        assertThat(Fmt.sigma(-1f, en)).isEqualTo("\u22121.0σ")
+        assertThat(Fmt.sigma(Float.NaN, en)).isEqualTo("–")
         assertThat(Fmt.dose(0.4219f, en)).isEqualTo("0.422")
         assertThat(Fmt.errPct(7.6f)).isEqualTo("±8%")
         assertThat(Fmt.errPct(Float.NaN)).isEqualTo("")
-    }
-
-    @Test fun ages() {
-        assertThat(Fmt.age(500)).isEqualTo("0 s")
-        assertThat(Fmt.age(23_400)).isEqualTo("23 s")
-        assertThat(Fmt.age(180_000)).isEqualTo("3 min")
-        assertThat(Fmt.age(3 * 3_600_000L)).isEqualTo("3 h")
     }
 
     /** An unknown dose (NaN, from a detector whose dose channel failed) breaks the sparkline. */

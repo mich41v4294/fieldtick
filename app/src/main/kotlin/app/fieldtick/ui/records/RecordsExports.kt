@@ -1,10 +1,11 @@
 package app.fieldtick.ui.records
 
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SpectrumSnapshot
 import app.fieldtick.data.db.calibrationProvenance
 import app.fieldtick.data.storage.FileStore
+import app.fieldtick.export.BgeigieLogWriter
 import app.fieldtick.export.CoordinateBlur
 import app.fieldtick.export.CsvWriter
 import app.fieldtick.export.ExportFind
@@ -132,7 +133,12 @@ object RecordsExports {
         val blur = if (publish) SharingConfig.publishBlur(blurMeters, exactConfirmed) else blurMeters.coerceAtLeast(0)
         // Friends' tracks: their own ends by the Settings rule, and only the time the user kept of their walk.
         val others = GroupShare.export(group, publish, blur, trim.spec, clip = if (window.trimmed) KeptRange(window.fromMs, window.toMs) else null)
-        val file = files.newExportFile(fileName(title, session.startWallMs, format.extension, if (publish) max(blur, 1) else 0, zone))
+        val exportTrack = track(session, title, samples, blur, publish)
+        val name = if (format == SessionExportFormat.LOG) {
+            // bGeigie-style name (device id + month/day, UTC); the id is made up from the serial, which is never written.
+            BgeigieLogWriter.fileName(BgeigieLogWriter.deviceIdFor(session.deviceSerial), exportTrack.points.firstOrNull()?.wallMs ?: session.startWallMs)
+        } else fileName(title, session.startWallMs, format.extension, if (publish) max(blur, 1) else 0, zone)
+        val file = files.newExportFile(name)
         // Published (blurred) files carry only the user's public finds, without private details.
         val exportFinds = finds.filter { !publish || !it.isPrivate }
             .map { exportFind(it, blur, publish) }
@@ -145,6 +151,7 @@ object RecordsExports {
                 SessionExportFormat.GPX -> GpxWriter.write(track(session, title, samples, blur, publish), exportFinds, out, CREATOR, extraTracks = extraTracks)
                 SessionExportFormat.KML -> KmlWriter.write(track(session, title, samples, blur, publish), exportFinds, out, zone = zone, extraTracks = extraTracks)
                 SessionExportFormat.GEOJSON -> GeoJsonWriter.write(track(session, title, samples, blur, publish), exportFinds, out, extraTracks = extraTracks)
+                SessionExportFormat.LOG -> BgeigieLogWriter.write(exportTrack.copy(deviceSerial = session.deviceSerial.ifBlank { null }), out, CREATOR)
             }
         }
         return file
@@ -344,5 +351,5 @@ object RecordsExports {
 
     /** MIME for `ACTION_SEND` / SAF. `.rctrk` is declared as octet-stream for SAF so providers keep the extension. */
     fun sessionMime(format: SessionExportFormat, forSaf: Boolean): String =
-        if (forSaf && format == SessionExportFormat.RCTRK) "application/octet-stream" else format.mime
+        if (forSaf && (format == SessionExportFormat.RCTRK || format == SessionExportFormat.LOG)) "application/octet-stream" else format.mime
 }

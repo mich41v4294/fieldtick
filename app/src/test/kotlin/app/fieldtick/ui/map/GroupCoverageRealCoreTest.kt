@@ -4,7 +4,7 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.data.CoverageRepository
 import app.fieldtick.data.db.FieldTickDatabase
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.data.db.SampleRow
 import app.fieldtick.data.db.Session
 import app.fieldtick.group.Group
 import app.fieldtick.group.Outing
@@ -89,7 +89,7 @@ class GroupCoverageRealCoreTest {
         sessionId = sid
         db.sampleDao().insertAll((0 until 15).map { s ->
             val p = proj.toGeo(LocalProjection.Pt(1.4 * s + 20, 15.0))
-            SamplePoint(sessionId = sid, wallMs = 1_000_000L + s * 1000L, elapsedMs = s * 1000L, cps = 20.0, cpsErrPct = 5.0,
+            SampleRow(sessionId = sid, wallMs = 1_000_000L + s * 1000L, elapsedMs = s * 1000L, cps = 20.0, cpsErrPct = 5.0,
                 doseRateMicroSvH = 0.1, lat = p.lat, lon = p.lon, accuracyM = 4f)
         })
         repo.catchUp()

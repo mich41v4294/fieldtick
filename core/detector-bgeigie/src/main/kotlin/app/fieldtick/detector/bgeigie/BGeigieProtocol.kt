@@ -1,5 +1,6 @@
 package app.fieldtick.detector.bgeigie
 
+import app.fieldtick.codec.Checksums
 import app.fieldtick.detector.DevicePosition
 import app.fieldtick.detector.framing.FramerOutput
 import app.fieldtick.detector.framing.StreamFramer
@@ -71,7 +72,7 @@ object BGeigieProtocol {
     }
 
     /** NMEA XOR over [body] (the characters between `$` and `*`). */
-    fun checksum(body: String): Int = body.fold(0) { acc, c -> acc xor (c.code and 0xFF) }
+    fun checksum(body: String): Int = Checksums.nmeaXor(body)
 
     /** Appends `*CK` to `$body`. */
     fun withChecksum(body: String): String = "$" + body + "*" + "%02X".format(checksum(body))

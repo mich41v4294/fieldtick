@@ -1,5 +1,6 @@
 package app.fieldtick.data.doselog
 
+import app.fieldtick.codec.Csv
 import app.fieldtick.model.DoseLogConfig
 import java.time.Instant
 import java.util.Locale
@@ -44,8 +45,7 @@ object DoseLogCsv {
 
     private fun num(v: Double) = String.format(Locale.ROOT, "%.4f", v)
 
-    private fun guard(s: String) = if (s.isNotEmpty() && s[0] in "=+-@\t\r") "'$s" else s
+    private fun guard(s: String) = Csv.guard(s)
 
-    private fun quote(s: String) =
-        if (s.any { it == ',' || it == '"' || it == '\r' || it == '\n' }) "\"" + s.replace("\"", "\"\"") + "\"" else s
+    private fun quote(s: String) = Csv.quote(s)
 }

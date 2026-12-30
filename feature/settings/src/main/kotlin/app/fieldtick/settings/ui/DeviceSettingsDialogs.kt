@@ -15,14 +15,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.SettingsBackupRestore
-import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,6 +34,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtCheckbox
+import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.settings.DeviceActions
 import app.fieldtick.settings.DeviceRestorePreviewUi
 import app.fieldtick.settings.DeviceUiState
@@ -49,8 +51,6 @@ import app.fieldtick.settings.components.LocalGloveMode
 import app.fieldtick.settings.components.NumberInputDialog
 import app.fieldtick.settings.logic.DeviceAlarmLevels
 import app.fieldtick.settings.logic.Fmt
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
 
 /** Shows the dialog [dialog] of the detector settings, if any. */
 @Composable
@@ -130,20 +130,20 @@ private fun RegisterWriteDialog(onWrite: (Long, Long) -> Unit, onDismiss: () -> 
     val a = parseRegisterNumber(address)
     val v = parseRegisterNumber(value)
     val invalid = stringResource(R.string.error_not_a_number)
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Rounded.WarningAmber, null) },
+        icon = { Icon(Icons.Rounded.Warning, null) },
         title = { Text(stringResource(R.string.device_register_write)) },
         text = {
             Column {
                 Text(stringResource(R.string.device_register_dialog_text), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.size(12.dp))
-                OutlinedTextField(
+                FtTextField(
                     address, { address = it }, singleLine = true, label = { Text(stringResource(R.string.device_register_address)) },
                     isError = address.length > 2 && a == null, supportingText = if (address.length > 2 && a == null) { { Text(invalid) } } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                FtTextField(
                     value, { value = it }, singleLine = true, label = { Text(stringResource(R.string.device_register_value)) },
                     isError = value.isNotBlank() && v == null, supportingText = if (value.isNotBlank() && v == null) { { Text(invalid) } } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), modifier = Modifier.fillMaxWidth(),
@@ -173,7 +173,7 @@ private fun CheckRow(checked: Boolean, onChange: (Boolean) -> Unit, text: String
             .toggleable(checked, role = Role.Checkbox, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked = checked, onCheckedChange = null)
+        FtCheckbox(checked = checked, onCheckedChange = null)
         Spacer(Modifier.size(12.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
@@ -187,7 +187,7 @@ private fun CheckRow(checked: Boolean, onChange: (Boolean) -> Unit, text: String
 internal fun RestorePreviewDialog(preview: DeviceRestorePreviewUi, onRestore: (includeCalibration: Boolean) -> Unit, onDismiss: () -> Unit) {
     var calibration by rememberSaveable { mutableStateOf(false) }
     val changes = preview.changes + if (calibration) preview.calibrationRows.count { it.action == RestoreRowAction.WRITE } else 0
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.SettingsBackupRestore, null) },
         title = { Text(stringResource(R.string.device_restore_q)) },

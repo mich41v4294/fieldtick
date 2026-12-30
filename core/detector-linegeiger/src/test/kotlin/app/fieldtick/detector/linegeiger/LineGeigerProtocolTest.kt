@@ -3,6 +3,8 @@ package app.fieldtick.detector.linegeiger
 import app.fieldtick.detector.Advertisement
 import app.fieldtick.detector.CustomDetectorConfig
 import app.fieldtick.detector.DiscoveredEndpoint
+import app.fieldtick.detector.DetectorIdentity
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DriverRegistry
 import app.fieldtick.detector.MatchConfidence
 import app.fieldtick.detector.NordicUart
@@ -194,6 +196,34 @@ class LineGeigerProtocolTest {
             "BLE Nordic UART (NUS)",
             "BLE HM-10 (FFE0/FFE1)",
         )
+    }
+
+    @Test
+    fun sensorKindFollowsThePreset() {
+        fun kind(preset: LineGeigerPreset, recorded: Boolean = true) = LineGeigerDriver(LineGeigerConfig(preset = preset)).sensorKindFor(
+            DetectorIdentity(
+                "line-geiger", "Generic", "m", "s1", emptyList(), storageKey = "line-geiger:s1",
+                extra = if (recorded) mapOf("preset" to preset.id) else emptyMap(),
+            ),
+        )
+        val expected = mapOf(
+            LineGeigerPreset.MIGHTY_OHM to DetectorSensorKind.GEIGER,
+            LineGeigerPreset.CURIE_BT to DetectorSensorKind.GEIGER,
+            LineGeigerPreset.BARE_CPM to DetectorSensorKind.GEIGER,
+            LineGeigerPreset.BGEIGIE to DetectorSensorKind.GEIGER,
+            LineGeigerPreset.POCKET_GEIGER to DetectorSensorKind.SEMICONDUCTOR,
+            LineGeigerPreset.CUSTOM to DetectorSensorKind.UNKNOWN,
+        )
+        assertThat(expected.keys).containsExactlyElementsIn(LineGeigerPreset.entries)
+        for ((preset, sensor) in expected) {
+            assertThat(kind(preset)).isEqualTo(sensor)
+            assertThat(kind(preset, recorded = false)).isEqualTo(sensor) // falls back to the driver's own preset
+        }
+        // The preset recorded in the identity wins over the installed driver's config.
+        val other = LineGeigerDriver(LineGeigerConfig(preset = LineGeigerPreset.MIGHTY_OHM))
+        val pocket = DetectorIdentity("line-geiger", "Generic", "m", "s1", emptyList(), storageKey = "k", extra = mapOf("preset" to "pocket_geiger"))
+        assertThat(other.sensorKindFor(pocket)).isEqualTo(DetectorSensorKind.SEMICONDUCTOR)
+        assertThat(LineGeigerDriver().sensorKind).isEqualTo(DetectorSensorKind.GEIGER)
     }
 
     private fun bGeigieWithChecksum(body: String): String {

@@ -1,7 +1,7 @@
 package app.fieldtick.importer.trip
 
 import app.fieldtick.data.db.FindWithRock
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SpectrumSnapshot
 import app.fieldtick.data.db.calibrationProvenance

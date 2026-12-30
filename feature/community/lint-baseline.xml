@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.5.3" type="baseline" client="gradle" dependencies="false" name="AGP (9.5.3)" variant="all" version="9.5.3">
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… μSv/h&quot;"
+        errorLine1="            Text(&quot;${CommunityFormat.dose(it)} μSv/h&quot;, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)"
+        errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/community/ui/CommunityComponents.kt"
+            line="506"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… m&quot;"
+        errorLine1="            InfoRow(stringResource(R.string.cm_info_elevation), d.elevationM?.let { &quot;${it.toInt()} m&quot; })"
+        errorLine2="                                                                                    ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/community/ui/CommunityDetail.kt"
+            line="274"
+            column="85"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… m&quot;"
+        errorLine1="        InfoRow(stringResource(R.string.cm_info_elevation), st?.altitudeM?.let { &quot;${it.toInt()} m&quot; })"
+        errorLine2="                                                                                 ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/community/ui/CommunityDetail.kt"
+            line="389"
+            column="82"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… μSv/h&quot;"
+        errorLine1="            OutlinedButton(onClick = { actions.onNavigate(hottest.lat, hottest.lon, &quot;$name · max ${CommunityFormat.dose(hottest.microSvH)} μSv/h&quot;) }) {"
+        errorLine2="                                                                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/community/ui/CommunityDetail.kt"
+            line="502"
+            column="85"/>
+    </issue>
+
+
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… m&quot;"
+        errorLine1="        m &lt; 1_000 -> &quot;${m.roundToInt()} m&quot;"
+        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/community/ui/CommunityFormat.kt"
+            line="54"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;%.1f km&quot;"
+        errorLine1="        m &lt; 10_000 -> String.format(locale, &quot;%.1f km&quot;, m / 1000)"
+        errorLine2="                                            ~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/community/ui/CommunityFormat.kt"
+            line="55"
+            column="45"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… km&quot;"
+        errorLine1="        else -> &quot;${(m / 1000).roundToInt()} km&quot;"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/community/ui/CommunityFormat.kt"
+            line="56"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… μSv/h&quot;"
+        errorLine1="                            Text(&quot;${CommunityFormat.dose(it)} μSv/h&quot;, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)"
+        errorLine2="                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/community/ui/CommunityPanels.kt"
+            line="343"
+            column="34"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… keV&quot;"
+        errorLine1="        drawLabel(tm, &quot;${e1.toInt()} keV&quot;, Offset(size.width - 64.dp.toPx(), size.height - 16.sp.toPx()), label)"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/community/ui/CommunityWidgets.kt"
+            line="215"
+            column="23"/>
+    </issue>
+
+</issues>

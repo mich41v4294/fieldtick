@@ -14,7 +14,7 @@
         android:layout_marginEnd="10dp"
         android:importantForAccessibility="no"
         android:src="@drawable/ic_widget_level_none"
-        android:tint="#2E7D5B" />
+        android:tint="@color/widget_preview_level" />
 
     <LinearLayout
         android:layout_width="wrap_content"
@@ -25,7 +25,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="0.12"
-            android:textColor="@android:color/system_neutral1_900"
+            android:textColor="@color/widget_preview_value"
             android:textSize="30sp"
             android:textStyle="bold"
             tools:ignore="HardcodedText"
@@ -35,7 +35,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="μSv/h"
-            android:textColor="@android:color/system_neutral2_700"
+            android:textColor="@color/widget_preview_unit"
             android:textSize="13sp"
             tools:ignore="HardcodedText"
             xmlns:tools="http://schemas.android.com/tools" />

@@ -1,15 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="map_zoom_in">Přiblížit</string>
-    <string name="map_zoom_out">Oddálit</string>
-    <string name="map_follow">Sledovat moji polohu</string>
-    <string name="map_following">Mapa sleduje vaši polohu</string>
-    <string name="map_not_following">Nesleduje</string>
-    <string name="map_orientation">Natočení mapy</string>
-    <string name="map_heading_up">Ve směru chůze</string>
-    <string name="map_north_up">Sever nahoře</string>
-    <string name="map_show_sources">Zobrazit zdroje mapových dat</string>
-    <string name="map_data_title">Mapová data</string>
     <string name="map_close">Zavřít</string>
     <string name="map_engine_unavailable">Mapový modul není k dispozici: %1$s</string>
 

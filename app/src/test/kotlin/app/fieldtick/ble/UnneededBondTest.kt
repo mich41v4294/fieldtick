@@ -9,7 +9,9 @@ class UnneededBondTest {
     @Test fun aBondIsOnlyAProblemForDetectorsThatUseNoPairing() {
         assertThat(GattTransport.isUnneededBond(Bonding.NONE, BluetoothDevice.BOND_BONDED)).isTrue()
         assertThat(GattTransport.isUnneededBond(Bonding.NONE, BluetoothDevice.BOND_NONE)).isFalse()
-        assertThat(GattTransport.isUnneededBond(Bonding.NONE, BluetoothDevice.BOND_BONDING)).isFalse()
+        // A stale key makes the stack flip BONDED <-> BONDING on every connection: BONDING right after a reconnect is
+        // the same problem (owner log: a detector reconnecting every 30 s with "key missing" each time).
+        assertThat(GattTransport.isUnneededBond(Bonding.NONE, BluetoothDevice.BOND_BONDING)).isTrue()
         Bonding.entries.filter { it != Bonding.NONE }.forEach { b ->
             assertThat(GattTransport.isUnneededBond(b, BluetoothDevice.BOND_BONDED)).isFalse()
         }

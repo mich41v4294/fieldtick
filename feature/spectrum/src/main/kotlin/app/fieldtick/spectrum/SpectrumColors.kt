@@ -7,6 +7,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import app.fieldtick.designsystem.FtChartAlpha
 import app.fieldtick.signal.spectrum.Series
 import app.fieldtick.signal.spectrum.SourceHint
 
@@ -77,10 +78,10 @@ data class SpectrumColors(
                 traceFillBottom = scheme.primary.copy(alpha = if (highContrast) 0.10f else 0.03f),
                 background = scheme.onSurfaceVariant.copy(alpha = if (highContrast) 1f else 0.85f),
                 compare = scheme.tertiary,
-                grid = scheme.outlineVariant.copy(alpha = if (highContrast) 1f else if (dark) 0.55f else 0.75f),
+                grid = scheme.outlineVariant.copy(alpha = if (highContrast) 1f else FtChartAlpha.grid),
                 axisText = if (highContrast) scheme.onSurface else scheme.onSurfaceVariant,
                 text = scheme.onSurface,
-                crosshair = scheme.onSurface.copy(alpha = if (highContrast) 1f else 0.75f),
+                crosshair = scheme.onSurface.copy(alpha = if (highContrast) 1f else FtChartAlpha.cursor),
                 bubble = scheme.inverseSurface,
                 bubbleText = scheme.inverseOnSurface,
                 peakLabelBg = scheme.surfaceContainerHigh.copy(alpha = 0.92f),

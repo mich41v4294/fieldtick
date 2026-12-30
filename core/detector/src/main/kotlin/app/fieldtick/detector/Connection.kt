@@ -1,27 +1,15 @@
 package app.fieldtick.detector
 
+import app.fieldtick.model.Clock
+import app.fieldtick.model.SystemClock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.ClosedReceiveChannelException
+import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.Flow
-import java.time.LocalDateTime
-
-/** Time source of a driver. Production: SystemClock.elapsedRealtime / currentTimeMillis. Tests: virtual. */
-interface DetectorClock {
-    fun elapsedMs(): Long
-    fun wallMs(): Long
-    fun localNow(): LocalDateTime = LocalDateTime.now()
-
-    companion object {
-        val SYSTEM: DetectorClock = object : DetectorClock {
-            private val origin = System.nanoTime()
-            override fun elapsedMs() = (System.nanoTime() - origin) / 1_000_000
-            override fun wallMs() = System.currentTimeMillis()
-        }
-    }
-}
 
 /** What a driver gets from the app. */
 class DriverEnvironment(
-    val clock: DetectorClock = DetectorClock.SYSTEM,
+    val clock: Clock = SystemClock,
     /**
      * The user has experimental detectors enabled (Settings → Diagnostics, on by default). Drivers advertise
      * capabilities backed by a single, unconfirmed protocol source only when this is true, and list
@@ -118,7 +106,75 @@ abstract class BaseDetectorConnection(
     final override val handshakeResult: HandshakeResult? get() = result
 
     protected abstract suspend fun doHandshake(): HandshakeResult
-    protected abstract suspend fun <R> perform(command: DetectorCommand<R>): R
+
+    /**
+     * The identity of the connected detector. Only valid after the handshake succeeded (drivers read it from the
+     * commands and diagnostics they serve, which [execute] only calls then).
+     */
+    protected val ident: DetectorIdentity
+        get() = identity ?: throw DetectorStateException("$driverId: identity read before the handshake finished")
+
+    /**
+     * Runs one command that passed the capability guard. The universal commands (firmware info, diagnostics, settings
+     * snapshot) are answered here from [readFirmwareInfo], [readDiagnostics] and [settingsValues]; a driver with more
+     * commands overrides this and ends its `when` with `else -> super.perform(command)`.
+     */
+    @Suppress("UNCHECKED_CAST")
+    protected open suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
+        DetectorCommand.ReadFirmwareInfo -> readFirmwareInfo() as R
+        is DetectorCommand.ReadDiagnostics -> readDiagnostics(command.experimental) as R
+        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(ident, env.clock.nowMs(), settingsValues()) as R
+        else -> throw IllegalStateException("${command.name} reached perform() without capability")
+    }
+
+    /** Default firmware info: the identity's components and no update path. Override to add model details. */
+    protected open suspend fun readFirmwareInfo(): FirmwareInfo = FirmwareInfo(components = ident.firmware)
+
+    /** Drivers advertising [Capability.DIAGNOSTICS] override this ([experimental] = the user enabled unverified reads). */
+    protected open suspend fun readDiagnostics(experimental: Boolean): DetectorDiagnostics =
+        throw IllegalStateException("$driverId advertises diagnostics without implementing readDiagnostics()")
+
+    /** The values of the settings snapshot (id to display value); empty when the detector has no readable settings. */
+    protected open suspend fun settingsValues(): Map<String, String> = emptyMap()
+
+    /**
+     * The IDENTITY diagnostics section every driver starts with: vendor, model, serial (sensitive) and driver id.
+     * [serialLabel] is the detector's own word for it ("Device ID", "Identifier" ...) and [serialNote] explains a serial
+     * that is not the hardware serial (a Bluetooth address, for example). [extras] come after the driver entry,
+     * [beforeDriver] between the serial and the driver entry. [vendor], [model] (with [modelRaw]) and [serial] override
+     * the identity's values where the driver shows something more specific (the last status, a configured name).
+     */
+    protected fun identitySection(
+        serialLabel: String = "Serial number",
+        serialNote: String? = null,
+        extras: List<DiagnosticEntry> = emptyList(),
+        beforeDriver: List<DiagnosticEntry> = emptyList(),
+        vendor: String? = null,
+        model: String? = null,
+        modelRaw: String? = null,
+        serial: String? = null,
+    ): DiagnosticSection {
+        val id = ident
+        return DiagnosticSection(
+            DiagnosticSectionId.IDENTITY,
+            listOf(
+                DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", vendor ?: id.vendor),
+                DiagnosticEntry(DiagnosticKeys.MODEL, "Model", model ?: id.model, raw = modelRaw),
+                DiagnosticEntry(DiagnosticKeys.SERIAL, serialLabel, serial ?: id.serial, sensitive = true, note = serialNote),
+            ) + beforeDriver + DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId) + extras,
+        )
+    }
+
+    /**
+     * Wires [transport]'s link events to [abort] with one wording for every terminal event (disconnect, detach, lost
+     * permission, blocked while the phone is locked), so a driver cannot forget the USB events. A driver that treats a
+     * disconnect specially (a power-off) passes [onDisconnect]; returning true means "handled, do not abort".
+     */
+    protected fun abortOnLinkEvents(transport: DetectorTransport, onDisconnect: (TransportEvent.Disconnected) -> Boolean = { false }) {
+        transport.setLinkListener { ev ->
+            if (ev !is TransportEvent.Disconnected || !onDisconnect(ev)) linkAbortReason(ev)?.let(::abort)
+        }
+    }
 
     /** Maps driver-specific exceptions to [DetectorException]s. Default: wrap as protocol error. */
     protected open fun translate(e: Throwable): Throwable = when (e) {
@@ -131,6 +187,23 @@ abstract class BaseDetectorConnection(
         if (closed) throw DetectorStateException("connection closed")
         if (poweredOffByUser) throw DetectorStateException("the detector was turned off from the app")
         abortReason?.let { throw DetectorLinkLostException(it) }
+    }
+
+    /**
+     * Runs one receive ([receive], for example `channel.receive()` or `channel.receiveWithin(ms)`) and turns a closed
+     * channel into a [DetectorLinkLostException] with [message]. [recheck] (default) first lets [usable] report the
+     * more specific reason (closed locally, aborted) instead; pass false where the caller has no such check.
+     */
+    protected suspend fun <T> receiveOrLinkLost(
+        message: String = "closed",
+        recheck: Boolean = true,
+        usable: () -> Unit = ::checkUsable,
+        receive: suspend () -> T,
+    ): T = try {
+        receive()
+    } catch (e: ClosedReceiveChannelException) {
+        if (recheck) usable()
+        throw DetectorLinkLostException(message)
     }
 
     /** Drivers call this after sending a power-off (acknowledged or not). */
@@ -157,6 +230,17 @@ abstract class BaseDetectorConnection(
         onAbort(reason)
     }
 
+    /**
+     * For [onAbort]: closes every channel in [channels] with a [DetectorLinkLostException] carrying [reason], so a
+     * pending or later receive fails the same way everywhere. Returns the exception for drivers that also fail a
+     * deferred ("first frame") with it.
+     */
+    protected fun failChannels(reason: String, vararg channels: SendChannel<*>): DetectorLinkLostException {
+        val e = DetectorLinkLostException(reason)
+        channels.forEach { it.close(e) }
+        return e
+    }
+
     /** Fail in-flight I/O (e.g. RadiacodeClient.abort). */
     protected open fun onAbort(reason: String) {}
 
@@ -167,6 +251,15 @@ abstract class BaseDetectorConnection(
     }
 
     protected open suspend fun onClose() {}
+}
+
+/** The `abort` reason for a terminal link [event]; null for events that do not end the link (an MTU change). */
+fun linkAbortReason(event: TransportEvent): String? = when (event) {
+    is TransportEvent.Disconnected -> "link lost: ${event.reason}"
+    is TransportEvent.Detached -> "detached: ${event.reason}"
+    is TransportEvent.PermissionLost -> "permission lost: ${event.reason}"
+    is TransportEvent.BlockedWhileLocked -> "blocked while locked: ${event.reason}"
+    is TransportEvent.MtuChanged -> null
 }
 
 /**

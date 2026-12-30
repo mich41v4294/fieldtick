@@ -16,8 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Dangerous
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Warning
@@ -48,8 +48,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.fieldtick.data.db.FindVisibility
 import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.model.FindVisibility
+import app.fieldtick.designsystem.levelColor
+import app.fieldtick.designsystem.levelInk
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.sessions.R
 import java.util.Locale
@@ -111,10 +113,10 @@ internal fun readableColor(base: Color, background: Color, minimumContrast: Floa
 }
 
 internal fun levelContentOn(level: AlarmLevel, background: Color): Color =
-    readableColor(LevelColors.of(level), background)
+    readableColor(LevelColors.of(level, background.luminance() < 0.5f), background)
 
 internal fun levelContainerOn(level: AlarmLevel, surface: Color, container: Color): Color {
-    val c = LevelColors.of(level)
+    val c = LevelColors.of(level, surface.luminance() < 0.5f)
     return c.copy(alpha = if (surface.luminance() < 0.4f) 0.30f else 0.14f).compositeOver(container)
 }
 
@@ -170,14 +172,14 @@ fun LevelShape(level: AlarmLevel, modifier: Modifier = Modifier, size: Dp = 44.d
         AlarmLevel.DANGER -> MaterialShapes.Burst
         AlarmLevel.CONNECTION_LOST -> MaterialShapes.Ghostish
     }
-    val color = LevelColors.of(level)
+    val color = levelColor(level)
     Box(
         modifier
             .size(size)
             .background(color, polygon.toShape()),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(levelIcon(level), levelLabel(level), Modifier.size(size * 0.45f), tint = Color.White)
+        Icon(levelIcon(level), levelLabel(level), Modifier.size(size * 0.45f), tint = levelInk(level))
     }
 }
 

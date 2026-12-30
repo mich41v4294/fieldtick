@@ -38,11 +38,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -58,7 +56,9 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.LocalGloveMode
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.settings.BackupStatus
 import app.fieldtick.settings.BackupTargetKind
 import app.fieldtick.settings.BackupUiState
@@ -77,9 +77,9 @@ import app.fieldtick.settings.components.NoticeButton
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.NoticeTextButton
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SettingsScaffold
-import app.fieldtick.settings.components.ShapeIcon
+import app.fieldtick.designsystem.FtShapeIcon
 import app.fieldtick.settings.components.SwitchRow
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
@@ -125,14 +125,14 @@ fun BackupSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     NavRow(
                         it, stringResource(R.string.backup_folder_choose), onClick = actions::onChooseBackupFolder,
                         summary = stringResource(R.string.backup_folder_choose_summary),
-                        leading = { RowIcon(Icons.Rounded.CreateNewFolder) }, showChevron = false,
+                        leading = { FtRowIcon(Icons.Rounded.CreateNewFolder) }, showChevron = false,
                     )
                 }
             } else {
                 row {
                     ContentRow(
                         it,
-                        leading = { RowIcon(Icons.Rounded.Folder) },
+                        leading = { FtRowIcon(Icons.Rounded.Folder) },
                         trailing = { FtTonalButton(onClick = actions::onChooseBackupFolder) { Text(stringResource(R.string.backup_folder_change)) } },
                         supporting = {
                             Text(
@@ -146,7 +146,7 @@ fun BackupSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     SwitchRow(
                         it, stringResource(R.string.backup_folder_daily), folder.daily,
                         { v -> actions.onFolderBackupChange(folder.copy(daily = v)) },
-                        leading = { RowIcon(Icons.Rounded.Schedule) },
+                        leading = { FtRowIcon(Icons.Rounded.Schedule) },
                     )
                 }
                 row {
@@ -154,14 +154,14 @@ fun BackupSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                         it, stringResource(R.string.backup_folder_after_session), folder.afterSession,
                         { v -> actions.onFolderBackupChange(folder.copy(afterSession = v)) },
                         summary = stringResource(R.string.backup_folder_after_session_summary),
-                        leading = { RowIcon(Icons.Rounded.History) },
+                        leading = { FtRowIcon(Icons.Rounded.History) },
                     )
                 }
                 row {
                     SwitchRow(
                         it, stringResource(R.string.backup_folder_charging), folder.chargingOnly,
                         { v -> actions.onFolderBackupChange(folder.copy(chargingOnly = v)) },
-                        leading = { RowIcon(Icons.Rounded.BatteryChargingFull) },
+                        leading = { FtRowIcon(Icons.Rounded.BatteryChargingFull) },
                     )
                 }
                 row {
@@ -176,14 +176,14 @@ fun BackupSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                 row {
                     NavRow(
                         it, stringResource(R.string.backup_folder_now), onClick = actions::onFolderBackupNow,
-                        leading = { RowIcon(Icons.Rounded.PlayArrow) }, showChevron = false,
+                        leading = { FtRowIcon(Icons.Rounded.PlayArrow) }, showChevron = false,
                     )
                 }
                 row {
                     NavRow(
                         it, stringResource(R.string.backup_folder_remove), onClick = { confirmRemoveFolder = true },
                         summary = stringResource(R.string.backup_folder_remove_summary),
-                        leading = { RowIcon(Icons.Rounded.FolderOff) }, showChevron = false,
+                        leading = { FtRowIcon(Icons.Rounded.FolderOff) }, showChevron = false,
                     )
                 }
             }
@@ -197,7 +197,7 @@ fun BackupSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     onSelect = actions::onBackupReminderChange,
                     label = { d -> if (d == 0) stringResource(R.string.backup_reminder_off) else pluralStringResource(R.plurals.backup_reminder_days, d, d) },
                     summary = stringResource(R.string.backup_reminder_summary),
-                    leading = { RowIcon(Icons.Rounded.NotificationsActive) },
+                    leading = { FtRowIcon(Icons.Rounded.NotificationsActive) },
                 )
             }
         }
@@ -207,21 +207,21 @@ fun BackupSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                 NavRow(
                     it, stringResource(R.string.backup_import), onClick = { confirmImport = true },
                     summary = stringResource(R.string.backup_import_summary),
-                    leading = { RowIcon(Icons.Rounded.Restore) }, enabled = !b.localBusy, showChevron = false,
+                    leading = { FtRowIcon(Icons.Rounded.Restore) }, enabled = !b.localBusy, showChevron = false,
                 )
             }
             row {
                 NavRow(
                     it, stringResource(R.string.backup_app_settings_export), onClick = actions::onExportAppSettings,
                     summary = stringResource(R.string.backup_app_settings_export_summary),
-                    leading = { RowIcon(Icons.Rounded.SaveAlt) }, showChevron = false,
+                    leading = { FtRowIcon(Icons.Rounded.SaveAlt) }, showChevron = false,
                 )
             }
             row {
                 NavRow(
                     it, stringResource(R.string.backup_app_settings_import), onClick = actions::onImportAppSettings,
                     summary = stringResource(R.string.backup_app_settings_import_summary),
-                    leading = { RowIcon(Icons.Rounded.FileUpload) }, showChevron = false,
+                    leading = { FtRowIcon(Icons.Rounded.FileUpload) }, showChevron = false,
                 )
             }
         }
@@ -275,7 +275,7 @@ private fun BackupHero(b: BackupUiState, actions: SettingsActions) {
     ) {
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ShapeIcon(
+                FtShapeIcon(
                     Icons.Rounded.Backup, MaterialShapes.Cookie4Sided.toShape(),
                     container = if (due) cs.tertiary else cs.primaryContainer,
                     content = if (due) cs.onTertiary else cs.onPrimaryContainer,
@@ -301,7 +301,7 @@ private fun BackupHero(b: BackupUiState, actions: SettingsActions) {
                 if (p == null) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
                 else LinearWavyProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.size(16.dp))
-                OutlinedButton(
+                FtSecondaryButton(
                     onClick = actions::onCancelBackupTask,
                     modifier = Modifier.fillMaxWidth().heightIn(min = buttonHeight),
                 ) { Text(stringResource(R.string.action_cancel)) }
@@ -427,7 +427,7 @@ internal fun PendingRestoreBanner(state: SettingsUiState, actions: SettingsActio
         kind = if (blocked) NoticeKind.ERROR else NoticeKind.WARNING,
         title = stringResource(if (blocked) R.string.backup_blocked_title else R.string.backup_pending_title),
         body = if (blocked) {
-            stringResource(R.string.backup_blocked_body, state.pendingRestoreBlockedAtMs?.let { relativeTime(it) } ?: "—")
+            stringResource(R.string.backup_blocked_body, state.pendingRestoreBlockedAtMs?.let { relativeTime(it) } ?: UnitFormat.DASH)
         } else {
             stringResource(R.string.backup_pending_body)
         },

@@ -1,10 +1,20 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtCheckbox
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtBarSize
+import app.fieldtick.designsystem.FtScreenScaffold
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.animation.animateContentSize
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import app.fieldtick.designsystem.FtSearchField
+import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.onSecondaryClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.toggleable
@@ -26,40 +36,26 @@ import androidx.compose.foundation.lazy.LazyRow
 import app.fieldtick.designsystem.ftHorizontalEdgeFade
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Hiking
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -67,9 +63,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -85,16 +78,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -212,44 +202,25 @@ fun SessionsScreen(
     val selectionMode = selected.isNotEmpty()
     BackHandler(enabled = selectionMode) { selection = emptySet() }
 
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    Scaffold(
-        modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
-        snackbarHost = { FtSnackbarHost(snackbar) },
-        topBar = {
-            Column {
-                if (selectionMode) {
-                    AdaptiveTopAppBar(
-                        title = { Text(pluralStringResource(R.plurals.st_trip_selected, selected.size, selected.size)) },
-                        navigationIcon = {
-                            IconButton(onClick = { selection = emptySet() }) {
-                                Icon(Icons.Rounded.Close, stringResource(R.string.st_trip_cancel_selection))
-                            }
-                        },
-                        actions = {
-                            IconButton(onClick = { actions.onShareTrip(selected); selection = emptySet() }) {
-                                Icon(Icons.Rounded.IosShare, stringResource(R.string.st_trip_title))
-                            }
-                        },
-                        scrollBehavior = scroll,
-                    )
-                } else {
-                    AdaptiveTopAppBar(
-                        large = true,
-                        title = { Text(stringResource(R.string.st_sessions_title), modifier = Modifier.semantics { heading() }) },
-                        subtitle = {
-                            // Always present once loaded, so the bar keeps the same height for an empty list.
-                            if (remainingCount > 0 || !state.loading) Text(pluralStringResource(R.plurals.st_sessions_count, remainingCount, remainingCount))
-                        },
-                        actions = {
-                            IconButton(onClick = actions::onOpenDoseLog) { Icon(Icons.Rounded.BarChart, stringResource(R.string.st_dose_log)) }
-                        },
-                        scrollBehavior = scroll,
-                    )
-                }
-                RecordsTabRow(RecordsTab.SESSIONS, actions::onTabSelected)
+    FtScreenScaffold(
+        title = if (selectionMode) pluralStringResource(R.plurals.st_trip_selected, selected.size, selected.size) else stringResource(R.string.st_sessions_title),
+        modifier = modifier,
+        // Always present once loaded, so the bar keeps the same height for an empty list.
+        subtitle = if (!selectionMode && (remainingCount > 0 || !state.loading)) pluralStringResource(R.plurals.st_sessions_count, remainingCount, remainingCount) else null,
+        barSize = if (selectionMode) FtBarSize.Medium else FtBarSize.Large,
+        containerColor = MaterialTheme.colorScheme.surface,
+        navigationIcon = if (selectionMode) {
+            { FtIconButton(Icons.Rounded.Close, stringResource(R.string.st_trip_cancel_selection), onClick = { selection = emptySet() }) }
+        } else null,
+        actions = {
+            if (selectionMode) {
+                FtIconButton(Icons.Rounded.IosShare, stringResource(R.string.st_trip_title), onClick = { actions.onShareTrip(selected); selection = emptySet() })
+            } else {
+                FtIconButton(Icons.Rounded.BarChart, stringResource(R.string.st_dose_log), onClick = actions::onOpenDoseLog)
             }
         },
+        snackbarHost = { FtSnackbarHost(snackbar) },
+        topBarFooter = { RecordsTabRow(RecordsTab.SESSIONS, actions::onTabSelected) },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -315,7 +286,7 @@ fun SessionsScreen(
     }
     deleting?.let { s ->
         var alsoFinds by rememberSaveable { mutableStateOf(false) }
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { deleting = null },
             icon = { Icon(Icons.Rounded.Delete, null) },
             title = { Text(stringResource(R.string.st_delete_session_title)) },
@@ -327,7 +298,7 @@ fun SessionsScreen(
                             Modifier.fillMaxWidth().padding(top = 12.dp).toggleable(alsoFinds, role = Role.Checkbox, onValueChange = { alsoFinds = it }),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Checkbox(alsoFinds, null, modifier = Modifier.padding(end = 12.dp))
+                            FtCheckbox(alsoFinds, null, modifier = Modifier.padding(end = 12.dp))
                             Text(stringResource(R.string.st_delete_session_finds))
                         }
                     }
@@ -341,82 +312,14 @@ fun SessionsScreen(
     }
 }
 
-/**
- * Medium flexible (expressive) app bar normally; a compact single-row bar when the window is short
- * (landscape phone), so content keeps most of the height.
- */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun AdaptiveTopAppBar(
-    title: @Composable () -> Unit,
-    subtitle: @Composable () -> Unit = {},
-    navigationIcon: @Composable () -> Unit = {},
-    actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
-    scrollBehavior: androidx.compose.material3.TopAppBarScrollBehavior,
-    large: Boolean = false,
-) {
-    val heightDp = with(androidx.compose.ui.platform.LocalDensity.current) {
-        androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp()
-    }
-    if (heightDp < 600.dp) {
-        androidx.compose.material3.TopAppBar(
-            title = {
-                Column {
-                    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.titleMedium) { title() }
-                    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.labelMedium) { subtitle() }
-                }
-            },
-            navigationIcon = navigationIcon,
-            actions = actions,
-            scrollBehavior = scrollBehavior,
-        )
-    } else if (large) {
-        LargeFlexibleTopAppBar(
-            title = title,
-            subtitle = subtitle,
-            navigationIcon = navigationIcon,
-            actions = actions,
-            scrollBehavior = scrollBehavior,
-        )
-    } else {
-        androidx.compose.material3.MediumFlexibleTopAppBar(
-            title = title,
-            subtitle = subtitle,
-            navigationIcon = navigationIcon,
-            actions = actions,
-            scrollBehavior = scrollBehavior,
-        )
-    }
-}
-
-@Composable
-internal fun BackButton(onBack: (() -> Unit)?) {
-    if (onBack != null) {
-        IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.st_back))
-        }
-    }
-}
-
 @Composable
 private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    TextField(
-        value = query,
-        onValueChange = onChange,
-        modifier = modifier.fillMaxWidth(),
-        placeholder = { Text(stringResource(R.string.st_search_sessions)) },
-        leadingIcon = { Icon(Icons.Rounded.Search, null) },
-        trailingIcon = {
-            if (query.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.st_clear_search)) }
-        },
-        singleLine = true,
-        shape = CircleShape,
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-        ),
+    FtSearchField(
+        query = query,
+        onQueryChange = onChange,
+        placeholder = stringResource(R.string.st_search_sessions),
+        clearLabel = stringResource(R.string.st_clear_search),
+        modifier = modifier,
     )
 }
 
@@ -439,7 +342,7 @@ private fun FilterRow(selected: SessionFilter, onChange: (SessionFilter) -> Unit
                     SessionFilter.SHARED -> R.string.st_filter_shared
                 },
             )
-            FilterChip(
+            FtFilterChip(
                 selected = selected == f,
                 onClick = { onChange(if (selected == f && f != SessionFilter.ALL) SessionFilter.ALL else f) },
                 label = { Text(label) },
@@ -545,7 +448,7 @@ fun SessionRow(
     ) {
         Row(Modifier.padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
             if (selectionMode) {
-                Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(end = 10.dp, top = 10.dp))
+                FtCheckbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(end = 10.dp, top = 10.dp))
             }
             LevelShape(item.level, size = 44.dp)
             Spacer(Modifier.size(14.dp))
@@ -588,20 +491,20 @@ fun SessionRow(
                 }
             }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.st_more)) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(renameLabel) }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { menu = false; onRename() })
-                    DropdownMenuItem(
+                FtIconButton(Icons.Rounded.MoreVert, stringResource(R.string.st_more), onClick = { menu = true })
+                FtMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    FtMenuItem(text = { Text(renameLabel) }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { menu = false; onRename() })
+                    FtMenuItem(
                         text = { Text(privacyLabel) },
                         leadingIcon = { Icon(if (item.isPrivate) Icons.Rounded.Public else Icons.Rounded.Lock, null) },
                         onClick = { menu = false; onTogglePrivate() },
                     )
-                    DropdownMenuItem(
+                    FtMenuItem(
                         text = { Text(stringResource(R.string.st_export)) },
                         leadingIcon = { Icon(Icons.Rounded.IosShare, null) },
                         onClick = { menu = false; onExport() },
                     )
-                    DropdownMenuItem(
+                    FtMenuItem(
                         text = { Text(deleteLabel) },
                         leadingIcon = { Icon(Icons.Rounded.Delete, null) },
                         enabled = !item.isActive,
@@ -635,13 +538,13 @@ internal fun RenameDialog(
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
     var note by rememberSaveable { mutableStateOf(initialNote) }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.widthIn(max = 480.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.st_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(
+                FtTextField(name, { name = it }, label = { Text(stringResource(R.string.st_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                FtTextField(
                     note, { note = it },
                     label = { Text(stringResource(R.string.st_note)) },
                     placeholder = { Text(stringResource(R.string.st_session_note_hint)) },

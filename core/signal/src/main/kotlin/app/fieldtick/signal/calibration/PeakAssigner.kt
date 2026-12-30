@@ -1,5 +1,6 @@
 package app.fieldtick.signal.calibration
 
+import app.fieldtick.model.chart.Series
 import app.fieldtick.signal.spectrum.EnergyCalibration
 import app.fieldtick.signal.spectrum.EnergyResolution
 import app.fieldtick.signal.spectrum.PeakFit
@@ -120,7 +121,7 @@ object PeakAssigner {
             (f.fwhm * kev / model.fwhmKeV(p.line.energyKeV)).takeIf { it.isFinite() && it > 0 }
         }.sorted()
         if (ratios.isEmpty()) return model
-        val median = if (ratios.size % 2 == 1) ratios[ratios.size / 2] else (ratios[ratios.size / 2 - 1] + ratios[ratios.size / 2]) / 2
+        val median = Series.median(ratios.toDoubleArray())
         if (abs(median - 1) < 0.15) return model
         return EnergyResolution(model.fwhmAt662 * median.coerceIn(0.2, 1.8))
     }
@@ -267,7 +268,7 @@ object PeakAssigner {
         val found = peaks.filter { it.channel != null && it.expectedChannel != null && it.expectedChannel > 0 }
         if (found.size < 2) return peaks
         val ratios = found.map { it.channel!! / it.expectedChannel!! }.sorted()
-        val ratio = ratios[ratios.size / 2]
+        val ratio = Series.upperMedian(ratios.toDoubleArray())
         fun deviation(p: AssignedPeak) = if (p.manual) -1.0 else abs(p.channel!! - p.expectedChannel!! * ratio)
         val dropped = HashSet<AssignedPeak>()
         val ordered = found.sortedBy { it.line.energyKeV }
@@ -299,12 +300,8 @@ object PeakAssigner {
 
     /** Channel of the strongest smoothed excess over the straight line between the window ends, not within 2 channels of an end. */
     private fun strongestInterior(counts: DoubleArray, lo: Int, hi: Int, smoothHalf: Int, flank: Int, expected: Double, priorWidth: Double): Int? {
-        fun smooth(i: Int): Double {
-            var s = 0.0
-            var c = 0
-            for (k in max(0, i - smoothHalf)..min(counts.size - 1, i + smoothHalf)) { s += counts[k]; c++ }
-            return s / c
-        }
+        val smoothed = Series.movingAverage(counts, smoothHalf, Series.Edge.CLAMP)
+        fun smooth(i: Int): Double = smoothed[i]
         val ends = max(2, smoothHalf)
         val bl = (lo until lo + ends).map { smooth(it) }.average()
         val br = (hi - ends + 1..hi).map { smooth(it) }.average()

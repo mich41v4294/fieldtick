@@ -5,17 +5,17 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import app.fieldtick.android.isGranted
+import app.fieldtick.drive.DriveBackup
 import app.fieldtick.drive.DriveBackupException
 import app.fieldtick.drive.DriveBackupManager
 import app.fieldtick.drive.DriveBackupState
@@ -110,7 +110,7 @@ class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineW
         const val TRIGGER_AFTER_SESSION = "after_session"
         const val MAX_ATTEMPTS = 5
 
-        const val CHANNEL_ID = "fieldtick_drive_backup"
+        const val CHANNEL_ID = DriveBackup.NOTIFICATION_CHANNEL_ID
         const val NOTIFICATION_ID = 0x0D41
         const val FAILURE_NOTIFICATION_ID = 0x0D42
 
@@ -129,7 +129,7 @@ class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineW
         private fun progressNotification(context: Context, progress: Float?): Notification {
             ensureChannel(context)
             return NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.stat_sys_upload)
+                .setSmallIcon(R.drawable.ic_stat_drive_upload)
                 .setContentTitle(context.getString(R.string.drive_worker_progress_title))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
@@ -146,7 +146,7 @@ class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineW
 
         private fun canNotify(context: Context): Boolean =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                context.isGranted(Manifest.permission.POST_NOTIFICATIONS)
             } else {
                 NotificationManagerCompat.from(context).areNotificationsEnabled()
             }
@@ -171,7 +171,7 @@ class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineW
             nm.notify(
                 FAILURE_NOTIFICATION_ID,
                 NotificationCompat.Builder(context, CHANNEL_ID)
-                    .setSmallIcon(android.R.drawable.stat_notify_error)
+                    .setSmallIcon(R.drawable.ic_stat_drive_error)
                     .setContentTitle(context.getString(R.string.drive_worker_failed_title))
                     .setContentText(message)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(message))

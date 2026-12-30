@@ -13,6 +13,7 @@ import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.Sample
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -70,7 +71,7 @@ class FieldTickStore(
             deviceDriver = deviceDriver, deviceKey = deviceKey, firmwareBuild = firmwareBuild,
             resumeWithinMs = resumeWithinMs,
         )
-        val start = if (r.resumed) runCatching { sessions.getSession(r.sessionId)?.startWallMs }.getOrNull() else null
+        val start = if (r.resumed) runCatchingCancellable { sessions.getSession(r.sessionId)?.startWallMs }.getOrNull() else null
         return Recorder(r, start, pressureLeases, pressureLeases?.acquire())
     }
 

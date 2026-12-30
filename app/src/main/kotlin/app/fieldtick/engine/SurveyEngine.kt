@@ -8,67 +8,73 @@ import app.fieldtick.alarms.AlarmKind
 import app.fieldtick.alarms.AlarmState
 import app.fieldtick.alarms.AlarmUpdate
 import app.fieldtick.alarms.DeviceAlarmEvent
-import app.fieldtick.alarms.DeviceAlarmLevels
 import app.fieldtick.alarms.DeviceAlarmKind
+import app.fieldtick.alarms.DeviceAlarmLevels
 import app.fieldtick.audio.AlertKind
 import app.fieldtick.audio.AudioAlert
 import app.fieldtick.audio.AudioReading
 import app.fieldtick.audio.WatchCoverage
 import app.fieldtick.audio.media.HeadsetGesture
+import app.fieldtick.audio.speech.RockPrompt
 import app.fieldtick.data.SessionStats
 import app.fieldtick.data.db.EventKinds
+import app.fieldtick.data.db.Find
+import app.fieldtick.model.FindVisibility
+import app.fieldtick.data.db.RockMeasurement
+import app.fieldtick.data.db.SessionSpectrumRow
+import app.fieldtick.data.db.SpectrumSnapshot
+import app.fieldtick.data.db.withVisibility
 import app.fieldtick.data.doselog.DeviceDoseTracker
 import app.fieldtick.data.doselog.DoseMath
-import app.fieldtick.data.db.Find
-import app.fieldtick.data.db.FindVisibility
-import app.fieldtick.data.db.withVisibility
-import app.fieldtick.data.db.RockMeasurement
-import app.fieldtick.data.db.SpectrumSnapshot
-import app.fieldtick.data.db.SessionSpectrumRow
 import app.fieldtick.data.settings.DeviceBackground
-import app.fieldtick.model.AlarmConfig
-import app.fieldtick.model.AlarmLevel
-import app.fieldtick.model.AppSettings
-import app.fieldtick.model.CalibrationProvenance
-import app.fieldtick.model.CalibrationSourceKind
-import app.fieldtick.model.GeoFix
-import app.fieldtick.model.LinkState
-import app.fieldtick.model.Sample
+import app.fieldtick.detector.AlertSource
 import app.fieldtick.detector.Capability
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DetectorStateException
 import app.fieldtick.detector.DeviceAlarmSettings
-import app.fieldtick.detector.AlertSource
 import app.fieldtick.detector.HandshakeResult
+import app.fieldtick.detector.InstalledDrivers
 import app.fieldtick.detector.UnsupportedCapabilityException
+import app.fieldtick.model.AlarmConfig
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.AppSettings
+import app.fieldtick.model.CalibrationProvenance
+import app.fieldtick.model.CalibrationSourceKind
+import app.fieldtick.model.Clock
+import app.fieldtick.model.GeoFix
+import app.fieldtick.model.LinkState
+import app.fieldtick.model.Sample
 import app.fieldtick.session.DeviceSession
 import app.fieldtick.session.DeviceUpdate
 import app.fieldtick.session.SessionState
 import app.fieldtick.session.Target
 import app.fieldtick.session.isSimulated
-import app.fieldtick.signal.BackgroundState
-import app.fieldtick.signal.RockPhase
-import app.fieldtick.signal.RockResult
 import app.fieldtick.signal.BackgroundSource
+import app.fieldtick.signal.BackgroundState
+import app.fieldtick.signal.HotspotEventType
 import app.fieldtick.signal.RockAssessment
+import app.fieldtick.signal.RockPhase
 import app.fieldtick.signal.RockProtocol
 import app.fieldtick.signal.RockProtocolSetup
-import app.fieldtick.signal.spectrum.Series
-import app.fieldtick.audio.speech.RockPrompt
+import app.fieldtick.signal.RockResult
 import app.fieldtick.signal.SignalConfig
 import app.fieldtick.signal.SignalProcessor
 import app.fieldtick.signal.SignalSnapshot
-import app.fieldtick.signal.HotspotEventType
+import app.fieldtick.signal.spectrum.EnergyCalibration
 import app.fieldtick.signal.spectrum.IsotopeClassifier
 import app.fieldtick.signal.spectrum.IsotopeHint
+import app.fieldtick.signal.spectrum.Series
 import app.fieldtick.signal.spectrum.SpectrumData
-import app.fieldtick.signal.spectrum.EnergyCalibration
 import app.fieldtick.wearbridge.AlarmMessage
 import app.fieldtick.wearbridge.LiveFrame
 import app.fieldtick.wearbridge.WatchAction
 import app.fieldtick.wearbridge.WatchSettingsMessage
+import java.time.LocalDateTime
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -79,26 +85,25 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.time.LocalDateTime
-import kotlin.math.roundToInt
-import kotlin.math.sqrt
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /** [runCatching] that lets cancellation propagate (never swallow a CancellationException). */
 internal suspend inline fun <T> runSafe(block: () -> T): Result<T> = try {
@@ -172,7 +177,7 @@ class SurveyEngine(
     private val notifier: AlarmNotifier,
     private val location: LocationPort,
     private val phoneBattery: PhoneBatteryPort,
-    private val clock: SurveyClock,
+    private val clock: Clock,
     parentScope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
     /** For CPU work off the engine thread (isotope classification). */
@@ -633,9 +638,9 @@ class SurveyEngine(
         log("survey stopped")
         if (r != null) {
             val chosen = chosenFix(clock.elapsedMs())
-            integrations.onSessionEvent(_state.value, "stopped", r.sessionId, r.startWallMs, clock.wallMs(), chosen?.fix, chosen?.fromDetector == true)
+            integrations.onSessionEvent(_state.value, "stopped", r.sessionId, r.startWallMs, clock.nowMs(), chosen?.fix, chosen?.fromDetector == true)
             deviceDoseTracker.last()?.let { (v, wall) -> r.event(DoseMath.DEVICE_DOSE_EVENT, AlarmLevel.NONE, DoseMath.counterPayload(v), wall) }
-            r.event(EventKinds.DISCONNECTED, payload = "{\"reason\":\"survey stopped\"}", wallMs = clock.wallMs())
+            r.event(EventKinds.DISCONNECTED, payload = "{\"reason\":\"survey stopped\"}", wallMs = clock.nowMs())
             withContext(NonCancellable) {
                 try {
                     // Bounded: a wedged database must not hold the lifecycle lock (and block the next Start).
@@ -692,11 +697,11 @@ class SurveyEngine(
             is DeviceUpdate.DeviceEvents -> onDeviceEvents(u)
             is DeviceUpdate.LinkLost -> {
                 summariseBackfill()
-                recorder?.event(EventKinds.DISCONNECTED, payload = jsonString("reason", u.reason ?: ""), wallMs = clock.wallMs())
+                recorder?.event(EventKinds.DISCONNECTED, payload = jsonString("reason", u.reason ?: ""), wallMs = clock.nowMs())
             }
             is DeviceUpdate.PoweredOff -> {
                 log("detector turned off from the app: ending the survey")
-                recorder?.event(EventKinds.DISCONNECTED, payload = jsonString("reason", "detector turned off from the app"), wallMs = clock.wallMs())
+                recorder?.event(EventKinds.DISCONNECTED, payload = jsonString("reason", "detector turned off from the app"), wallMs = clock.nowMs())
                 _state.update { it.copy(detectorPoweredOff = true) }
                 // The normal stop path: final DISCONNECTED frame to the watch (disarms its guard), recording closed.
                 stopSurvey()
@@ -741,7 +746,7 @@ class SurveyEngine(
         recorder?.event(
             EventKinds.CONNECTED,
             payload = if (transport != null) jsonObject("serial" to id.serial, "transport" to transport.name) else jsonString("serial", id.serial),
-            wallMs = clock.wallMs(),
+            wallMs = clock.nowMs(),
         )
         publishBackground()
         publishDevice(device.state.value)
@@ -792,8 +797,8 @@ class SurveyEngine(
         val snap = last ?: return
         lastDataElapsed = now
         currentSnap = snap
-        deviceDoseTracker.offer(_state.value.device?.deviceDoseMicroSv, clock.wallMs())?.let {
-            recorder?.event(DoseMath.DEVICE_DOSE_EVENT, AlarmLevel.NONE, DoseMath.counterPayload(it), clock.wallMs())
+        deviceDoseTracker.offer(_state.value.device?.deviceDoseMicroSv, clock.nowMs())?.let {
+            recorder?.event(DoseMath.DEVICE_DOSE_EVENT, AlarmLevel.NONE, DoseMath.counterPayload(it), clock.nowMs())
         }
         // Publish the reading first: whatever fails below must not freeze the value shown (UI, notification, watch)
         // while the freshness stamp above says data is flowing. A stop/start may have changed the epoch while
@@ -988,7 +993,7 @@ class SurveyEngine(
         /** Announced raises/escalations/re-alerts: worth a buzz (clears and de-escalations are not). */
         var alertingPhone = false
         var alertingWatch = false
-        val wall = clock.wallMs()
+        val wall = clock.nowMs()
         for (e in upd.events) {
             recorder?.event(
                 if (e.type == AlarmEventType.CLEARED) EventKinds.ALARM_CLEARED else EventKinds.ALARM,
@@ -1122,7 +1127,7 @@ class SurveyEngine(
             if (!running || epoch != commandEpoch) return@post
             val st = alarms.acknowledge(null, clock.elapsedMs())
             publishAlarms(st)
-            val wall = clock.wallMs()
+            val wall = clock.nowMs()
             recorder?.event("alarm_ack", st.level, "", wall)
             val chosen = chosenFix(clock.elapsedMs())
             integrations.onAlarmAcknowledged(_state.value, st.level, wall, chosen?.fix, chosen?.fromDetector == true)
@@ -1290,7 +1295,7 @@ class SurveyEngine(
             AlarmInfo(rest.maxOfOrNull { it.level } ?: AlarmLevel.NONE, rest)
         }
         return LiveFrame(
-            timestampMs = r?.wallMs ?: clock.wallMs(),
+            timestampMs = r?.wallMs ?: clock.nowMs(),
             doseRateMicroSvH = r?.doseRateMicroSvH?.toFloat() ?: Float.NaN,
             cps = r?.cps?.toFloat() ?: Float.NaN,
             cpsErrPct = r?.cpsErrPct?.toFloat() ?: Float.NaN,
@@ -1350,7 +1355,7 @@ class SurveyEngine(
                     cpsPerMicroSvH = hs.profile.cpsPerMicroSvH, batteryPct = s.batteryPct.takeIf { b -> b >= 0 }, charging = s.charging,
                     temperatureC = s.temperatureC, deviceDoseMicroSv = s.deviceDoseMicroSv, configSource = id.extra["layouts"],
                     recordCounts = s.recordCounts, incompleteBuffers = s.incompleteBuffers, alarmRegisters = alarmRegisters,
-                    driverId = id.driverId, vendor = id.vendor, storageKey = id.storageKey, capabilities = hs.capabilities,
+                    driverId = id.driverId, vendor = id.vendor, sensorKind = InstalledDrivers.sensorKindOf(id), storageKey = id.storageKey, capabilities = hs.capabilities,
                     doseRateDerived = Capability.DOSE_RATE !in hs.capabilities, simulated = id.simulated,
                     bootloader = id.firmware.firstOrNull { f -> f.id == DetectorIdentity.FW_BOOTLOADER }?.version,
                 ),
@@ -1460,7 +1465,7 @@ class SurveyEngine(
     override fun finishBackgroundCaptureNow() {
         post {
             val p = processor ?: return@post
-            val b = p.finishBackgroundCaptureNow(clock.wallMs())
+            val b = p.finishBackgroundCaptureNow(clock.nowMs())
             if (b == null) {
                 log("background capture too short (< 10 s); keep it running or cancel")
                 return@post
@@ -1601,7 +1606,7 @@ class SurveyEngine(
         if (!p.pinpointActive) {
             if (pinpointOnWatch) {
                 pinpointOnWatch = false
-                watchOutput.trySend(WatchOutput.Pinpoint(app.fieldtick.wearbridge.PinpointMessage(clock.wallMs(), active = false, surveyEpoch = epoch.toLong())))
+                watchOutput.trySend(WatchOutput.Pinpoint(app.fieldtick.wearbridge.PinpointMessage(clock.nowMs(), active = false, surveyEpoch = epoch.toLong())))
             }
             return
         }
@@ -1611,7 +1616,7 @@ class SurveyEngine(
         watchOutput.trySend(
             WatchOutput.Pinpoint(
                 app.fieldtick.wearbridge.PinpointMessage(
-                    timestampMs = clock.wallMs(), active = true, waiting = st == null, atPeak = st?.atPeak == true, audio = p.pinpointAudio,
+                    timestampMs = clock.nowMs(), active = true, waiting = st == null, atPeak = st?.atPeak == true, audio = p.pinpointAudio,
                     percent = st?.percent ?: 0, holdPercent = st?.holdPercent ?: 0,
                     trend = when (st?.trend) {
                         app.fieldtick.signal.peak.PinpointTrend.HOTTER -> app.fieldtick.wearbridge.PinpointTrend.HOTTER
@@ -1626,7 +1631,7 @@ class SurveyEngine(
     }
 
     override fun requestPeakEstimate() {
-        post { locatePeak(clock.wallMs(), auto = false) }
+        post { locatePeak(clock.nowMs(), auto = false) }
     }
 
     override fun dismissPeak() {
@@ -1725,7 +1730,7 @@ class SurveyEngine(
             if (!running || epoch != commandEpoch) return@post
             log("recording stopped (session ${r.sessionId})")
             val chosen = chosenFix(clock.elapsedMs())
-            integrations.onSessionEvent(_state.value, "stopped", r.sessionId, r.startWallMs, clock.wallMs(), chosen?.fix, chosen?.fromDetector == true)
+            integrations.onSessionEvent(_state.value, "stopped", r.sessionId, r.startWallMs, clock.nowMs(), chosen?.fix, chosen?.fromDetector == true)
         }
     }
 
@@ -1752,12 +1757,12 @@ class SurveyEngine(
                 r.event(
                     EventKinds.CONNECTED,
                     payload = if (transport != null) jsonObject("serial" to id.serial, "transport" to transport.name) else jsonString("serial", id.serial),
-                    wallMs = clock.wallMs(),
+                    wallMs = clock.nowMs(),
                 )
-                val started = r.startWallMs ?: clock.wallMs()
+                val started = r.startWallMs ?: clock.nowMs()
                 _state.update { it.copy(recording = RecordingInfo(active = true, sessionId = r.sessionId, startedAtWallMs = started)) }
                 val chosen = chosenFix(clock.elapsedMs())
-                integrations.onSessionEvent(_state.value, if (r.resumed) "resumed" else "started", r.sessionId, started, clock.wallMs(), chosen?.fix, chosen?.fromDetector == true)
+                integrations.onSessionEvent(_state.value, if (r.resumed) "resumed" else "started", r.sessionId, started, clock.nowMs(), chosen?.fix, chosen?.fromDetector == true)
                 recorderStatsJob = post { r.stats.collect { st -> publishRecording(r, st, started) } }
                 spectralJob = post { spectralLoop(r) }
                 log(if (r.resumed) "recording resumes interrupted session ${r.sessionId}" else "recording session ${r.sessionId}")
@@ -1804,7 +1809,7 @@ class SurveyEngine(
         val bg = peak?.background?.takeIf { it.isKnown }
         val find = Find(
             sessionId = recording?.sessionId,
-            wallMs = clock.wallMs(),
+            wallMs = clock.nowMs(),
             lat = at?.lat ?: fix?.lat, lon = at?.lon ?: fix?.lon, accuracyM = at?.radiusM?.toFloat() ?: fix?.accuracyM,
             note = note ?: "",
             peakDoseRate = finite(
@@ -2035,7 +2040,7 @@ class SurveyEngine(
                     peakCps = finite(final.peakCps),
                     deviceSerial = identity?.takeIf { it.storageKey == final.detectorSerial }?.serial ?: final.detectorSerial,
                     deviceModel = final.detectorModel,
-                    deviceDriver = identity?.takeIf { it.storageKey == final.detectorSerial }?.driverId ?: Target.DEFAULT_DRIVER,
+                    deviceDriver = identity?.takeIf { it.storageKey == final.detectorSerial }?.driverId ?: DEFAULT_DRIVER,
                     deviceKey = final.detectorSerial,
                     cpsPerMicroSvH = finite(final.cpsPerMicroSvH),
                     settled = final.settled,
@@ -2046,7 +2051,7 @@ class SurveyEngine(
                 ).withProtocol(protocol, firstAssessment, final, bgCapturedAt)
                 val rockId = store.saveRock(m)
                 if (!alive()) return@post
-                recording?.event("rock", AlarmLevel.NONE, "{\"rockId\":$rockId,\"findId\":${findId ?: "null"}}", clock.wallMs())
+                recording?.event("rock", AlarmLevel.NONE, "{\"rockId\":$rockId,\"findId\":${findId ?: "null"}}", clock.nowMs())
                 if (current()) _state.update { it.copy(rock = it.rock.copy(savedRockId = rockId, savedFindId = findId, savedFindCreated = findCreated)) }
                 log("rock measurement saved (id $rockId, find $findId)")
                 val rockSpectrum = if (protocol?.supportsSpectrum == false || !hasSpectrum()) null else saveRockSpectrum(final, findId, baseline)
@@ -2144,7 +2149,7 @@ class SurveyEngine(
         }
         val find = Find(
             sessionId = recording?.sessionId,
-            wallMs = clock.wallMs(),
+            wallMs = clock.nowMs(),
             lat = fix?.lat, lon = fix?.lon, accuracyM = fix?.accuracyM,
             note = texts.rockFindNote(),
             peakDoseRate = finite(r.peakMicroSvH),
@@ -2182,7 +2187,7 @@ class SurveyEngine(
         val sp = spectrumDiff(end, base)
         // Without a usable baseline this is everything since the detector's last spectrum reset.
         val rockOnly = sp !== end
-        val now = clock.wallMs()
+        val now = clock.nowMs()
         val savedId = runSafe {
             store.saveSpectrum(
                 SpectrumSnapshot(
@@ -2190,7 +2195,7 @@ class SurveyEngine(
                     startWallMs = now - sp.durationS * 1000, endWallMs = now, realTimeS = sp.durationS.toDouble(),
                     a0 = sp.a0, a1 = sp.a1, a2 = sp.a2, counts = sp.counts,
                     deviceSerial = id?.serial ?: r.detectorSerial, deviceModel = id?.model ?: r.detectorModel,
-                    deviceDriver = id?.driverId ?: Target.DEFAULT_DRIVER, deviceKey = id?.storageKey ?: r.detectorSerial,
+                    deviceDriver = id?.driverId ?: DEFAULT_DRIVER, deviceKey = id?.storageKey ?: r.detectorSerial,
                     name = texts.rockSpectrumName(rockOnly),
                 ).copy(a3 = sp.a3, calibration = sp.provenance),
             )
@@ -2211,7 +2216,7 @@ class SurveyEngine(
             val (hint, subtracted) = classify(sp)
             if (!running || epoch != commandEpoch) return@onSuccess
             _state.update {
-                it.copy(spectrum = SpectrumInfo(sp, accumulated, clock.wallMs(), hint, subtracted, busy = false))
+                it.copy(spectrum = SpectrumInfo(sp, accumulated, clock.nowMs(), hint, subtracted, busy = false))
             }
         }.onFailure { e ->
             if (!running || epoch != commandEpoch) return@onFailure
@@ -2237,7 +2242,7 @@ class SurveyEngine(
             if (!running || epoch != commandEpoch || identity?.storageKey != id.storageKey) {
                 throw CancellationException("spectrum snapshot belongs to a stopped survey")
             }
-            val now = clock.wallMs()
+            val now = clock.nowMs()
             val snap = SpectrumSnapshot(
                 sessionId = recording?.sessionId, startWallMs = now - sp.durationS * 1000, endWallMs = now,
                 realTimeS = sp.durationS.toDouble(), a0 = sp.a0, a1 = sp.a1, a2 = sp.a2, counts = sp.counts,
@@ -2318,7 +2323,7 @@ class SurveyEngine(
                 val active = rec ?: SpectralTrackRecorder(
                     sessionId = r.sessionId,
                     intervalS = { settings.map.spectraIntervalS },
-                    elapsedMs = clock::elapsedMs, wallMs = clock::wallMs,
+                    elapsedMs = clock::elapsedMs, wallMs = clock::nowMs,
                     blocked = ::spectralBlocked,
                     read = { readDeviceSpectrum("spectrum along the walk", false) },
                     save = { row -> runSafe { store.saveSessionSpectrum(row) }.getOrDefault(false) },
@@ -2538,6 +2543,7 @@ class SurveyEngine(
         doseRateMicroSvH = doseRateMicroSvH, smoothedCps = smoothedCps, smoothedDoseRateMicroSvH = smoothedDoseRateMicroSvH,
         ratio = ratio, smoothedRatio = smoothedRatio, sigma = sigma, trend = trend, intensity = intensity,
         hotspotActive = hotspot.active, hotspotPeak = hotspot.peak,
+        doseRateErrPct = doseRateErrPct, smoothedCpsErrPct = smoothedCpsErrPct, smoothedDoseRateErrPct = smoothedDoseRateErrPct,
     )
 
     private fun describe(t: Target) = when (t) {
@@ -2621,11 +2627,9 @@ class SurveyEngine(
             return BackgroundState(serial, model, b.cps, cpsSigma, b.microSvH, doseSigma, (durationS * 1000).toLong(), b.capturedAt)
         }
         private fun fmt(v: Double) = if (v.isFinite()) String.format(java.util.Locale.ROOT, "%.2f", v) else "–"
-        private fun jsonString(key: String, value: String) =
-            "{\"$key\":\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}"
+        /** Event payloads are built as JSON objects so a reason with a line break or quote cannot break the document. */
+        private fun jsonString(key: String, value: String) = jsonObject(key to value)
         private fun jsonObject(vararg pairs: Pair<String, String>): String =
-            pairs.joinToString(",", "{", "}") { (k, v) ->
-                "\"$k\":\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
-            }
+            buildJsonObject { for ((k, v) in pairs) put(k, v) }.toString()
     }
 }

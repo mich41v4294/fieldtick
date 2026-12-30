@@ -1,12 +1,12 @@
 package app.fieldtick.detector.lan
 
 import app.fieldtick.detector.CustomDetectorConfig
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.TransportEvent
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,9 +60,9 @@ class HttpPollAndDriversTest {
         assertThat(link.periodMs).isEqualTo(20_000L)
 
         var virtualTime = 0L
-        val clock = object : DetectorClock {
+        val clock = object : Clock {
             override fun elapsedMs() = virtualTime
-            override fun wallMs() = 1_798_027_200_000L + virtualTime
+            override fun nowMs() = 1_798_027_200_000L + virtualTime
         }
         val streamingEvents = mutableListOf<Boolean>()
         val transport = HttpPollTransport(

@@ -56,6 +56,7 @@ Generated from the settings registry (`core/model` `SettingsRegistry`) and the E
 | Settings › Display › Appearance | Appearance mode | AUTO | `display.appearance` (enum) | Auto follows the system theme. Sunlight mode always uses a light, high-contrast theme. |
 | Settings › Display › Appearance | Wallpaper colours | On | `display.dynamicColor` (boolean) | Tint the app with your wallpaper colours |
 | Settings › Display › Quick access | Picture-in-picture | On | `display.pictureInPicture` (boolean) | While a survey runs, going home keeps the dose rate and chart in a small floating window |
+| Settings › Detector › Live reading | Value display | SMOOTHED | `display.valueDisplay` (enum) | Smoothed: steadier reading averaged over up to 10 s. As on the detector: the raw value the detector shows, updates every second and fluctuates more. Recordings and exports always keep the raw values. |
 | Settings › Watch › On the watch | Haptic Geiger | Off | `watch.hapticGeiger` (boolean) | - |
 | Settings › Watch › On the watch | Live updates | 1 Hz | `watch.relayHz` (int) | - |
 | Settings › Map | Base map | TOPO | `map.style` (enum) | Works offline in downloaded regions |

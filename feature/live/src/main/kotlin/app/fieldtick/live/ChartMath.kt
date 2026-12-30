@@ -1,10 +1,11 @@
 package app.fieldtick.live
 
+import app.fieldtick.model.chart.Axis
+import app.fieldtick.model.chart.BucketStats
+import app.fieldtick.model.chart.bucket
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.pow
 
 /** One drawable chart point after windowing and downsampling. Values in the chart's metric. */
@@ -45,23 +46,22 @@ object ChartMath {
         // History is oldest-first: binary-search the window start.
         var start = lowerBound(history, fromMs)
         if (start > 0) start-- // keep one point left of the window so the line reaches the edge
-        val span = (toMs - fromMs).toDouble()
-        val bucketMs = span / buckets
+        val bucketMs = (toMs - fromMs).toDouble() / buckets
         val runs = ArrayList<ChartRun>()
         var run = ArrayList<ChartPoint>()
         var prevMs = Long.MIN_VALUE
         // Accumulator for the current bucket.
         var bIndex = Long.MIN_VALUE
-        var n = 0; var sum = 0.0; var lo = Double.MAX_VALUE; var hi = -Double.MAX_VALUE; var peak = -Double.MAX_VALUE; var tSum = 0.0
+        val stats = BucketStats()
         fun flush() {
-            if (n > 0) run.add(ChartPoint((tSum / n).toLong(), sum / n, lo, hi, peak))
-            n = 0; sum = 0.0; lo = Double.MAX_VALUE; hi = -Double.MAX_VALUE; peak = -Double.MAX_VALUE; tSum = 0.0
+            if (!stats.isEmpty) run.add(ChartPoint(stats.meanTime.toLong(), stats.mean, stats.lo, stats.hi, stats.peak))
+            stats.clear()
         }
         for (i in start until history.size) {
             val p = history[i]
             if (p.wallMs > toMs) break
             val v = value(p)
-            if (v.isNaN() || v.isInfinite()) continue
+            if (!v.isFinite()) continue
             if (prevMs != Long.MIN_VALUE && p.wallMs - prevMs > gapMs) {
                 flush()
                 if (run.isNotEmpty()) runs.add(run)
@@ -69,12 +69,11 @@ object ChartMath {
                 bIndex = Long.MIN_VALUE
             }
             prevMs = p.wallMs
-            val idx = floor((p.wallMs - fromMs) / bucketMs).toLong()
+            val idx = bucket(p.wallMs.toDouble(), fromMs.toDouble(), bucketMs)
             if (idx != bIndex) { flush(); bIndex = idx }
             val ep = errPct(p)
             val e = if (ep.isFinite()) v * ep.coerceAtLeast(0.0) / 100.0 else 0.0
-            n++; sum += v; tSum += p.wallMs.toDouble()
-            lo = min(lo, v - e); hi = max(hi, v + e); peak = max(peak, v)
+            stats.add(v, lo = v - e, hi = v + e, t = p.wallMs.toDouble())
         }
         flush()
         if (run.isNotEmpty()) runs.add(run)
@@ -91,7 +90,7 @@ object ChartMath {
     }
 
     /** Smallest positive value worth showing on a log axis for this metric. */
-    fun logFloor(minPositive: Double): Double = if (minPositive > 0) 10.0.pow(floor(log10(minPositive))) else 0.01
+    fun logFloor(minPositive: Double): Double = if (minPositive > 0) Axis.decadeFloor(minPositive) else 0.01
 
     /**
      * Vertical scale. Linear starts at 0 (counts are never negative, and a zero baseline keeps
@@ -101,8 +100,7 @@ object ChartMath {
         /** 0 at the bottom, 1 at the top; clamped. */
         fun fraction(v: Double): Float {
             val f = if (log) {
-                val lv = log10(v.coerceAtLeast(min))
-                (lv - log10(min)) / (log10(max) - log10(min))
+                Axis.logFraction(v.coerceAtLeast(min), min, max)
             } else (v - min) / (max - min)
             return f.coerceIn(0.0, 1.0).toFloat()
         }
@@ -119,29 +117,14 @@ object ChartMath {
         return if (log) {
             val positiveMin = (listOf(dataMin) + extra).filter { it > 0 && it.isFinite() }.minOrNull() ?: 0.01
             val lo = logFloor(positiveMin)
-            var hi = 10.0.pow(ceil(log10(hiRaw.coerceAtLeast(lo * 10))))
+            var hi = Axis.decadeCeil(hiRaw.coerceAtLeast(lo * 10))
             if (hi <= lo) hi = lo * 10
             Scale(lo, hi, true)
         } else {
-            val step = niceStep(hiRaw * 1.08 / 4)
+            val step = Axis.niceStep(hiRaw * 1.08 / 4)
             val top = ceil(hiRaw * 1.08 / step - 1e-9).coerceAtLeast(1.0) * step
             Scale(0.0, top, false, step)
         }
-    }
-
-    /** Smallest 1, 2, 2.5 or 5 × 10ⁿ that is ≥ [raw]. */
-    fun niceStep(raw: Double): Double {
-        if (raw <= 0 || !raw.isFinite()) return 1.0
-        val base = 10.0.pow(floor(log10(raw)))
-        val m = raw / base
-        val nice = when {
-            m <= 1.0 + 1e-9 -> 1.0
-            m <= 2.0 + 1e-9 -> 2.0
-            m <= 2.5 + 1e-9 -> 2.5
-            m <= 5.0 + 1e-9 -> 5.0
-            else -> 10.0
-        }
-        return nice * base
     }
 
     /** Axis label for a tick: as many decimals as the step needs, "0" for zero. */
@@ -156,32 +139,7 @@ object ChartMath {
         return String.format(locale, "%.${decimals}f", v)
     }
 
-    /** Round up to 1, 2, 2.5 or 5 × 10ⁿ. */
-    fun niceMax(v: Double): Double {
-        if (v <= 0 || !v.isFinite()) return 1.0
-        val exp = floor(log10(v))
-        val base = 10.0.pow(exp)
-        val m = v / base
-        val nice = when {
-            m <= 1.0 -> 1.0
-            m <= 2.0 -> 2.0
-            m <= 2.5 -> 2.5
-            m <= 5.0 -> 5.0
-            else -> 10.0
-        }
-        return nice * base
-    }
-
     /** Gridline values: 4 equal steps on linear, every decade on log. */
-    fun ticks(scale: Scale): List<Double> {
-        val out = ArrayList<Double>()
-        if (scale.log) {
-            var d = scale.min
-            while (d <= scale.max * 1.0001) { out.add(d); d *= 10 }
-        } else {
-            val n = ((scale.max - scale.min) / scale.step + 1e-6).toInt()
-            for (i in 0..n) out.add(scale.min + scale.step * i)
-        }
-        return out
-    }
+    fun ticks(scale: Scale): List<Double> =
+        if (scale.log) Axis.logTicks(scale.min, scale.max) else Axis.linearTicks(scale.min, scale.max, scale.step)
 }

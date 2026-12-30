@@ -20,7 +20,9 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":core:android"))
     api(project(":core:group"))
+    implementation(project(":core:lang"))
     implementation(libs.kotlinx.coroutines.android)
 
     implementation(libs.androidx.core.ktx)

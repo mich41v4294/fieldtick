@@ -1,5 +1,6 @@
 package app.fieldtick.spectrum
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -8,10 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,10 +20,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.ftTouchTarget
 import app.fieldtick.signal.spectrum.Chain
 import app.fieldtick.signal.spectrum.ChainEvidence
 import app.fieldtick.signal.spectrum.HintConfidence
@@ -33,11 +39,9 @@ import app.fieldtick.signal.spectrum.KuthCalibrationKind
 import app.fieldtick.signal.spectrum.KuthGeometry
 import app.fieldtick.signal.spectrum.KuthResult
 import app.fieldtick.signal.spectrum.LineEvidence
+import app.fieldtick.signal.spectrum.NuclideCatalog
 import java.util.Locale
 import kotlin.math.abs
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
-import app.fieldtick.designsystem.FtTonalButton
 
 @Composable
 internal fun chainName(c: Chain): String = stringResource(
@@ -84,6 +88,7 @@ internal fun AnalysisCard(
     geometry: KuthGeometry,
     actions: SpectrumActions,
     modifier: Modifier = Modifier,
+    onNuclide: (String) -> Unit = {},
 ) {
     val id = analysis?.identification ?: return
     val scheme = MaterialTheme.colorScheme
@@ -100,7 +105,7 @@ internal fun AnalysisCard(
                 val main: ChainEvidence = id.chains.first()
                 if (main.lines.isNotEmpty()) {
                     Text(stringResource(R.string.sp_an_lines_title), style = MaterialTheme.typography.labelLarge, color = scheme.onSurface)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { for (l in main.lines) LineRow(l) }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { for (l in main.lines) LineRow(l, onNuclide) }
                     Text(stringResource(R.string.sp_an_lines_hint), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
             }
@@ -137,12 +142,18 @@ internal fun AnalysisCard(
 }
 
 @Composable
-private fun LineRow(l: LineEvidence) {
+private fun LineRow(l: LineEvidence, onNuclide: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val label = stringResource(R.string.sp_an_line_label, l.nuclide, num(l.energyKeV, 0))
     val value = if (l.detected) stringResource(R.string.sp_an_line_net, num(l.net, 0), num(l.netSigma, 0))
     else stringResource(R.string.sp_an_line_below, num(l.detectionLimit, 0))
-    Column {
+    // The whole row opens the nuclide's info sheet (also the way to it without touching the plot).
+    val known = NuclideCatalog.facts(l.nuclide) != null
+    val open = stringResource(R.string.sp_iso_about, l.nuclide)
+    Column(
+        if (known) Modifier.fillMaxWidth().clickable(onClickLabel = open, role = Role.Button) { onNuclide(l.nuclide) }.ftTouchTarget() else Modifier,
+        verticalArrangement = if (known) Arrangement.Center else Arrangement.Top,
+    ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface, modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp))
             Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = if (l.detected) scheme.onSurface else scheme.onSurfaceVariant, textAlign = TextAlign.End)
@@ -193,7 +204,7 @@ internal fun KuthReferenceDialog(
     val pu = parse(u)
     val pt = parse(th)
     val valid = pk != null && pu != null && pt != null && (pk > 0 || pu > 0 || pt > 0)
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.sp_an_calibrate_title)) },
         text = {
@@ -204,7 +215,7 @@ internal fun KuthReferenceDialog(
                     Triple(u, { s: String -> u = s }, R.string.sp_an_field_u),
                     Triple(th, { s: String -> th = s }, R.string.sp_an_field_th),
                 )) {
-                    OutlinedTextField(
+                    FtTextField(
                         value = value, onValueChange = set, label = { Text(stringResource(label)) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         isError = parse(value) == null, modifier = Modifier.fillMaxWidth(),
@@ -213,7 +224,7 @@ internal fun KuthReferenceDialog(
                 Text(stringResource(R.string.sp_an_calibrate_geometry), style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (g in KuthGeometry.entries) {
-                        FilterChip(
+                        FtFilterChip(
                             selected = g == geometry, onClick = { onGeometry(g) },
                             label = {
                                 Text(

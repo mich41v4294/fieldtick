@@ -1,7 +1,5 @@
 package app.fieldtick.ui.shell
 
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import android.graphics.Color as AndroidColor
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -16,13 +14,10 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.ime
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Equalizer
@@ -35,55 +30,61 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
+import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
-import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
-import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
-import androidx.compose.runtime.remember
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
-import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import app.fieldtick.R
+import app.fieldtick.app
+import app.fieldtick.designsystem.FieldTickTheme
+import app.fieldtick.designsystem.ProvideTickingNow
+import app.fieldtick.designsystem.levelColor
+import app.fieldtick.importer.OpenTarget
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.coroutines.runCatchingCancellable
+import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.ui.adaptive.LocalAdaptiveInfo
 import app.fieldtick.ui.adaptive.ProvideAdaptiveInfo
 import app.fieldtick.ui.adaptive.ShellNavigation
 import app.fieldtick.ui.adaptive.paneDirective
 import app.fieldtick.ui.adaptive.shellNavigation
-import app.fieldtick.app
-import app.fieldtick.importer.OpenTarget
-import app.fieldtick.ui.importer.ImportHubRoute
-import app.fieldtick.designsystem.FieldTickTheme
-import app.fieldtick.designsystem.LevelColors
-import app.fieldtick.designsystem.ProvideTickingNow
-import app.fieldtick.model.AlarmLevel
-import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.ui.audiopulse.AudioPulseSetupRoute
 import app.fieldtick.ui.connect.ConnectFlow
 import app.fieldtick.ui.connect.ConnectFlowHost
 import app.fieldtick.ui.connect.rememberConnectFlow
-import app.fieldtick.ui.device.DeviceRoute
 import app.fieldtick.ui.detectoradd.DetectorRequestRoute
+import app.fieldtick.ui.device.DeviceRoute
 import app.fieldtick.ui.diagnostics.DebugRoute
 import app.fieldtick.ui.diagnostics.DiagnosticsRoute
+import app.fieldtick.ui.importer.ImportHubRoute
+import app.fieldtick.ui.labels.LabelNotHereDialog
+import app.fieldtick.ui.labels.ScanLabelRoute
 import app.fieldtick.ui.live.LiveRoute
 import app.fieldtick.ui.map.MapFocus
 import app.fieldtick.ui.map.MapRoute
@@ -99,20 +100,20 @@ import app.fieldtick.ui.nav.withPageShown
 import app.fieldtick.ui.onboarding.OnboardingRoute
 import app.fieldtick.ui.onboarding.PermissionsRoute
 import app.fieldtick.ui.onboarding.SafetyRoute
-import app.fieldtick.ui.labels.LabelNotHereDialog
-import app.fieldtick.ui.labels.ScanLabelRoute
 import app.fieldtick.ui.records.FindDetailRoute
 import app.fieldtick.ui.records.RecordsRoute
-import app.fieldtick.ui.rock.RockHelpRoute
-import app.fieldtick.ui.rock.RockWizardRoute
 import app.fieldtick.ui.records.SessionDetailRoute
 import app.fieldtick.ui.records.SpectrumListRoute
 import app.fieldtick.ui.records.SpectrumRoute
+import app.fieldtick.ui.rock.RockHelpRoute
+import app.fieldtick.ui.rock.RockWizardRoute
 import app.fieldtick.ui.settings.AboutRoute
 import app.fieldtick.ui.settings.SettingsRoute
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /** Requests from outside the composition (notification taps, deep links). */
 sealed interface AppRequest {
@@ -156,6 +157,7 @@ fun FieldTickAppRoot(
     val inPictureInPicture = app.fieldtick.ui.pip.rememberInPictureInPicture()
     FieldTickTheme(display = state.display) {
         SystemBarsFollowTheme()
+        app.fieldtick.designsystem.SyncWindowBackground()
         ProvideTickingNow {
             Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.surface) {
                 when {
@@ -245,7 +247,7 @@ internal fun AppShell(
                 is AppRequest.OpenLocation -> incomingLocation = r.result
                 is AppRequest.OpenGroupFind -> {
                     val graph = context.app.graph
-                    val find = runCatching { graph.groupMap.first().finds.firstOrNull { it.id == r.uuid } }.getOrNull()
+                    val find = runCatchingCancellable { graph.groupMap.first().finds.firstOrNull { it.id == r.uuid } }.getOrNull()
                     if (r.navigate && find != null) {
                         focus(NavTargets.find(find.lat, find.lon, find.title))
                     } else {
@@ -306,7 +308,7 @@ internal fun AppShell(
                     badge = if (tab == Tab.LIVE && state.alarm != AlarmLevel.NONE && !selected) {
                         {
                             Badge(
-                                containerColor = LevelColors.of(state.alarm),
+                                containerColor = levelColor(state.alarm),
                                 modifier = Modifier.semantics { contentDescription = alarmDescription },
                             )
                         }
@@ -334,7 +336,7 @@ internal fun AppShell(
             app.fieldtick.ui.location.IncomingLocationHandlers(
                 onShowOnMap = showOnMap,
                 onSaveFind = { loc, name, note ->
-                    runCatching {
+                    runCatchingCancellable {
                         context.app.graph.dataAsync().finds.create(app.fieldtick.ui.location.findFromReceived(loc, name, note, System.currentTimeMillis()))
                     }.isSuccess
                 },

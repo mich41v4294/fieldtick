@@ -1,7 +1,6 @@
 package app.fieldtick.detector.radpro
 
 import app.fieldtick.detector.Advertisement
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorLinkLostException
@@ -15,6 +14,7 @@ import app.fieldtick.detector.UsbInterfaceInfo
 import app.fieldtick.detector.testkit.DetectorConformanceSuite
 import app.fieldtick.detector.testkit.LoopbackStreamTransport
 import app.fieldtick.detector.testkit.SimulatedDetector
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,7 +24,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
-class RadProSimulatedDetector(clock: DetectorClock, cps: Double = 2.5) : SimulatedDetector {
+class RadProSimulatedDetector(clock: Clock, cps: Double = 2.5) : SimulatedDetector {
     val fake = FakeRadPro(clock, trueCps = cps)
     override val transport = LoopbackStreamTransport(RadProDriver.USB_SERIAL_PROFILE, fake)
     override val advertisement: Advertisement? = null
@@ -44,7 +44,7 @@ class RadProSimulatedDetector(clock: DetectorClock, cps: Double = 2.5) : Simulat
 
 class RadProConformanceTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = RadProDriver()
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = RadProSimulatedDetector(clock)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = RadProSimulatedDetector(clock)
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -117,9 +117,9 @@ class RadProProtocolAndFaultTest {
 
     @Test
     fun byteAtATimePartialLinesAndTransientErrorsRecover() = runTest {
-        val clock = object : DetectorClock {
+        val clock = object : Clock {
             override fun elapsedMs() = testScheduler.currentTime
-            override fun wallMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
+            override fun nowMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
         }
         val dev = RadProSimulatedDetector(clock, cps = 3.0)
         dev.transport.byteAtATime = true
@@ -149,9 +149,9 @@ class RadProProtocolAndFaultTest {
     fun aLateReplyIsNotTakenForTheNextCommandsAnswer() = runTest {
         // Replies carry no command echo. A pulse count that arrives after its 2 s timeout (and after the next command
         // went out) was read as the tube rate: a count-rate spike of pulses/60 cps.
-        val clock = object : DetectorClock {
+        val clock = object : Clock {
             override fun elapsedMs() = testScheduler.currentTime
-            override fun wallMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
+            override fun nowMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
         }
         val fake = FakeRadPro(clock, trueCps = 2.0, scope = backgroundScope)
         val transport = LoopbackStreamTransport(RadProDriver.USB_SERIAL_PROFILE, fake)
@@ -173,9 +173,9 @@ class RadProProtocolAndFaultTest {
 
     @Test
     fun handshakeFailsCleanlyOnErrorResponse() = runTest {
-        val clock = object : DetectorClock {
+        val clock = object : Clock {
             override fun elapsedMs() = testScheduler.currentTime
-            override fun wallMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
+            override fun nowMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
         }
         val dev = RadProSimulatedDetector(clock)
         dev.fake.failNextCommand = RadProProtocol.CMD_DEVICE_ID
@@ -186,9 +186,9 @@ class RadProProtocolAndFaultTest {
 
     @Test
     fun blockedWhileLockedEndsStreamWithLinkLost() = runTest {
-        val clock = object : DetectorClock {
+        val clock = object : Clock {
             override fun elapsedMs() = testScheduler.currentTime
-            override fun wallMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
+            override fun nowMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
         }
         val dev = RadProSimulatedDetector(clock)
         val conn = RadProDriver().create(dev.transport, DriverEnvironment(clock))

@@ -19,6 +19,12 @@ import app.fieldtick.model.coverage.CoverageMarker
 import app.fieldtick.model.coverage.CoverageParams
 import app.fieldtick.model.coverage.GeoPolygon
 import app.fieldtick.model.coverage.PolygonCodec
+import app.fieldtick.model.coverage.PolygonSimplifier
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.emitAll
 import app.fieldtick.model.coverage.SetCoverage
 import app.fieldtick.model.coverage.SweepPlan
 import app.fieldtick.model.coverage.SweepPlanCodec
@@ -32,6 +38,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.math.floor
+
+private const val REPAIR_CHUNK_CHARS = 400_000
+
+/** A saved area whose outline was thinned from [before] to [after] vertices. */
+data class AreaSimplification(val before: Int, val after: Int)
 
 /** Viewport / bounding box in degrees. `west > east` means the box crosses the antimeridian. */
 data class CoverageBox(val south: Double, val west: Double, val north: Double, val east: Double)
@@ -219,14 +230,76 @@ class CoverageRepository(
 
     // ---- Areas of interest and the sweep helper
 
-    fun observeAreas(): Flow<List<SurveyArea>> = dao.observeAreas()
+    /** Areas saved by older versions can be too big to read back; they are re-simplified once before the list is read. */
+    fun observeAreas(): Flow<List<SurveyArea>> = kotlinx.coroutines.flow.flow {
+        withContext(io) { repairOversizedAreas() }
+        emitAll(dao.observeAreas())
+    }
 
-    suspend fun areas(): List<SurveyArea> = withContext(io) { dao.areas() }
+    suspend fun areas(): List<SurveyArea> = withContext(io) { repairOversizedAreas(); dao.areas() }
+
+    private val repairMutex = Mutex()
+
+    /**
+     * Rows whose polygon text exceeds [AREA_MAX_READ_CHARS] cannot be read through the 2 MB cursor window (the list
+     * queries skip them). Each is read in pieces with `substr`, simplified and written back; one that cannot be decoded
+     * stays hidden. Returns how many were repaired.
+     */
+    /** Oversized rows that could not be read or decoded in this process; skipped instead of re-read on every load. */
+    private val unrepairable = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
+
+    suspend fun repairOversizedAreas(): Int = withContext(io) {
+        repairMutex.withLock {
+            var fixed = 0
+            for (id in dao.oversizedAreaIds()) {
+                if (id in unrepairable) continue
+                // One row that vanished or changed mid-repair, or cannot be decoded, must not break the area list.
+                try {
+                    val length = dao.polygonLength(id)
+                    val text = StringBuilder(length)
+                    var from = 1
+                    while (from <= length) {
+                        text.append(dao.polygonChunk(id, from, REPAIR_CHUNK_CHARS))
+                        from += REPAIR_CHUNK_CHARS
+                    }
+                    val polygon = PolygonCodec.decode(text.toString())
+                    if (polygon == null) {
+                        unrepairable += id // stays hidden; don't re-read megabytes on every list load
+                        continue
+                    }
+                    dao.setPolygonText(id, PolygonCodec.encode(PolygonSimplifier.simplify(polygon).polygon))
+                    fixed++
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    unrepairable += id
+                }
+            }
+            fixed
+        }
+    }
+
+    private val _simplified = MutableSharedFlow<AreaSimplification>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /**
+     * One event for every saved area (a new one, an imported one, a changed shape) whose polygon was thinned to fit
+     * [PolygonSimplifier.MAX_VERTICES]; nothing for an area stored as it was or for the one-time repair of old rows.
+     */
+    val simplifications: SharedFlow<AreaSimplification> = _simplified.asSharedFlow()
+
+    private fun bounded(polygon: GeoPolygon): Pair<String, PolygonSimplifier.Result> =
+        PolygonSimplifier.simplify(polygon).let { PolygonCodec.encode(it.polygon) to it }
+
+    private fun announce(r: PolygonSimplifier.Result) {
+        if (r.simplified) _simplified.tryEmit(AreaSimplification(r.verticesBefore, r.verticesAfter))
+    }
 
     /** Saves an area; returns its id, or null when the polygon is unusable. */
     suspend fun saveArea(name: String, polygon: GeoPolygon, sourceLabel: String = ""): Long? = withContext(io) {
         if (!polygon.isUsable) return@withContext null
-        dao.insertArea(SurveyArea(name = name.trim().ifEmpty { "Area" }, polygon = PolygonCodec.encode(polygon), createdWallMs = nowWallMs(), sourceLabel = sourceLabel))
+        val (text, result) = bounded(polygon)
+        dao.insertArea(SurveyArea(name = name.trim().ifEmpty { "Area" }, polygon = text, createdWallMs = nowWallMs(), sourceLabel = sourceLabel))
+            .also { announce(result) }
     }
 
     /**
@@ -244,13 +317,14 @@ class CoverageRepository(
         if (!polygon.isUsable) return@withContext null
         // Checked against the database now, not the list the dialog was opened with: two quick saves never share "Area 3".
         val unique = AreaNameRules.unique(name.trim().ifEmpty { "Area" }, dao.areas().map { it.name })
+        val (text, result) = bounded(polygon)
         dao.insertArea(
             SurveyArea(
-                name = unique, polygon = PolygonCodec.encode(polygon), createdWallMs = nowWallMs(), sourceLabel = sourceLabel,
+                name = unique, polygon = text, createdWallMs = nowWallMs(), sourceLabel = sourceLabel,
                 kind = kind.name, circleLat = circle?.first, circleLon = circle?.second, circleRadiusM = circle?.third,
                 elevationSamples = elevationSamples?.takeIf { it.isNotEmpty() },
             ),
-        )
+        ).also { announce(result) }
     }
 
     /**
@@ -258,18 +332,22 @@ class CoverageRepository(
      * importing the same trip twice adds nothing. Returns how many were added.
      */
     suspend fun importSharedAreas(areas: List<Pair<String, GeoPolygon>>, label: String): Int = withContext(io) {
-        db.withTransaction {
+        val results = mutableListOf<PolygonSimplifier.Result>()
+        val added = db.withTransaction {
             val have = dao.areas().map { it.polygon }.toHashSet()
             var added = 0
             for ((name, polygon) in areas) {
                 if (!polygon.isUsable) continue
-                val encoded = PolygonCodec.encode(polygon)
+                val (encoded, result) = bounded(polygon)
                 if (!have.add(encoded)) continue
+                results += result
                 dao.insertArea(SurveyArea(name = name.trim().ifEmpty { "Area" }, polygon = encoded, createdWallMs = nowWallMs(), sourceLabel = label, kind = AreaKind.DRAWN.name))
                 added++
             }
             added
         }
+        results.forEach(::announce)
+        added
     }
 
     /**
@@ -280,10 +358,12 @@ class CoverageRepository(
     suspend fun updateAreaShape(id: Long, polygon: GeoPolygon, kind: AreaKind? = null, circle: Triple<Double, Double, Double>? = null): Boolean = withContext(io) {
         if (!polygon.isUsable) return@withContext false
         val area = dao.area(id) ?: return@withContext false
+        val (text, result) = bounded(polygon)
         db.withTransaction {
             if (area.sweepActive) dao.stopAllSweeps()
-            dao.updateShape(id, PolygonCodec.encode(polygon), (kind ?: AreaKind.of(area.kind).let { if (it == AreaKind.CIRCLE) AreaKind.DRAWN else it }).name, circle?.first, circle?.second, circle?.third)
+            dao.updateShape(id, text, (kind ?: AreaKind.of(area.kind).let { if (it == AreaKind.CIRCLE) AreaKind.DRAWN else it }).name, circle?.first, circle?.second, circle?.third)
         }
+        announce(result)
         true
     }
 

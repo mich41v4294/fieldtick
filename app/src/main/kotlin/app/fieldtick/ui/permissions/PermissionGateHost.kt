@@ -25,9 +25,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -42,12 +40,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import app.fieldtick.R
 import app.fieldtick.designsystem.FtAction
 import app.fieldtick.designsystem.FtButtonKind
 import app.fieldtick.designsystem.FtButtonRow
 import app.fieldtick.designsystem.FtContentRow
+import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.designsystem.FtRowGroup
 import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.ui.connect.SurveyPermissions
@@ -161,7 +159,7 @@ private fun PermissionSheet(
     confirm: () -> Unit,
     dismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    FtModalSheet(onDismissRequest = dismiss, scrollContent = false, padContent = false) {
         Column(Modifier.navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
         // The actions stay pinned below the scrolling explanation, so they are reachable at any font size.
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {

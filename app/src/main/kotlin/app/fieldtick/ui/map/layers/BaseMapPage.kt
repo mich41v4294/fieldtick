@@ -26,7 +26,6 @@ import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -74,8 +73,8 @@ import app.fieldtick.ui.map.MapLayers
 import app.fieldtick.ui.map.lidarStatusText
 import app.fieldtick.ui.map.mapLayerStatusText
 import kotlin.math.roundToInt
-import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtInfoButton
 
 /** Name of a tile (shown under it, spoken by TalkBack). */
 @Composable
@@ -225,7 +224,11 @@ private fun BaseMapTileView(tile: BaseMapTile, selected: Boolean, wide: Boolean,
     }
 }
 
-/** Drawn thumbnails (no bitmaps: they work offline, in any size, and cost nothing). */
+/**
+ * Drawn thumbnails (no bitmaps: they work offline, in any size, and cost nothing). The colours are map-style swatches (terrain,
+ * water, roads, contours as the real base maps draw them), data like a legend, not theme or level colours: they do not follow
+ * the app theme and are deliberately not in `LevelPalette` or `MapPalette`.
+ */
 @Composable
 private fun TilePreview(tile: BaseMapTile, modifier: Modifier) {
     Canvas(modifier.clip(RoundedCornerShape(10.dp))) {
@@ -264,7 +267,6 @@ private fun TilePreview(tile: BaseMapTile, modifier: Modifier) {
 
 @Composable
 private fun LidarRow(layers: MapLayers, onLayers: (MapLayers) -> Unit, state: LidarLayerState, provider: LidarProvider?) {
-    var info by remember { mutableStateOf(false) }
     val onFallback by LidarFailover.shared.onFallback.collectAsStateWithLifecycle()
     val subtitle = when {
         provider == null -> if (layers.lidar) lidarStatusText(state) else null
@@ -281,21 +283,8 @@ private fun LidarRow(layers: MapLayers, onLayers: (MapLayers) -> Unit, state: Li
         stringResource(R.string.ft_map_lidar_row),
         subtitle,
         layers.lidar,
-        beforeSwitch = {
-            val glove = LocalGloveMode.current
-            IconButton(onClick = { info = true }, modifier = Modifier.size(if (glove) 56.dp else 48.dp)) {
-                Icon(Icons.Rounded.Info, stringResource(R.string.ft_map_lidar_info), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        },
+        beforeSwitch = { FtInfoButton(stringResource(R.string.ft_map_lidar_row), stringResource(R.string.ft_map_lidar_description)) },
     ) { onLayers(layers.copy(lidar = it)) }
-    if (info) {
-        AlertDialog(
-            onDismissRequest = { info = false },
-            title = { Text(stringResource(R.string.ft_map_lidar_row)) },
-            text = { Text(stringResource(R.string.ft_map_lidar_description)) },
-            confirmButton = { FtDialogConfirmButton(onClick = { info = false }) { Text(stringResource(android.R.string.ok)) } },
-        )
-    }
 }
 
 /**

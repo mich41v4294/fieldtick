@@ -29,6 +29,7 @@
     <string name="ft_dl_source_integrated">Integrováno z naměřených hodnot</string>
     <string name="ft_dl_source_reset">počítadlo bylo vynulováno</string>
     <string name="ft_dl_sources">Zdroj dávky: vlastní počítadlo detektoru (záznamů: %1$d), integrace z naměřených hodnot (záznamů: %2$d).</string>
+    <string name="ft_dl_sources_note">Počítadlo detektoru se může mírně lišit od součtu v Záznamech, který se integruje z naměřených hodnot záznamu.</string>
     <string name="ft_dl_excluded">Nezapočítané importované záznamy: %1$d.</string>
     <string name="ft_dl_set_header_counting">Započítávání</string>
     <string name="ft_dl_set_start">Počáteční datum</string>

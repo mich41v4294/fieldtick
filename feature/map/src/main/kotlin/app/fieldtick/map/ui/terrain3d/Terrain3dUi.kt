@@ -1,9 +1,7 @@
 package app.fieldtick.map.ui.terrain3d
 
 import android.app.ActivityManager
-import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.Intent
 import android.content.IntentFilter
 import android.os.PowerManager
 import androidx.compose.animation.AnimatedVisibility
@@ -48,6 +46,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.fieldtick.android.BroadcastSource
+import app.fieldtick.android.registerBroadcast
 import app.fieldtick.map.R
 import app.fieldtick.map.terrain3d.DeviceFacts
 import app.fieldtick.map.terrain3d.Terrain3d
@@ -77,11 +77,8 @@ fun rememberTerrain3d(requested: Boolean, exaggeration: Float, engineReady: Bool
             )
         }
         read()
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context?, i: Intent?) = read()
-        }
-        app.registerReceiver(receiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
-        onDispose { app.unregisterReceiver(receiver) }
+        val registration = app.registerBroadcast(IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), BroadcastSource.System) { read() }
+        onDispose { registration.close() }
     }
     // The facts and the too-slow flag are snapshot state: reading them here re-applies the view when they change.
     LaunchedEffect(requested, exaggeration, controller.facts, controller.tooSlow) { controller.update(requested, exaggeration) }

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.groupui.R as G
 import app.fieldtick.map.GroupMapFind
 import app.fieldtick.ui.group.BlobUiState
@@ -119,7 +119,7 @@ internal fun GroupPhotoBlock(find: GroupMapFind, blobs: GroupBlobApi) {
         }
     }
     if (confirmNearby && fullId != null) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { confirmNearby = false },
             title = { Text(stringResource(G.string.ft_grp_photo_nearby_title)) },
             text = { Text(stringResource(G.string.ft_grp_photo_nearby_body)) },

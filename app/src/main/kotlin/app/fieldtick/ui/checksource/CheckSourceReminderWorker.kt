@@ -9,7 +9,9 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.fieldtick.FieldTickApp
+import app.fieldtick.notify.FieldTickNotification
 import app.fieldtick.R
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.notify.NotificationChannels
 import app.fieldtick.engine.android.AndroidAlarmNotifier
 import app.fieldtick.prefs.UiPrefsStore
@@ -28,7 +30,7 @@ class CheckSourceReminderWorker(context: Context, params: WorkerParameters) : Co
         val store = UiPrefsStore.get(app)
         val prefs = store.current()
         if (!prefs.checkSourceReminder) return Result.success()
-        val repo = runCatching { app.graph.dataAsync().checkSources }.getOrElse {
+        val repo = runCatchingCancellable { app.graph.dataAsync().checkSources }.getOrElse {
             Log.w(TAG, "check-source data unavailable", it)
             return Result.retry()
         }
@@ -43,8 +45,7 @@ class CheckSourceReminderWorker(context: Context, params: WorkerParameters) : Co
     }
 
     private fun post(context: Context, never: Boolean) {
-        val n = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_radiation)
+        val n = FieldTickNotification.base(context, CHANNEL)
             .setContentTitle(context.getString(R.string.ft_cs_notif_title))
             .setContentText(context.getString(if (never) R.string.ft_cs_notif_text_never else R.string.ft_cs_notif_text))
             .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(if (never) R.string.ft_cs_notif_text_never else R.string.ft_cs_notif_text)))

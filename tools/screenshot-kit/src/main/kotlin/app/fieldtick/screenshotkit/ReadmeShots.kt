@@ -25,11 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Diamond
-import androidx.compose.material.icons.outlined.Equalizer
-import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.Sensors
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Equalizer
@@ -119,13 +114,17 @@ object ReadmeShots {
     }
 }
 
-/** The five tabs of the phone app's navigation bar (mirrors `app.fieldtick.ui.nav.Tab`). */
+/**
+ * The five tabs of the phone app's navigation bar (mirrors `AppRoot`'s `Tab.icon` / `Tab.selectedIcon`). The app draws the same
+ * Rounded glyph in both states (the pill indicator shows the selection), so the kit does too: README images must not show an
+ * Outlined/Rounded pair the app never draws. If the app later switches to a filled selected glyph, change `selectedIcon` here.
+ */
 enum class PhoneTab(val en: String, val cs: String, val icon: ImageVector, val selectedIcon: ImageVector) {
-    LIVE("Live", "Živě", Icons.Outlined.Sensors, Icons.Rounded.Sensors),
-    MAP("Map", "Mapa", Icons.Outlined.Map, Icons.Rounded.Map),
-    RECORDS("Records", "Záznamy", Icons.Outlined.Diamond, Icons.Rounded.Diamond),
-    SPECTRUM("Spectrum", "Spektrum", Icons.Outlined.Equalizer, Icons.Rounded.Equalizer),
-    SETTINGS("Settings", "Nastavení", Icons.Outlined.Settings, Icons.Rounded.Settings),
+    LIVE("Live", "Živě", Icons.Rounded.Sensors, Icons.Rounded.Sensors),
+    MAP("Map", "Mapa", Icons.Rounded.Map, Icons.Rounded.Map),
+    RECORDS("Records", "Záznamy", Icons.Rounded.Diamond, Icons.Rounded.Diamond),
+    SPECTRUM("Spectrum", "Spektrum", Icons.Rounded.Equalizer, Icons.Rounded.Equalizer),
+    SETTINGS("Settings", "Nastavení", Icons.Rounded.Settings, Icons.Rounded.Settings),
 }
 
 /** The app theme as a user with dynamic colour off sees it, with the pinned clock. */

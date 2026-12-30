@@ -1,9 +1,9 @@
 package app.fieldtick.sessions.playback
 
 import androidx.compose.runtime.Immutable
-import app.fieldtick.data.db.ChartPoint
-import app.fieldtick.data.db.SamplePoint
 import app.fieldtick.geo.Coordinates
+import app.fieldtick.model.ChartPoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.model.profile.TrackProfile
 import kotlin.math.abs
 

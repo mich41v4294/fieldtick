@@ -3,6 +3,7 @@
 package app.fieldtick.designsystem
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -23,8 +24,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Stable
@@ -34,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -51,7 +55,7 @@ import androidx.compose.ui.unit.dp
 private val GloveRowMinHeight = 72.dp
 
 @Composable
-private fun Modifier.gloveRow(shapes: ListItemShapes): Modifier {
+internal fun Modifier.gloveRow(shapes: ListItemShapes): Modifier {
     // Sunlight paints every container white: outline each row so the segments stay visible.
     val framed = if (LocalSunlightMode.current) border(2.dp, MaterialTheme.colorScheme.outline, shapes.shape) else this
     return if (LocalGloveMode.current) framed.heightIn(min = GloveRowMinHeight) else framed
@@ -59,8 +63,23 @@ private fun Modifier.gloveRow(shapes: ListItemShapes): Modifier {
 
 /** Leading icon for a row: plain, 24 dp, decorative. */
 @Composable
-fun FtRowIcon(icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+fun FtRowIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+}
+
+/** Expressive leading icon on a tinted Material shape (a 40 dp badge), used on hub lists and onboarding pages. Decorative. */
+@Composable
+fun FtShapeIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    shape: androidx.compose.ui.graphics.Shape,
+    container: Color,
+    content: Color = contentColorFor(container),
+) {
+    Surface(shape = shape, color = container, contentColor = content, modifier = Modifier.size(40.dp)) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+        }
+    }
 }
 
 /**
@@ -185,16 +204,17 @@ fun FtSwitchRow(
     enabled: Boolean = true,
 ) {
     val rowLines = rememberFtRowLines()
+    val haptics = rememberFtHaptics()
     SegmentedListItem(
         checked = checked,
-        onCheckedChange = onCheckedChange,
+        onCheckedChange = { on -> haptics.toggle(on); onCheckedChange(on) },
         shapes = shapes,
         modifier = modifier.gloveRow(shapes),
         enabled = enabled,
         leadingContent = leading,
         verticalAlignment = rowLines.alignment,
         trailingContent = {
-            Switch(
+            FtSwitch(
                 checked = checked,
                 onCheckedChange = null,
                 enabled = enabled,
@@ -220,14 +240,43 @@ fun FtRadioRow(
     enabled: Boolean = true,
 ) {
     val rowLines = rememberFtRowLines()
+    val haptics = rememberFtHaptics()
     SegmentedListItem(
         selected = selected,
-        onClick = onSelect,
+        onClick = { haptics.toggle(true); onSelect() },
         shapes = shapes,
         modifier = modifier.gloveRow(shapes).semantics { role = Role.RadioButton },
         enabled = enabled,
-        leadingContent = { RadioButton(selected = selected, onClick = null, enabled = enabled) },
+        leadingContent = { FtRadioButton(selected = selected, onClick = null, enabled = enabled) },
         verticalAlignment = rowLines.alignment,
+        supportingContent = SupportingOrNull(summary, rowLines),
+        colors = neutralToggleColors(),
+    ) { Text(title) }
+}
+
+/** A labelled checkbox; the whole row toggles. */
+@Composable
+fun FtCheckboxRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    shapes: ListItemShapes = ftStandaloneShapes(),
+    summary: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+) {
+    val rowLines = rememberFtRowLines()
+    val haptics = rememberFtHaptics()
+    SegmentedListItem(
+        checked = checked,
+        onCheckedChange = { on -> haptics.toggle(on); onCheckedChange(on) },
+        shapes = shapes,
+        modifier = modifier.gloveRow(shapes).semantics { role = Role.Checkbox },
+        enabled = enabled,
+        leadingContent = leading,
+        verticalAlignment = rowLines.alignment,
+        trailingContent = { FtCheckbox(checked = checked, onCheckedChange = null, enabled = enabled) },
         supportingContent = SupportingOrNull(summary, rowLines),
         colors = neutralToggleColors(),
     ) { Text(title) }
@@ -267,15 +316,6 @@ private fun neutralToggleColors(): ListItemColors {
     )
 }
 
-/** Above this many steps the stop dots get too dense; snap a continuous slider instead. */
-private const val MAX_VISIBLE_STEPS = 12
-
-private fun snapTo(value: Float, range: ClosedFloatingPointRange<Float>, steps: Int): Float {
-    if (steps <= 0) return value
-    val stepSize = (range.endInclusive - range.start) / (steps + 1)
-    return (range.start + kotlin.math.round((value - range.start) / stepSize) * stepSize).coerceIn(range)
-}
-
 /**
  * Slider with a live value label that updates while dragging. The value is committed through
  * [onValueChangeFinished] only (persisted settings should not be written on every drag frame);
@@ -302,7 +342,6 @@ fun FtSliderRow(
     below: (@Composable ColumnScope.(current: Float) -> Unit)? = null,
 ) {
     var current by remember(value) { mutableFloatStateOf(value) }
-    val haptics = LocalHapticFeedback.current
     SegmentedListItem(
         shapes = shapes,
         modifier = modifier.gloveRow(shapes),
@@ -323,22 +362,20 @@ fun FtSliderRow(
                 if (summary != null) {
                     Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Slider(
+                FtSlider(
                     value = current,
-                    onValueChange = {
-                        val next = coerce(snapTo(it, valueRange, steps))
-                        // Too many stops to draw: tick by hand when the thumb moves onto a new one.
-                        if (next != current && steps > MAX_VISIBLE_STEPS) haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                    onValueChange = { next ->
                         current = next
                         onValueChange?.invoke(next)
                     },
                     onValueChangeFinished = { onValueChangeFinished(current) },
                     valueRange = valueRange,
-                    steps = if (steps > MAX_VISIBLE_STEPS) 0 else steps,
+                    steps = steps,
                     enabled = enabled,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { contentDescription = title; stateDescription = valueLabel(current) },
+                    modifier = Modifier.fillMaxWidth(),
+                    description = title,
+                    valueDescription = valueLabel(current),
+                    coerce = coerce,
                 )
                 if (error != null) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 below?.invoke(this, current)

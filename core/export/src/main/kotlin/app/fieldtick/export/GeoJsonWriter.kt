@@ -1,5 +1,6 @@
 package app.fieldtick.export
 
+import app.fieldtick.codec.JsonWriter
 import java.io.OutputStream
 import java.io.Writer
 
@@ -27,8 +28,15 @@ object GeoJsonWriter {
         pretty: Boolean = true,
         /** More tracks (other members of a group outing, already filtered for the destination). */
         extraTracks: List<ExportTrack> = emptyList(),
+        /**
+         * Colours (simplestyle-spec). A feature has one `stroke`, so with a non-null value the data feature of a
+         * track is followed by one coloured `LineString` feature per dose-band run (`kind` = `track-band`, shared
+         * boundary points), and the data feature itself is drawn fully transparent (`stroke-opacity` 0) so
+         * viewers show only the coloured runs. `null` writes the data feature alone, without style properties.
+         */
+        bands: DoseBands? = DoseBands.DEFAULT,
     ) {
-        val j = JsonWriter(out, pretty)
+        val j = JsonWriter(out, pretty, endWithNewline = true)
         j.beginObject()
         j.name("type").value("FeatureCollection")
         j.name("features").beginArray()
@@ -55,6 +63,7 @@ object GeoJsonWriter {
                 j.endObject()
                 j.name("properties").beginObject()
                 j.name("kind").value("track")
+                if (bands != null) j.name("stroke-opacity").value(0.0, 1)
                 j.name("name").value(track.name)
                 if (track.comment.isNotBlank()) j.name("comment").value(track.comment)
                 track.deviceModel?.let { j.name("deviceModel").value(it) }
@@ -70,14 +79,36 @@ object GeoJsonWriter {
                 j.endObject()
                 j.endObject()
                 j.endObject()
+                if (bands != null) {
+                    for (seg in segs) {
+                        for ((band, run) in TrackGeometry.bandRuns(seg, bands)) {
+                            j.beginObject()
+                            j.name("type").value("Feature")
+                            j.name("geometry").beginObject()
+                            j.name("type").value("LineString")
+                            j.name("coordinates")
+                            line(j, run, alt)
+                            j.endObject()
+                            j.name("properties").beginObject()
+                            j.name("kind").value("track-band")
+                            j.name("name").value(band.label)
+                            j.name("track").value(track.name)
+                            j.name("stroke").value(band.hex)
+                            j.name("stroke-width").value(TrackColors.LINE_WIDTH_PX.toLong())
+                            j.name("stroke-opacity").value(1.0, 1)
+                            j.endObject()
+                            j.endObject()
+                        }
+                    }
+                }
             }
             if (samplePoints) {
-                for (p in track.points) writeSample(j, p)
+                for (p in track.points) writeSample(j, p, bands)
             } else {
                 // RFC 7946 line strings need at least two positions. Keep isolated samples as points
                 // rather than dropping a one-point track (or a lone point after a large time gap).
                 for (segment in allSegments) {
-                    if (segment.size == 1) writeSample(j, segment[0])
+                    if (segment.size == 1) writeSample(j, segment[0], bands)
                 }
             }
         }
@@ -89,6 +120,7 @@ object GeoJsonWriter {
             point(j, f.lon, f.lat, f.altitudeM)
             j.name("properties").beginObject()
             j.name("kind").value("find")
+            if (bands != null) j.name("marker-color").value(TrackColors.hex(TrackColors.FIND_RGB))
             j.name("name").value(f.name)
             j.name("time").value(ExportFormat.isoUtcMillis(f.wallMs))
             j.name("doseRateMicroSvH").value(f.doseRateMicroSvH, 4)
@@ -115,18 +147,24 @@ object GeoJsonWriter {
         maxGapMs: Long = TrackGeometry.DEFAULT_MAX_GAP_MS,
         samplePoints: Boolean = false,
         extraTracks: List<ExportTrack> = emptyList(),
-    ) = writeUtf8(out) { write(track, finds, it, maxGapMs, samplePoints, true, extraTracks) }
+        bands: DoseBands? = DoseBands.DEFAULT,
+    ) = writeUtf8(out) { write(track, finds, it, maxGapMs, samplePoints, true, extraTracks, bands) }
 
-    fun toString(track: ExportTrack?, finds: List<ExportFind> = emptyList(), samplePoints: Boolean = false): String =
-        java.io.StringWriter().also { write(track, finds, it, samplePoints = samplePoints) }.toString()
+    fun toString(
+        track: ExportTrack?,
+        finds: List<ExportFind> = emptyList(),
+        samplePoints: Boolean = false,
+        bands: DoseBands? = DoseBands.DEFAULT,
+    ): String = java.io.StringWriter().also { write(track, finds, it, samplePoints = samplePoints, bands = bands) }.toString()
 
-    private fun writeSample(j: JsonWriter, p: ExportTrackPoint) {
+    private fun writeSample(j: JsonWriter, p: ExportTrackPoint, bands: DoseBands?) {
         if (!p.lat.isFinite() || !p.lon.isFinite()) return
         j.beginObject()
         j.name("type").value("Feature")
         point(j, p.lon, p.lat, p.altitudeM)
         j.name("properties").beginObject()
         j.name("kind").value("sample")
+        if (bands != null) j.name("marker-color").value(bands.bandFor(p.doseRateMicroSvH).hex)
         j.name("time").value(ExportFormat.isoUtcMillis(p.wallMs))
         j.name("doseRateMicroSvH").value(p.doseRateMicroSvH, 4)
         j.name("cps").value(p.cps, 2)

@@ -1,6 +1,13 @@
 package app.fieldtick.ui.checksource
 
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtSnackbarHost
+import app.fieldtick.designsystem.FtEmptyState
+import app.fieldtick.designsystem.FtProgressBar
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
@@ -20,20 +28,15 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,21 +64,26 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.data.db.CheckSourceRecord
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.settings.components.ContentRow
+import app.fieldtick.model.UnitFormat
+import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.settings.components.NavRow
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.NumberInputDialog
 import app.fieldtick.settings.components.ContentRow
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.SwitchRow
 import app.fieldtick.settings.components.ValueRow
@@ -85,6 +93,7 @@ import app.fieldtick.signal.CheckPhase
 import app.fieldtick.signal.CheckStopReason
 import app.fieldtick.signal.DriftState
 import app.fieldtick.signal.RunEvaluation
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -93,10 +102,6 @@ import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
-import kotlinx.coroutines.launch
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
-import app.fieldtick.designsystem.FtTonalButton
 
 // ---- formatting helpers --------------------------------------------------------------------------------------------
 
@@ -136,11 +141,6 @@ private fun dateTimeText(wallMs: Long): String =
 private fun detectorLabel(d: DetectorChoice): String {
     val base = if (d.tail != null) stringResource(R.string.ft_cs_detector_tail, d.model, d.tail) else d.model
     return if (d.simulated) stringResource(R.string.ft_cs_detector_sim, base) else base
-}
-
-private fun mmss(ms: Long): String {
-    val s = (ms / 1000).coerceAtLeast(0)
-    return "%d:%02d".format(s / 60, s % 60)
 }
 
 @Composable
@@ -219,10 +219,7 @@ internal fun CheckSourceListScreen(state: CheckSourceUiState, vm: CheckSourceVie
         }
         if (state.loaded && state.sources.isEmpty()) {
             block("empty") {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(R.string.ft_cs_empty_title), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.ft_cs_empty_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                FtEmptyState(stringResource(R.string.ft_cs_empty_title), message = stringResource(R.string.ft_cs_empty_body))
             }
         } else {
             group("sources") {
@@ -232,13 +229,13 @@ internal fun CheckSourceListScreen(state: CheckSourceUiState, vm: CheckSourceVie
                     NavRow(
                         it, c.source.name, onClick = { onOpenSource(c.source.id) },
                         summary = if (c.flagged) summary + "\n" + stringResource(R.string.ft_cs_card_flagged) else summary,
-                        leading = { RowIcon(if (c.flagged) Icons.Rounded.WarningAmber else Icons.Rounded.FactCheck, if (c.flagged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
+                        leading = { FtRowIcon(if (c.flagged) Icons.Rounded.Warning else Icons.Rounded.FactCheck, if (c.flagged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
                     )
                 }
             }
         }
         block("add") {
-            Button(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) {
+            FtPrimaryButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.size(ButtonDefaults.IconSpacing))
                 Text(stringResource(R.string.ft_cs_add))
@@ -281,7 +278,7 @@ internal fun CheckSourceListScreen(state: CheckSourceUiState, vm: CheckSourceVie
         if (state.sources.any { it.runCount > 0 }) {
             group("export") {
                 row {
-                    NavRow(it, stringResource(R.string.ft_cs_export_all), onClick = { vm.exportCsv(null) }, leading = { RowIcon(Icons.Rounded.FileDownload) }, showChevron = false)
+                    NavRow(it, stringResource(R.string.ft_cs_export_all), onClick = { vm.exportCsv(null) }, leading = { FtRowIcon(Icons.Rounded.FileDownload) }, showChevron = false)
                 }
             }
         }
@@ -337,20 +334,20 @@ private fun SourceDialog(initial: CheckSourceRecord?, onDismiss: () -> Unit, onC
     var half by rememberSaveable { mutableStateOf(initial?.halfLifeDays?.let { trimYears(it / DAYS_PER_YEAR, l) }.orEmpty()) }
     val years = half.trim().replace(',', '.').toDoubleOrNull()
     val halfInvalid = half.isNotBlank() && (years == null || years <= 0.0 || !years.isFinite())
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (initial == null) R.string.ft_cs_new_title else R.string.ft_cs_edit_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                FtTextField(
                     name, { if (it.length <= 60) name = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.ft_cs_name)) }, placeholder = { Text(stringResource(R.string.ft_cs_name_hint)) },
                 )
-                OutlinedTextField(
+                FtTextField(
                     note, { if (it.length <= 200) note = it }, modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 3,
                     label = { Text(stringResource(R.string.ft_cs_note)) }, placeholder = { Text(stringResource(R.string.ft_cs_note_hint)) },
                 )
-                OutlinedTextField(
+                FtTextField(
                     half, { half = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     label = { Text(stringResource(R.string.ft_cs_half_life)) },
@@ -385,16 +382,14 @@ internal fun CheckSourceDetailScreen(detail: DetailUi, state: CheckSourceUiState
     SettingsScaffold(
         title = source.name, onBack = onBack,
         actions = {
-            IconButton(onClick = { vm.exportCsv(source.id) }, enabled = history.rows.isNotEmpty()) {
-                Icon(Icons.Rounded.FileDownload, contentDescription = stringResource(R.string.ft_cs_export_csv))
-            }
-            IconButton(onClick = { editing = true }) { Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.ft_cs_edit)) }
-            IconButton(onClick = { deleting = true }) { Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.ft_cs_delete)) }
+            FtIconButton(Icons.Rounded.FileDownload, stringResource(R.string.ft_cs_export_csv), onClick = { vm.exportCsv(source.id) }, enabled = history.rows.isNotEmpty())
+            FtIconButton(Icons.Rounded.Edit, stringResource(R.string.ft_cs_edit), onClick = { editing = true })
+            FtIconButton(Icons.Rounded.Delete, stringResource(R.string.ft_cs_delete), onClick = { deleting = true })
         },
     ) {
         block("run", topPadding = false) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onRun(source.id) }, modifier = Modifier.fillMaxWidth()) {
+                FtPrimaryButton(onClick = { onRun(source.id) }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.size(ButtonDefaults.IconSpacing))
                     Text(stringResource(R.string.ft_cs_run))
@@ -412,7 +407,7 @@ internal fun CheckSourceDetailScreen(detail: DetailUi, state: CheckSourceUiState
             block("detectors") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (d in history.detectors) {
-                        FilterChip(selected = d.id == history.selected?.id, onClick = { vm.selectDetector(d.id) }, label = { Text(detectorLabel(d)) })
+                        FtFilterChip(selected = d.id == history.selected?.id, onClick = { vm.selectDetector(d.id) }, label = { Text(detectorLabel(d)) })
                     }
                 }
             }
@@ -459,9 +454,7 @@ internal fun CheckSourceDetailScreen(detail: DetailUi, state: CheckSourceUiState
                             }
                         },
                         trailing = {
-                            IconButton(onClick = { deletingRun = row.run.id }) {
-                                Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.ft_cs_delete_run_title))
-                            }
+                            FtIconButton(Icons.Rounded.Delete, stringResource(R.string.ft_cs_delete_run_title), onClick = { deletingRun = row.run.id })
                         },
                     )
                 }
@@ -470,7 +463,7 @@ internal fun CheckSourceDetailScreen(detail: DetailUi, state: CheckSourceUiState
     }
 
     if (editing) SourceDialog(source, onDismiss = { editing = false }) { name, note, half -> vm.updateSource(source.id, name, note, half) }
-    if (deleting) AlertDialog(
+    if (deleting) FtAlertDialog(
         onDismissRequest = { deleting = false },
         title = { Text(stringResource(R.string.ft_cs_delete_source_title, source.name)) },
         text = { Text(stringResource(R.string.ft_cs_delete_source_text)) },
@@ -478,7 +471,7 @@ internal fun CheckSourceDetailScreen(detail: DetailUi, state: CheckSourceUiState
         dismissButton = { FtDialogDismissButton(onClick = { deleting = false }) { Text(stringResource(R.string.ft_cs_cancel)) } },
     )
     deletingRun?.let { id ->
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { deletingRun = null },
             title = { Text(stringResource(R.string.ft_cs_delete_run_title)) },
             text = { Text(stringResource(R.string.ft_cs_delete_run_text)) },
@@ -587,7 +580,7 @@ fun CheckRunRoute(sourceId: Long, onBack: () -> Unit, onOpenHistory: (Long) -> U
 
     CheckRunScreen(state, vm, onBack = { if (active || state.step == RunStep.RESULT) confirmCancel = true else onBack() }, onOpenHistory = { onOpenHistory(sourceId) })
 
-    if (confirmCancel) AlertDialog(
+    if (confirmCancel) FtAlertDialog(
         onDismissRequest = { confirmCancel = false },
         title = { Text(stringResource(R.string.ft_cs_run_cancel_title)) },
         text = { Text(stringResource(R.string.ft_cs_run_cancel_text)) },
@@ -619,9 +612,9 @@ internal fun CheckRunScreen(state: CheckRunUiState, vm: CheckRunViewModel, onBac
                 }
                 block("start") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { vm.start(reuseBackground = false) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_run_start)) }
+                        FtPrimaryButton(onClick = { vm.start(reuseBackground = false) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_run_start)) }
                         state.reusable?.let { r ->
-                            OutlinedButton(onClick = { vm.start(reuseBackground = true) }, modifier = Modifier.fillMaxWidth()) {
+                            FtSecondaryButton(onClick = { vm.start(reuseBackground = true) }, modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(R.string.ft_cs_run_reuse, stringResource(R.string.ft_cs_fmt_minutes, (r.ageMs / 60_000L).toInt())))
                             }
                             Text(
@@ -642,8 +635,8 @@ internal fun CheckRunScreen(state: CheckRunUiState, vm: CheckRunViewModel, onBac
                 }
                 block("placego") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = vm::beginSource, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_run_place_go)) }
-                        OutlinedButton(onClick = vm::cancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_run_cancel)) }
+                        FtPrimaryButton(onClick = vm::beginSource, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_run_place_go)) }
+                        FtSecondaryButton(onClick = vm::cancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_run_cancel)) }
                     }
                 }
             }
@@ -663,7 +656,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.counting(state: Check
                 body = stringResource(if (bgPhase) R.string.ft_cs_run_bg_body else R.string.ft_cs_run_src_body),
                 icon = Icons.Rounded.FactCheck,
             )
-            LinearProgressIndicator(progress = { state.progress?.fraction ?: 0f }, modifier = Modifier.fillMaxWidth())
+            FtProgressBar(progress = { state.progress?.fraction ?: 0f }, modifier = Modifier.fillMaxWidth())
             if (state.waitingForDetector) {
                 NoticeCard(NoticeKind.WARNING, title = stringResource(R.string.ft_cs_run_waiting_title), body = stringResource(R.string.ft_cs_run_waiting_body))
             }
@@ -672,7 +665,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.counting(state: Check
     group("live") {
         val p = state.progress
         row {
-            ContentRow(it, title = { Text(stringResource(R.string.ft_cs_run_elapsed)) }, trailing = { Text(mmss(p?.phaseElapsedMs ?: 0L)) })
+            ContentRow(it, title = { Text(stringResource(R.string.ft_cs_run_elapsed)) }, trailing = { Text(UnitFormat.clock(p?.phaseElapsedMs ?: 0L)) })
         }
         if (bgPhase) {
             row {
@@ -702,8 +695,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.counting(state: Check
     }
     block("countingbuttons") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!bgPhase) Button(onClick = vm::finishNow, enabled = state.progress?.source != null, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_run_stop)) }
-            OutlinedButton(onClick = vm::cancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_run_cancel)) }
+            if (!bgPhase) FtPrimaryButton(onClick = vm::finishNow, enabled = state.progress?.source != null, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_run_stop)) }
+            FtSecondaryButton(onClick = vm::cancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_run_cancel)) }
         }
     }
 }
@@ -743,7 +736,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.result(state: CheckRu
         row {
             ContentRow(it, title = { Text(stringResource(if (r.backgroundReused) R.string.ft_cs_res_background_reused else R.string.ft_cs_res_background)) }, trailing = { Text(rateText(r.background.cps, r.background.sigma)) })
         }
-        row { ContentRow(it, title = { Text(stringResource(R.string.ft_cs_res_counted)) }, trailing = { Text(mmss(r.source.accumulatedMs)) }) }
+        row { ContentRow(it, title = { Text(stringResource(R.string.ft_cs_res_counted)) }, trailing = { Text(UnitFormat.clock(r.source.accumulatedMs)) }) }
         state.temperatureC?.let { t ->
             row { ContentRow(it, title = { Text(stringResource(R.string.ft_cs_res_temperature)) }, trailing = { Text(stringResource(R.string.ft_cs_fmt_temperature, fmtPlain(t, 1, locale()))) }) }
         }
@@ -753,8 +746,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.result(state: CheckRu
     }
     block("resultbuttons") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = vm::save, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_res_save)) }
-            OutlinedButton(onClick = vm::cancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_res_discard)) }
+            FtPrimaryButton(onClick = vm::save, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_res_save)) }
+            FtSecondaryButton(onClick = vm::cancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_res_discard)) }
         }
     }
 }
@@ -770,8 +763,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.saved(state: CheckRun
     }
     block("savedbuttons") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onOpenHistory, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_open_history)) }
-            OutlinedButton(onClick = vm::again, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_run_again)) }
+            FtPrimaryButton(onClick = onOpenHistory, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_open_history)) }
+            FtSecondaryButton(onClick = vm::again, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_run_again)) }
             FtTonalButton(onClick = vm::close, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_cs_done)) }
         }
     }

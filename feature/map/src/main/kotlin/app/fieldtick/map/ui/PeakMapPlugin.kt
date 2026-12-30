@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import app.fieldtick.map.GeoJsonBuilder
+import app.fieldtick.map.MapPalette
 import app.fieldtick.map.LatLon
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -88,7 +89,7 @@ class PeakMapPlugin : GeoJsonOverlayPlugin() {
         const val L_LINE = "ft-peak-line"
         const val L_PIN = "ft-peak-pin-symbol"
         const val IMAGE = "ftpk:pin"
-        const val COLOR = 0xFFE65100.toInt()
+        const val COLOR = MapPalette.PEAK
 
         /** The circle as lon/lat pairs (closed ring), 48 points, flat-earth metres. */
         fun circle(lat: Double, lon: Double, radiusM: Double): List<Pair<Double, Double>> {

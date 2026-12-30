@@ -1,6 +1,6 @@
 package app.fieldtick.sessions.chart
 
-import app.fieldtick.model.profile.ElevationProfiles
+import app.fieldtick.model.chart.Axis
 import app.fieldtick.model.profile.TrackProfile
 import kotlin.math.abs
 import kotlin.math.max
@@ -13,6 +13,9 @@ enum class ProfileAxis { DISTANCE, TIME }
 data class ProfileViewport(val from: Double, val to: Double) {
     val span: Double get() = to - from
 }
+
+/** One drawn column of the dose line: [index] is the profile point it starts at (x position and colour), [mean] the line, [max] the peak. */
+data class DoseColumn(val index: Int, val mean: Double, val max: Double)
 
 /**
  * The geometry of the elevation + dose profile chart, kept free of Compose so it can be unit-tested: x positions per
@@ -57,8 +60,34 @@ class ProfileChartModel(val profile: TrackProfile, val axis: ProfileAxis, privat
     /** Dose-rate axis range over the visible part: from zero to the peak plus headroom. */
     fun doseRange(vp: ProfileViewport): Pair<Double, Double> {
         var hi = 0.0
-        for (i in visible(vp)) hi = max(hi, points[i].doseRateMicroSvH)
+        for (i in visible(vp)) hi = max(hi, points[i].doseMaxMicroSvH)
         return 0.0 to (if (hi > 0) hi * 1.15 else 1.0)
+    }
+
+    /**
+     * The dose line as the dose-rate chart draws it: the profile points merged into time columns by the very same
+     * [ChartEnvelope.downsample] (one column per 2 px of plot width, scaled up when zoomed so the density holds),
+     * one run per recording gap. Columns are by time, so distance and time axes get identical values.
+     */
+    fun doseRuns(plotWidthPx: Int, vp: ProfileViewport): List<List<DoseColumn>> {
+        val t0 = profile.startMs
+        val t1 = profile.endMs.coerceAtLeast(t0 + 1)
+        val zoom = if (vp.span > 0) full.span / vp.span else 1.0
+        val columns = (plotWidthPx.coerceAtLeast(1) / 2 * zoom).toInt().coerceIn(1, 100_000)
+        val indexByTime = HashMap<Long, Int>()
+        points.forEachIndexed { i, p -> indexByTime.putIfAbsent(p.wallMs, i) }
+        val runs = ArrayList<List<DoseColumn>>()
+        var start = 0
+        for (i in 1..points.size) {
+            if (i < points.size && !points[i].gapBefore) continue
+            val env = (start until i).map { k ->
+                val p = points[k]
+                EnvelopePoint(p.wallMs, p.doseRateMicroSvH, p.doseRateMicroSvH, p.doseMaxMicroSvH, 1)
+            }
+            runs += ChartEnvelope.downsample(env, columns, t0, t1).map { DoseColumn(indexByTime.getValue(it.tMs), it.avg, it.max) }
+            start = i
+        }
+        return runs
     }
 
     /** Index of the point nearest to the axis value [x]. */
@@ -122,21 +151,9 @@ class ProfileChartModel(val profile: TrackProfile, val axis: ProfileAxis, privat
     fun xTicks(vp: ProfileViewport, count: Int): List<Double> {
         val c = count.coerceAtLeast(2)
         return when (axis) {
-            ProfileAxis.DISTANCE -> ElevationProfiles.niceTicks(vp.from, vp.to, c)
-            ProfileAxis.TIME -> timeTicks(vp.from, vp.to, c)
+            ProfileAxis.DISTANCE -> Axis.niceTicks(vp.from, vp.to, c).ifEmpty { listOf(vp.from) }
+            ProfileAxis.TIME -> Axis.timeTicks(vp.from, vp.to, c, candidates = Axis.TIME_STEPS_FINE_MS)
         }
-    }
-
-    private fun timeTicks(from: Double, to: Double, count: Int): List<Double> {
-        val steps = doubleArrayOf(
-            10e3, 30e3, 60e3, 2 * 60e3, 5 * 60e3, 10 * 60e3, 15 * 60e3, 30 * 60e3, 3_600e3, 2 * 3_600e3, 3 * 3_600e3, 6 * 3_600e3, 12 * 3_600e3,
-        )
-        val span = to - from
-        val step = steps.firstOrNull { span / it <= count } ?: steps.last()
-        val out = ArrayList<Double>()
-        var t = kotlin.math.ceil(from / step) * step
-        while (t <= to + 1e-6) { out += t; t += step }
-        return out
     }
 
     companion object {

@@ -52,14 +52,31 @@ class FtComponentsScreenshotTest {
     @Test fun feedback_light() = shoot("feedback_light", 1)
     @Test fun feedback_dark() = shoot("feedback_dark", 1, dark)
 
-    @Test fun controls_light() = shoot("controls_light", 2)
-    @Test fun controls_dark() = shoot("controls_dark", 2, dark)
-    @Test fun controls_largefont() = shoot("controls_largefont", 2, fontScale = 1.6f)
-    @Test fun controls_glove() = shoot("controls_glove", 2, DisplayConfig(dynamicColor = false, gloveMode = true))
-    @Test fun controls_sunlight() = shoot("controls_sunlight", 2, DisplayConfig(dynamicColor = false, sunlightMode = true))
+    @Test fun controls_light() = shoot("controls_light", 3)
+    @Test fun controls_dark() = shoot("controls_dark", 3, dark)
+    @Test fun controls_largefont() = shoot("controls_largefont", 3, fontScale = 1.6f)
+    @Test fun controls_glove() = shoot("controls_glove", 3, DisplayConfig(dynamicColor = false, gloveMode = true))
+    @Test fun controls_sunlight() = shoot("controls_sunlight", 3, DisplayConfig(dynamicColor = false, sunlightMode = true))
 
     @Config(qualifiers = "cs-$TALL")
     @Test fun rows_cs() = shoot("rows_cs", 0)
+
+    @Test fun sheets_light() = shoot("sheets_light", 2)
+    @Test fun sheets_dark() = shoot("sheets_dark", 2, dark)
+
+    @Config(qualifiers = "cs-w360dp-h700dp-xxhdpi")
+    @Test fun dialog_destructive_cs() {
+        rule.setContent {
+            FieldTickTheme(display = DisplayConfig(dynamicColor = false)) {
+                FtAlertDialog(
+                    onDismissRequest = {}, title = "Smazat nález?", message = "Nález se smaže i ze skupiny. Tuto akci nelze vrátit zpět.",
+                    confirmLabel = "Smazat", onConfirm = {}, dismissLabel = "Zrušit", destructive = true,
+                )
+            }
+        }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/outputs/roborazzi/ft_dialog_destructive_cs.png")
+    }
 
     @Test fun rows_largefont() = shoot("rows_largefont", 0, fontScale = 1.6f)
     @Test fun feedback_largefont() = shoot("feedback_largefont", 1, fontScale = 1.6f)

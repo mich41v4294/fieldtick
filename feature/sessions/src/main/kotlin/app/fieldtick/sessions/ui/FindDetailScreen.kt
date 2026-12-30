@@ -5,6 +5,7 @@ import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.ui.platform.LocalContext
@@ -49,7 +50,6 @@ import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
@@ -320,7 +320,7 @@ fun FindDetailScreen(
             }
         }
         if (deleting) {
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { deleting = false },
                 icon = { Icon(Icons.Rounded.Delete, null) },
                 title = { Text(stringResource(R.string.st_delete_find_title)) },
@@ -330,7 +330,7 @@ fun FindDetailScreen(
             )
         }
         removing?.let { p ->
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { removing = null },
                 title = { Text(stringResource(R.string.st_remove_photo_title)) },
                 confirmButton = { FtDialogConfirmButton(onClick = { actions.onRemovePhoto(p); removing = null }, destructive = true) { Text(stringResource(R.string.st_delete)) } },

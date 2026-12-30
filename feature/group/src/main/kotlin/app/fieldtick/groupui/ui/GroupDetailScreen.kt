@@ -2,6 +2,7 @@
 
 package app.fieldtick.groupui.ui
 
+import app.fieldtick.designsystem.FtAlertDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,6 @@ import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -332,7 +332,7 @@ private fun DetailList(
         val target = d.otherOutings.firstOrNull { it.id == id }
         val current = d.outing
         if (target == null || current == null) switchTo = null
-        else AlertDialog(
+        else FtAlertDialog(
             onDismissRequest = { switchTo = null },
             title = { Text(stringResource(R.string.ft_grp_switch_title, target.name)) },
             text = { Text(stringResource(R.string.ft_grp_switch_body, current.name)) },
@@ -553,7 +553,7 @@ internal fun MemberRow(m: MemberUi, now: Long, canRemove: Boolean, onClick: (() 
 
 @Composable
 internal fun ConfirmDialog(title: String, body: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(body) },
@@ -565,7 +565,7 @@ internal fun ConfirmDialog(title: String, body: String, confirm: String, onConfi
 @Composable
 private fun StartOutingDialog(suggested: String, sessionRunning: Boolean, onStart: (String, Boolean) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(suggested) }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.ft_grp_start_outing)) },
         text = {

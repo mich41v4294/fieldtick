@@ -1,5 +1,7 @@
 package app.fieldtick.community.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import app.fieldtick.community.data.CommunityNames
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -236,7 +238,7 @@ private fun PointDetail(sel: Selection.Point, info: SourceInfo, badge: SourceInf
     val d = (sel.detail as? Remote.Ready)?.value?.data
     val p = sel.point
     KindHeader(RecordKind.POINT, "#${sel.id}", badge, info.texts.pointKind)
-    val title = d?.title ?: p?.title ?: stringResource(R.string.cm_untitled_point)
+    val title = pointDisplayName(CommunityNames.normalise(d?.title) ?: p?.title, d?.createdMs ?: p?.createdMs)
     Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
     val meta = listOfNotNull(
         (d?.createdMs ?: p?.createdMs)?.let { CommunityFormat.date(it) },
@@ -414,17 +416,19 @@ private fun AreaDetail(sel: Selection.Area, info: SourceInfo, badge: SourceInfo?
     }
     // Local only: the places of the already loaded list that lie inside the polygon.
     val inside = remember(a, state.layer(sel.sourceId)?.allPoints) { CommunityAreas.placesInside(a, state.layer(sel.sourceId)?.allPoints.orEmpty()) }
+    val shown = inside.take(MAX_AREA_PLACES)
+    LaunchedEffect(sel.sourceId, a.id, shown.map { it.id }) { actions.onNeedNames(sel.sourceId, shown.filter { it.title == null }.map { it.id }, "area:${sel.sourceId}:${a.id}") }
     SectionLabel(stringResource(R.string.cm_area_places_title), inset = false)
     if (inside.isEmpty()) {
         Text(stringResource(R.string.cm_area_no_places), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     } else {
         Text(pluralStringResource(R.plurals.cm_area_places_count, inside.size, inside.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        for (p in inside.take(MAX_AREA_PLACES)) {
+        for (p in shown) {
             Row(
                 Modifier.fillMaxWidth().clickable { actions.onPointClick(sel.sourceId, p.id) }.padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(p.title ?: stringResource(R.string.cm_untitled_point), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(pointDisplayName(p.title, p.createdMs), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 val (num, unit) = CommunityFormat.reading(p.reading)
                 Text("$num $unit", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             }

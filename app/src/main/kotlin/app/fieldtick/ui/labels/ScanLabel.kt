@@ -1,5 +1,6 @@
 package app.fieldtick.ui.labels
 
+import app.fieldtick.designsystem.FtAlertDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.QrCode2
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -99,7 +99,7 @@ fun ScanLabelScreen(
         LabelNotHereDialog(label, onScanAgain = { notHere = null; session++ }, onClose = { notHere = null; onClose() })
     }
     if (ambiguous) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { ambiguous = false; session++ },
             text = { Text(stringResource(R.string.lbl_ambiguous)) },
             confirmButton = { FtDialogConfirmButton(onClick = { ambiguous = false; session++ }) { Text(stringResource(R.string.lbl_ok)) } },
@@ -126,7 +126,7 @@ fun ScanLabelScreen(
 /** "This find isn't on this phone": a friend's sample, or one deleted here. Shared by the scanner and deep links. */
 @Composable
 fun LabelNotHereDialog(labelId: String, onScanAgain: (() -> Unit)?, onClose: () -> Unit) {
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onScanAgain ?: onClose,
         icon = { Icon(Icons.Rounded.QrCode2, null) },
         title = { Text(stringResource(R.string.lbl_not_here_title)) },
@@ -147,7 +147,7 @@ fun LabelNotHereDialog(labelId: String, onScanAgain: (() -> Unit)?, onClose: () 
 private fun TypeLabelDialog(onDismiss: () -> Unit, onSubmit: (text: String, onInvalid: () -> Unit) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     var invalid by rememberSaveable { mutableStateOf(false) }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.lbl_type_title)) },
         text = {

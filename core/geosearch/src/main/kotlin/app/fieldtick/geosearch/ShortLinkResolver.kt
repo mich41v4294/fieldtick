@@ -1,6 +1,7 @@
 package app.fieldtick.geosearch
 
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import app.fieldtick.net.FieldTickHttp
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
@@ -15,7 +16,7 @@ import java.util.concurrent.TimeUnit
  * and the resolved URL is used for its coordinates only (tracking parameters are dropped, never stored or forwarded).
  */
 class ShortLinkResolver(
-    client: OkHttpClient = OkHttpClient(),
+    client: OkHttpClient = FieldTickHttp.base,
     /** Hosts a redirect may lead to; the first hop must be on it too. A test replaces it to talk to a local server. */
     private val hostAllowed: (String) -> Boolean = ::defaultHostAllowed,
     private val maxHops: Int = 5,

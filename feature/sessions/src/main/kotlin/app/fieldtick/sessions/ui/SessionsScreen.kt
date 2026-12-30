@@ -5,6 +5,7 @@ import app.fieldtick.designsystem.FtFilterChip
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtBarSize
 import app.fieldtick.designsystem.FtScreenScaffold
 import app.fieldtick.designsystem.FtSnackbarHost
@@ -49,7 +50,6 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChipDefaults
@@ -287,7 +287,7 @@ fun SessionsScreen(
     }
     deleting?.let { s ->
         var alsoFinds by rememberSaveable { mutableStateOf(false) }
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { deleting = null },
             icon = { Icon(Icons.Rounded.Delete, null) },
             title = { Text(stringResource(R.string.st_delete_session_title)) },
@@ -587,7 +587,7 @@ internal fun RenameDialog(
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
     var note by rememberSaveable { mutableStateOf(initialNote) }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {

@@ -19,12 +19,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -81,7 +78,10 @@ import app.fieldtick.model.DoseRateUnit
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.roundToInt
+import app.fieldtick.designsystem.FtMapDetailSheet
 import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.ftMinTouchTarget
 import app.fieldtick.designsystem.FtDialogDismissButton
 
 private const val NBSP = "\u00A0"
@@ -412,31 +412,19 @@ internal fun FindCallout(
     val unmeasured = FindStyle.isUnmeasured(find)
     // Nothing measured, nothing to rate: only "Dose rate not recorded", never a level such as "Normal".
     val headline = if (unmeasured) value else "$value · ${stringResource(bandLabel(band))}"
-    Card(
+    FtMapDetailSheet(
+        title = find.title,
+        subtitle = date,
+        leading = { FindShapeGlyph(FindStyle.shapeOf(find, scale), Color(FindStyle.colorArgb(find, scale)), Modifier.size(40.dp)) },
+        onClose = onClose,
+        closeLabel = stringResource(R.string.ft_map_find_callout_close),
         modifier = modifier,
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        actions = {
+            if (onNavigate != null) FtTonalButton(onClick = onNavigate) { Text(stringResource(R.string.ft_nav_to)) }
+            FtDialogConfirmButton(onClick = onOpen) { Text(stringResource(R.string.ft_map_find_callout_open)) }
+            if (onShare != null) IconButton(onClick = onShare, modifier = Modifier.size(ftMinTouchTarget())) { Icon(Icons.Rounded.Share, stringResource(R.string.geo_share_cd)) }
+        },
     ) {
-        Column(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                FindShapeGlyph(FindStyle.shapeOf(find, scale), Color(FindStyle.colorArgb(find, scale)), Modifier.size(40.dp))
-                Spacer(Modifier.size(12.dp))
-                Column(
-                    Modifier.weight(1f).semantics(mergeDescendants = true) {},
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(find.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(headline, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                    if (date != null) Text(date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) { Icon(Icons.Rounded.Close, stringResource(R.string.ft_map_find_callout_close)) }
-            }
-            // Actions are pill buttons under the text, so the value and title keep the full width at any font scale.
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                if (onNavigate != null) FilledTonalButton(onClick = onNavigate) { Text(stringResource(R.string.ft_nav_to)) }
-                Button(onClick = onOpen) { Text(stringResource(R.string.ft_map_find_callout_open)) }
-                if (onShare != null) IconButton(onClick = onShare, modifier = Modifier.size(48.dp)) { Icon(Icons.Rounded.Share, stringResource(R.string.geo_share_cd)) }
-            }
-        }
+        Text(headline, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
     }
 }

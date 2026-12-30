@@ -1,5 +1,7 @@
 package app.fieldtick.model.format
 
+import app.fieldtick.model.DoseFormat
+import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.UnitFormat
 import com.google.common.truth.Truth.assertThat
 import java.util.Locale
@@ -115,5 +117,49 @@ class UnitFormatTest {
         assertThat(UnitFormat.halfLife(9.999e4 * y, sk)).isEqualTo("1,00${nb}\u00D7${nb}10\u2075${nb}r.")
         assertThat(UnitFormat.halfLife(0.0, en)).isEqualTo(UnitFormat.DASH)
         assertThat(UnitFormat.halfLife(Double.NaN, en)).isEqualTo(UnitFormat.DASH)
+    }
+
+    @Test fun ratioValueAndSignedSigma() {
+        assertThat(UnitFormat.ratioValue(3.44, cs)).isEqualTo("3,4")
+        assertThat(UnitFormat.ratioValue(Double.POSITIVE_INFINITY, en)).isEqualTo("–")
+        assertThat(UnitFormat.ratio(126.7, en)).isEqualTo("×127")
+        assertThat(UnitFormat.ratio(12_345.0, en)).isEqualTo("×12\u202F345")
+        assertThat(UnitFormat.sigma(4.24, en, signed = true)).isEqualTo("+4.2σ")
+        assertThat(UnitFormat.sigma(-0.8, en, signed = true)).isEqualTo("\u22120.8σ")
+        assertThat(UnitFormat.sigma(93.6, en, signed = true)).isEqualTo("+94σ")
+        assertThat(UnitFormat.sigma(9.97, en, signed = true)).isEqualTo("+10σ")
+        assertThat(UnitFormat.sigma(-0.01, en)).isEqualTo("0.0σ")
+        assertThat(UnitFormat.sigma(Double.NaN, en, signed = true)).isEqualTo("–")
+    }
+
+    /** Every shared formatter, over awkward magnitudes and all three locales: no plain space, no ASCII minus, unit after a no-break space. */
+    @Test fun noPlainSpaceNoAsciiMinusAnywhere() {
+        val values = listOf(0.0, 0.004, 0.0996, 0.5, 0.9996, 1.0, 9.95, 9.996, 12.3, 99.95, 100.0, 999.5, 1_234.0, 54_321.0, 2.5e6, -0.7, -12.0, -999.5)
+        val texts = mutableListOf<String>()
+        for (locale in listOf(en, cs, sk)) {
+            for (v in values) {
+                texts += UnitFormat.distance(v, locale)
+                texts += UnitFormat.bytes((v * 1000).toLong(), locale)
+                texts += UnitFormat.ratio(v, locale)
+                texts += UnitFormat.ratioValue(v, locale)
+                texts += UnitFormat.sigma(v, locale)
+                texts += UnitFormat.sigma(v, locale, signed = true)
+                texts += DoseFormat.significant(v, locale)
+                for (m in listOf(DoseFormat.doseRate(v, DoseRateUnit.MICRO_SV_H, locale), DoseFormat.dose(v, locale), DoseFormat.cps(v, locale), DoseFormat.energy(v, locale))) {
+                    texts += m.toString()
+                    assertThat(m.toString()).contains("\u00A0")
+                }
+            }
+        }
+        for (ms in listOf(-5L, 0L, 59_400L, 90_000L, 3_900_000L, 200_000_000L)) {
+            texts += UnitFormat.duration(ms)
+            texts += UnitFormat.age(ms)
+            texts += UnitFormat.clock(ms)
+        }
+        for (t in texts) {
+            assertThat(t).doesNotContain(" ")
+            assertThat(t).doesNotContain("-")
+        }
+        assertThat(UnitFormat.DASH).isEqualTo(DoseFormat.DASH)
     }
 }

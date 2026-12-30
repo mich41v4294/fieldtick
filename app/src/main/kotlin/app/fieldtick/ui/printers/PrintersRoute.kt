@@ -1,5 +1,6 @@
 package app.fieldtick.ui.printers
 
+import app.fieldtick.designsystem.FtAlertDialog
 import android.content.Intent
 import app.fieldtick.designsystem.FtEmptyHint
 import app.fieldtick.designsystem.FtLoadingRow
@@ -28,7 +29,6 @@ import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -180,7 +180,7 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
     // ---- remove confirmation ----
     removeId?.let { id ->
         val name = printers.firstOrNull { it.id == id }?.name.orEmpty()
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { removeId = null },
             title = { Text(stringResource(R.string.pr_remove_title, name)) },
             text = { Text(stringResource(R.string.pr_remove_body)) },
@@ -408,7 +408,7 @@ private fun ManualDialog(onDismiss: () -> Unit, onAdd: (String, BrotherModel, St
     var touched by rememberSaveable { mutableStateOf(false) }
     val model = modelName?.let { runCatching { BrotherModel.valueOf(it) }.getOrNull() }
     val valid = validate(address)
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.pr_add_manual)) },
         text = {

@@ -2,6 +2,7 @@
 
 package app.fieldtick.ui.detectoradd
 
+import app.fieldtick.designsystem.FtAlertDialog
 import android.text.format.Formatter
 import app.fieldtick.designsystem.FtLoadingRow
 import app.fieldtick.designsystem.FtProgressBar
@@ -25,7 +26,6 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -424,7 +424,7 @@ private fun DiscoverStep(state: DetectorRequestState, actions: DetectorRequestAc
     if (state.discovering || state.candidates.isNotEmpty()) Text(stringResource(R.string.dreq_not_listed), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
     state.knownPicked?.let { c ->
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = actions::onDismissKnown,
             title = { Text(stringResource(R.string.dreq_known_title)) },
             text = { Text(stringResource(R.string.dreq_known_body, c.driverName ?: c.title)) },
@@ -457,7 +457,7 @@ private fun NothingFoundCard(actions: DetectorRequestActions) {
         }
     }
     if (help) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { help = false },
             title = { Text(stringResource(R.string.dreq_help_title)) },
             text = { Text(stringResource(R.string.dreq_help_body)) },

@@ -1,5 +1,6 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtAlertDialog
 import android.os.SystemClock
 import app.fieldtick.designsystem.FtCard
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -22,7 +23,6 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.TextFields
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalIconButton
@@ -271,7 +271,7 @@ private fun VoiceNoteRow(note: VoiceNoteUi, voice: VoiceUiState, actions: VoiceN
     }
     if (renaming) VoiceRenameDialog(note.label, onDismiss = { renaming = false }) { actions.onVoiceRename(note.id, it); renaming = false }
     if (deleting) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { deleting = false },
             icon = { Icon(Icons.Rounded.Delete, null) },
             title = { Text(stringResource(R.string.st_voice_delete_title)) },
@@ -310,7 +310,7 @@ private fun PlaybackBar(p: VoicePlaybackUi, actions: VoiceNoteActions) {
 @Composable
 private fun VoiceRenameDialog(initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf(initial) }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.st_voice_rename)) },
         text = {

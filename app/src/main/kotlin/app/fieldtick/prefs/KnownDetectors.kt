@@ -23,15 +23,6 @@ interface KnownDetectorStore {
     fun forget()
 }
 
-class InMemoryKnownDetectorStore(initial: KnownDetector? = null) : KnownDetectorStore {
-    private val all = HashMap<String, KnownDetector>().apply { initial?.let { put(it.storageKey, it) } }
-    private val _last = MutableStateFlow(initial)
-    override val last: StateFlow<KnownDetector?> = _last.asStateFlow()
-    override fun remember(d: KnownDetector) { all[d.storageKey] = d; _last.value = d }
-    override fun get(storageKey: String): KnownDetector? = all[storageKey]
-    override fun forget() { all.clear(); _last.value = null }
-}
-
 /** SharedPreferences: one JSON entry per storage key plus the key of the last one. Small, written once per connect. */
 class PrefsKnownDetectorStore(context: Context) : KnownDetectorStore {
     private val prefs = context.applicationContext.getSharedPreferences("known_detectors", Context.MODE_PRIVATE)

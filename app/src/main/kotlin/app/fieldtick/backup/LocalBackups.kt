@@ -1,5 +1,6 @@
 package app.fieldtick.backup
 
+import app.fieldtick.appinfo.AppInfo
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
@@ -186,6 +187,6 @@ class LocalBackups(
         }
 
         fun appVersion(context: Context): String? =
-            runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
+            AppInfo.of(context).versionName.ifEmpty { null }
     }
 }

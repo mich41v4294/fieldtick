@@ -16,6 +16,7 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import app.fieldtick.net.FieldTickHttp
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -222,7 +223,7 @@ class OnlineSearch(
     companion object {
         /** The app's instance: public Photon/Nominatim, the system language for names. */
         fun create(userAgent: String, language: String): OnlineSearch =
-            OnlineSearch(OnlineGeocoder(OkHttpClient(), userAgent, language = language))
+            OnlineSearch(OnlineGeocoder(FieldTickHttp.client(), userAgent, language = language))
 
         const val MIN_CHARS = 3
         const val DEBOUNCE_MS = 450L

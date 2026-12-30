@@ -2,6 +2,7 @@
 
 package app.fieldtick.ui.location
 
+import app.fieldtick.designsystem.FtAlertDialog
 import android.widget.Toast
 import app.fieldtick.designsystem.FtLoadingIndicator
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +20,6 @@ import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Straighten
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
@@ -205,7 +205,7 @@ fun IncomingLocationFlow(result: GeoLinkResult, handlers: IncomingLocationHandle
         return
     }
     if (result is GeoLinkResult.ShortLink && !confirmed) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = handlers.onClose,
             title = { Text(stringResource(R.string.geo_short_title)) },
             text = { Text(stringResource(R.string.geo_short_body, serviceName(result.source))) },
@@ -226,7 +226,7 @@ fun IncomingLocationFlow(result: GeoLinkResult, handlers: IncomingLocationHandle
             }
         }
         if (working) {
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = {},
                 confirmButton = {},
                 title = { Text(stringResource(R.string.geo_short_working)) },
@@ -236,7 +236,7 @@ fun IncomingLocationFlow(result: GeoLinkResult, handlers: IncomingLocationHandle
         return
     }
     message?.let { m ->
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = handlers.onClose,
             text = { Text(if (m == R.string.geo_search_only) stringResource(m, searchText) else stringResource(m)) },
             confirmButton = { FtDialogConfirmButton(onClick = handlers.onClose) { Text(stringResource(android.R.string.ok)) } },

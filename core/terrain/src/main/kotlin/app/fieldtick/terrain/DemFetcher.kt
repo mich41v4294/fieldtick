@@ -5,18 +5,17 @@ import app.fieldtick.model.terrain.DemGrid
 import app.fieldtick.model.terrain.TerrainInfo
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import app.fieldtick.net.FieldTickHttp
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.math.PI
-import kotlin.math.atan
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.max
-import kotlin.math.sinh
 import kotlin.math.tan
 
 enum class DemFailure { NO_NETWORK, TOO_LARGE, NO_DATA, BAD_AREA }
@@ -182,7 +181,7 @@ class DemFetcher(
 
     companion object {
         /** A fetcher with its own HTTP client (callers outside this module need no OkHttp dependency). */
-        fun create(userAgent: String): DemFetcher = DemFetcher(OkHttpClient(), userAgent)
+        fun create(userAgent: String): DemFetcher = DemFetcher(FieldTickHttp.client(), userAgent)
 
         const val MARGIN_M = 40.0
         const val MAX_TILES = 25
@@ -193,8 +192,6 @@ class DemFetcher(
             val r = Math.toRadians(lat.coerceIn(-85.05, 85.05))
             return (1 - ln(tan(r) + 1 / cos(r)) / PI) / 2
         }
-
-        fun latOfMercY(y: Double): Double = Math.toDegrees(atan(sinh(PI * (1 - 2 * y))))
 
         /** Columns, rows and the ground cell size: native resolution, coarser when the 2000-cell cap requires it. */
         fun gridSize(box: Bbox, resM: Double): Triple<Int, Int, Double> {

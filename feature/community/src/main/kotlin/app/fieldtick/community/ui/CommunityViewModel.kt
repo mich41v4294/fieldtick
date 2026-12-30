@@ -1,5 +1,6 @@
 package app.fieldtick.community.ui
 
+import app.fieldtick.community.data.CommunityNames
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.fieldtick.community.data.AreaQuery
@@ -246,7 +247,63 @@ class CommunityViewModel(
         }
     }
 
-    private fun applyPoints(id: String, l: Loaded<List<CommunityPoint>>, error: LoadError?) {
+    /**
+     * Names learned from opened point details, per source. Bulk lists may carry no names; once a detail is
+     * loaded the real name is kept for every list (area places, nearby, search) until the list reloads.
+     */
+    private val learnedTitles = HashMap<String, HashMap<Long, String>>()
+
+    private fun withLearnedTitles(sourceId: String, list: List<CommunityPoint>): List<CommunityPoint> {
+        val known = learnedTitles[sourceId] ?: return list
+        return list.map { p -> if (p.title == null) known[p.id]?.let { p.copy(title = it) } ?: p else p }
+    }
+
+    private fun learnTitle(sourceId: String, id: Long, title: String?) {
+        val t = CommunityNames.normalise(title) ?: return
+        learnedTitles.getOrPut(sourceId) { HashMap() }[id] = t
+        updateLayer(sourceId) { l ->
+            if (l.allPoints.none { it.id == id && it.title == null }) l
+            else l.copy(allPoints = withLearnedTitles(sourceId, l.allPoints), points = withLearnedTitles(sourceId, l.points))
+        }
+        recomputeNearMe()
+    }
+
+    // ---- lazy names (bulk lists may carry none) ------------------------------------------------------
+
+    private var namesKey: String? = null
+    private var namesJob: Job? = null
+    private var namesBudget = MAX_NAME_REQUESTS
+    private val namesTried = HashSet<Pair<String, Long>>()
+
+    /**
+     * A list (area places, Near me) shows these points: fetch the names that are still missing, one by one through
+     * the source's own polite client and detail cache. Only rows on screen are passed in; ids already named or
+     * already tried are skipped; at most [MAX_NAME_REQUESTS] per list opening ([listKey] changes = new opening).
+     */
+    fun requestPointNames(sourceId: String, ids: List<Long>, listKey: String) {
+        val s = byId[sourceId] ?: return
+        if (listKey != namesKey) {
+            namesKey = listKey
+            namesBudget = MAX_NAME_REQUESTS
+            namesJob?.cancel()
+        }
+        val unnamedIds = layer(sourceId)?.allPoints.orEmpty().filter { it.title == null }.map { it.id }.toSet()
+        val todo = ids.distinct().filter { it in unnamedIds && (sourceId to it) !in namesTried }.take(namesBudget)
+        namesTried.addAll(todo.map { sourceId to it }) // only what is really asked; ids beyond the budget stay askable
+        if (todo.isEmpty()) return
+        namesBudget -= todo.size
+        val prev = namesJob
+        namesJob = viewModelScope.launch {
+            prev?.join()
+            for (id in todo) {
+                val ok = s.pointDetail(id, false) as? LoadResult.Ok
+                if (ok != null) learnTitle(sourceId, id, ok.value.data.title) else namesTried.remove(sourceId to id) // a failed (offline) lookup may be retried
+            }
+        }
+    }
+
+    private fun applyPoints(id: String, l0: Loaded<List<CommunityPoint>>, error: LoadError?) {
+        val l = l0.copy(data = withLearnedTitles(id, l0.data))
         updateLayer(id) {
             it.copy(
                 allPoints = l.data,
@@ -385,6 +442,7 @@ class CommunityViewModel(
         if (p != null) _camera.tryEmit(if (fly) CameraRequest.FlyTo(LatLon(p.lat, p.lon), FOCUS_ZOOM) else CameraRequest.Reveal(LatLon(p.lat, p.lon)))
         loadDetail { force ->
             val r = s.pointDetail(id, force)
+            (r as? LoadResult.Ok)?.let { learnTitle(sourceId, id, it.value.data.title) }
             _state.update { st ->
                 val sel = st.selection as? Selection.Point ?: return@update st
                 if (sel.id != id || sel.sourceId != sourceId) return@update st
@@ -595,7 +653,7 @@ class CommunityViewModel(
                     if (size >= 8) break
                     val byId = p.id == idQuery
                     val t = p.title
-                    if (byId || (t != null && fold(t).contains(norm))) add(SearchRow(RecordKind.POINT, p.id, t ?: "#${p.id}", p.lat, p.lon, p.reading.microSvH, l.id))
+                    if (byId || (t != null && fold(t).contains(norm))) add(SearchRow(RecordKind.POINT, p.id, t ?: "#${p.id}", p.lat, p.lon, p.reading.microSvH, l.id, unnamed = t == null))
                 }
             }
             for (l in s.enabledLayers) {
@@ -640,6 +698,9 @@ class CommunityViewModel(
     }
 
     companion object {
+        /** Name look-ups allowed per opened list. */
+        const val MAX_NAME_REQUESTS = 20
+
         /** How long the calm "Updated just now" note stays after a refresh tapped inside the guard window. */
         const val JUST_NOW_MS = 4_000L
         const val ROUTES_MIN_ZOOM = 10.0

@@ -9,6 +9,7 @@ import app.fieldtick.FieldTickApp
 import app.fieldtick.R
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyState
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.ui.connect.ScanController
 import app.fieldtick.ui.connect.TextResolver
 import app.fieldtick.ui.connect.scanErrorText
@@ -42,7 +43,7 @@ class DebugViewModel(
 
     fun pingWatch() {
         viewModelScope.launch {
-            val rtt = runCatching { commands.pingWatch() }.getOrNull()
+            val rtt = runCatchingCancellable { commands.pingWatch() }.getOrNull()
             messageChannel.trySend(
                 if (rtt != null) text.get(R.string.ft_setup_debug_ping_ok, rtt.toInt()) else text.get(R.string.ft_setup_debug_ping_fail),
             )
@@ -56,7 +57,7 @@ class DebugViewModel(
     }
 
     fun markFind() {
-        viewModelScope.launch { runCatching { commands.markFind() } }
+        viewModelScope.launch { runCatchingCancellable { commands.markFind() } }
     }
 
     fun toggleRock() {

@@ -8,16 +8,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,25 +20,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
+import app.fieldtick.designsystem.FtMapDetailSheet
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.map.FieldTickMaps
 import app.fieldtick.map.geology.GeologyAge
@@ -54,11 +48,11 @@ import app.fieldtick.map.geology.GeologyResult
 import app.fieldtick.map.geology.OkHttpGeologyFetcher
 import app.fieldtick.ui.map.layers.MapLayerPrefs
 import java.io.File
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
+import app.fieldtick.net.FieldTickHttp
+import app.fieldtick.net.UserAgentInterceptor
 import kotlin.math.roundToInt
 
 /** What the identify card shows: nothing, a running lookup, or the answer for a tapped point. */
@@ -102,10 +96,7 @@ class GeologyIdentifyController(private val scope: CoroutineScope, private val i
         fun create(context: Context, scope: CoroutineScope): GeologyIdentifyController {
             val app = context.applicationContext
             val ua = FieldTickMaps.defaultUserAgent(app)
-            val client = OkHttpClient.Builder()
-                .callTimeout(15, TimeUnit.SECONDS)
-                .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", ua).build()) }
-                .build()
+            val client = FieldTickHttp.client(FieldTickHttp.Profile.GEOLOGY) { addInterceptor(UserAgentInterceptor(ua)) }
             return GeologyIdentifyController(scope, GeologyIdentifier(OkHttpGeologyFetcher(client), GeologyAnswerCache(File(app.cacheDir, "geology"))))
         }
     }
@@ -166,49 +157,36 @@ internal fun GeologyCard(
     val found = (state as? GeologyCardState.Done)?.result as? GeologyResult.Found
     val title = found?.unit?.name ?: stringResource(R.string.ft_geo_layer_title)
     val description = stringResource(R.string.ft_geo_card_label, title)
-    Card(
-        modifier = modifier.heightIn(max = maxHeight).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = description },
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    FtMapDetailSheet(
+        title = title,
+        subtitle = if (found?.fromCache == true) stringResource(R.string.ft_geo_saved) else null,
+        leading = { Icon(Icons.Rounded.Landscape, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary) },
+        onClose = onClose,
+        closeLabel = stringResource(R.string.ft_geo_close),
+        maxHeight = maxHeight,
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite; contentDescription = description },
     ) {
-        Column(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(Icons.Rounded.Landscape, null, Modifier.padding(top = 2.dp, end = 10.dp).size(22.dp), tint = MaterialTheme.colorScheme.primary)
-                Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    if (found?.fromCache == true) {
-                        Text(stringResource(R.string.ft_geo_saved), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.ft_geo_close)) }
+        when (state) {
+            is GeologyCardState.Loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Text(stringResource(R.string.ft_geo_loading), style = MaterialTheme.typography.bodyMedium)
             }
-            Column(
-                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(end = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                when (state) {
-                    is GeologyCardState.Loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Text(stringResource(R.string.ft_geo_loading), style = MaterialTheme.typography.bodyMedium)
-                    }
-                    is GeologyCardState.Done -> when (val r = state.result) {
-                        is GeologyResult.Found -> UnitBody(r, onOpenLink)
-                        is GeologyResult.NoUnit -> Text(stringResource(R.string.ft_geo_none), style = MaterialTheme.typography.bodyMedium)
-                        GeologyResult.Offline -> Message(R.string.ft_geo_offline, onRetry)
-                        is GeologyResult.Failed -> Message(R.string.ft_geo_failed, onRetry)
-                    }
-                    GeologyCardState.Hidden -> Unit
-                }
-                Text(stringResource(R.string.ft_geo_attribution), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            is GeologyCardState.Done -> when (val r = state.result) {
+                is GeologyResult.Found -> UnitBody(r, onOpenLink)
+                is GeologyResult.NoUnit -> Text(stringResource(R.string.ft_geo_none), style = MaterialTheme.typography.bodyMedium)
+                GeologyResult.Offline -> Message(R.string.ft_geo_offline, onRetry)
+                is GeologyResult.Failed -> Message(R.string.ft_geo_failed, onRetry)
             }
+            GeologyCardState.Hidden -> Unit
         }
+        Text(stringResource(R.string.ft_geo_attribution), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 private fun Message(text: Int, onRetry: () -> Unit) {
     Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
-    TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_geo_retry)) }
+    FtTonalButton(onClick = onRetry) { Text(stringResource(R.string.ft_geo_retry)) }
 }
 
 @Composable
@@ -229,7 +207,7 @@ private fun UnitBody(found: GeologyResult.Found, onOpenLink: (String) -> Unit) {
     }
     unit.sourceCredit?.let { Labeled(stringResource(R.string.ft_geo_source), it) }
     unit.sourceUrl?.let { url ->
-        TextButton(onClick = { onOpenLink(url) }, modifier = Modifier.heightIn(min = 48.dp)) {
+        FtTonalButton(onClick = { onOpenLink(url) }) {
             Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(18.dp))
             Text(stringResource(R.string.ft_geo_open_source), Modifier.padding(start = 6.dp))
         }

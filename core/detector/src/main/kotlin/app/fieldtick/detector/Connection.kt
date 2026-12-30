@@ -1,6 +1,8 @@
 package app.fieldtick.detector
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.ClosedReceiveChannelException
+import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDateTime
 
@@ -152,22 +154,28 @@ abstract class BaseDetectorConnection(
     /**
      * The IDENTITY diagnostics section every driver starts with: vendor, model, serial (sensitive) and driver id.
      * [serialLabel] is the detector's own word for it ("Device ID", "Identifier" ...) and [serialNote] explains a serial
-     * that is not the hardware serial (a Bluetooth address, for example). [extras] come after the driver entry.
+     * that is not the hardware serial (a Bluetooth address, for example). [extras] come after the driver entry,
+     * [beforeDriver] between the serial and the driver entry. [vendor], [model] (with [modelRaw]) and [serial] override
+     * the identity's values where the driver shows something more specific (the last status, a configured name).
      */
     protected fun identitySection(
         serialLabel: String = "Serial number",
         serialNote: String? = null,
         extras: List<DiagnosticEntry> = emptyList(),
+        beforeDriver: List<DiagnosticEntry> = emptyList(),
+        vendor: String? = null,
+        model: String? = null,
+        modelRaw: String? = null,
+        serial: String? = null,
     ): DiagnosticSection {
         val id = ident
         return DiagnosticSection(
             DiagnosticSectionId.IDENTITY,
             listOf(
-                DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", id.vendor),
-                DiagnosticEntry(DiagnosticKeys.MODEL, "Model", id.model),
-                DiagnosticEntry(DiagnosticKeys.SERIAL, serialLabel, id.serial, sensitive = true, note = serialNote),
-                DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
-            ) + extras,
+                DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", vendor ?: id.vendor),
+                DiagnosticEntry(DiagnosticKeys.MODEL, "Model", model ?: id.model, raw = modelRaw),
+                DiagnosticEntry(DiagnosticKeys.SERIAL, serialLabel, serial ?: id.serial, sensitive = true, note = serialNote),
+            ) + beforeDriver + DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId) + extras,
         )
     }
 
@@ -195,6 +203,23 @@ abstract class BaseDetectorConnection(
         abortReason?.let { throw DetectorLinkLostException(it) }
     }
 
+    /**
+     * Runs one receive ([receive], for example `channel.receive()` or `channel.receiveWithin(ms)`) and turns a closed
+     * channel into a [DetectorLinkLostException] with [message]. [recheck] (default) first lets [usable] report the
+     * more specific reason (closed locally, aborted) instead; pass false where the caller has no such check.
+     */
+    protected suspend fun <T> receiveOrLinkLost(
+        message: String = "closed",
+        recheck: Boolean = true,
+        usable: () -> Unit = ::checkUsable,
+        receive: suspend () -> T,
+    ): T = try {
+        receive()
+    } catch (e: ClosedReceiveChannelException) {
+        if (recheck) usable()
+        throw DetectorLinkLostException(message)
+    }
+
     /** Drivers call this after sending a power-off (acknowledged or not). */
     protected fun markPoweredOff() { poweredOffByUser = true }
 
@@ -217,6 +242,17 @@ abstract class BaseDetectorConnection(
     override fun abort(reason: String) {
         if (abortReason == null) abortReason = reason
         onAbort(reason)
+    }
+
+    /**
+     * For [onAbort]: closes every channel in [channels] with a [DetectorLinkLostException] carrying [reason], so a
+     * pending or later receive fails the same way everywhere. Returns the exception for drivers that also fail a
+     * deferred ("first frame") with it.
+     */
+    protected fun failChannels(reason: String, vararg channels: SendChannel<*>): DetectorLinkLostException {
+        val e = DetectorLinkLostException(reason)
+        channels.forEach { it.close(e) }
+        return e
     }
 
     /** Fail in-flight I/O (e.g. RadiacodeClient.abort). */

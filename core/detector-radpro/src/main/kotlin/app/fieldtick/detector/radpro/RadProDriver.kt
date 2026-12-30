@@ -38,7 +38,6 @@ import app.fieldtick.detector.framing.FramerOutput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -130,7 +129,7 @@ class RadProConnection(
     }
 
     override fun onAbort(reason: String) {
-        lines.close(DetectorLinkLostException(reason))
+        failChannels(reason, lines)
     }
 
     override suspend fun onClose() {
@@ -170,11 +169,8 @@ class RadProConnection(
             val deadline = env.clock.elapsedMs() + timeoutMs
             while (true) {
                 val remaining = (deadline - env.clock.elapsedMs()).coerceAtLeast(1L)
-                val line = try {
+                val line = receiveOrLinkLost("Rad Pro stream closed") {
                     withTimeoutOrNull(remaining) { lines.receive() }
-                } catch (e: ClosedReceiveChannelException) {
-                    checkUsable()
-                    throw DetectorLinkLostException("Rad Pro stream closed")
                 } ?: run {
                     replyOutstanding = true
                     throw DetectorTimeoutException("Rad Pro: timeout waiting for $command")

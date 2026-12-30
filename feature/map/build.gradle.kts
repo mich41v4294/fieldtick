@@ -25,6 +25,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":core:android"))
     api(project(":core:model"))
     implementation(project(":core:codec"))
     implementation(project(":core:json"))

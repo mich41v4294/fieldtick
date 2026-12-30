@@ -13,7 +13,7 @@ import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.StreamTransportBase
 import app.fieldtick.detector.TransportEvent
-import app.fieldtick.ui.permissions.isGranted
+import app.fieldtick.android.isGranted
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

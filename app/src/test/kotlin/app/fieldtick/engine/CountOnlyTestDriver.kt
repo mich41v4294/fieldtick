@@ -138,7 +138,7 @@ private class CountOnlyConnection(
             }
             val cps = line.removePrefix("CPS:").trim().toIntOrNull() ?: continue
             val now = env.clock.elapsedMs()
-            val wall = env.clock.wallMs()
+            val wall = env.clock.nowMs()
             val s = stamper.stamp(1, now, wall).single()
             emit(DetectorEvent.Reading(s.elapsedMs, s.wallMs, cps = cps.toDouble(), counts = cps.toLong(), intervalMs = 1_000))
         }
@@ -162,7 +162,7 @@ private class CountOnlyConnection(
             firmware = null,
             registers = null,
             configurationText = null,
-            collectedAtWallMs = env.clock.wallMs(),
+            collectedAtWallMs = env.clock.nowMs(),
         ) as R
         else -> throw IllegalStateException("${command.name} reached perform() without capability")
     }

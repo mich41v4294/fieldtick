@@ -286,7 +286,7 @@ class GenericJsonHttpConnection(
             checkUsable()
             val item = receiveOrLinkLost("stream closed") { incoming.receive() }
             val now = env.clock.elapsedMs()
-            val wall = env.clock.wallMs()
+            val wall = env.clock.nowMs()
             when (item) {
                 is Item.Bad -> emit(DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, item.reason))
                 is Item.Ok -> {
@@ -357,6 +357,6 @@ class GenericJsonHttpConnection(
         firmware = FirmwareInfo(ident.firmware, updatePath = FirmwareUpdatePath.Unknown),
         registers = null,
         configurationText = null,
-        collectedAtWallMs = env.clock.wallMs(),
+        collectedAtWallMs = env.clock.nowMs(),
     )
 }

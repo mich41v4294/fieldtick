@@ -9,12 +9,12 @@ import app.fieldtick.engine.FakeNotifier
 import app.fieldtick.engine.FakeStore
 import app.fieldtick.engine.FakeWatch
 import app.fieldtick.engine.PausableTransport
-import app.fieldtick.engine.SurveyClock
 import app.fieldtick.engine.SurveyEngine
 import app.fieldtick.engine.testDrivers
 import app.fieldtick.live.BackgroundPhase
 import app.fieldtick.live.LiveVisuals
 import app.fieldtick.live.LiveVisuals.HeroMode
+import app.fieldtick.model.Clock
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.TransportKind
 import app.fieldtick.protocol.sim.SimulatedRadiacode
@@ -46,11 +46,11 @@ import kotlin.random.Random
 class LiveSimulatorDisconnectTest {
 
     private inner class Harness(val ts: TestScope) {
-        val clock = object : SurveyClock {
+        val clock = object : Clock {
             override fun elapsedMs() = 5_000_000L + ts.testScheduler.currentTime
-            override fun wallMs() = 1_766_000_000_000L + ts.testScheduler.currentTime
+            override fun nowMs() = 1_766_000_000_000L + ts.testScheduler.currentTime
         }
-        val sim = SimulatedRadiacode({ 20.0 }, clockMs = { clock.wallMs() }, random = Random(7))
+        val sim = SimulatedRadiacode({ 20.0 }, clockMs = { clock.nowMs() }, random = Random(7))
         val transport = PausableTransport(sim)
         val session = DeviceSession(
             ApplicationProvider.getApplicationContext(), ts.backgroundScope, clock,
@@ -86,7 +86,7 @@ class LiveSimulatorDisconnectTest {
         /** Maps the engine state exactly the way the Live screen does. */
         fun live() = LiveMapping.map(
             state,
-            LiveExtras(nowWallMs = clock.wallMs(), nowElapsedMs = clock.elapsedMs()),
+            LiveExtras(nowWallMs = clock.nowMs(), nowElapsedMs = clock.elapsedMs()),
             LiveFixtures.Strings,
         )
     }

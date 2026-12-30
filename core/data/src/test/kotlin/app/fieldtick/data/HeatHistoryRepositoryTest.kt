@@ -1,7 +1,7 @@
 package app.fieldtick.data
 
 import app.fieldtick.data.db.HeatState
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.data.db.SampleRow
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.heat.HeatTiles
 import com.google.common.truth.Truth.assertThat
@@ -27,7 +27,7 @@ class HeatHistoryRepositoryTest {
         db.sessionDao().insert(Session(startWallMs = start, endWallMs = end, deviceSerial = serial))
 
     private fun pt(sid: Long, i: Int, dose: Double, lat: Double? = 49.0, lon: Double? = 17.0, acc: Float? = 4f) =
-        SamplePoint(sessionId = sid, wallMs = T0 + i * 500L, elapsedMs = i * 500L, cps = dose * 100, cpsErrPct = 5.0,
+        SampleRow(sessionId = sid, wallMs = T0 + i * 500L, elapsedMs = i * 500L, cps = dose * 100, cpsErrPct = 5.0,
             doseRateMicroSvH = dose, lat = lat, lon = lon, accuracyM = acc)
 
     private suspend fun total(z: Int, filter: HeatFilter = HeatFilter()) =

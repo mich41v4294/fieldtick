@@ -49,7 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.model.FindVisibility
 import app.fieldtick.designsystem.levelColor
 import app.fieldtick.designsystem.levelInk
 import app.fieldtick.model.AlarmLevel

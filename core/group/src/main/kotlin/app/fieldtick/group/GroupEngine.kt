@@ -1,6 +1,8 @@
 package app.fieldtick.group
 
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.Clock
+import app.fieldtick.model.SystemClock
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.chart.Series
 import java.security.MessageDigest
@@ -33,14 +35,14 @@ class GroupEngine(
     internal val store: GroupStore,
     cryptoImpl: GroupCrypto,
     internal val config: GroupConfig = GroupConfig(),
-    clock: GroupClock = GroupClock { System.currentTimeMillis() },
+    clock: Clock = SystemClock,
 ) : GroupRepository, GroupFeed, GroupHost, CoverageBridge {
     internal val power = PowerCounters(clock.nowMs())
     internal val crypto: GroupCrypto = CountingCrypto(cryptoImpl, power)
     internal val kdf = Kdf(crypto)
     internal val blobs = BlobManager(this)
     internal val lock = Mutex()
-    internal var clock: GroupClock = clock
+    internal var clock: Clock = clock
     internal val rts = LinkedHashMap<GroupId, GroupRuntime>()
     private var loaded = false
     internal var scope: CoroutineScope? = null
@@ -2420,7 +2422,7 @@ class GroupEngine(
 
     override val needsLocation: Boolean get() = _active.value != null && _sharing.value == SharingState.ON && settings.value.shareLocation
 
-    override fun attach(scope: CoroutineScope, transports: List<GroupTransport>, clock: GroupClock) {
+    override fun attach(scope: CoroutineScope, transports: List<GroupTransport>, clock: Clock) {
         this.scope = scope; this.clock = clock
         val lm = LinkManager(this, transports); links = lm
         for (tr in transports) jobs += scope.launch { tr.status.collect { st -> _transports.value = _transports.value + (tr.id to st) } }

@@ -11,7 +11,7 @@ import app.fieldtick.detector.scinticore.ScintiCoreProtocol
 import app.fieldtick.detector.testkit.LoopbackStreamTransport
 import app.fieldtick.detector.testkit.SimulatedStreamPeer
 import app.fieldtick.detector.testkit.StreamPeerLink
-import app.fieldtick.engine.SurveyClock
+import app.fieldtick.model.Clock
 import app.fieldtick.model.TransportKind
 import app.fieldtick.protocol.sim.Scenarios
 import app.fieldtick.protocol.sim.SimulatedRadiacode
@@ -39,9 +39,9 @@ import kotlin.random.Random
 @Config(application = Application::class, sdk = [35])
 class DeviceSessionUsbDriverTest {
 
-    private fun TestScope.clock() = object : SurveyClock {
+    private fun TestScope.clock() = object : Clock {
         override fun elapsedMs() = 1_000_000L + testScheduler.currentTime
-        override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
+        override fun nowMs() = 1_798_027_200_000L + testScheduler.currentTime
     }
 
     /** [SimulatedRadiacode] adapted to a [LoopbackStreamTransport] mimicking USB vendor bulk (0483:F123). */

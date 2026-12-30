@@ -2,7 +2,6 @@ package app.fieldtick.detector.linegeiger
 
 import app.fieldtick.detector.Advertisement
 import app.fieldtick.detector.Capability
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DriverEnvironment
@@ -15,6 +14,7 @@ import app.fieldtick.detector.testkit.LoopbackStreamTransport
 import app.fieldtick.detector.testkit.SimulatedDetector
 import app.fieldtick.detector.testkit.SimulatedStreamPeer
 import app.fieldtick.detector.testkit.StreamPeerLink
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -101,7 +101,7 @@ class LineGeigerConformanceTest : DetectorConformanceSuite() {
         config = LineGeigerConfig(preset = LineGeigerPreset.MIGHTY_OHM),
     )
     override val discoveredByBleScan: Boolean = false
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope): SimulatedDetector =
+    override fun newDetector(clock: Clock, scope: CoroutineScope): SimulatedDetector =
         LineGeigerSimulatedDetector(scope)
 }
 
@@ -134,9 +134,9 @@ class LineGeigerTransportIntegrationTest {
                 }
             }
             val transport = LoopbackGattTransport(gatt, peripheral, peerAddress = "AA:BB:CC:DD:EE:01")
-            val clock = object : DetectorClock {
+            val clock = object : Clock {
                 override fun elapsedMs() = testScheduler.currentTime
-                override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
+                override fun nowMs() = 1_798_027_200_000L + testScheduler.currentTime
             }
             val conn = driver.create(transport, DriverEnvironment(clock))
             val hs = conn.handshake()
@@ -175,9 +175,9 @@ class LineGeigerTransportIntegrationTest {
             peerAddress = "usb-0",
         ).apply { byteAtATime = true }
 
-        val clock = object : DetectorClock {
+        val clock = object : Clock {
             override fun elapsedMs() = testScheduler.currentTime
-            override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
+            override fun nowMs() = 1_798_027_200_000L + testScheduler.currentTime
         }
         val conn = driver.create(transport, DriverEnvironment(clock))
         conn.handshake()

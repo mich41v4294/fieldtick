@@ -14,6 +14,7 @@ import app.fieldtick.detector.testkit.SimulatedStreamPeer
 import app.fieldtick.detector.testkit.StreamPeerLink
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
+import app.fieldtick.model.Clock
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.MapConfig
@@ -84,12 +85,12 @@ class SurveyEngineTest {
         /** True: the shared [sim] is registered with the [SimulatorDriver] (as in production), so quiet mode reaches it. */
         quietCapableSimulator: Boolean = false,
     ) {
-        val clock = object : SurveyClock {
+        val clock = object : Clock {
             override fun elapsedMs() = 5_000_000L + ts.testScheduler.currentTime
-            override fun wallMs() = 1_766_000_000_000L + ts.testScheduler.currentTime
+            override fun nowMs() = 1_766_000_000_000L + ts.testScheduler.currentTime
         }
         val field = Field()
-        val sim = SimulatedRadiacode(field, clockMs = { clock.wallMs() }, random = Random(7))
+        val sim = SimulatedRadiacode(field, clockMs = { clock.nowMs() }, random = Random(7))
         val transport = PausableTransport(sim)
         /** Simulators handed out by the fresh-per-connect factory (empty with the fixed default transport). */
         val freshSims = mutableListOf<SimulatedRadiacode>()
@@ -98,7 +99,7 @@ class SurveyEngineTest {
             drivers = testDrivers(),
             simulatorTransport = if (freshSimulatorPerConnect) {
                 {
-                    SimulatedRadiacode(field, clockMs = { clock.wallMs() }, random = Random(7))
+                    SimulatedRadiacode(field, clockMs = { clock.nowMs() }, random = Random(7))
                         .also { freshSims += it }
                         .let { PausableTransport(it) }
                 }
@@ -109,7 +110,7 @@ class SurveyEngineTest {
             },
             usbTransportFactory = if (realUsbDetectorStandIn) {
                 { _, _ ->
-                    SimulatedRadiacode(field, clockMs = { clock.wallMs() }, random = Random(7))
+                    SimulatedRadiacode(field, clockMs = { clock.nowMs() }, random = Random(7))
                         .let { LoopbackStreamTransport(RadiacodeUsbBulkProfile, UsbRadiacodePeer(it)) }
                 }
             } else {
@@ -166,13 +167,13 @@ class SurveyEngineTest {
      */
     @Test
     fun constructionWithAnImmediateScopeDoesNotFailOnTheAudioStatus() = runTest {
-        val clock = object : SurveyClock {
+        val clock = object : Clock {
             override fun elapsedMs() = 5_000_000L
-            override fun wallMs() = 1_766_000_000_000L
+            override fun nowMs() = 1_766_000_000_000L
         }
         val immediate = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
-            val sim = SimulatedRadiacode(Field(), clockMs = { clock.wallMs() }, random = Random(7))
+            val sim = SimulatedRadiacode(Field(), clockMs = { clock.nowMs() }, random = Random(7))
             val session = DeviceSession(
                 ApplicationProvider.getApplicationContext(), immediate, clock, drivers = testDrivers(),
                 simulatorTransport = { PausableTransport(sim) }, usbTransportFactory = null, captureDir = { null },
@@ -923,7 +924,7 @@ class SurveyEngineTest {
         h.startWithBackground()
         assertThat(h.store.recorders).isEmpty()
         // A find from an earlier (finished) recording session, measured through the wizard.
-        h.store.finds += Find(id = 77, sessionId = 42, wallMs = h.clock.wallMs(), note = "earlier walk")
+        h.store.finds += Find(id = 77, sessionId = 42, wallMs = h.clock.nowMs(), note = "earlier walk")
         h.engine.startStandardRockMeasurement(RockProtocolSetup(supportsSpectrum = false), 77)
         h.field.cps = 200.0
         h.advance(40_000)
@@ -940,7 +941,7 @@ class SurveyEngineTest {
     fun rockLinksToRecentNearbyFind() = runTest {
         val h = Harness(this)
         h.startWithBackground()
-        val fixAt = { GeoFix(h.clock.wallMs(), h.clock.elapsedMs(), 50.0870, 14.4210, 5f) }
+        val fixAt = { GeoFix(h.clock.nowMs(), h.clock.elapsedMs(), 50.0870, 14.4210, 5f) }
         h.location.lastFix.value = fixAt()
         val findId = h.engine.markFind("pegmatite")
         assertThat(findId).isEqualTo(1L)
@@ -970,7 +971,7 @@ class SurveyEngineTest {
         assertThat(f1.ratio!!).isGreaterThan(1.5)
         assertThat(f1.sessionId).isEqualTo(h.store.recorders.single().sessionId)
 
-        h.location.lastFix.value = GeoFix(h.clock.wallMs(), h.clock.elapsedMs(), 49.1951, 16.6068, 4f)
+        h.location.lastFix.value = GeoFix(h.clock.nowMs(), h.clock.elapsedMs(), 49.1951, 16.6068, 4f)
         val withFix = h.engine.markFind("dump")
         val f2 = h.store.finds.single { it.id == withFix }
         assertThat(f2.lat).isEqualTo(49.1951)
@@ -1078,7 +1079,7 @@ class SurveyEngineTest {
         val h = Harness(this, AppSettings(map = MapConfig(recordTrack = true)))
         h.start()
         // The phone keeps fixing once a second throughout.
-        fun fixAt(t: Long) = GeoFix(h.clock.wallMs(), t, 49.0 + t * 1e-9, 16.0, 5f)
+        fun fixAt(t: Long) = GeoFix(h.clock.nowMs(), t, 49.0 + t * 1e-9, 16.0, 5f)
         h.location.emitFix(fixAt(h.clock.elapsedMs()))
         h.advance(5_000)
         val rec = h.store.recorders.single()
@@ -1274,9 +1275,9 @@ class SurveyEngineTest {
     /** A DOSE_RATE_ALARM1 event as the session delivers it (bypassing the simulator's own alarm logic). */
     private fun Harness.injectDeviceDoseRateAlarm(code: Int = 9) {
         val e = app.fieldtick.detector.DetectorEvent.DeviceAlarm(
-            clock.elapsedMs(), clock.wallMs(), app.fieldtick.detector.DeviceAlarmKind.DOSE_RATE, level = code - 8, value = 2.0, vendorCode = code,
+            clock.elapsedMs(), clock.nowMs(), app.fieldtick.detector.DeviceAlarmKind.DOSE_RATE, level = code - 8, value = 2.0, vendorCode = code,
         )
-        session.sink?.invoke(app.fieldtick.session.DeviceUpdate.DeviceEvents(listOf(e), clock.wallMs()))
+        session.sink?.invoke(app.fieldtick.session.DeviceUpdate.DeviceEvents(listOf(e), clock.nowMs()))
         ts.runCurrent()
     }
 
@@ -1430,13 +1431,13 @@ class SurveyEngineTest {
             val x = t.toDouble()
             val r2 = (x - 40.0) * (x - 40.0) + 4.0
             field.cps = 20.0 + 200.0 / (0.5 + r2)
-            location.lastFix.value = GeoFix(clock.wallMs(), clock.elapsedMs(), lat0, lon0 + x / mPerLon, 4f, speedMps = 1f, bearingDeg = 90f)
+            location.lastFix.value = GeoFix(clock.nowMs(), clock.elapsedMs(), lat0, lon0 + x / mPerLon, 4f, speedMps = 1f, bearingDeg = 90f)
             advance(1_000)
         }
         if (finish) {
             field.cps = 20.0
             repeat(40) {
-                location.lastFix.value = GeoFix(clock.wallMs(), clock.elapsedMs(), lat0, lon0 + 80.0 / mPerLon, 4f)
+                location.lastFix.value = GeoFix(clock.nowMs(), clock.elapsedMs(), lat0, lon0 + 80.0 / mPerLon, 4f)
                 advance(1_000)
             }
         }

@@ -5,7 +5,6 @@ import android.content.Context
 import android.hardware.usb.UsbDevice
 import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.AppGraph
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DriverRegistry
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.UsbId
@@ -17,7 +16,7 @@ import app.fieldtick.detector.radpro.RadProProtocol
 import app.fieldtick.detector.testkit.LoopbackStreamTransport
 import app.fieldtick.detector.testkit.SimulatedStreamPeer
 import app.fieldtick.detector.testkit.StreamPeerLink
-import app.fieldtick.engine.SurveyClock
+import app.fieldtick.model.Clock
 import app.fieldtick.session.DeviceSession
 import app.fieldtick.session.LinkProblem
 import app.fieldtick.session.Target
@@ -143,13 +142,9 @@ class UsbTransportTest {
         assertThat(lastAttachState).isEqualTo(true to false)
 
         // Verify full DeviceSession round-trip with Rad Pro over loopback USB transport
-        val clock = object : SurveyClock {
+        val clock = object : Clock {
             override fun elapsedMs() = 1_000_000L + testScheduler.currentTime
-            override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
-        }
-        val detClock = object : DetectorClock {
-            override fun elapsedMs() = clock.elapsedMs()
-            override fun wallMs() = clock.wallMs()
+            override fun nowMs() = 1_798_027_200_000L + testScheduler.currentTime
         }
         var created = 0
         lateinit var currentTransport: LoopbackStreamTransport

@@ -2,7 +2,7 @@ package app.fieldtick.ui.map
 
 import app.fieldtick.data.db.Find
 import app.fieldtick.data.db.FindWithRock
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.engine.RecordingInfo
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.map.LatLon

@@ -99,6 +99,7 @@ androidComponents {
 }
 
 dependencies {
+    implementation(project(":core:android"))
     implementation(project(":core:wearbridge"))
     implementation(project(":core:appinfo"))
     // One typed key-value store over the watch's SharedPreferences files (shared with the phone app).

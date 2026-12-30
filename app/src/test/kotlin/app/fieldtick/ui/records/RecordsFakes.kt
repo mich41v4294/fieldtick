@@ -2,11 +2,11 @@ package app.fieldtick.ui.records
 
 import app.fieldtick.data.FindSort
 import app.fieldtick.data.RockSort
-import app.fieldtick.data.db.ChartPoint
+import app.fieldtick.model.ChartPoint
 import app.fieldtick.data.db.Find
 import app.fieldtick.data.db.FindWithRock
 import app.fieldtick.data.db.RockMeasurement
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SessionEvent
 import app.fieldtick.data.db.SessionSummary
@@ -106,7 +106,7 @@ class FakeRecordsStore(private val files: FileStore) : RecordsStore {
 
     override suspend fun renameFind(id: Long, name: String, note: String) { modify(id) { it.copy(name = name, note = note) } }
     override suspend fun setFindPrivate(id: Long, isPrivate: Boolean) { modify(id) { it.copy(isPrivate = isPrivate) } }
-    override suspend fun setFindVisibility(ids: Collection<Long>, visibility: app.fieldtick.data.db.FindVisibility) {
+    override suspend fun setFindVisibility(ids: Collection<Long>, visibility: app.fieldtick.model.FindVisibility) {
         ids.forEach { id -> modify(id) { it.withVisibility(visibility) } }
         explicitShares += listOf(ids.toList())
     }
@@ -116,7 +116,7 @@ class FakeRecordsStore(private val files: FileStore) : RecordsStore {
     /** Per visibility change, the ids that went to group mode as an explicit choice. */
     val explicitShares = mutableListOf<List<Long>>()
     override suspend fun findsFromBeforeOuting(ids: Collection<Long>): List<Long> = ids.filter { it in olderThanOuting }
-    override suspend fun setFindVisibility(ids: Collection<Long>, visibility: app.fieldtick.data.db.FindVisibility, shareIds: Collection<Long>) {
+    override suspend fun setFindVisibility(ids: Collection<Long>, visibility: app.fieldtick.model.FindVisibility, shareIds: Collection<Long>) {
         ids.forEach { id -> modify(id) { it.withVisibility(visibility) } }
         explicitShares += listOf(shareIds.toList())
     }

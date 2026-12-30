@@ -10,8 +10,8 @@ import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
-import app.fieldtick.engine.android.withBroadcast
-import app.fieldtick.engine.android.BroadcastSource
+import app.fieldtick.android.withBroadcast
+import app.fieldtick.android.BroadcastSource
 import app.fieldtick.usb.UsbProbeTables
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import kotlinx.coroutines.CompletableDeferred

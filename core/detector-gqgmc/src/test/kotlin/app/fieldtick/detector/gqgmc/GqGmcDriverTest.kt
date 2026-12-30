@@ -2,7 +2,6 @@ package app.fieldtick.detector.gqgmc
 
 import app.fieldtick.detector.Advertisement
 import app.fieldtick.detector.Channel
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorLinkLostException
@@ -21,6 +20,7 @@ import app.fieldtick.detector.testkit.LoopbackStreamTransport
 import app.fieldtick.detector.testkit.SimulatedDetector
 import app.fieldtick.detector.testkit.SimulatedStreamPeer
 import app.fieldtick.detector.testkit.StreamPeerLink
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -75,7 +75,7 @@ class GqGmcConformanceTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = GqGmcDriver()
     // CH340 1A86:7523 is ambiguous and never auto-claimed; dedicated tests verify DriverRegistry rejects it.
     override val discoveredByBleScan: Boolean = false
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = GqGmcSimulatedDetector(scope)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = GqGmcSimulatedDetector(scope)
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -122,9 +122,9 @@ class GqGmcProtocolAndFaultTest {
 
     @Test
     fun baudProbingFallsBackFrom115200To57600ForRfc1201() = runTest {
-        val clock = object : DetectorClock {
+        val clock = object : Clock {
             override fun elapsedMs() = testScheduler.currentTime
-            override fun wallMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
+            override fun nowMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
         }
         val dev = GqGmcSimulatedDetector(
             scope = backgroundScope,
@@ -156,9 +156,9 @@ class GqGmcProtocolAndFaultTest {
 
     @Test
     fun implausibleHeartbeatCountEmitsDiagnosticAndBlockedWhileLockedFailsFast() = runTest {
-        val clock = object : DetectorClock {
+        val clock = object : Clock {
             override fun elapsedMs() = testScheduler.currentTime
-            override fun wallMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
+            override fun nowMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
         }
         val dev = GqGmcSimulatedDetector(backgroundScope, cps = 5L)
         val conn = GqGmcDriver().create(dev.transport, DriverEnvironment(clock))
@@ -185,9 +185,9 @@ class GqGmcProtocolAndFaultTest {
 
     @Test
     fun coalescedResponsesRemainBufferedForFollowingReadsAndHeartbeat() = runTest {
-        val clock = object : DetectorClock {
+        val clock = object : Clock {
             override fun elapsedMs() = testScheduler.currentTime
-            override fun wallMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
+            override fun nowMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
         }
         val serial = byteArrayOf(0x01, 0x23, 0x45, 0x67, 0x89.toByte(), 0xAB.toByte(), 0xCD.toByte())
         val voltage = "3.97v".toByteArray(Charsets.US_ASCII)
@@ -223,9 +223,9 @@ class GqGmcProtocolAndFaultTest {
 
     @Test
     fun heartbeatSlidingWindowResynchronizesAfterGarbage() = runTest {
-        val clock = object : DetectorClock {
+        val clock = object : Clock {
             override fun elapsedMs() = testScheduler.currentTime
-            override fun wallMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
+            override fun nowMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
         }
         val dev = GqGmcSimulatedDetector(backgroundScope, cps = 5L)
         val conn = GqGmcDriver().create(dev.transport, DriverEnvironment(clock))

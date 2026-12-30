@@ -1,6 +1,5 @@
 package app.fieldtick.detectorinfo.screenshots
 
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorDiagnostics
 import app.fieldtick.detector.DetectorIdentity
@@ -12,6 +11,7 @@ import app.fieldtick.detector.FirmwareTexts
 import app.fieldtick.detector.evaluateFirmware
 import app.fieldtick.detector.radiacode.RadiacodeModels
 import app.fieldtick.detector.radiacode.SimulatorDriver
+import app.fieldtick.model.Clock
 import app.fieldtick.protocol.sim.Scenarios
 import app.fieldtick.protocol.sim.SimulatedRadiacode
 import kotlinx.coroutines.runBlocking
@@ -24,9 +24,9 @@ object Samples {
 
     private fun read(experimental: Boolean = false, firmwareMinor: Int = 15, sfr: Boolean = true): DetectorDiagnostics = runBlocking {
         val origin = System.nanoTime()
-        val clock = object : DetectorClock {
+        val clock = object : Clock {
             override fun elapsedMs() = (System.nanoTime() - origin) / 1_000_000
-            override fun wallMs() = NOW
+            override fun nowMs() = NOW
         }
         val driver = SimulatorDriver()
         val sim = SimulatedRadiacode(Scenarios.constant(24.0), { 1_000_000L + clock.elapsedMs() }, Random(3)).apply {

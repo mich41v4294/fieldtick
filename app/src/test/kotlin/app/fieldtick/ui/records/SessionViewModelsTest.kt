@@ -1,9 +1,9 @@
 package app.fieldtick.ui.records
 
-import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.model.FindVisibility
 import app.fieldtick.R
 import app.fieldtick.data.db.EventKinds
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.data.db.SessionEvent
 import app.fieldtick.export.BgeigieLogReader
 import app.fieldtick.export.CoordinateBlur

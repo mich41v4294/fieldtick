@@ -32,16 +32,11 @@ object PlotMath {
         if (!(max > min) || !min.isFinite() || !max.isFinite()) return emptyList()
         val step = Axis.niceStep((max - min) / targetMajor.coerceAtLeast(1))
         val minor = step / 2
-        val out = ArrayList<Tick>()
-        var i = ceil(min / minor - 1e-9).toLong()
-        val last = floor(max / minor + 1e-9).toLong()
-        while (i <= last && out.size < 400) {
-            val v = i * minor
+        // Minor ticks every half step; a hair of tolerance both ways so a window edge on a tick keeps it.
+        return Axis.linearTicks(min - minor * 1e-9, max, minor, slack = 1e-9).take(400).map { v ->
             val isMajor = abs(v / step - (v / step).roundToInt()) < 1e-6
-            out += Tick(if (abs(v) < minor * 1e-9) 0.0 else v, isMajor)
-            i++
+            Tick(if (abs(v) < minor * 1e-9) 0.0 else v, isMajor)
         }
-        return out
     }
 
     /**

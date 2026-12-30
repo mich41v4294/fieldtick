@@ -1,7 +1,7 @@
 package app.fieldtick.ui.map
 
 import app.fieldtick.data.db.OriginSession
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.SamplePoint
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest

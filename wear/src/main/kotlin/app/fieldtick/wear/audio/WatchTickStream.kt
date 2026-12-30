@@ -2,11 +2,12 @@ package app.fieldtick.wear.audio
 
 import android.content.Context
 import android.media.AudioAttributes
-import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Process
 import android.util.Log
+import app.fieldtick.android.monoFloatMinBufferBytes
+import app.fieldtick.android.monoFloatTrack
 import app.fieldtick.wear.LiveStore
 import app.fieldtick.wear.logic.WatchSonifier
 
@@ -50,24 +51,13 @@ class WatchTickStream(context: Context) {
         val buf = FloatArray(block)
         val sonifier = WatchSonifier(sampleRate)
         val t = try {
-            AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build(),
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                        .setSampleRate(sampleRate)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build(),
-                )
-                .setTransferMode(AudioTrack.MODE_STREAM)
-                .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_POWER_SAVING)
-                .setBufferSizeInBytes(maxOf(block * 4 * 8, AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)))
-                .build()
+            monoFloatTrack(
+                sampleRate,
+                AudioAttributes.USAGE_MEDIA,
+                AudioTrack.MODE_STREAM,
+                maxOf(block * 4 * 8, monoFloatMinBufferBytes(sampleRate)),
+                AudioTrack.PERFORMANCE_MODE_POWER_SAVING,
+            )
         } catch (e: Exception) {
             Log.w(TAG, "watch tick track failed", e)
             running = false

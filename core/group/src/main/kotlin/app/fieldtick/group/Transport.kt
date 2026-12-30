@@ -81,6 +81,3 @@ interface GroupTransport {
     /** No-op where unsupported. */
     suspend fun requestHighBandwidth(link: LinkId) {}
 }
-
-/** Wall clock used by the engine (virtual in tests). Delays use the coroutine dispatcher's `delay`. */
-fun interface GroupClock { fun nowMs(): Long }

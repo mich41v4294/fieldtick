@@ -11,8 +11,8 @@ import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationManagerCompat
 import app.fieldtick.R
+import app.fieldtick.android.isGranted
 import app.fieldtick.drive.DriveBackup
-import app.fieldtick.ui.permissions.isGranted
 
 /** Channel groups, as the system settings show them (one heading per group). */
 enum class ChannelGroup(val id: String, @StringRes val title: Int) {

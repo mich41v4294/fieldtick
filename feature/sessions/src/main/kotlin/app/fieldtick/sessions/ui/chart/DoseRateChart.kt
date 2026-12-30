@@ -41,7 +41,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import app.fieldtick.data.db.ChartPoint
+import app.fieldtick.model.ChartPoint
 import app.fieldtick.designsystem.FtChartStroke
 import app.fieldtick.designsystem.rememberFtChartStyle
 import app.fieldtick.model.AlarmConfig

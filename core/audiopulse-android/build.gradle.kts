@@ -28,6 +28,7 @@ kotlin {
 // DetectorDriver. The driver itself is platform-free (it reads a PcmSource), so its tests, including
 // the conformance kit, run on the JVM with a synthetic source.
 dependencies {
+    implementation(project(":core:android"))
     api(project(":core:audiopulse"))
     api(project(":core:detector"))
     implementation(libs.androidx.core.ktx)

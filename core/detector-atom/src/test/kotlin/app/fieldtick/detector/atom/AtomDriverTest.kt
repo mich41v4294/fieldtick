@@ -2,7 +2,6 @@ package app.fieldtick.detector.atom
 
 import app.fieldtick.detector.Advertisement
 import app.fieldtick.detector.Capability
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorIdentity
@@ -14,6 +13,7 @@ import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.MatchConfidence
 import app.fieldtick.detector.testkit.DetectorConformanceSuite
 import app.fieldtick.detector.testkit.SimulatedDetector
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -43,7 +43,7 @@ class AtomSimulatedDetector(
 
 class AtomConformanceTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = AtomDriver()
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = AtomSimulatedDetector(scope)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = AtomSimulatedDetector(scope)
 }
 
 class AtomProtocolTest {
@@ -135,9 +135,9 @@ class AtomProtocolTest {
 }
 
 class AtomConnectionTest {
-    private fun TestScope.clock() = object : DetectorClock {
+    private fun TestScope.clock() = object : Clock {
         override fun elapsedMs() = testScheduler.currentTime
-        override fun wallMs() = testScheduler.currentTime
+        override fun nowMs() = testScheduler.currentTime
     }
 
     @Test

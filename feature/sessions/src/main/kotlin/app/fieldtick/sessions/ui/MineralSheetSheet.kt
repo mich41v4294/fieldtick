@@ -157,12 +157,12 @@ fun MineralSheetContent(
             if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) {
                 // The segmented control has a fixed height: at large text the labels clip, so stack the two options instead.
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
+                    FtFilterChip(
                         selected = !grid, onClick = { grid = false }, modifier = Modifier.fillMaxWidth(),
                         label = { Text(stringResource(R.string.st_ms_mode_page)) },
                         leadingIcon = if (!grid) ({ Icon(Icons.Rounded.Done, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
                     )
-                    FilterChip(
+                    FtFilterChip(
                         selected = grid, onClick = { grid = true }, modifier = Modifier.fillMaxWidth(),
                         label = { Text(stringResource(R.string.st_ms_mode_grid)) },
                         leadingIcon = if (grid) ({ Icon(Icons.Rounded.Done, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,

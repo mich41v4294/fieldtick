@@ -2,6 +2,7 @@ package app.fieldtick.signal
 
 import app.fieldtick.model.DetectorProfile
 import app.fieldtick.model.Sample
+import app.fieldtick.model.chart.Series
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sqrt
@@ -203,7 +204,7 @@ class BackgroundEstimator(
         capDose += sample.doseRateMicroSvH
         capTeff += teffS
         val elapsed = sample.elapsedMs - start
-        captureProgress = BackgroundCaptureProgress(start, elapsed, config.backgroundCaptureMs, capN, Stats.median(capCps.toDoubleArray()))
+        captureProgress = BackgroundCaptureProgress(start, elapsed, config.backgroundCaptureMs, capN, Series.median(capCps.toDoubleArray()))
         if (elapsed >= config.backgroundCaptureMs && capN >= 3) {
             val r = completeCapture(sample.wallMs)
             cancelCapture()
@@ -218,13 +219,13 @@ class BackgroundEstimator(
         val teffs = capTeff.toDoubleArray()
         val n = cps.size
         if (n == 0) return null
-        val teff = Stats.median(teffs)
+        val teff = Series.median(teffs)
         val spanS = max(capCreditedMs / 1000.0, 0.0)
 
         // Robust location: start at the median, then clip readings beyond CLIP_SIGMAS × max(own Poisson error,
         // robust spread) and re-centre on the mean of the rest. A walk-over hotspot is far outside either scale;
         // ordinary ground variation (spread > Poisson) is kept by the robust-spread floor.
-        var center = Stats.median(cps)
+        var center = Series.median(cps)
         if (!(center > 0.0)) return null
         val spread = Stats.madSigma(cps)
         val keep = BooleanArray(n) { true }
@@ -312,13 +313,13 @@ class BackgroundEstimator(
             return
         }
         val means = DoubleArray(blocks.size) { blocks[it].meanCps }
-        val bg = Stats.median(means)
+        val bg = Series.median(means)
         if (!(bg > 0.0)) {
             autoEstimate = BackgroundEstimate.UNKNOWN
             return
         }
-        val dose = Stats.median(DoubleArray(blocks.size) { blocks[it].meanDose })
-        val teff = Stats.median(DoubleArray(blocks.size) { blocks[it].meanTeffS })
+        val dose = Series.median(DoubleArray(blocks.size) { blocks[it].meanDose })
+        val teff = Series.median(DoubleArray(blocks.size) { blocks[it].meanTeffS })
         // Expected Poisson scatter of one block mean, vs the observed (robust) scatter.
         val blockPoisson = sqrt(bg / Stats.combinedTimeS(teff, blockS))
         val spread = max(Stats.madSigma(means), blockPoisson)

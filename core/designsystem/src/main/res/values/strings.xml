@@ -2,6 +2,7 @@
 <resources>
     <string name="ft_ds_back">Back</string>
     <string name="ft_ds_loading">Loading</string>
+    <string name="ft_ds_retry">Try again</string>
     <string name="ft_ds_dismiss">Dismiss</string>
     <string name="ft_ds_more_actions">More actions</string>
     <string name="ft_ds_cps_compare_note">Counts per second depend on the detector — you can’t compare cps between different detectors. Use dose rate (μSv/\u2060h) to compare.</string>
@@ -9,4 +10,20 @@
     <string name="ft_ds_info_close">Close</string>
     <!-- Overrides androidx.compose.ui's "close_sheet" (the bottom-sheet scrim label): its Czech text reads "Close notebook". -->
     <string name="close_sheet">Close sheet</string>
+    <!-- Relative age, one rule for all screens (FtRelativeAge.kt): just now / minutes < 60 / hours < 24 / days. -->
+    <string name="ft_ds_ago_now">just now</string>
+    <plurals name="ft_ds_ago_min">
+        <item quantity="one">%1$d\u00A0min ago</item>
+        <item quantity="other">%1$d\u00A0min ago</item>
+    </plurals>
+    <plurals name="ft_ds_ago_h">
+        <item quantity="one">%1$d\u00A0h ago</item>
+        <item quantity="other">%1$d\u00A0h ago</item>
+    </plurals>
+    <plurals name="ft_ds_ago_d">
+        <item quantity="one">%1$d\u00A0day ago</item>
+        <item quantity="other">%1$d\u00A0days ago</item>
+    </plurals>
+    <string name="ft_ds_sheet_close">Close</string>
+    <string name="ft_ds_sheet_pull_down">Pull down to close</string>
 </resources>

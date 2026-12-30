@@ -1,15 +1,11 @@
 package app.fieldtick.fuzz
 
+import app.fieldtick.codec.Hex
 import app.fieldtick.group.Bodies
 import app.fieldtick.group.EnvelopeCodec
 import app.fieldtick.group.EventCodec
 import app.fieldtick.group.FrameCodec
 import app.fieldtick.group.GroupEvent
-import app.fieldtick.group.Member
-import app.fieldtick.group.MemberState
-import app.fieldtick.group.Role
-import app.fieldtick.group.RosterFold
-import app.fieldtick.group.Hex
 import app.fieldtick.group.GroupId
 import app.fieldtick.group.InviteCode
 import app.fieldtick.group.InvitePayload
@@ -18,11 +14,15 @@ import app.fieldtick.group.JoinInviter
 import app.fieldtick.group.JoinJoiner
 import app.fieldtick.group.JoinerStep
 import app.fieldtick.group.Kdf
+import app.fieldtick.group.Member
 import app.fieldtick.group.MemberId
+import app.fieldtick.group.MemberState
 import app.fieldtick.group.NameSanitizer
 import app.fieldtick.group.P256
 import app.fieldtick.group.PresenceCodec
 import app.fieldtick.group.RangeSet
+import app.fieldtick.group.Role
+import app.fieldtick.group.RosterFold
 import app.fieldtick.group.SoftwareIdentityKeys
 import app.fieldtick.group.SweepPlanWire
 import app.fieldtick.group.Welcome

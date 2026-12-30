@@ -16,10 +16,8 @@ import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.settings.BackupStatus
 import app.fieldtick.settings.BackupUiState
 import app.fieldtick.settings.R
@@ -36,7 +36,7 @@ import app.fieldtick.settings.SettingsActions
 import app.fieldtick.settings.components.ConfirmDialog
 import app.fieldtick.settings.components.ContentRow
 import app.fieldtick.settings.components.NavRow
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SwitchRow
 import app.fieldtick.settings.components.group
 import app.fieldtick.settings.logic.Fmt
@@ -68,7 +68,7 @@ internal fun LazyListScope.driveBackupSections(
             NavRow(
                 it, stringResource(R.string.backup_advanced_title), onClick = onToggleAdvanced,
                 summary = stringResource(R.string.backup_advanced_summary),
-                leading = { RowIcon(Icons.Rounded.CloudSync) },
+                leading = { FtRowIcon(Icons.Rounded.CloudSync) },
                 trailing = { Icon(if (advancedOpen) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null) },
                 showChevron = false,
             )
@@ -128,12 +128,12 @@ private fun LazyListScope.driveSection(
             row {
                 ContentRow(
                     it,
-                    leading = { RowIcon(Icons.Rounded.AccountCircle) },
+                    leading = { FtRowIcon(Icons.Rounded.AccountCircle) },
                     supporting = {
                         Column {
                             Text(stringResource(R.string.backup_connect_summary))
                             Spacer(Modifier.size(8.dp))
-                            Button(onClick = actions::onDriveConnect) { Text(stringResource(R.string.backup_connect)) }
+                            FtPrimaryButton(onClick = actions::onDriveConnect) { Text(stringResource(R.string.backup_connect)) }
                         }
                     },
                 ) { Text(stringResource(R.string.backup_not_connected)) }
@@ -142,7 +142,7 @@ private fun LazyListScope.driveSection(
             row {
                 ContentRow(
                     it,
-                    leading = { RowIcon(Icons.Rounded.AccountCircle) },
+                    leading = { FtRowIcon(Icons.Rounded.AccountCircle) },
                     trailing = { FtTonalButton(onClick = onDisconnect) { Text(stringResource(R.string.backup_disconnect)) } },
                     supporting = { Text(account, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 ) { Text(stringResource(R.string.backup_connected_as)) }
@@ -150,7 +150,7 @@ private fun LazyListScope.driveSection(
             row {
                 ContentRow(
                     it,
-                    leading = { RowIcon(Icons.Rounded.CloudSync) },
+                    leading = { FtRowIcon(Icons.Rounded.CloudSync) },
                     supporting = {
                         Column(Modifier.fillMaxWidth()) {
                             when (b.status) {
@@ -169,7 +169,7 @@ private fun LazyListScope.driveSection(
                                 )
                             }
                             Spacer(Modifier.size(8.dp))
-                            Button(onClick = actions::onBackupNow, enabled = !running) {
+                            FtPrimaryButton(onClick = actions::onBackupNow, enabled = !running) {
                                 Icon(Icons.Rounded.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.size(8.dp))
                                 Text(stringResource(R.string.backup_now))
@@ -182,7 +182,7 @@ private fun LazyListScope.driveSection(
                 SwitchRow(
                     it, stringResource(R.string.backup_auto), b.autoBackup, actions::onAutoBackupChange,
                     summary = stringResource(R.string.backup_auto_summary),
-                    leading = { RowIcon(Icons.Rounded.Schedule) },
+                    leading = { FtRowIcon(Icons.Rounded.Schedule) },
                 )
             }
         }
@@ -194,9 +194,7 @@ private fun LazyListScope.driveSection(
                 ContentRow(
                     it,
                     trailing = {
-                        IconButton(onClick = actions::onRefreshBackups, enabled = !b.loadingList) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.backup_refresh))
-                        }
+                        FtIconButton(Icons.Rounded.Refresh, stringResource(R.string.backup_refresh), onClick = actions::onRefreshBackups, enabled = !b.loadingList)
                     },
                     supporting = {
                         Text(
@@ -213,7 +211,7 @@ private fun LazyListScope.driveSection(
                 row {
                     ContentRow(
                         it,
-                        leading = { RowIcon(Icons.Rounded.Inventory2) },
+                        leading = { FtRowIcon(Icons.Rounded.Inventory2) },
                         trailing = {
                             FtTonalButton(onClick = { onRestore(entry.id) }, enabled = !running) {
                                 Text(stringResource(R.string.action_restore))

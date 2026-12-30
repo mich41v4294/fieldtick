@@ -1,6 +1,7 @@
 package app.fieldtick.signal.peak
 
 import app.fieldtick.geo.Geo
+import app.fieldtick.model.chart.Series
 import app.fieldtick.model.coverage.GeoPoint
 import app.fieldtick.geo.LocalProjection
 import kotlin.math.abs
@@ -117,7 +118,7 @@ object PeakLocator {
             val tooPoor = fixes.size >= params.minFixes && usableFixes.size < params.minFixes
             return PeakResult.Unavailable(if (tooPoor) PeakUnavailable.POOR_GPS else PeakUnavailable.TOO_LITTLE_DATA)
         }
-        val medianAcc = usableFixes.map { it.accuracyM ?: DEFAULT_ACCURACY_M }.sorted().let { it[it.size / 2] }
+        val medianAcc = Series.upperMedian(DoubleArray(usableFixes.size) { usableFixes[it].accuracyM ?: DEFAULT_ACCURACY_M })
         if (medianAcc > params.maxAccuracyM * 0.8) return PeakResult.Unavailable(PeakUnavailable.POOR_GPS)
 
         val proj = LocalProjection(usableFixes.first().lat, usableFixes.first().lon)

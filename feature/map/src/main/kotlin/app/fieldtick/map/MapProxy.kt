@@ -4,6 +4,7 @@ import app.fieldtick.geo.WebMercator
 import app.fieldtick.map.geology.GeologyTiles
 import app.fieldtick.map.pack.OfflineProviderTermsRegistry
 import app.fieldtick.map.pack.PackActivity
+import app.fieldtick.net.RequestPacer
 import okhttp3.Call
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -135,7 +136,7 @@ class MapProxy(
         val primary: Response? = try {
             val r = chain.proceed(req.rewrite(provider.tileUrl(route.z, route.x, route.y)))
             if (isUpstreamFailure(r)) {
-                retryAfterMs = r.header("Retry-After")?.trim()?.toLongOrNull()?.let { it * 1000 }
+                retryAfterMs = RequestPacer.parseRetryAfter(r.header("Retry-After"), System.currentTimeMillis())
                 if (!canFallback) return r.also { failover.onFailure(id, decision, retryAfterMs) }
                 r.close()
                 null
@@ -441,7 +442,7 @@ class MapProxy(
                 }
                 // "lidar3" is the current tile URL space (a fresh cache key: "lidar2" tiles masked to nothing were
                 // cached as blue squares, and "lidar" tiles are unmasked); both old paths stay routable for old styles.
-                "lidar", "lidar2", "lidar3" -> {
+                "lidar", "lidar2", "lidar3", "lidar4" -> {
                     val provider = LidarProvider.entries.firstOrNull { it.id == seg.getOrNull(1) }
                     if (provider == null) Route.NotFound("lidar")
                     else zxy(2, ".png")?.let { (z, x, y) ->
@@ -482,8 +483,8 @@ class MapProxy(
 
         /** WMS 1.3.0 GetMap for slippy tile z/x/y in EPSG:3857 (axis order x,y for projected CRS). */
         fun skWmsUrl(z: Int, x: Int, y: Int): String {
-            val size = 2 * Math.PI * app.fieldtick.geo.Geo.WEB_MERCATOR_RADIUS_M / (1 shl z)
-            val origin = Math.PI * app.fieldtick.geo.Geo.WEB_MERCATOR_RADIUS_M
+            val size = WebMercator.CIRCUMFERENCE_M / (1L shl z)
+            val origin = WebMercator.CIRCUMFERENCE_M / 2
             val minX = -origin + x * size
             val maxX = minX + size
             val maxY = origin - y * size
@@ -493,10 +494,4 @@ class MapProxy(
                 "&BBOX=${f(minX)},${f(minY)},${f(maxX)},${f(maxY)}&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg"
         }
     }
-}
-
-/** Sets a unique User-Agent on every request (OpenFreeMap and OSMF policies require one). */
-class UserAgentInterceptor(private val userAgent: String) : Interceptor {
-    override fun intercept(chain: Interceptor.Chain): Response =
-        chain.proceed(chain.request().newBuilder().header("User-Agent", userAgent).build())
 }

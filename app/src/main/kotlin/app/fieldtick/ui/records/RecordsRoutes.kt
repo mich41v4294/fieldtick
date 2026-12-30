@@ -2,7 +2,6 @@ package app.fieldtick.ui.records
 
 import android.content.ActivityNotFoundException
 import android.content.Context
-import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -15,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import app.fieldtick.importer.UriInfo
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -55,9 +55,7 @@ import app.fieldtick.spectrum.SpectrumScreen
 import app.fieldtick.voice.MicrophoneMessage
 import app.fieldtick.voice.openMicrophoneSettings
 import app.fieldtick.voice.rememberMicrophoneGate
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
@@ -247,7 +245,7 @@ fun SessionDetailRoute(
             state = state,
             actions = actions,
             trimMapSlot = trimMapSlot(settings),
-            mapSlot = if (state.hasTrack && map.track.isNotEmpty()) {
+            mapSlot = if (state.hasTrack && app.fieldtick.sessions.model.trackHasExtent(map.track.map { it.lat to it.lon })) {
                 { m ->
                     val c = app.fieldtick.map.GeoBounds.of(map.track.map { app.fieldtick.map.LatLon(it.lat, it.lon) })?.center
                     app.fieldtick.ui.map.WithCommunityNearby(
@@ -399,24 +397,7 @@ fun FindDetailRoute(
     // The app declares CAMERA (QR label scanner). From then on the platform throws SecurityException when the camera
     // app is started without the permission, so "Take photo" asks for it first (and says what to do when refused).
     val launchCapture: () -> Unit = {
-        scope.launch {
-            // File creation (mkdirs) and the FileProvider URI (canonical paths) touch the disk: not on main.
-            val (file, uri) = withContext(Dispatchers.IO) {
-                runCatching { deps.files.newPhotoFile("find").let { it to deps.files.uriFor(it) } }.getOrNull()
-            } ?: return@launch
-            pendingPhoto = file.absolutePath
-            try {
-                takePicture.launch(uri)
-            } catch (e: ActivityNotFoundException) {
-                withContext(Dispatchers.IO) { file.delete() }
-                pendingPhoto = null
-                snackbar.showSnackbar(noCamera)
-            } catch (e: SecurityException) {
-                withContext(Dispatchers.IO) { file.delete() }
-                pendingPhoto = null
-                snackbar.showSnackbar(cameraOff)
-            }
-        }
+        scope.launch { launchPhotoCapture(deps.files, takePicture, snackbar, noCamera, cameraOff) { pendingPhoto = it?.absolutePath } }
     }
     val cameraGate = app.fieldtick.ui.permissions.rememberPermissionGate()
     val actions = remember(vm) {
@@ -581,11 +562,7 @@ fun SpectrumListRoute(onBack: () -> Unit, onOpenSnapshot: (Long) -> Unit) {
     val spectrumPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val resolver = context.contentResolver
-            val displayName = runCatching {
-                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                    if (c.moveToFirst()) c.getString(0) else null
-                }
-            }.getOrNull()?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment ?: "spectrum"
+            val displayName = UriInfo.displayName(resolver, uri) ?: uri.lastPathSegment ?: "spectrum"
             vm.onSpectrumFilePicked(displayName) { runCatching { resolver.openInputStream(uri) }.getOrNull() }
         }
     }

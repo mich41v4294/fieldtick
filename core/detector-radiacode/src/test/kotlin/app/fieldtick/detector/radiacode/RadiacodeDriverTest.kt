@@ -1,7 +1,6 @@
 package app.fieldtick.detector.radiacode
 
 import app.fieldtick.detector.AlertSource
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DeviceAlarmKind
@@ -16,6 +15,7 @@ import app.fieldtick.detector.FirmwareTexts
 import app.fieldtick.detector.FirmwareUpdatePath
 import app.fieldtick.detector.diagnostics
 import app.fieldtick.detector.evaluateFirmware
+import app.fieldtick.model.Clock
 import app.fieldtick.protocol.Vsfr
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.launch
@@ -26,9 +26,9 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 class RadiacodeDriverTest {
-    private fun TestScope.clock() = object : DetectorClock {
+    private fun TestScope.clock() = object : Clock {
         override fun elapsedMs() = testScheduler.currentTime
-        override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
+        override fun nowMs() = 1_798_027_200_000L + testScheduler.currentTime
     }
 
     private suspend fun TestScope.connect(cps: Double = 60.0): Pair<RadiacodeSimulatedDetector, RadiacodeConnection> {

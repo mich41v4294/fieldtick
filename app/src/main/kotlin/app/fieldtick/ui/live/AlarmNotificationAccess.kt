@@ -4,11 +4,11 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import app.fieldtick.FieldTickApp
+import app.fieldtick.android.isGranted
 
 /** Whether alarm notifications can reach the shade (and, through bridging, the watch). */
 object AlarmNotificationAccess {
@@ -25,8 +25,8 @@ object AlarmNotificationAccess {
     fun status(context: Context): Block {
         val nm = NotificationManagerCompat.from(context)
         if (!nm.areNotificationsEnabled()) return Block.APP
-        if (Build.VERSION.SDK_INT >= 33 &&
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !context.isGranted(Manifest.permission.POST_NOTIFICATIONS)
         ) {
             return Block.APP
         }

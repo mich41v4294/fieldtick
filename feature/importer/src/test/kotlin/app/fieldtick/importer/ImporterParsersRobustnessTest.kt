@@ -64,7 +64,7 @@ class ImporterParsersRobustnessTest {
 
     private fun decode(text: String) {
         try {
-            DetectorConfigEnvelope.decode(text)
+            app.fieldtick.detector.CustomDetectorConfig.decode(text, "t")
         } catch (e: IllegalArgumentException) {
             assertThat(e).isNotInstanceOf(NumberFormatException::class.java)
         }
@@ -72,7 +72,7 @@ class ImporterParsersRobustnessTest {
 
     @Test fun detectorConfigEnvelopeSurvivesMutation() {
         val rnd = Random(12)
-        val good = DetectorConfigEnvelope(driverId = "radiacode", displayName = "RC", config = kotlinx.serialization.json.buildJsonObject { }, createdAt = 5L).toJson()
+        val good = app.fieldtick.detector.CustomDetectorConfig(id = "t", driverId = "radiacode", displayName = "RC", createdAt = 5L).toJson()
         decode(good)
         repeat(1_500) { decode(String(mutate(rnd, good.toByteArray()), Charsets.UTF_8)) }
         decode("[".repeat(100_000))

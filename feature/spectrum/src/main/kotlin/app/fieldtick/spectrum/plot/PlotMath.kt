@@ -1,5 +1,6 @@
 package app.fieldtick.spectrum.plot
 
+import app.fieldtick.model.chart.Axis
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -14,7 +15,7 @@ import kotlin.math.roundToInt
 data class Tick(val value: Double, val major: Boolean)
 
 /**
- * Pure plot maths: tick generation, coordinate transforms, smoothing and label formatting.
+ * Pure plot maths: tick generation, coordinate transforms, smoothing windows and label formatting.
  * Everything here is Android-free and unit-tested.
  */
 object PlotMath {
@@ -23,40 +24,19 @@ object PlotMath {
     // Ticks
     // ------------------------------------------------------------------------------------------
 
-    /** The "nice" step (1, 2, 2.5 or 5 × 10ⁿ) closest to [rough] from above. */
-    fun niceStep(rough: Double): Double {
-        if (!(rough > 0) || !rough.isFinite()) return 1.0
-        val exp = floor(log10(rough))
-        val base = 10.0.pow(exp)
-        val f = rough / base
-        val nice = when {
-            f <= 1.0 + 1e-9 -> 1.0
-            f <= 2.0 + 1e-9 -> 2.0
-            f <= 2.5 + 1e-9 -> 2.5
-            f <= 5.0 + 1e-9 -> 5.0
-            else -> 10.0
-        }
-        return nice * base
-    }
-
     /**
      * Linear ticks covering `[min, max]`: at most about [targetMajor] labelled ticks (the step is rounded *up*
      * to a nice value so labels never crowd) plus one minor tick halfway between majors.
      */
     fun linearTicks(min: Double, max: Double, targetMajor: Int = 5): List<Tick> {
         if (!(max > min) || !min.isFinite() || !max.isFinite()) return emptyList()
-        val step = niceStep((max - min) / targetMajor.coerceAtLeast(1))
+        val step = Axis.niceStep((max - min) / targetMajor.coerceAtLeast(1))
         val minor = step / 2
-        val out = ArrayList<Tick>()
-        var i = ceil(min / minor - 1e-9).toLong()
-        val last = floor(max / minor + 1e-9).toLong()
-        while (i <= last && out.size < 400) {
-            val v = i * minor
+        // Minor ticks every half step; a hair of tolerance both ways so a window edge on a tick keeps it.
+        return Axis.linearTicks(min - minor * 1e-9, max, minor, slack = 1e-9).take(400).map { v ->
             val isMajor = abs(v / step - (v / step).roundToInt()) < 1e-6
-            out += Tick(if (abs(v) < minor * 1e-9) 0.0 else v, isMajor)
-            i++
+            Tick(if (abs(v) < minor * 1e-9) 0.0 else v, isMajor)
         }
-        return out
     }
 
     /**
@@ -131,28 +111,8 @@ object PlotMath {
     }
 
     // ------------------------------------------------------------------------------------------
-    // Smoothing
+    // Smoothing (the averaging itself is `Series.adaptiveMovingAverage`)
     // ------------------------------------------------------------------------------------------
-
-    /** Centred moving average with half-width [half] (window 2·half+1, shrunk at the edges). */
-    fun movingAverage(values: DoubleArray, half: Int): DoubleArray =
-        if (half <= 0) values.copyOf() else adaptiveMovingAverage(values, IntArray(values.size) { half })
-
-    /**
-     * Centred moving average whose half-width varies per channel (e.g. a fraction of the detector FWHM, which
-     * grows with energy). O(n) via prefix sums; the window is truncated symmetrically at the edges so peaks
-     * near the ends are not shifted.
-     */
-    fun adaptiveMovingAverage(values: DoubleArray, halfWidths: IntArray): DoubleArray {
-        require(values.size == halfWidths.size) { "size mismatch" }
-        val n = values.size
-        val prefix = DoubleArray(n + 1)
-        for (i in 0 until n) prefix[i + 1] = prefix[i] + values[i]
-        return DoubleArray(n) { i ->
-            val h = minOf(max(halfWidths[i], 0), i, n - 1 - i)
-            (prefix[i + h + 1] - prefix[i - h]) / (2 * h + 1)
-        }
-    }
 
     /** Half-widths (channels) of a resolution-adaptive smoothing window: [fraction] × FWHM, at least 1. */
     fun resolutionHalfWidths(channels: Int, fraction: Double, fwhmChannels: (Int) -> Double): IntArray =

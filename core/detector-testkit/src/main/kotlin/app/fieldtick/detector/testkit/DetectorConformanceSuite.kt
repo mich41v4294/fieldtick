@@ -2,7 +2,7 @@ package app.fieldtick.detector.testkit
 
 import app.fieldtick.detector.Advertisement
 import app.fieldtick.detector.Capability
-import app.fieldtick.detector.DetectorClock
+import app.fieldtick.detector.ConfirmationRequiredException
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorConnection
 import app.fieldtick.detector.DetectorDriver
@@ -10,19 +10,24 @@ import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorException
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorStateException
-import app.fieldtick.detector.ConfirmationRequiredException
-import app.fieldtick.detector.DeviceSettingsSnapshot
-import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.DetectorTransport
+import app.fieldtick.detector.DeviceSettingsSnapshot
 import app.fieldtick.detector.DiagnosticSectionId
 import app.fieldtick.detector.DiscoveredEndpoint
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.LinkProfile
+import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.MatchConfidence
-import app.fieldtick.detector.UsbId
+import app.fieldtick.detector.transportKind
 import app.fieldtick.detector.UnsupportedCapabilityException
+import app.fieldtick.detector.UsbId
+import app.fieldtick.model.Clock
+import app.fieldtick.model.chart.Series
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import kotlin.random.Random
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,8 +39,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-import kotlin.random.Random
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * One simulated detector for one test, driven by virtual time.
@@ -72,7 +75,7 @@ interface SimulatedDetector {
  * ```kotlin
  * class MyDriverConformanceTest : DetectorConformanceSuite() {
  *     override val driver = MyDriver()
- *     override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = MySimulatedDetector(clock, scope)
+ *     override fun newDetector(clock: Clock, scope: CoroutineScope) = MySimulatedDetector(clock, scope)
  * }
  * ```
  *
@@ -83,7 +86,7 @@ interface SimulatedDetector {
 abstract class DetectorConformanceSuite {
     abstract val driver: DetectorDriver
 
-    abstract fun newDetector(clock: DetectorClock, scope: CoroutineScope): SimulatedDetector
+    abstract fun newDetector(clock: Clock, scope: CoroutineScope): SimulatedDetector
 
     /** Link profile under test; defaults to the driver's first declared link. */
     open val linkProfile: LinkProfile get() = driver.links.first()
@@ -109,9 +112,9 @@ abstract class DetectorConformanceSuite {
 
     protected class Rig(val device: SimulatedDetector, val connection: DetectorConnection, val log: MutableList<String>)
 
-    protected fun TestScope.clock(): DetectorClock = object : DetectorClock {
+    protected fun TestScope.clock(): Clock = object : Clock {
         override fun elapsedMs() = testScheduler.currentTime
-        override fun wallMs() = WALL_BASE + testScheduler.currentTime
+        override fun nowMs() = WALL_BASE + testScheduler.currentTime
     }
 
     protected fun TestScope.rig(): Rig {
@@ -149,6 +152,20 @@ abstract class DetectorConformanceSuite {
     private fun conformanceTest(body: suspend TestScope.() -> Unit) = runTest(timeout = 120.seconds) { body() }
 
     // ---- static checks ---------------------------------------------------------------------------
+
+    @Test
+    fun driverMetadataIsCoherent() {
+        val kind = driver.defaultTransportKind
+        assertWithMessage("driver must declare a default transport family").that(kind).isNotNull()
+        if (!driver.isSimulator) {
+            assertWithMessage("default transport family must be one of the driver's links")
+                .that(driver.links.map { it.transportKind }).contains(kind)
+        }
+        driver.minPollPeriodMs?.let { period ->
+            assertWithMessage("minPollPeriodMs is for HTTP-poll drivers").that(driver.links.any { it is LinkProfile.HttpPoll }).isTrue()
+            assertThat(period).isAtLeast(1L)
+        }
+    }
 
     @Test
     fun linkProfilesAreValid() {
@@ -214,6 +231,11 @@ abstract class DetectorConformanceSuite {
             assertThat(firmware).isNotEmpty()
             assertThat(storageKey).isEqualTo(driver.storageKey(serial))
             assertThat(simulated).isEqualTo(driver.isSimulator || simulated)
+        }
+        // The per-unit sensor kind is always answerable, and never less specific than a declared driver default.
+        val unitSensor = driver.sensorKindFor(h.identity)
+        if (driver.sensorKind != DetectorSensorKind.UNKNOWN) {
+            assertWithMessage("sensorKindFor must not drop a declared driver sensor kind").that(unitSensor).isNotEqualTo(DetectorSensorKind.UNKNOWN)
         }
         assertThat(h.capabilities.supported).isNotEmpty()
         assertThat(h.capabilities.supported).containsAtLeastElementsIn(h.capabilities.experimental)
@@ -313,15 +335,15 @@ abstract class DetectorConformanceSuite {
         advance(streamMs + 30_000)
         c.job!!.cancel()
         val late = c.readings.drop(c.readings.size / 2)
-        val cps = late.mapNotNull { it.cps }.sorted()
+        val cps = late.mapNotNull { it.cps }
         assumeTrue(cps.isNotEmpty())
-        val median = cps[cps.size / 2]
+        val median = Series.upperMedian(cps.toDoubleArray())
         assertWithMessage("median cps vs true $trueCps").that(median).isWithin(trueCps!! * cpsTolerance).of(trueCps)
         val profile = r.connection.profile!!
-        val dose = late.mapNotNull { it.doseRateMicroSvH }.sorted()
+        val dose = late.mapNotNull { it.doseRateMicroSvH }
         if (dose.isNotEmpty()) {
             val expected = median / profile.cpsPerMicroSvH
-            val m = dose[dose.size / 2]
+            val m = Series.upperMedian(dose.toDoubleArray())
             assertWithMessage("dose rate µSv/h vs cps/sensitivity").that(m).isIn(com.google.common.collect.Range.closed(expected / 2, expected * 2))
         }
     }

@@ -1,5 +1,7 @@
 package app.fieldtick.group
 
+import app.fieldtick.codec.Hex
+
 /** Parsed envelope header (no crypto done yet). */
 class EnvelopeHeader(
     val version: Int, val kind: Int, val group: GroupId, val scope: String, val gen: Int, val writer: MemberId,

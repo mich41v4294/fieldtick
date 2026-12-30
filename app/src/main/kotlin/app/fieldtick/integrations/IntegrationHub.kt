@@ -1,13 +1,11 @@
 package app.fieldtick.integrations
 
 import android.content.Context
-import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.util.Log
-import androidx.core.content.ContextCompat
 import app.fieldtick.alarms.AlarmEventType
 import app.fieldtick.alarms.AlarmKind
 import app.fieldtick.engine.FindSummary
@@ -20,6 +18,8 @@ import app.fieldtick.integration.schema.SessionEventKind
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.GeoFix
+import app.fieldtick.android.isGranted
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -61,7 +61,7 @@ class IntegrationHub(
         scope = scope,
         onDiscoveryTopicsChanged = { topics ->
             scope.launch {
-                runCatching { prefsStore.update { it.copy(haDiscoveryTopics = topics) } }
+                runCatchingCancellable { prefsStore.update { it.copy(haDiscoveryTopics = topics) } }
             }
         },
     )
@@ -321,13 +321,13 @@ class IntegrationHub(
             "io.homeassistant.companion.android.minimal",
         )
 
-        fun isLocalNetworkPermissionRequired(sdk: Int = Build.VERSION.SDK_INT): Boolean = sdk >= 37
+        fun isLocalNetworkPermissionRequired(sdk: Int = Build.VERSION.SDK_INT): Boolean = sdk >= Build.VERSION_CODES.CINNAMON_BUN
 
         fun isLocalNetworkPermissionGranted(context: Context, sdk: Int = Build.VERSION.SDK_INT): Boolean =
             if (!isLocalNetworkPermissionRequired(sdk)) {
                 true
             } else {
-                ContextCompat.checkSelfPermission(context, PERMISSION_ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+                context.isGranted(PERMISSION_ACCESS_LOCAL_NETWORK)
             }
     }
 }

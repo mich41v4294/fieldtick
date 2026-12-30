@@ -26,6 +26,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -89,6 +90,30 @@ class AreaToolsControllerTest {
         waitFor("panel") { c.ui.mode is CoverageMode.AreaPanel }
     }
 
+    @Test fun theSimplifiedNoteIsEmittedOnlyForAnAreaThatWasThinned() {
+        val notes = java.util.concurrent.CopyOnWriteArrayList<app.fieldtick.data.AreaSimplification>()
+        val job = scope.launch { c.simplified.collect { notes += it } }
+        runBlocking { delay(100) }
+        c.startDrawing()
+        listOf(pt(0.0, 0.0), pt(60.0, 0.0), pt(60.0, 40.0), pt(0.0, 40.0)).forEach(c::editorAdd)
+        c.saveEditing("Small")
+        waitFor("small saved") { c.ui.areas.any { it.name == "Small" } }
+        runBlocking { delay(200) }
+        assertThat(notes).isEmpty()
+        // A wavy ring far above the vertex limit, saved through the external-area path: thinning really removes corners.
+        val n = 20_000
+        val ring = List(n) {
+            val a = 2 * Math.PI * it / n
+            val p = pt(2_000.0 * kotlin.math.cos(a) + 0.2 * kotlin.math.sin(a * 300.0), 2_000.0 * kotlin.math.sin(a))
+            app.fieldtick.model.coverage.GeoPoint(p.lat, p.lon)
+        }
+        c.useExternalArea("Huge", GeoPolygon(ring), "layer")
+        waitFor("note") { notes.isNotEmpty() }
+        assertThat(notes.single().before).isEqualTo(n)
+        assertThat(notes.single().after).isAtMost(app.fieldtick.model.coverage.PolygonSimplifier.MAX_VERTICES)
+        job.cancel()
+    }
+
     @Test fun anAreaBelowThreeCornersCannotBeSaved() {
         c.startDrawing()
         c.editorAdd(pt(0.0, 0.0)); c.editorAdd(pt(10.0, 0.0))
@@ -136,6 +161,8 @@ class AreaToolsControllerTest {
         c.setCircleRadius(60.0)
         c.saveCircle("Pond")
         waitFor("saved") { c.ui.areas.any { it.name == "Pond" } }
+        // The save coroutine opens the panel after the list updates; editing before that would be overwritten by it.
+        waitFor("panel") { c.ui.mode is CoverageMode.AreaPanel }
         val id = c.ui.areas.single().id
         assertThat(c.ui.areas.single().kind).isEqualTo(AreaKind.CIRCLE)
         c.startEditing(id)
@@ -159,6 +186,28 @@ class AreaToolsControllerTest {
         waitFor("deleted") { c.ui.areas.map { it.name } == listOf("A (copy)") }
     }
 
+    /** A wiggly ring of [n] vertices around a [km] x [km] extent (made-up coordinates). */
+    private fun bigRing(n: Int, km: Double): GeoPolygon {
+        val r = km * 500.0
+        return GeoPolygon((0 until n).map { i ->
+            val a = 2 * Math.PI * i / n
+            val rr = r * (1.0 + 0.15 * Math.sin(a * 13) + 0.05 * Math.sin(a * 97))
+            proj.toGeo(LocalProjection.Pt(rr * Math.cos(a), rr * Math.sin(a))).let { app.fieldtick.model.coverage.GeoPoint(it.lat, it.lon) }
+        })
+    }
+
+    @Test fun planFromAnOpenLargeImportedAreaWhileItIsStillMeasuring() {
+        val id = runBlocking { repo.saveAreaOf("Big", bigRing(10_000, 6.0), AreaKind.IMPORTED)!! }
+        waitFor("listed") { c.ui.areas.size == 1 }
+        c.openArea(id) // its coverage is still being measured when Plan is tapped
+        runBlocking(scope.coroutineContext) { c.openPlan(id) }
+        assertThat(c.ui.mode).isInstanceOf(CoverageMode.Planning::class.java)
+        waitFor("computed") { c.ui.plan?.computation != null }
+        Thread.sleep(500) // the measurement of the panel finishes meanwhile and must not undo the plan
+        assertThat(c.ui.mode).isInstanceOf(CoverageMode.Planning::class.java)
+        assertThat(c.ui.plan).isNotNull()
+    }
+
     @Test fun planPreviewStartsASweepAndRecordsLastSwept() {
         val id = runBlocking { repo.saveAreaOf("A", rect(100.0, 40.0), AreaKind.DRAWN)!! }
         waitFor("listed") { c.ui.areas.size == 1 }
@@ -169,6 +218,18 @@ class AreaToolsControllerTest {
         waitFor("running") { c.ui.areas.single().sweeping }
         assertThat(c.ui.areas.single().lastSweptMs).isEqualTo(1_000L)
         waitFor("back to idle") { c.ui.mode == CoverageMode.Idle && c.ui.plan == null }
+    }
+
+    @Test fun planFromTheOpenAreaPanelWorksOnTheFirstTap() {
+        val id = runBlocking { repo.saveAreaOf("A", rect(100.0, 40.0), AreaKind.DRAWN)!! }
+        waitFor("listed") { c.ui.areas.size == 1 }
+        c.openArea(id)
+        c.openPlan(id) // one tap, straight after the panel opened (its measuring is still running)
+        assertThat(c.ui.mode).isEqualTo(CoverageMode.Planning(id))
+        assertThat(c.ui.plan?.areaId).isEqualTo(id)
+        waitFor("preview") { c.ui.plan?.computation?.preview != null }
+        assertThat(c.ui.mode).isEqualTo(CoverageMode.Planning(id))
+        assertThat(c.ui.plan).isNotNull()
     }
 
     // ---- group: proposals and claims

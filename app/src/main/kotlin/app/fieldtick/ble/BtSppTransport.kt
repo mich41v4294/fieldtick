@@ -7,14 +7,13 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.content.Context
-import android.content.pm.PackageManager
 import app.fieldtick.detector.Channel
 import app.fieldtick.detector.DetectorException
 import app.fieldtick.detector.DetectorLinkLostException
-import app.fieldtick.detector.DetectorTransport
-import app.fieldtick.detector.InboundPacket
 import app.fieldtick.detector.LinkProfile
+import app.fieldtick.detector.StreamTransportBase
 import app.fieldtick.detector.TransportEvent
+import app.fieldtick.android.isGranted
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -31,7 +30,6 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicBoolean
 
 /** A Classic Bluetooth SPP / RFCOMM operation failed. */
 open class BtSppException(message: String, cause: Throwable? = null) : DetectorException(message, cause)
@@ -86,7 +84,7 @@ data class BondedSppDevice(
 /** Helpers for listing already-paired Classic Bluetooth SPP devices. */
 object SppDiscovery {
     fun hasConnectPermission(context: Context): Boolean =
-        context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+        context.isGranted(Manifest.permission.BLUETOOTH_CONNECT)
 
     /** Returns bonded Bluetooth devices, or an empty list when permission is missing or BT is unavailable. */
     @SuppressLint("MissingPermission")
@@ -120,10 +118,10 @@ class BtSppTransport(
     private val device: RfcommDeviceAdapter,
     private val cancelDiscovery: () -> Unit = {},
     private val peerNameOverride: String? = null,
-    private val log: (String) -> Unit = {},
+    log: (String) -> Unit = {},
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val readBufferSize: Int = DEFAULT_READ_BUFFER_SIZE,
-) : DetectorTransport {
+) : StreamTransportBase(log) {
 
     init {
         require(readBufferSize > 0) { "readBufferSize must be > 0" }
@@ -135,24 +133,12 @@ class BtSppTransport(
     override val peerName: String?
         get() = peerNameOverride?.takeIf { it.isNotBlank() && it != device.address } ?: device.name
 
-    @Volatile private var inbound: (InboundPacket) -> Unit = {}
-    @Volatile private var linkListener: (TransportEvent) -> Unit = {}
     @Volatile private var socket: RfcommSocketAdapter? = null
-    @Volatile private var closed = false
-    private val disconnectedReported = AtomicBoolean(false)
     private val writeLock = Mutex()
     private var readerJob: Job? = null
 
     /** True once [open] succeeded and the socket has not yet closed or disconnected. */
-    val isConnected: Boolean get() = socket != null && !closed && !disconnectedReported.get()
-
-    override fun setInboundHandler(handler: (InboundPacket) -> Unit) {
-        inbound = handler
-    }
-
-    override fun setLinkListener(listener: (TransportEvent) -> Unit) {
-        linkListener = listener
-    }
+    val isConnected: Boolean get() = socket != null && !isClosed && !isTerminated
 
     /**
      * Opens the RFCOMM socket and launches the blocking read loop in [scope].
@@ -161,7 +147,7 @@ class BtSppTransport(
      * Any [IOException] emits [TransportEvent.Disconnected] and throws [BtSppException].
      */
     suspend fun open(scope: CoroutineScope) {
-        if (closed) throw DetectorLinkLostException("SPP transport already closed")
+        if (isClosed) throw DetectorLinkLostException("SPP transport already closed")
         // RFCOMM connect is blocking. Let it finish on the IO dispatcher, then close the socket if
         // the caller was cancelled while connect was in flight instead of leaking an unowned socket.
         // `withContext` can throw CancellationException when its NonCancellable block returns after
@@ -177,7 +163,7 @@ class BtSppTransport(
             throw e
         }
         pendingSocket = null
-        if (closed || !currentCoroutineContext().isActive) {
+        if (isClosed || !currentCoroutineContext().isActive) {
             runCatching { opened.close() }
             if (!currentCoroutineContext().isActive) throw CancellationException("SPP open cancelled")
             throw DetectorLinkLostException("SPP transport closed during open")
@@ -210,7 +196,7 @@ class BtSppTransport(
 
         if (!sppProfile.insecureFallback) {
             val msg = "SPP secure connect failed: ${secureError?.message ?: "unknown IO error"}"
-            reportDisconnected(msg)
+            emitTerminal(TransportEvent.Disconnected(msg))
             throw BtSppException(msg, secureError)
         }
 
@@ -225,12 +211,12 @@ class BtSppTransport(
             } catch (e: IOException) {
                 runCatching { insecure.close() }
                 val msg = "SPP connect failed (secure & insecure): ${e.message ?: secureError?.message}"
-                reportDisconnected(msg)
+                emitTerminal(TransportEvent.Disconnected(msg))
                 throw BtSppException(msg, e)
             }
         } catch (e: IOException) {
             val msg = "SPP insecure socket creation failed: ${e.message ?: secureError?.message}"
-            reportDisconnected(msg)
+            emitTerminal(TransportEvent.Disconnected(msg))
             throw BtSppException(msg, e)
         }
     }
@@ -238,31 +224,30 @@ class BtSppTransport(
     private fun readLoop(input: InputStream) {
         val buf = ByteArray(readBufferSize)
         try {
-            while (!closed && !disconnectedReported.get()) {
+            while (!isClosed && !isTerminated) {
                 val count = input.read(buf)
                 if (count < 0) {
-                    reportDisconnected("SPP stream closed (EOF)")
+                    emitTerminal(TransportEvent.Disconnected("SPP stream closed (EOF)"))
                     return
                 }
                 if (count > 0) {
-                    // A throwing inbound handler must not silently kill the reader (link would look alive but mute).
-                    runCatching { inbound(InboundPacket(Channel.Stream, buf.copyOf(count))) }
-                        .onFailure { log("SPP inbound handler failed: ${it.message}") }
+                    // Shared failure policy (StreamTransportBase): tolerate isolated parser failures, end the link after a run.
+                    if (!deliver(buf, count)) return
                 }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            reportDisconnected("SPP read failed: ${e.message ?: "IOException"}")
+            emitTerminal(TransportEvent.Disconnected("SPP read failed: ${e.message ?: "IOException"}"))
         }
     }
 
     override suspend fun write(data: ByteArray, channel: Channel) {
-        require(channel is Channel.Stream) { "BtSppTransport requires Channel.Stream, got $channel" }
-        if (closed || disconnectedReported.get()) throw DetectorLinkLostException("SPP link lost")
+        requireStream(channel)
+        if (isClosed || isTerminated) throw DetectorLinkLostException("SPP link lost")
         val active = socket ?: throw DetectorLinkLostException("SPP socket not open")
         writeLock.withLock {
-            if (closed || disconnectedReported.get()) throw DetectorLinkLostException("SPP link lost")
+            if (isClosed || isTerminated) throw DetectorLinkLostException("SPP link lost")
             try {
                 withContext(ioDispatcher) {
                     val out = active.outputStream
@@ -271,7 +256,7 @@ class BtSppTransport(
                 }
             } catch (e: IOException) {
                 val reason = "SPP write failed: ${e.message ?: "IOException"}"
-                reportDisconnected(reason)
+                emitTerminal(TransportEvent.Disconnected(reason))
                 throw DetectorLinkLostException(reason)
             }
         }
@@ -279,8 +264,7 @@ class BtSppTransport(
 
     /** Closes the RFCOMM socket and cancels the reader loop. Idempotent. */
     fun close() {
-        if (closed) return
-        closed = true
+        if (!markClosed()) return
         val job = readerJob
         readerJob = null
         job?.cancel()
@@ -289,13 +273,7 @@ class BtSppTransport(
         if (active != null) {
             runCatching { active.close() }
         }
-        reportDisconnected("closed")
-    }
-
-    private fun reportDisconnected(reason: String) {
-        if (disconnectedReported.compareAndSet(false, true)) {
-            runCatching { linkListener(TransportEvent.Disconnected(reason)) }
-        }
+        emitTerminal(TransportEvent.Disconnected("closed"))
     }
 
     companion object {

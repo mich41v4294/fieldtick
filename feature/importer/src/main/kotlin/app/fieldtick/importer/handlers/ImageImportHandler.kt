@@ -22,9 +22,10 @@ import app.fieldtick.importer.StagedImportFile
 import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.io.FileOutputStream
-import java.text.SimpleDateFormat
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.TimeZone
 
 /**
  * Handles shared/opened images: extracts EXIF GPS & timestamp, lets the user pick an existing
@@ -154,11 +155,7 @@ class ImageImportHandler(
         ExifInfo(lat, lon, taken, orientation)
     }.getOrDefault(ExifInfo())
 
-    private fun parseExifDate(raw: String): Long? = runCatching {
-        SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.ROOT)
-            .apply { timeZone = TimeZone.getDefault() }
-            .parse(raw.trim())?.time
-    }.getOrNull()
+    private fun parseExifDate(raw: String): Long? = parseExifDateTime(raw, ZoneId.systemDefault())
 
     private fun readDimensions(file: File): Pair<Int, Int> {
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -207,3 +204,14 @@ class ImageImportHandler(
         }.getOrDefault(bitmap)
     }
 }
+
+private const val EXIF_DATE_TIME_LENGTH = 19
+private val EXIF_DATE_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuu:MM:dd HH:mm:ss", Locale.ROOT)
+
+/**
+ * An EXIF `DateTimeOriginal` ("2024:05:17 14:03:22", camera local time) as epoch milliseconds in [zone]; null when it does not
+ * parse. Text after the seconds (a stray offset) is ignored, as it always was.
+ */
+internal fun parseExifDateTime(raw: String, zone: ZoneId): Long? = runCatching {
+    LocalDateTime.parse(raw.trim().take(EXIF_DATE_TIME_LENGTH), EXIF_DATE_TIME).atZone(zone).toInstant().toEpochMilli()
+}.getOrNull()

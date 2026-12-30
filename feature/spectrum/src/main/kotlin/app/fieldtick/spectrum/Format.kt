@@ -1,14 +1,14 @@
 package app.fieldtick.spectrum
 
 import androidx.annotation.StringRes
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.SourceHint
 import java.text.DecimalFormatSymbols
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.TimeZone
-import kotlin.math.roundToLong
 
 /**
  * Display formatting. Numbers are built with `Locale.ROOT` digits; text labels then pass through [decimal] so
@@ -30,23 +30,6 @@ internal object Fmt {
             if (sb[i] == '.' && sb[i - 1].isDigit() && sb[i + 1].isDigit()) sb.setCharAt(i, sep)
         }
         return sb.toString()
-    }
-
-    /** 45 s, 12 min 30 s, 1 h 05 min. */
-    fun duration(seconds: Double): String {
-        val s = seconds.coerceAtLeast(0.0).roundToLong()
-        return when {
-            s < 60 -> "$s s"
-            s < 3600 -> if (s % 60 == 0L) "${s / 60} min" else "${s / 60} min ${s % 60} s"
-            else -> String.format(Locale.ROOT, "%d h %02d min", s / 3600, (s % 3600) / 60)
-        }
-    }
-
-    /** Compact clock form for tiles: 0:45, 12:30, 1:05:00. */
-    fun clock(seconds: Double): String {
-        val s = seconds.coerceAtLeast(0.0).roundToLong()
-        return if (s >= 3600) String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
-        else String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60)
     }
 
     /**
@@ -81,10 +64,10 @@ internal object Fmt {
 
     /** [date] with a localised [pattern] (string resource `sp_date_pattern`) and [locale]. */
     fun date(wallMs: Long, pattern: String, locale: Locale, zone: TimeZone = TimeZone.getDefault()): String =
-        SimpleDateFormat(pattern, locale).apply { timeZone = zone }.format(Date(wallMs))
+        DateTimeFormatter.ofPattern(pattern, locale).format(Instant.ofEpochMilli(wallMs).atZone(zone.toZoneId()))
 
     fun hintShort(h: SourceHint): String = when (h) {
-        SourceHint.NONE -> "—"
+        SourceHint.NONE -> UnitFormat.DASH
         SourceHint.POTASSIUM -> "K"
         SourceHint.URANIUM -> "U"
         SourceHint.THORIUM -> "Th"

@@ -1,7 +1,7 @@
 package app.fieldtick.importer
 
-import app.fieldtick.data.db.DEFAULT_DRIVER
 import app.fieldtick.data.db.SpectrumSnapshot
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.export.ExportFormatException
 import app.fieldtick.export.ExportSpectrum
 import app.fieldtick.export.N42Reader
@@ -9,8 +9,6 @@ import app.fieldtick.export.SpectrumXmlReader
 import app.fieldtick.export.XmlSecurity
 import java.io.InputStream
 import java.util.Locale
-import org.xmlpull.v1.XmlPullParser
-import org.xmlpull.v1.XmlPullParserFactory
 
 /**
  * Spectrum file parsing and snapshot conversion shared by the Import Hub [SpectrumImportHandler]
@@ -151,23 +149,6 @@ object SpectrumImport {
         ).copy(a3 = spectrum.a3, calibration = spectrum.calibration)
     }
 
-    /**
-     * Reads only the first element name with XmlPull (comments stripped, never a DOM or a
-     * document-sized string), so a wrong-format file is rejected before any spectrum parser runs.
-     */
-    private fun sniffRoot(bytes: ByteArray): String? = try {
-        val stripped = XmlSecurity.commentStrippingInputStream(bytes.inputStream())
-        val parser = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }.newPullParser()
-        parser.setInput(stripped, null)
-        var root: String? = null
-        while (parser.eventType != XmlPullParser.END_DOCUMENT) {
-            if (parser.next() == XmlPullParser.START_TAG) {
-                root = parser.name
-                break
-            }
-        }
-        root
-    } catch (_: Exception) {
-        null
-    }
+    /** Name of the first element only, so a wrong-format file is rejected before any spectrum parser runs. */
+    private fun sniffRoot(bytes: ByteArray): String? = XmlSecurity.firstElement(bytes.inputStream()).first
 }

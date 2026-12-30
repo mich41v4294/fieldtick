@@ -5,38 +5,33 @@ package app.fieldtick.settings.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LinkOff
-import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MyLocation
-import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Radar
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.Watch
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -55,24 +50,29 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.rememberFtHaptics
+import app.fieldtick.designsystem.FtSlider
+import app.fieldtick.designsystem.levelColor
+import app.fieldtick.designsystem.levelInk
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.settings.FeatureAvailabilityUi
 import app.fieldtick.settings.R
-import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.settings.SettingsActions
+import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.settings.SettingsUiState
-import app.fieldtick.settings.components.ConfirmDialog
 import app.fieldtick.settings.components.ChoiceRow
+import app.fieldtick.settings.components.ConfirmDialog
 import app.fieldtick.settings.components.ContentRow
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.NumberInputDialog
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SettingsScaffold
-import app.fieldtick.settings.components.ShapeIcon
+import app.fieldtick.designsystem.FtShapeIcon
 import app.fieldtick.settings.components.SliderRow
 import app.fieldtick.settings.components.SwitchRow
 import app.fieldtick.settings.components.ValueRow
@@ -87,7 +87,6 @@ import app.fieldtick.settings.logic.Fmt
 import app.fieldtick.settings.logic.LogSteps
 import app.fieldtick.settings.logic.toMicroSvH
 import kotlin.math.roundToInt
-import app.fieldtick.designsystem.FtTonalButton
 
 @Composable
 fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: Modifier = Modifier) {
@@ -155,7 +154,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
             row {
                 SwitchRow(
                     it, stringResource(R.string.alarms_relative_enabled), a.relativeEnabled, { v -> set(a.copy(relativeEnabled = v)) },
-                    leading = { RowIcon(Icons.AutoMirrored.Rounded.TrendingUp) },
+                    leading = { FtRowIcon(Icons.AutoMirrored.Rounded.TrendingUp) },
                 )
             }
             row {
@@ -194,7 +193,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                 SwitchRow(
                     it, stringResource(R.string.alarms_hotspot_enabled), a.hotspotEnabled, { v -> set(a.copy(hotspotEnabled = v)) },
                     summary = stringResource(R.string.alarms_hotspot_enabled_summary),
-                    leading = { RowIcon(Icons.Rounded.Radar) },
+                    leading = { FtRowIcon(Icons.Rounded.Radar) },
                 )
             }
             row {
@@ -215,7 +214,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                 SwitchRow(
                     it, stringResource(R.string.alarms_peak_available), a.peakLocatorAvailable, { v -> set(a.copy(peakLocatorAvailable = v)) },
                     summary = stringResource(R.string.alarms_peak_available_summary),
-                    leading = { RowIcon(Icons.Rounded.MyLocation) },
+                    leading = { FtRowIcon(Icons.Rounded.MyLocation) },
                 )
             }
             row {
@@ -223,7 +222,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     it, stringResource(R.string.alarms_peak_enabled), a.peakLocatorEnabled, { v -> set(a.copy(peakLocatorEnabled = v)) },
                     summary = stringResource(R.string.alarms_peak_enabled_summary),
                     enabled = a.peakLocatorAvailable,
-                    leading = { RowIcon(Icons.Rounded.MyLocation) },
+                    leading = { FtRowIcon(Icons.Rounded.MyLocation) },
                 )
             }
             row {
@@ -231,7 +230,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     it, stringResource(R.string.alarms_peak_speak), a.peakLocatorSpeak, { v -> set(a.copy(peakLocatorSpeak = v)) },
                     summary = stringResource(R.string.alarms_peak_speak_summary),
                     enabled = a.peakLocatorAvailable && a.peakLocatorEnabled,
-                    leading = { RowIcon(Icons.Rounded.RecordVoiceOver) },
+                    leading = { FtRowIcon(Icons.Rounded.RecordVoiceOver) },
                 )
             }
         }
@@ -241,7 +240,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                 SwitchRow(
                     it, stringResource(R.string.alarms_session_enabled), a.sessionDoseEnabled, { v -> set(a.copy(sessionDoseEnabled = v)) },
                     summary = stringResource(R.string.alarms_session_enabled_summary),
-                    leading = { RowIcon(Icons.Rounded.Timer) },
+                    leading = { FtRowIcon(Icons.Rounded.Timer) },
                 )
             }
             row {
@@ -265,7 +264,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                         set(AlarmLinking.withNoDataWarn(a, v.roundToInt() * 1000L))
                     },
                     valueLabel = { v -> Fmt.secondsFromMs(v.roundToInt() * 1000L, locale) },
-                    leading = { RowIcon(Icons.Rounded.LinkOff) },
+                    leading = { FtRowIcon(Icons.Rounded.LinkOff) },
                 )
             }
             row {
@@ -277,7 +276,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                         set(AlarmLinking.withNoDataAlarm(a, v.roundToInt() * 1000L))
                     },
                     valueLabel = { v -> Fmt.secondsFromMs(v.roundToInt() * 1000L, locale) },
-                    leading = { RowIcon(Icons.Rounded.WarningAmber) },
+                    leading = { FtRowIcon(Icons.Rounded.WarningAmber) },
                     error = issues.firstOrNull { i -> i.field == AlarmField.NO_DATA_ALARM }?.let { i -> issueText(i) },
                 )
             }
@@ -286,7 +285,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     it, stringResource(R.string.alarms_watchdog_alerts), a.connectionAlertsEnabled,
                     { v -> set(a.copy(connectionAlertsEnabled = v)) },
                     summary = stringResource(R.string.alarms_watchdog_alerts_summary),
-                    leading = { RowIcon(Icons.Rounded.NotificationsActive) },
+                    leading = { FtRowIcon(Icons.Rounded.NotificationsActive) },
                 )
             }
             row {
@@ -294,7 +293,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     it, stringResource(R.string.alarms_watchdog_alerts_watch), a.connectionAlertsOnWatch,
                     { v -> set(a.copy(connectionAlertsOnWatch = v)) },
                     summary = stringResource(R.string.alarms_watchdog_alerts_watch_summary),
-                    leading = { RowIcon(Icons.Rounded.Watch) },
+                    leading = { FtRowIcon(Icons.Rounded.Watch) },
                 )
             }
             row {
@@ -313,7 +312,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     it, stringResource(R.string.alarms_watchdog_reconnect), a.announceReconnect,
                     { v -> set(a.copy(announceReconnect = v)) },
                     summary = stringResource(R.string.alarms_watchdog_reconnect_summary),
-                    leading = { RowIcon(Icons.Rounded.Link) },
+                    leading = { FtRowIcon(Icons.Rounded.Link) },
                 )
             }
         }
@@ -357,7 +356,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     det.name?.let { n -> stringResource(R.string.alarms_device_write_named, n) } ?: stringResource(R.string.alarms_device_write),
                     a.writeDeviceAlarms && !unsupported, { v -> set(a.copy(writeDeviceAlarms = v)) },
                     summary = backupAlarmSummary(det, a, unit, locale),
-                    leading = { RowIcon(Icons.Rounded.Sensors) },
+                    leading = { FtRowIcon(Icons.Rounded.Sensors) },
                     enabled = !unsupported,
                 )
             }
@@ -371,7 +370,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                         Spacer(Modifier.size(8.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf(AlarmLevel.NOTICE, AlarmLevel.WARNING, AlarmLevel.DANGER, AlarmLevel.CONNECTION_LOST).forEach { level ->
-                                OutlinedButton(onClick = { actions.onTestAlarm(level) }) { Text(levelName(level)) }
+                                FtSecondaryButton(onClick = { actions.onTestAlarm(level) }) { Text(levelName(level)) }
                             }
                         }
                     }
@@ -384,7 +383,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                         Spacer(Modifier.size(8.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf(AlarmLevel.NOTICE, AlarmLevel.WARNING, AlarmLevel.DANGER, AlarmLevel.CONNECTION_LOST).forEach { level ->
-                                OutlinedButton(onClick = { actions.onTestVibration(level) }) { Text(levelName(level)) }
+                                FtSecondaryButton(onClick = { actions.onTestVibration(level) }) { Text(levelName(level)) }
                             }
                         }
                     }
@@ -509,7 +508,7 @@ private fun DoseThresholdRow(
         else -> 2..steps.lastIndex
     }
     var index by remember(microSvH) { mutableFloatStateOf(LogSteps.nearestIndex(steps, microSvH).toFloat()) }
-    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val haptics = rememberFtHaptics()
     val shown = microSvH
     // A touch that never moves the thumb must not snap a typed custom value onto the nearest 1-2-5 step.
     var moved by remember { mutableStateOf(false) }
@@ -521,7 +520,7 @@ private fun DoseThresholdRow(
     SegmentedListItem(
         shapes = shapes,
         leadingContent = {
-            ShapeIcon(Icons.Rounded.WarningAmber, shapeIcon.toShape(), LevelColors.of(level), Color.White)
+            FtShapeIcon(Icons.Rounded.WarningAmber, shapeIcon.toShape(), levelColor(level), levelInk(level))
         },
         verticalAlignment = Alignment.Top,
         content = {
@@ -541,12 +540,12 @@ private fun DoseThresholdRow(
                         Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                 }
-                Slider(
+                FtSlider(
                     value = index,
                     onValueChange = {
                         val next = it.roundToInt().toFloat().coerceIn(bounds.first.toFloat(), bounds.last.toFloat())
                         if (next != index) {
-                            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentFrequentTick)
+                            haptics.tick()
                             index = next
                             moved = true
                             onDrag(steps[next.roundToInt()])
@@ -580,7 +579,7 @@ private fun BatteryPairRow(
     var critical by remember(criticalPct) { mutableFloatStateOf(criticalPct.toFloat()) }
     SegmentedListItem(
         shapes = shapes,
-        leadingContent = { RowIcon(icon) },
+        leadingContent = { FtRowIcon(icon) },
         verticalAlignment = Alignment.Top,
         content = {
             Column(Modifier.fillMaxWidth()) {
@@ -619,7 +618,7 @@ private fun LabeledMiniSlider(
         Text(Fmt.percent(value.roundToInt()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     }
     val steps = ((range.endInclusive - range.start) / 5f).roundToInt() - 1
-    Slider(
+    FtSlider(
         value = value,
         onValueChange = { onChange((it / 5f).roundToInt() * 5f) },
         onValueChangeFinished = onDone,

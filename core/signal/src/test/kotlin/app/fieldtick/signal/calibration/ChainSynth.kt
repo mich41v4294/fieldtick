@@ -1,5 +1,6 @@
 package app.fieldtick.signal.calibration
 
+import app.fieldtick.lang.Erf
 import app.fieldtick.signal.spectrum.EnergyCalibration
 import app.fieldtick.signal.spectrum.EnergyResolution
 import kotlin.math.abs
@@ -74,12 +75,6 @@ internal object ChainSynth {
     private fun peakEff(e: Double) = (max(e, 120.0) / 662.0).pow(-1.25) * (1 - exp(-(e / 45.0).pow(2)))
     private fun peakToTotal(e: Double) = min(0.85, 0.30 * (e / 662.0).pow(-0.55))
 
-    private fun erfc(x: Double): Double {
-        val t = 1.0 / (1.0 + 0.3275911 * abs(x))
-        val y = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * exp(-x * x)
-        return if (x >= 0) y else 2 - y
-    }
-
     /**
      * Expected counts per channel for [lines] measured through the true energy axis [cal], normalised so the
      * whole spectrum holds [totalCounts] counts; [scatter] adds the environmental continuum (fraction of total).
@@ -129,7 +124,7 @@ internal object ChainSynth {
                 if (e <= 0) 0.0 else {
                     var d = pp * gauss(e, seen, sigma)
                     val ramp = 0.6 + 0.4 * (e / edge).coerceIn(0.0, 1.0)
-                    d += 0.88 * compton * ramp / (edge * 0.8) * 0.5 * erfc((e - edge) / (edgeSigma * 1.4142))
+                    d += 0.88 * compton * ramp / (edge * 0.8) * 0.5 * Erf.erfc((e - edge) / (edgeSigma * 1.4142))
                     d += 0.12 * compton * gauss(e, bs, 28.0)
                     if (energy > 1500) {
                         d += 0.03 * pp * gauss(e, energy - 511, resolution.sigmaKeV(energy - 511))

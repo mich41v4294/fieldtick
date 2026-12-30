@@ -2,6 +2,7 @@
 
 package app.fieldtick.ui.diagnostics
 
+import app.fieldtick.designsystem.FtFab
 import app.fieldtick.designsystem.FtSnackbarHost
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -18,28 +19,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -65,6 +59,8 @@ import app.fieldtick.ui.debug.DebugScreen
 import app.fieldtick.ui.device.showGateMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import app.fieldtick.designsystem.FtScreenScaffold
+import app.fieldtick.designsystem.FtBarBehavior
 
 /** Diagnostics (log, record counts, captures, debug bundle, developer switches). CONTRACT. */
 /** Developer alarm test: the simulator's count rate is multiplied by this for this many seconds. */
@@ -138,7 +134,7 @@ fun DiagnosticsRoute(
                 // Usually pasted into a bug report: same redaction as the debug bundle (serial, MAC, positions).
                 cm?.setPrimaryClip(ClipData.newPlainText("FieldTick log", vm.redactForSharing(text)))
                 // Android 13+ confirms clipboard writes itself.
-                vm.onLogCopied(showMessage = Build.VERSION.SDK_INT < 33)
+                vm.onLogCopied(showMessage = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
             }
             override fun onClearLog() = vm.clearLog()
             override fun onShareCapture(name: String) = vm.shareCapture(name)
@@ -231,44 +227,34 @@ fun DiagnosticsRoute(
             ) {
                 Column(Modifier.onSizeChanged { fabColumnPx = it.height }, horizontalAlignment = Alignment.End) {
                     if (survey.device?.has(app.fieldtick.detector.Capability.DIAGNOSTICS) == true) {
-                        DiagFab(
+                        FtFab(
                             onClick = onOpenDetectorDetails,
                             icon = Icons.Rounded.Memory,
                             label = stringResource(app.fieldtick.settings.R.string.device_details),
+                            collapseAtFontScale = 1.3f,
                             modifier = Modifier.padding(bottom = 12.dp).semantics { testTag = "open_detector_details" },
                         )
                     }
                     // Visible for everyone (also in the Play build), not only in developer mode.
-                    DiagFab(
+                    FtFab(
                         onClick = { detectorRequest() },
                         icon = Icons.Rounded.Add,
                         label = stringResource(R.string.dreq_title),
+                        collapseAtFontScale = 1.3f,
                         modifier = Modifier.padding(bottom = 12.dp).semantics { testTag = "open_detector_request" },
                     )
                     if (state.developerMode) {
-                        DiagFab(
+                        FtFab(
                             onClick = onOpenDebug,
                             icon = Icons.Rounded.BugReport,
                             label = stringResource(R.string.ft_setup_diag_debug_screen),
+                            collapseAtFontScale = 1.3f,
                             modifier = Modifier.semantics { testTag = "open_debug" },
                         )
                     }
                 }
             }
         }
-    }
-}
-
-/**
- * Extended FAB with a label; at large font scales it collapses to an icon-only FAB (the label becomes the content
- * description) so three stacked, tall buttons do not cover the text underneath while the page scrolls.
- */
-@Composable
-private fun DiagFab(onClick: () -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier) {
-    if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) {
-        androidx.compose.material3.FloatingActionButton(onClick = onClick, modifier = modifier) { Icon(icon, label) }
-    } else {
-        ExtendedFloatingActionButton(onClick = onClick, icon = { Icon(icon, null) }, text = { Text(label) }, modifier = modifier)
     }
 }
 
@@ -313,17 +299,10 @@ fun DebugRoute(onBack: () -> Unit) {
         )
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.ft_setup_debug_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.ft_setup_back))
-                    }
-                },
-            )
-        },
+    FtScreenScaffold(
+        title = stringResource(R.string.ft_setup_debug_title),
+        onBack = onBack,
+        barBehavior = FtBarBehavior.Pinned, // the screen is a list that scrolls on its own
         snackbarHost = { FtSnackbarHost(snackbar) },
     ) { pad ->
         Box(Modifier.padding(pad).consumeWindowInsets(pad)) {

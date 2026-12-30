@@ -108,7 +108,8 @@ class PeakScreenshotTest {
 
     @Test fun pinpointExitButton() {
         var exited = false
-        shoot("live_pinpoint_exit_360", base(PeakUiState(pinpoint = pinpoint)), LiveActions(onPinpointExit = { exited = true })) {
+        // Moving away from the peak: a different picture from live_pinpoint_360 (it used to be byte-identical).
+        shoot("live_pinpoint_exit_360", base(PeakUiState(pinpoint = pinpoint.copy(percent = 31, barFill = 0.31f, trend = PinpointTrendUi.COLDER))), LiveActions(onPinpointExit = { exited = true })) {
             compose.onNode(hasText("Back to Live")).performClick()
         }
         assert(exited)

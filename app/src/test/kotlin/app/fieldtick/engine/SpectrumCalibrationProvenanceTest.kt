@@ -8,6 +8,7 @@ import app.fieldtick.detector.calibration.CalibrationRecord
 import app.fieldtick.detector.calibration.CalibrationStorage
 import app.fieldtick.detector.calibration.CalibrationStore
 import app.fieldtick.model.CalibrationSourceKind
+import app.fieldtick.model.Clock
 import app.fieldtick.protocol.sim.SimulatedRadiacode
 import app.fieldtick.session.DeviceSession
 import app.fieldtick.session.Target
@@ -42,11 +43,11 @@ class SpectrumCalibrationProvenanceTest {
     private var ids = 0
 
     private inner class H(val ts: TestScope) {
-        val clock = object : SurveyClock {
+        val clock = object : Clock {
             override fun elapsedMs() = 5_000_000L + ts.testScheduler.currentTime
-            override fun wallMs() = 1_766_000_000_000L + ts.testScheduler.currentTime
+            override fun nowMs() = 1_766_000_000_000L + ts.testScheduler.currentTime
         }
-        val sim = SimulatedRadiacode({ 20.0 }, clockMs = { clock.wallMs() }, random = Random(7))
+        val sim = SimulatedRadiacode({ 20.0 }, clockMs = { clock.nowMs() }, random = Random(7))
         val session = DeviceSession(
             ApplicationProvider.getApplicationContext(), ts.backgroundScope, clock,
             drivers = testDrivers(), simulatorTransport = { PausableTransport(sim) }, captureDir = { null },

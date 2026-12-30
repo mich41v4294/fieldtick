@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import app.fieldtick.model.ChartPoint
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -37,6 +38,10 @@ interface SessionDao {
 
     @Query("SELECT * FROM sessions WHERE endWallMs IS NULL ORDER BY startWallMs")
     suspend fun unfinished(): List<Session>
+
+    /** Ids of all closed sessions, newest first (stats recompute, see `SessionStatsMigration`). */
+    @Query("SELECT id FROM sessions WHERE endWallMs IS NOT NULL ORDER BY startWallMs DESC, id DESC")
+    suspend fun finishedIds(): List<Long>
 
     /** Links (or, with null, unlinks) the session with this uuid to a group outing (schema v13). */
     @Query("UPDATE sessions SET groupOutingId = :outingId WHERE uuid = :uuid")
@@ -90,38 +95,36 @@ interface SessionDao {
     suspend fun idsForUuids(uuids: List<String>): List<UuidId>
 }
 
+/**
+ * The downsampling query of the chart: per time bucket of [bucketMs] the first time and the mean, lowest and highest cps and
+ * dose rate, and the sample count. One constant for the live ([SampleDao.observeDownsampled]) and the one-off ([SampleDao.downsample]) form.
+ */
+internal const val DOWNSAMPLE_SQL =
+    """SELECT (wallMs - :fromMs) / :bucketMs AS bucket, MIN(wallMs) AS wallMs,
+             AVG(cps) AS cpsAvg, MIN(cps) AS cpsMin, MAX(cps) AS cpsMax,
+             AVG(doseRateMicroSvH) AS doseAvg, MIN(doseRateMicroSvH) AS doseMin, MAX(doseRateMicroSvH) AS doseMax,
+             COUNT(*) AS n
+           FROM samples WHERE sessionId = :sessionId AND wallMs BETWEEN :fromMs AND :toMs
+           GROUP BY bucket ORDER BY bucket"""
+
 @Dao
 interface SampleDao {
-    @Insert suspend fun insertAll(samples: List<SamplePoint>)
+    @Insert suspend fun insertAll(samples: List<SampleRow>)
 
     @Query("SELECT * FROM samples WHERE sessionId = :sessionId ORDER BY wallMs, rowId")
-    suspend fun all(sessionId: Long): List<SamplePoint>
+    suspend fun all(sessionId: Long): List<SampleRow>
 
     /** Keyset pagination for streaming exports: rows with rowId > [afterRowId], in insertion order. */
     @Query("SELECT * FROM samples WHERE sessionId = :sessionId AND rowId > :afterRowId ORDER BY rowId LIMIT :limit")
-    suspend fun page(sessionId: Long, afterRowId: Long, limit: Int): List<SamplePoint>
+    suspend fun page(sessionId: Long, afterRowId: Long, limit: Int): List<SampleRow>
 
     @Query("SELECT * FROM samples WHERE sessionId = :sessionId AND wallMs BETWEEN :fromMs AND :toMs ORDER BY wallMs, rowId")
-    fun observeRange(sessionId: Long, fromMs: Long, toMs: Long): Flow<List<SamplePoint>>
+    fun observeRange(sessionId: Long, fromMs: Long, toMs: Long): Flow<List<SampleRow>>
 
-    @Query(
-        """SELECT (wallMs - :fromMs) / :bucketMs AS bucket, MIN(wallMs) AS wallMs,
-             AVG(cps) AS cpsAvg, MIN(cps) AS cpsMin, MAX(cps) AS cpsMax,
-             AVG(doseRateMicroSvH) AS doseAvg, MIN(doseRateMicroSvH) AS doseMin, MAX(doseRateMicroSvH) AS doseMax,
-             COUNT(*) AS n
-           FROM samples WHERE sessionId = :sessionId AND wallMs BETWEEN :fromMs AND :toMs
-           GROUP BY bucket ORDER BY bucket""",
-    )
+    @Query(DOWNSAMPLE_SQL)
     fun observeDownsampled(sessionId: Long, fromMs: Long, toMs: Long, bucketMs: Long): Flow<List<ChartPoint>>
 
-    @Query(
-        """SELECT (wallMs - :fromMs) / :bucketMs AS bucket, MIN(wallMs) AS wallMs,
-             AVG(cps) AS cpsAvg, MIN(cps) AS cpsMin, MAX(cps) AS cpsMax,
-             AVG(doseRateMicroSvH) AS doseAvg, MIN(doseRateMicroSvH) AS doseMin, MAX(doseRateMicroSvH) AS doseMax,
-             COUNT(*) AS n
-           FROM samples WHERE sessionId = :sessionId AND wallMs BETWEEN :fromMs AND :toMs
-           GROUP BY bucket ORDER BY bucket""",
-    )
+    @Query(DOWNSAMPLE_SQL)
     suspend fun downsample(sessionId: Long, fromMs: Long, toMs: Long, bucketMs: Long): List<ChartPoint>
 
     /** Grid aggregation; cell indices are offset so they are always non-negative. */

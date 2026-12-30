@@ -28,8 +28,10 @@ import androidx.wear.watchface.complications.datasource.TimeInterval
 import androidx.wear.watchface.complications.datasource.TimelineEntry
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.LinkState
+import app.fieldtick.model.chart.Axis
 import app.fieldtick.wear.R
 import app.fieldtick.wear.WatchNotifications
+import app.fieldtick.wear.ui.WatchPalette
 import app.fieldtick.wear.logic.Fmt
 import app.fieldtick.wear.logic.Quantity
 import app.fieldtick.wear.logic.SurfaceFormat
@@ -40,9 +42,6 @@ import java.time.Duration
 import java.time.Instant
 import java.util.Locale
 import java.util.concurrent.TimeUnit
-import kotlin.math.ceil
-import kotlin.math.log10
-import kotlin.math.pow
 
 /** Which of our complications. */
 enum class ComplicationKind { DOSE_RATE, CUMULATIVE_DOSE, STATUS }
@@ -82,7 +81,7 @@ class ComplicationFactory(
      */
     fun supports(kind: ComplicationKind, type: ComplicationType): Boolean = when {
         // GOAL_PROGRESS exists from Wear OS 4 (API 33); on older watches the platform has no such type.
-        Build.VERSION.SDK_INT >= 33 && type == ComplicationType.GOAL_PROGRESS -> kind == ComplicationKind.CUMULATIVE_DOSE
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && type == ComplicationType.GOAL_PROGRESS -> kind == ComplicationKind.CUMULATIVE_DOSE
         type == ComplicationType.SHORT_TEXT || type == ComplicationType.LONG_TEXT || type == ComplicationType.RANGED_VALUE ||
             type == ComplicationType.MONOCHROMATIC_IMAGE || type == ComplicationType.SMALL_IMAGE -> true
         else -> false
@@ -196,7 +195,7 @@ class ComplicationFactory(
                     .setTapAction(tapAction).build()
             }
 
-            else -> if (Build.VERSION.SDK_INT >= 33 && type == ComplicationType.GOAL_PROGRESS) {
+            else -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && type == ComplicationType.GOAL_PROGRESS) {
                 goalProgress(m, has, cd, session, ageTitle)
             } else {
                 iconOnly(type, iconDose, cd)
@@ -292,7 +291,7 @@ class ComplicationFactory(
     }
 
     private fun levelColour(m: SurfaceModel): Int =
-        if (levelCode(m) == LEVEL_CODE_NO_DATA) NO_DATA_ARGB else WatchNotifications.levelArgb(m.level)
+        if (levelCode(m) == LEVEL_CODE_NO_DATA) NO_DATA_ARGB else WatchPalette.level(m.level)
 
     /** "Detector offline · ×1.4 background · 1.2σ · Battery 82% · REC" — whatever applies, in that order. */
     private fun statusDetails(m: SurfaceModel): String {
@@ -376,24 +375,24 @@ class ComplicationFactory(
     fun preview(kind: ComplicationKind, type: ComplicationType): ComplicationData? = data(kind, type, PREVIEW_MODEL)
 
     companion object {
-        const val DASH = "–"
+        const val DASH = app.fieldtick.model.UnitFormat.DASH
 
         /** The status gauge: value 0..[LEVEL_CODE_MAX], [LEVEL_CODE_NO_DATA] = nothing live to show. */
         const val LEVEL_CODE_NO_DATA = 5
         const val LEVEL_CODE_MAX = 5
-        private const val NO_DATA_ARGB = 0xFF8B9298.toInt()
+        private val NO_DATA_ARGB = WatchPalette.NO_DATA
 
         /** Green → amber → orange → red along the log gauge (a hint; the watch face may ignore it). */
         private val RAMP = intArrayOf(
-            WatchNotifications.levelArgb(AlarmLevel.NONE),
-            WatchNotifications.levelArgb(AlarmLevel.NOTICE),
-            WatchNotifications.levelArgb(AlarmLevel.WARNING),
-            WatchNotifications.levelArgb(AlarmLevel.DANGER),
+            WatchPalette.level(AlarmLevel.NONE),
+            WatchPalette.level(AlarmLevel.NOTICE),
+            WatchPalette.level(AlarmLevel.WARNING),
+            WatchPalette.level(AlarmLevel.DANGER),
         )
         private val RAMP_DOSE = intArrayOf(
-            WatchNotifications.levelArgb(AlarmLevel.NONE),
-            WatchNotifications.levelArgb(AlarmLevel.NOTICE),
-            WatchNotifications.levelArgb(AlarmLevel.WARNING),
+            WatchPalette.level(AlarmLevel.NONE),
+            WatchPalette.level(AlarmLevel.NOTICE),
+            WatchPalette.level(AlarmLevel.WARNING),
         )
 
         val PREVIEW_MODEL = SurfaceModel(
@@ -405,7 +404,7 @@ class ComplicationFactory(
         /** 1, 10, 100 … µSv: the smallest power of ten ≥ [v] (at least 1). */
         fun decadeCeiling(v: Float): Float {
             if (!v.isFinite() || v <= 1f) return 1f
-            return 10.0.pow(ceil(log10(v.toDouble()))).toFloat().coerceAtLeast(v)
+            return Axis.decadeCeil(v.toDouble()).toFloat().coerceAtLeast(v)
         }
     }
 }

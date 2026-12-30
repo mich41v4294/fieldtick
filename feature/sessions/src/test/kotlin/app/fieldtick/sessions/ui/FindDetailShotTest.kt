@@ -25,7 +25,7 @@ class FindDetailShotTest {
     private val state = FindDetailUiState(
         find = FakeData.findJachymov,
         otherRocks = listOf(FakeData.rockShort),
-        spectrum = SpectrumHint(7, "Uranium series likely (Bi-214 609 keV, Pb-214 352 keV)", 300.0),
+        spectrum = SpectrumHint(7, sampleIsotopeHint(), 300.0),
         blurMeters = 500,
         placeName = "Jáchymov",
     )

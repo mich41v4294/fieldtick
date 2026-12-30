@@ -1,5 +1,7 @@
 package app.fieldtick.zhava.data
 
+import app.fieldtick.community.testkit.communityClock
+import app.fieldtick.community.testkit.gate
 import app.fieldtick.community.data.*
 
 import app.fieldtick.geo.WebMercator
@@ -24,7 +26,7 @@ class ZhavaRepositoryTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private val server = MockWebServer()
-    private val clock = FakeClock()
+    private val clock = communityClock()
     private lateinit var cache: ResponseCache
     private lateinit var repo: ZhavaRepository
 
@@ -34,14 +36,14 @@ class ZhavaRepositoryTest {
     fun setUp() {
         (server.dispatcher as QueueDispatcher).setFailFast(true)
         server.start()
-        cache = ResponseCache(tmp.newFolder("cache"), now = clock::now)
+        cache = ResponseCache(tmp.newFolder("cache"), now = clock::nowMs)
         repo = newRepo()
     }
 
     private fun newRepo() = ZhavaRepository(
-        api = ZhavaApi(server.url("/").toString(), ZhavaApi.userAgent("1.0"), gate = clock.gate(minIntervalMs = 0), now = clock::now),
+        api = ZhavaApi(server.url("/").toString(), gate = clock.gate(minIntervalMs = 0), now = clock::nowMs),
         cache = cache,
-        now = clock::now,
+        now = clock::nowMs,
     )
 
     @After
@@ -69,7 +71,7 @@ class ZhavaRepositoryTest {
         assertThat(l.fromCache).isFalse()
         assertThat(l.stale).isFalse()
         assertThat(l.error).isNull()
-        assertThat(l.fetchedAtMs).isEqualTo(clock.now())
+        assertThat(l.fetchedAtMs).isEqualTo(clock.nowMs())
         assertThat(l.data.map { it.id }).containsExactly(101L, 102L, 103L, 104L, 112L)
     }
 
@@ -102,7 +104,7 @@ class ZhavaRepositoryTest {
         val l = repo.points().ok()
         assertThat(take().getHeader("If-None-Match")).isEqualTo("\"v1\"")
         assertThat(l.data).isEqualTo(first.data)
-        assertThat(l.fetchedAtMs).isEqualTo(clock.now())
+        assertThat(l.fetchedAtMs).isEqualTo(clock.nowMs())
         assertThat(l.stale).isFalse()
         assertThat(l.error).isNull()
 
@@ -153,7 +155,7 @@ class ZhavaRepositoryTest {
         // Back-off in force: answered locally, nothing sent.
         assertThat(repo.pointDetail(4)).isEqualTo(LoadResult.Failed(LoadError.THROTTLED))
         assertThat(server.requestCount).isEqualTo(3)
-        assertThat(repo.backoffUntilMs).isGreaterThan(clock.now())
+        assertThat(repo.backoffUntilMs).isGreaterThan(clock.nowMs())
     }
 
     @Test

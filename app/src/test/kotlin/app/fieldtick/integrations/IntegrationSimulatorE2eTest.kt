@@ -6,6 +6,7 @@ import app.fieldtick.detector.DriverRegistry
 import app.fieldtick.data.secret.AesGcmCipher
 import app.fieldtick.data.secret.SecretKeyProvider
 import app.fieldtick.detector.radiacode.SimulatorDriver
+import app.fieldtick.model.Clock
 import app.fieldtick.protocol.sim.SimulatedRadiacode
 import kotlin.random.Random
 import app.fieldtick.engine.FakeAudio
@@ -14,7 +15,6 @@ import app.fieldtick.engine.FakeLocation
 import app.fieldtick.engine.FakeNotifier
 import app.fieldtick.engine.FakeStore
 import app.fieldtick.engine.FakeWatch
-import app.fieldtick.engine.SurveyClock
 import app.fieldtick.engine.SurveyEngine
 import app.fieldtick.model.GeoFix
 import app.fieldtick.session.DeviceSession
@@ -40,13 +40,13 @@ class IntegrationSimulatorE2eTest {
     @Test
     fun simulatorFeedsReadingsAndPrivacyStripsSerialAndLocation() = runTest {
         val app: Application = ApplicationProvider.getApplicationContext()
-        val clock = object : SurveyClock {
+        val clock = object : Clock {
             override fun elapsedMs() = 5_000_000L + testScheduler.currentTime
-            override fun wallMs() = 1_798_029_296_000L + testScheduler.currentTime
+            override fun nowMs() = 1_798_029_296_000L + testScheduler.currentTime
         }
         val location = FakeLocation()
         location.lastFix.value = GeoFix(
-            wallMs = clock.wallMs(),
+            wallMs = clock.nowMs(),
             elapsedMs = clock.elapsedMs(),
             lat = 50.087451,
             lon = 14.420671,
@@ -55,7 +55,7 @@ class IntegrationSimulatorE2eTest {
         )
         val sender = LocalBroadcastSender(
             app,
-            clockMs = { clock.wallMs() },
+            clockMs = { clock.nowMs() },
             monotonicMs = { clock.elapsedMs() },
         )
         sender.configure(
@@ -83,7 +83,7 @@ class IntegrationSimulatorE2eTest {
         )
         val sim = SimulatedRadiacode(
             field = { 25.0 },
-            clockMs = { clock.wallMs() },
+            clockMs = { clock.nowMs() },
             random = Random(7),
         )
         val session = DeviceSession(

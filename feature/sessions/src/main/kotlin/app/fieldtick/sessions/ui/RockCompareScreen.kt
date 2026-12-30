@@ -1,6 +1,7 @@
 package app.fieldtick.sessions.ui
 
 import androidx.compose.foundation.Canvas
+import app.fieldtick.designsystem.FtCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -21,22 +22,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Balance
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -58,6 +54,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.model.coroutines.runCatchingCancellable
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.model.Catalogue
@@ -73,6 +72,8 @@ import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import app.fieldtick.signal.RockComparison
 import kotlin.math.abs
 import kotlin.math.max
+import app.fieldtick.designsystem.FtScreenScaffold
+import app.fieldtick.designsystem.FtBarBehavior
 
 /** Series styles of the compare plots: a colour AND a dash pattern, so no series depends on colour alone. */
 private val DASHES: List<FloatArray?> = listOf(null, floatArrayOf(14f, 7f), floatArrayOf(3f, 6f), floatArrayOf(14f, 5f, 3f, 5f))
@@ -102,23 +103,21 @@ fun RockCompareScreen(
     val cmp = remember(items) { Catalogue.compare(items) }
     val locale = currentLocale()
     androidx.activity.compose.BackHandler(onBack = onClose)
-    Scaffold(
+    FtScreenScaffold(
+        title = stringResource(R.string.st_cmpr_title),
         modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.st_cmpr_title), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) },
-                navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.st_cmpr_close)) } },
-                actions = {
-                    // At the largest fonts the labelled pill would squeeze the title into one letter per line: icon-only then.
-                    if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.5f) {
-                        androidx.compose.material3.FilledTonalIconButton(onClick = { onSheet(items) }) {
-                            Icon(Icons.Rounded.Description, stringResource(R.string.st_cat_sheet))
-                        }
-                    } else {
-                        androidx.compose.material3.FilledTonalButton(onClick = { onSheet(items) }, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(R.string.st_cat_sheet), maxLines = 1) }
-                    }
-                },
-            )
+        navigationIcon = { FtBackButton(onClose, contentDescription = stringResource(R.string.st_cmpr_close)) },
+        barBehavior = FtBarBehavior.Pinned,
+        titleMaxLines = 2,
+        actions = {
+            // At the largest fonts the labelled pill would squeeze the title into one letter per line: icon-only then.
+            if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.5f) {
+                androidx.compose.material3.FilledTonalIconButton(onClick = { onSheet(items) }) {
+                    Icon(Icons.Rounded.Description, stringResource(R.string.st_cat_sheet))
+                }
+            } else {
+                FtTonalButton(onClick = { onSheet(items) }, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(R.string.st_cat_sheet), maxLines = 1) }
+            }
         },
     ) { padding ->
         BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
@@ -195,7 +194,7 @@ fun RockCompareScreen(
     }
 }
 
-private const val DASH = "–"
+private const val DASH = app.fieldtick.model.UnitFormat.DASH
 
 /** "Rock score · net at contact" is jargon: the info icon explains it in a sentence or two. */
 @Composable
@@ -285,7 +284,7 @@ private fun RockStack(items: List<CatalogueItem>, cmp: Catalogue.Comparison, dis
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items.forEachIndexed { i, item ->
             val name = MineralCards.title(res, item, locale, zone)
-            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+            FtCard(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         Modifier.then(if (item.linked) Modifier.clip(MaterialTheme.shapes.large).clickable { actions.onOpenFind(item.find.id) } else Modifier),
@@ -435,7 +434,7 @@ private fun NetPlot(items: List<CatalogueItem>, cmp: Catalogue.Comparison, displ
     // The axis spans the data (with a margin), not zero: the rocks being compared are what should fill the plot.
     val min = low - (max - low) * 0.08
     val summary = known.joinToString("; ") { MineralCards.netText(items[it].rock.netMicroSvH, items[it].rock.netMicroSvHSigma, locale, unit) }
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
+    FtCard(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.st_cmpr_row_score), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
@@ -484,7 +483,7 @@ private fun PairList(items: List<CatalogueItem>, cmp: Catalogue.Comparison, disp
     val zone = LocalDisplayZone.current
     val res = androidx.compose.ui.platform.LocalContext.current.resources
     val names = items.map { MineralCards.title(res, it, locale, zone) }
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
+    FtCard(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.st_cmpr_pairs_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
             for (p in cmp.pairs) {
@@ -511,12 +510,12 @@ private fun PairList(items: List<CatalogueItem>, cmp: Catalogue.Comparison, disp
 @Composable
 private fun SpectrumOverlay(items: List<CatalogueItem>, actions: RockRankingActions, modifier: Modifier = Modifier) {
     val curves by produceState<List<SpectrumCurve?>?>(null, items, actions) {
-        value = items.map { runCatching { actions.spectrumCurve(it) }.getOrNull() }
+        value = items.map { runCatchingCancellable { actions.spectrumCurve(it) }.getOrNull() }
     }
     val colors = seriesColors()
     val grid = MaterialTheme.colorScheme.outlineVariant
     val marker = MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
+    FtCard(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.st_cmpr_spectrum_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
             val c = curves

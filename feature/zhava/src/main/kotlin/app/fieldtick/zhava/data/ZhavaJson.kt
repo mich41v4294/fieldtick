@@ -1,6 +1,12 @@
 package app.fieldtick.zhava.data
 
+import app.fieldtick.json.double
+import app.fieldtick.json.flag
+import app.fieldtick.json.lenientDouble
+import app.fieldtick.json.string
+import app.fieldtick.json.wholeNumber
 import app.fieldtick.community.data.*
+import app.fieldtick.export.HtmlEntities
 import app.fieldtick.geo.Coordinates
 import app.fieldtick.map.LatLon
 
@@ -10,10 +16,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -54,7 +57,7 @@ object ZhavaJson {
 
     internal fun point(o: JsonObject): CommunityPoint? {
         if (o.isPrivate()) return null
-        val id = o.long("id") ?: return null
+        val id = o.wholeNumber("id") ?: return null
         val lat = o.double("lat", "latitude") ?: return null
         val lon = o.double("lng", "lon", "longitude") ?: return null
         if (!validLatLon(lat, lon)) return null
@@ -67,7 +70,7 @@ object ZhavaJson {
             lat = lat,
             lon = lon,
             reading = DoseUnits.reading(value, o.string("unit", "unit_title")),
-            title = o.string("title", "name")?.takeIf { it.isNotBlank() },
+            title = CommunityNames.normalise(o.string("title", "name")),
             imageUrl = image,
             thumbUrl = thumb,
             createdMs = time(o["created"] ?: o["time"] ?: o["date"]),
@@ -89,7 +92,7 @@ object ZhavaJson {
             if (o.isPrivate()) return@mapNotNull null
             // The web map hides Raysid-network stations; we follow their choice.
             if (o.string("type")?.equals("raysid", ignoreCase = true) == true) return@mapNotNull null
-            val id = o.long("id") ?: return@mapNotNull null
+            val id = o.wholeNumber("id") ?: return@mapNotNull null
             val lat = o.double("lat", "latitude") ?: return@mapNotNull null
             val lon = o.double("lng", "lon", "longitude") ?: return@mapNotNull null
             if (!validLatLon(lat, lon)) return@mapNotNull null
@@ -99,7 +102,7 @@ object ZhavaJson {
                     val x = v.double("value")
                     (x?.let { DoseUnits.reading(it, v.string("unit")) }) to time(v["time"] ?: v["timestamp"])
                 }
-                is JsonPrimitive -> (v.doubleOrNull()?.let { DoseUnits.reading(it, o.string("unit")) }) to time(o["time"])
+                is JsonPrimitive -> (v.lenientDouble()?.let { DoseUnits.reading(it, o.string("unit")) }) to time(o["time"])
                 else -> null to null
             }
             CommunityStation(
@@ -130,13 +133,13 @@ object ZhavaJson {
             if (o.isPrivate()) return@mapNotNull null
             val type = o.string("type")
             if (type != null && type != "route" && type != "track") return@mapNotNull null
-            val id = o.long("id") ?: return@mapNotNull null
+            val id = o.wholeNumber("id") ?: return@mapNotNull null
             CommunityRoute(
                 id = id,
                 name = o.string("name", "title")?.takeIf { it.isNotBlank() } ?: "#$id",
                 minMicroSvH = o.double("min", "min_value"),
                 maxMicroSvH = o.double("max", "max_value"),
-                count = o.long("counts", "points_count")?.toInt(),
+                count = o.wholeNumber("counts", "points_count")?.toInt(),
                 device = deviceName(o["device"]),
                 createdMs = time(o["created"]),
                 authorNick = nick(o["nickname"]) ?: nick(o["user"]),
@@ -158,8 +161,8 @@ object ZhavaJson {
             }
         }
         return CommunityPointDetail(
-            id = o.long("id") ?: requestedId,
-            title = o.string("title", "name")?.takeIf { it.isNotBlank() },
+            id = o.wholeNumber("id") ?: requestedId,
+            title = CommunityNames.normalise(o.string("title", "name")),
             reading = value?.let { DoseUnits.reading(it, o.string("unit", "unit_title")) },
             createdMs = time(o["created"] ?: o["time"]),
             comment = (o.string("comment") ?: o.string("message") ?: o.string("description"))?.let(::plainText)?.takeIf { it.isNotBlank() },
@@ -191,7 +194,7 @@ object ZhavaJson {
             ?: JsonArray(emptyList())
         val samples = raw.mapNotNull(::routeSample)
         return CommunityRouteDetail(
-            id = o.long("id") ?: requestedId,
+            id = o.wholeNumber("id") ?: requestedId,
             name = o.string("name", "title")?.takeIf { it.isNotBlank() } ?: "#$requestedId",
             description = o.string("description")?.let(::plainText)?.takeIf { it.isNotBlank() },
             createdMs = time(o["created"]),
@@ -202,7 +205,7 @@ object ZhavaJson {
             maxMicroSvH = o.double("max") ?: values?.double("max") ?: samples.maxOfOrNull { it.microSvH },
             avgMicroSvH = stats?.double("avg_uSv_h"),
             durationS = stats?.double("seconds"),
-            pointsCount = o.long("points_count", "counts")?.toInt(),
+            pointsCount = o.wholeNumber("points_count", "counts")?.toInt(),
             samples = samples,
         )
     }
@@ -212,7 +215,7 @@ object ZhavaJson {
         val (lat, lon, v, t) = when (el) {
             is JsonArray -> {
                 if (el.size < 3) return null
-                listOf(el[0].doubleOrNull(), el[1].doubleOrNull(), el[2].doubleOrNull(), el.getOrNull(3))
+                listOf(el[0].lenientDouble(), el[1].lenientDouble(), el[2].lenientDouble(), el.getOrNull(3))
             }
             is JsonObject -> listOf(
                 el.double("lat", "latitude"), el.double("lng", "lon", "longitude"), el.double("value", "val", "v"),
@@ -256,15 +259,15 @@ object ZhavaJson {
                     e to c
                 }
                 is JsonArray -> {
-                    val e = el.getOrNull(0)?.doubleOrNull() ?: return@mapNotNull null
-                    val c = el.getOrNull(1)?.doubleOrNull() ?: return@mapNotNull null
+                    val e = el.getOrNull(0)?.lenientDouble() ?: return@mapNotNull null
+                    val c = el.getOrNull(1)?.lenientDouble() ?: return@mapNotNull null
                     e to c
                 }
                 else -> null
             }
         }
         return CommunitySpectrum(
-            id = o.long("id") ?: requestedId,
+            id = o.wholeNumber("id") ?: requestedId,
             name = o.string("name", "title")?.takeIf { it.isNotBlank() } ?: "#$requestedId",
             description = o.string("description")?.let(::plainText)?.takeIf { it.isNotBlank() },
             device = deviceName(o["device"]),
@@ -299,7 +302,7 @@ object ZhavaJson {
     internal fun area(o: JsonObject): CommunityArea? {
         if (o.isPrivate()) return null
         o.string("status")?.let { if (!it.equals("approved", ignoreCase = true)) return null }
-        val id = o.long("id") ?: return null
+        val id = o.wholeNumber("id") ?: return null
         val rings = rings(o["polygon"] ?: o["points"] ?: o["coordinates"]) ?: return null
         return CommunityArea(
             id = id,
@@ -335,7 +338,7 @@ object ZhavaJson {
             val lon: Double?
             when (v) {
                 is JsonObject -> { lat = v.double("lat", "latitude"); lon = v.double("lng", "lon", "longitude") }
-                is JsonArray -> { lat = v.getOrNull(0)?.doubleOrNull(); lon = v.getOrNull(1)?.doubleOrNull() }
+                is JsonArray -> { lat = v.getOrNull(0)?.lenientDouble(); lon = v.getOrNull(1)?.lenientDouble() }
                 else -> continue
             }
             if (lat == null || lon == null || !validLatLon(lat, lon)) continue
@@ -365,7 +368,7 @@ object ZhavaJson {
                 "item" -> RecordKind.ITEM
                 else -> return@mapNotNull null
             }
-            val id = o.long("id") ?: return@mapNotNull null
+            val id = o.wholeNumber("id") ?: return@mapNotNull null
             val lat = o.double("lat")
             val lon = o.double("lng", "lon")
             val ok = lat != null && lon != null && validLatLon(lat, lon)
@@ -435,8 +438,7 @@ object ZhavaJson {
     internal fun plainText(s: String): String = s
         .replace(Regex("(?i)<br\\s*/?>|</p>|</div>"), "\n")
         .replace(Regex("<[^>]*>"), "")
-        .replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
-        .replace("&quot;", "\"").replace("&#39;", "'")
+        .let(HtmlEntities::decodeAll).replace('\u00A0', ' ')
         .replace(Regex("[ \\t]+"), " ")
         .replace(Regex("\\n\\s*\\n+"), "\n")
         .trim()
@@ -465,17 +467,11 @@ object ZhavaJson {
             if (!n.isFinite() || n <= 0) return null
             return if (n > 1e11) n.toLong() else (n * 1000).toLong()
         }
-        runCatching { return OffsetDateTime.parse(s).toInstant().toEpochMilli() }
-        runCatching { return Instant.parse(s).toEpochMilli() }
+        LenientTime.iso(s)?.let { return it }
         // Drop fractional seconds only ("…:00.000"); a plain substringBefore('.') would also cut
         // Czech dotted dates ("1. 5. 2026 12:00") down to "1".
         val local = s.replace('T', ' ').replace(FRACTION, "$1")
-        for (f in LOCAL_FORMATS) {
-            try {
-                return LocalDateTime.parse(local, f).atZone(PRAGUE).toInstant().toEpochMilli()
-            } catch (_: DateTimeParseException) {
-            }
-        }
+        LenientTime.local(local, PRAGUE, LOCAL_FORMATS)?.let { return it }
         return try {
             LocalDate.parse(s.take(10)).atStartOfDay(PRAGUE).toInstant().toEpochMilli()
         } catch (_: DateTimeParseException) {
@@ -494,45 +490,6 @@ object ZhavaJson {
     private fun JsonObject.isPrivate(): Boolean =
         flag("private") || (this["map"] as? JsonObject)?.flag("private") == true ||
             (containsKey("public") && !flag("public"))
-
-    internal fun JsonObject.flag(key: String): Boolean {
-        val p = this[key] as? JsonPrimitive ?: return false
-        if (p is JsonNull) return false
-        return when (p.content.trim().lowercase()) {
-            "1", "true", "yes", "on" -> true
-            else -> false
-        }
-    }
-
-    internal fun JsonObject.string(vararg keys: String): String? {
-        for (k in keys) {
-            val p = this[k] as? JsonPrimitive ?: continue
-            if (p is JsonNull) continue
-            val s = p.content.trim()
-            if (s.isNotEmpty() && s != "null") return s
-        }
-        return null
-    }
-
-    internal fun JsonObject.double(vararg keys: String): Double? {
-        for (k in keys) this[k]?.doubleOrNull()?.let { return it }
-        return null
-    }
-
-    internal fun JsonObject.long(vararg keys: String): Long? {
-        for (k in keys) {
-            val d = this[k]?.doubleOrNull() ?: continue
-            if (d == Math.floor(d) && d >= 0) return d.toLong()
-        }
-        return null
-    }
-
-    internal fun JsonElement.doubleOrNull(): Double? {
-        val p = this as? JsonPrimitive ?: return null
-        if (p is JsonNull) return null
-        val s = p.content.trim().replace(',', '.')
-        return s.toDoubleOrNull()?.takeIf { it.isFinite() }
-    }
 
     private fun JsonPrimitive.contentOrNullSafe(): String? = if (this is JsonNull) null else content.trim().takeIf { it.isNotEmpty() }
 

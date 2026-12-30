@@ -1,7 +1,6 @@
 package app.fieldtick.detector.radiacode
 
 import app.fieldtick.detector.Advertisement
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DiscoveredEndpoint
@@ -15,6 +14,7 @@ import app.fieldtick.detector.testkit.LoopbackStreamTransport
 import app.fieldtick.detector.testkit.SimulatedDetector
 import app.fieldtick.detector.testkit.SimulatedStreamPeer
 import app.fieldtick.detector.testkit.StreamPeerLink
+import app.fieldtick.model.Clock
 import app.fieldtick.protocol.RadiacodeGatt
 import app.fieldtick.protocol.sim.Scenarios
 import app.fieldtick.protocol.sim.SimulatedRadiacode
@@ -29,7 +29,7 @@ import org.junit.Test
 import kotlin.random.Random
 
 /** A SimulatedRadiacode behind a loopback GATT link with the real RadiaCode profile. */
-class RadiacodeSimulatedDetector(clock: DetectorClock, cps: Double = 60.0) : SimulatedDetector {
+class RadiacodeSimulatedDetector(clock: Clock, cps: Double = 60.0) : SimulatedDetector {
     val sim = SimulatedRadiacode(Scenarios.constant(cps), { clock.elapsedMs() + 1_000_000 }, Random(11))
     override val transport = LoopbackGattTransport(RadiacodeGattProfile, SimulatedRadiacodePeripheral(sim))
     override val advertisement = Advertisement("CC:11:22:33:44:55", "RC-110-000001", listOf(RadiacodeGatt.SERVICE), rssi = -60)
@@ -50,7 +50,7 @@ class SimulatedRadiacodeBulkPeer(val sim: SimulatedRadiacode) : SimulatedStreamP
 }
 
 /** A SimulatedRadiacode behind a loopback USB vendor bulk stream transport. */
-class RadiacodeUsbSimulatedDetector(clock: DetectorClock, cps: Double = 60.0) : SimulatedDetector {
+class RadiacodeUsbSimulatedDetector(clock: Clock, cps: Double = 60.0) : SimulatedDetector {
     val sim = SimulatedRadiacode(Scenarios.constant(cps), { clock.elapsedMs() + 1_000_000 }, Random(17))
     override val transport = LoopbackStreamTransport(RadiacodeUsbBulkProfile, SimulatedRadiacodeBulkPeer(sim))
     override val advertisement: Advertisement? = null
@@ -71,13 +71,13 @@ class RadiacodeUsbSimulatedDetector(clock: DetectorClock, cps: Double = 60.0) : 
 
 class RadiacodeConformanceTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = RadiacodeDriver()
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = RadiacodeSimulatedDetector(clock)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = RadiacodeSimulatedDetector(clock)
 }
 
 class RadiacodeUsbConformanceTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = RadiacodeDriver()
     override val linkProfile: LinkProfile = RadiacodeUsbBulkProfile
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = RadiacodeUsbSimulatedDetector(clock)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = RadiacodeUsbSimulatedDetector(clock)
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -132,9 +132,9 @@ class RadiacodeUsbMatcherAndFaultTest {
 
     @Test
     fun usbBlockedWhileLockedEndsStreamWithLinkLost() = runTest {
-        val clock = object : DetectorClock {
+        val clock = object : Clock {
             override fun elapsedMs() = testScheduler.currentTime
-            override fun wallMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
+            override fun nowMs() = DetectorConformanceSuite.WALL_BASE + testScheduler.currentTime
         }
         val dev = RadiacodeUsbSimulatedDetector(clock)
         val conn = driver.create(dev.transport, app.fieldtick.detector.DriverEnvironment(clock))
@@ -160,7 +160,7 @@ class RadiacodeUsbMatcherAndFaultTest {
 class SimulatorConformanceTest : DetectorConformanceSuite() {
     private val sim = SimulatorDriver()
     override val driver: DetectorDriver = sim
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope): SimulatedDetector {
+    override fun newDetector(clock: Clock, scope: CoroutineScope): SimulatedDetector {
         val s = SimulatedRadiacode(Scenarios.constant(25.0), { clock.elapsedMs() + 1_000_000 }, Random(5))
         val t = sim.newTransport(s)
         return object : SimulatedDetector {

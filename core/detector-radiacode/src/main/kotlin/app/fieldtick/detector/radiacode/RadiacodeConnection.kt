@@ -37,7 +37,6 @@ import app.fieldtick.detector.RegisterDirectory
 import app.fieldtick.detector.RegisterRow
 import app.fieldtick.detector.RawFrame
 import app.fieldtick.detector.SpectrumInfo
-import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.UnsupportedFirmwareException
 import app.fieldtick.detector.evaluateFirmware
 import app.fieldtick.protocol.ByteWriter
@@ -85,6 +84,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlin.math.roundToLong
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 /**
  * RadiaCode over the generic driver API, on top of [RadiacodeClient]. Polls `DATA_BUF` every
@@ -116,15 +118,7 @@ class RadiacodeConnection(
     @Volatile private var lastStopReason: String? = null
 
     init {
-        transport.setLinkListener { ev ->
-            when (ev) {
-                is TransportEvent.Disconnected -> abort("link lost: ${ev.reason}")
-                is TransportEvent.Detached -> abort("detached: ${ev.reason}")
-                is TransportEvent.PermissionLost -> abort("permission lost: ${ev.reason}")
-                is TransportEvent.BlockedWhileLocked -> abort("blocked while locked: ${ev.reason}")
-                is TransportEvent.MtuChanged -> Unit
-            }
-        }
+        abortOnLinkEvents(transport)
     }
 
     override fun onAbort(reason: String) = client.abort(reason)
@@ -142,9 +136,9 @@ class RadiacodeConnection(
     // ---- handshake ------------------------------------------------------------------------------
 
     override suspend fun doHandshake(): HandshakeResult {
-        val id = client.handshake(env.clock.localNow())
+        val id = client.handshake(LocalDateTime.ofInstant(Instant.ofEpochMilli(env.clock.nowMs()), ZoneId.systemDefault()))
         // The backlog read is the handshake's last exchange: "now" is its read time (the history's time base).
-        takeBacklog(env.clock.elapsedMs(), env.clock.wallMs())
+        takeBacklog(env.clock.elapsedMs(), env.clock.nowMs())
         firmware = id.firmware
         val model = RadiacodeModels.modelOf(id.serial)
         val identity = DetectorIdentity(
@@ -193,7 +187,7 @@ class RadiacodeConnection(
         pendingBackfill = emptyList()
         for (r in backfill) emit(r)
         var failures = 0
-        suspend fun poweredOff() = emit(DetectorEvent.PoweredOffByUser(env.clock.elapsedMs(), env.clock.wallMs(), powerOffAcknowledged))
+        suspend fun poweredOff() = emit(DetectorEvent.PoweredOffByUser(env.clock.elapsedMs(), env.clock.nowMs(), powerOffAcknowledged))
         while (true) {
             if (powerOffRequested && (poweredOffByUser || abortReason != null)) { poweredOff(); return@flow }
             checkUsable()
@@ -205,7 +199,7 @@ class RadiacodeConnection(
                 polls++
                 failures = 0
                 val now = env.clock.elapsedMs()
-                val wall = env.clock.wallMs()
+                val wall = env.clock.nowMs()
                 for (e in map(result.records, now, wall)) emit(e)
                 if (!result.complete) {
                     incompleteBuffers++
@@ -234,7 +228,7 @@ class RadiacodeConnection(
                 } else null
                 emit(
                     DetectorEvent.LinkDiagnostic(
-                        env.clock.elapsedMs(), env.clock.wallMs(), LinkDiagnosticKind.POLL_FAILED,
+                        env.clock.elapsedMs(), env.clock.nowMs(), LinkDiagnosticKind.POLL_FAILED,
                         "poll $failures failed: ${e.message}" + (rssi?.let { "; RSSI $it dBm" } ?: ""),
                     ),
                 )
@@ -349,14 +343,14 @@ class RadiacodeConnection(
             }) as R
             is DetectorCommand.SetDeviceLanguage -> st.apply(mapOf(SettingKeys.LANGUAGE to command.language)) as R
             DetectorCommand.ReadDeviceSettings -> st.read() as R
-            is DetectorCommand.RestoreSettings -> st.restore(command, identity!!) as R
+            is DetectorCommand.RestoreSettings -> st.restore(command, ident) as R
             is DetectorCommand.PowerOff -> powerOffNow() as R
             is DetectorCommand.WriteRegister -> st.writeRegister(command.address, command.value) as R
             is DetectorCommand.ReadDiagnostics -> diagnostics(command.experimental) as R
             DetectorCommand.ReadFirmwareInfo -> firmwareInfo(mutableListOf()) as R
             DetectorCommand.ReadRegisters -> registers().first as R
             DetectorCommand.ReadConfigurationText -> client.readConfigurationText() as R
-            DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), st.read().toValues()) as R
+            DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(ident, env.clock.nowMs(), st.read().toValues()) as R
         }
     }
 
@@ -474,7 +468,7 @@ class RadiacodeConnection(
     }
 
     private suspend fun diagnostics(experimental: Boolean): DetectorDiagnostics {
-        val id = identity!!
+        val id = ident
         val errors = ArrayList<String>()
         val profile = profile!!
         val hwSerial = attempt(errors, "GET_SERIAL") { client.readHardwareSerial() }
@@ -496,11 +490,10 @@ class RadiacodeConnection(
             value?.let { DiagnosticEntry(key, label, it, raw, unit, note, sensitive, noteKey) }
 
         val sections = listOf(
-            DiagnosticSection(DiagnosticSectionId.IDENTITY, listOfNotNull(
-                e(K.VENDOR, "Vendor", id.vendor), e(K.MODEL, "Model", id.model), e(K.SERIAL, "Serial number", id.serial, sensitive = true),
-                e(K.HARDWARE_SERIAL, "Hardware serial", hwSerial?.display, sensitive = true),
-                e(K.DRIVER, "Driver", driverId), e(K.SIMULATED, "Simulated", if (simulated) "yes" else null),
-            )),
+            identitySection(
+                beforeDriver = listOfNotNull(e(K.HARDWARE_SERIAL, "Hardware serial", hwSerial?.display, sensitive = true)),
+                extras = listOfNotNull(e(K.SIMULATED, "Simulated", if (simulated) "yes" else null)),
+            ),
             DiagnosticSection(DiagnosticSectionId.FIRMWARE, listOfNotNull(
                 fw.components.firstOrNull { it.id == DetectorIdentity.FW_APPLICATION }?.let { e(K.FW_APPLICATION, "Firmware", it.version, note = it.build) },
                 fw.components.firstOrNull { it.id == DetectorIdentity.FW_BOOTLOADER }?.let { e(K.FW_BOOTLOADER, "Boot loader", it.version, note = it.build) },
@@ -549,7 +542,7 @@ class RadiacodeConnection(
                 DiagnosticEntry(K.EXP_FW_DESCRIPTOR, "FW descriptor", "${it.size} B", it.hex, note = it.printableRuns().joinToString(" ").ifBlank { null }),
             ))
         })
-        return DetectorDiagnostics(id, sections.filter { it.entries.isNotEmpty() }, fw, regs, config, env.clock.wallMs(), errors)
+        return DetectorDiagnostics(id, sections.filter { it.entries.isNotEmpty() }, fw, regs, config, env.clock.nowMs(), errors)
     }
 
     override suspend fun onClose() {

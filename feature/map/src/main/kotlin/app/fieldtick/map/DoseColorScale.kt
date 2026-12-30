@@ -2,9 +2,10 @@ package app.fieldtick.map
 
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LevelPalette
+import app.fieldtick.model.chart.Axis
 import app.fieldtick.model.doseLevel
 import app.fieldtick.model.ratioLevel
-import kotlin.math.log10
 
 /** Map colour bands, ordered from least to most significant. */
 enum class MapBand {
@@ -106,16 +107,15 @@ data class DoseColorScale(
 
     companion object {
         /**
-         * Same values as `app.fieldtick.designsystem.LevelColors` (calm/notice/warning/danger) plus an
-         * olive "elevated" step; kept as ints so this file stays JVM-testable. A unit test asserts
-         * they match LevelColors.
+         * The shared [LevelPalette] colours (light variant: the heat layers are read on light base maps) plus an olive "elevated"
+         * step; kept as ints so this file stays JVM-testable.
          */
         val BAND_ARGB = intArrayOf(
-            0xFF2E7D5B.toInt(), // CALM = LevelColors.calm
+            LevelPalette.color(AlarmLevel.NONE, LevelPalette.Variant.LIGHT),
             0xFF8A9A1E.toInt(), // ELEVATED
-            0xFFC77700.toInt(), // NOTICE = LevelColors.notice
-            0xFFD84315.toInt(), // WARNING = LevelColors.warning
-            0xFFB71C1C.toInt(), // DANGER = LevelColors.danger
+            LevelPalette.color(AlarmLevel.NOTICE, LevelPalette.Variant.LIGHT),
+            LevelPalette.color(AlarmLevel.WARNING, LevelPalette.Variant.LIGHT),
+            LevelPalette.color(AlarmLevel.DANGER, LevelPalette.Variant.LIGHT),
         )
 
         /** Fractional band position of [v] against ascending [anchors] (log interpolation). */
@@ -126,7 +126,7 @@ data class DoseColorScale(
                 val hi = anchors[i + 1]
                 if (v < hi) {
                     if (hi <= lo) return (i + 1).toDouble()
-                    return i + (log10(v) - log10(lo)) / (log10(hi) - log10(lo))
+                    return i + Axis.logFraction(v, lo, hi)
                 }
             }
             return (anchors.size - 1).toDouble()

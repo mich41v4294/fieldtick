@@ -101,15 +101,15 @@ class FindsViewModel(
     val tripFor: StateFlow<List<Long>?> = _tripFor
 
     /** A bulk Group / Public change waiting for the answer to "share older finds?" ([FindsUiState.bulkShare]). */
-    private class PendingBulk(val ids: List<Long>, val visibility: app.fieldtick.data.db.FindVisibility, val older: List<Long>)
+    private class PendingBulk(val ids: List<Long>, val visibility: app.fieldtick.model.FindVisibility, val older: List<Long>)
     private val pendingBulk = MutableStateFlow<PendingBulk?>(null)
 
-    override fun onSetVisibility(ids: List<Long>, visibility: app.fieldtick.data.db.FindVisibility) {
+    override fun onSetVisibility(ids: List<Long>, visibility: app.fieldtick.model.FindVisibility) {
         if (ids.isEmpty()) return
         launchApp {
             // A bulk change to Group / Public during an outing would send older finds, with exact positions: ask first.
             // One find chosen on its own is an explicit choice and goes as before.
-            if (ids.size > 1 && visibility != app.fieldtick.data.db.FindVisibility.PRIVATE) {
+            if (ids.size > 1 && visibility != app.fieldtick.model.FindVisibility.PRIVATE) {
                 val older = store.findsFromBeforeOuting(ids)
                 if (older.isNotEmpty()) { pendingBulk.value = PendingBulk(ids, visibility, older); return@launchApp }
             }
@@ -482,7 +482,7 @@ class FindDetailViewModel(
 
     override fun onRename(name: String, note: String) { launchApp { store.renameFind(findId, name.trim(), note.trim()) } }
     override fun onSetPrivate(isPrivate: Boolean) { launchApp { store.setFindPrivate(findId, isPrivate) } }
-    override fun onSetVisibility(visibility: app.fieldtick.data.db.FindVisibility) { launchApp { store.setFindVisibility(listOf(findId), visibility) } }
+    override fun onSetVisibility(visibility: app.fieldtick.model.FindVisibility) { launchApp { store.setFindVisibility(listOf(findId), visibility) } }
 
     override fun onMakeLabels(request: LabelRequest) {
         launchApp(R.string.rec_error_generic) { emit(LabelJobs.run(request, files, dispatchers.io)) }

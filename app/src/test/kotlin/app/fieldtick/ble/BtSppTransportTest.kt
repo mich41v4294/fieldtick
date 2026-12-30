@@ -3,7 +3,6 @@ package app.fieldtick.ble
 import android.app.Application
 import app.fieldtick.companion.DetectorCompanion
 import app.fieldtick.detector.Channel
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DriverEnvironment
@@ -13,6 +12,7 @@ import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.linegeiger.LineGeigerConfig
 import app.fieldtick.detector.linegeiger.LineGeigerDriver
 import app.fieldtick.detector.linegeiger.LineGeigerPreset
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -223,9 +223,9 @@ class BtSppTransportTest {
             ioDispatcher = Dispatchers.IO,
         )
         val driver = LineGeigerDriver(LineGeigerConfig(preset = LineGeigerPreset.CURIE_BT, initCommand = "HELLO\\n"))
-        val clock = object : DetectorClock {
+        val clock = object : Clock {
             override fun elapsedMs() = testScheduler.currentTime
-            override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
+            override fun nowMs() = 1_798_027_200_000L + testScheduler.currentTime
         }
         val conn = driver.create(transport, DriverEnvironment(clock))
         transport.open(backgroundScope)

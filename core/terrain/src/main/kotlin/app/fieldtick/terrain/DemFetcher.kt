@@ -7,6 +7,7 @@ import app.fieldtick.model.terrain.DemGrid
 import app.fieldtick.model.terrain.TerrainInfo
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import app.fieldtick.net.FieldTickHttp
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
@@ -30,7 +31,6 @@ sealed interface FetchOutcome {
  */
 class DemFetcher(
     client: OkHttpClient,
-    private val userAgent: String,
     private val sources: List<DemSource> = DemSources.ALL,
     private val terrariumBase: String = DemSources.TERRARIUM_URL,
 ) {
@@ -81,7 +81,7 @@ class DemFetcher(
     // ---- national sources -----------------------------------------------------------------------------------------
 
     private fun get(url: HttpUrl, maxBytes: Long): ByteArray? {
-        val req = Request.Builder().url(url).header("User-Agent", userAgent).build()
+        val req = Request.Builder().url(url).build()
         http.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return null
             val type = resp.header("Content-Type").orEmpty().lowercase()
@@ -138,13 +138,12 @@ class DemFetcher(
         val dLat = box.latSpan / rows
         val dLon = box.lonSpan / cols
         val zOut = FloatArray(rows * cols)
-        val n = (1 shl z) * 256.0
         for (r in 0 until rows) {
             val lat = box.north - (r + 0.5) * dLat
-            val fy = mercY(lat) * n - range.y0 * 256 - 0.5
+            val fy = WebMercator.latToTileY(lat, z) * 256 - range.y0 * 256 - 0.5
             for (c in 0 until cols) {
                 val lon = box.west + (c + 0.5) * dLon
-                val fx = ((lon + 180.0) / 360.0) * n - range.x0 * 256 - 0.5
+                val fx = WebMercator.lonToTileX(lon, z) * 256 - range.x0 * 256 - 0.5
                 zOut[r * cols + c] = bilinear(mosaic, mosaicW, mosaicH, fx, fy)
             }
         }
@@ -176,16 +175,11 @@ class DemFetcher(
 
     companion object {
         /** A fetcher with its own HTTP client (callers outside this module need no OkHttp dependency). */
-        fun create(userAgent: String): DemFetcher = DemFetcher(OkHttpClient(), userAgent)
+        fun create(): DemFetcher = DemFetcher(FieldTickHttp.client())
 
         const val MARGIN_M = 40.0
         const val MAX_TILES = 25
         const val MIN_VALID_SHARE = 0.9
-
-        /** Normalised Web-Mercator y in [0, 1], 0 at the north. */
-        fun mercY(lat: Double): Double = WebMercator.unitY(lat)
-
-        fun latOfMercY(y: Double): Double = WebMercator.latOfUnitY(y)
 
         /** Columns, rows and the ground cell size: native resolution, coarser when the 2000-cell cap requires it. */
         fun gridSize(box: Bbox, resM: Double): Triple<Int, Int, Double> {

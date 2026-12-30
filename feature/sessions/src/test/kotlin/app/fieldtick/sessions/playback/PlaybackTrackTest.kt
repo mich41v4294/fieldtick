@@ -1,7 +1,7 @@
 package app.fieldtick.sessions.playback
 
-import app.fieldtick.data.db.ChartPoint
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.ChartPoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.profile.ElevationSource

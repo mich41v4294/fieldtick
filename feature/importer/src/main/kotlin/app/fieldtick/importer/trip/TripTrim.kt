@@ -1,6 +1,6 @@
 package app.fieldtick.importer.trip
 
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.export.SessionTrim
 import app.fieldtick.export.ShareTrim

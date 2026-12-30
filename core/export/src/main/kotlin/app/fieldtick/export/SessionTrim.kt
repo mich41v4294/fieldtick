@@ -1,8 +1,9 @@
 package app.fieldtick.export
 
 import app.fieldtick.geo.Coordinates
+import app.fieldtick.geo.DistanceAccumulator
+import app.fieldtick.geo.DistanceFilterConfig
 import app.fieldtick.geo.Geo
-
 
 /**
  * How much of each end of a walk a share leaves out (Settings › Sharing › "Hide the start and end of shared tracks", and the
@@ -229,19 +230,13 @@ object SessionTrim {
             }
             prev = s
         }
-        var dist = 0.0
-        var last: T? = null
+        // Same jitter filter as the recorder, so a walk shared or exported afterwards shows the distance the app shows.
+        val track = DistanceAccumulator(DistanceFilterConfig(maxAccuracyM = DISTANCE_ACCURACY_M, maxSpeedMps = MAX_SPEED_MPS))
         for (s in sorted) {
             if (!validPosition(lat(s), lon(s))) continue
-            val a = accuracyM(s)
-            if (a != null && a.isFinite() && a > DISTANCE_ACCURACY_M) continue
-            last?.let { p ->
-                val d = Geo.distanceM(lat(p)!!, lon(p)!!, lat(s)!!, lon(s)!!)
-                val dt = (wallMs(s) - wallMs(p)).coerceAtLeast(1) / 1000.0
-                if (d / dt < MAX_SPEED_MPS) dist += d
-            }
-            last = s
+            track.add(wallMs(s), lat(s)!!, lon(s)!!, accuracyM(s))
         }
+        val dist = track.distanceM
         return TrimStats(
             firstMs = wallMs(sorted.first()),
             lastMs = wallMs(sorted.last()),

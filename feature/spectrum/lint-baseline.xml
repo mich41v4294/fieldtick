@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.5.3" type="baseline" client="gradle" dependencies="false" name="AGP (9.5.3)" variant="all" version="9.5.3">
+
+
+
+
+
+
+
+
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… min&quot;"
+        errorLine1="            is Kind.MoreMinutes -> &quot;Measure longer for a reliable hint: about ${k.minutes} min more.&quot;"
+        errorLine2="                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/spectrum/ClassificationCard.kt"
+            line="118"
+            column="36"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… h&quot;"
+        errorLine1="            is Kind.MoreHours -> &quot;Measure longer for a reliable hint: about ${k.hours} h more.&quot;"
+        errorLine2="                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/spectrum/ClassificationCard.kt"
+            line="119"
+            column="34"/>
+    </issue>
+
+
+
+
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… %&quot;"
+        errorLine1="            parts += &quot;K/U/Th window method (${k.geometry.name}, $cal): K ${f(k.kPercent, k.kSigma)} %, eU ${f(k.uPpm, k.uSigma)} ppm, &quot; +"
+        errorLine2="            ^">
+        <location
+            file="src/main/kotlin/app/fieldtick/spectrum/SpectrumAnalysis.kt"
+            line="57"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… %&quot;"
+        errorLine1="            parts += &quot;K/U/Th window method (${k.geometry.name}, $cal): K ${f(k.kPercent, k.kSigma)} %, eU ${f(k.uPpm, k.uSigma)} ppm, &quot; +"
+        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/spectrum/SpectrumAnalysis.kt"
+            line="57"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;%1$s keV&quot;"
+        errorLine1="    val energyChannel: String = &quot;%1\$s keV · ch %2\$s&quot;,"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/spectrum/plot/SpectrumPlot.kt"
+            line="88"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;%1$s keV&quot;"
+        errorLine1="    val energyChannel: String = &quot;%1\$s keV · ch %2\$s&quot;,"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/spectrum/plot/SpectrumPlot.kt"
+            line="88"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… keV&quot;"
+        errorLine1="internal fun peakLabel(p: Peak, line: GammaLine?): String = line?.let { markerLabel(it) } ?: &quot;${p.energyKeV.roundToInt()} keV&quot;"
+        errorLine2="                                                                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/spectrum/plot/SpectrumPlot.kt"
+            line="127"
+            column="94"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… cps&quot;"
+        errorLine1="                else -> &quot;${r.name} ${PlotMath.compactNumber(res.netCps(content.model.liveTimeS))} cps&quot;"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/spectrum/plot/SpectrumPlot.kt"
+            line="250"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… keV&quot;"
+        errorLine1="        else if (ch != null) strings.format(strings.energyChannel, PlotMath.cursorEnergy(cur), ch.toString()) else &quot;${PlotMath.cursorEnergy(cur)} keV&quot;"
+        errorLine2="                                                                                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/spectrum/plot/SpectrumPlot.kt"
+            line="760"
+            column="116"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… s&quot;"
+        errorLine1="                options = SpectrumUiState.AutoRefreshChoices.map { &quot;$it s&quot; },"
+        errorLine2="                                                                   ~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/spectrum/SpectrumScreen.kt"
+            line="693"
+            column="68"/>
+    </issue>
+
+</issues>

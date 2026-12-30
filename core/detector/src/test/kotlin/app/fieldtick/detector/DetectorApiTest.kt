@@ -1,16 +1,16 @@
 package app.fieldtick.detector
 
-import app.fieldtick.detector.framing.Checksums
+import app.fieldtick.codec.Checksums
 import app.fieldtick.detector.framing.DelimiterFramer
 import app.fieldtick.detector.framing.FramerOutput
 import app.fieldtick.detector.framing.LengthFieldFramer
 import com.google.common.truth.Truth.assertThat
+import java.util.UUID
+import kotlin.random.Random
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
-import java.util.UUID
-import kotlin.random.Random
 
 class DetectorApiTest {
     private lateinit var peripheralLink: PeripheralLink
@@ -336,6 +336,7 @@ class DetectorApiTest {
 private class FakeDriver(override val id: String, override val matcher: AdvertisementMatcher, simulator: Boolean = false) : DetectorDriver {
     override val displayName = id
     override val vendor = "v"
+    override val sensorKind = DetectorSensorKind.UNKNOWN
     override val links = listOf(LinkProfile.BleGatt(NordicUart.profile(id)))
     override val isSimulator = simulator
     override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection = FakeConnection()

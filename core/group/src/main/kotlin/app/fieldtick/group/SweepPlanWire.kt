@@ -1,9 +1,9 @@
 package app.fieldtick.group
 
+import app.fieldtick.codec.Zlib
 import java.io.ByteArrayOutputStream
 import java.util.Base64
 import java.util.zip.Deflater
-import java.util.zip.Inflater
 
 /** The plan does not fit into [SweepPlanWire.MAX_TOTAL_BYTES] even compressed and split: the UI says "too detailed to share, increase the line spacing". */
 class SweepPlanTooDetailedException(val encodedBytes: Int, val maxBytes: Int) :
@@ -93,19 +93,8 @@ object SweepPlanWire {
     }
 
     /** null when the data is not valid deflate or inflates beyond [MAX_INFLATED] (zip bomb). */
-    fun inflate(b: ByteArray): ByteArray? {
-        val i = Inflater(true); i.setInput(b)
-        val out = ByteArrayOutputStream(b.size * 3); val buf = ByteArray(4096)
-        return try {
-            while (!i.finished()) {
-                val n = i.inflate(buf)
-                if (n == 0 && (i.needsInput() || i.needsDictionary())) return null
-                out.write(buf, 0, n)
-                if (out.size() > MAX_INFLATED) return null
-            }
-            out.toByteArray()
-        } catch (e: java.util.zip.DataFormatException) { null } finally { i.end() }
-    }
+    fun inflate(b: ByteArray): ByteArray? =
+        try { Zlib.inflate(b, MAX_INFLATED, nowrap = true) } catch (e: java.util.zip.DataFormatException) { null }
 
     /** The compressed bytes that travel (one event when <= [PART_BYTES], else [split]). */
     fun encode(plan: SweepPlan): ByteArray = deflate(pack(plan))

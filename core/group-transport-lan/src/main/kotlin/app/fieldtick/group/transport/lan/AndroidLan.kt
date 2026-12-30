@@ -1,7 +1,6 @@
 package app.fieldtick.group.transport.lan
 
 import android.content.Context
-import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
@@ -10,6 +9,7 @@ import android.net.NetworkRequest
 import android.net.nsd.NsdManager
 import android.net.wifi.WifiManager
 import android.os.Build
+import app.fieldtick.android.isGranted
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -76,7 +76,7 @@ class AndroidLanNetwork(context: Context) : LanNetwork {
     override fun hasLocalNetwork(): Boolean = lanNetworks().isNotEmpty() || LanInterfaces.eligibleNow().isNotEmpty()
 
     override fun missingPermissions(): List<String> =
-        if (Build.VERSION.SDK_INT >= API_LOCAL_NETWORK && app.checkSelfPermission(ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) {
+        if (Build.VERSION.SDK_INT >= API_LOCAL_NETWORK && !app.isGranted(ACCESS_LOCAL_NETWORK)) {
             listOf(ACCESS_LOCAL_NETWORK)
         } else {
             emptyList()

@@ -146,12 +146,6 @@ class AnalysisAndAdviceTest {
     }
 
     @Test fun formatting() {
-        assertThat(Fmt.duration(45.0)).isEqualTo("45 s")
-        assertThat(Fmt.duration(600.0)).isEqualTo("10 min")
-        assertThat(Fmt.duration(750.0)).isEqualTo("12 min 30 s")
-        assertThat(Fmt.duration(3900.0)).isEqualTo("1 h 05 min")
-        assertThat(Fmt.clock(65.0)).isEqualTo("1:05")
-        assertThat(Fmt.clock(3611.0)).isEqualTo("1:00:11")
         assertThat(Fmt.rate(1521.7)).isEqualTo("1\u202F522")
         // Never a comma: "1,522" reads as 1.522 in Czech/Slovak.
         assertThat(Fmt.rate(123_456.4)).isEqualTo("123\u202F456")

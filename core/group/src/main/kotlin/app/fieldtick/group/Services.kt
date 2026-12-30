@@ -1,5 +1,6 @@
 package app.fieldtick.group
 
+import app.fieldtick.model.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,9 +10,7 @@ import kotlinx.coroutines.flow.flowOf
 
 /** Public keys of this install and the self-certifying member id. */
 class Identity(val signPub: ByteArray, val agreePub: ByteArray) {
-    val memberId: MemberId = MemberId.of(
-        java.security.MessageDigest.getInstance("SHA-256").digest(signPub + agreePub).copyOf(16),
-    )
+    val memberId: MemberId = MemberId.derive(signPub, agreePub)
 }
 
 /** A one-shot ECDH key pair (never stored). */
@@ -417,7 +416,7 @@ interface GroupFeed {
 
 /** Attached to `RadiacodeService`. */
 interface GroupHost {
-    fun attach(scope: CoroutineScope, transports: List<GroupTransport>, clock: GroupClock)
+    fun attach(scope: CoroutineScope, transports: List<GroupTransport>, clock: Clock)
     suspend fun detach()
 
     /** True while an outing is active and sharing. */

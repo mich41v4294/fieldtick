@@ -136,4 +136,41 @@ class SweepPlanningTest {
         // Alone there is no limit.
         assertThat(SweepPlanning.compute(area, PlanOptions(spacingM = 4f), steep, null, false, null, sharedLineBudget = 8).preview!!.tooBigForGroup).isFalse()
     }
+
+    // ---- the manual direction: used by straight lines only
+
+    @Test fun manualDirectionIsIgnoredWhenAutomaticPicksTerrainFollowingLines() {
+        val steep = plane(20.0)
+        val a = SweepPlanning.compute(area, PlanOptions(spacingM = 4f), steep, null, false, null).preview!!.plan
+        val b = SweepPlanning.compute(area, PlanOptions(spacingM = 4f, bearingDeg = 0f), steep, null, false, null).preview!!.plan
+        assertThat(a.mode).isNotEqualTo(SweepMode.STRAIGHT)
+        assertThat(b.mode).isEqualTo(a.mode)
+        assertThat(b.bearingDeg).isEqualTo(a.bearingDeg)
+        assertThat(b.lines.size).isEqualTo(a.lines.size)
+        for (m in listOf(SweepMode.ALONG_SLOPE, SweepMode.FOLLOW_CONTOURS)) {
+            val x = SweepPlanning.compute(area, PlanOptions(mode = m, spacingM = 4f), steep, null, false, null).preview!!.plan
+            val y = SweepPlanning.compute(area, PlanOptions(mode = m, spacingM = 4f, bearingDeg = 0f), steep, null, false, null).preview!!.plan
+            assertThat(y.bearingDeg).isEqualTo(x.bearingDeg)
+        }
+    }
+
+    @Test fun manualDirectionIsUsedInStraightModeAndWhenAutomaticResolvesToStraight() {
+        val steep = plane(20.0)
+        val straight = SweepPlanning.compute(area, PlanOptions(mode = SweepMode.STRAIGHT, spacingM = 5f, bearingDeg = 0f), steep, null, false, null).preview!!.plan
+        assertThat(straight.bearingDeg).isEqualTo(0.0)
+        val flat = SweepPlanning.compute(area, PlanOptions(spacingM = 5f, bearingDeg = 0f), plane(3.0), null, false, null).preview!!.plan
+        assertThat(flat.mode).isEqualTo(SweepMode.STRAIGHT)
+        assertThat(flat.bearingDeg).isEqualTo(0.0)
+    }
+
+    @Test fun theDirectionControlIsEnabledExactlyWhereThePlannerUsesIt() {
+        assertThat(directionApplies(SweepMode.STRAIGHT, SweepMode.STRAIGHT)).isTrue()
+        assertThat(directionApplies(SweepMode.AUTO, SweepMode.STRAIGHT)).isTrue()
+        assertThat(directionApplies(SweepMode.AUTO, SweepMode.FOLLOW_CONTOURS)).isFalse()
+        assertThat(directionApplies(SweepMode.AUTO, SweepMode.ALONG_SLOPE)).isFalse()
+        assertThat(directionApplies(SweepMode.ALONG_SLOPE, SweepMode.ALONG_SLOPE)).isFalse()
+        assertThat(directionApplies(SweepMode.FOLLOW_CONTOURS, SweepMode.FOLLOW_CONTOURS)).isFalse()
+        assertThat(directionApplies(SweepMode.AUTO, null)).isTrue()
+        assertThat(directionApplies(SweepMode.FOLLOW_CONTOURS, null)).isFalse()
+    }
 }

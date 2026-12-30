@@ -1,10 +1,11 @@
 package app.fieldtick.integration.schema
 
+import app.fieldtick.codec.Digests
+import app.fieldtick.codec.toHex
 import app.fieldtick.geo.Coordinates
 import app.fieldtick.geo.Geo
 import app.fieldtick.geo.GridSnap
 import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -306,26 +307,6 @@ object LocationCoarsener {
     }
 }
 
-/** Maps FieldTick driver ids / sensor descriptions to [SensorKind]. */
-object SensorKindClassifier {
-    fun classify(driverId: String, sensorDescription: String? = null): SensorKind {
-        val desc = sensorDescription?.lowercase(Locale.ROOT).orEmpty()
-        if (desc.isNotEmpty()) {
-            when {
-                desc.contains("gm") || desc.contains("geiger") || desc.contains("sbm") || desc.contains("lnd") -> return SensorKind.GEIGER
-                desc.contains("csi") || desc.contains("gagg") || desc.contains("nai") || desc.contains("scint") || desc.contains("lyso") -> return SensorKind.SCINTILLATOR
-                desc.contains("pin") || desc.contains("cdte") || desc.contains("czt") || desc.contains("semicond") || desc.contains("silicon") -> return SensorKind.SEMICONDUCTOR
-            }
-        }
-        return when (driverId.lowercase(Locale.ROOT)) {
-            "radiacode", "raysid", "simulator" -> SensorKind.SCINTILLATOR
-            "bgeigie", "multigeiger" -> SensorKind.GEIGER
-            "atom", "kc761", "scinticore" -> SensorKind.UNKNOWN
-            else -> SensorKind.UNKNOWN
-        }
-    }
-}
-
 /** Stable, privacy-safe MQTT/Home Assistant identifier helpers. */
 object IntegrationIds {
     /** Sanitizes an arbitrary label to MQTT/HA-safe lowercase `[a-z0-9_-]`. */
@@ -342,16 +323,14 @@ object IntegrationIds {
      * Combine with a per-install salt so identifiers cannot be correlated across installs.
      */
     fun detectorId(driver: String, model: String, storageKey: String, installSalt: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest("$installSalt|$driver|$storageKey".toByteArray(StandardCharsets.UTF_8))
-        val shortHash = digest.take(4).joinToString("") { "%02x".format(it) }
+        val digest = Digests.sha256("$installSalt|$driver|$storageKey".toByteArray(StandardCharsets.UTF_8))
+        val shortHash = digest.copyOf(4).toHex()
         return "${slug(driver, 12)}_${slug(model, 12)}_$shortHash"
     }
 
     /** Generates a short stable device-id for the phone instance itself (`fieldtick/<device-id>`). */
     fun phoneDeviceId(installSalt: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest("phone|$installSalt".toByteArray(StandardCharsets.UTF_8))
-        return "ft_" + digest.take(6).joinToString("") { "%02x".format(it) }
+        val digest = Digests.sha256("phone|$installSalt".toByteArray(StandardCharsets.UTF_8))
+        return "ft_" + digest.copyOf(6).toHex()
     }
 }

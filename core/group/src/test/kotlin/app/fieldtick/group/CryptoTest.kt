@@ -1,5 +1,6 @@
 package app.fieldtick.group
 
+import app.fieldtick.codec.Hex
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -21,7 +22,7 @@ class CryptoTest {
     @Test fun identityIsSelfCertifying() {
         val id = a.identity()
         assertThat(id.signPub).hasLength(65); assertThat(id.agreePub).hasLength(65)
-        assertThat(id.memberId).isEqualTo(RosterFold.memberIdOf(id.signPub, id.agreePub))
+        assertThat(id.memberId).isEqualTo(MemberId.derive(id.signPub, id.agreePub))
         assertThat(id.memberId).isNotEqualTo(b.identity().memberId)
         assertThat(a.identity().memberId).isEqualTo(id.memberId)
     }

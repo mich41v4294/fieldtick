@@ -21,7 +21,7 @@
 
     <string name="device_link_header">Kvalita spojenia</string>
     <string name="device_rssi">Sila signálu</string>
-    <string name="device_rssi_value">%1$d\u00A0dBm</string>
+    <string name="device_rssi_value">%1$s\u00A0dBm</string>
     <string name="device_rssi_unknown">Zatiaľ nezmerané</string>
     <string name="signal_excellent">Výborný</string>
     <string name="signal_good">Dobrý</string>
@@ -90,4 +90,9 @@
     <string name="device_forget_text">FieldTick sa odpojí a zabudne detektor aj jeho zmerané pozadie. Uložené záznamy zostanú.</string>
     <string name="device_request_support">Požiadať o podporu detektora</string>
     <string name="device_request_support_summary">Skontrolujte, zaznamenajte a odošlite záznam skontrolovaný z hľadiska súkromia, aby sa dal detektor doplniť</string>
+    <string name="device_value_header">Živé meranie</string>
+    <string name="device_value_display">Zobrazenie hodnoty</string>
+    <string name="device_value_smoothed">Vyhladené</string>
+    <string name="device_value_detector">Ako na detektore</string>
+    <string name="device_value_display_summary">Vyhladené: pokojnejší údaj spriemerovaný až za 10\u00A0s. Ako na detektore: surová hodnota, akú detektor zobrazuje; obnovuje sa každú sekundu a viac kolíše. Záznamy a exporty vždy uchovávajú surové hodnoty.</string>
 </resources>

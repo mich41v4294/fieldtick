@@ -1,5 +1,7 @@
 package app.fieldtick.model.profile
 
+import app.fieldtick.model.chart.BucketStats
+import app.fieldtick.model.chart.Series
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -31,7 +33,11 @@ data class ProfileInput(
 
 enum class ElevationSource { GNSS, BAROMETER }
 
-/** One chart point (one bucket of consecutive samples; the dose is the bucket's peak, so a hot spot is never averaged away). */
+/**
+ * One chart point (one bucket of consecutive samples). [doseRateMicroSvH] is the bucket's mean, exactly like the
+ * dose-rate chart's average line (SQL `AVG` per bucket), so the line is smooth; [doseMaxMicroSvH] is the bucket's
+ * peak (the dose chart's band top), so a hot spot is never averaged away: peak marker and tooltips use it.
+ */
 data class ProfilePoint(
     val wallMs: Long,
     val distanceM: Double,
@@ -41,6 +47,8 @@ data class ProfilePoint(
     val lon: Double,
     /** True when a long recording gap (link lost, resumed session) precedes this point: the chart line breaks here. */
     val gapBefore: Boolean = false,
+    /** Highest dose rate of the bucket; equals [doseRateMicroSvH] for an unaveraged point. */
+    val doseMaxMicroSvH: Double = doseRateMicroSvH,
 )
 
 /** Tuning of the altitude smoothing. */
@@ -69,7 +77,7 @@ data class TrackProfile(
     val minElevationM: Double,
     val maxElevationM: Double,
     val totalDistanceM: Double,
-    /** Index into [points] of the hottest point (the global maximum is always the peak of its bucket). */
+    /** Index into [points] of the point with the highest peak dose (the global maximum is always the peak of its bucket). */
     val maxDoseIndex: Int,
     /** False when the elevation is relative to the first sample (barometer without any GNSS altitude to anchor on). */
     val absolute: Boolean = true,
@@ -96,7 +104,8 @@ data class TrackProfile(
 }
 
 object ElevationProfiles {
-    const val MAX_POINTS = 400
+    /** Same resolution as the dose-rate chart's SQL buckets; the chart merges them further to its width. */
+    const val MAX_POINTS = 600
 
     /** Fewer samples with an altitude than this: no profile (a handful of fixes is not a track). */
     const val MIN_SAMPLES = 10
@@ -121,44 +130,13 @@ object ElevationProfiles {
     fun pressureToAltitudeM(hPa: Double, seaLevelHpa: Double = 1013.25): Double =
         44_330.0 * (1.0 - (hPa / seaLevelHpa).pow(0.1903))
 
-    /** Median filter with a window of [window] samples (odd; clamped at the ends). */
-    fun median(values: DoubleArray, window: Int): DoubleArray {
-        val n = values.size
-        val w = window.coerceAtLeast(1) or 1
-        if (n == 0 || w == 1) return values.copyOf()
-        val half = w / 2
-        val out = DoubleArray(n)
-        val buf = DoubleArray(w)
-        for (i in 0 until n) {
-            val from = max(0, i - half)
-            val to = min(n - 1, i + half)
-            val len = to - from + 1
-            for (k in 0 until len) buf[k] = values[from + k]
-            java.util.Arrays.sort(buf, 0, len)
-            out[i] = if (len % 2 == 1) buf[len / 2] else (buf[len / 2 - 1] + buf[len / 2]) / 2.0
-        }
-        return out
-    }
-
-    /** Centred moving average of [window] samples (clamped at the ends). */
-    fun movingAverage(values: DoubleArray, window: Int): DoubleArray {
-        val n = values.size
-        val w = window.coerceAtLeast(1) or 1
-        if (n == 0 || w == 1) return values.copyOf()
-        val half = w / 2
-        val out = DoubleArray(n)
-        for (i in 0 until n) {
-            val from = max(0, i - half)
-            val to = min(n - 1, i + half)
-            var sum = 0.0
-            for (k in from..to) sum += values[k]
-            out[i] = sum / (to - from + 1)
-        }
-        return out
-    }
-
     fun smooth(values: DoubleArray, smoothing: ElevationSmoothing): DoubleArray =
-        movingAverage(median(values, smoothing.medianWindow), smoothing.averageWindow)
+        Series.movingAverage(
+            Series.medianFilter(values, smoothing.medianWindow),
+            // An even window rounds up to the next odd one; the window is cut off at the ends.
+            (smoothing.averageWindow.coerceAtLeast(1) or 1) / 2,
+            Series.Edge.CLAMP,
+        )
 
     /**
      * Total ascent and descent of [series] with hysteresis: the reference level only moves once the series has
@@ -263,20 +241,24 @@ object ElevationProfiles {
         // altitude to anchor it) says nothing about elevation: "no profile", never a row of zeros.
         if (!absolute && hi - lo < CONSTANT_SPAN_M) return null
 
-        // One point per bucket of consecutive samples: the bucket's hottest sample with its smoothed elevation.
+        // One point per bucket of consecutive samples: the bucket's mean dose rate (the dose-rate chart averages per
+        // bucket too, so both lines are equally smooth) at the hottest sample's position, its peak kept in doseMaxMicroSvH.
+        // Bucketing is by sample order, so the values are the same whichever x axis (distance or time) draws them.
         val perBucket = max(1, (n + maxPoints - 1) / maxPoints)
         val points = ArrayList<ProfilePoint>(min(n, maxPoints))
         var maxIdx = 0
         var maxDose = Double.NEGATIVE_INFINITY
+        val bucket = BucketStats()
         var i = 0
         var prevEnd = -1
         while (i < n) {
             val end = min(n, i + perBucket)
-            var hot = i
-            for (k in i until end) if (dose(inputs[k]) > dose(inputs[hot])) hot = k
+            bucket.clear()
+            for (k in i until end) bucket.add(dose(inputs[k]), tag = k)
+            val hot = bucket.peakTag
             val s = inputs[hot]
             val gap = prevEnd >= 0 && inputs[i].wallMs - inputs[prevEnd].wallMs > GAP_MS
-            points += ProfilePoint(s.wallMs, s.distanceM, smooth[hot], dose(s), s.lat, s.lon, gapBefore = gap)
+            points += ProfilePoint(s.wallMs, s.distanceM, smooth[hot], bucket.mean, s.lat, s.lon, gapBefore = gap, doseMaxMicroSvH = dose(s))
             if (dose(s) > maxDose) { maxDose = dose(s); maxIdx = points.lastIndex }
             prevEnd = end - 1
             i = end
@@ -295,19 +277,4 @@ object ElevationProfiles {
     }
 
     private fun dose(s: ProfileInput): Double = if (s.doseRateMicroSvH.isFinite()) s.doseRateMicroSvH else 0.0
-
-    /** "Nice" tick values covering [lo]..[hi] with about [count] steps (1/2/5 × 10^n). */
-    fun niceTicks(lo: Double, hi: Double, count: Int = 4): List<Double> {
-        if (!lo.isFinite() || !hi.isFinite() || hi <= lo) return listOf(lo)
-        val raw = (hi - lo) / count.coerceAtLeast(1)
-        val mag = 10.0.pow(kotlin.math.floor(kotlin.math.log10(raw)))
-        val step = listOf(1.0, 2.0, 5.0, 10.0).map { it * mag }.first { it >= raw }
-        val out = ArrayList<Double>()
-        var v = kotlin.math.ceil(lo / step) * step
-        while (v <= hi + step * 1e-6) {
-            out += v
-            v += step
-        }
-        return out
-    }
 }

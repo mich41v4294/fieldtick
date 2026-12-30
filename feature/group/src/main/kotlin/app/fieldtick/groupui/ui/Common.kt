@@ -3,6 +3,8 @@
 package app.fieldtick.groupui.ui
 
 import app.fieldtick.designsystem.FtSnackbarHost
+import app.fieldtick.designsystem.ftAgoText
+import app.fieldtick.designsystem.ftInkOn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -41,7 +43,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -102,15 +103,9 @@ internal fun lastSeenText(member: MemberUi, now: Long = nowMs()): String {
     }
 }
 
+/** "just now", "4 min ago", "3 h ago", "2 days ago": the shared rule of [ftAgoText]. */
 @Composable
-internal fun ageText(heardMs: Long, now: Long): String {
-    val min = GroupFormat.ageMinutes(heardMs, now).toInt()
-    return when {
-        min < 60 -> pluralStringResource(R.plurals.ft_grp_ago_min, min.coerceAtLeast(1), min.coerceAtLeast(1))
-        min < 24 * 60 -> (min / 60).let { pluralStringResource(R.plurals.ft_grp_ago_h, it, it) }
-        else -> (min / (24 * 60)).let { pluralStringResource(R.plurals.ft_grp_ago_d, it, it) }
-    }
-}
+internal fun ageText(heardMs: Long, now: Long): String = ftAgoText(heardMs, now)
 
 /** The calm one-line sync status ("Synced with 2 of 3", "Catching up 120 events", ...). */
 @Composable
@@ -126,7 +121,7 @@ internal fun syncText(sync: SyncUi): String = when {
 @Composable
 internal fun MemberAvatar(member: MemberUi, freshness: Freshness, modifier: Modifier = Modifier, size: Dp = 40.dp, describe: Boolean = true) {
     val fill = Color(member.colourArgb)
-    val text = if (fill.luminance() > 0.5f) Color(0xFF1B1B1B) else Color.White
+    val text = ftInkOn(fill)
     val ringColour = MaterialTheme.colorScheme.onSurface
     val a11y = if (describe) {
         val fresh = when (freshness) {

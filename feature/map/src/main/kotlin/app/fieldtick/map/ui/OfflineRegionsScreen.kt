@@ -1,5 +1,6 @@
 package app.fieldtick.map.ui
 
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -28,10 +28,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RangeSlider
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,6 +73,8 @@ import java.util.Date
 import kotlin.math.roundToInt
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtScreenScaffold
+import app.fieldtick.designsystem.FtBarBehavior
 
 /**
  * Stateful entry point: wires [OfflineRegionsScreen] to the app-wide [OfflineMapManager].
@@ -146,18 +146,13 @@ fun OfflineRegionsScreen(
     }
     var confirmDelete by remember { mutableStateOf<OfflineRegionUi?>(null) }
 
-    Scaffold(
+    FtScreenScaffold(
+        title = stringResource(R.string.offline_title),
         modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.offline_title)) },
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack, modifier = Modifier.size(56.dp)) { Icon(MapIcons.Close, contentDescription = stringResource(R.string.map_close)) }
-                    }
-                },
-            )
-        },
+        barBehavior = FtBarBehavior.Pinned, // also hosted in a map side pane: keep the compact bar
+        navigationIcon = if (onBack != null) {
+            { IconButton(onClick = onBack) { Icon(MapIcons.Close, contentDescription = stringResource(R.string.map_close)) } }
+        } else null,
         snackbarHost = { FtSnackbarHost(snackbar) },
     ) { padding ->
         LazyColumn(
@@ -185,7 +180,7 @@ fun OfflineRegionsScreen(
     }
 
     confirmDelete?.let { r ->
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { confirmDelete = null },
             title = { Text(stringResource(R.string.offline_delete_title, r.name)) },
             text = { Text(stringResource(R.string.offline_delete_text, bytes(r.completedBytes))) },

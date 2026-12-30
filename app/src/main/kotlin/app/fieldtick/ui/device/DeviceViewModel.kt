@@ -12,6 +12,7 @@ import app.fieldtick.detector.AlertSource
 import app.fieldtick.detector.Capabilities
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.CountRateUnit
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorSettings
 import app.fieldtick.detector.DeviceAlarmSettings
@@ -25,6 +26,7 @@ import app.fieldtick.detector.RestoreStatus
 import app.fieldtick.detector.SettingGroup
 import app.fieldtick.detector.SettingKeys
 import app.fieldtick.detector.SettingsRestore
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.session.LinkKind
 import app.fieldtick.session.LinkProblem
 import app.fieldtick.settings.DeviceAlarmQuantity
@@ -442,7 +444,7 @@ class DeviceViewModel(
     init {
         viewModelScope.launch {
             // runCatching: a storage hiccup must not hold the screen open forever; null just shows the pairing card.
-            saved.value = runCatching { memory.savedTarget() }.getOrNull()
+            saved.value = runCatchingCancellable { memory.savedTarget() }.getOrNull()
             savedReady.value = true
         }
         // New detector: load what the app last wrote to it, drop overrides of the previous one.
@@ -550,7 +552,7 @@ class DeviceViewModel(
         val l = local.value
         val next = change(DisplayMemory(l.brightness, l.autoOffS))
         local.update { it.copy(serial = serial, brightness = next.brightness, autoOffS = next.autoOffS) }
-        runCatching { memory.saveDisplay(serial, next) }
+        runCatchingCancellable { memory.saveDisplay(serial, next) }
     }
 
     fun setSound(on: Boolean) = run(DeviceCommand.WRITE_SETTINGS) {
@@ -753,8 +755,8 @@ class DeviceViewModel(
         // Keep the display memory: the same detector may be paired again (its serial is still the engine's last one).
         local.update { DeviceLocal(serial = it.serial, brightness = it.brightness, autoOffS = it.autoOffS) }
         viewModelScope.launch {
-            runCatching { memory.forget() }
-            if (address != null) runCatching { companion.disassociate(address) }
+            runCatchingCancellable { memory.forget() }
+            if (address != null) runCatchingCancellable { companion.disassociate(address) }
             emit(text.get(R.string.ft_setup_dev_forgotten))
         }
     }
@@ -770,7 +772,7 @@ class DeviceViewModel(
     fun prepareConnect(address: String): Target.Ble {
         scan.stop()
         scan.setConnecting(address)
-        return Target.Ble(address, scan.nameOf(address) ?: address, scan.driverOf(address) ?: Target.DEFAULT_DRIVER)
+        return Target.Ble(address, scan.nameOf(address) ?: address, scan.driverOf(address) ?: DEFAULT_DRIVER)
     }
 
     /** Starts (or switches) the survey to [target]. */
@@ -822,7 +824,7 @@ class DeviceViewModel(
     }
 
     private suspend fun refreshCompanion(address: String?) {
-        val ok = address != null && companion.supported && runCatching { companion.isAssociated(address) }.getOrDefault(false)
+        val ok = address != null && companion.supported && runCatchingCancellable { companion.isAssociated(address) }.getOrDefault(false)
         local.update { it.copy(companionAssociated = ok) }
     }
 

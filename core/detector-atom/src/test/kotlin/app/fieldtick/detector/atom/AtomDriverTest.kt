@@ -2,9 +2,10 @@ package app.fieldtick.detector.atom
 
 import app.fieldtick.detector.Advertisement
 import app.fieldtick.detector.Capability
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorEvent
+import app.fieldtick.detector.DetectorIdentity
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorProtocolException
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.LinkProfile
@@ -12,6 +13,7 @@ import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.MatchConfidence
 import app.fieldtick.detector.testkit.DetectorConformanceSuite
 import app.fieldtick.detector.testkit.SimulatedDetector
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -41,7 +43,7 @@ class AtomSimulatedDetector(
 
 class AtomConformanceTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = AtomDriver()
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = AtomSimulatedDetector(scope)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = AtomSimulatedDetector(scope)
 }
 
 class AtomProtocolTest {
@@ -110,6 +112,19 @@ class AtomProtocolTest {
     }
 
     @Test
+    fun sensorKindFollowsTheModel() {
+        fun kind(model: String, dis: String? = null) = AtomDriver().sensorKindFor(
+            DetectorIdentity("atom", "KB Radar", model, "s1", emptyList(), storageKey = "atom:s1", extra = listOfNotNull(dis?.let { "dis.model" to it }).toMap()),
+        )
+        assertThat(kind(AtomProtocol.ATOM_FAST.name)).isEqualTo(DetectorSensorKind.SCINTILLATOR)
+        assertThat(kind(AtomProtocol.ATOM_SWIFT.name)).isEqualTo(DetectorSensorKind.SCINTILLATOR)
+        assertThat(kind(AtomProtocol.ATOM_TAG.name)).isEqualTo(DetectorSensorKind.GEIGER)
+        assertThat(kind(AtomProtocol.UNKNOWN.name)).isEqualTo(DetectorSensorKind.UNKNOWN)
+        assertThat(kind("Atom", dis = "AtomTag")).isEqualTo(DetectorSensorKind.GEIGER)
+        assertThat(AtomDriver().sensorKind).isEqualTo(DetectorSensorKind.UNKNOWN)
+    }
+
+    @Test
     fun matcherNeedsTheNameOrTheVendorService() {
         val m = AtomDriver().matcher
         assertThat(m.match(Advertisement("x", "AtomSwift"))).isEqualTo(MatchConfidence.NAME)
@@ -120,9 +135,9 @@ class AtomProtocolTest {
 }
 
 class AtomConnectionTest {
-    private fun TestScope.clock() = object : DetectorClock {
+    private fun TestScope.clock() = object : Clock {
         override fun elapsedMs() = testScheduler.currentTime
-        override fun wallMs() = testScheduler.currentTime
+        override fun nowMs() = testScheduler.currentTime
     }
 
     @Test

@@ -1,5 +1,6 @@
 package app.fieldtick.model.terrain
 
+import app.fieldtick.model.chart.Series
 import app.fieldtick.model.coverage.GeoPoint
 import app.fieldtick.model.coverage.GeoPolygon
 import app.fieldtick.geo.LocalProjection
@@ -162,7 +163,7 @@ object TerrainSweepPlanner {
         val clusters = ArrayList<Cluster>()
         if (sins.isNotEmpty() && zMax > zMin) {
             sins.sort()
-            val s5 = max(quantile(sins, 0.05), 0.05)
+            val s5 = max(Series.quantile(sins, 0.05), 0.05)
             val maxPerLevel = 4_000
             fun piecesAt(level: Double): List<Piece> {
                 val out = ArrayList<Piece>()
@@ -189,7 +190,7 @@ object TerrainSweepPlanner {
                 var prev = first
                 var levels = 1
                 while (levels++ < MAX_LEVELS && prevLevel < zMax) {
-                    val est = spacing * max(quantile(sampleSins(prev, ctx), 0.05), 0.05)
+                    val est = spacing * max(Series.quantile(sampleSins(prev, ctx), 0.05), 0.05)
                     // The next level that has steep ground at all (a shelf between two benches has none).
                     var probe = prevLevel + est
                     var firstCand: List<Piece> = emptyList()
@@ -281,7 +282,7 @@ object TerrainSweepPlanner {
         }
         if (gaps.isEmpty()) return spacing
         gaps.sort()
-        return quantile(gaps, GAP_QUANTILE)
+        return Series.quantile(gaps, GAP_QUANTILE)
     }
 
     private fun samplePoints(pts: List<V2>, step: Double): List<V2> {
@@ -300,13 +301,6 @@ object TerrainSweepPlanner {
             carry = len - (pos - step)
         }
         return out
-    }
-
-    private fun quantile(sorted: List<Double>, q: Double): Double {
-        val pos = q * (sorted.size - 1)
-        val lo = pos.toInt()
-        val hi = minOf(lo + 1, sorted.size - 1)
-        return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo)
     }
 
     // ---- flat ground ---------------------------------------------------------------------------------------------

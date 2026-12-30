@@ -2,28 +2,13 @@ package app.fieldtick.data.db
 
 import androidx.room.Embedded
 import androidx.room.Relation
+import app.fieldtick.detector.DEFAULT_DRIVER
 
 /** Session row plus derived counts, for the sessions list. */
 data class SessionSummary(
     @Embedded val session: Session,
     val findCount: Int,
     val eventCount: Int,
-)
-
-/**
- * One chart bucket from [SampleDao.downsample]: an envelope (min/avg/max) of all samples whose
- * `wallMs` falls in the bucket. Plot `wallMs` (start of the first sample in the bucket) on X.
- */
-data class ChartPoint(
-    val bucket: Long,
-    val wallMs: Long,
-    val cpsAvg: Double,
-    val cpsMin: Double,
-    val cpsMax: Double,
-    val doseAvg: Double,
-    val doseMin: Double,
-    val doseMax: Double,
-    val n: Int,
 )
 
 /** Spatial aggregation of samples on a lat/lon grid, for heat maps. */

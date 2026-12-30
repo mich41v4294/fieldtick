@@ -2,6 +2,7 @@ package app.fieldtick.model.coverage
 
 import app.fieldtick.geo.Geo
 import app.fieldtick.geo.LocalProjection
+import app.fieldtick.model.chart.Series
 import app.fieldtick.model.terrain.ElevationSample
 import kotlin.math.PI
 import kotlin.math.acos
@@ -209,12 +210,12 @@ class BoundaryRecorder(private val maxAccuracyM: Float = MAX_ACCURACY_M, private
         val ring = BoundaryWalk.simplifyClosed(raw, toleranceM, maxPoints)
         val polygon = GeoPolygon(ring)
         if (!polygon.isUsable || Geo.areaM2(polygon) < AreaEditor.MIN_AREA_M2) return BoundaryOutcome.Failed(BoundaryFailure.TOO_SMALL)
-        val acc = kept.map { it.accuracyM.toDouble() }.sorted()
+        val medianAccuracyM = Series.upperMedian(DoubleArray(kept.size) { kept[it].accuracyM.toDouble() })
         return BoundaryOutcome.Ok(
             BoundaryResult(
                 polygon = polygon,
                 closingGapM = Geo.distanceM(raw.first(), raw.last()),
-                medianAccuracyM = acc[acc.size / 2],
+                medianAccuracyM = medianAccuracyM,
                 walkedM = walked,
                 rawPoints = raw.size,
                 elevations = thin(kept.mapNotNull { f -> f.altitudeM?.takeIf { it.isFinite() }?.let { ElevationSample(f.lat, f.lon, it) } }),
@@ -245,12 +246,31 @@ object BoundaryWalk {
      * the copy is dropped. When more than [maxPoints] remain the tolerance grows by half until it fits.
      */
     fun simplifyClosed(points: List<GeoPoint>, toleranceM: Double, maxPoints: Int = BoundaryRecorder.MAX_POINTS): List<GeoPoint> {
-        val open = if (points.size >= 2 && points.first() == points.last()) points.dropLast(1) else points
+        val open = openRing(points)
         if (open.size <= 3) return open
-        val proj = LocalProjection.around(open)
-        val path = open.map(proj::toXY) + proj.toXY(open.first())
-        val kept = app.fieldtick.geo.Simplify.fitIndices(toleranceM, 1.5, maxPoints + 1) { douglasPeucker(path, it) }
-        return kept.dropLast(1).map { open[it] }
+        val ring = ClosedRing(open, LocalProjection.around(open))
+        return ring.fit(toleranceM, maxPoints)
+    }
+
+    /** The ring without a repeated closing vertex. */
+    fun openRing(points: List<GeoPoint>): List<GeoPoint> =
+        if (points.size >= 2 && points.first() == points.last()) points.dropLast(1) else points
+
+    /**
+     * A ring projected once on [proj]'s plane (first point repeated at the end so the closing edge is respected); the one
+     * close/project/Douglas-Peucker step shared by [simplifyClosed] and [PolygonSimplifier].
+     */
+    class ClosedRing(private val open: List<GeoPoint>, proj: LocalProjection) {
+        private val path = open.map(proj::toXY) + proj.toXY(open.first())
+
+        /** The vertices that stay at [toleranceM], in ring order, without the closing copy. */
+        fun simplified(toleranceM: Double): List<GeoPoint> =
+            douglasPeucker(path, toleranceM).dropLast(1).map { open[it] }
+
+        /** [simplified] with the tolerance grown by half until at most [maxPoints] remain. */
+        fun fit(toleranceM: Double, maxPoints: Int): List<GeoPoint> =
+            app.fieldtick.geo.Simplify.fitIndices(toleranceM, 1.5, maxPoints + 1) { douglasPeucker(path, it) }
+                .dropLast(1).map { open[it] }
     }
 
     /** Indices (ascending, including both ends) of the points that stay (the shared `:core:geo` Douglas-Peucker). */

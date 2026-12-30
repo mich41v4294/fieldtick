@@ -5,6 +5,7 @@ import app.fieldtick.map.GeoJsonBuilder
 import app.fieldtick.map.GeoMath
 import app.fieldtick.map.LatLon
 import app.fieldtick.model.Argb
+import app.fieldtick.model.chart.Axis
 import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.pow
@@ -119,17 +120,11 @@ object CommunityFilters {
     }
 
     /** Log slider: position 0..1 ↔ µSv/h between the slider bounds. */
-    fun sliderToDose(pos: Float): Double {
-        val a = log10(CommunityFilter.DOSE_SLIDER_MIN)
-        val b = log10(CommunityFilter.DOSE_SLIDER_MAX)
-        return roundNice(10.0.pow(a + (b - a) * pos.coerceIn(0f, 1f)))
-    }
+    fun sliderToDose(pos: Float): Double =
+        roundNice(Axis.logValue(pos.toDouble(), CommunityFilter.DOSE_SLIDER_MIN, CommunityFilter.DOSE_SLIDER_MAX))
 
-    fun doseToSlider(v: Double): Float {
-        val a = log10(CommunityFilter.DOSE_SLIDER_MIN)
-        val b = log10(CommunityFilter.DOSE_SLIDER_MAX)
-        return ((log10(v.coerceIn(CommunityFilter.DOSE_SLIDER_MIN, CommunityFilter.DOSE_SLIDER_MAX)) - a) / (b - a)).toFloat()
-    }
+    fun doseToSlider(v: Double): Float =
+        Axis.logFraction(v.coerceIn(CommunityFilter.DOSE_SLIDER_MIN, CommunityFilter.DOSE_SLIDER_MAX), CommunityFilter.DOSE_SLIDER_MIN, CommunityFilter.DOSE_SLIDER_MAX).toFloat()
 
     /** 2 significant digits (0.0123 → 0.012, 3.456 → 3.5). */
     fun roundNice(v: Double): Double {
@@ -359,6 +354,6 @@ object CommunityGeoJson {
     fun heatWeight(microSvH: Double?): Double {
         val v = microSvH ?: return 0.05
         if (v <= 0.05) return 0.02
-        return ((log10(v) - log10(0.05)) / (log10(5.0) - log10(0.05))).coerceIn(0.02, 1.0)
+        return Axis.logFraction(v, 0.05, 5.0).coerceIn(0.02, 1.0)
     }
 }

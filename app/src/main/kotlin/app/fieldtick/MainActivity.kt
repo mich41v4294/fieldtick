@@ -1,6 +1,7 @@
 package app.fieldtick
 
 import app.fieldtick.geo.Coordinates
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.ui.permissions.PermissionWatch
 import android.Manifest
 import app.fieldtick.ui.map.NavKind
@@ -8,7 +9,6 @@ import app.fieldtick.ui.map.MapFocus
 import android.content.Context
 import android.content.Intent
 import android.content.IntentSender
-import android.content.pm.PackageManager
 import android.hardware.usb.UsbManager
 import android.os.Bundle
 import android.view.KeyEvent
@@ -30,6 +30,7 @@ import app.fieldtick.session.autoResumeAllowed
 import app.fieldtick.ui.group.GroupFindIntents
 import app.fieldtick.ui.group.GroupIntents
 import app.fieldtick.ui.location.LocationIntents
+import app.fieldtick.android.isGranted
 import app.fieldtick.ui.shell.AppRequest
 import app.fieldtick.ui.shell.FieldTickAppRoot
 import app.fieldtick.ui.shell.ShellViewModel
@@ -242,7 +243,7 @@ class MainActivity : ComponentActivity() {
     /** Counts a launch for the one-time "Found a problem? Report it on GitHub" tip (shown from the third start). */
     private fun countAppStart() {
         lifecycleScope.launch {
-            runCatching { app.graph.uiPrefs.update { it.copy(appStarts = minOf(it.appStarts + 1, 99)) } }
+            runCatchingCancellable { app.graph.uiPrefs.update { it.copy(appStarts = minOf(it.appStarts + 1, 99)) } }
         }
     }
 
@@ -253,7 +254,7 @@ class MainActivity : ComponentActivity() {
             // A remembered driver simulator is only offered while developer mode is on: never
             // resurrect it after developer mode was turned off (read the pref authoritatively).
             val developerMode = if (target is Target.DriverSimulator) {
-                runCatching { app.graph.uiPrefs.current().developerMode }.getOrDefault(false)
+                runCatchingCancellable { app.graph.uiPrefs.current().developerMode }.getOrDefault(false)
             } else {
                 true
             }
@@ -263,14 +264,13 @@ class MainActivity : ComponentActivity() {
             }
             // Each target declares the permissions its own transport needs. In particular, audio
             // auto-resume must not be blocked by Bluetooth and LAN must not require it either.
-            if (requiredPermissionsForTarget(target).any { !granted(it) }) return@launch
+            if (requiredPermissionsForTarget(target).any { !isGranted(it) }) return@launch
             if (app.graph.state.value.isRunning) return@launch
             runCatching { app.graph.commands.start(target) }
                 .onFailure { app.graph.session.log("auto-resume failed: ${it.message}") }
         }
     }
 
-    private fun granted(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 
     companion object {
         /** Extra on activity intents: which screen to show. */

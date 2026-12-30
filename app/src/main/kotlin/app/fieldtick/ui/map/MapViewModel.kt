@@ -9,10 +9,10 @@ import app.fieldtick.FieldTickApp
 import app.fieldtick.data.FindSort
 import app.fieldtick.data.SharedTrips
 import app.fieldtick.data.db.Find
-import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.model.FindVisibility
 import app.fieldtick.data.db.withVisibility
 import app.fieldtick.data.db.FindWithRock
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.map.BaseMap
 import app.fieldtick.model.CustomMapLayer
@@ -30,10 +30,12 @@ import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.doseLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.GeoFix
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -205,7 +207,7 @@ class MapViewModel(
         var after = 0L
         emit(emptyList())
         while (true) {
-            val page = runCatching { sources.samplesAfter(sessionId, after, PAGE) }.getOrDefault(emptyList())
+            val page = runCatchingCancellable { sources.samplesAfter(sessionId, after, PAGE) }.getOrDefault(emptyList())
             if (page.isNotEmpty()) {
                 after = page.last().rowId
                 val alarm = alarmConfig
@@ -263,7 +265,7 @@ class MapViewModel(
                 peakCps = r?.smoothedCps?.takeIf { it.isFinite() } ?: 0.0,
                 ratio = if (r != null && bg != null) (r.smoothedCps / bg).takeIf { it.isFinite() } else null,
             )
-            val id = runCatching { sources.createFind(find) }.getOrNull()
+            val id = runCatchingCancellable { sources.createFind(find) }.getOrNull()
             _messages.trySend(if (id != null) MapMessage.FindSaved(id) else MapMessage.FindNotSaved)
         }
     }
@@ -271,7 +273,7 @@ class MapViewModel(
     /** Undo a find just added by a long press. */
     fun undoFind(findId: Long) {
         viewModelScope.launch {
-            if (runCatching { sources.deleteFind(findId) }.getOrDefault(false)) _messages.trySend(MapMessage.FindUndone)
+            if (runCatchingCancellable { sources.deleteFind(findId) }.getOrDefault(false)) _messages.trySend(MapMessage.FindUndone)
         }
     }
 
@@ -373,7 +375,7 @@ class MapViewModel(
                                     }
                                 }
                             }
-                        }
+                        }.flowOn(kotlinx.coroutines.Dispatchers.IO) // the loader and the index directory touch disk (StrictMode, QA pass 1)
                         override suspend fun samplesAfter(sessionId: Long, afterRowId: Long, limit: Int): List<SamplePoint> =
                             g.dataAsync().sessions.samplesPage(sessionId, afterRowId, limit)
                         override fun fixes(): Flow<GeoFix> = if (g.location.hasPermission()) g.location.fixes() else emptyFlow()

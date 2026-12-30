@@ -195,7 +195,7 @@ class TileMaskerTest {
             assertThat(p.attribution.url).startsWith("https://")
             assertThat(p.minZoom).isAtLeast(LIDAR_MIN_ZOOM)
             assertThat(p.maxZoom).isAtLeast(p.minZoom)
-            assertThat(p.tileTemplate("https://x")).contains("/lidar3/${p.id}/")
+            assertThat(p.tileTemplate("https://x")).contains("/${p.tileSpace}/${p.id}/")
         }
     }
 
@@ -224,8 +224,42 @@ class TileMaskerTest {
     fun `lidar3 and the older tile spaces are all routed`() {
         val x = WebMercator.lonToTileX(14.5, 8).toInt()
         val y = WebMercator.latToTileY(46.05, 8).toInt()
-        for (space in listOf("lidar", "lidar2", "lidar3")) {
+        for (space in listOf("lidar", "lidar2", "lidar3", "lidar4")) {
             assertThat(MapProxy.route("/$space/si/8/$x/$y.png")).isInstanceOf(MapProxy.Route.LidarTile::class.java)
         }
+    }
+
+    @Test
+    fun `slovak tile with transparent holes is flattened opaque inside and masked outside the border`() {
+        assertThat(LidarProvider.SK.wmsUrl(12, 2270, 1384)).contains("TRANSPARENT=false")
+        assertThat(LidarProvider.CZ.wmsUrl(12, 2270, 1384)).contains("TRANSPARENT=true")
+        assertThat(LidarProvider.SK.tileTemplate("https://x")).contains("/lidar4/sk/")
+        assertThat(LidarProvider.CZ.tileTemplate("https://x")).contains("/lidar3/cz/")
+        // Hillshade with fully transparent, half transparent (and a tRNS-like colour-keyed) pixels inside the country.
+        val holes = IntArray(256 * 256) {
+            when (it % 3) {
+                0 -> 0x00000000
+                1 -> 0x80404040.toInt()
+                else -> 0xFF909090.toInt()
+            }
+        }
+        val png = ImageIoTileCodec.encode("png", holes)
+        val inside = WebMercator.lonToTileX(19.5, 14).toInt() to WebMercator.latToTileY(48.9, 14).toInt()
+        val r = processor.process(LidarProvider.SK, 14, inside.first, inside.second, png)
+        val out = ImageIoTileCodec.decode((r as LidarTileResult.Png).bytes)!!
+        assertThat(out.argb.all { (it ushr 24) == 255 }).isTrue()
+        assertThat(out.argb[0] and 0xFFFFFF).isEqualTo(SK_FLAT_GREY)
+        // Other providers keep their alpha untouched (passthrough inside the country).
+        val czTile = WebMercator.lonToTileX(15.0, 14).toInt() to WebMercator.latToTileY(49.8, 14).toInt()
+        assertThat(processor.process(LidarProvider.CZ, 14, czTile.first, czTile.second, png)).isEqualTo(LidarTileResult.PassThrough)
+        // Border tile: still transparent outside Slovakia, opaque inside.
+        val bx = WebMercator.lonToTileX(19.0, 8).toInt()
+        val by = WebMercator.latToTileY(47.8, 8).toInt()
+        val b = processor.process(LidarProvider.SK, 8, bx, by, png)
+        val bo = ImageIoTileCodec.decode((b as LidarTileResult.Png).bytes)!!
+        val alphas = bo.argb.map { it ushr 24 }.toSet()
+        assertThat(alphas).contains(0)
+        assertThat(alphas).contains(255)
+        assertThat(alphas.filter { it in 1..254 }.size).isAtMost(alphas.size) // only mask anti-aliasing may be partial
     }
 }

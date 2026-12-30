@@ -16,7 +16,6 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material.icons.rounded.WatchOff
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -24,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -32,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.model.WatchConfig
 import app.fieldtick.settings.R
 import app.fieldtick.settings.SettingsDestination
@@ -44,9 +43,9 @@ import app.fieldtick.settings.components.NoticeButton
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.NoticeTextButton
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SettingsScaffold
-import app.fieldtick.settings.components.ShapeIcon
+import app.fieldtick.designsystem.FtShapeIcon
 import app.fieldtick.settings.components.SwitchRow
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
@@ -74,7 +73,7 @@ fun WatchSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
             row {
                 SwitchRow(
                     it, stringResource(R.string.watch_haptic_geiger), w.hapticGeiger, { v -> set(w.copy(hapticGeiger = v)) },
-                    summary = stringResource(R.string.watch_haptic_geiger_summary), leading = { RowIcon(Icons.Rounded.Vibration) },
+                    summary = stringResource(R.string.watch_haptic_geiger_summary), leading = { FtRowIcon(Icons.Rounded.Vibration) },
                 )
             }
             row {
@@ -85,7 +84,7 @@ fun WatchSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                     onSelect = { v -> set(w.copy(relayHz = v)) },
                     label = { v -> stringResource(R.string.unit_hz, v) },
                     summary = stringResource(R.string.watch_relay_summary),
-                    leading = { RowIcon(Icons.Rounded.Speed) },
+                    leading = { FtRowIcon(Icons.Rounded.Speed) },
                 )
             }
         }
@@ -121,7 +120,7 @@ private fun WatchStatusCard(link: WatchLinkUiState, actions: SettingsActions) {
                 if (link.status == WatchLinkStatus.PINGING) {
                     LoadingIndicator(modifier = Modifier.size(48.dp))
                 } else {
-                    ShapeIcon(
+                    FtShapeIcon(
                         icon = if (good) Icons.Rounded.Watch else Icons.Rounded.WatchOff,
                         shape = (if (good) MaterialShapes.Cookie9Sided else MaterialShapes.Pentagon).toShape(),
                         container = if (good) cs.primary else cs.outline,
@@ -141,7 +140,7 @@ private fun WatchStatusCard(link: WatchLinkUiState, actions: SettingsActions) {
             // the status detail above explains it, and the raw text stays in the diagnostics report.
             Spacer(Modifier.size(16.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
+                FtPrimaryButton(
                     onClick = actions::onPingWatch,
                     enabled = link.status != WatchLinkStatus.PINGING && link.status != WatchLinkStatus.UNAVAILABLE,
                 ) {

@@ -18,6 +18,13 @@ class LocationInteropTest {
         assertThat(p.lat).isEqualTo(50.37291); assertThat(p.lon).isEqualTo(12.91863); assertThat(p.radiusM).isEqualTo(0)
     }
 
+    @Test fun nullIslandIsPassedThroughInsteadOfCrashingTheBlur() {
+        val r = ShareLocationRequest(0.0, 0.0, privacy = LocationPrivacy.FIND_PUBLIC)
+        val p = LocationSharePolicy.resolve(r, exact = false, settingBlurM = 500)
+        assertThat(p.radiusM).isEqualTo(0)
+        assertThat(p.lat).isEqualTo(0.0)
+    }
+
     @Test fun findsAskAndDefaultsFollowVisibility() {
         assertThat(LocationSharePolicy.asksPrecision(LocationPrivacy.FIND_PRIVATE)).isTrue()
         assertThat(LocationSharePolicy.asksPrecision(LocationPrivacy.FIND_PUBLIC)).isTrue()

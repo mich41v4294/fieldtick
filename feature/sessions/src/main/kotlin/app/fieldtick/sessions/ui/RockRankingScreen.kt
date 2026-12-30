@@ -1,6 +1,7 @@
 package app.fieldtick.sessions.ui
 
 import androidx.compose.foundation.Canvas
+import app.fieldtick.designsystem.FtCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
+import app.fieldtick.designsystem.FtFab
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.ftHorizontalEdgeFade
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -29,8 +34,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -39,11 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.Button
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -60,7 +59,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -87,6 +85,8 @@ import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtScreenScaffold
+import app.fieldtick.designsystem.FtBarSize
 
 /** Callbacks of [RockRankingScreen]. */
 @Stable
@@ -170,47 +170,39 @@ private fun RockRankingScaffold(
     // Bars scale to the best *comparable* result: no-background rocks ("net" is really gross) don't set the scale.
     val scaleSet = if (state.order == RockOrder.SCORE || state.order == RockOrder.NEWEST) rocks.filter { it.backgroundKnown }.ifEmpty { rocks } else rocks
     val best = scaleSet.maxOfOrNull { barValue(it, state.order) } ?: 0.0
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     // "Measure rock" stays on screen once there are rocks (the empty states carry their own start button).
     val showMeasureFab = !(catalogueView && selection != null) && (if (catalogueView) state.catalogue.items.isNotEmpty() else state.rocks.isNotEmpty())
-    Scaffold(
-        modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
-        floatingActionButton = {
-            if (showMeasureFab) {
-                androidx.compose.material3.ExtendedFloatingActionButton(
-                    onClick = actions::onStartRockMeasurement,
-                    icon = { Icon(Icons.Rounded.Add, null) },
-                    text = { Text(stringResource(R.string.st_rocks_measure), maxLines = 1) },
-                )
+    val selecting = catalogueView && selection != null
+    FtScreenScaffold(
+        title = when {
+            selecting -> stringResource(R.string.st_cat_selected, picked.size)
+            catalogueView -> stringResource(R.string.st_cat_title)
+            else -> stringResource(R.string.st_rocks_title)
+        },
+        modifier = modifier,
+        barSize = if (selecting) FtBarSize.Medium else FtBarSize.Large,
+        navigationIcon = if (selecting) {
+            { FtIconButton(Icons.Rounded.Close, stringResource(R.string.st_cat_selection_clear), onClick = { selection = null }) }
+        } else null,
+        actions = {
+            if (selecting) {
+                FtTonalButton(onClick = { onSheet(picked) }, enabled = picked.isNotEmpty()) { Text(stringResource(R.string.st_cat_sheet), maxLines = 1) }
+                Spacer(Modifier.size(8.dp))
+                FtPrimaryButton(
+                    onClick = { onCompare(picked.map { it.key }); selection = null },
+                    enabled = picked.size in Catalogue.MIN_COMPARE..Catalogue.MAX_COMPARE,
+                ) { Text(stringResource(R.string.st_cat_compare), maxLines = 1) }
+                Spacer(Modifier.size(8.dp))
             }
         },
-        topBar = {
-            Column {
-                if (catalogueView && selection != null) {
-                    AdaptiveTopAppBar(
-                        title = { Text(stringResource(R.string.st_cat_selected, picked.size)) },
-                        navigationIcon = {
-                            IconButton(onClick = { selection = null }) { Icon(Icons.Rounded.Close, stringResource(R.string.st_cat_selection_clear)) }
-                        },
-                        actions = {
-                            androidx.compose.material3.FilledTonalButton(onClick = { onSheet(picked) }, enabled = picked.isNotEmpty()) { Text(stringResource(R.string.st_cat_sheet), maxLines = 1) }
-                            Spacer(Modifier.size(8.dp))
-                            Button(
-                                onClick = { onCompare(picked.map { it.key }); selection = null },
-                                enabled = picked.size in Catalogue.MIN_COMPARE..Catalogue.MAX_COMPARE,
-                            ) { Text(stringResource(R.string.st_cat_compare), maxLines = 1) }
-                            Spacer(Modifier.size(8.dp))
-                        },
-                        scrollBehavior = scroll,
-                    )
-                } else {
-                    AdaptiveTopAppBar(
-                        large = true,
-                        title = { Text(stringResource(if (catalogueView) R.string.st_cat_title else R.string.st_rocks_title)) },
-                        scrollBehavior = scroll,
-                    )
-                }
-                RecordsTabRow(RecordsTab.ROCKS, actions::onTabSelected)
+        topBarFooter = { RecordsTabRow(RecordsTab.ROCKS, actions::onTabSelected) },
+        floatingActionButton = {
+            if (showMeasureFab) {
+                FtFab(
+                    icon = Icons.Rounded.Add,
+                    label = stringResource(R.string.st_rocks_measure),
+                    onClick = actions::onStartRockMeasurement,
+                )
             }
         },
     ) { padding ->
@@ -230,7 +222,7 @@ private fun RockRankingScaffold(
                 bottomExtra = if (showMeasureFab) 72.dp else 0.dp,
                 onPrintAll = onSheet,
             )
-            return@Scaffold
+            return@FtScreenScaffold
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(340.dp),
@@ -260,7 +252,7 @@ private fun RockRankingScaffold(
                         stringResource(R.string.st_rocks_empty_body),
                         action = {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Button(onClick = actions::onStartRockMeasurement) { Text(stringResource(R.string.st_rocks_start)) }
+                                FtPrimaryButton(onClick = actions::onStartRockMeasurement) { Text(stringResource(R.string.st_rocks_start)) }
                                 FtTonalButton(onClick = actions::onOpenRockHelp) { Text(stringResource(R.string.st_rocks_how_to)) }
                             }
                         },
@@ -322,7 +314,7 @@ private fun RockChips(state: RockRankingUiState, actions: RockRankingActions) {
     val chipState = rememberLazyListState()
     LazyRow(state = chipState, modifier = Modifier.ftHorizontalEdgeFade(chipState), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
         items(RockOrder.entries) { o ->
-            FilterChip(
+            FtFilterChip(
                 selected = state.order == o,
                 onClick = { actions.onOrderChange(o) },
                 label = {
@@ -343,7 +335,7 @@ private fun RockChips(state: RockRankingUiState, actions: RockRankingActions) {
         }
         item { VerticalDivider(Modifier.height(32.dp).padding(horizontal = 4.dp)) }
         item {
-            FilterChip(
+            FtFilterChip(
                 selected = state.onlyStandard,
                 onClick = { actions.onOnlyStandardChange(!state.onlyStandard) },
                 label = { Text(stringResource(R.string.st_rocks_only_standard)) },
@@ -351,7 +343,7 @@ private fun RockChips(state: RockRankingUiState, actions: RockRankingActions) {
             )
         }
         item {
-            FilterChip(
+            FtFilterChip(
                 selected = state.onlySettled,
                 onClick = { actions.onOnlySettledChange(!state.onlySettled) },
                 label = { Text(stringResource(R.string.st_rocks_only_settled)) },
@@ -456,9 +448,9 @@ private fun RockRow(
         }
     }
     if (onClick != null) {
-        Surface(onClick = onClick, shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) { content() }
+        FtCard(onClick = onClick, modifier = modifier.fillMaxWidth()) { content() }
     } else {
-        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) { content() }
+        FtCard(modifier = modifier.fillMaxWidth()) { content() }
     }
 }
 

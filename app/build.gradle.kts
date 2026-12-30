@@ -239,8 +239,12 @@ dependencies {
     constraints {
         implementation(libs.guava.android) { because("GHSA-xxph-c9ww-hj94: CameraX and Media3 pull in an affected Guava (fixed in 33.7.2)") }
     }
+    implementation(project(":core:android"))
     implementation(project(":core:model"))
+    implementation(project(":core:codec"))
     implementation(project(":core:terrain"))
+    implementation(project(":core:net"))
+    implementation(project(":core:appinfo"))
     implementation(project(":core:geosearch"))
     // RadiaCode byte protocol: only the driver uses it; tests drive its simulator directly.
     testImplementation(project(":core:protocol"))
@@ -272,6 +276,7 @@ dependencies {
     implementation(project(":core:alarms"))
     implementation(project(":core:audio"))
     implementation(project(":core:data"))
+    implementation(project(":core:prefs"))
     implementation(project(":core:location"))
     implementation(project(":core:wearbridge"))
     // ADB-over-Wi-Fi install of the watch app (cold install): sideload builds only.
@@ -357,12 +362,12 @@ dependencies {
     testImplementation(project(":tools:screenshot-kit"))
     testImplementation(project(":core:detector-testkit"))
     testImplementation(testFixtures(project(":core:group")))
+    testImplementation(testFixtures(project(":core:prefs")))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
-    testImplementation(libs.turbine)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.roborazzi.junit.rule)

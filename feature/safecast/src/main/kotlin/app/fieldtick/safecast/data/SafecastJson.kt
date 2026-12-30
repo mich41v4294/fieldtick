@@ -1,9 +1,15 @@
 package app.fieldtick.safecast.data
 
+import app.fieldtick.json.double
+import app.fieldtick.json.flagOrNull
+import app.fieldtick.json.str
+import app.fieldtick.json.truncatedLong
+import app.fieldtick.community.data.CommunityNames
 import app.fieldtick.community.data.CommunityPoint
 import app.fieldtick.community.data.CommunityPointDetail
 import app.fieldtick.community.data.CommunityRouteDetail
 import app.fieldtick.community.data.CommunitySearchHit
+import app.fieldtick.community.data.LenientTime
 import app.fieldtick.community.data.RecordKind
 import app.fieldtick.community.data.RouteSample
 import app.fieldtick.geo.Coordinates
@@ -14,9 +20,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
@@ -59,28 +62,28 @@ object SafecastJson {
     }
 
     fun measurement(o: JsonObject): CommunityPoint? = runCatching {
-        val id = o.long("id") ?: return null
+        val id = o.truncatedLong("id") ?: return null
         val lat = o.double("latitude") ?: return null
         val lon = o.double("longitude") ?: return null
         if (!Coordinates.isUsable(lat, lon)) return null
         val value = o.double("value")?.takeIf { it.isFinite() && it >= 0 } ?: return null
-        val deviceId = o.long("device_id")
-        val reading = SafecastUnits.reading(value, o.string("unit"), deviceId) ?: return null
-        val importId = o.long("measurement_import_id")
+        val deviceId = o.truncatedLong("device_id")
+        val reading = SafecastUnits.reading(value, o.str("unit"), deviceId) ?: return null
+        val importId = o.truncatedLong("measurement_import_id")
         CommunityPoint(
             id = id,
             lat = lat,
             lon = lon,
             reading = reading,
-            title = o.string("location_name")?.takeIf { it.isNotBlank() },
+            title = CommunityNames.normalise(o.str("location_name")),
             imageUrl = null,
             thumbUrl = null,
-            createdMs = time(o.string("captured_at")),
+            createdMs = time(o.str("captured_at")),
             device = SafecastUnits.deviceName(deviceId) ?: if (importId != null) "bGeigie" else null,
             temporary = false,
             obsolete = false,
             routeId = importId,
-            author = o.long("user_id")?.let { "#$it" },
+            author = o.truncatedLong("user_id")?.let { "#$it" },
         )
     }.getOrNull()
 
@@ -96,15 +99,15 @@ object SafecastJson {
 
     fun import(text: String): SafecastImport? {
         val o = parse(text) as? JsonObject ?: return null
-        val id = o.long("id") ?: return null
+        val id = o.truncatedLong("id") ?: return null
         return SafecastImport(
             id = id,
-            name = o.string("name")?.takeIf { it.isNotBlank() } ?: o.string("source")?.substringAfterLast('/'),
-            description = o.string("description")?.takeIf { it.isNotBlank() },
-            cities = o.string("cities")?.takeIf { it.isNotBlank() },
-            credits = o.string("credits")?.takeIf { it.isNotBlank() },
-            createdMs = time(o.string("created_at")),
-            measurementsCount = o.long("measurements_count")?.toInt(),
+            name = o.str("name")?.takeIf { it.isNotBlank() } ?: o.str("source")?.substringAfterLast('/'),
+            description = o.str("description")?.takeIf { it.isNotBlank() },
+            cities = o.str("cities")?.takeIf { it.isNotBlank() },
+            credits = o.str("credits")?.takeIf { it.isNotBlank() },
+            createdMs = time(o.str("created_at")),
+            measurementsCount = o.truncatedLong("measurements_count")?.toInt(),
         )
     }
 
@@ -113,9 +116,9 @@ object SafecastJson {
         val arr = parse(text) as? JsonArray ?: return emptyList()
         return arr.mapNotNull { e ->
             val o = e as? JsonObject ?: return@mapNotNull null
-            val id = o.long("id") ?: return@mapNotNull null
-            if (o.bool("rejected") == true) return@mapNotNull null
-            val title = listOfNotNull(o.string("name")?.takeIf { it.isNotBlank() }, o.string("cities")?.takeIf { it.isNotBlank() })
+            val id = o.truncatedLong("id") ?: return@mapNotNull null
+            if (o.flagOrNull("rejected") == true) return@mapNotNull null
+            val title = listOfNotNull(o.str("name")?.takeIf { it.isNotBlank() }, o.str("cities")?.takeIf { it.isNotBlank() })
                 .joinToString(" · ").ifEmpty { "bGeigie #$id" }
             CommunitySearchHit(RecordKind.ROUTE, id, title, null, null)
         }
@@ -161,28 +164,11 @@ object SafecastJson {
     }
 
     private val SLASHED = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss Z")
-    private val SPACED = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+    private val LOCAL_FORMATS = listOf(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"), DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
     /** Epoch ms of a Safecast timestamp (UTC when no zone is given), or null. */
     fun time(s: String?): Long? {
         val t = s?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        runCatching { return OffsetDateTime.parse(t).toInstant().toEpochMilli() }
-        runCatching { return Instant.parse(t).toEpochMilli() }
-        runCatching { return OffsetDateTime.parse(t, SLASHED).toInstant().toEpochMilli() }
-        runCatching { return LocalDateTime.parse(t.take(19), SPACED).toInstant(ZoneOffset.UTC).toEpochMilli() }
-        runCatching { return LocalDateTime.parse(t.take(19)).toInstant(ZoneOffset.UTC).toEpochMilli() }
-        return null
+        return LenientTime.iso(t) ?: LenientTime.withOffset(t, SLASHED) ?: LenientTime.local(t.take(19), ZoneOffset.UTC, LOCAL_FORMATS)
     }
-
-    // ---- lenient field access ----------------------------------------------------------------------
-
-    private fun JsonObject.prim(k: String): JsonPrimitive? = (this[k] as? JsonPrimitive)?.takeIf { it !is JsonNull }
-
-    private fun JsonObject.string(k: String): String? = prim(k)?.content
-
-    private fun JsonObject.double(k: String): Double? = prim(k)?.content?.replace(',', '.')?.toDoubleOrNull()
-
-    private fun JsonObject.long(k: String): Long? = prim(k)?.content?.let { it.toLongOrNull() ?: it.toDoubleOrNull()?.toLong() }
-
-    private fun JsonObject.bool(k: String): Boolean? = prim(k)?.content?.lowercase()?.let { it == "true" || it == "1" }
 }

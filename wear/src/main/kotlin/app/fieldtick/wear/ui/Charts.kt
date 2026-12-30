@@ -52,15 +52,15 @@ fun DoseGauge(
     // Own layer: the fill animation (several frames per new value) re-records only the gauge, not the whole screen.
     Canvas(modifier.fillMaxSize().padding(3.dp).graphicsLayer().clearAndSetSemantics { }) {
         val sw = if (ambient) 2.dp.toPx() else strokeWidth.toPx()
-        val track = if (ambient) Color.DarkGray else color.copy(alpha = 0.22f)
-        val fill = if (ambient) Color.White else color
+        val track = if (ambient) Color(WatchPalette.AMBIENT_TRACK) else color.copy(alpha = 0.22f)
+        val fill = if (ambient) Color(WatchPalette.ON_BLACK) else color
         val fillWidth = if (ambient) sw * 2 else sw
         splitArcs(GaugeGeometry.arcs, track, sw)
         if (animated > 0f) splitArcs(GaugeGeometry.filled(animated), fill, fillWidth)
         // Safety-ladder ticks, across the stroke.
         val r = size.minDimension / 2
         val c = Offset(size.width / 2, size.height / 2)
-        val tickColor = if (ambient) Color.Gray else Color.White.copy(alpha = 0.75f)
+        val tickColor = if (ambient) Color(WatchPalette.AMBIENT_DIM) else Color(WatchPalette.ON_BLACK).copy(alpha = 0.75f)
         for (v in LogScale.DOSE_TICKS) {
             val a = Math.toRadians(GaugeGeometry.angleAt(LogScale.DOSE_RATE.fraction(v)).toDouble())
             val outer = r
@@ -87,7 +87,7 @@ fun RockRing(progress: Float, modifier: Modifier = Modifier) {
     }
 }
 
-private val ROCK_COLOR = Color(0xFF7FD3FF)
+private val ROCK_COLOR = Color(WatchPalette.ROCK)
 
 /** Draws [arcs] inset by half the stroke, with round caps. */
 private fun DrawScope.splitArcs(arcs: List<GaugeGeometry.Arc>, color: Color, stroke: Float) {
@@ -133,7 +133,7 @@ fun Sparkline(
         if (baseline != null && baseline.isFinite() && baseline > 0f) {
             val by = y(baseline)
             drawLine(
-                Color.White.copy(alpha = 0.45f), Offset(0f, by), Offset(w, by),
+                Color(WatchPalette.ON_BLACK).copy(alpha = 0.45f), Offset(0f, by), Offset(w, by),
                 strokeWidth = 1.dp.toPx(),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
             )

@@ -11,6 +11,7 @@ import app.fieldtick.group.TransportCaps
 import app.fieldtick.group.TransportEvent
 import app.fieldtick.group.TransportId
 import app.fieldtick.group.TransportStatus
+import app.fieldtick.model.backoff.ExponentialBackoff
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -276,7 +277,7 @@ class LanTransport(
 
     private suspend fun dialLoop(host: String, port: Int, peerId: String) {
         val self = currentCoroutineContext()[Job]
-        val backoff = ReconnectBackoff(random = random)
+        val backoff = ExponentialBackoff(random = random)
         val firstFailureAt = nowMs()
         try {
             while (currentCoroutineContext().isActive) {
@@ -488,7 +489,9 @@ class LanTransport(
         }
         // Forget the links at once: the readers remove them only when their coroutines unwind, and a send()
         // racing that window would still queue a frame on a dead link and report success.
-        links.values.toList().also { links.clear() }.forEach { it.closedByUs = true; it.closeSocket() }
+        // ArrayList(values), not values.toList(): toList() on a one-element concurrent collection does size() then iterator().next(), and a
+        // reader unwinding in between (it removes its own link) made stop() throw NoSuchElementException.
+        ArrayList(links.values).also { links.clear() }.forEach { it.closedByUs = true; it.closeSocket() }
         s?.cancel()
         dialing.clear(); dialProgress.clear(); manualPeers.clear(); discoveredAt.clear(); discoveredHint.clear(); announcedAt.clear(); isolationTimeouts.clear()
         everLinked = false

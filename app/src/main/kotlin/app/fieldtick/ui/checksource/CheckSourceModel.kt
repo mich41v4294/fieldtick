@@ -1,5 +1,8 @@
 package app.fieldtick.ui.checksource
 
+import app.fieldtick.codec.Csv
+import app.fieldtick.codec.Digests
+import app.fieldtick.codec.Hex
 import app.fieldtick.data.db.CheckRunRecord
 import app.fieldtick.data.db.CheckSourceRecord
 import app.fieldtick.prefs.UiPrefs
@@ -9,7 +12,6 @@ import app.fieldtick.signal.CheckSourceConfig
 import app.fieldtick.signal.CheckSourceHistory
 import app.fieldtick.signal.DriftSettings
 import app.fieldtick.signal.RunEvaluation
-import java.security.MessageDigest
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -137,8 +139,8 @@ object CheckSourceCsv {
     }
 
     fun detectorId(driver: String, key: String): String {
-        val h = MessageDigest.getInstance("SHA-256").digest("$driver|$key".toByteArray())
-        return "D" + h.take(3).joinToString("") { "%02x".format(it) }
+        val h = Digests.sha256("$driver|$key".toByteArray())
+        return "D" + Hex.encode(h.copyOf(3))
     }
 
     private fun iso(ms: Long): String = java.time.Instant.ofEpochMilli(ms).toString()
@@ -146,8 +148,5 @@ object CheckSourceCsv {
     private fun num(v: Double?): String = if (v == null || !v.isFinite()) "" else java.math.BigDecimal(v).round(java.math.MathContext(6)).stripTrailingZeros().toPlainString()
 
     /** Quoted when needed; a leading `=`, `+`, `-` or `@` is neutralised so a spreadsheet never runs a source name as a formula. */
-    private fun text(s: String): String {
-        val safe = if (s.isNotEmpty() && s[0] in "=+-@\t\r") "'$s" else s
-        return if (safe.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + safe.replace("\"", "\"\"") + "\"" else safe
-    }
+    private fun text(s: String): String = Csv.field(s)
 }

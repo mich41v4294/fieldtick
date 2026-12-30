@@ -44,8 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.designsystem.ftCpsCompareNote
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppearanceMode
 import app.fieldtick.model.DisplayConfig
@@ -63,7 +63,7 @@ import app.fieldtick.settings.components.ContentRow
 import app.fieldtick.settings.components.NavRow
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.SliderRow
 import app.fieldtick.settings.QuickTile
@@ -119,19 +119,19 @@ fun DisplaySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
             row {
                 SwitchRow(
                     it, stringResource(R.string.display_sunlight), d.sunlightMode, { v -> set(d.copy(sunlightMode = v)) },
-                    summary = stringResource(R.string.display_sunlight_summary), leading = { RowIcon(Icons.Rounded.LightMode) },
+                    summary = stringResource(R.string.display_sunlight_summary), leading = { FtRowIcon(Icons.Rounded.LightMode) },
                 )
             }
             row {
                 SwitchRow(
                     it, stringResource(R.string.display_glove), d.gloveMode, { v -> set(d.copy(gloveMode = v)) },
-                    summary = stringResource(R.string.display_glove_summary), leading = { RowIcon(Icons.Rounded.BackHand) },
+                    summary = stringResource(R.string.display_glove_summary), leading = { FtRowIcon(Icons.Rounded.BackHand) },
                 )
             }
             row {
                 SwitchRow(
                     it, stringResource(R.string.display_keep_on), d.keepScreenOn, { v -> set(d.copy(keepScreenOn = v)) },
-                    summary = stringResource(R.string.display_keep_on_summary), leading = { RowIcon(Icons.Rounded.ScreenLockPortrait) },
+                    summary = stringResource(R.string.display_keep_on_summary), leading = { FtRowIcon(Icons.Rounded.ScreenLockPortrait) },
                 )
             }
         }
@@ -151,18 +151,18 @@ fun DisplaySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                         )
                     },
                     summary = stringResource(R.string.display_appearance_summary),
-                    leading = { RowIcon(Icons.Rounded.BrightnessAuto) },
+                    leading = { FtRowIcon(Icons.Rounded.BrightnessAuto) },
                 )
             }
             row {
                 SwitchRow(
                     it, stringResource(R.string.display_dynamic), d.dynamicColor, { v -> set(d.copy(dynamicColor = v)) },
-                    summary = stringResource(R.string.display_dynamic_summary), leading = { RowIcon(Icons.Rounded.Palette) },
+                    summary = stringResource(R.string.display_dynamic_summary), leading = { FtRowIcon(Icons.Rounded.Palette) },
                     enabled = !d.sunlightMode,
                 )
             }
             row {
-                ContentRow(it, leading = { RowIcon(Icons.Rounded.Contrast) }, supporting = {
+                ContentRow(it, leading = { FtRowIcon(Icons.Rounded.Contrast) }, supporting = {
                     Column {
                         Text(stringResource(R.string.display_levels_summary))
                         Spacer(Modifier.size(8.dp))
@@ -175,7 +175,7 @@ fun DisplaySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
             row {
                 SwitchRow(
                     it, stringResource(R.string.display_pip), d.pictureInPicture, { v -> set(d.copy(pictureInPicture = v)) },
-                    summary = stringResource(R.string.display_pip_summary), leading = { RowIcon(Icons.Rounded.PictureInPictureAlt) },
+                    summary = stringResource(R.string.display_pip_summary), leading = { FtRowIcon(Icons.Rounded.PictureInPictureAlt) },
                 )
             }
             row {
@@ -183,7 +183,7 @@ fun DisplaySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.quick_widget),
                     onClick = actions::onAddHomeWidget,
                     summary = stringResource(R.string.quick_widget_summary),
-                    leading = { RowIcon(Icons.Rounded.Widgets) },
+                    leading = { FtRowIcon(Icons.Rounded.Widgets) },
                 )
             }
             row {
@@ -191,7 +191,7 @@ fun DisplaySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.quick_tile_survey),
                     onClick = { actions.onAddQuickTile(QuickTile.SURVEY) },
                     summary = stringResource(R.string.quick_tile_survey_summary),
-                    leading = { RowIcon(Icons.Rounded.PlayCircle) },
+                    leading = { FtRowIcon(Icons.Rounded.PlayCircle) },
                 )
             }
             row {
@@ -199,7 +199,7 @@ fun DisplaySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.quick_tile_find),
                     onClick = { actions.onAddQuickTile(QuickTile.MARK_FIND) },
                     summary = stringResource(R.string.quick_tile_find_summary),
-                    leading = { RowIcon(Icons.Rounded.Flag) },
+                    leading = { FtRowIcon(Icons.Rounded.Flag) },
                 )
             }
             row {
@@ -207,7 +207,7 @@ fun DisplaySettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.quick_tile_car),
                     onClick = { actions.onAddQuickTile(QuickTile.CAR_MODE) },
                     summary = stringResource(R.string.quick_tile_car_summary),
-                    leading = { RowIcon(Icons.Rounded.DirectionsCar) },
+                    leading = { FtRowIcon(Icons.Rounded.DirectionsCar) },
                 )
             }
         }
@@ -226,7 +226,7 @@ internal fun LevelLegend() {
             AlarmLevel.CONNECTION_LOST to MaterialShapes.Ghostish,
         ).forEach { (level, shape) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = shape.toShape(), color = LevelColors.of(level), modifier = Modifier.size(18.dp)) {}
+                Surface(shape = shape.toShape(), color = levelColor(level), modifier = Modifier.size(18.dp)) {}
                 Spacer(Modifier.size(6.dp))
                 Text(levelLabel(level), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
             }
@@ -276,7 +276,7 @@ fun MapSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier
                         )
                     },
                     summary = stringResource(if (m.style == MapStyle.SATELLITE) R.string.map_style_satellite_summary else R.string.map_style_summary),
-                    leading = { RowIcon(Icons.Rounded.Layers) },
+                    leading = { FtRowIcon(Icons.Rounded.Layers) },
                 )
             }
             row {
@@ -286,19 +286,19 @@ fun MapSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier
                     onValueChangeFinished = { v -> set(m.copy(heatCellMeters = v.roundToInt())) },
                     valueLabel = { v -> Fmt.distance(v.roundToInt(), locale) },
                     summary = stringResource(R.string.map_heat_cell_summary),
-                    leading = { RowIcon(Icons.Rounded.GridOn) },
+                    leading = { FtRowIcon(Icons.Rounded.GridOn) },
                 )
             }
             row {
                 SwitchRow(
                     it, stringResource(R.string.map_record_track), m.recordTrack, { v -> set(m.copy(recordTrack = v)) },
-                    summary = stringResource(R.string.map_record_track_summary), leading = { RowIcon(Icons.Rounded.Route) },
+                    summary = stringResource(R.string.map_record_track_summary), leading = { FtRowIcon(Icons.Rounded.Route) },
                 )
             }
             row {
                 SwitchRow(
                     it, stringResource(R.string.map_spectra_walk), m.spectraAlongWalk, { v -> set(m.copy(spectraAlongWalk = v)) },
-                    summary = stringResource(R.string.map_spectra_walk_summary), leading = { RowIcon(Icons.Rounded.GraphicEq) },
+                    summary = stringResource(R.string.map_spectra_walk_summary), leading = { FtRowIcon(Icons.Rounded.GraphicEq) },
                 )
             }
             row {
@@ -310,7 +310,7 @@ fun MapSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier
                     onValueChangeFinished = { v -> set(m.copy(spectraIntervalS = (v / 5f).roundToInt() * 5)) },
                     valueLabel = { v -> res.getString(R.string.map_spectra_interval_value, (v / 5f).roundToInt() * 5) },
                     summary = stringResource(R.string.map_spectra_interval_summary),
-                    leading = { RowIcon(Icons.Rounded.Timer) },
+                    leading = { FtRowIcon(Icons.Rounded.Timer) },
                     enabled = m.spectraAlongWalk,
                 )
             }
@@ -323,7 +323,7 @@ fun MapSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier
                     onClick = actions::onOpenOfflineMaps,
                     summary = if (off == null || off.regions == 0) stringResource(R.string.map_offline_none)
                     else androidx.compose.ui.res.pluralStringResource(R.plurals.map_offline_regions, off.regions, off.regions, Fmt.bytes(off.totalBytes, locale)),
-                    leading = { RowIcon(Icons.Rounded.CloudDownload) },
+                    leading = { FtRowIcon(Icons.Rounded.CloudDownload) },
                 )
             }
         }
@@ -360,7 +360,7 @@ fun SharingSettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
             row {
                 SwitchRow(
                     it, stringResource(R.string.sharing_private_default), s.privateByDefault, { v -> set(s.copy(privateByDefault = v)) },
-                    summary = stringResource(R.string.sharing_private_default_summary), leading = { RowIcon(Icons.Rounded.Visibility) },
+                    summary = stringResource(R.string.sharing_private_default_summary), leading = { FtRowIcon(Icons.Rounded.Visibility) },
                 )
             }
             row {
@@ -368,7 +368,7 @@ fun SharingSettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     it, stringResource(R.string.sharing_private_finds_mqtt), s.sharePrivateFindsViaMqtt,
                     { v -> set(s.copy(sharePrivateFindsViaMqtt = v)) },
                     summary = stringResource(R.string.sharing_private_finds_mqtt_summary),
-                    leading = { RowIcon(Icons.Rounded.PrivacyTip) },
+                    leading = { FtRowIcon(Icons.Rounded.PrivacyTip) },
                 )
             }
             row {
@@ -409,7 +409,7 @@ fun SharingSettingsScreen(state: SettingsUiState, actions: SettingsActions, modi
                     value = s.observerName.ifBlank { stringResource(R.string.sharing_observer_none) },
                     onClick = { editName = true },
                     summary = stringResource(R.string.sharing_observer_summary),
-                    leading = { RowIcon(Icons.Rounded.Person) },
+                    leading = { FtRowIcon(Icons.Rounded.Person) },
                 )
             }
         }

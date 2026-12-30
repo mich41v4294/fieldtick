@@ -9,7 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import app.fieldtick.data.db.DEFAULT_DRIVER
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AnnounceItem
 import app.fieldtick.model.AppSettings
@@ -118,6 +118,7 @@ object SettingsCodec {
     private val dDynamic = booleanPreferencesKey("display.dynamicColor")
     private val dAppearance = stringPreferencesKey("display.appearance")
     private val dPip = booleanPreferencesKey("display.pictureInPicture")
+    private val dValueDisplay = stringPreferencesKey("display.valueDisplay")
 
     // ---- Watch / Map / Sharing
     private val wHaptic = booleanPreferencesKey("watch.hapticGeiger")
@@ -210,6 +211,7 @@ object SettingsCodec {
                 dynamicColor = p.get(dDynamic, dD.dynamicColor),
                 appearance = p.enum(dAppearance, dD.appearance),
                 pictureInPicture = p.get(dPip, dD.pictureInPicture),
+                valueDisplay = p.enum(dValueDisplay, dD.valueDisplay),
             ),
             watch = WatchConfig(
                 hapticGeiger = p.get(wHaptic, dW.hapticGeiger),
@@ -272,6 +274,7 @@ object SettingsCodec {
             p[dHero] = hero.name; p[dUnit] = doseRateUnit.name; p[dSunlight] = sunlightMode
             p[dGlove] = gloveMode; p[dKeepOn] = keepScreenOn; p[dDynamic] = dynamicColor
             p[dAppearance] = appearance.name; p[dPip] = pictureInPicture
+            p[dValueDisplay] = valueDisplay.name
         }
         p[wHaptic] = s.watch.hapticGeiger; p[wRelayHz] = s.watch.relayHz
         p[wSpeaker] = s.watch.speaker.name; p[wSpeakerAt] = s.watch.speakerChangedAtMs

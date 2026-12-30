@@ -3,9 +3,10 @@ package app.fieldtick.tools.capture
 import app.fieldtick.capture.CaptureArchive
 import app.fieldtick.capture.CaptureData
 import app.fieldtick.capture.GattServiceInfo
-import app.fieldtick.capture.hexToBytesOrNull
+import app.fieldtick.codec.hexToBytesOrNull
 import app.fieldtick.detector.FrameDirection
 import app.fieldtick.detector.UsbId
+import app.fieldtick.model.Clock
 import java.io.File
 
 /** Names derived from the user's `-Pname`. */
@@ -204,6 +205,7 @@ dependencies {
         appendLine("import app.fieldtick.detector.CharacteristicSpec")
         appendLine("import app.fieldtick.detector.DetectorConnection")
         appendLine("import app.fieldtick.detector.DetectorDriver")
+        appendLine("import app.fieldtick.detector.DetectorSensorKind")
         appendLine("import app.fieldtick.detector.DetectorTransport")
         appendLine("import app.fieldtick.detector.DriverEnvironment")
         appendLine("import app.fieldtick.detector.GattProfile")
@@ -220,6 +222,7 @@ dependencies {
         appendLine("    override val displayName = \"${n.pascal}\" // TODO: marketing name")
         appendLine("    override val vendor = \"TODO vendor\"")
         appendLine("    override val experimental = true")
+        appendLine("    override val sensorKind = DetectorSensorKind.UNKNOWN // TODO: GEIGER, SCINTILLATOR or SEMICONDUCTOR")
         appendLine()
         appendLine("    override val links: List<LinkProfile> = listOf(")
         val links = ArrayList<String>()
@@ -368,7 +371,7 @@ import org.junit.Test
  *
  *     class ${n.pascal}ConformanceTest : DetectorConformanceSuite() {
  *         override val driver: DetectorDriver = ${n.pascal}Driver()
- *         override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = TODO("your SimulatedDetector")
+ *         override fun newDetector(clock: Clock, scope: CoroutineScope) = TODO("your SimulatedDetector")
  *     }
  */
 class ${n.pascal}ConformanceStubTest {

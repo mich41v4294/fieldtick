@@ -2,6 +2,7 @@ package app.fieldtick.map
 
 import app.fieldtick.geo.WebMercator
 import com.google.common.truth.Truth.assertThat
+import app.fieldtick.net.UserAgentInterceptor
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient

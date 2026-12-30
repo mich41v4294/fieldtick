@@ -1,5 +1,6 @@
 package app.fieldtick.signal
 
+import app.fieldtick.model.chart.Series
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -59,9 +60,9 @@ class StatsTest {
 
     @Test
     fun medianAndMad() {
-        assertThat(Stats.median(doubleArrayOf(3.0, 1.0, 2.0))).isEqualTo(2.0)
-        assertThat(Stats.median(doubleArrayOf(4.0, 1.0, 2.0, 3.0))).isEqualTo(2.5)
-        assertThat(Stats.median(DoubleArray(0)).isNaN()).isTrue()
+        assertThat(Series.median(doubleArrayOf(3.0, 1.0, 2.0))).isEqualTo(2.0)
+        assertThat(Series.median(doubleArrayOf(4.0, 1.0, 2.0, 3.0))).isEqualTo(2.5)
+        assertThat(Series.median(DoubleArray(0)).isNaN()).isTrue()
         assertThat(Stats.madSigma(doubleArrayOf(1.0, 1.0, 1.0, 100.0))).isEqualTo(0.0)
         assertThat(Stats.madSigma(doubleArrayOf(1.0))).isEqualTo(0.0)
     }

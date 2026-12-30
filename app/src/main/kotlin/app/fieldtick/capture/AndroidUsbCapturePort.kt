@@ -1,7 +1,6 @@
 package app.fieldtick.capture
 
 import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -11,7 +10,8 @@ import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
-import androidx.core.content.ContextCompat
+import app.fieldtick.android.withBroadcast
+import app.fieldtick.android.BroadcastSource
 import app.fieldtick.usb.UsbProbeTables
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import kotlinx.coroutines.CompletableDeferred
@@ -112,20 +112,12 @@ class AndroidUsbCapturePort(
 
     private suspend fun requestPermission() {
         val granted = CompletableDeferred<Boolean>()
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, i: Intent) {
-                granted.complete(i.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false))
-            }
-        }
         val action = "app.fieldtick.USB_CAPTURE_PERMISSION"
-        ContextCompat.registerReceiver(context, receiver, IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
-        try {
+        context.withBroadcast(IntentFilter(action), BroadcastSource.App, onReceive = { i -> granted.complete(i.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) }) {
             val pi = PendingIntent.getBroadcast(context, device.deviceId, Intent(action).setPackage(context.packageName), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             manager.requestPermission(device, pi)
             val ok = withTimeoutOrNull(60_000) { granted.await() } ?: false
             if (!ok) error("USB permission was not granted")
-        } finally {
-            runCatching { context.unregisterReceiver(receiver) }
         }
     }
 

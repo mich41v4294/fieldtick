@@ -1,7 +1,7 @@
 package app.fieldtick.ui.live
 
 import androidx.lifecycle.SavedStateHandle
-import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.model.FindVisibility
 import com.google.common.truth.Truth.assertThat
 import java.io.File
 import kotlinx.coroutines.Dispatchers

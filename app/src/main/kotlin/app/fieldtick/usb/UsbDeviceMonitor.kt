@@ -1,14 +1,15 @@
 package app.fieldtick.usb
 
 import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
-import android.os.Build
-import androidx.core.content.ContextCompat
+import app.fieldtick.android.BroadcastRegistration
+import app.fieldtick.android.registerBroadcast
+import app.fieldtick.android.BroadcastSource
+import androidx.core.content.IntentCompat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,24 +42,22 @@ class UsbDeviceMonitor(
     private val pendingPermissions = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
     private var registered = false
 
-    private val attachReceiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, intent: Intent) {
-            val device = usbDeviceExtra(intent)
-            when (intent.action) {
-                UsbManager.ACTION_USB_DEVICE_ATTACHED -> onDeviceAttached(device)
-                UsbManager.ACTION_USB_DEVICE_DETACHED -> onDeviceDetached(device)
-            }
+    private var registrations: List<BroadcastRegistration> = emptyList()
+
+    private fun onAttachBroadcast(intent: Intent) {
+        val device = usbDeviceExtra(intent)
+        when (intent.action) {
+            UsbManager.ACTION_USB_DEVICE_ATTACHED -> onDeviceAttached(device)
+            UsbManager.ACTION_USB_DEVICE_DETACHED -> onDeviceDetached(device)
         }
     }
 
-    private val permissionReceiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, intent: Intent) {
-            if (intent.action != ACTION_USB_PERMISSION) return
-            val device = usbDeviceExtra(intent) ?: return
-            val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
-            log("USB permission ${if (granted) "granted" else "denied"} for ${device.deviceName}")
-            pendingPermissions.remove(device.deviceName)?.complete(granted)
-        }
+    private fun onPermissionBroadcast(intent: Intent) {
+        if (intent.action != ACTION_USB_PERMISSION) return
+        val device = usbDeviceExtra(intent) ?: return
+        val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
+        log("USB permission ${if (granted) "granted" else "denied"} for ${device.deviceName}")
+        pendingPermissions.remove(device.deviceName)?.complete(granted)
     }
 
     fun start() {
@@ -70,16 +69,18 @@ class UsbDeviceMonitor(
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
         }
         // System-protected USB broadcasts.
-        ContextCompat.registerReceiver(context, attachReceiver, attachFilter, ContextCompat.RECEIVER_EXPORTED)
         // App-private permission callback sent with explicit package.
-        ContextCompat.registerReceiver(context, permissionReceiver, IntentFilter(ACTION_USB_PERMISSION), ContextCompat.RECEIVER_NOT_EXPORTED)
+        registrations = listOf(
+            context.registerBroadcast(attachFilter, BroadcastSource.System, onReceive = ::onAttachBroadcast),
+            context.registerBroadcast(IntentFilter(ACTION_USB_PERMISSION), BroadcastSource.App, onReceive = ::onPermissionBroadcast),
+        )
     }
 
     fun stop() {
         if (!registered) return
         registered = false
-        runCatching { context.unregisterReceiver(attachReceiver) }
-        runCatching { context.unregisterReceiver(permissionReceiver) }
+        registrations.forEach { it.close() }
+        registrations = emptyList()
         pendingPermissions.values.forEach { it.complete(false) }
         pendingPermissions.clear()
     }
@@ -152,12 +153,7 @@ class UsbDeviceMonitor(
     }
 
     private fun usbDeviceExtra(intent: Intent): UsbDevice? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
-        }
+        IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
 
     companion object {
         const val ACTION_USB_PERMISSION = "app.fieldtick.USB_PERMISSION"

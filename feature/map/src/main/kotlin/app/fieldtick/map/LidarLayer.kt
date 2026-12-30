@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 const val LIDAR_MIN_ZOOM = 8
 
+/** Light hillshade grey (0xRRGGBB) that partly transparent pixels of the Slovak WMS are flattened onto. */
+const val SK_FLAT_GREY = 0xE6E6E6
+
 
 /**
  * National terrain and airborne-laser-scanning products exposed as WMS or direct XYZ hillshade tiles.
@@ -40,6 +43,13 @@ enum class LidarProvider(
     override val offlineAllowed: Boolean = true,
     /** Opaque no-data colours this provider paints outside its data (made transparent); null when none are known. */
     val noData: NoData? = null,
+    /**
+     * Opaque 0xRRGGBB the provider's tiles are flattened onto (alpha dropped) before border masking, for hillshades whose
+     * service returns partly transparent pixels inside the country (they would show the base map through as holes).
+     */
+    val flattenOnto: Int? = null,
+    /** Value of the WMS TRANSPARENT parameter; false asks the service for an opaque image. */
+    val wmsTransparent: Boolean = true,
     /** Second source used only while the primary is down (see [LidarFailover]); null when there is none. */
     val fallback: LidarFallback? = null,
 ) : RasterTileProvider {
@@ -71,6 +81,11 @@ enum class LidarProvider(
         // capabilities. CRS EPSG:3857 is assumed (the advertised list was not re-read), see docs/LIDAR_SOURCES.md.
         wmsEndpoint = "https://zbgisws.skgeodesy.sk/zbgis_dmr_wms/service.svc/get",
         wmsLayers = "0",
+        // The service's PNGs carry real transparency in places (owner screenshot: irregular holes over forest and
+        // shaded terrain showing the base map). Ask for an opaque image and flatten any remaining alpha onto the
+        // light hillshade grey so the relief is continuous; the border mask still clears pixels outside Slovakia.
+        wmsTransparent = false,
+        flattenOnto = SK_FLAT_GREY,
         attribution = Attribution(
             "LIDAR terrain © GKÚ Bratislava, ÚGKK SR (CC BY 4.0)",
             "https://www.gku.sk/gku/produkty-sluzby/zbgis/wms.html",
@@ -309,7 +324,10 @@ enum class LidarProvider(
     override val layerId: String get() = "$sourceId-layer"
     override val sourceType: TileSourceType get() = TileSourceType.RASTER
 
-    override fun tileTemplate(base: String): String = "$base/lidar3/$id/{z}/{x}/{y}.png"
+    override fun tileTemplate(base: String): String = "$base/$tileSpace/$id/{z}/{x}/{y}.png"
+
+    /** URL space of this provider's tiles; a new name is a fresh cache key (Slovakia: "lidar4", flattened alpha). */
+    val tileSpace: String get() = if (flattenOnto != null) "lidar4" else "lidar3"
 
     /**
      * True when [bounds] survives this provider's border mask: a tile is fetched only when it
@@ -358,7 +376,7 @@ enum class LidarProvider(
         fun f(v: Double) = String.format(Locale.ROOT, if (wmsCrs == "CRS:84") "%.6f" else "%.3f", v)
         val bboxText = bbox.joinToString(",") { f(it) }
         return "$endpoint?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=$wmsLayers&STYLES=&CRS=$wmsCrs" +
-            "&BBOX=$bboxText&WIDTH=256&HEIGHT=256&FORMAT=image/png&TRANSPARENT=true"
+            "&BBOX=$bboxText&WIDTH=256&HEIGHT=256&FORMAT=image/png&TRANSPARENT=$wmsTransparent"
     }
 }
 

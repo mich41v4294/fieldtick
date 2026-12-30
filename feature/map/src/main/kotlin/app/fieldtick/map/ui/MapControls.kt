@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -57,14 +56,16 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.map.Attribution
 import app.fieldtick.map.BaseMap
 import app.fieldtick.map.GeoMath
 import app.fieldtick.map.MapOrientation
+import app.fieldtick.map.MapPalette
 import app.fieldtick.map.R
 import kotlin.math.abs
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * Sizes of the floating map controls. Every target is at least 48 dp; glove mode goes to 64–72 dp
@@ -312,7 +313,7 @@ internal fun CompassNeedle(bearingDeg: Double, modifier: Modifier = Modifier) {
         val h = size.height
         val north = Path().apply { moveTo(w / 2, 0f); lineTo(w * 0.72f, h / 2); lineTo(w * 0.28f, h / 2); close() }
         val south = Path().apply { moveTo(w / 2, h); lineTo(w * 0.72f, h / 2); lineTo(w * 0.28f, h / 2); close() }
-        drawPath(north, Color(0xFFD93025))
+        drawPath(north, Color(MapPalette.NORTH_ARROW))
         drawPath(south, onColor)
         drawCircle(Color.White, radius = w * 0.08f, center = Offset(w / 2, h / 2))
     }
@@ -375,7 +376,7 @@ fun AttributionBar(
 @Composable
 fun AttributionDialog(baseMap: BaseMap, extra: List<Attribution>, onDismiss: () -> Unit) {
     val uri = LocalUriHandler.current
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { FtDialogConfirmButton(onClick = onDismiss) { Text(stringResource(R.string.mp_close)) } },
         title = { Text(stringResource(R.string.mp_map_data)) },

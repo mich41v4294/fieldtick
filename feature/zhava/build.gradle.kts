@@ -24,6 +24,7 @@ kotlin {
 
 dependencies {
     implementation(project(":core:designsystem"))
+    implementation(project(":core:export"))
     implementation(project(":core:model"))
     implementation(project(":core:location"))
     implementation(project(":feature:map"))
@@ -37,6 +38,7 @@ dependencies {
     implementation(libs.okhttp)
     // JSON tree API only: their responses are loosely typed (numbers as strings, varying envelopes).
     implementation(libs.kotlinx.serialization.json)
+    implementation(project(":core:json"))
 
     testImplementation(project(":feature:community-testkit"))
     testImplementation(libs.junit)
@@ -48,5 +50,4 @@ dependencies {
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.roborazzi.junit.rule)
     testImplementation(platform(libs.compose.bom))
-    testImplementation(libs.compose.ui.test.junit4)
 }

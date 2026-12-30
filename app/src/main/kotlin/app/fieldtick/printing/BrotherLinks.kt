@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Context
-import android.content.pm.PackageManager
 import app.fieldtick.ble.AndroidRfcommDeviceAdapter
 import app.fieldtick.ble.RfcommDeviceAdapter
 import app.fieldtick.ble.RfcommSocketAdapter
@@ -17,6 +16,7 @@ import app.fieldtick.brother.StreamPrinterLink
 import app.fieldtick.brother.TcpPrinterLink
 import app.fieldtick.detector.lan.LanTransportSupport
 import app.fieldtick.lan.LocalNetworkPermission
+import app.fieldtick.android.isGranted
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.util.UUID
@@ -30,7 +30,7 @@ class BrotherLinks(
     private val context: Context,
     /** Android 17 local-network permission check; swapped in tests. */
     private val localNetworkGranted: () -> Boolean = { LocalNetworkPermission.isGranted(context) },
-    private val bluetoothConnectGranted: () -> Boolean = { context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED },
+    private val bluetoothConnectGranted: () -> Boolean = { context.isGranted(android.Manifest.permission.BLUETOOTH_CONNECT) },
     private val tcpConnect: (host: String, port: Int, timeoutMs: Int) -> PrinterLink = { h, p, t -> TcpPrinterLink.connect(h, p, t) },
     private val rfcomm: (address: String) -> RfcommDeviceAdapter? = { address ->
         adapter(context)?.let { a -> runCatching { a.getRemoteDevice(address) }.getOrNull() }?.let(::AndroidRfcommDeviceAdapter)

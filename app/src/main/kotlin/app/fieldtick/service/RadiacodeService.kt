@@ -1,12 +1,12 @@
 package app.fieldtick.service
 
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.session.SurveyResumeNotice
 import android.Manifest
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.PowerManager
@@ -17,6 +17,7 @@ import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import app.fieldtick.FieldTickApp
 import app.fieldtick.MainActivity
+import app.fieldtick.notify.FieldTickNotification
 import app.fieldtick.R
 import app.fieldtick.notify.NotificationChannels
 import app.fieldtick.app
@@ -30,6 +31,7 @@ import app.fieldtick.model.DisplayConfig
 import app.fieldtick.model.HeroValue
 import app.fieldtick.model.LinkState
 import app.fieldtick.session.autoResumeAllowed
+import app.fieldtick.android.isGranted
 import app.fieldtick.widget.WidgetUpdater
 import app.fieldtick.wear.WearBridge
 import app.fieldtick.wearbridge.GuardStatus
@@ -79,7 +81,7 @@ class RadiacodeService : LifecycleService() {
             }
             ACTION_TOGGLE_MUTE -> engine.toggleMute()
             ACTION_MARK_FIND -> lifecycleScope.launch {
-                runCatching { app.graph.commands.markFind() }
+                runCatchingCancellable { app.graph.commands.markFind() }
                     .onFailure { app.graph.session.log("notification find failed: ${it.message}") }
             }
             else -> {
@@ -169,8 +171,7 @@ class RadiacodeService : LifecycleService() {
                 val tap = AndroidAlarmNotifier.openApp(this)
                 AndroidAlarmNotifier.notifySafely(
                     this, AndroidAlarmNotifier.ALARM_NOTIF_ID,
-                    NotificationCompat.Builder(this, NotificationChannels.CONNECTION)
-                        .setSmallIcon(R.drawable.ic_stat_radiation)
+                    FieldTickNotification.base(this, NotificationChannels.CONNECTION)
                         .setContentTitle(getString(R.string.ft_notif_stopped))
                         .setCategory(NotificationCompat.CATEGORY_ERROR)
                         .setAutoCancel(true)
@@ -194,12 +195,12 @@ class RadiacodeService : LifecycleService() {
         val renewal = WakeLockRenewal(WAKELOCK_RENEW_MS, android.os.SystemClock.elapsedRealtime())
         notifJob = lifecycleScope.launch {
             // The reading follows the user's display choice (hero value and dose-rate unit), like the Live screen.
-            launch { runCatching { app.graph.settings.collect { display = it.display } } }
+            launch { runCatchingCancellable { app.graph.settings.collect { display = it.display } } }
             // 1 Hz ongoing notification refresh (notifications are rate limited).
             while (isActive) {
                 val s = app.graph.state.value
                 AndroidAlarmNotifier.notifySafely(this@RadiacodeService, NOTIF_ID, buildNotification(s))
-                runCatching { widgetUpdater.onState(s, display, resources.configuration.locales[0] ?: Locale.getDefault()) }
+                runCatchingCancellable { widgetUpdater.onState(s, display, resources.configuration.locales[0] ?: Locale.getDefault()) }
                 // The wake lock's timeout is only a leak cap: renew it while a survey runs.
                 if (renewal.due(android.os.SystemClock.elapsedRealtime(), s.isRunning)) {
                     runCatching { wakeLock?.acquire(MAX_SESSION_MS) }
@@ -210,10 +211,10 @@ class RadiacodeService : LifecycleService() {
     }
 
     private fun hasFineLocation() =
-        checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
 
     private fun hasRecordAudio() =
-        checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        isGranted(Manifest.permission.RECORD_AUDIO)
 
     private fun stopSurvey() {
         // A stop from the notification is a user decision: don't let CDM presence restart the survey.
@@ -241,7 +242,7 @@ class RadiacodeService : LifecycleService() {
         if (stopSelfResult(latestStartId)) {
             stopGate.onFinished()
             notifJob?.cancel()
-            app.graph.appScope.launch { runCatching { widgetUpdater.onStopped() } }
+            app.graph.appScope.launch { runCatchingCancellable { widgetUpdater.onStopped() } }
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             inForeground = false
         }
@@ -256,7 +257,7 @@ class RadiacodeService : LifecycleService() {
         if (app.graph.engine.isRunning) app.graph.engine.stopSurvey()
         notifJob?.cancel()
         // The service is going away: the widget and tiles must not keep showing a running survey.
-        app.graph.appScope.launch { runCatching { widgetUpdater.onStopped() } }
+        app.graph.appScope.launch { runCatchingCancellable { widgetUpdater.onStopped() } }
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
         NotificationManagerCompat.from(this).cancel(NOTIF_ID)
@@ -295,8 +296,7 @@ class RadiacodeService : LifecycleService() {
         val find = PendingIntent.getService(
             this, 5, Intent(this, RadiacodeService::class.java).setAction(ACTION_MARK_FIND), PendingIntent.FLAG_IMMUTABLE,
         )
-        val b = NotificationCompat.Builder(this, FieldTickApp.CHANNEL_LIVE)
-            .setSmallIcon(R.drawable.ic_stat_radiation)
+        val b = FieldTickNotification.base(this, FieldTickApp.CHANNEL_LIVE)
             .setContentTitle(title)
             .setContentText(sub.ifBlank { getString(R.string.app_name) })
             // Group mode: calm sync line under the reading while an outing runs ("Group X: 3 of 4 nearby").
@@ -305,9 +305,9 @@ class RadiacodeService : LifecycleService() {
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(AndroidAlarmNotifier.openApp(this))
-            .addAction(0, getString(R.string.ft_notif_stop), stop)
-            .addAction(0, getString(if (s.audio.muted) R.string.ft_notif_unmute else R.string.ft_notif_mute), mute)
-            .addAction(0, getString(R.string.ft_notif_mark_find), find)
+            .addAction(R.drawable.ic_widget_stop, getString(R.string.ft_notif_stop), stop)
+            .addAction(if (s.audio.muted) R.drawable.ic_pip_volume_up else R.drawable.ic_pip_volume_off, getString(if (s.audio.muted) R.string.ft_notif_unmute else R.string.ft_notif_mute), mute)
+            .addAction(R.drawable.ic_widget_flag, getString(R.string.ft_notif_mark_find), find)
         if (s.audio.backgroundAudioBlocked || s.health.audio == AudioProblem.OUTPUT_DEAD) {
             // Via the activity: audio (and the location FGS type) may only start from a visible context. Also
             // restarts an output that died.
@@ -318,7 +318,7 @@ class RadiacodeService : LifecycleService() {
             )
             b.addAction(0, getString(R.string.ft_notif_enable_audio), enable)
         }
-        if (Build.VERSION.SDK_INT >= 36) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
             // Android 16+ Live Update: status-bar chip, kept even (especially) when the link is in trouble.
             b.setRequestPromotedOngoing(true)
             b.setShortCriticalText(chip)
@@ -423,9 +423,3 @@ internal fun notificationReading(
 
 /** A dose-rate number (µSv/h, no unit) for the developer screens: the shared three-significant-digit rule. */
 fun formatDose(uSvH: Double): String = app.fieldtick.model.DoseFormat.significant(uSvH, Locale.ROOT)
-
-fun formatRatio(r: Double): String = when {
-    !r.isFinite() -> "–"
-    r < 10 -> String.format(Locale.ROOT, "%.1f", r)
-    else -> String.format(Locale.ROOT, "%.0f", r)
-}

@@ -84,9 +84,9 @@ internal fun EditorCard(c: CoverageSweepController, m: CoverageMode.Editing, mod
             if (c.hasPosition()) OutlinedButton(onClick = c::editorAddAtMe, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_add_here)) }
             if (m.selected != null) OutlinedButton(onClick = c::editorMoveSelectedToCentre, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_move_centre)) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Wraps to a second line instead of squeezing a long (Czech) label into a few letters per line.
+        FlowRow(horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = { c.cancelTool() }, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(android.R.string.cancel)) }
-            Spacer(Modifier.weight(1f))
             Button(
                 onClick = { if (m.areaId == null) naming = true else c.saveEditing("") },
                 enabled = e.canFinish,
@@ -124,9 +124,9 @@ internal fun WalkCard(c: CoverageSweepController, m: CoverageMode.Walking, modif
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Wraps to a second line instead of squeezing a long (Czech) label into a few letters per line.
+        FlowRow(horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = { c.cancelTool() }, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(android.R.string.cancel)) }
-            Spacer(Modifier.weight(1f))
             if (m.recording) Button(onClick = c::stopWalk, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_walk_stop)) }
             else Button(onClick = c::beginWalk, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_walk_start)) }
         }
@@ -164,10 +164,10 @@ internal fun CircleCard(c: CoverageSweepController, m: CoverageMode.CircleTool, 
             valueRange = min..max,
             modifier = Modifier.fillMaxWidth().heightIn(min = ButtonHeight).semantics { contentDescription = radiusDesc; stateDescription = radiusText },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Wraps to a second line instead of squeezing a long (Czech) label into a few letters per line.
+        FlowRow(horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = { c.cancelTool() }, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(android.R.string.cancel)) }
             OutlinedButton(onClick = c::circleToCorners, enabled = m.center != null, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_circle_corners)) }
-            Spacer(Modifier.weight(1f))
             Button(
                 onClick = { if (m.areaId == null) naming = true else c.saveCircle("") },
                 enabled = m.center != null,
@@ -194,9 +194,9 @@ internal fun PickingCard(c: CoverageSweepController, m: CoverageMode.Picking, mo
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Wraps to a second line instead of squeezing a long (Czech) label into a few letters per line.
+        FlowRow(horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = { c.cancelTool() }, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(android.R.string.cancel)) }
-            Spacer(Modifier.weight(1f))
             Button(onClick = { naming = true }, enabled = cand != null, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_save)) }
         }
     }

@@ -1,5 +1,7 @@
 package app.fieldtick.ui.live
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
 import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatterySaver
@@ -19,7 +21,9 @@ import app.fieldtick.app
 import app.fieldtick.designsystem.FtBanner
 import app.fieldtick.designsystem.FtTone
 import app.fieldtick.ui.connect.BatteryExemption
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * Battery optimisation is only ever a recommendation (Play policy flags apps that request the exemption
@@ -34,13 +38,12 @@ object BatteryRecommendation {
     fun shouldShow(running: Boolean, startedAtWallMs: Long?, nowWallMs: Long, exempt: Boolean, dismissed: Boolean): Boolean =
         running && !exempt && !dismissed && startedAtWallMs != null && nowWallMs - startedAtWallMs >= MIN_RUNNING_MS
 
-    private const val PREFS = "jit_permissions"
     private const val KEY_DISMISSED = "battery_card_dismissed"
 
-    fun dismissed(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_DISMISSED, false)
+    fun dismissed(context: Context): Boolean = SharedPreferencesKeyValueStore.open(context, PrefsFiles.JIT_PERMISSIONS).getBoolean(KEY_DISMISSED, false)
 
     fun dismiss(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_DISMISSED, true).apply()
+        SharedPreferencesKeyValueStore.open(context, PrefsFiles.JIT_PERMISSIONS).edit { putBoolean(KEY_DISMISSED, true) }
     }
 }
 
@@ -50,7 +53,9 @@ fun rememberBatteryRecommendation(): (@Composable () -> Unit)? {
     val context = LocalContext.current
     val survey by context.app.graph.state.collectAsStateWithLifecycle()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var dismissed by remember { mutableStateOf(BatteryRecommendation.dismissed(context)) }
+    // Starts hidden and reads the stored choice off the main thread (the first SharedPreferences read is disk I/O).
+    var dismissed by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { dismissed = withContext(Dispatchers.IO) { BatteryRecommendation.dismissed(context) } }
     var exempt by remember { mutableStateOf(BatteryExemption.isExempt(context)) }
     LaunchedEffect(survey.isRunning) {
         while (survey.isRunning) {

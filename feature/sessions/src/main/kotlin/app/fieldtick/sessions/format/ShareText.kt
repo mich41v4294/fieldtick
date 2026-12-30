@@ -94,7 +94,7 @@ object ShareText {
     /** The find as public text sees it: model instead of serial, no note, no photo name. */
     fun publicFind(f: FindItem): ExportFind =
         SessionsMapper.exportFind(f).copy(device = f.deviceModel.ifBlank { null }, note = "", photoFileName = null).let {
-            // "Placed on map" without a reading: print "—", never "0 µSv/h".
+            // "Placed on map" without a reading: print "–", never "0 µSv/h".
             if (f.hasReading) it else it.copy(doseRateMicroSvH = Double.NaN, cps = null, ratio = null)
         }
 }

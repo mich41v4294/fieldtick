@@ -1,5 +1,7 @@
 package app.fieldtick.ui.connect
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -9,7 +11,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -24,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.companion.DetectorCompanion
@@ -34,6 +34,7 @@ import app.fieldtick.ui.permissions.JitFeature
 import app.fieldtick.ui.permissions.PermissionGateState
 import app.fieldtick.ui.permissions.PermissionLogic
 import app.fieldtick.ui.permissions.PermissionStatus
+import app.fieldtick.android.isGranted
 import app.fieldtick.ui.permissions.rememberPermissionGate
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -46,31 +47,31 @@ object SurveyPermissions {
     val bluetooth: List<String> = listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
 
     /** Notifications: the survey runs without them, but alarms and the ongoing notification stay hidden. */
-    val notifications: List<String> = if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
+    val notifications: List<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
 
     /** Optional: the GPS track and find positions. */
     val location: List<String> = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 
     fun granted(context: Context, permission: String): Boolean =
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+        context.isGranted(permission)
 
     fun bluetoothGranted(context: Context): Boolean = bluetooth.all { granted(context, it) }
 
     /** Permissions asked at least once (a denial without rationale then means "don't ask again"). Kept across restarts. */
     private val asked = HashSet<String>()
-    private var store: android.content.SharedPreferences? = null
+    private var store: app.fieldtick.prefs.KeyValueStore? = null
 
     /** Loads the remembered answers; call once with any context (the application start does). */
     @Synchronized fun init(context: Context) {
         if (store != null) return
-        val prefs = context.applicationContext.getSharedPreferences("permissions_asked", Context.MODE_PRIVATE)
+        val prefs = SharedPreferencesKeyValueStore.open(context, PrefsFiles.PERMISSIONS_ASKED)
         store = prefs
-        asked += prefs.getStringSet("asked", emptySet()).orEmpty()
+        asked += prefs.getStringSet("asked")
     }
 
     @Synchronized fun markAsked(permissions: Collection<String>) {
         asked += permissions
-        store?.edit()?.putStringSet("asked", HashSet(asked))?.apply()
+        store?.edit { putStringSet("asked", HashSet(asked)) }
     }
 
     @Synchronized fun wasAsked(permission: String): Boolean = permission in asked

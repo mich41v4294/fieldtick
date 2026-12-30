@@ -28,9 +28,26 @@ After installing the prerequisites, run the normal build and test suite from the
 ./gradlew build
 ```
 
+Optional reports (never part of `build`): `./gradlew koverHtmlReportUnit -Pfieldtick.coverage=true` runs all unit tests with coverage
+(report in `build/reports/kover/htmlUnit`), and `./gradlew buildHealth -Pfieldtick.dependencyAnalysis=true` lists unused or
+misdeclared dependencies (`build/reports/dependency-analysis/build-health-report.txt`). See [Releasing](docs/RELEASING.md).
+
 Generated documentation and screenshots have their own checks; see [Generated documentation](#generated-documentation) below.
 
+Draft pull requests and pull requests whose base is not `main` (stacked pull requests) get the fast checks only (unit test
+shards, debug build and lint, generated docs, CodeQL, dependency review). The heavy jobs (emulator smoke tests, screenshot
+comparison, release build with R8, build configurations, README screenshots) run when the pull request is ready for review
+and targets `main`, and on `main`: mark it ready before you ask for a merge, and expect those results then.
+Of those, CI runs the release build, build configurations and README screenshots only for pull requests that can
+affect the app, so a documentation-only pull request is checked in a few minutes; a new push cancels the previous run of the
+same pull request, and `main` always runs everything. The tests of every module (including `tools/*`) run in the
+`Unit tests (core|feature|apps)` jobs, which also do the debug build and lint. Details: [CI speed and job slots](docs/RELEASING.md#ci-speed-and-job-slots).
+
 See [Releasing FieldTick](docs/RELEASING.md) for release workflows, signing, and screenshot details.
+
+### Architecture lint rules
+
+Custom Android Lint checks (`tools/lint-rules`) enforce the conventions from AGENTS.md and the style guide in every module's `lintDebug`. What each rule means, how to fix a finding and how the baselines shrink: [docs/LINT_RULES.md](docs/LINT_RULES.md).
 
 ### Fuzzing
 

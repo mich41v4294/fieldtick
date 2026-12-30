@@ -15,6 +15,7 @@ import app.fieldtick.group.MemberState
 import app.fieldtick.groupui.model.GroupStripUi
 import app.fieldtick.groupui.port.GroupSettingsPort
 import app.fieldtick.map.GeoMath
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.notify.NotificationChannels
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.wearbridge.AlarmMessage
@@ -148,7 +149,7 @@ class GroupNotifier(
             return
         }
         if (cfg.notifyMemberAlarms) post(id, name, text, join = false, channel = NotificationChannels.GROUP_ALARMS)
-        if (cfg.mirrorToWatch) runCatching { watch?.sendAlarm(AlarmMessage(AlarmLevel.NOTICE, "$name: $text")) }
+        if (cfg.mirrorToWatch) runCatchingCancellable { watch?.sendAlarm(AlarmMessage(AlarmLevel.NOTICE, "$name: $text")) }
     }
 
     private fun post(

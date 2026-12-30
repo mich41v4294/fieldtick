@@ -9,9 +9,6 @@ import kotlinx.coroutines.flow.Flow
 /** `(scope, memberId)` of a stream. */
 data class GroupStreamKey(val scope: String, val memberId: String)
 
-/** Event header without the payload (never drags the blob into the cursor window). */
-data class GroupEventHeader(val scope: String, val memberId: String, val seq: Long)
-
 data class GroupCoverageCell(val cell: Long, val memberId: String)
 
 /** DAO of the group tables. The [app.fieldtick.data.group.RoomGroupStore] composes these inside transactions. */

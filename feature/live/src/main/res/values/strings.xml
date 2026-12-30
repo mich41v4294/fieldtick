@@ -45,7 +45,6 @@
     <!-- Picture-in-picture window footer: the session dose with its unit ("Dose 0.42 µSv"). -->
     <string name="live_pip_session_dose">Dose %1$s</string>
     <string name="live_tile_no_bg">no bg yet</string>
-    <string name="live_usv" translatable="false">μSv</string>
 
     <!-- Status row -->
     <string name="live_status_battery" tools:ignore="PluralsCandidate">Detector battery %1$d percent</string>
@@ -89,7 +88,6 @@
     <string name="live_set_background">Set background</string>
 
     <!-- Session card -->
-    <string name="live_session">Session</string>
     <string name="live_record">Record</string>
     <string name="live_stop">Stop</string>
     <string name="live_record_options">Recording options</string>
@@ -125,7 +123,6 @@
     <string name="live_bg_unsteady_hint">Readings varied more than counting noise during the capture (a hotspot or changing ground). Outliers were left out, but a new capture on plain ground is more reliable.</string>
     <string name="live_bg_unsteady_recapture">Recapture</string>
     <string name="live_bg_unsteady_keep">Keep</string>
-    <string name="live_bg_set">Background %1$s\u00A0cps · %2$s ago</string>
 
     <!-- Find my detector -->
     <string name="live_find_title">Find your detector</string>
@@ -148,7 +145,6 @@
     <string name="live_chart_empty">No readings in this range yet</string>
     <string name="live_chart_desc">Chart of %1$s over %2$s. Latest %3$s, peak %4$s.</string>
     <string name="live_chart_now">now</string>
-    <string name="live_chart_ago" translatable="false">−%1$s</string>
     <string name="live_ago">%1$s ago</string>
 
     <!-- Rock measurement -->

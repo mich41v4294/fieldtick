@@ -40,6 +40,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.fieldtick.FieldTickApp
 import app.fieldtick.R
 import app.fieldtick.data.storage.FileStore
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.sessions.photo.DecodingPhotoLoader
 import app.fieldtick.sessions.photo.LocalPhotoLoader
 import app.fieldtick.sessions.photo.PhotoLoader
@@ -199,7 +200,7 @@ internal fun RecordsEffects(
                 is RecordsEffect.ShareFile -> {
                     // FileProvider resolves canonical paths (disk reads): not on the main thread.
                     // runCatching would swallow the collector's cancellation (screen left mid-share): rethrow it.
-                    val uri = runCatching { withContext(Dispatchers.IO) { files.uriFor(e.file) } }
+                    val uri = runCatchingCancellable { withContext(Dispatchers.IO) { files.uriFor(e.file) } }
                         .onFailure { if (it is CancellationException) throw it }
                     val ok = runCatching {
                         val uri = uri.getOrThrow()
@@ -215,7 +216,7 @@ internal fun RecordsEffects(
                     if (!ok) toast(R.string.rec_error_no_app)
                 }
                 is RecordsEffect.ShareFiles -> {
-                    val ok = runCatching {
+                    val ok = runCatchingCancellable {
                         val uris = withContext(Dispatchers.IO) { ArrayList(e.files.map { files.uriFor(it) }) }
                         val send = Intent(Intent.ACTION_SEND_MULTIPLE)
                             .setType(e.mime)

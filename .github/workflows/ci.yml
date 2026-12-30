@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+    # ready_for_review: marking a draft ready starts the heavy jobs. A pull request retargeted to main is handled by
+    # ci-retarget.yml (an `edited` trigger here would also run, and cancel, CI on every title edit).
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -25,7 +28,9 @@ concurrency:
 #   docs            generated documentation, permissions table and licence inventories
 #   readme-screenshots  the generated README screenshots
 # release-build, build-variants and readme-screenshots run only when `changes` says the app can be affected (always on
-# main). The job named "Build, unit and Robolectric tests, lint" (the required check, docs/GITHUB_SETUP.md) waits for all
+# main) AND the pull request is heavy: ready for review (not a draft) and targeting the default branch. Drafts and
+# stacked pull requests (base is not the default branch) get the fast checks only, so `changes` reports app=false for
+# them. The `screenshots` comparison has the same gate. The job named "Build, unit and Robolectric tests, lint" (the required check, docs/GITHUB_SETUP.md) waits for all
 # of them and fails unless every one succeeded; a job skipped because nothing relevant changed counts as success there.
 # The shards ("Unit tests (core|feature|apps)", required) always run, so they always report.
 # Every job restores the Gradle state its own job saved on main (pull requests only read it), so a pull request reuses
@@ -48,6 +53,8 @@ jobs:
         id: filter
         env:
           EVENT_NAME: ${{ github.event_name }}
+          # Heavy jobs: not on a draft pull request nor on one that targets another branch than the default one.
+          HEAVY_PR: ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.pull_request.base.ref == github.event.repository.default_branch) }}
         run: .github/scripts/ci-changes.sh
 
   # The release half of `build`: release compile of every module, R8 (app, wear, watch faces) and lintVital.
@@ -420,7 +427,12 @@ jobs:
   # (root build.gradle.kts: never restored from the build cache when a Roborazzi task is requested).
   screenshots:
     name: ${{ github.event_name == 'pull_request' && 'Compare screenshots with the main baseline' || 'Record screenshot baseline (main)' }}
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    # On a pull request only when it is ready for review and targets the default branch (drafts and stacked pull requests
+    # get the fast checks only); on main it records the baseline. Not a required check.
+    if: >-
+      github.ref == 'refs/heads/main' ||
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft &&
+       github.event.pull_request.base.ref == github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:

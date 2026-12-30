@@ -2,6 +2,7 @@ package app.fieldtick.ui.group
 
 import app.fieldtick.group.OutingId
 import app.fieldtick.group.PhotoBlob
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -102,7 +103,7 @@ class GroupPhotoSender(
             memo[name]?.let { out += it; continue }
             val file = photoFile(name)?.takeIf { it.isFile } ?: continue
             val thumb = thumbnailer.thumbnail(file) ?: continue
-            val ref = runCatching { api.addPhoto(id, thumb, thumbnailer.full(file)) }.getOrNull() ?: continue
+            val ref = runCatchingCancellable { api.addPhoto(id, thumb, thumbnailer.full(file)) }.getOrNull() ?: continue
             memo[name] = ref
             out += ref
         }
@@ -151,7 +152,7 @@ class CoreGroupBlobs(
     private suspend fun receivedInfos(): List<app.fieldtick.group.BlobInfo> {
         val s = store() ?: return emptyList()
         val groups = core()?.groups?.value.orEmpty()
-        return groups.flatMap { g -> runCatching { s.blobInfos(g.group.id) }.getOrDefault(emptyList()) }.filter { !it.own && !it.evicted && it.received > 0 }
+        return groups.flatMap { g -> runCatchingCancellable { s.blobInfos(g.group.id) }.getOrDefault(emptyList()) }.filter { !it.own && !it.evicted && it.received > 0 }
     }
 
     companion object {

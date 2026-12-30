@@ -49,6 +49,8 @@ class LiveScreenshotTest {
     ) {
         qualifiers?.let { RuntimeEnvironment.setQualifiers(it) }
         if (dark) RuntimeEnvironment.setQualifiers("+night")
+        // Dialogs and sheets are their own windows and ignore a LocalDensity override: scale the real configuration too.
+        if (fontScale != null) RuntimeEnvironment.setFontScale(fontScale)
         val state = buildState(RuntimeEnvironment.getApplication().resources)
         compose.mainClock.autoAdvance = false
         compose.setContent {

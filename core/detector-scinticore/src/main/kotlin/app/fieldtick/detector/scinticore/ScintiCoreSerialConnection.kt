@@ -151,9 +151,7 @@ class ScintiCoreSerialConnection(
     }
 
     override fun onAbort(reason: String) {
-        val e = DetectorLinkLostException(reason)
-        replies.close(e)
-        data.close(e)
+        failChannels(reason, replies, data)
     }
 
     override suspend fun onClose() {
@@ -197,11 +195,7 @@ class ScintiCoreSerialConnection(
         val r = withTimeoutOrNull(timeoutMs) {
             var resp: ScintiCoreProtocol.Response
             do {
-                resp = try {
-                    replies.receive()
-                } catch (e: ClosedReceiveChannelException) {
-                    throw DetectorLinkLostException("closed")
-                }
+                resp = receiveOrLinkLost(recheck = false) { replies.receive() }
             } while (resp.command != cmd && resp.command != ScintiCoreProtocol.CMD_ERR)
             resp
         } ?: run {
@@ -327,12 +321,7 @@ class ScintiCoreSerialConnection(
             }
             val now = env.clock.elapsedMs()
             if (now < nextPollMs) {
-                val item = try {
-                    data.receiveWithin(nextPollMs - now)
-                } catch (e: ClosedReceiveChannelException) {
-                    checkUsable()
-                    throw DetectorLinkLostException("closed")
-                }
+                val item = receiveOrLinkLost { data.receiveWithin(nextPollMs - now) }
                 if (item != null) {
                     drainInbound(item)?.let { emit(it) }
                     continue

@@ -369,7 +369,7 @@ private fun ColumnScope.BackgroundStep(state: RockWizardUiState) {
             val cps = state.backgroundCps
             if (cps != null) {
                 Text(
-                    LiveFormat.cps(cps) + "\u00A0cps" + (state.backgroundMicroSvH?.let { " · " + LiveFormat.doseRateText(it, state.unit) } ?: ""),
+                    LiveFormat.cps(cps) + "\u00A0cps" + (state.backgroundMicroSvH?.let { " · " + LiveFormat.noBreakUnit(LiveFormat.doseRateText(it, state.unit)) } ?: ""),
                     style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
                     fontWeight = FontWeight.Bold,
                 )
@@ -408,7 +408,7 @@ private fun ColumnScope.SearchStep(state: RockWizardUiState, actions: RockWizard
             Text(
                 listOfNotNull(
                     state.cps?.let { LiveFormat.cps(it) + "\u00A0cps" },
-                    state.doseRateMicroSvH?.let { LiveFormat.doseRateText(it, state.unit) },
+                    state.doseRateMicroSvH?.let { LiveFormat.noBreakUnit(LiveFormat.doseRateText(it, state.unit)) },
                     state.sigma?.let { LiveFormat.sigma(it) },
                 ).joinToString("  ·  "),
                 style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
@@ -558,7 +558,7 @@ private fun ColumnScope.ResultStep(state: RockWizardUiState, actions: RockWizard
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 Text(
-                    " ± " + LiveFormat.doseRateLike(r.netMicroSvHSigma, r.netMicroSvH, state.unit) + " " + LiveFormat.doseRateUnit(r.netMicroSvH, state.unit),
+                    " ± " + LiveFormat.doseRateLike(r.netMicroSvHSigma, r.netMicroSvH, state.unit) + "\u00A0" + LiveFormat.noBreakUnit(LiveFormat.doseRateUnit(r.netMicroSvH, state.unit)),
                     style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(bottom = 10.dp),

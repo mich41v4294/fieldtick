@@ -124,13 +124,13 @@ internal fun AlarmScreen(a: ActiveAlarm, onAck: () -> Unit) {
       // Fixed geometry on the round display: beyond 1.5x the value line and the OK button collide.
       CapFontScale {
         Box(Modifier.fillMaxSize().background(bg), contentAlignment = Alignment.Center) {
+            // Small (40 mm) watches: drop the icon and keep one line of text so the value stays above the button.
+            val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 210
             Column(
-                Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 30.dp, bottom = 80.dp),
+                Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = if (compact) 24.dp else 30.dp, bottom = if (compact) 74.dp else 80.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                // Small (40 mm) watches: drop the icon and keep one line of text so the value stays above the button.
-                val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 210
                 if (!compact) {
                     Icon(
                         painterResource(if (a.level == AlarmLevel.CONNECTION_LOST) R.drawable.ic_phone else R.drawable.ic_warning),
@@ -149,7 +149,8 @@ internal fun AlarmScreen(a: ActiveAlarm, onAck: () -> Unit) {
                     maxLines = 1,
                     autoSize = WearType.alarmTitleAutoSize,
                 )
-                if (a.text.isNotEmpty() && a.text != title) {
+                // 40 mm: a local alarm (title + hint) drops its text line, which only repeats the title and was cut to "Z telefónu neprich…".
+                if (a.text.isNotEmpty() && a.text != title && !(compact && a.local)) {
                     Text(
                         app.fieldtick.wear.logic.SurfaceFormat.display(a.text),
                         color = fg,
@@ -164,11 +165,14 @@ internal fun AlarmScreen(a: ActiveAlarm, onAck: () -> Unit) {
                         stringResource(R.string.alarm_local_hint),
                         color = fg,
                         style = WearType.alarmHint(),
-                        maxLines = if (compact) 1 else 2,
+                        // Two lines also on 40 mm watches: the hint is the only instruction on the phone-lost alarm.
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 } else if (f != null && f.doseRateMicroSvH.isFinite()) {
-                    val valueLine = "${app.fieldtick.wear.logic.SurfaceFormat.rate(f.doseRateMicroSvH)} · ${Fmt.ratio(f.backgroundRatio)}"
+                    // The alarm text usually already names the dose rate: do not print it twice.
+                    val rate = app.fieldtick.wear.logic.SurfaceFormat.rate(f.doseRateMicroSvH)
+                    val valueLine = if (a.text.contains(rate.value)) Fmt.ratio(f.backgroundRatio) else "$rate · ${Fmt.ratio(f.backgroundRatio)}"
                     if (compact) {
                         // One line that shrinks to fit: the ratio (the key info) must never be cut off.
                         BasicText(

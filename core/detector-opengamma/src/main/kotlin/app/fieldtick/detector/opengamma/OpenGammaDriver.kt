@@ -39,7 +39,6 @@ import app.fieldtick.detector.framing.FramerOutput
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.selects.onTimeout
@@ -172,10 +171,7 @@ class OpenGammaConnection(
     }
 
     override fun onAbort(reason: String) {
-        val e = DetectorLinkLostException(reason)
-        data.close(e)
-        textReplies.close(e)
-        spectrumReplies.close(e)
+        failChannels(reason, data, textReplies, spectrumReplies)
     }
 
     override suspend fun onClose() {
@@ -205,11 +201,7 @@ class OpenGammaConnection(
                 while (env.clock.elapsedMs() < deadline) {
                     val wait = if (lines.isEmpty()) (deadline - env.clock.elapsedMs()) else minOf(quietMs, deadline - env.clock.elapsedMs())
                     if (wait <= 0L) break
-                    val line = try {
-                        textReplies.receiveWithin(wait)
-                    } catch (_: ClosedReceiveChannelException) {
-                        throw DetectorLinkLostException("closed")
-                    } ?: break
+                    val line = receiveOrLinkLost(recheck = false) { textReplies.receiveWithin(wait) } ?: break
                     lines += line
                 }
                 lines
@@ -224,12 +216,8 @@ class OpenGammaConnection(
             awaitingSpectrum = true
             try {
                 sendCommand(OpenGammaProtocol.CMD_READ_SPECTRUM)
-                try {
-                    spectrumReplies.receiveWithin(timeoutMs)
-                        ?: throw DetectorTimeoutException("Open Gamma Detector: no spectrum reply within $timeoutMs ms")
-                } catch (_: ClosedReceiveChannelException) {
-                    throw DetectorLinkLostException("closed")
-                }
+                receiveOrLinkLost(recheck = false) { spectrumReplies.receiveWithin(timeoutMs) }
+                    ?: throw DetectorTimeoutException("Open Gamma Detector: no spectrum reply within $timeoutMs ms")
             } finally {
                 awaitingSpectrum = false
             }
@@ -323,12 +311,7 @@ class OpenGammaConnection(
                 }
                 lastSpectrumAtMs = now0 - POLL_AFTER_MS + NOMINAL_INTERVAL_MS
             }
-            val item = try {
-                data.receiveWithin(NOMINAL_INTERVAL_MS) ?: continue
-            } catch (_: ClosedReceiveChannelException) {
-                checkUsable()
-                throw DetectorLinkLostException("closed")
-            }
+            val item = receiveOrLinkLost { data.receiveWithin(NOMINAL_INTERVAL_MS) } ?: continue
             val now = env.clock.elapsedMs()
             val wall = env.clock.wallMs()
             when (item) {

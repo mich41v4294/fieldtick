@@ -39,7 +39,6 @@ import app.fieldtick.detector.framing.FramerOutput
 import app.fieldtick.detector.readDeviceInformation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeoutOrNull
@@ -128,9 +127,7 @@ class BGeigieConnection(
     }
 
     override fun onAbort(reason: String) {
-        val e = DetectorLinkLostException(reason)
-        first.completeExceptionally(e)
-        data.close(e)
+        first.completeExceptionally(failChannels(reason, data))
     }
 
     override suspend fun onClose() { data.close() }
@@ -175,7 +172,7 @@ class BGeigieConnection(
     override fun events(): Flow<DetectorEvent> = flow {
         while (true) {
             checkUsable()
-            val item = try { data.receive() } catch (e: ClosedReceiveChannelException) { checkUsable(); throw DetectorLinkLostException("closed") }
+            val item = receiveOrLinkLost { data.receive() }
             val now = env.clock.elapsedMs()
             val wall = env.clock.wallMs()
             when (item) {

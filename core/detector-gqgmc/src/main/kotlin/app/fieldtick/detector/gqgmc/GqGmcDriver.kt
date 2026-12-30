@@ -37,7 +37,6 @@ import java.io.ByteArrayOutputStream
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeoutOrNull
@@ -116,7 +115,7 @@ class GqGmcConnection(
     }
 
     override fun onAbort(reason: String) {
-        inboundBytes.close(DetectorLinkLostException(reason))
+        failChannels(reason, inboundBytes)
     }
 
     override suspend fun onClose() {
@@ -149,12 +148,9 @@ class GqGmcConnection(
             receiveBuffer.reset()
             return pending
         }
-        return try {
+        return receiveOrLinkLost("GQ GMC stream closed") {
             if (timeoutMs == Long.MAX_VALUE) inboundBytes.receive()
             else withTimeoutOrNull(timeoutMs) { inboundBytes.receive() }
-        } catch (e: ClosedReceiveChannelException) {
-            checkUsable()
-            throw DetectorLinkLostException("GQ GMC stream closed")
         }
     }
 

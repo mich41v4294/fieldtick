@@ -14,6 +14,9 @@ and the design note of the area you touch in [docs/design/](docs/design/).
 - Required checks: "Build, unit and Robolectric tests, lint", "Unit tests (core|feature|apps)", "Analyze (actions)",
   "Dependency review". Smoke tests (API 34 emulator) and the screenshot comparison are informational but should be green.
   A red check is investigated, not re-run blindly; known flaky tests get a root-cause fix.
+- Drafts and stacked PRs (base is not `main`) get only the fast checks; the heavy jobs (smoke tests, screenshot comparison,
+  release build, build configurations, README screenshots) run when the PR targets `main` and is ready for review. Open work
+  as a draft, and mark it ready (against `main`) to run them before merge.
 - Never merge the release-please pull request ("chore: release x.y.z") without the maintainer's explicit OK.
 - Commits and PRs carry **no AI attribution** (no `Co-Authored-By` lines for assistants, no "Generated with …" footers).
 - Don't force-push `main`, don't rewrite published history, don't change repository settings or secrets unless asked.

@@ -138,7 +138,6 @@
     <string name="cm_zoom_in_load">zoom in to load</string>
     <string name="cm_route_partial">Only the first %1$d of %2$d readings are loaded; min, average and max cover those.</string>
     <string name="cm_fit_route">Fit route to map</string>
-    <string name="cm_pull_down_sheet">Pull down to close</string>
     <string name="cm_type_areas">Areas of interest</string>
     <string name="cm_area_inside">Inside</string>
     <string name="cm_info_size">Size</string>

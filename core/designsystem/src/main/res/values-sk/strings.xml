@@ -29,4 +29,6 @@
         <item quantity="many">pred %1$d\u00A0dňa</item>
         <item quantity="other">pred %1$d\u00A0dňami</item>
     </plurals>
+    <string name="ft_ds_sheet_close">Zavrieť</string>
+    <string name="ft_ds_sheet_pull_down">Potiahnutím nadol zavrieť</string>
 </resources>

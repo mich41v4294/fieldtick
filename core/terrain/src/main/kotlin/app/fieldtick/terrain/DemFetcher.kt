@@ -5,6 +5,7 @@ import app.fieldtick.model.terrain.DemGrid
 import app.fieldtick.model.terrain.TerrainInfo
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import app.fieldtick.net.FieldTickHttp
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
@@ -180,7 +181,7 @@ class DemFetcher(
 
     companion object {
         /** A fetcher with its own HTTP client (callers outside this module need no OkHttp dependency). */
-        fun create(userAgent: String): DemFetcher = DemFetcher(OkHttpClient(), userAgent)
+        fun create(userAgent: String): DemFetcher = DemFetcher(FieldTickHttp.client(), userAgent)
 
         const val MARGIN_M = 40.0
         const val MAX_TILES = 25

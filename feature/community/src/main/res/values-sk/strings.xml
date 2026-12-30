@@ -144,7 +144,6 @@
     <string name="cm_zoom_in_load">priblížte na načítanie</string>
     <string name="cm_route_partial">Načítaných je len prvých %1$d z %2$d meraní; minimum, priemer a maximum platia len pre ne.</string>
     <string name="cm_fit_route">Prispôsobiť trasu mape</string>
-    <string name="cm_pull_down_sheet">Potiahnutím nadol zavrieť</string>
     <string name="cm_type_areas">Záujmové oblasti</string>
     <string name="cm_area_inside">Vnútri</string>
     <string name="cm_info_size">Rozloha</string>

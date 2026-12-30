@@ -29,4 +29,6 @@
         <item quantity="many">před %1$d\u00A0dne</item>
         <item quantity="other">před %1$d\u00A0dny</item>
     </plurals>
+    <string name="ft_ds_sheet_close">Zavřít</string>
+    <string name="ft_ds_sheet_pull_down">Stáhnout pro zavření</string>
 </resources>

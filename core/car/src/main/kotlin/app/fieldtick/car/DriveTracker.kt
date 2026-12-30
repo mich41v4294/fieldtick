@@ -1,5 +1,7 @@
 package app.fieldtick.car
 
+import app.fieldtick.geo.DistanceAccumulator
+import app.fieldtick.geo.DistanceFilterConfig
 import app.fieldtick.model.chart.Series
 import app.fieldtick.model.coverage.Geo
 import app.fieldtick.model.coverage.GeoPoint
@@ -22,6 +24,14 @@ class DriveTracker(val params: CarParams = CarParams()) {
         var lengthM = first.distanceM
     }
 
+    /**
+     * Jitter-proof travelled distance (shared with the walk recorder). Accuracy and impossible-jump rejection are already
+     * done here ([DriveParams.maxAccuracyM], [DriveParams.maxPlausibleSpeedMps]), so the accumulator only applies the
+     * anchor gate: standing in traffic or parked with the engine on adds nothing.
+     */
+    private val accumulator = DistanceAccumulator(
+        DistanceFilterConfig.DRIVE.copy(maxAccuracyM = Double.MAX_VALUE, maxSpeedMps = Double.POSITIVE_INFINITY),
+    )
     private val fixes = ArrayDeque<Fx>()
     private val recent = ArrayDeque<DriveSample>()
     private val baselineCps = ArrayDeque<Double>()
@@ -119,17 +129,16 @@ class DriveTracker(val params: CarParams = CarParams()) {
         }
         p!!
 
-        var step = 0.0
         val lf = lastFix
         if (lf != null) {
             val gapMs = s.wallMs - lf.wallMs
-            step = Geo.distanceM(lf.p, p)
-            val glitch = gapMs > 0 && step / (gapMs / 1000.0) > params.maxPlausibleSpeedMps
+            val raw = Geo.distanceM(lf.p, p)
+            val glitch = gapMs > 0 && raw / (gapMs / 1000.0) > params.maxPlausibleSpeedMps
             if (gapMs > params.maxGapMs || glitch) {
                 closeBin(out); out += DriveEvent.Gap(s.wallMs); breakTrack()
-                step = 0.0
             }
         }
+        val step = accumulator.add(s.wallMs, p.lat, p.lon, accuracy?.toDouble(), s.speedMps?.toDouble())
         val fx = Fx(s.wallMs, p, accuracy)
         val speed = windowedSpeed(fx, s.speedMps)
         fixes.addLast(fx)
@@ -238,6 +247,7 @@ class DriveTracker(val params: CarParams = CarParams()) {
     private fun breakTrack() {
         fixes.clear()
         lastFix = null
+        accumulator.restart()
     }
 
     private fun windowedSpeed(now: Fx, dopplerMps: Float?): Double {

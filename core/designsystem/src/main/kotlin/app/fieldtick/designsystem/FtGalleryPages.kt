@@ -85,7 +85,7 @@ internal fun GalleryButtons() {
     }
     FtSection(header = "Connected toggle buttons") {
         var selected by remember { mutableIntStateOf(1) }
-        val labels = listOf("1 min", "5 min", "1 h", "All")
+        val labels = listOf("1\u00A0min", "5\u00A0min", "1\u00A0h", "All")
         Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupGap)) {
             labels.forEachIndexed { i, label ->
                 ToggleButton(

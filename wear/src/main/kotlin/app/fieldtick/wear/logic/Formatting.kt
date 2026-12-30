@@ -70,15 +70,4 @@ object Fmt {
 
     /** "±12%" relative error. */
     fun errPct(p: Float): String = if (!p.isFinite() || p < 0f) "" else "±${(p + 0.5f).toInt()}%"
-
-    /** Compact age: "now", "8 s", "3 min", "2 h". */
-    fun age(ms: Long): String {
-        val s = abs(ms) / 1000
-        return when {
-            s < 2 -> "0 s"
-            s < 120 -> "$s s"
-            s < 7200 -> "${s / 60} min"
-            else -> "${s / 3600} h"
-        }
-    }
 }

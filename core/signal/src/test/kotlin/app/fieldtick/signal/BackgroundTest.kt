@@ -2,6 +2,7 @@ package app.fieldtick.signal
 
 import app.fieldtick.model.DetectorProfile
 import app.fieldtick.model.Sample
+import app.fieldtick.model.chart.Series
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -49,7 +50,7 @@ class BackgroundTest {
         }
         // ~60 s (+ the 20 s device filter) at 20 cps → ≈ 2.7 % relative. Captures that contain a device
         // filter restart scatter more and are (conservatively) inflated.
-        assertThat(Stats.median(rel.toDoubleArray())).isWithin(0.005).of(0.027)
+        assertThat(Series.median(rel.toDoubleArray())).isWithin(0.005).of(0.027)
         assertThat(rel.max()).isLessThan(0.08)
         val meanPull = pulls.average()
         val rmsPull = kotlin.math.sqrt(pulls.sumOf { it * it } / pulls.size)
@@ -95,7 +96,7 @@ class BackgroundTest {
             chi2 += state.chi2PerDof
         }
         assertThat(flagged).isAtMost(4) // ≤ 2 % false "unsteady" prompts
-        assertThat(Stats.median(chi2.toDoubleArray())).isWithin(0.6).of(1.0)
+        assertThat(Series.median(chi2.toDoubleArray())).isWithin(0.6).of(1.0)
     }
 
     @Test

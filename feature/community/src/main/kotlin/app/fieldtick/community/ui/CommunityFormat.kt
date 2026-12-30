@@ -1,9 +1,5 @@
 package app.fieldtick.community.ui
 
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import app.fieldtick.community.R
 import app.fieldtick.community.data.Reading
 import app.fieldtick.model.UnitFormat
 import java.time.Instant
@@ -70,20 +66,5 @@ object CommunityFormat {
         val names = if (locale.language == "cs" || locale.language == "sk") arrayOf("S", "SV", "V", "JV", "J", "JZ", "Z", "SZ") else arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
         val i = (((deg % 360 + 360) % 360 + 22.5) / 45).toInt() % 8
         return names[i]
-    }
-}
-
-/** "just now", "12 min ago", "3 h ago", "5 d ago". */
-@Composable
-fun ago(thenMs: Long, nowMs: Long): String {
-    val d = (nowMs - thenMs).coerceAtLeast(0)
-    val min = (d / 60_000).toInt()
-    val h = (d / 3_600_000).toInt()
-    val days = (d / 86_400_000).toInt()
-    return when {
-        min < 1 -> stringResource(R.string.cm_ago_now)
-        min < 60 -> pluralStringResource(R.plurals.cm_ago_min, min, min)
-        h < 48 -> pluralStringResource(R.plurals.cm_ago_h, h, h)
-        else -> pluralStringResource(R.plurals.cm_ago_d, days, days)
     }
 }

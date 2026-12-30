@@ -9,6 +9,7 @@ import app.fieldtick.community.data.CommunityPoint
 import app.fieldtick.community.data.CommunityPointDetail
 import app.fieldtick.community.data.CommunityRouteDetail
 import app.fieldtick.community.data.CommunitySearchHit
+import app.fieldtick.community.data.LenientTime
 import app.fieldtick.community.data.RecordKind
 import app.fieldtick.community.data.RouteSample
 import app.fieldtick.map.GeoBounds
@@ -18,9 +19,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
@@ -165,16 +163,11 @@ object SafecastJson {
     }
 
     private val SLASHED = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss Z")
-    private val SPACED = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+    private val LOCAL_FORMATS = listOf(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"), DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
     /** Epoch ms of a Safecast timestamp (UTC when no zone is given), or null. */
     fun time(s: String?): Long? {
         val t = s?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        runCatching { return OffsetDateTime.parse(t).toInstant().toEpochMilli() }
-        runCatching { return Instant.parse(t).toEpochMilli() }
-        runCatching { return OffsetDateTime.parse(t, SLASHED).toInstant().toEpochMilli() }
-        runCatching { return LocalDateTime.parse(t.take(19), SPACED).toInstant(ZoneOffset.UTC).toEpochMilli() }
-        runCatching { return LocalDateTime.parse(t.take(19)).toInstant(ZoneOffset.UTC).toEpochMilli() }
-        return null
+        return LenientTime.iso(t) ?: LenientTime.withOffset(t, SLASHED) ?: LenientTime.local(t.take(19), ZoneOffset.UTC, LOCAL_FORMATS)
     }
 }

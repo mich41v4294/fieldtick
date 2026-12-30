@@ -195,7 +195,7 @@ private fun SnapshotCard(
                     maxLines = 1,
                 )
                 Text(
-                    stringResource(R.string.sp_list_meta, Fmt.duration(item.durationS), countsText(item.totalCounts)) +
+                    stringResource(R.string.sp_list_meta, UnitFormat.durationExact((item.durationS * 1000).toLong()), countsText(item.totalCounts)) +
                         (item.device?.let { " · $it" } ?: ""),
                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     color = scheme.onSurfaceVariant,

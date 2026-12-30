@@ -5,7 +5,6 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -17,6 +16,7 @@ import app.fieldtick.notify.NotificationChannels
 import app.fieldtick.app
 import app.fieldtick.engine.android.AndroidAlarmNotifier
 import app.fieldtick.group.GroupFeed
+import app.fieldtick.ui.permissions.isGranted
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,7 +47,7 @@ class GroupPositionService : LifecycleService() {
         val ok = runCatching {
             ServiceCompat.startForeground(this, NOTIF_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         }.isSuccess
-        val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val fine = isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
         if (!ok || !fine) {
             stopSelf()
             return START_NOT_STICKY
@@ -124,7 +124,7 @@ class GroupPositionService : LifecycleService() {
         }
 
         internal fun locationHeld(context: Context): Boolean =
-            context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            context.isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
 
         fun stop(context: Context) {
             context.startService(Intent(context, GroupPositionService::class.java).setAction(ACTION_STOP))

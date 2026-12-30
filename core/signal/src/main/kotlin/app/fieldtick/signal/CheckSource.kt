@@ -1,5 +1,6 @@
 package app.fieldtick.signal
 
+import app.fieldtick.model.chart.Series
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -95,7 +96,7 @@ class RateCounter(
     fun estimate(): RateEstimate? {
         if (n == 0) return null
         val mean = sumCps / n
-        val teff = Stats.median(teffs.toDoubleArray())
+        val teff = Series.median(teffs.toDoubleArray())
         val spanS = creditedMs / 1000.0
         val sinceStartS = (first - startElapsedMs + creditedMs) / 1000.0
         val t = max(min(Stats.combinedTimeS(teff, spanS), sinceStartS), 1e-3)

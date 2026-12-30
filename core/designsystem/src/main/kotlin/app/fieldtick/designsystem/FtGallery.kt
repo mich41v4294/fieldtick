@@ -37,6 +37,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -47,7 +52,7 @@ import app.fieldtick.model.AlarmLevel
 
 /** A scrolling page showing every shared component; drives previews and screenshot tests.
  * Pages: 0 rows and status, 1 feedback, 2 buttons, 3 labels and misc, 4 tokens, 5 sheets, 6 cards and states,
- * 7 controls: inputs, choices, actions ([GALLERY_PAGES]).
+ * 7 controls: inputs, choices, actions, 8 charts ([GALLERY_PAGES]).
  * Every new design-system component gets an entry here; GalleryCoverageTest fails otherwise. */
 @Composable
 internal fun FtGallery(page: Int = 0) {
@@ -83,6 +88,7 @@ internal fun FtGallery(page: Int = 0) {
                     item { GalleryChoices() }
                     item { GalleryActions() }
                 }
+                8 -> item { GalleryCharts() }
                 else -> item { GalleryTokens() }
             }
         }
@@ -343,6 +349,49 @@ private fun GalleryActions() {
     }
 }
 
+@Composable
+private fun GalleryCharts() {
+    val style = rememberFtChartStyle()
+    val samples = remember { listOf(0.2f, 0.35f, 0.3f, 0.55f, 0.5f, 0.8f, 0.65f, 0.7f, 0.45f, 0.5f) }
+    FtSection(header = "Charts", supporting = "Hand-drawn charts share one style: grid, axis text, stroke widths and alphas.") {
+        Canvas(Modifier.fillMaxWidth().height(96.dp)) {
+            val w = size.width
+            val h = size.height
+            for (i in 0..3) {
+                val y = h * i / 3f
+                drawLine(style.grid, Offset(0f, y), Offset(w, y), FtChartStroke.hairline.toPx())
+            }
+            for (i in 0..4) {
+                val x = w * i / 4f
+                drawLine(style.gridMinor, Offset(x, 0f), Offset(x, h), FtChartStroke.hairline.toPx())
+            }
+            val points = samples.mapIndexed { i, v -> Offset(w * i / (samples.size - 1), h * (1f - v)) }
+            val line = Path().apply { points.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
+            val area = Path().apply { addPath(line); lineTo(w, h); lineTo(0f, h); close() }
+            drawPath(area, style.band(style.line))
+            drawPath(line, style.line, style = Stroke(style.lineWidth.toPx()))
+            val cx = w * 0.6f
+            drawLine(style.cursor, Offset(cx, 0f), Offset(cx, h), FtChartStroke.guide.toPx())
+        }
+        Text("0\u00A0s   30\u00A0s   60\u00A0s", style = style.axisText)
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.l), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            FtChartLegendItem("Dose rate") { FtLegendLine(listOf(style.line)) }
+            FtChartLegendItem("By level") { FtLegendLine(listOf(LevelColors.calm, LevelColors.warning, LevelColors.danger)) }
+            FtChartLegendItem("Threshold") { FtLegendLine(listOf(LevelColors.warning), thin = true) }
+            FtChartLegendItem("Peak") { FtLegendDot(LevelColors.notice) }
+        }
+        Text(
+            "FtChartAlpha: grid ${FtChartAlpha.grid}, gridSunlight ${FtChartAlpha.gridSunlight}, gridMinor ${FtChartAlpha.gridMinor}, " +
+                "band ${FtChartAlpha.band}, bandSunlight ${FtChartAlpha.bandSunlight}, cursor ${FtChartAlpha.cursor}",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        val now = 10L * 24 * 3_600_000
+        listOf(30_000L, 5 * 60_000L, 3 * 3_600_000L, 2 * 24 * 3_600_000L).forEach { age ->
+            Text("Updated " + ftAgoText(now - age, now), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
 @Preview(showBackground = true, widthDp = 412, heightDp = 1500)
 @Composable
 private fun FtGalleryRowsPreview() = FieldTickTheme(colorScheme = FieldTickPalettes.light) { FtGallery(0) }
@@ -352,4 +401,4 @@ private fun FtGalleryRowsPreview() = FieldTickTheme(colorScheme = FieldTickPalet
 private fun FtGalleryFeedbackDarkPreview() = FieldTickTheme(colorScheme = FieldTickPalettes.dark, darkTheme = true) { FtGallery(1) }
 
 /** Number of gallery pages. */
-internal const val GALLERY_PAGES = 8
+internal const val GALLERY_PAGES = 9

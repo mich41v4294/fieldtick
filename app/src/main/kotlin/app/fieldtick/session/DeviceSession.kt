@@ -2,12 +2,18 @@ package app.fieldtick.session
 
 import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.hardware.usb.UsbDevice
 import app.fieldtick.audiopulse.android.AudioInputInfo
 import app.fieldtick.audiopulse.android.AudioInputTransport
 import app.fieldtick.ble.BtSppTransport
 import app.fieldtick.ble.GattTransport
+import app.fieldtick.ui.permissions.isGranted
+import app.fieldtick.model.coroutines.runCatchingCancellable
+import app.fieldtick.usb.OpenableTransport
+import app.fieldtick.usb.UsbBulkTransport
+import app.fieldtick.usb.UsbDeviceMonitor
+import app.fieldtick.usb.UsbProbeTables
+import app.fieldtick.usb.UsbSerialTransport
 import app.fieldtick.codec.toHex
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.Channel as LinkChannel
@@ -50,9 +56,6 @@ import app.fieldtick.model.GeoFix
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.Sample
 import app.fieldtick.model.TransportKind
-import app.fieldtick.model.coroutines.runCatchingCancellable
-import app.fieldtick.usb.OpenableTransport
-import app.fieldtick.usb.UsbDeviceMonitor
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -1009,7 +1012,7 @@ class DeviceSession(
                             e is UsbBlockedWhileLockedException -> LinkProblem.UnlockRequired(e.message ?: "Unlock phone to reconnect USB")
                             e is UsbPermissionDeniedException -> LinkProblem.PermissionDenied(LinkKind.USB, e.message ?: "USB permission denied")
                             e is UsbDetachedException -> LinkProblem.Detached(e.message ?: "USB device detached")
-                            target is Target.Audio && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ->
+                            target is Target.Audio && !context.isGranted(Manifest.permission.RECORD_AUDIO) ->
                                 LinkProblem.PermissionDenied(LinkKind.AUDIO, e.message ?: "Microphone permission required")
                             activePolicy is LinkReconnectPolicy.LanPauseOnLoss && !_state.value.networkAvailable -> LinkProblem.NetworkUnavailable
                             else -> null

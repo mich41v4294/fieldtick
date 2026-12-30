@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -55,7 +54,11 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtChartLegendItem
+import app.fieldtick.designsystem.FtLegendDot
+import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.TrimColors
+
 import app.fieldtick.export.KeptRange
 import app.fieldtick.export.ShareTrim
 import app.fieldtick.export.TrimSpec
@@ -260,26 +263,15 @@ fun trimSummary(cut: TrimCut): String {
 
 @Composable
 private fun TrimLegend() {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        LegendItem(Color(TrimColors.START_ARGB), CircleShape, stringResource(R.string.st_trim_legend_start))
-        LegendItem(Color(TrimColors.END_ARGB), RoundedCornerShape(2.dp), stringResource(R.string.st_trim_legend_end))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(FtSpacing.m), verticalArrangement = Arrangement.spacedBy(FtSpacing.xxs)) {
+        FtChartLegendItem(stringResource(R.string.st_trim_legend_start)) { FtLegendDot(Color(TrimColors.START_ARGB)) }
+        FtChartLegendItem(stringResource(R.string.st_trim_legend_end)) { FtLegendDot(Color(TrimColors.END_ARGB), RoundedCornerShape(2.dp)) }
+        FtChartLegendItem(stringResource(R.string.st_trim_legend_cut)) {
             Canvas(Modifier.width(20.dp).height(4.dp)) {
                 drawLine(Color(TrimColors.CUT_ARGB), Offset(0f, size.height / 2), Offset(size.width, size.height / 2), strokeWidth = size.height,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f)))
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())))
             }
-            Spacer(Modifier.size(6.dp))
-            Text(stringResource(R.string.st_trim_legend_cut), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    }
-}
-
-@Composable
-private fun LegendItem(color: Color, shape: androidx.compose.ui.graphics.Shape, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(10.dp).clip(shape).background(color))
-        Spacer(Modifier.size(6.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

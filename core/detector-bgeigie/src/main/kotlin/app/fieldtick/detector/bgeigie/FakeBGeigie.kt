@@ -3,6 +3,7 @@ package app.fieldtick.detector.bgeigie
 import app.fieldtick.detector.DeviceInformation
 import app.fieldtick.detector.PeripheralLink
 import app.fieldtick.detector.SimulatedPeripheral
+import app.fieldtick.model.sim.SimRandom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -11,7 +12,6 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.UUID
-import kotlin.math.exp
 import kotlin.random.Random
 
 /**
@@ -45,7 +45,7 @@ class FakeBGeigie(
     var gpsFix = true
 
     init {
-        if (!warmUp) repeat(12) { window.addLast(poisson(cps * 5)) }
+        if (!warmUp) repeat(12) { window.addLast(SimRandom.poisson(random, cps * 5)) }
         total = window.sum()
     }
 
@@ -66,7 +66,7 @@ class FakeBGeigie(
     override fun onRead(characteristic: UUID): ByteArray? = dis[characteristic]?.toByteArray()
 
     fun nextSentence(): String {
-        val c5 = poisson(cps * 5)
+        val c5 = SimRandom.poisson(random, cps * 5)
         window.addLast(c5)
         while (window.size > 12) window.removeFirst()
         total += c5
@@ -89,14 +89,6 @@ class FakeBGeigie(
         if (truncateNext) { truncateNext = false; bytes = bytes.copyOf(bytes.size / 2) }
         val seg = minOf(BGeigieProtocol.BLE_SEGMENT, link.mtu - 3)
         for (i in bytes.indices step seg) link.notify(BGeigieProtocol.DATA_NOTIFY, bytes.copyOfRange(i, minOf(i + seg, bytes.size)))
-    }
-
-    private fun poisson(lambda: Double): Long {
-        val l = exp(-lambda)
-        var k = 0L
-        var p = 1.0
-        do { k++; p *= random.nextDouble() } while (p > l && k < 10_000)
-        return k - 1
     }
 
     companion object {

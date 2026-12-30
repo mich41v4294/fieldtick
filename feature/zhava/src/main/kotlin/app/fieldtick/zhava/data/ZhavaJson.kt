@@ -6,6 +6,7 @@ import app.fieldtick.json.lenientDouble
 import app.fieldtick.json.string
 import app.fieldtick.json.wholeNumber
 import app.fieldtick.community.data.*
+import app.fieldtick.export.HtmlEntities
 import app.fieldtick.map.LatLon
 
 import kotlinx.serialization.json.Json
@@ -14,10 +15,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -439,8 +437,7 @@ object ZhavaJson {
     internal fun plainText(s: String): String = s
         .replace(Regex("(?i)<br\\s*/?>|</p>|</div>"), "\n")
         .replace(Regex("<[^>]*>"), "")
-        .replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
-        .replace("&quot;", "\"").replace("&#39;", "'")
+        .let(HtmlEntities::decodeAll).replace('\u00A0', ' ')
         .replace(Regex("[ \\t]+"), " ")
         .replace(Regex("\\n\\s*\\n+"), "\n")
         .trim()
@@ -469,17 +466,11 @@ object ZhavaJson {
             if (!n.isFinite() || n <= 0) return null
             return if (n > 1e11) n.toLong() else (n * 1000).toLong()
         }
-        runCatching { return OffsetDateTime.parse(s).toInstant().toEpochMilli() }
-        runCatching { return Instant.parse(s).toEpochMilli() }
+        LenientTime.iso(s)?.let { return it }
         // Drop fractional seconds only ("…:00.000"); a plain substringBefore('.') would also cut
         // Czech dotted dates ("1. 5. 2026 12:00") down to "1".
         val local = s.replace('T', ' ').replace(FRACTION, "$1")
-        for (f in LOCAL_FORMATS) {
-            try {
-                return LocalDateTime.parse(local, f).atZone(PRAGUE).toInstant().toEpochMilli()
-            } catch (_: DateTimeParseException) {
-            }
-        }
+        LenientTime.local(local, PRAGUE, LOCAL_FORMATS)?.let { return it }
         return try {
             LocalDate.parse(s.take(10)).atStartOfDay(PRAGUE).toInstant().toEpochMilli()
         } catch (_: DateTimeParseException) {

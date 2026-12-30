@@ -10,8 +10,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -30,11 +28,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtRadioButton
+import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.HistoryChoice
 import app.fieldtick.groupui.model.MemberUi
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
 
 /** Organizer actions on one member (GROUP_MODE.md 16), each confirmed in plain words before it runs. */
 enum class OrganizerAction { PROMOTE, DEMOTE, STEP_DOWN, HAND_OVER }
@@ -108,7 +108,7 @@ internal fun HistoryChoiceSelector(title: String, choice: HistoryChoice, onChoic
         for ((c, label) in rows) ChoiceRow(label, selected = !custom && choice == c, onColor = onColor) { onChoice(c) }
         ChoiceRow(stringResource(R.string.ft_grp_history_custom), selected = custom, onColor = onColor) { onChoice(customChoice()) }
         if (custom) Row(Modifier.fillMaxWidth().padding(start = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            FtTextField(
                 value = customText, singleLine = true,
                 onValueChange = { t -> customText = t.filter { it.isDigit() }.take(3); onChoice(customChoice(text = customText)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -142,7 +142,7 @@ private fun ChoiceRow(label: String, selected: Boolean, onColor: Color, onClick:
         Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = selected, onClick = onClick, role = Role.RadioButton),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = null)
+        FtRadioButton(selected = selected, onClick = null)
         Text(label, style = MaterialTheme.typography.bodyLarge, color = onColor, modifier = Modifier.padding(start = 12.dp))
     }
 }

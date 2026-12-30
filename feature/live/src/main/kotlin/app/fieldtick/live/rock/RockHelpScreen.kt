@@ -26,7 +26,6 @@ import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.WbTwilight
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -50,6 +49,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.levelColor
 import app.fieldtick.live.R
@@ -76,7 +76,7 @@ fun RockHelpScreen(onBack: () -> Unit, onStart: (() -> Unit)? = null, modifier: 
         bottomBar = {
             if (onStart != null) {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                    Button(
+                    FtPrimaryButton(
                         onClick = onStart,
                         shape = CircleShape,
                         modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).heightIn(min = 56.dp),

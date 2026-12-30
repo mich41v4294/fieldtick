@@ -25,15 +25,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,6 +54,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.fieldtick.R
 import app.fieldtick.ble.FoundDevice
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.levelColor
 import app.fieldtick.designsystem.levelInk
 import app.fieldtick.service.formatDose
@@ -112,25 +112,25 @@ fun DebugScreen(
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!state.isRunning) {
-                        Button(onClick = actions.onScan) { Text(stringResource(if (scanning) R.string.dbg_scanning else R.string.dbg_find_detector)) }
-                        FilledTonalButton(onClick = actions.onSimulator) { Text(stringResource(R.string.dbg_simulator)) }
+                        FtPrimaryButton(onClick = actions.onScan) { Text(stringResource(if (scanning) R.string.dbg_scanning else R.string.dbg_find_detector)) }
+                        FtTonalButton(onClick = actions.onSimulator) { Text(stringResource(R.string.dbg_simulator)) }
                     } else {
-                        OutlinedButton(onClick = actions.onDisconnect) { Text(stringResource(R.string.dbg_release)) }
-                        if (state.audio.backgroundAudioBlocked) Button(onClick = actions.onEnableAudio) { Text(stringResource(R.string.dbg_enable_audio)) }
-                        FilledTonalButton(onClick = actions.onAnnounce) { Text(stringResource(R.string.dbg_announce)) }
-                        FilledTonalButton(onClick = actions.onToggleMute) { Text(stringResource(if (state.audio.muted) R.string.dbg_unmute else R.string.dbg_mute)) }
-                        FilledTonalButton(onClick = actions.onCaptureBackground) {
+                        FtSecondaryButton(onClick = actions.onDisconnect) { Text(stringResource(R.string.dbg_release)) }
+                        if (state.audio.backgroundAudioBlocked) FtPrimaryButton(onClick = actions.onEnableAudio) { Text(stringResource(R.string.dbg_enable_audio)) }
+                        FtTonalButton(onClick = actions.onAnnounce) { Text(stringResource(R.string.dbg_announce)) }
+                        FtTonalButton(onClick = actions.onToggleMute) { Text(stringResource(if (state.audio.muted) R.string.dbg_unmute else R.string.dbg_mute)) }
+                        FtTonalButton(onClick = actions.onCaptureBackground) {
                             Text(state.background.captureProgress?.let { stringResource(R.string.dbg_background_progress, (it * 100).toInt()) } ?: stringResource(R.string.dbg_set_background))
                         }
-                        FilledTonalButton(onClick = actions.onMarkFind) { Text(stringResource(R.string.dbg_mark_find, state.finds.count)) }
-                        FilledTonalButton(onClick = actions.onRock) {
+                        FtTonalButton(onClick = actions.onMarkFind) { Text(stringResource(R.string.dbg_mark_find, state.finds.count)) }
+                        FtTonalButton(onClick = actions.onRock) {
                             Text(if (state.rock.running) stringResource(R.string.dbg_finish_rock, (state.rock.progress.coerceAtLeast(0f) * 100).toInt()) else stringResource(R.string.dbg_measure_rock))
                         }
-                        FilledTonalButton(onClick = actions.onToggleRecording) { Text(stringResource(if (state.recording.active) R.string.dbg_stop_recording else R.string.dbg_record)) }
-                        FilledTonalButton(onClick = actions.onLocator) { Text(stringResource(R.string.dbg_locator)) }
-                        FilledTonalButton(onClick = actions.onReadSpectrum) { Text(stringResource(R.string.dbg_read_spectrum)) }
+                        FtTonalButton(onClick = actions.onToggleRecording) { Text(stringResource(if (state.recording.active) R.string.dbg_stop_recording else R.string.dbg_record)) }
+                        FtTonalButton(onClick = actions.onLocator) { Text(stringResource(R.string.dbg_locator)) }
+                        FtTonalButton(onClick = actions.onReadSpectrum) { Text(stringResource(R.string.dbg_read_spectrum)) }
                     }
-                    FilledTonalButton(onClick = actions.onPingWatch) { Text(stringResource(R.string.dbg_ping_watch)) }
+                    FtTonalButton(onClick = actions.onPingWatch) { Text(stringResource(R.string.dbg_ping_watch)) }
                 }
             }
             if (!state.isRunning && (scanning || found.isNotEmpty())) {
@@ -393,8 +393,8 @@ private fun GroupPowerCard(port: app.fieldtick.ui.group.GroupPowerPort) {
                 }
                 Text(app.fieldtick.ui.group.GroupPowerFormat.totalsLine(s), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { port.reset() }) { Text(stringResource(R.string.dbg_group_power_reset)) }
-                    OutlinedButton(onClick = {
+                    FtSecondaryButton(onClick = { port.reset() }) { Text(stringResource(R.string.dbg_group_power_reset)) }
+                    FtSecondaryButton(onClick = {
                         context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(
                             android.content.ClipData.newPlainText("group power", app.fieldtick.ui.group.GroupPowerFormat.text(s, System.currentTimeMillis())),
                         )

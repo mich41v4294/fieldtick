@@ -12,15 +12,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +38,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.JoinFailure
 import app.fieldtick.groupui.model.JoinUiState
@@ -108,7 +108,7 @@ fun JoinScreen(
                             modifier = Modifier.fillMaxWidth().semantics { contentDescription = join.confirmationCode.toCharArray().joinToString(" ") },
                         )
                     }
-                    OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_cancel)) }
+                    FtSecondaryButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_cancel)) }
                 }
                 is JoinUiState.Joined -> {
                     InfoCard(container = MaterialTheme.colorScheme.primaryContainer) {
@@ -119,7 +119,7 @@ fun JoinScreen(
                         )
                         Text(stringResource(R.string.ft_grp_join_done_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
-                    Button(onClick = { onOpenGroup(join.groupId) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_open_group)) }
+                    FtPrimaryButton(onClick = { onOpenGroup(join.groupId) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_open_group)) }
                 }
                 is JoinUiState.Failed -> {
                     InfoCard(container = MaterialTheme.colorScheme.errorContainer) {
@@ -130,8 +130,8 @@ fun JoinScreen(
                         )
                     }
                     // A removed phone cannot get in by trying again (removal is final for this install): only a way out.
-                    if (join.reason == JoinFailure.REMOVED || join.reason == JoinFailure.ALREADY_MEMBER || join.reason == JoinFailure.PAST_GROUP) FilledTonalButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_done)) }
-                    else FilledTonalButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_try_again)) }
+                    if (join.reason == JoinFailure.REMOVED || join.reason == JoinFailure.ALREADY_MEMBER || join.reason == JoinFailure.PAST_GROUP) FtTonalButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_done)) }
+                    else FtTonalButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_try_again)) }
                 }
             }
         }
@@ -172,12 +172,12 @@ private fun Searching(s: JoinScreenState, onCancel: () -> Unit, onSearchAgain: (
             )
             if (s.viaCode) Text(stringResource(R.string.ft_grp_join_slow_code_note), style = MaterialTheme.typography.bodyMedium, color = onC)
         }
-        FilledTonalButton(onClick = onSearchAgain, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_try_again)) }
-        OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+        FtTonalButton(onClick = onSearchAgain, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_try_again)) }
+        FtSecondaryButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(if (s.viaCode) R.string.ft_grp_join_edit_code else R.string.ft_grp_cancel))
         }
     } else {
-        OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_cancel)) }
+        FtSecondaryButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_grp_cancel)) }
     }
 }
 
@@ -196,12 +196,12 @@ private fun JoinForm(
 ) {
     IdentityFields(s.displayName, s.colourArgb, onName, onColour)
     ConsentCard()
-    Button(onClick = onScan, enabled = s.nameOk, modifier = Modifier.fillMaxWidth()) {
+    FtPrimaryButton(onClick = onScan, enabled = s.nameOk, modifier = Modifier.fillMaxWidth()) {
         Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(stringResource(R.string.ft_grp_scan_action), modifier = Modifier.padding(start = 8.dp))
     }
     Text(stringResource(R.string.ft_grp_or_type_code), style = MaterialTheme.typography.titleSmall)
-    OutlinedTextField(
+    FtTextField(
         value = s.code, onValueChange = onCode, singleLine = true,
         label = { Text(stringResource(R.string.ft_grp_code_label)) },
         placeholder = { Text("ABCD-2345") },
@@ -209,7 +209,7 @@ private fun JoinForm(
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
         modifier = Modifier.fillMaxWidth(),
     )
-    FilledTonalButton(onClick = onJoinWithCode, enabled = s.nameOk && s.codeOk, modifier = Modifier.fillMaxWidth()) {
+    FtTonalButton(onClick = onJoinWithCode, enabled = s.nameOk && s.codeOk, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.ft_grp_join_with_code))
     }
 }

@@ -64,7 +64,7 @@
     <string name="dreq_help_close">Got it</string>
     <string name="dreq_supported_tag">Supported</string>
     <string name="dreq_unknown_tag">Not recognised</string>
-    <string name="dreq_signal">%1$d dBm</string>
+    <string name="dreq_signal">%1$s\u00A0dBm</string>
     <string name="dreq_not_listed">Not in the list? Check that the detector is on and close to the phone, then search again.</string>
     <string name="dreq_candidate_selected">Selected</string>
     <string name="dreq_known_title">FieldTick already supports this</string>

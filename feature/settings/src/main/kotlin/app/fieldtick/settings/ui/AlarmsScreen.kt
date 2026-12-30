@@ -26,17 +26,12 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.Watch
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -55,6 +50,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.rememberFtHaptics
+import app.fieldtick.designsystem.FtSlider
 import app.fieldtick.designsystem.levelColor
 import app.fieldtick.designsystem.levelInk
 import app.fieldtick.model.AlarmConfig
@@ -372,7 +370,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                         Spacer(Modifier.size(8.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf(AlarmLevel.NOTICE, AlarmLevel.WARNING, AlarmLevel.DANGER, AlarmLevel.CONNECTION_LOST).forEach { level ->
-                                OutlinedButton(onClick = { actions.onTestAlarm(level) }) { Text(levelName(level)) }
+                                FtSecondaryButton(onClick = { actions.onTestAlarm(level) }) { Text(levelName(level)) }
                             }
                         }
                     }
@@ -385,7 +383,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                         Spacer(Modifier.size(8.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf(AlarmLevel.NOTICE, AlarmLevel.WARNING, AlarmLevel.DANGER, AlarmLevel.CONNECTION_LOST).forEach { level ->
-                                OutlinedButton(onClick = { actions.onTestVibration(level) }) { Text(levelName(level)) }
+                                FtSecondaryButton(onClick = { actions.onTestVibration(level) }) { Text(levelName(level)) }
                             }
                         }
                     }
@@ -510,7 +508,7 @@ private fun DoseThresholdRow(
         else -> 2..steps.lastIndex
     }
     var index by remember(microSvH) { mutableFloatStateOf(LogSteps.nearestIndex(steps, microSvH).toFloat()) }
-    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val haptics = rememberFtHaptics()
     val shown = microSvH
     // A touch that never moves the thumb must not snap a typed custom value onto the nearest 1-2-5 step.
     var moved by remember { mutableStateOf(false) }
@@ -542,12 +540,12 @@ private fun DoseThresholdRow(
                         Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                 }
-                Slider(
+                FtSlider(
                     value = index,
                     onValueChange = {
                         val next = it.roundToInt().toFloat().coerceIn(bounds.first.toFloat(), bounds.last.toFloat())
                         if (next != index) {
-                            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentFrequentTick)
+                            haptics.tick()
                             index = next
                             moved = true
                             onDrag(steps[next.roundToInt()])
@@ -620,7 +618,7 @@ private fun LabeledMiniSlider(
         Text(Fmt.percent(value.roundToInt()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     }
     val steps = ((range.endInclusive - range.start) / 5f).roundToInt() - 1
-    Slider(
+    FtSlider(
         value = value,
         onValueChange = { onChange((it / 5f).roundToInt() * 5f) },
         onValueChangeFinished = onDone,

@@ -18,9 +18,6 @@ import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Headset
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.VolumeOff
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +38,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.displayName
 import app.fieldtick.designsystem.soundProfileIcon
 import app.fieldtick.designsystem.summary
@@ -80,7 +80,7 @@ internal fun SoundProfileChip(
             onLongTap = onToggleMute,
             onLongClickLabel = stringResource(if (audio.muted) R.string.live_sound_unmute else R.string.live_sound_mute),
         )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.widthIn(min = 260.dp, max = 340.dp)) {
+        FtMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.widthIn(min = 260.dp, max = 340.dp)) {
             SoundProfileMenuItems(
                 audio = audio,
                 onSelect = { open = false; onSelect(it) },
@@ -139,7 +139,7 @@ internal fun SoundProfileMenuItems(
     }
     audio.profiles.forEach { p ->
         val active = p.id == audio.profileId
-        DropdownMenuItem(
+        FtMenuItem(
             text = {
                 Column {
                     Text(
@@ -166,13 +166,13 @@ internal fun SoundProfileMenuItems(
         )
     }
     HorizontalDivider(Modifier.padding(vertical = 4.dp))
-    DropdownMenuItem(
+    FtMenuItem(
         text = { Text(stringResource(if (audio.muted) R.string.live_sound_unmute else R.string.live_sound_mute)) },
         leadingIcon = { Icon(if (audio.muted) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff, null) },
         onClick = onToggleMute,
         modifier = Modifier.heightIn(min = tokens.touch),
     )
-    DropdownMenuItem(
+    FtMenuItem(
         text = { Text(stringResource(R.string.live_sound_settings)) },
         leadingIcon = { Icon(Icons.Rounded.Settings, null) },
         onClick = onOpenSettings,
@@ -207,7 +207,7 @@ internal fun SoundAlarmsOffCard(profile: SoundProfile, onChange: () -> Unit, mod
                     fontWeight = FontWeight.SemiBold,
                 )
             }
-            FilledTonalButton(onClick = onChange, modifier = Modifier.align(Alignment.End).heightIn(min = tokens.touch)) {
+            FtTonalButton(onClick = onChange, modifier = Modifier.align(Alignment.End).heightIn(min = tokens.touch)) {
                 // Muted: one tap brings the sound back.
                 Text(stringResource(if (muted) R.string.live_sound_unmute else R.string.live_sound_alarms_off_fix))
             }

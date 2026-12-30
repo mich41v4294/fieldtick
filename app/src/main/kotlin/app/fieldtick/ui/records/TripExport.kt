@@ -1,5 +1,6 @@
 package app.fieldtick.ui.records
 
+import app.fieldtick.appinfo.AppInfo
 import app.fieldtick.data.db.FindVisibility
 import app.fieldtick.data.db.visibility
 import android.content.Context
@@ -15,6 +16,7 @@ import app.fieldtick.importer.trip.TripPhotoSource
 import app.fieldtick.importer.trip.TripSource
 import app.fieldtick.importer.trip.TripTrim
 import app.fieldtick.importer.trip.TripVoiceSource
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.sessions.model.ExportTarget
 import app.fieldtick.sessions.model.TripShareOptions
 import app.fieldtick.sessions.model.TrimWalk
@@ -100,7 +102,7 @@ internal class TripExportJob(
             TripPhotoSource { name -> if (FileStore.isSafeName(name)) TripPhotoProcessor.prepare(files.photoFile(name)) else null },
             TripVoiceSource { name -> if (FileStore.isSafeName(name)) files.voiceNoteFile(name).takeIf { it.isFile }?.readBytes() else null },
             // The saved areas these walks were made in (an optional section of the file; a friend can add them to their map).
-            areas = if (options.includeAreas) TripBuilder.areasUsedBy(runCatching { store.surveyAreas() }.getOrDefault(emptyList()), sources) else emptyList(),
+            areas = if (options.includeAreas) TripBuilder.areasUsedBy(runCatchingCancellable { store.surveyAreas() }.getOrDefault(emptyList()), sources) else emptyList(),
         )
         // Exact positions are for friends: everyone of the outing is included, by display name only. Rounded positions are
         // "for wider sharing", a public destination: only members who allowed it, and only the finds they marked Public.
@@ -141,9 +143,7 @@ internal object TripSharePrefs {
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(AUTHOR, author.trim().take(80)).apply()
     }
 
-    fun appVersion(context: Context): String = runCatching {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
-    }.getOrDefault("")
+    fun appVersion(context: Context): String = AppInfo.of(context).versionName
 }
 
 /**

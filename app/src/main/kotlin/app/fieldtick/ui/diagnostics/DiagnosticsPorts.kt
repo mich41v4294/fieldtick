@@ -1,6 +1,6 @@
 package app.fieldtick.ui.diagnostics
 
-import android.content.pm.PackageManager
+import app.fieldtick.appinfo.AppInfo
 import android.net.Uri
 import android.os.Build
 import app.fieldtick.FieldTickApp
@@ -112,12 +112,8 @@ class AppDiagnosticsFiles(private val app: FieldTickApp) : DiagnosticsFiles {
     override suspend fun bluetoothLog(): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { BluetoothAppLog.read() }
 
     override fun appInfo(): String = buildString {
-        val pm = app.packageManager
-        val pi = runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) pm.getPackageInfo(app.packageName, PackageManager.PackageInfoFlags.of(0))
-            else @Suppress("DEPRECATION") pm.getPackageInfo(app.packageName, 0)
-        }.getOrNull()
-        appendLine("app=${app.packageName} version=${pi?.versionName} (${pi?.longVersionCode})")
+        val info = AppInfo.of(app)
+        appendLine("app=${info.packageName} version=${info.versionName} (${info.versionCode})")
         appendLine("device=${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})")
         appendLine("android=${Build.VERSION.RELEASE} sdk=${Build.VERSION.SDK_INT} build=${Build.DISPLAY}")
         appendLine("locale=${Locale.getDefault().toLanguageTag()}")

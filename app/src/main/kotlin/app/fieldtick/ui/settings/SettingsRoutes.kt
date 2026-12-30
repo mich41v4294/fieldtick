@@ -1,12 +1,12 @@
 package app.fieldtick.ui.settings
 
 import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.appinfo.AppInfo
 import app.fieldtick.designsystem.FtSnackbarHost
 import app.fieldtick.feedback.BugReportSheet
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -37,6 +37,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.feedback.openFeedbackLink
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.model.feedback.FeedbackLink
 import app.fieldtick.data.settings.AppSettingsJson
 import app.fieldtick.importer.IncomingImportUri
@@ -129,7 +130,7 @@ fun SettingsRoute(
     val exportAppSettingsDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             scope.launch {
-                val ok = runCatching {
+                val ok = runCatchingCancellable {
                     val data = context.app.graph.dataAsync()
                     val cur = data.settings.current()
                     val json = AppSettingsJson.encode(
@@ -265,7 +266,7 @@ fun SettingsRoute(
             }
 
             override fun onDismissFeedbackTip() {
-                scope.launch { runCatching { app.graph.uiPrefs.update { it.copy(feedbackTipDismissed = true) } } }
+                scope.launch { runCatchingCancellable { app.graph.uiPrefs.update { it.copy(feedbackTipDismissed = true) } } }
             }
 
             override fun onAddQuickTile(tile: QuickTile) =
@@ -414,13 +415,8 @@ fun AboutRoute(onBack: () -> Unit, onOpenSafety: () -> Unit, onOpenDetectorReque
 
 /** Version and build type of the installed app. */
 internal fun aboutState(context: Context): AboutUiState {
-    val info = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
-    val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-    return AboutUiState(
-        versionName = info?.versionName.orEmpty(),
-        versionCode = info?.longVersionCode ?: 0L,
-        buildType = if (debuggable) "debug" else "release",
-    )
+    val info = AppInfo.of(context)
+    return AboutUiState(versionName = info.versionName, versionCode = info.versionCode, buildType = info.buildType)
 }
 
 private const val RESTART_GRACE_MS = 1_500L

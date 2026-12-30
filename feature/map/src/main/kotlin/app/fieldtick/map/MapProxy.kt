@@ -493,9 +493,3 @@ class MapProxy(
         }
     }
 }
-
-/** Sets a unique User-Agent on every request (OpenFreeMap and OSMF policies require one). */
-class UserAgentInterceptor(private val userAgent: String) : Interceptor {
-    override fun intercept(chain: Interceptor.Chain): Response =
-        chain.proceed(chain.request().newBuilder().header("User-Agent", userAgent).build())
-}

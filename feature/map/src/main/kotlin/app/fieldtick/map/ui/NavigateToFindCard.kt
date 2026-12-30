@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtMapSheet
 import app.fieldtick.designsystem.FtTonalButton
 import androidx.compose.foundation.layout.size
@@ -85,6 +86,8 @@ fun NavigateToFindCard(
         onClose = onClose,
         modifier = modifier,
         closeLabel = stringResource(R.string.nav_stop),
+        draggable = false, // a live navigation stops only with the explicit Stop button, never by an accidental pull down
+        actionsArrangement = Arrangement.spacedBy(FtSpacing.s, Alignment.End),
         header = {
             Surface(
                 shape = MaterialShapes.Cookie9Sided.toShape(),

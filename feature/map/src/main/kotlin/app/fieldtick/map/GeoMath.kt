@@ -7,9 +7,7 @@ import kotlin.math.atan
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
-import kotlin.math.floor
 import kotlin.math.ln
-import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
@@ -123,7 +121,6 @@ object GeoMath {
     fun metersPerPixel(latDeg: Double, zoom: Double): Double =
         cos(latDeg * DEG) * 2 * PI * 6_378_137.0 / (512.0 * Math.pow(2.0, zoom))
 
-    fun floorInt(v: Double): Int = floor(v).toInt()
 }
 
 /**

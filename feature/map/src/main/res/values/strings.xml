@@ -1,16 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Map controls -->
-    <string name="map_zoom_in">Zoom in</string>
-    <string name="map_zoom_out">Zoom out</string>
-    <string name="map_follow">Follow my position</string>
-    <string name="map_following">Following your position</string>
-    <string name="map_not_following">Not following</string>
-    <string name="map_orientation">Map orientation</string>
-    <string name="map_heading_up">Heading up</string>
-    <string name="map_north_up">North up</string>
-    <string name="map_show_sources">Show map data sources</string>
-    <string name="map_data_title">Map data</string>
     <string name="map_close">Close</string>
     <string name="map_engine_unavailable">Map engine unavailable: %1$s</string>
 

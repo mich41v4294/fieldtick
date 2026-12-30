@@ -1,15 +1,17 @@
 package app.fieldtick.location
 
+import app.fieldtick.geo.DistanceAccumulator
+import app.fieldtick.geo.DistanceFilterConfig
 import app.fieldtick.model.GeoFix
 
 /** Tuning for [TrackBuilder]. Defaults suit walking prospecting with a phone in a pocket. */
 data class TrackConfig(
-    /** Fixes with a worse (larger) horizontal accuracy than this are ignored entirely. */
+    /** Fixes with a worse (larger) horizontal accuracy than this are ignored entirely. A NaN accuracy means "unknown" and is kept. */
     val maxAccuracyM: Float = 25f,
-    /** Minimum displacement from the last anchor before distance is added (jitter floor). */
-    val minStepM: Double = 3.0,
-    /** Displacement must also exceed `factor × fix accuracy` before it counts (accuracy-scaled jitter gate). */
-    val accuracyStepFactor: Double = 1.0,
+    /** Minimum displacement from the last anchor before distance is added (jitter floor, see [DistanceFilterConfig]). */
+    val minStepM: Double = DistanceFilterConfig.WALK.minStepM,
+    /** Displacement must also exceed `factor × sqrt(anchorAccuracy² + fixAccuracy²)` before it counts. */
+    val accuracyStepFactor: Double = DistanceFilterConfig.WALK.accuracyFactor,
     /** Implied speeds above this (after subtracting both accuracies) are treated as outliers. 30 m/s ≈ 108 km/h. */
     val maxSpeedMps: Double = 30.0,
     /** After this many consecutive outliers the anchor is assumed bad and re-seeded at the newest fix. */
@@ -55,9 +57,10 @@ data class TrackSnapshot(
  * 3. Outlier test against the last good fix: `(d − accA − accB) / dt > maxSpeedMps` ⇒ reject. After
  *    [TrackConfig.outlierResetCount] consecutive rejections the old anchor is presumed wrong and the
  *    newest fix becomes the anchor (no distance added for the jump).
- * 4. Jitter gate: distance is only added once the displacement from the anchor exceeds
- *    `max(minStepM, accuracyStepFactor × accuracy)`; the anchor then moves to the fix. Standing still
- *    therefore accumulates ~0 m even with a wandering GNSS solution.
+ * 4. Jitter gate: the shared [DistanceAccumulator] (`:core:geo`) adds distance only once the displacement from the
+ *    anchor exceeds `max(minStepM, accuracyStepFactor × sqrt(accAnchor² + accFix²))` and the next fix confirms it (or
+ *    the Doppler speed says moving); a reported speed under 0.5 m/s means standing. Standing still therefore
+ *    accumulates ~0 m even with a wandering GNSS solution, and a slow walk still counts.
  *
  * Not thread-safe; feed it from one coroutine.
  */
@@ -67,6 +70,14 @@ class TrackBuilder(private val config: TrackConfig = TrackConfig()) {
     private var lastSeenElapsedMs: Long = Long.MIN_VALUE
     private var outlierStreak = 0
     private val window = ArrayDeque<GeoFix>()
+    private val accumulator = DistanceAccumulator(
+        DistanceFilterConfig(
+            maxAccuracyM = Double.MAX_VALUE,
+            minStepM = config.minStepM,
+            accuracyFactor = config.accuracyStepFactor,
+            maxSpeedMps = Double.POSITIVE_INFINITY,
+        ),
+    )
 
     /** Accumulated distance, metres. */
     var distanceM: Double = 0.0
@@ -95,7 +106,7 @@ class TrackBuilder(private val config: TrackConfig = TrackConfig()) {
         if (fix.elapsedMs <= lastSeenElapsedMs) return TrackStep.Duplicate
         lastSeenElapsedMs = fix.elapsedMs
 
-        if (!(fix.accuracyM <= config.maxAccuracyM) || !fix.lat.isFinite() || !fix.lon.isFinite()) {
+        if (!(fix.accuracyM.isNaN() || fix.accuracyM <= config.maxAccuracyM) || !fix.lat.isFinite() || !fix.lon.isFinite()) {
             rejectedFixes++
             return TrackStep.PoorAccuracy
         }
@@ -104,7 +115,7 @@ class TrackBuilder(private val config: TrackConfig = TrackConfig()) {
         if (prev != null) {
             val dt = (fix.elapsedMs - prev.elapsedMs) / 1000.0
             val d = Geo.distanceM(prev, fix)
-            val excess = d - prev.accuracyM - fix.accuracyM
+            val excess = d - (prev.accuracyM.takeIf { it.isFinite() } ?: 0f) - (fix.accuracyM.takeIf { it.isFinite() } ?: 0f)
             if (dt > 0 && excess > 0 && excess / dt > config.maxSpeedMps) {
                 outlierStreak++
                 if (outlierStreak < config.outlierResetCount) {
@@ -119,19 +130,16 @@ class TrackBuilder(private val config: TrackConfig = TrackConfig()) {
         outlierStreak = 0
         accept(fix)
 
-        val a = anchor
-        if (a == null) {
-            anchor = fix
-            return TrackStep.Anchored
-        }
-        val step = Geo.distanceM(a, fix)
-        val gate = maxOf(config.minStepM, config.accuracyStepFactor * fix.accuracyM)
-        return if (step >= gate) {
-            distanceM += step
-            anchor = fix
-            TrackStep.Moved(step)
-        } else {
-            TrackStep.Jitter
+        val first = anchor == null
+        anchor = fix
+        val step = accumulator.add(
+            fix.elapsedMs, fix.lat, fix.lon, fix.accuracyM.takeIf { it.isFinite() }?.toDouble(), fix.speedMps?.toDouble(),
+        )
+        distanceM = accumulator.distanceM
+        return when {
+            first -> TrackStep.Anchored
+            step > 0.0 -> TrackStep.Moved(step)
+            else -> TrackStep.Jitter
         }
     }
 
@@ -145,6 +153,7 @@ class TrackBuilder(private val config: TrackConfig = TrackConfig()) {
         lastSeenElapsedMs = Long.MIN_VALUE
         outlierStreak = 0
         window.clear()
+        accumulator.reset()
         distanceM = 0.0
         goodFixes = 0
         rejectedFixes = 0
@@ -154,6 +163,8 @@ class TrackBuilder(private val config: TrackConfig = TrackConfig()) {
         outlierStreak = 0
         window.clear()
         accept(fix)
+        accumulator.restart()
+        accumulator.add(fix.elapsedMs, fix.lat, fix.lon, fix.accuracyM.takeIf { it.isFinite() }?.toDouble(), fix.speedMps?.toDouble())
         anchor = fix
     }
 

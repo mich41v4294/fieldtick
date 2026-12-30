@@ -3,7 +3,6 @@
 package app.fieldtick.ui.diagnostics
 
 import app.fieldtick.designsystem.FtFab
-import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -24,20 +23,17 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -63,6 +59,8 @@ import app.fieldtick.ui.debug.DebugScreen
 import app.fieldtick.ui.device.showGateMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import app.fieldtick.designsystem.FtScreenScaffold
+import app.fieldtick.designsystem.FtBarBehavior
 
 /** Diagnostics (log, record counts, captures, debug bundle, developer switches). CONTRACT. */
 /** Developer alarm test: the simulator's count rate is multiplied by this for this many seconds. */
@@ -301,15 +299,10 @@ fun DebugRoute(onBack: () -> Unit) {
         )
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.ft_setup_debug_title)) },
-                navigationIcon = {
-                    FtBackButton(onBack)
-                },
-            )
-        },
+    FtScreenScaffold(
+        title = stringResource(R.string.ft_setup_debug_title),
+        onBack = onBack,
+        barBehavior = FtBarBehavior.Pinned, // the screen is a list that scrolls on its own
         snackbarHost = { FtSnackbarHost(snackbar) },
     ) { pad ->
         Box(Modifier.padding(pad).consumeWindowInsets(pad)) {

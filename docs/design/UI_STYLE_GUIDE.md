@@ -12,7 +12,7 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 ## Which component
 | Need | Use |
 |---|---|
-| Screen frame, app bar, snackbars, keyboard insets | `FtScreenScaffold` (new screens use it; Settings pages and the sessions list already do, the other existing screens still build their own frame; migrating them is planned). `barBehavior` (`FtBarBehavior`: `Collapsing` default, `Pinned`, `EnterAlways`), `contentMaxWidth` (centred column on tablets), `navigationIcon` (replaces the back arrow, e.g. cancel selection), `topBarFooter` (tab row under the bar). Titles are headings. |
+| Screen frame, app bar, snackbars, keyboard insets | `FtScreenScaffold` (every screen frame except the map and Live uses it; no raw `Scaffold` + `TopAppBar`). `barBehavior` (`FtBarBehavior`: `Collapsing` default, `Pinned`, `EnterAlways`), `contentMaxWidth` (centred column on tablets), `navigationIcon` (replaces the back arrow, e.g. cancel selection), `topBarFooter` (tab row under the bar). Titles are headings; a small bar (Pinned, EnterAlways, any landscape phone) stacks the subtitle under the title. |
 | Back arrow in a top bar | `FtBackButton` (one shared "Back" label; never a hand-made `IconButton` + `ArrowBack`) |
 | Titled group of free content | `FtSection` (header, card, supporting text); a bare card without a title is `FtCard` (`FtSection` is built on it) |
 | Group of list rows (settings, pickers) | `FtRowGroup` + `FtSwitchRow` / `FtSliderRow` / `FtNavRow` / `FtValueRow` / `FtRadioRow` / `FtContentRow` (Settings still has its own row set; unifying it is planned) |
@@ -27,7 +27,7 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 | Failed | `FtErrorState(message, onRetry)` (icon, text, optional pill button, same button as `FtEmptyState`) |
 | Waiting | `FtLoadingRow` (inline, sheets and cards), `FtLoadingIndicator` (alone or centred, `contained = true` for a block); progress `FtProgressBar` (never a raw `LinearProgressIndicator`) |
 | Related actions side by side | `FtButtonRow` (max three; one Filled; kinds Filled, Tonal, Outlined and Text, the last a plain text button for the lowest-emphasis action) |
-| One of a few options | `FtSegmented` (2 to 4 short labels, a connected toggle-button group; wraps at large fonts) or `FtRadioRow` (longer labels, with a summary) |
+| One of a few options | `FtSegmented` (2 to 4 short labels, a connected toggle-button group; wraps at large fonts); as a settings row with title and summary: `FtChoiceRow` (an `FtSegmented` inside a list row); longer labels: `FtRadioRow` |
 | Text input | `FtTextField` (label, error in `supportingText`, keyboard type and IME action set for the content); search: `FtSearchField` |
 | Switch, checkbox, radio outside a list row | `FtSwitch` / `FtCheckbox` / `FtRadioButton` (pass `null` as the change callback inside a row or container that handles the tap); a labelled row: `FtSwitchRow` / `FtCheckboxRow` / `FtRadioRow` |
 | Value on a range | `FtSlider` (snaps, ticks on every stop; give it a `description` and `valueDescription`); with a label row: `FtSliderRow` |

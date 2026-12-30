@@ -38,6 +38,7 @@ dependencies {
     // README screenshot suite (*ReadmeShots; run by ./gradlew readmeScreenshots).
     testImplementation(project(":core:lang"))
     testImplementation(project(":tools:screenshot-kit"))
+    testImplementation(testFixtures(project(":core:designsystem")))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.robolectric)

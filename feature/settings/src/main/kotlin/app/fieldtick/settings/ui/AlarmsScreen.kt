@@ -70,9 +70,9 @@ import app.fieldtick.settings.components.ContentRow
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.NumberInputDialog
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SettingsScaffold
-import app.fieldtick.settings.components.ShapeIcon
+import app.fieldtick.designsystem.FtShapeIcon
 import app.fieldtick.settings.components.SliderRow
 import app.fieldtick.settings.components.SwitchRow
 import app.fieldtick.settings.components.ValueRow
@@ -154,7 +154,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
             row {
                 SwitchRow(
                     it, stringResource(R.string.alarms_relative_enabled), a.relativeEnabled, { v -> set(a.copy(relativeEnabled = v)) },
-                    leading = { RowIcon(Icons.AutoMirrored.Rounded.TrendingUp) },
+                    leading = { FtRowIcon(Icons.AutoMirrored.Rounded.TrendingUp) },
                 )
             }
             row {
@@ -193,7 +193,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                 SwitchRow(
                     it, stringResource(R.string.alarms_hotspot_enabled), a.hotspotEnabled, { v -> set(a.copy(hotspotEnabled = v)) },
                     summary = stringResource(R.string.alarms_hotspot_enabled_summary),
-                    leading = { RowIcon(Icons.Rounded.Radar) },
+                    leading = { FtRowIcon(Icons.Rounded.Radar) },
                 )
             }
             row {
@@ -214,7 +214,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                 SwitchRow(
                     it, stringResource(R.string.alarms_peak_available), a.peakLocatorAvailable, { v -> set(a.copy(peakLocatorAvailable = v)) },
                     summary = stringResource(R.string.alarms_peak_available_summary),
-                    leading = { RowIcon(Icons.Rounded.MyLocation) },
+                    leading = { FtRowIcon(Icons.Rounded.MyLocation) },
                 )
             }
             row {
@@ -222,7 +222,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     it, stringResource(R.string.alarms_peak_enabled), a.peakLocatorEnabled, { v -> set(a.copy(peakLocatorEnabled = v)) },
                     summary = stringResource(R.string.alarms_peak_enabled_summary),
                     enabled = a.peakLocatorAvailable,
-                    leading = { RowIcon(Icons.Rounded.MyLocation) },
+                    leading = { FtRowIcon(Icons.Rounded.MyLocation) },
                 )
             }
             row {
@@ -230,7 +230,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     it, stringResource(R.string.alarms_peak_speak), a.peakLocatorSpeak, { v -> set(a.copy(peakLocatorSpeak = v)) },
                     summary = stringResource(R.string.alarms_peak_speak_summary),
                     enabled = a.peakLocatorAvailable && a.peakLocatorEnabled,
-                    leading = { RowIcon(Icons.Rounded.RecordVoiceOver) },
+                    leading = { FtRowIcon(Icons.Rounded.RecordVoiceOver) },
                 )
             }
         }
@@ -240,7 +240,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                 SwitchRow(
                     it, stringResource(R.string.alarms_session_enabled), a.sessionDoseEnabled, { v -> set(a.copy(sessionDoseEnabled = v)) },
                     summary = stringResource(R.string.alarms_session_enabled_summary),
-                    leading = { RowIcon(Icons.Rounded.Timer) },
+                    leading = { FtRowIcon(Icons.Rounded.Timer) },
                 )
             }
             row {
@@ -264,7 +264,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                         set(AlarmLinking.withNoDataWarn(a, v.roundToInt() * 1000L))
                     },
                     valueLabel = { v -> Fmt.secondsFromMs(v.roundToInt() * 1000L, locale) },
-                    leading = { RowIcon(Icons.Rounded.LinkOff) },
+                    leading = { FtRowIcon(Icons.Rounded.LinkOff) },
                 )
             }
             row {
@@ -276,7 +276,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                         set(AlarmLinking.withNoDataAlarm(a, v.roundToInt() * 1000L))
                     },
                     valueLabel = { v -> Fmt.secondsFromMs(v.roundToInt() * 1000L, locale) },
-                    leading = { RowIcon(Icons.Rounded.WarningAmber) },
+                    leading = { FtRowIcon(Icons.Rounded.WarningAmber) },
                     error = issues.firstOrNull { i -> i.field == AlarmField.NO_DATA_ALARM }?.let { i -> issueText(i) },
                 )
             }
@@ -285,7 +285,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     it, stringResource(R.string.alarms_watchdog_alerts), a.connectionAlertsEnabled,
                     { v -> set(a.copy(connectionAlertsEnabled = v)) },
                     summary = stringResource(R.string.alarms_watchdog_alerts_summary),
-                    leading = { RowIcon(Icons.Rounded.NotificationsActive) },
+                    leading = { FtRowIcon(Icons.Rounded.NotificationsActive) },
                 )
             }
             row {
@@ -293,7 +293,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     it, stringResource(R.string.alarms_watchdog_alerts_watch), a.connectionAlertsOnWatch,
                     { v -> set(a.copy(connectionAlertsOnWatch = v)) },
                     summary = stringResource(R.string.alarms_watchdog_alerts_watch_summary),
-                    leading = { RowIcon(Icons.Rounded.Watch) },
+                    leading = { FtRowIcon(Icons.Rounded.Watch) },
                 )
             }
             row {
@@ -312,7 +312,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     it, stringResource(R.string.alarms_watchdog_reconnect), a.announceReconnect,
                     { v -> set(a.copy(announceReconnect = v)) },
                     summary = stringResource(R.string.alarms_watchdog_reconnect_summary),
-                    leading = { RowIcon(Icons.Rounded.Link) },
+                    leading = { FtRowIcon(Icons.Rounded.Link) },
                 )
             }
         }
@@ -356,7 +356,7 @@ fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modif
                     det.name?.let { n -> stringResource(R.string.alarms_device_write_named, n) } ?: stringResource(R.string.alarms_device_write),
                     a.writeDeviceAlarms && !unsupported, { v -> set(a.copy(writeDeviceAlarms = v)) },
                     summary = backupAlarmSummary(det, a, unit, locale),
-                    leading = { RowIcon(Icons.Rounded.Sensors) },
+                    leading = { FtRowIcon(Icons.Rounded.Sensors) },
                     enabled = !unsupported,
                 )
             }
@@ -520,7 +520,7 @@ private fun DoseThresholdRow(
     SegmentedListItem(
         shapes = shapes,
         leadingContent = {
-            ShapeIcon(Icons.Rounded.WarningAmber, shapeIcon.toShape(), levelColor(level), levelInk(level))
+            FtShapeIcon(Icons.Rounded.WarningAmber, shapeIcon.toShape(), levelColor(level), levelInk(level))
         },
         verticalAlignment = Alignment.Top,
         content = {
@@ -579,7 +579,7 @@ private fun BatteryPairRow(
     var critical by remember(criticalPct) { mutableFloatStateOf(criticalPct.toFloat()) }
     SegmentedListItem(
         shapes = shapes,
-        leadingContent = { RowIcon(icon) },
+        leadingContent = { FtRowIcon(icon) },
         verticalAlignment = Alignment.Top,
         content = {
             Column(Modifier.fillMaxWidth()) {

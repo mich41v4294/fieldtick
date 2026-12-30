@@ -49,10 +49,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -65,7 +63,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -108,6 +105,8 @@ import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.common.visibilityIcon
 import app.fieldtick.sessions.ui.common.visibilityLabel
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
+import app.fieldtick.designsystem.FtScreenScaffold
+import app.fieldtick.designsystem.FtBarSize
 
 /** Callbacks of [FindsScreen]. */
 @Stable
@@ -160,65 +159,53 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
     var showLabels by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = tripMode) { tripSelection = emptySet() }
     state.bulkShare?.let { BulkShareDialog(it, actions::onBulkShareChoice) }
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val sessionIds = if (tripMode) state.finds.filter { it.id in tripSelected }.mapNotNull { it.sessionId }.distinct() else emptyList()
 
-    Scaffold(
-        modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = {
-            Column {
-                if (tripMode) {
-                    val sessionIds = state.finds.filter { it.id in tripSelected }.mapNotNull { it.sessionId }.distinct()
-                    AdaptiveTopAppBar(
-                        title = { Text(pluralStringResource(R.plurals.st_trip_selected, tripSelected.size, tripSelected.size)) },
-                        navigationIcon = {
-                            FtIconButton(Icons.Rounded.Close, stringResource(R.string.st_trip_cancel_selection), onClick = { tripSelection = emptySet() })
-                        },
-                        actions = {
-                            var visMenu by remember { mutableStateOf(false) }
-                            Box {
-                                FtIconButton(Icons.Rounded.Visibility, stringResource(R.string.st_vis_set_action), onClick = { visMenu = true })
-                                FtMenu(expanded = visMenu, onDismissRequest = { visMenu = false }) {
-                                    for (v in FindVisibility.entries) {
-                                        FtMenuItem(
-                                            text = { Text(visibilityLabel(v)) },
-                                            leadingIcon = { Icon(visibilityIcon(v), null) },
-                                            onClick = {
-                                                visMenu = false
-                                                actions.onSetVisibility(tripSelected.toList(), v)
-                                                tripSelection = emptySet()
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                            // Finds placed on the map outside a walk have no session to share.
-                            FtIconButton(Icons.Rounded.QrCode2, stringResource(R.string.st_labels_action), onClick = { showLabels = true })
-                            FtIconButton(Icons.Rounded.IosShare, stringResource(R.string.st_trip_title), onClick = { actions.onShareTrip(sessionIds); tripSelection = emptySet() }, enabled = sessionIds.isNotEmpty())
-                        },
-                        scrollBehavior = scroll,
-                    )
-                } else AdaptiveTopAppBar(
-                    large = true,
-                    title = { Text(stringResource(R.string.st_finds_leaderboard)) },
-                    subtitle = {
-                        if (state.finds.isNotEmpty() || !state.loading) Text(pluralStringResource(R.plurals.st_finds_count, state.finds.size, state.finds.size))
-                    },
-                    actions = {
-                        FtIconButton(Icons.Rounded.QrCodeScanner, stringResource(R.string.st_scan_label), onClick = actions::onScanLabel)
-                        IconToggleButton(
-                            checked = compareMode,
-                            onCheckedChange = { compareMode = it; if (!it) selected = emptyList() },
-                            enabled = state.finds.size >= 2,
-                        ) {
-                            Icon(Icons.Rounded.CompareArrows, stringResource(if (compareMode) R.string.st_exit_compare else R.string.st_compare))
+    FtScreenScaffold(
+        title = if (tripMode) pluralStringResource(R.plurals.st_trip_selected, tripSelected.size, tripSelected.size) else stringResource(R.string.st_finds_leaderboard),
+        modifier = modifier,
+        subtitle = if (!tripMode && (state.finds.isNotEmpty() || !state.loading)) pluralStringResource(R.plurals.st_finds_count, state.finds.size, state.finds.size) else null,
+        barSize = if (tripMode) FtBarSize.Medium else FtBarSize.Large,
+        navigationIcon = if (tripMode) {
+            {
+                FtIconButton(Icons.Rounded.Close, stringResource(R.string.st_trip_cancel_selection), onClick = { tripSelection = emptySet() })
+            }
+        } else null,
+        actions = {
+            if (tripMode) {
+                var visMenu by remember { mutableStateOf(false) }
+                Box {
+                    FtIconButton(Icons.Rounded.Visibility, stringResource(R.string.st_vis_set_action), onClick = { visMenu = true })
+                    FtMenu(expanded = visMenu, onDismissRequest = { visMenu = false }) {
+                        for (v in FindVisibility.entries) {
+                            FtMenuItem(
+                                text = { Text(visibilityLabel(v)) },
+                                leadingIcon = { Icon(visibilityIcon(v), null) },
+                                onClick = {
+                                    visMenu = false
+                                    actions.onSetVisibility(tripSelected.toList(), v)
+                                    tripSelection = emptySet()
+                                },
+                            )
                         }
-                        FtIconButton(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.st_rock_help), onClick = actions::onOpenRockHelp)
-                    },
-                    scrollBehavior = scroll,
-                )
-                RecordsTabRow(RecordsTab.FINDS, actions::onTabSelected)
+                    }
+                }
+                // Finds placed on the map outside a walk have no session to share.
+                FtIconButton(Icons.Rounded.QrCode2, stringResource(R.string.st_labels_action), onClick = { showLabels = true })
+                FtIconButton(Icons.Rounded.IosShare, stringResource(R.string.st_trip_title), onClick = { actions.onShareTrip(sessionIds); tripSelection = emptySet() }, enabled = sessionIds.isNotEmpty())
+            } else {
+                FtIconButton(Icons.Rounded.QrCodeScanner, stringResource(R.string.st_scan_label), onClick = actions::onScanLabel)
+                IconToggleButton(
+                    checked = compareMode,
+                    onCheckedChange = { compareMode = it; if (!it) selected = emptyList() },
+                    enabled = state.finds.size >= 2,
+                ) {
+                    Icon(Icons.Rounded.CompareArrows, stringResource(if (compareMode) R.string.st_exit_compare else R.string.st_compare))
+                }
+                FtIconButton(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.st_rock_help), onClick = actions::onOpenRockHelp)
             }
         },
+        topBarFooter = { RecordsTabRow(RecordsTab.FINDS, actions::onTabSelected) },
         bottomBar = {
             AnimatedVisibility(
                 compareMode,

@@ -52,14 +52,12 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -122,6 +120,7 @@ import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.MainChain
 import kotlinx.coroutines.launch
+import app.fieldtick.designsystem.FtScreenScaffold
 
 /** Callbacks of [FindDetailScreen]; all default to no-ops. */
 @Stable
@@ -195,51 +194,46 @@ fun FindDetailScreen(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val copy = rememberCopier()
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
 
-    Scaffold(
-        modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
+    FtScreenScaffold(
+        title = f?.let { findTitle(it) } ?: stringResource(R.string.st_find_title),
+        modifier = modifier,
+        onBack = actions::onBack,
+        subtitle = f?.let { SessionFormat.dateTime(it.wallMs, locale, zone) },
+        titleMaxLines = 2,
         snackbarHost = { FtSnackbarHost(snackbar) },
-        topBar = {
-            AdaptiveTopAppBar(
-                title = { Text(f?.let { findTitle(it) } ?: stringResource(R.string.st_find_title), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                subtitle = { if (f != null) Text(SessionFormat.dateTime(f.wallMs, locale, zone), maxLines = 1) },
-                navigationIcon = { FtBackButton(actions::onBack) },
-                actions = {
-                    if (f != null) {
-                        FtIconButton(Icons.Rounded.Edit, stringResource(R.string.st_edit_find), onClick = { editing = true })
-                        Box {
-                            FtIconButton(Icons.Rounded.MoreVert, stringResource(R.string.st_more), onClick = { menu = true })
-                            FtMenu(menu, { menu = false }) {
-                                for (fmt in FindExportFormat.entries) {
-                                    FtMenuItem(
-                                        text = { Text(stringResource(R.string.st_export_find) + " · " + fmt.name) },
-                                        leadingIcon = { Icon(Icons.Rounded.Route, null) },
-                                        enabled = f.hasLocation,
-                                        onClick = {
-                                            menu = false
-                                            guard.run(state.blurMeters) { exact -> actions.onExport(fmt, ExportTarget.SHARE, state.blurMeters, exact) }
-                                        },
-                                    )
-                                }
-                                FtMenuItem(
-                                    text = { Text(stringResource(R.string.st_delete)) },
-                                    leadingIcon = { Icon(Icons.Rounded.Delete, null) },
-                                    onClick = { menu = false; deleting = true },
-                                )
-                            }
+        actions = {
+            if (f != null) {
+                FtIconButton(Icons.Rounded.Edit, stringResource(R.string.st_edit_find), onClick = { editing = true })
+                Box {
+                    FtIconButton(Icons.Rounded.MoreVert, stringResource(R.string.st_more), onClick = { menu = true })
+                    FtMenu(menu, { menu = false }) {
+                        for (fmt in FindExportFormat.entries) {
+                            FtMenuItem(
+                                text = { Text(stringResource(R.string.st_export_find) + " · " + fmt.name) },
+                                leadingIcon = { Icon(Icons.Rounded.Route, null) },
+                                enabled = f.hasLocation,
+                                onClick = {
+                                    menu = false
+                                    guard.run(state.blurMeters) { exact -> actions.onExport(fmt, ExportTarget.SHARE, state.blurMeters, exact) }
+                                },
+                            )
                         }
+                        FtMenuItem(
+                            text = { Text(stringResource(R.string.st_delete)) },
+                            leadingIcon = { Icon(Icons.Rounded.Delete, null) },
+                            onClick = { menu = false; deleting = true },
+                        )
                     }
-                },
-                scrollBehavior = scroll,
-            )
+                }
+            }
         },
     ) { padding ->
         if (f == null) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { LoadingIndicator() }
-            return@Scaffold
+            return@FtScreenScaffold
         }
         val copiedMsg = stringResource(R.string.st_copied)
         val summaryLabels = zhavaLabels()

@@ -48,14 +48,11 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,6 +81,8 @@ import app.fieldtick.live.R
 import app.fieldtick.model.AlarmLevel
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import app.fieldtick.designsystem.FtScreenScaffold
+import app.fieldtick.designsystem.FtBarBehavior
 
 /**
  * Guided standard rock measurement: prepare → background → hottest spot → count → result. Each step has one
@@ -94,28 +93,14 @@ import kotlin.math.roundToInt
 @Composable
 fun RockWizardScreen(state: RockWizardUiState, actions: RockWizardActions, modifier: Modifier = Modifier) {
     LiveTheme(state.display, state.reduceMotion) {
-        Scaffold(
+        FtScreenScaffold(
+            title = stringResource(R.string.rw_title),
             modifier = modifier,
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(stringResource(R.string.rw_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            Text(
-                                stringResource(R.string.rw_protocol),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
-                    navigationIcon = {
-                        FtBackButton(actions::onBack)
-                    },
-                    actions = {
-                        FtIconButton(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.rw_help), onClick = actions::onHelp)
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-                )
+            onBack = actions::onBack,
+            subtitle = stringResource(R.string.rw_protocol),
+            barBehavior = FtBarBehavior.Pinned, // a step flow with its own bottom actions: the bar stays put
+            actions = {
+                FtIconButton(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.rw_help), onClick = actions::onHelp)
             },
             bottomBar = { BottomActions(state, actions) },
         ) { padding ->

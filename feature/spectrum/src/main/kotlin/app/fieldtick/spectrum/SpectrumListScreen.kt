@@ -41,10 +41,8 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,9 +64,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAlertDialog
-import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtScreenScaffold
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
@@ -87,29 +85,13 @@ import app.fieldtick.signal.spectrum.SourceHint
 fun SpectrumListScreen(state: SpectrumListUiState, actions: SpectrumListActions, modifier: Modifier = Modifier) {
     var renameId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
-    Scaffold(
+    FtScreenScaffold(
+        title = stringResource(R.string.sp_saved_spectra),
         modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(stringResource(R.string.sp_saved_spectra), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                        if (state.items.isNotEmpty()) {
-                            Text(
-                                pluralStringResource(R.plurals.sp_snapshot_count, state.items.size, state.items.size),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                },
-                navigationIcon = {
-                    FtBackButton(actions::onBack)
-                },
-                actions = {
-                    FtIconButton(Icons.Rounded.FileUpload, stringResource(R.string.sp_import_cd), onClick = actions::onImport)
-                },
-            )
+        onBack = actions::onBack,
+        subtitle = if (state.items.isNotEmpty()) pluralStringResource(R.plurals.sp_snapshot_count, state.items.size, state.items.size) else null,
+        actions = {
+            FtIconButton(Icons.Rounded.FileUpload, stringResource(R.string.sp_import_cd), onClick = actions::onImport)
         },
     ) { padding ->
         when {
@@ -117,10 +99,14 @@ fun SpectrumListScreen(state: SpectrumListUiState, actions: SpectrumListActions,
                 LoadingIndicator(Modifier.size(64.dp))
             }
             state.items.isEmpty() -> EmptyList(onImport = actions::onImport, modifier = Modifier.fillMaxSize().padding(padding))
-            // Tablets: a centred column of readable width.
-            else -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) { LazyColumn(
+            // Tablets: a centred column of readable width; the list scrolls under the scaffold's bars.
+            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { LazyColumn(
                 Modifier.widthIn(max = 640.dp).fillMaxSize(),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(
+                    start = 12.dp, end = 12.dp,
+                    top = padding.calculateTopPadding() + 4.dp,
+                    bottom = padding.calculateBottomPadding() + 24.dp,
+                ),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(state.items, key = { it.id }) { item ->

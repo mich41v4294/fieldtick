@@ -49,10 +49,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -89,6 +87,8 @@ import app.fieldtick.importer.TripImportMode
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import app.fieldtick.designsystem.FtScreenScaffold
+import app.fieldtick.designsystem.FtBarBehavior
 
 /** Material 3 Expressive Import Hub screen / modal content. */
 @Composable
@@ -105,34 +105,23 @@ fun ImportHubScreen(
     val glove = LocalGloveMode.current
     val buttonMinHeight = if (glove) 64.dp else 52.dp
 
-    Scaffold(
+    val subtitle = when {
+        state.isInspecting -> stringResource(R.string.imp_state_inspecting)
+        state.isImporting -> stringResource(R.string.imp_state_importing)
+        state.onlyStagedBackups -> stringResource(R.string.imp_state_summary_backup_staged)
+        state.finished && state.failedCount > 0 ->
+            stringResource(R.string.imp_state_summary_done_failed, state.doneCount, state.failedCount)
+        state.finished -> stringResource(R.string.imp_state_summary_done, state.doneCount)
+        state.items.size > 1 -> stringResource(R.string.imp_subtitle_multiple, state.items.size)
+        else -> stringResource(R.string.imp_subtitle_single)
+    }
+    FtScreenScaffold(
+        title = stringResource(R.string.imp_title),
         modifier = modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(stringResource(R.string.imp_title))
-                        val subtitle = when {
-                            state.isInspecting -> stringResource(R.string.imp_state_inspecting)
-                            state.isImporting -> stringResource(R.string.imp_state_importing)
-                            state.onlyStagedBackups -> stringResource(R.string.imp_state_summary_backup_staged)
-                            state.finished && state.failedCount > 0 ->
-                                stringResource(R.string.imp_state_summary_done_failed, state.doneCount, state.failedCount)
-                            state.finished -> stringResource(R.string.imp_state_summary_done, state.doneCount)
-                            state.items.size > 1 -> stringResource(R.string.imp_subtitle_multiple, state.items.size)
-                            else -> stringResource(R.string.imp_subtitle_single)
-                        }
-                        Text(
-                            subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-                navigationIcon = {
-                    FtIconButton(Icons.Rounded.Close, stringResource(if (state.finished) R.string.imp_action_done else R.string.imp_action_cancel), onClick = onCancel)
-                },
-            )
+        subtitle = subtitle,
+        barBehavior = FtBarBehavior.Pinned, // modal content with its own scrolling list and bottom actions
+        navigationIcon = {
+            FtIconButton(Icons.Rounded.Close, stringResource(if (state.finished) R.string.imp_action_done else R.string.imp_action_cancel), onClick = onCancel)
         },
         bottomBar = {
             Surface(

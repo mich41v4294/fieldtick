@@ -11,7 +11,7 @@ import androidx.compose.ui.res.stringResource
 import app.fieldtick.model.WatchSpeakerMode
 import app.fieldtick.settings.R
 import app.fieldtick.settings.components.ChoiceRow
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 
 /**
  * "Watch speaker": what the watch plays itself (its speaker, or earbuds paired to the watch). Mirrored to the
@@ -35,6 +35,6 @@ internal fun WatchSpeakerRow(shapes: ListItemShapes, selected: WatchSpeakerMode,
             )
         },
         summary = stringResource(R.string.sound_watch_speaker_summary),
-        leading = { RowIcon(Icons.Rounded.Watch) },
+        leading = { FtRowIcon(Icons.Rounded.Watch) },
     )
 }

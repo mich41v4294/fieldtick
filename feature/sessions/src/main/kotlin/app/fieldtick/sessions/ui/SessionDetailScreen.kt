@@ -72,12 +72,10 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
@@ -91,7 +89,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -162,6 +159,7 @@ import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.levelContentColor
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
+import app.fieldtick.designsystem.FtScreenScaffold
 
 /** Callbacks of [SessionDetailScreen]; all default to no-ops. */
 @Stable
@@ -241,7 +239,6 @@ fun SessionDetailScreen(
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
     // One cursor for the dose chart, the scrubber, the readout, the elevation profile and the map; kept over rotation and process death.
@@ -255,66 +252,55 @@ fun SessionDetailScreen(
     val chain by rememberChain(state.spectra, state.playbackTrack)
     val chainStretches = chain.second
 
-    Scaffold(
-        modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
+    FtScreenScaffold(
+        title = h?.let { sessionTitle(it.name, it.startWallMs) } ?: "",
+        modifier = modifier,
+        onBack = actions::onBack,
+        subtitle = h?.let { SessionFormat.date(it.startWallMs, locale, zone) + " · " + SessionFormat.timeRange(it.startWallMs, it.endWallMs, locale, zone) },
+        titleMaxLines = 2,
         snackbarHost = { FtSnackbarHost(snackbar) },
-        topBar = {
-            AdaptiveTopAppBar(
-                title = { Text(h?.let { sessionTitle(it.name, it.startWallMs) } ?: "", maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                subtitle = {
-                    if (h != null) {
-                        Text(
-                            SessionFormat.date(h.startWallMs, locale, zone) + " · " + SessionFormat.timeRange(h.startWallMs, h.endWallMs, locale, zone),
-                            maxLines = 1,
+        actions = {
+            if (h != null) {
+                FtIconButton(Icons.Rounded.IosShare, stringResource(R.string.st_export), onClick = { showExport = true })
+                Box {
+                    FtIconButton(Icons.Rounded.MoreVert, stringResource(R.string.st_more), onClick = { menu = true })
+                    FtMenu(menu, { menu = false }) {
+                        FtMenuItem(
+                            text = { Text(stringResource(R.string.st_rename)) },
+                            leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                            onClick = { menu = false; renaming = true },
+                        )
+                        FtMenuItem(
+                            text = { Text(stringResource(if (h.isPrivate) R.string.st_make_public else R.string.st_make_private)) },
+                            leadingIcon = { Icon(if (h.isPrivate) Icons.Rounded.Public else Icons.Rounded.Lock, null) },
+                            onClick = { menu = false; actions.onSetPrivate(!h.isPrivate) },
+                        )
+                        if (state.spectra != null) {
+                            FtMenuItem(
+                                text = { Text(stringResource(R.string.swalk_export)) },
+                                leadingIcon = { Icon(Icons.Rounded.GraphicEq, null) },
+                                onClick = { menu = false; actions.onExportSpectrogram() },
+                            )
+                        }
+                        FtMenuItem(
+                            text = { Text(stringResource(R.string.st_share_zhava)) },
+                            leadingIcon = { Icon(Icons.Rounded.Radar, null) },
+                            onClick = { menu = false; showZhava = true },
+                        )
+                        FtMenuItem(
+                            text = { Text(stringResource(R.string.st_delete)) },
+                            leadingIcon = { Icon(Icons.Rounded.Delete, null) },
+                            enabled = !h.isActive,
+                            onClick = { menu = false; deleting = true },
                         )
                     }
-                },
-                navigationIcon = { FtBackButton(actions::onBack) },
-                actions = {
-                    if (h != null) {
-                        FtIconButton(Icons.Rounded.IosShare, stringResource(R.string.st_export), onClick = { showExport = true })
-                        Box {
-                            FtIconButton(Icons.Rounded.MoreVert, stringResource(R.string.st_more), onClick = { menu = true })
-                            FtMenu(menu, { menu = false }) {
-                                FtMenuItem(
-                                    text = { Text(stringResource(R.string.st_rename)) },
-                                    leadingIcon = { Icon(Icons.Rounded.Edit, null) },
-                                    onClick = { menu = false; renaming = true },
-                                )
-                                FtMenuItem(
-                                    text = { Text(stringResource(if (h.isPrivate) R.string.st_make_public else R.string.st_make_private)) },
-                                    leadingIcon = { Icon(if (h.isPrivate) Icons.Rounded.Public else Icons.Rounded.Lock, null) },
-                                    onClick = { menu = false; actions.onSetPrivate(!h.isPrivate) },
-                                )
-                                if (state.spectra != null) {
-                                    FtMenuItem(
-                                        text = { Text(stringResource(R.string.swalk_export)) },
-                                        leadingIcon = { Icon(Icons.Rounded.GraphicEq, null) },
-                                        onClick = { menu = false; actions.onExportSpectrogram() },
-                                    )
-                                }
-                                FtMenuItem(
-                                    text = { Text(stringResource(R.string.st_share_zhava)) },
-                                    leadingIcon = { Icon(Icons.Rounded.Radar, null) },
-                                    onClick = { menu = false; showZhava = true },
-                                )
-                                FtMenuItem(
-                                    text = { Text(stringResource(R.string.st_delete)) },
-                                    leadingIcon = { Icon(Icons.Rounded.Delete, null) },
-                                    enabled = !h.isActive,
-                                    onClick = { menu = false; deleting = true },
-                                )
-                            }
-                        }
-                    }
-                },
-                scrollBehavior = scroll,
-            )
+                }
+            }
         },
     ) { padding ->
         if (h == null) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { LoadingIndicator() }
-            return@Scaffold
+            return@FtScreenScaffold
         }
         CompositionLocalProvider(
             // The cursor itself is read by the blocks that draw it (and by the map through LocalSessionPlayback), never

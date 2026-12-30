@@ -138,11 +138,15 @@ internal fun StatusRow(
         modifier = modifier.fillMaxWidth(),
     ) { measurables, constraints ->
         val gap = 4.dp.roundToPx()
-        val width = constraints.maxWidth
         val icons = measurables[1].measure(Constraints())
+        // Unbounded (e.g. inside a horizontal scroll): lay the row out at its natural width.
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else pillNatural + gap + icons.width
         val natural = pillNatural.coerceAtMost(width)
-        val sameLine = icons.width < width && (nameFitsOnOneLine || width - icons.width - gap >= natural)
-        val pill = measurables[0].measure(Constraints(maxWidth = if (sameLine) width - icons.width - gap else width))
+        // Room for the pill beside the icons; never negative (a narrow pane, e.g. a half-folded tabletop foldable).
+        val besideIcons = (width - icons.width - gap).coerceAtLeast(0)
+        val minPill = 48.dp.roundToPx()
+        val sameLine = besideIcons >= minPill && (nameFitsOnOneLine || besideIcons >= natural)
+        val pill = measurables[0].measure(Constraints(maxWidth = if (sameLine) besideIcons else width))
         if (sameLine) {
             val h = maxOf(pill.height, icons.height)
             layout(width, h) {

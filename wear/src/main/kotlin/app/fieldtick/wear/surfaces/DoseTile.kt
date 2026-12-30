@@ -55,6 +55,7 @@ import androidx.wear.tiles.tile
 import androidx.wear.tiles.timeline
 import androidx.wear.tiles.timelineEntry
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LevelPalette
 import app.fieldtick.model.Trend
 import app.fieldtick.wear.R
 import app.fieldtick.wear.WatchActivity
@@ -619,5 +620,5 @@ object DoseTile {
     private const val WHITE = 0xFFFFFFFF.toInt()
     private const val GREY = 0xFF888888.toInt()
     private const val TICK = 0xBFFFFFFF.toInt()
-    private const val REC_RED = 0xFFFF4040.toInt()
+    private val REC_RED = LevelPalette.color(AlarmLevel.DANGER, LevelPalette.Variant.ON_BLACK)
 }

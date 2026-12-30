@@ -1,5 +1,6 @@
 package app.fieldtick.community.data
 
+import app.fieldtick.codec.Digests
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -9,7 +10,6 @@ import app.fieldtick.net.FieldTickHttp
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
-import java.security.MessageDigest
 
 /** Loads photos for the detail sheet. Injected via a CompositionLocal so tests can fake it. */
 fun interface CommunityImageLoader {
@@ -138,6 +138,6 @@ class CachingImageLoader(
         }
 
         private fun sha1(s: String): String =
-            MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+            Digests.sha1Hex(s)
     }
 }

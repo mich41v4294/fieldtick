@@ -8,7 +8,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -16,20 +15,15 @@ import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.MotionScheme
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LevelPalette
 import app.fieldtick.model.LinkState
 import app.fieldtick.wear.R
-import app.fieldtick.wear.WatchNotifications
 
-/** Fixed, high-contrast level colours (PLAN §15.1: dynamic colour for chrome, fixed level colours). */
-fun levelColor(level: AlarmLevel): Color = Color(WatchNotifications.levelArgb(level))
+/** Fixed level colours on the black watch surface (shared [LevelPalette], PLAN §15.1: dynamic colour for chrome, fixed level colours). */
+fun levelColor(level: AlarmLevel): Color = Color(LevelPalette.color(level, LevelPalette.Variant.ON_BLACK))
 
 /** Readable text colour on top of a level-coloured background. */
-fun onLevelColor(level: AlarmLevel): Color {
-    val backgroundLuminance = levelColor(level).luminance()
-    val blackContrast = (backgroundLuminance + 0.05f) / 0.05f
-    val whiteContrast = 1.05f / (backgroundLuminance + 0.05f)
-    return if (blackContrast >= whiteContrast) Color.Black else Color.White
-}
+fun onLevelColor(level: AlarmLevel): Color = Color(LevelPalette.ink(level, LevelPalette.Variant.ON_BLACK))
 
 @Composable
 fun levelName(level: AlarmLevel): String = stringResource(

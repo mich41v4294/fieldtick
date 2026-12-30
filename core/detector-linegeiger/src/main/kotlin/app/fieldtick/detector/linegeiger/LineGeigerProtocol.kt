@@ -1,6 +1,7 @@
 package app.fieldtick.detector.linegeiger
 
 import app.fieldtick.detector.CustomDetectorConfig
+import app.fieldtick.detector.DetectorSensorKind
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.regex.Pattern
@@ -16,6 +17,8 @@ enum class LineGeigerPreset(
     val defaultIntervalMs: Long,
     val defaultPollCommand: String? = null,
     val providesDoseRate: Boolean = false,
+    /** Sensor physics of the hardware the preset targets (the Pocket Geiger is a PIN photodiode, not a tube). */
+    val sensorKind: DetectorSensorKind = DetectorSensorKind.GEIGER,
 ) {
     MIGHTY_OHM(
         id = "mightyohm",
@@ -57,6 +60,7 @@ enum class LineGeigerPreset(
         defaultIntervalMs = 1_000L,
         defaultPollCommand = "S\\n",
         providesDoseRate = false,
+        sensorKind = DetectorSensorKind.SEMICONDUCTOR,
     ),
     CUSTOM(
         id = "custom",
@@ -65,6 +69,7 @@ enum class LineGeigerPreset(
         defaultBaudRate = 9_600,
         defaultIntervalMs = 1_000L,
         providesDoseRate = false,
+        sensorKind = DetectorSensorKind.UNKNOWN,
     );
 
     companion object {

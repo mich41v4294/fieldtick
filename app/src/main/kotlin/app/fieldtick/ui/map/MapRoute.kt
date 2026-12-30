@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.text.style.TextOverflow
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.importer.IncomingImportUri
 import app.fieldtick.map.HeatDetectorChoice
 import app.fieldtick.map.HeatHistoryPrefs
@@ -74,6 +75,7 @@ import app.fieldtick.map.HistoryHeatSource
 import app.fieldtick.map.CustomPointInfo
 import app.fieldtick.map.CustomPointLookup
 import androidx.core.net.toUri
+import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.ui.settings.startSafely
 import app.fieldtick.map.ui.CustomMapPlugin
@@ -110,7 +112,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.fieldtick.R
 import app.fieldtick.app
-import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.live.LiveFormat
 import app.fieldtick.prefs.UiPrefs
@@ -1457,7 +1458,7 @@ internal fun MapContent(
                         target = LatLon(target.lat, target.lon),
                         position = state.position,
                         accentColor = when (target.kind) {
-                            NavKind.DETECTOR -> LevelColors.lost
+                            NavKind.DETECTOR -> levelColor(AlarmLevel.CONNECTION_LOST)
                             NavKind.MEMBER -> MaterialTheme.colorScheme.tertiary
                             NavKind.MAP_POINT -> MaterialTheme.colorScheme.secondary
                             else -> MaterialTheme.colorScheme.primary
@@ -1725,7 +1726,7 @@ private fun MapFloatingControls(
 internal fun LiveValuePill(state: MapUiState) {
     val v = state.liveDoseRateMicroSvH ?: return
     val unit = state.settings.display.doseRateUnit
-    val color = LevelColors.of(state.liveLevel)
+    val color = levelColor(state.liveLevel)
     // The dot carries the level by colour only: speak it ("0.38 μSv/h, normal") so it is not colour-only.
     val levelWord = stringResource(app.fieldtick.live.levelText(state.liveLevel))
     val spoken = LiveFormat.doseRateText(v, unit) + ", " + levelWord + if (state.recording) ", " + stringResource(R.string.ft_map_recording) else ""
@@ -1747,7 +1748,7 @@ internal fun LiveValuePill(state: MapUiState) {
                 Icon(
                     Icons.Rounded.FiberManualRecord,
                     contentDescription = null,
-                    tint = LevelColors.danger,
+                    tint = levelColor(AlarmLevel.DANGER),
                     modifier = Modifier.size(14.dp),
                 )
             }

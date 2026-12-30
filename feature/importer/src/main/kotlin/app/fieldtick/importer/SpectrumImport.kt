@@ -1,7 +1,7 @@
 package app.fieldtick.importer
 
-import app.fieldtick.data.db.DEFAULT_DRIVER
 import app.fieldtick.data.db.SpectrumSnapshot
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.export.ExportFormatException
 import app.fieldtick.export.ExportSpectrum
 import app.fieldtick.export.N42Reader

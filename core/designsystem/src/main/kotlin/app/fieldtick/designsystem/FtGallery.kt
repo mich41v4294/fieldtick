@@ -38,9 +38,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.material3.IconButton
+import app.fieldtick.model.AlarmLevel
 
 /** A scrolling page showing every shared component; drives previews and screenshot tests.
- * Pages: 0 rows and status, 1 feedback, 2 buttons, 3 labels and misc, 4 tokens, 5 sheets ([GALLERY_PAGES]).
+ * Pages: 0 rows and status, 1 feedback, 2 buttons, 3 labels and misc, 4 tokens, 5 sheets, 6 cards and states ([GALLERY_PAGES]).
  * Every new design-system component gets an entry here; GalleryCoverageTest fails otherwise. */
 @Composable
 internal fun FtGallery(page: Int = 0) {
@@ -70,9 +71,23 @@ internal fun FtGallery(page: Int = 0) {
                 2 -> item { GalleryButtons() }
                 3 -> item { GalleryLabelsAndMisc() }
                 5 -> item { GallerySheets() }
+                6 -> item { GalleryCardsAndStates() }
                 else -> item { GalleryTokens() }
             }
         }
+    }
+}
+
+@Composable
+private fun GalleryCardsAndStates() {
+    Column(verticalArrangement = Arrangement.spacedBy(FtSpacing.m)) {
+        FtCard(Modifier.fillMaxWidth()) { Text("FtCard: neutral, 28 dp, surfaceContainerHigh", Modifier.padding(FtSpacing.l)) }
+        FtCard(Modifier.fillMaxWidth(), onClick = {}) { Text("Tappable FtCard", Modifier.padding(FtSpacing.l)) }
+        FtCard(Modifier.fillMaxWidth()) { FtEmptyHint("No printers yet. Add one below.") }
+        FtCard(Modifier.fillMaxWidth()) { FtLoadingRow("Searching for printers…") }
+        FtCard(Modifier.fillMaxWidth()) { FtErrorState("The map pack could not be downloaded. Check the connection.", onRetry = {}) }
+        FtCard(Modifier.fillMaxWidth()) { FtEmptyState("No records yet", message = "Start a survey and it shows up here.", actionLabel = "Start survey", onAction = {}) }
+        FtProgressBar(progress = { 0.4f })
     }
 }
 
@@ -113,19 +128,19 @@ private fun GalleryStatus() {
             FtStatusChip("Simulator", FtTone.Neutral)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            FtAvatar("MK", Color(0xFF2E7D5B))
-            FtAvatar("AB", Color(0xFFFFB74D), shapeSeed = 1)
+            FtAvatar("MK", levelColor(AlarmLevel.NONE))
+            FtAvatar("AB", levelColor(AlarmLevel.NOTICE), shapeSeed = 1)
             FtAvatar("JN", Color(0xFF7E57C2), shapeSeed = 2)
             FtAvatar("Z", Color(0xFF00ACC1), shapeSeed = 3)
             FtAvatar("PQ", Color(0xFFE53935), shapeSeed = 4, size = 56.dp)
         }
         FtLegend(
             listOf(
-                FtLegendItem("Normal", LevelColors.calm),
-                FtLegendItem("Notice", LevelColors.notice),
-                FtLegendItem("Warning", LevelColors.warning),
-                FtLegendItem("Danger", LevelColors.danger),
-                FtLegendItem("Connection lost", LevelColors.lost, MaterialShapes.Diamond.toShape()),
+                FtLegendItem("Normal", levelColor(AlarmLevel.NONE)),
+                FtLegendItem("Notice", levelColor(AlarmLevel.NOTICE)),
+                FtLegendItem("Warning", levelColor(AlarmLevel.WARNING)),
+                FtLegendItem("Danger", levelColor(AlarmLevel.DANGER)),
+                FtLegendItem("Connection lost", levelColor(AlarmLevel.CONNECTION_LOST), MaterialShapes.Diamond.toShape()),
             ),
         )
     }
@@ -223,4 +238,4 @@ private fun FtGalleryRowsPreview() = FieldTickTheme(colorScheme = FieldTickPalet
 private fun FtGalleryFeedbackDarkPreview() = FieldTickTheme(colorScheme = FieldTickPalettes.dark, darkTheme = true) { FtGallery(1) }
 
 /** Number of gallery pages. */
-internal const val GALLERY_PAGES = 6
+internal const val GALLERY_PAGES = 7

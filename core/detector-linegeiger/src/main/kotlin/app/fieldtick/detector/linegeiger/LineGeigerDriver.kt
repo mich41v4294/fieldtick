@@ -14,6 +14,7 @@ import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorProfile
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorStateException
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DeviceSettingsSnapshot
@@ -59,6 +60,11 @@ class LineGeigerDriver(
     val configDisplayName: String? = null,
 ) : DetectorDriver {
     override val id: String = ID
+    override val sensorKind = DetectorSensorKind.GEIGER
+
+    /** Per preset (recorded in the identity, else this driver's own config): Pocket Geiger is a PIN photodiode, Custom unknown. */
+    override fun sensorKindFor(identity: DetectorIdentity): DetectorSensorKind =
+        (identity.extra["preset"]?.let(LineGeigerPreset::byId) ?: config.preset).sensorKind
     override val displayName: String = configDisplayName?.takeIf { it.isNotBlank() } ?: "Text-line Geiger"
     override val vendor: String = VENDOR
 

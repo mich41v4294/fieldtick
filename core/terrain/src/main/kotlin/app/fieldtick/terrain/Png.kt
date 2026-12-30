@@ -1,7 +1,7 @@
 package app.fieldtick.terrain
 
+import app.fieldtick.codec.Zlib
 import java.io.ByteArrayOutputStream
-import java.util.zip.Inflater
 import kotlin.math.abs
 
 /**
@@ -51,15 +51,7 @@ object Png {
         if (w < 1 || h < 1 || w.toLong() * h > MAX_PIXELS || channels == 0) return null
         val stride = w * channels
         val raw = ByteArray((stride + 1) * h)
-        val inf = Inflater()
-        inf.setInput(idat.toByteArray())
-        var got = 0
-        while (got < raw.size && !inf.finished()) {
-            val k = inf.inflate(raw, got, raw.size - got)
-            if (k == 0 && (inf.needsInput() || inf.needsDictionary())) break
-            got += k
-        }
-        inf.end()
+        val got = Zlib.inflateInto(idat.toByteArray(), raw)
         if (got < raw.size) return null
         val cur = ByteArray(stride)
         var prev = ByteArray(stride)

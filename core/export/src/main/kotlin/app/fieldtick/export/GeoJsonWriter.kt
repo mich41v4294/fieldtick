@@ -1,5 +1,6 @@
 package app.fieldtick.export
 
+import app.fieldtick.codec.JsonWriter
 import java.io.OutputStream
 import java.io.Writer
 
@@ -35,7 +36,7 @@ object GeoJsonWriter {
          */
         bands: DoseBands? = DoseBands.DEFAULT,
     ) {
-        val j = JsonWriter(out, pretty)
+        val j = JsonWriter(out, pretty, endWithNewline = true)
         j.beginObject()
         j.name("type").value("FeatureCollection")
         j.name("features").beginArray()

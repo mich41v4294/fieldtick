@@ -3,12 +3,12 @@ package app.fieldtick.model.coverage
 import app.fieldtick.codec.ByteReader
 import app.fieldtick.codec.ByteWriter
 import app.fieldtick.codec.TruncatedException
+import app.fieldtick.codec.Zlib
 import app.fieldtick.model.terrain.TerrainInfo
 import app.fieldtick.model.terrain.TerrainKind
 import java.io.ByteArrayOutputStream
 import java.util.Base64
 import java.util.zip.Deflater
-import java.util.zip.Inflater
 import kotlin.math.roundToInt
 
 /**
@@ -134,18 +134,8 @@ object SweepPlanCodec {
 
     private fun read(text: String, ref: GeoPoint): SweepPlan? {
         val raw = Base64.getUrlDecoder().decode(text)
-        val inflater = Inflater(true)
-        inflater.setInput(raw)
-        val out = ByteArrayOutputStream()
-        val buf = ByteArray(2048)
-        while (!inflater.finished()) {
-            val n = inflater.inflate(buf)
-            if (n == 0 && (inflater.needsInput() || inflater.needsDictionary())) break
-            out.write(buf, 0, n)
-            if (out.size() > MAX_INFLATED) return null
-        }
-        inflater.end()
-        val r = ByteReader(out.toByteArray())
+        val bytes = Zlib.inflate(raw, MAX_INFLATED, nowrap = true, allowPartial = true) ?: return null
+        val r = ByteReader(bytes)
         if (r.u8() != VERSION) return null
         val modes = SweepMode.entries
         val mode = modes.getOrNull(r.u8()) ?: return null

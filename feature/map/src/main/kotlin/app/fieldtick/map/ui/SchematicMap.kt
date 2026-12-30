@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.drawTopoBackdrop
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.designsystem.topoColorsFrom
 import app.fieldtick.map.DetectorLastKnown
 import app.fieldtick.map.DoseColorScale
@@ -39,6 +40,7 @@ import app.fieldtick.map.MapPosition
 import app.fieldtick.map.MapTrackPoint
 import app.fieldtick.map.OverlayGeoJson
 import app.fieldtick.map.toBand
+import app.fieldtick.model.AlarmLevel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -102,6 +104,7 @@ internal fun SchematicMap(
             },
         ).background(bg),
     ) {
+        val lostColor = levelColor(AlarmLevel.CONNECTION_LOST)
         Canvas(Modifier.matchParentSize()) {
             val proj = schematicProjection(size.width, size.height, schematicPoints(track, heatCells, finds, position, detector, plugins)) ?: return@Canvas
             val p = proj::of
@@ -143,7 +146,7 @@ internal fun SchematicMap(
             }
             detector?.let {
                 drawCircle(Color.White, 14.dp.toPx(), p(it.lat, it.lon))
-                drawCircle(Color(0xFF6A1B9A), 11.dp.toPx(), p(it.lat, it.lon))
+                drawCircle(lostColor, 11.dp.toPx(), p(it.lat, it.lon))
             }
             position?.let {
                 val c = p(it.lat, it.lon)

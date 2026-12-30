@@ -225,13 +225,17 @@ class TcpTransportTest {
     }
 
     @Test
-    fun aThrowingInboundHandlerIsReportedAsALinkError() = runBlocking {
+    fun aRunOfThrowingInboundHandlersIsReportedAsALinkError() = runBlocking {
         val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
         val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val serverJob = ioScope.launch {
             server.accept().use { c ->
-                c.getOutputStream().write(byteArrayOf(1, 2, 3))
-                c.getOutputStream().flush()
+                // Separate chunks: one failure alone is tolerated, a run of them ends the link.
+                for (b in 1..3) {
+                    c.getOutputStream().write(byteArrayOf(b.toByte()))
+                    c.getOutputStream().flush()
+                    kotlinx.coroutines.delay(150)
+                }
                 kotlinx.coroutines.delay(5_000)
             }
         }
@@ -247,7 +251,7 @@ class TcpTransportTest {
             transport.open(ioScope)
             withTimeout(10_000) { while (seen.get() == null) kotlinx.coroutines.delay(20) }
             val ev = seen.get() as TransportEvent.Disconnected
-            assertThat(ev.reason).contains("inbound handler failed")
+            assertThat(ev.reason).contains("inbound handler failed 3 times in a row")
         } finally {
             transport.close()
             serverJob.cancel()

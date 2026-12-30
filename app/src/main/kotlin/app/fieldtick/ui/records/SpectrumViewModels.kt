@@ -2,6 +2,7 @@ package app.fieldtick.ui.records
 
 import androidx.lifecycle.viewModelScope
 import app.fieldtick.R
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.spectrum.R as SpR
 import app.fieldtick.data.db.SpectrumSnapshot
@@ -433,7 +434,7 @@ class SpectrumViewModel(
             counts = sp.counts,
             deviceSerial = st.device?.serial.orEmpty(),
             deviceModel = st.device?.model.orEmpty(),
-            deviceDriver = st.device?.driverId ?: "radiacode",
+            deviceDriver = st.device?.driverId ?: DEFAULT_DRIVER,
             deviceKey = st.device?.storageKey.orEmpty(),
             name = name,
             isBackground = isBackground,

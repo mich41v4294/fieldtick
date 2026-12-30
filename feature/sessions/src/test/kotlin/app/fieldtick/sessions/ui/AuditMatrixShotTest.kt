@@ -1,5 +1,8 @@
 package app.fieldtick.sessions.ui
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -82,7 +85,7 @@ abstract class AuditMatrixBase(private val tag: String, private val dark: Boolea
     )
     private val findState = FindDetailUiState(
         find = FakeData.findJachymov, otherRocks = listOf(FakeData.rockShort),
-        spectrum = SpectrumHint(7, "Uranium series likely (Bi-214 609 keV, Pb-214 352 keV)", 300.0), blurMeters = 500, placeName = "Jáchymov",
+        spectrum = SpectrumHint(7, sampleIsotopeHint(), 300.0), blurMeters = 500, placeName = "Jáchymov",
     )
 
     @Test fun sessions() = shot("sessions") { SessionsScreen(SessionsUiState(items = FakeData.sessions), actions) }
@@ -93,7 +96,7 @@ abstract class AuditMatrixBase(private val tag: String, private val dark: Boolea
     @Test fun findDetail() = shot("find_detail") { FindDetailScreen(findState, object : FindDetailActions {}, mapSlot = { FakeMap(it) }) }
     @Test fun shareCard() = shot("share_card") { ShareCardContent(FakeData.findJachymov.copy(isPrivate = false), SessionsDisplay(observerName = "Alex"), 500, "Jáchymov", onShare = {}) }
     @Test fun export() = shot("export") { ExportSheetContent(hasTrack = true, exporting = SessionExportFormat.GPX, onExport = { _, _, _ -> }) }
-    @Test fun zhava() = shot("zhava") { ZhavaMistaContent(500, {}, { "summary" }, isPrivate = true, onOpenMap = {}, onExportTrack = {}) }
+    @Test fun zhava() = shot("zhava") { androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) { ZhavaMistaContent(500, {}, { "summary" }, isPrivate = true, onOpenMap = {}, onExportTrack = {}) } }
     @Test fun trip() = shot("trip") { TripShareContent(1, "Sunday walk", "Alex", onConfirm = {}, groupPeople = 3, groupPublicLines = app.fieldtick.sessions.model.GroupShareLines(listOf("Jana"), listOf("Petr"), 2)) }
     @Test fun ranking() = shot("ranking") { RockRankingScreen(RockRankingUiState(FakeData.rocks, view = RocksView.RANKING), object : RockRankingActions {}) }
     @Test fun catalogue() = shot("catalogue") { RockRankingScreen(RockRankingUiState(FakeData.rocks, view = RocksView.CATALOGUE, catalogue = CatalogueUiState(items)), object : RockRankingActions {}) }

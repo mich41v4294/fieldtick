@@ -32,6 +32,10 @@ import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -275,9 +279,21 @@ fun PublishedQuestionDialog(onMarkPublished: () -> Unit, onDismiss: () -> Unit) 
     )
 }
 
-/** Exact / 100 m / 500 m / 1 km / 5 km segmented selector. */
+/**
+ * Exact / 100 m / 500 m / 1 km / 5 km selector: one segmented row, or wrapping chips once the font is large enough that
+ * five segments would clip the labels (the unit "m" was lost at 2.0x).
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BlurSelector(blurMeters: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
+    if (LocalDensity.current.fontScale >= 1.3f) {
+        FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BlurChoices.forEach { m ->
+                FilterChip(selected = blurMeters == m, onClick = { onChange(m) }, label = { Text(blurLabel(m), maxLines = 1) })
+            }
+        }
+        return
+    }
     SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
         BlurChoices.forEachIndexed { i, m ->
             SegmentedButton(

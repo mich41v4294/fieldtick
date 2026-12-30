@@ -119,12 +119,14 @@ internal fun StatusRow(
     actions: LiveActions? = null,
 ) {
     // The pill and the icon cluster share one line only when the whole pill fits next to them; otherwise the cluster wraps
-    // below it, so the pill is never ellipsised to "Recon…ing" (long names still lose their middle on their own line).
-    // intrinsic width): 18 dp icon + paddings + the text + a transport badge allowance.
+    // below it, so the pill is never ellipsised to "Recon…ing". A device name is the exception: it already loses its middle
+    // gracefully ("RC-110-…001"), so up to font scale 1.3 it keeps one line and the Live hero does not move down.
+    // Natural width: 18 dp icon + paddings + the text + a transport badge allowance.
     val measurer = rememberTextMeasurer()
     val textStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
     val label = linkLabel(state.link)
     val density = LocalDensity.current
+    val nameFitsOnOneLine = state.link.state == LinkState.CONNECTED && state.link.deviceName != null && density.fontScale <= 1.3f
     val pillNatural = remember(label, textStyle, density) {
         measurer.measure(label, textStyle, maxLines = 1, softWrap = false).size.width + with(density) { (18 + 20 + 8 + 44).dp.roundToPx() }
     }
@@ -139,7 +141,7 @@ internal fun StatusRow(
         val width = constraints.maxWidth
         val icons = measurables[1].measure(Constraints())
         val natural = pillNatural.coerceAtMost(width)
-        val sameLine = icons.width < width && width - icons.width - gap >= natural
+        val sameLine = icons.width < width && (nameFitsOnOneLine || width - icons.width - gap >= natural)
         val pill = measurables[0].measure(Constraints(maxWidth = if (sameLine) width - icons.width - gap else width))
         if (sameLine) {
             val h = maxOf(pill.height, icons.height)

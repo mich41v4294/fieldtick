@@ -46,6 +46,7 @@ class CountOnlyTestDriver : SimulatedDetectorDriver {
     override val id = "count-only-test"
     override val displayName = "Count-only test detector"
     override val vendor = "FieldTick"
+    override val sensorKind = app.fieldtick.detector.DetectorSensorKind.UNKNOWN
     override val links: List<LinkProfile> = listOf(LinkProfile.Tcp("count-only-test (loopback)"))
     override val matcher = AdvertisementMatcher.NONE
     override val experimental = true

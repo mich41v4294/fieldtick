@@ -146,4 +146,21 @@ class LoopbackStreamTransportTest {
         assertThat(ta.maxWrite).isEqualTo(Int.MAX_VALUE)
         assertThat(runCatching { ta.write(byteArrayOf(1)) }.exceptionOrNull()).isInstanceOf(UnsupportedOperationException::class.java)
     }
+
+    @Test
+    fun aRunOfThrowingHandlersDropsTheLinkLikeARealTransport() = runTest {
+        val peer = EchoPeer()
+        val t = LoopbackStreamTransport(serialLink(), peer, maxConsecutiveInboundFailures = 2)
+        val events = ArrayList<TransportEvent>()
+        t.setLinkListener { events += it }
+        t.setInboundHandler { error("parser bug") }
+        peer.link.send(byteArrayOf(1))
+        assertThat(events).isEmpty() // an isolated failure is tolerated
+        peer.link.send(byteArrayOf(2))
+        assertThat(events).hasSize(1)
+        assertThat((events.single() as TransportEvent.Disconnected).reason).contains("parser bug")
+        assertThat(t.isTerminated).isTrue()
+        val e = runCatching { t.write(byteArrayOf(3)) }.exceptionOrNull()
+        assertThat(e).isInstanceOf(DetectorLinkLostException::class.java)
+    }
 }

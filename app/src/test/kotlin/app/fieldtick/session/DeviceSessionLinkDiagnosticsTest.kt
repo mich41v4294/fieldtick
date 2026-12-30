@@ -59,6 +59,7 @@ class DeviceSessionLinkDiagnosticsTest {
         override val id = "scripted"
         override val displayName = "Scripted"
         override val vendor = "Test"
+        override val sensorKind = app.fieldtick.detector.DetectorSensorKind.UNKNOWN
         override val links = listOf(LinkProfile.UsbSerial("test", listOf(UsbId(1, 2, UsbId.CLASS_VENDOR)), 115_200))
         var connections = 0
         override fun newSimulatorTransport(scope: CoroutineScope): DetectorTransport = error("injected")

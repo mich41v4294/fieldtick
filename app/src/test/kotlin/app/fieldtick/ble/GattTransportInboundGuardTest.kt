@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [35])
 class GattTransportInboundGuardTest {
-    @Test fun aThrowingInboundHandlerBecomesALinkErrorInsteadOfCrashing() {
+    @Test fun aRunOfThrowingInboundHandlersBecomesALinkErrorInsteadOfCrashing() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val adapter = ctx.getSystemService(BluetoothManager::class.java).adapter
         val device = adapter.getRemoteDevice("02:00:5E:00:00:01")
@@ -28,6 +28,9 @@ class GattTransportInboundGuardTest {
         t.setInboundHandler { throw IllegalStateException("parser bug") }
         t.deliverInbound(InboundPacket(Channel.Stream, byteArrayOf(1)))
         t.deliverInbound(InboundPacket(Channel.Stream, byteArrayOf(2)))
+        assertThat(events).isEmpty() // isolated failures are tolerated (shared policy)
+        t.deliverInbound(InboundPacket(Channel.Stream, byteArrayOf(3)))
+        t.deliverInbound(InboundPacket(Channel.Stream, byteArrayOf(4)))
         assertThat(events).hasSize(1) // reported once
         assertThat((events.single() as TransportEvent.Disconnected).reason).contains("parser bug")
         assertThat(logs.any { "parser bug" in it }).isTrue()

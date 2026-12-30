@@ -5,6 +5,7 @@ import app.fieldtick.detector.Capabilities
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.Channel as LinkChannel
 import app.fieldtick.detector.DetectorCommand
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.bestEffort
 import app.fieldtick.detector.DetectorConnection
 import app.fieldtick.detector.DetectorDiagnostics
@@ -55,6 +56,7 @@ import java.util.Locale
  */
 class RadProDriver : DetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.GEIGER
     override val displayName = "Rad Pro"
     override val vendor = VENDOR
 

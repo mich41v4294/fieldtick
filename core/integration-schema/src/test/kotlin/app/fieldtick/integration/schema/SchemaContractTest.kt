@@ -231,17 +231,6 @@ class SchemaContractTest {
     }
 
     @Test
-    fun sensorKindClassification() {
-        assertThat(SensorKindClassifier.classify("radiacode", "CsI(Tl)")).isEqualTo(SensorKind.SCINTILLATOR)
-        assertThat(SensorKindClassifier.classify("radiacode", "GAGG(Ce)")).isEqualTo(SensorKind.SCINTILLATOR)
-        assertThat(SensorKindClassifier.classify("bgeigie", "LND 7317 pancake GM tube")).isEqualTo(SensorKind.GEIGER)
-        assertThat(SensorKindClassifier.classify("multigeiger", "SBM-20 GM tube")).isEqualTo(SensorKind.GEIGER)
-        assertThat(SensorKindClassifier.classify("kc761", "PIN diode")).isEqualTo(SensorKind.SEMICONDUCTOR)
-        assertThat(SensorKindClassifier.classify("raysid", null)).isEqualTo(SensorKind.SCINTILLATOR)
-        assertThat(SensorKindClassifier.classify("scinticore", "TODO(spec)")).isEqualTo(SensorKind.UNKNOWN)
-    }
-
-    @Test
     fun stableIdsDoNotLeakRawSerial() {
         val id1 = IntegrationIds.detectorId("radiacode", "RC-110", "RC-110-000042", "salt-a")
         val id2 = IntegrationIds.detectorId("radiacode", "RC-110", "RC-110-000042", "salt-a")

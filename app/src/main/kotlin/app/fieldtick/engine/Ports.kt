@@ -14,6 +14,7 @@ import app.fieldtick.data.db.Find
 import app.fieldtick.data.db.RockMeasurement
 import app.fieldtick.data.db.SpectrumSnapshot
 import app.fieldtick.data.settings.DeviceBackground
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.AudioConfig
@@ -160,7 +161,7 @@ interface SurveyStore {
         backgroundCapturedAt: Long?,
         /** Continue this detector's interrupted session if its recording was cut off at most this long ago (0 = always new). */
         resumeWithinMs: Long,
-        deviceDriver: String = "radiacode",
+        deviceDriver: String = DEFAULT_DRIVER,
         /** Storage key of the detector (blank = [serial]); also what an interrupted session is matched by. */
         deviceKey: String = "",
         firmwareBuild: String? = null,

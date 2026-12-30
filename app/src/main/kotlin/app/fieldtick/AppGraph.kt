@@ -20,6 +20,7 @@ import app.fieldtick.audiopulse.android.AudioInputSettings
 import app.fieldtick.audiopulse.android.AudioInputTransport
 import app.fieldtick.audiopulse.android.AudioRecordPcmSource
 import app.fieldtick.detector.DriverRegistry
+import app.fieldtick.detector.InstalledDrivers
 import app.fieldtick.detector.DetectorStateException
 import app.fieldtick.detector.atom.AtomDriver
 import app.fieldtick.detector.bgeigie.BGeigieDriver
@@ -300,7 +301,12 @@ open class AppGraph(private val app: FieldTickApp) {
      * Experimental drivers are offered (with an "Experimental" label) unless the user switched experimental
      * detectors off; simulators only in developer mode.
      */
-    val drivers: DriverRegistry by lazy { DriverRegistry(DRIVERS()) }
+    val drivers: DriverRegistry by lazy { DriverRegistry(DRIVERS()).also { InstalledDrivers.install(it) } }
+
+    init {
+        // Code that holds only a stored driver id (session history, integration payloads) reads driver metadata from here.
+        drivers
+    }
 
     /** What the last connected detector(s) support, for Settings while disconnected. */
     val knownDetectors: KnownDetectorStore by lazy { PrefsKnownDetectorStore(app) }

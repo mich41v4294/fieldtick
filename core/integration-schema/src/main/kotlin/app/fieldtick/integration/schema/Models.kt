@@ -306,26 +306,6 @@ object LocationCoarsener {
     }
 }
 
-/** Maps FieldTick driver ids / sensor descriptions to [SensorKind]. */
-object SensorKindClassifier {
-    fun classify(driverId: String, sensorDescription: String? = null): SensorKind {
-        val desc = sensorDescription?.lowercase(Locale.ROOT).orEmpty()
-        if (desc.isNotEmpty()) {
-            when {
-                desc.contains("gm") || desc.contains("geiger") || desc.contains("sbm") || desc.contains("lnd") -> return SensorKind.GEIGER
-                desc.contains("csi") || desc.contains("gagg") || desc.contains("nai") || desc.contains("scint") || desc.contains("lyso") -> return SensorKind.SCINTILLATOR
-                desc.contains("pin") || desc.contains("cdte") || desc.contains("czt") || desc.contains("semicond") || desc.contains("silicon") -> return SensorKind.SEMICONDUCTOR
-            }
-        }
-        return when (driverId.lowercase(Locale.ROOT)) {
-            "radiacode", "raysid", "simulator" -> SensorKind.SCINTILLATOR
-            "bgeigie", "multigeiger" -> SensorKind.GEIGER
-            "atom", "kc761", "scinticore" -> SensorKind.UNKNOWN
-            else -> SensorKind.UNKNOWN
-        }
-    }
-}
-
 /** Stable, privacy-safe MQTT/Home Assistant identifier helpers. */
 object IntegrationIds {
     /** Sanitizes an arbitrary label to MQTT/HA-safe lowercase `[a-z0-9_-]`. */

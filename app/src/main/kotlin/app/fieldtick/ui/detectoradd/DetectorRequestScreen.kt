@@ -4,6 +4,8 @@ package app.fieldtick.ui.detectoradd
 
 import app.fieldtick.designsystem.FtAlertDialog
 import android.text.format.Formatter
+import app.fieldtick.designsystem.FtLoadingRow
+import app.fieldtick.designsystem.FtProgressBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -29,7 +31,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -174,7 +175,7 @@ private fun StepHeader(step: RequestStep) {
     ) {
         Text(of, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         Text(title, style = MaterialTheme.typography.headlineSmall)
-        LinearProgressIndicator(progress = { step.number / RequestStep.COUNT.toFloat() }, modifier = Modifier.fillMaxWidth())
+        FtProgressBar(progress = { step.number / RequestStep.COUNT.toFloat() }, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -475,7 +476,7 @@ private fun CaptureStep(state: DetectorRequestState, actions: DetectorRequestAct
             val total = DetectorRequestLogic.LISTEN_SECONDS
             val elapsed = state.elapsedSeconds.coerceAtMost(total)
             val progressText = stringResource(R.string.dreq_elapsed, elapsed, total)
-            LinearProgressIndicator(
+            FtProgressBar(
                 progress = { elapsed / total.toFloat() },
                 modifier = Modifier.fillMaxWidth().semantics { stateDescription = progressText }.testTag("dreq_progress"),
             )
@@ -611,9 +612,7 @@ private fun ReviewStep(state: DetectorRequestState, actions: DetectorRequestActi
         }
     }
     if (state.reviewLoading) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LoadingIndicator(Modifier.size(32.dp)); Text(stringResource(R.string.dreq_report_preparing))
-        }
+        FtLoadingRow(stringResource(R.string.dreq_report_preparing))
     } else if (state.review.isEmpty()) {
         Text(stringResource(R.string.dreq_review_empty), color = MaterialTheme.colorScheme.error)
     }

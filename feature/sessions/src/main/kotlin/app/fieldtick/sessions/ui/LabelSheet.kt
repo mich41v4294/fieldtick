@@ -1,5 +1,8 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtModalSheet
+import app.fieldtick.model.SharingConfig
+import app.fieldtick.designsystem.FtProgressBar
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -76,14 +79,12 @@ import app.fieldtick.designsystem.FtFilterChip
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
-import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.export.CoordinateBlur
-import app.fieldtick.model.SharingConfig
 import app.fieldtick.qr.label.BrotherLabelRenderer
 import app.fieldtick.qr.label.LabelContent
 import app.fieldtick.qr.label.LabelFields
@@ -630,7 +631,7 @@ private fun JobPanel(job: BrotherJobUi, link: LinkKind?, port: LabelPrintPort, o
             is BrotherJobUi.Running -> {
                 Text(stringResource(R.string.st_br_job_progress, (job.done + 1).coerceAtMost(job.total), job.total), style = MaterialTheme.typography.titleSmall)
                 Text(job.currentName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                LinearProgressIndicator(progress = { job.done.toFloat() / job.total.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth())
+                FtProgressBar(progress = { job.done.toFloat() / job.total.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth())
                 FtSecondaryButton(onClick = port::cancel, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.st_br_cancel)) }
             }
             is BrotherJobUi.Failed -> {

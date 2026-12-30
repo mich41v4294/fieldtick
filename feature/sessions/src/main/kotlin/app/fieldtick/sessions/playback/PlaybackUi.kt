@@ -1,5 +1,7 @@
 package app.fieldtick.sessions.playback
 
+import androidx.compose.ui.graphics.luminance
+import app.fieldtick.designsystem.LevelColors
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -64,8 +66,8 @@ import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSlider
 import app.fieldtick.designsystem.FtTonalButton
-import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.designsystem.connectedToggleButtonShapes
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.sessions.R
@@ -135,7 +137,7 @@ private fun TickRow(playback: SessionPlayback) {
     val tertiary = colors.tertiary
     val outline = colors.outline
     val badgeText = colors.onTertiary
-    val alarmColors = remember(colors) { AlarmLevel.entries.associateWith { LevelColors.of(it) } }
+    val alarmColors = remember(colors) { AlarmLevel.entries.associateWith { LevelColors.of(it, colors.surface.luminance() < 0.5f) } }
     val measurer = rememberTextMeasurer()
     val countStyle = MaterialTheme.typography.labelSmall.copy(color = badgeText, fontWeight = FontWeight.Bold)
     val density = LocalDensity.current

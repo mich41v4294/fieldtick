@@ -1,6 +1,7 @@
 package app.fieldtick.sessions.ui
 
 import androidx.compose.foundation.Canvas
+import app.fieldtick.designsystem.FtCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -457,9 +458,9 @@ private fun RockRow(
         }
     }
     if (onClick != null) {
-        Surface(onClick = onClick, shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) { content() }
+        FtCard(onClick = onClick, modifier = modifier.fillMaxWidth()) { content() }
     } else {
-        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) { content() }
+        FtCard(modifier = modifier.fillMaxWidth()) { content() }
     }
 }
 

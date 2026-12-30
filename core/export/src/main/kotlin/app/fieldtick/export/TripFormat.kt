@@ -1,5 +1,6 @@
 package app.fieldtick.export
 
+import app.fieldtick.codec.JsonWriter
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.File
@@ -397,7 +398,7 @@ object TripWriter {
             fun json(name: String, body: (JsonWriter) -> Unit) {
                 entry(name)
                 val w = zip.writer(Charsets.UTF_8)
-                val j = JsonWriter(w, pretty = false)
+                val j = JsonWriter(w, pretty = false, endWithNewline = true)
                 body(j)
                 j.flush()
                 w.flush()

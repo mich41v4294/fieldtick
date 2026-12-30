@@ -1,5 +1,6 @@
 package app.fieldtick.detector.atom
 
+import app.fieldtick.detector.DetectorSensorKind
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.UUID
@@ -98,23 +99,28 @@ object AtomProtocol {
         val cpsPerMicroSvH: Double,
         val sensor: String?,
         val source: String,
+        val kind: DetectorSensorKind,
     )
 
     val ATOM_FAST = Model(
         "AtomFast", 130.0, "CsI(Tl) scintillator + SiPM",
         "vendor brochure via Gammaspectacular: 4700 pulses per µR (≈130 cps per µSv/h, Cs-137, 8×8×50 mm CsI(Tl)); typical, not per unit",
+        DetectorSensorKind.SCINTILLATOR,
     )
     val ATOM_SWIFT = Model(
-        "AtomSwift", 47.0, null,
-        "OpenRadiation (Apache-2.0) AtomSwift calibration comment: manufacturer sensitivity 47 cps per µSv/h; sensor type unverified",
+        "AtomSwift", 47.0, "CsI scintillator",
+        "OpenRadiation (Apache-2.0) AtomSwift calibration comment: manufacturer sensitivity 47 cps per µSv/h; the vendor page names a CsI scintillator",
+        DetectorSensorKind.SCINTILLATOR,
     )
     val ATOM_TAG = Model(
         "AtomTag", 2.17, "Geiger–Müller tube",
         "ESTIMATED from the slope of OpenRadiation's AtomTag conversion (cps × 0.128 × 3600 / 1000 µSv/h); no datasheet figure found",
+        DetectorSensorKind.GEIGER,
     )
     val UNKNOWN = Model(
         "Atom", 47.0, null,
         "ESTIMATED placeholder for an unrecognised Atom model; the device's own dose rate is used for display",
+        DetectorSensorKind.UNKNOWN,
     )
 
     /** Recognises the model from a DIS model string or the advertised name ("AtomFast 1234" …). */

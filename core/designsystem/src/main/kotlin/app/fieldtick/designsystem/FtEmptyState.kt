@@ -53,7 +53,7 @@ fun FtEmptyState(
             Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
         if (actionLabel != null && onAction != null) {
-            FtPrimaryButton(onClick = onAction, modifier = Modifier.padding(top = FtSpacing.s)) { Text(actionLabel) }
+            FtTonalButton(onClick = onAction, modifier = Modifier.padding(top = FtSpacing.s)) { Text(actionLabel) }
         }
     }
 }

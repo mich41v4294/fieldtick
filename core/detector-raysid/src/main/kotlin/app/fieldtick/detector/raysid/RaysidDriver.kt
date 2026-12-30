@@ -10,6 +10,7 @@ import app.fieldtick.detector.Chunking
 import app.fieldtick.detector.DetectorConnection
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorProfile
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.GattProfile
@@ -25,6 +26,7 @@ import app.fieldtick.detector.WriteType
  */
 class RaysidDriver : DetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.SCINTILLATOR
     override val displayName = "Raysid"
     override val vendor = VENDOR
     override val links: List<LinkProfile> = listOf(LinkProfile.BleGatt(PROFILE))

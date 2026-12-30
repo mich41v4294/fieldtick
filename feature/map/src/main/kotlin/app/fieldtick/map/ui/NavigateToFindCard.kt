@@ -36,6 +36,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.map.GeoMath
 import app.fieldtick.map.Guidance
 import app.fieldtick.map.R
@@ -54,7 +55,7 @@ import kotlin.math.roundToInt
  *   As documented on [MapPosition.headingDeg] the compass input is magnetic-north referenced and the
  *   GPS course true-north referenced; the heading is used as given, exactly like the phone's own
  *   compass app.
- * @param accentColor e.g. the find's level colour (`LevelColors.of(level)`).
+ * @param accentColor e.g. the find's level colour (`levelColor(level)`).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

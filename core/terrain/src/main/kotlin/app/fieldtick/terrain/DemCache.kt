@@ -1,5 +1,6 @@
 package app.fieldtick.terrain
 
+import app.fieldtick.codec.Zlib
 import app.fieldtick.model.terrain.DemGrid
 import app.fieldtick.model.terrain.TerrainInfo
 import app.fieldtick.model.terrain.TerrainKind
@@ -9,7 +10,6 @@ import java.io.DataOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.util.zip.Deflater
-import java.util.zip.Inflater
 
 /**
  * The elevation of an area kept on the device (one file per area key, written atomically), so a plan made at home works
@@ -106,16 +106,8 @@ class DemCache(private val dir: File) {
         val n = inp.readInt()
         val zb = ByteArray(n)
         inp.readFully(zb)
-        val inf = Inflater()
-        inf.setInput(zb)
         val raw = ByteArray(rows * cols * 4)
-        var got = 0
-        while (got < raw.size && !inf.finished()) {
-            val k = inf.inflate(raw, got, raw.size - got)
-            if (k == 0 && (inf.needsInput() || inf.needsDictionary())) break
-            got += k
-        }
-        inf.end()
+        val got = Zlib.inflateInto(zb, raw)
         if (got < raw.size) return null
         val bb = ByteBuffer.wrap(raw)
         val z = FloatArray(rows * cols) { bb.getFloat() }

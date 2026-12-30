@@ -1,5 +1,7 @@
 package app.fieldtick.live
 
+import androidx.compose.ui.graphics.luminance
+import app.fieldtick.designsystem.LevelColors
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -66,7 +68,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.HeroValue
@@ -270,7 +272,8 @@ internal fun StripChart(state: LiveUiState, metric: ChartMetric, modifier: Modif
     val gridColor = scheme.outlineVariant.copy(alpha = if (tokens.sunlight) 0.9f else 0.6f)
     val bgColor = scheme.onSurfaceVariant
     val bandAlpha = if (tokens.sunlight) 0.28f else 0.18f
-    val calmLine = levelPalette(LevelColors.calm, scheme.surface, tokens.sunlight).onSoft
+    val dark = scheme.surface.luminance() < 0.5f
+    val calmLine = levelPalette(levelColor(AlarmLevel.NONE), scheme.surface, tokens.sunlight).onSoft
     val nowLabel = stringResource(R.string.live_chart_now)
     val bgLabel = stringResource(R.string.live_chart_bg)
     val emptyText = stringResource(R.string.live_chart_empty)
@@ -331,7 +334,7 @@ internal fun StripChart(state: LiveUiState, metric: ChartMetric, modifier: Modif
                 val yy = y(line.value)
                 if (taken.any { kotlin.math.abs(it - yy) < minGap }) return@forEach
                 taken.add(yy)
-                val c = LevelColors.of(line.level)
+                val c = LevelColors.of(line.level, dark)
                 drawLine(c.copy(alpha = 0.9f), Offset(0f, yy), Offset(plotW, yy), 1.5.dp.toPx(), pathEffect = dash)
                 // Label sits just above its line, or just below when the line hugs the top edge.
                 val roomAbove = yy > 16.dp.toPx()
@@ -368,7 +371,7 @@ internal fun StripChart(state: LiveUiState, metric: ChartMetric, modifier: Modif
                 var prev: ChartPoint? = null
                 fun flush() {
                     if (segLevel != null) {
-                        val c = if (segLevel == AlarmLevel.NONE) calmLine else LevelColors.of(segLevel!!)
+                        val c = if (segLevel == AlarmLevel.NONE) calmLine else LevelColors.of(segLevel!!, dark)
                         drawPath(seg, c, style = Stroke(strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round))
                     }
                 }
@@ -387,13 +390,13 @@ internal fun StripChart(state: LiveUiState, metric: ChartMetric, modifier: Modif
                 flush()
                 if (run.size == 1) {
                     val lvl = LiveVisuals.levelFor(run[0].peak, ladder)
-                    drawCircle(if (lvl == AlarmLevel.NONE) calmLine else LevelColors.of(lvl), strokePx, Offset(x(run[0].wallMs), y(run[0].value)))
+                    drawCircle(if (lvl == AlarmLevel.NONE) calmLine else LevelColors.of(lvl, dark), strokePx, Offset(x(run[0].wallMs), y(run[0].value)))
                 }
             }
             // Latest point marker.
             latest?.let {
                 val lvl = LiveVisuals.levelFor(it.value, ladder)
-                val c = if (lvl == AlarmLevel.NONE) calmLine else LevelColors.of(lvl)
+                val c = if (lvl == AlarmLevel.NONE) calmLine else LevelColors.of(lvl, dark)
                 drawCircle(scheme.surface, strokePx * 2.4f, Offset(x(it.wallMs), y(it.value)))
                 drawCircle(c, strokePx * 1.6f, Offset(x(it.wallMs), y(it.value)))
             }

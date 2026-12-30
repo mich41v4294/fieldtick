@@ -53,7 +53,8 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.rememberFtHaptics
 import app.fieldtick.designsystem.FtSlider
-import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.levelColor
+import app.fieldtick.designsystem.levelInk
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
@@ -519,7 +520,7 @@ private fun DoseThresholdRow(
     SegmentedListItem(
         shapes = shapes,
         leadingContent = {
-            ShapeIcon(Icons.Rounded.WarningAmber, shapeIcon.toShape(), LevelColors.of(level), Color.White)
+            ShapeIcon(Icons.Rounded.WarningAmber, shapeIcon.toShape(), levelColor(level), levelInk(level))
         },
         verticalAlignment = Alignment.Top,
         content = {

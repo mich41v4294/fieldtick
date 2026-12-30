@@ -1,5 +1,6 @@
 package app.fieldtick.group
 
+import app.fieldtick.codec.Digests
 import app.fieldtick.spake2.Spake2
 import java.security.MessageDigest
 import java.util.Base64
@@ -101,7 +102,7 @@ class Welcome(
             val gen = r.u32().toInt(); val ck = r.raw(32); val end = r.bytes(Limits.MAX_ENVELOPE_BYTES); val n = r.varintInt(Limits.MAX_ROSTER)
             val roster = List(n) {
                 val sp = r.raw(65); val ap = r.raw(65)
-                Member(RosterFold.memberIdOf(sp, ap), sp, ap, NameSanitizer.clean(r.str(Limits.MAX_NAME), 24, "?"), r.i32(), Role.entries[r.u8()], MemberState.entries[r.u8()])
+                Member(MemberId.derive(sp, ap), sp, ap, NameSanitizer.clean(r.str(Limits.MAX_NAME), 24, "?"), r.i32(), Role.entries[r.u8()], MemberState.entries[r.u8()])
             }
             val no = r.varintInt(Limits.MAX_WELCOME_OUTINGS)
             val os0 = List(no) { WelcomeOuting(OutingId.of(r.raw(16)), NameSanitizer.cleanOuting(r.str(Limits.MAX_NAME)), r.svarint(), r.u32().toInt(), r.raw(32)) }
@@ -118,7 +119,6 @@ class JoinOut(val type: Int, val body: ByteArray)
 /** Shared handshake math (section 2.3). */
 internal class JoinKeys(private val crypto: GroupCrypto) {
     private fun s(x: String) = x.toByteArray(Charsets.UTF_8)
-    fun sha(vararg parts: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").also { d -> parts.forEach(d::update) }.digest()
     fun helloMac(secret: ByteArray, ej: ByteArray, nonceJ: ByteArray) = Hkdf.hmac(secret, s("hello"), ej, nonceJ)
     fun session(z: ByteArray, secret: ByteArray, nonceJ: ByteArray, nonceI: ByteArray) = crypto.hkdf(z, secret, s("ft.grp.join.v1") + nonceJ + nonceI, 32)
     fun confirmDigits(kj: ByteArray): String {
@@ -151,7 +151,7 @@ internal class JoinKeys(private val crypto: GroupCrypto) {
  * above it (bounded), so the endorsement comes after the leave in hlc order on every phone even when the leaver's clock ran ahead.
  */
 class JoinRequestInfo(val name: String, val colourArgb: Int, val signPub: ByteArray, val agreePub: ByteArray, val confirmationCode: String, val joinerHlc: Long = 0L) {
-    val memberId: MemberId get() = RosterFold.memberIdOf(signPub, agreePub)
+    val memberId: MemberId get() = MemberId.derive(signPub, agreePub)
 }
 
 class InviterStep(
@@ -264,7 +264,7 @@ class JoinInviter(
                 val r = ByteReader(plain)
                 val sp = r.raw(65); val ap = r.raw(65); val name = r.str(Limits.MAX_NAME); val colour = r.i32(); val sig = r.raw(64)
                 if (P256.decode(sp) == null || P256.decode(ap) == null || name.isBlank()) { reset(); return InviterStep(finished = true) }
-                t2 = keys.sha(t1, ByteArray(0))
+                t2 = Digests.sha256(t1, ByteArray(0))
                 if (!crypto.verify(sp, keys.requestSigned(t2), sig)) { reset(); return InviterStep(finished = true) }
                 // group-orgs: the request ends with the joiner's clock and its join-protocol version; a build without them (older) is told
                 // to update instead of being welcomed into a group whose roster it would fold differently
@@ -290,7 +290,7 @@ class JoinInviter(
         val ei = crypto.ephemeral()
         val nonceI = crypto.random(16)
         kj = keys.session(ei.agree(ej), kdfSecret, nonceJ, nonceI)
-        t1 = keys.sha(helloBody, ei.pub, nonceI)
+        t1 = Digests.sha256(helloBody, ei.pub, nonceI)
         val sig = crypto.sign(keys.challengeSigned(t1))
         // group-orgs (e2e E2E-4): how long this invitation still runs, so a joiner whose link goes half-open while it waits for the tap
         // still stops waiting when the invitation ends (it used to show "Waiting for approval" for minutes, then "not found")
@@ -414,7 +414,7 @@ class JoinJoiner private constructor(
                 // the key-confirmation frame may arrive after this one: the AEAD below already proves both sides know the code
                 val secret = if (payload != null) payload.secret else keys.pakeSessionSecret(pakeKey ?: return fail(JoinFailure.PROTOCOL))
                 val key = keys.session(eph.agree(eiPub), secret, nonceJ, nonceI)
-                val tr1 = keys.sha(helloBody, eiPub, nonceI)
+                val tr1 = Digests.sha256(helloBody, eiPub, nonceI)
                 val plain = keys.open(key, FrameType.JOIN_CHALLENGE, tr1, sealed) ?: return fail(if (payload == null) JoinFailure.INVALID_CODE else JoinFailure.PROTOCOL)
                 val pr = ByteReader(plain)
                 val sp = pr.raw(65); val ap = pr.raw(65); val sig = pr.raw(64)
@@ -425,10 +425,10 @@ class JoinJoiner private constructor(
                 val inviterVersion = if (pr.remaining >= 1) pr.u8() else 0
                 if (inviterVersion != protocolVersion) return fail(JoinFailure.VERSION)
                 if (!crypto.verify(sp, keys.challengeSigned(tr1), sig)) return fail(JoinFailure.PROTOCOL)
-                val inviterId = RosterFold.memberIdOf(sp, ap)
+                val inviterId = MemberId.derive(sp, ap)
                 if (payload != null && (inviterId != payload.inviter || !ap.contentEquals(payload.inviterAgreePub))) return fail(JoinFailure.PROTOCOL) // pin
                 kj = key; t1 = tr1; inviterSign = sp; inviterAgree = ap
-                val t2 = keys.sha(tr1, ByteArray(0))
+                val t2 = Digests.sha256(tr1, ByteArray(0))
                 val rsig = crypto.sign(keys.requestSigned(t2))
                 val req = keys.seal(key, FrameType.JOIN_REQUEST, tr1,
                     ByteWriter().raw(ident.signPub).raw(ident.agreePub).str(name).i32(colourArgb).raw(rsig)

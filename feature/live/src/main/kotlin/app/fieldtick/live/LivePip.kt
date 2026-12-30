@@ -1,5 +1,7 @@
 package app.fieldtick.live
 
+import androidx.compose.ui.graphics.luminance
+import app.fieldtick.designsystem.LevelColors
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,7 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.fieldtick.designsystem.FieldTickTheme
 import app.fieldtick.designsystem.FtCapFontScale
-import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.HeroValue
 import app.fieldtick.model.LinkState
@@ -250,7 +252,8 @@ private fun PipChart(state: LiveUiState, lineColor: Color?, modifier: Modifier =
         ChartMath.scale(dataMin, dataMax, chart.logScale, listOfNotNull(bgValue))
     }
     val sunlight = LocalLiveTokens.current.sunlight
-    val calm = lineColor ?: levelPalette(LevelColors.calm, MaterialTheme.colorScheme.surface, sunlight).onSoft
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val calm = lineColor ?: levelPalette(levelColor(AlarmLevel.NONE), MaterialTheme.colorScheme.surface, sunlight).onSoft
     val baseline = (lineColor ?: MaterialTheme.colorScheme.onSurfaceVariant).copy(alpha = 0.5f)
     val strokeDp = LocalLiveTokens.current.chartStroke * 0.8f
     val description = all.lastOrNull()?.let {
@@ -277,7 +280,7 @@ private fun PipChart(state: LiveUiState, lineColor: Color?, modifier: Modifier =
             val yy = y(bgValue)
             drawLine(baseline, Offset(0f, yy), Offset(size.width, yy), 1.dp.toPx(), cap = StrokeCap.Round)
         }
-        fun colourOf(level: AlarmLevel) = if (lineColor != null || level == AlarmLevel.NONE) calm else LevelColors.of(level)
+        fun colourOf(level: AlarmLevel) = if (lineColor != null || level == AlarmLevel.NONE) calm else LevelColors.of(level, dark)
         for (run in runs) {
             if (run.isEmpty()) continue
             // Soft area under the line, so the trace reads at a glance even when tiny.

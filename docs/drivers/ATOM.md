@@ -45,9 +45,16 @@ does not offer them.
 | Model | cps per µSv/h | Source |
 |---|---|---|
 | AtomFast | 130 | Vendor brochure (via Gammaspectacular): 4700 pulses per µR ≈ 130 cps per µSv/h for Cs-137, 8×8×50 mm CsI(Tl) + SiPM, typical value |
-| AtomSwift | 47 | OpenRadiation's AtomSwift service ("manufacturer sensitivity"). OpenRadiation labels the tube "LND 7317", which we don't repeat: sensor type unverified |
+| AtomSwift | 47 | OpenRadiation's AtomSwift service ("manufacturer sensitivity"). OpenRadiation labels the tube "LND 7317"; the vendor's product page names a CsI scintillator, which FieldTick follows (see "Sensor type") |
 | AtomTag | 2.17 (**estimated**) | Slope of OpenRadiation's AtomTag conversion `(cps·0.128·3600 − 40)/1000`. GM tube per the vendor |
 | unknown | 47 (**estimated** placeholder) | — |
+
+## Sensor type (`AtomDriver.sensorKindFor`)
+
+The driver's default is `UNKNOWN` because the family mixes two physics; the model decides: AtomFast and AtomSwift are
+CsI scintillators (`SCINTILLATOR`, vendor product pages; AtomFast + SiPM per the brochure above), AtomTag is a
+Geiger-Müller tube (`GEIGER`, vendor), an unrecognised model stays `UNKNOWN`. Where OpenRadiation's "LND 7317" label
+for the AtomSwift disagrees with the vendor page, the vendor page wins (that label is a third-party service's field).
 
 The app shows the device's own dose rate, so the sensitivity only feeds statistics and comparisons.
 Note the live AtomFast capture below gives 19 cps at 0.091 µSv/h (≈ 208 cps per µSv/h at background,

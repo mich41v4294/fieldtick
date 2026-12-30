@@ -13,6 +13,7 @@ import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorProfile
 import app.fieldtick.detector.DetectorProtocolException
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorSpectrum
 import app.fieldtick.detector.DetectorTimeoutException
 import app.fieldtick.detector.DetectorTransport
@@ -55,6 +56,7 @@ import kotlinx.coroutines.sync.withLock
  */
 class ShprotoDriver : DetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.SCINTILLATOR
     override val displayName = "Atom Spectra (shproto)"
     override val vendor = VENDOR
 

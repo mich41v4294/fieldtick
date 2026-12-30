@@ -1,5 +1,6 @@
 package app.fieldtick.export
 
+import app.fieldtick.codec.NumberText
 import java.io.BufferedWriter
 import java.io.OutputStream
 import java.io.OutputStreamWriter
@@ -34,13 +35,7 @@ object ExportFormat {
      * (`3.10` → `"3.1"`, `3.00` → `"3"`). Never uses exponent notation and never prints `-0`.
      * Non-finite values throw [IllegalArgumentException]; callers decide how to represent them.
      */
-    fun decimal(value: Double, maxDecimals: Int): String {
-        require(value.isFinite()) { "Cannot format non-finite value $value" }
-        require(maxDecimals >= 0) { "maxDecimals must be >= 0" }
-        val bd = BigDecimal.valueOf(value).setScale(maxDecimals, RoundingMode.HALF_UP)
-        if (bd.signum() == 0) return "0"
-        return bd.stripTrailingZeros().toPlainString()
-    }
+    fun decimal(value: Double, maxDecimals: Int): String = NumberText.decimal(value, maxDecimals)
 
     /** Like [decimal] but always prints exactly [decimals] fractional digits (`1.5` → `"1.50"`). */
     fun fixed(value: Double, decimals: Int): String {

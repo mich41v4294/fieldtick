@@ -12,6 +12,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.model.LevelPalette
+import app.fieldtick.model.UnitFormat
+import app.fieldtick.sessions.ui.TrimStartEndSection
+import app.fieldtick.sessions.ui.rememberShareTrimState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -84,7 +89,6 @@ import app.fieldtick.car.CarPhase
 import app.fieldtick.car.CarStartBlock
 import app.fieldtick.car.CarSurveyState
 import app.fieldtick.car.RevisitPin
-import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtBanner
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
@@ -97,14 +101,10 @@ import app.fieldtick.designsystem.FtSupportingText
 import app.fieldtick.designsystem.FtSwitchRow
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtTone
-import app.fieldtick.designsystem.LevelColors
-import app.fieldtick.live.LiveFormat
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.live.LiveFormat
 import app.fieldtick.model.DoseRateUnit
-import app.fieldtick.model.UnitFormat
 import app.fieldtick.prefs.CarTheme
-import app.fieldtick.sessions.ui.TrimStartEndSection
-import app.fieldtick.sessions.ui.rememberShareTrimState
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -657,14 +657,9 @@ private fun SummaryRow(label: Int, value: String) {
     }
 }
 
-/** Level colour with enough contrast on the dark car theme (the brand reds and purple are too dim on near-black). */
-internal fun carLevelColor(level: AlarmLevel, dark: Boolean): Color = if (!dark) LevelColors.of(level) else when (level) {
-    AlarmLevel.NONE -> Color(0xFF7EE0A8)
-    AlarmLevel.NOTICE -> Color(0xFFFFC857)
-    AlarmLevel.WARNING -> Color(0xFFFF8A65)
-    AlarmLevel.DANGER -> Color(0xFFFF6B6B)
-    AlarmLevel.CONNECTION_LOST -> Color(0xFFD7A8F0)
-}
+/** Level colour for the car screen: the day variant on the light theme, the on-black variant on the dark (night) one. */
+internal fun carLevelColor(level: AlarmLevel, dark: Boolean): Color =
+    Color(LevelPalette.color(level, if (dark) LevelPalette.Variant.ON_BLACK else LevelPalette.Variant.LIGHT))
 
 // ---- text helpers ------------------------------------------------------------------------------------
 

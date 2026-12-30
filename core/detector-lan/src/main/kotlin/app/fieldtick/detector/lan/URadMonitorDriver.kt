@@ -11,6 +11,7 @@ import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorProfile
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DeviceSettingsSnapshot
 import app.fieldtick.detector.DiagnosticEntry
@@ -113,6 +114,8 @@ class URadMonitorDriver(
     val cpsPerMicroSvH: Double = ESTIMATED_CPS_PER_MICRO_SV_H,
 ) : DetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.GEIGER
+    override val minPollPeriodMs: Long = URadMonitorProtocol.MIN_POLL_PERIOD_MS
     override val displayName = "uRADMonitor"
     override val vendor = VENDOR
 

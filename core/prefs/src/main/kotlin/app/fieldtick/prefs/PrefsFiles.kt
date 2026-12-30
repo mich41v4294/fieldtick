@@ -24,7 +24,7 @@ object PrefsFiles {
     val WATCH_SURFACES = PrefsFile("surfaces")
     val WATCH_TILE_CLICKS = PrefsFile("tile_clicks")
 
-    // --- phone app (migrated in a later change; listed so the names live in one place) ---
+    // --- phone app ---
     val DEVICE = PrefsFile("device")
     val DEVICE_DISPLAY = PrefsFile("device_display")
     val HANDOFF = PrefsFile("handoff")

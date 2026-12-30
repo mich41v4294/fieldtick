@@ -1,5 +1,6 @@
 package app.fieldtick.ui.map
 
+import app.fieldtick.prefs.InMemoryKeyValueStore
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.data.coverage.DeclinedRecord
@@ -26,10 +27,10 @@ class PrefsProposalMemoryTest {
     private val file = File(ctx.noBackupFilesDir, "declined-test-${System.nanoTime()}.bin")
     private val now = System.currentTimeMillis()
     private val direct = Executor { it.run() }
-    // Own preferences file: the app's start-up check (GroupRuntime, started by every FieldTickApp in this JVM, also by earlier
-    // test classes) deletes "sweep_proposals" when no group exists, which raced this test when it ran after the map render tests.
-    private val prefsName = "sweep_proposals_test_${System.nanoTime()}"
-    private fun memory() = PrefsProposalMemory(ctx, file, direct, prefsName)
+    // In-memory store: the app's start-up check (GroupRuntime, started by every FieldTickApp in this JVM, also by earlier
+    // test classes) deletes the "sweep_proposals" file when no group exists, which raced this test when it ran after the map render tests.
+    private val prefs = InMemoryKeyValueStore()
+    private fun memory() = PrefsProposalMemory(ctx, file, direct, prefs)
 
     private fun plan(id: String) = GroupSweepPlan(
         id, GeoPolygon(listOf(GeoPoint(50.0, 14.0), GeoPoint(50.001, 14.0), GeoPoint(50.001, 14.001))), 5, 45, 8, "n=Halda", "b".repeat(32),
@@ -37,7 +38,6 @@ class PrefsProposalMemoryTest {
 
     @After fun tearDown() {
         file.delete()
-        ctx.deleteSharedPreferences(prefsName)
     }
 
     @Test fun declinedDetailsSurviveANewInstanceAndCanBeAccepted() {

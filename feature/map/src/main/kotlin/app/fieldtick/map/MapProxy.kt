@@ -3,6 +3,7 @@ package app.fieldtick.map
 import app.fieldtick.map.geology.GeologyTiles
 import app.fieldtick.map.pack.OfflineProviderTermsRegistry
 import app.fieldtick.map.pack.PackActivity
+import app.fieldtick.net.RequestPacer
 import okhttp3.Call
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -134,7 +135,7 @@ class MapProxy(
         val primary: Response? = try {
             val r = chain.proceed(req.rewrite(provider.tileUrl(route.z, route.x, route.y)))
             if (isUpstreamFailure(r)) {
-                retryAfterMs = r.header("Retry-After")?.trim()?.toLongOrNull()?.let { it * 1000 }
+                retryAfterMs = RequestPacer.parseRetryAfter(r.header("Retry-After"), System.currentTimeMillis())
                 if (!canFallback) return r.also { failover.onFailure(id, decision, retryAfterMs) }
                 r.close()
                 null
@@ -492,10 +493,4 @@ class MapProxy(
                 "&BBOX=${f(minX)},${f(minY)},${f(maxX)},${f(maxY)}&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg"
         }
     }
-}
-
-/** Sets a unique User-Agent on every request (OpenFreeMap and OSMF policies require one). */
-class UserAgentInterceptor(private val userAgent: String) : Interceptor {
-    override fun intercept(chain: Interceptor.Chain): Response =
-        chain.proceed(chain.request().newBuilder().header("User-Agent", userAgent).build())
 }

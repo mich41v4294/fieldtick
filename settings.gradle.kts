@@ -28,6 +28,7 @@ rootProject.name = "FieldTick"
 
 include(":core:lang")
 include(":core:codec")
+include(":core:json")
 include(":core:geo")
 include(":core:model")
 include(":core:appinfo")

@@ -1,5 +1,6 @@
 package app.fieldtick.group
 
+import app.fieldtick.codec.Digests
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -65,7 +66,7 @@ internal class BlobManager(private val e: GroupEngine) {
         if (used + add > Limits.BLOB_MAX_PER_OUTING) throw BlobQuotaException("this outing already holds ${used / 1024} kB of photos")
         storeOwn(rt, outing, tid, thumb, 0)
         if (full != null && fid != null) storeOwn(rt, outing, fid, full, 1)
-        val pb = PhotoBlob(tid, BlobIds.sha256(thumb), thumb.size, fid, full?.let { BlobIds.sha256(it) }, full?.size ?: 0)
+        val pb = PhotoBlob(tid, Digests.sha256(thumb), thumb.size, fid, full?.let { Digests.sha256(it) }, full?.size ?: 0)
         index(rt, outing, listOf(pb))
         return pb
     }
@@ -76,9 +77,9 @@ internal class BlobManager(private val e: GroupEngine) {
         // quota and serving are per outing (the old outing's find still references it, and serving checks the find's own outing key)
         if (have != null && have.complete) { e.store.saveBlobInfo(BlobInfo(id, rt.id, outing, have.size, have.sha256, have.size, true, true, false, e.now(), have.kind)); set(id, BlobState(id, BlobStatus.READY, bytes.size.toLong(), bytes.size.toLong())); return }
         e.store.dropBlobData(id)
-        e.store.saveBlobInfo(BlobInfo(id, rt.id, outing, bytes.size.toLong(), BlobIds.sha256(bytes), 0, false, true, false, e.now(), kind))
+        e.store.saveBlobInfo(BlobInfo(id, rt.id, outing, bytes.size.toLong(), Digests.sha256(bytes), 0, false, true, false, e.now(), kind))
         e.store.appendBlob(id, 0, bytes)
-        e.store.saveBlobInfo(BlobInfo(id, rt.id, outing, bytes.size.toLong(), BlobIds.sha256(bytes), bytes.size.toLong(), true, true, false, e.now(), kind))
+        e.store.saveBlobInfo(BlobInfo(id, rt.id, outing, bytes.size.toLong(), Digests.sha256(bytes), bytes.size.toLong(), true, true, false, e.now(), kind))
         set(id, BlobState(id, BlobStatus.READY, bytes.size.toLong(), bytes.size.toLong()))
     }
 
@@ -209,7 +210,7 @@ internal class BlobManager(private val e: GroupEngine) {
         // complete: the hash of the whole thing must match the one in the Find
         inflight.remove(id)
         val all = e.store.readBlob(id, 0, ref.size)
-        if (all == null || all.size != ref.size || !java.security.MessageDigest.isEqual(BlobIds.sha256(all), ref.sha256)) {
+        if (all == null || all.size != ref.size || !java.security.MessageDigest.isEqual(Digests.sha256(all), ref.sha256)) {
             e.store.dropBlobData(id); e.store.saveBlobInfo(info.copy(received = 0))
             retryAt[id] = e.now() + 600_000
             set(id, BlobState(id, BlobStatus.FAILED, 0, ref.size.toLong())); return null

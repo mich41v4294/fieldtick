@@ -85,19 +85,24 @@ class DetectorRequestScreenshotTest {
         variant.qualifiers?.let { RuntimeEnvironment.setQualifiers(it) }
         if (variant.dark) RuntimeEnvironment.setQualifiers("+night")
         RuntimeEnvironment.setFontScale(variant.font)
-        var current by androidx.compose.runtime.mutableStateOf(states[0].second)
+        var index by androidx.compose.runtime.mutableIntStateOf(0)
         compose.mainClock.autoAdvance = false
         compose.setContent {
             FieldTickTheme(display = DisplayConfig(dynamicColor = false), darkTheme = variant.dark, colorScheme = if (variant.dark) FieldTickPalettes.dark else FieldTickPalettes.light) {
                 CompositionLocalProvider(LocalInspectionMode provides true) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        Box(Modifier.fillMaxSize()) { DetectorRequestScreen(current, object : DetectorRequestActions {}) }
+                        // A fresh composition per state (key): re-using one composition kept showing the previous step's content, so several
+                        // pictures were byte-identical to their neighbour (01=02, 03=04, 07=09, 10=11).
+                        androidx.compose.runtime.key(index) {
+                            Box(Modifier.fillMaxSize()) { DetectorRequestScreen(states[index].second, object : DetectorRequestActions {}) }
+                        }
                     }
                 }
             }
         }
-        for ((name, st) in states) {
-            compose.runOnIdle { current = st }
+        for ((i, entry) in states.withIndex()) {
+            val name = entry.first
+            compose.runOnIdle { index = i }
             compose.mainClock.advanceTimeByFrame()
             compose.mainClock.advanceTimeByFrame()
             compose.mainClock.advanceTimeByFrame()

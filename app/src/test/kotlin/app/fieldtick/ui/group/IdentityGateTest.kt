@@ -87,7 +87,7 @@ class IdentityGateTest {
         // the adapter maps the exception to Failed: the group screens show their "Try again" banner
         val gate = IdentityGate()
         val failing = object : SimpleCore() { override suspend fun createGroup(name: String) = run { gate.beforeIdentity(); error("unreachable") } }
-        val r = CoreGroupUiRepository(failing, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), kotlinx.coroutines.flow.flowOf(emptyList()))
+        val r = CoreGroupUiRepository(failing, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), kotlinx.coroutines.flow.flowOf(emptyList()), actionDispatcher = kotlinx.coroutines.Dispatchers.Unconfined)
             .createGroup("Walkers", "Alex", 1)
         assertThat(r).isEqualTo(app.fieldtick.groupui.port.GroupActionResult.Failed)
     }

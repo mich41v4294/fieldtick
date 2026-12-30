@@ -1,5 +1,6 @@
 package app.fieldtick.export
 
+import app.fieldtick.codec.JsonText
 import java.io.Writer
 
 /**
@@ -204,21 +205,7 @@ internal class JsonWriter(private val out: Writer, private val pretty: Boolean =
     }
 
     companion object {
-        fun quote(s: String): String {
-            val sb = StringBuilder(s.length + 2)
-            sb.append('"')
-            for (c in s) when {
-                c == '"' -> sb.append("\\\"")
-                c == '\\' -> sb.append("\\\\")
-                c == '\n' -> sb.append("\\n")
-                c == '\r' -> sb.append("\\r")
-                c == '\t' -> sb.append("\\t")
-                c < ' ' || c == '\u2028' || c == '\u2029' -> sb.append("\\u").append(String.format(java.util.Locale.ROOT, "%04x", c.code))
-                else -> sb.append(c)
-            }
-            sb.append('"')
-            return sb.toString()
-        }
+        fun quote(s: String): String = JsonText.quote(s)
     }
 }
 

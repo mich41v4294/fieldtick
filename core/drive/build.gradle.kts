@@ -54,6 +54,7 @@ kotlin {
 
 dependencies {
     api(project(":core:drive-api"))
+    implementation(project(":core:codec"))
     implementation(project(":core:data"))
     implementation(project(":core:prefs"))
     testImplementation(testFixtures(project(":core:prefs")))

@@ -33,6 +33,12 @@ class GroupFormatTest {
         assertThat(GroupFormat.cleanName("x".repeat(40))).hasLength(GroupFormat.NAME_MAX)
         assertThat(GroupFormat.cleanName("   ")).isEmpty()
     }
+    @Test fun `an outing name keeps the offered default whole`() {
+        val offered = "Outing \u00B7 Dec 29, 10:39 PM"
+        assertThat(GroupFormat.cleanOutingName(offered)).isEqualTo(offered)
+        assertThat(GroupFormat.cleanOutingName("x".repeat(80))).hasLength(GroupFormat.OUTING_NAME_MAX)
+    }
+
 
     @Test fun `compass points wrap`() {
         assertThat(GroupFormat.compassPoint(0.0)).isEqualTo(0)

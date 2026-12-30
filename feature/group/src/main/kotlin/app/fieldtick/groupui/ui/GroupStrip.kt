@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.Freshness
@@ -67,8 +68,9 @@ fun GroupStrip(
             ) {
                 Icon(Icons.Rounded.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
                 Column(Modifier.weight(1f)) {
-                    Text(strip.groupName, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1)
-                    Text(syncText(strip.sync), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1)
+                    Text(strip.groupName, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // wraps at large font scales (2.0 clipped it to half a sentence that ran into the line below)
+                    Text(syncText(strip.sync), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
                 Icon(
                     if (collapsed) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
@@ -78,7 +80,10 @@ fun GroupStrip(
             }
             if (!collapsed) {
                 if (shown.isEmpty()) {
-                    Text(stringResource(R.string.ft_grp_strip_alone), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Text(
+                        stringResource(R.string.ft_grp_strip_alone), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.padding(top = 4.dp),
+                    )
                 } else {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                         items(shown, key = { it.id }) { m -> Chip(m, now) { onOpenMember(m.id) } }
@@ -115,7 +120,7 @@ private fun Chip(m: MemberUi, now: Long, onClick: () -> Unit) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MemberAvatar(m, fresh, size = 32.dp, describe = false)
             Column {
-                Text(m.name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Text(m.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(listOfNotNull(dist, shortAge(m, now)).joinToString(" · ").ifEmpty { seen }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 // a split group: this friend is on the group's other outing
                 onOuting?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }

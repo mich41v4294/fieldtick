@@ -6,47 +6,48 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import app.fieldtick.appinfo.AppInfo
+import app.fieldtick.codec.toHex
 import app.fieldtick.data.FieldTickData
 import app.fieldtick.net.FieldTickHttp
 import app.fieldtick.data.backup.BackupArchive
 import app.fieldtick.data.backup.BackupManifest
 import app.fieldtick.data.backup.BackupState
 import app.fieldtick.data.backup.RemoteBackup
+import app.fieldtick.data.secret.AesGcmCipher
+import app.fieldtick.data.secret.AndroidKeystoreKeyProvider
 import app.fieldtick.drive.api.DriveApi
 import app.fieldtick.drive.api.DriveApiException
 import app.fieldtick.drive.api.DriveFile
-import app.fieldtick.data.secret.AesGcmCipher
-import app.fieldtick.data.secret.AndroidKeystoreKeyProvider
 import app.fieldtick.drive.auth.AuthStateStore
 import app.fieldtick.drive.auth.DriveAuth
 import app.fieldtick.drive.auth.DriveAuthException
 import app.fieldtick.drive.auth.GoogleAuth
 import app.fieldtick.drive.work.BackupScheduler
 import app.fieldtick.drive.work.WorkManagerBackupScheduler
+import java.io.File
+import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.isActive
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.security.MessageDigest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** Produces and stages backup archives (production: [app.fieldtick.data.backup.BackupSource]). */
 interface ArchiveSource {
@@ -593,7 +594,7 @@ class DriveBackupManager internal constructor(
                     md.update(buf, 0, n)
                 }
             }
-            return md.digest().joinToString("") { "%02x".format(it) }
+            return md.digest().toHex()
         }
 
         private fun stamp(ms: Long): String = app.fieldtick.model.FileStamp.of(ms, app.fieldtick.model.FileStamp.Kind.COMPACT_DASH)

@@ -18,11 +18,11 @@ class DetectorInfoLogicTest {
 
     @Test
     fun firmwareBuildDateFollowsTheLanguage() {
-        val sk = localisedBuild("Oct 15 2026 10:18:57", java.util.Locale.forLanguageTag("sk"))
+        val sk = localizedBuildStamp("Oct 15 2026 10:18:57", java.util.Locale.forLanguageTag("sk"))
         assertThat(sk).doesNotContain("Oct")
         assertThat(sk).contains("2026")
-        assertThat(localisedBuild("Jan  5 2024 12:00:00", java.util.Locale.forLanguageTag("cs"))).doesNotContain("Jan")
-        assertThat(localisedBuild("not a date")).isEqualTo("not a date")
+        assertThat(localizedBuildStamp("Jan  5 2024 12:00:00", java.util.Locale.forLanguageTag("cs"))).doesNotContain("Jan")
+        assertThat(localizedBuildStamp("not a date")).isEqualTo("not a date")
     }
 
     @Test

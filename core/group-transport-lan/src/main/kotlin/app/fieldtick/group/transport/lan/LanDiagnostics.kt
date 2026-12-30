@@ -1,5 +1,6 @@
 package app.fieldtick.group.transport.lan
 
+import app.fieldtick.codec.toHex
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -45,7 +46,7 @@ class LanDiagnostics(private val capacity: Int = 200, private val nowMs: () -> L
         private val TIME = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT)
 
         /** The first 4 hex digits of a hint: enough to tell two groups apart in a report, nothing more. */
-        fun shortHint(bytes: ByteArray): String = bytes.take(2).joinToString("") { "%02x".format(it.toInt() and 0xFF) }
+        fun shortHint(bytes: ByteArray): String = bytes.copyOf(minOf(2, bytes.size)).toHex()
 
         /** "EPERM"-style detail of a socket error: the class and message, which is how a missing local network permission shows. */
         fun describe(e: Throwable): String = "${e.javaClass.simpleName}: ${e.message ?: "-"}"

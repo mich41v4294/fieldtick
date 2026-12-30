@@ -1,13 +1,15 @@
 package app.fieldtick.capture
 
+import app.fieldtick.codec.hexToBytesOrNull
+import app.fieldtick.codec.toHex
 import app.fieldtick.detector.FrameDirection
 import com.google.common.truth.Truth.assertThat
-import org.junit.Assert.assertThrows
-import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import org.junit.Assert.assertThrows
+import org.junit.Test
 
 class ZipTest {
     private fun prepared(d: CaptureData = sampleData(), include: Set<ShareGroup> = ShareGroup.entries.toSet()) =

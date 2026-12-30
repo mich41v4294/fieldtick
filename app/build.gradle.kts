@@ -240,6 +240,7 @@ dependencies {
         implementation(libs.guava.android) { because("GHSA-xxph-c9ww-hj94: CameraX and Media3 pull in an affected Guava (fixed in 33.7.2)") }
     }
     implementation(project(":core:model"))
+    implementation(project(":core:codec"))
     implementation(project(":core:terrain"))
     implementation(project(":core:net"))
     implementation(project(":core:appinfo"))

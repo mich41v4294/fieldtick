@@ -1,5 +1,6 @@
 package app.fieldtick.integration.schema
 
+import app.fieldtick.codec.toHex
 import app.fieldtick.geo.Geo
 import app.fieldtick.geo.GridSnap
 import java.nio.charset.StandardCharsets
@@ -343,7 +344,7 @@ object IntegrationIds {
     fun detectorId(driver: String, model: String, storageKey: String, installSalt: String): String {
         val digest = MessageDigest.getInstance("SHA-256")
             .digest("$installSalt|$driver|$storageKey".toByteArray(StandardCharsets.UTF_8))
-        val shortHash = digest.take(4).joinToString("") { "%02x".format(it) }
+        val shortHash = digest.copyOf(4).toHex()
         return "${slug(driver, 12)}_${slug(model, 12)}_$shortHash"
     }
 
@@ -351,6 +352,6 @@ object IntegrationIds {
     fun phoneDeviceId(installSalt: String): String {
         val digest = MessageDigest.getInstance("SHA-256")
             .digest("phone|$installSalt".toByteArray(StandardCharsets.UTF_8))
-        return "ft_" + digest.take(6).joinToString("") { "%02x".format(it) }
+        return "ft_" + digest.copyOf(6).toHex()
     }
 }

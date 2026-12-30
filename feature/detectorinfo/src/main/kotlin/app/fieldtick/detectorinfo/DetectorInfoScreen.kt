@@ -243,8 +243,8 @@ private fun FirmwareCard(
     Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (app != null) Text(stringResource(R.string.dinfo_fw_version, app.version), style = MaterialTheme.typography.headlineSmall)
-            app?.build?.let { Text(stringResource(R.string.dinfo_fw_build, localisedBuild(it)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            boot?.let { Text(stringResource(R.string.dinfo_fw_bootloader, listOfNotNull(it.version, it.build?.let(::localisedBuild)).joinToString(" · ")), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            app?.build?.let { Text(stringResource(R.string.dinfo_fw_build, localizedBuildStamp(it)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            boot?.let { Text(stringResource(R.string.dinfo_fw_bootloader, listOfNotNull(it.version, it.build?.let(::localizedBuildStamp)).joinToString(" · ")), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             path?.bluetoothPossible?.let { Text(stringResource(if (it) R.string.dinfo_fw_ota_yes else R.string.dinfo_fw_ota_no), style = MaterialTheme.typography.bodyMedium) }
             Spacer(Modifier.size(4.dp))
             Surface(
@@ -667,16 +667,18 @@ private fun rememberLabels(): (String, String) -> String {
     return remember(map) { { key, fallback -> map[key] ?: fallback } }
 }
 
-/**
- * The detector reports its firmware build as C `__DATE__ __TIME__` text ("Oct 15 2026 10:18:57", English month names).
- * Shown in the phone's language and date style like the other timestamps; anything that does not parse stays as reported.
- */
-internal fun localisedBuild(raw: String, locale: java.util.Locale = java.util.Locale.getDefault()): String {
-    val parsed = runCatching {
-        java.time.LocalDateTime.parse(raw.trim().replace(Regex("\\s+"), " "), DateTimeFormatter.ofPattern("MMM d yyyy HH:mm:ss", java.util.Locale.ENGLISH))
-    }.getOrNull() ?: return raw
-    return DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withLocale(locale).format(parsed)
-}
-
 private fun formatTime(wallMs: Long): String =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(wallMs))
+
+private val BUILD_STAMP = DateTimeFormatter.ofPattern("MMM d yyyy HH:mm:ss", java.util.Locale.ENGLISH)
+
+/**
+ * Firmware build stamps arrive as the compiler's English `__DATE__ __TIME__` text ("Oct 15 2026 10:18:57"); shown in the
+ * phone's date format like the other timestamps on this screen. Anything else is shown as received.
+ */
+internal fun localizedBuildStamp(raw: String, locale: java.util.Locale = java.util.Locale.getDefault()): String = try {
+    val parsed = java.time.LocalDateTime.parse(raw.trim().replace(Regex("\\s+"), " "), BUILD_STAMP)
+    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withLocale(locale).format(parsed)
+} catch (_: java.time.format.DateTimeParseException) {
+    raw
+}

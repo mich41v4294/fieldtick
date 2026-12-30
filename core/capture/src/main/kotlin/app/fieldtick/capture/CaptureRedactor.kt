@@ -1,10 +1,14 @@
 package app.fieldtick.capture
 
+import app.fieldtick.codec.hexToBytesOrNull
+import app.fieldtick.codec.toHex
+
 
 /** Turns an identifier into a short stable code such as `#1a2b3c4d` (salted, not reversible). */
 fun interface IdHasher {
     fun hash(value: String): String
 }
+
 
 /** What the user asked to keep. Everything else is redacted. */
 data class RedactionOptions(

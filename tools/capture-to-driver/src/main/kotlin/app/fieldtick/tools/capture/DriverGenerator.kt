@@ -3,7 +3,7 @@ package app.fieldtick.tools.capture
 import app.fieldtick.capture.CaptureArchive
 import app.fieldtick.capture.CaptureData
 import app.fieldtick.capture.GattServiceInfo
-import app.fieldtick.capture.hexToBytesOrNull
+import app.fieldtick.codec.hexToBytesOrNull
 import app.fieldtick.detector.FrameDirection
 import app.fieldtick.detector.UsbId
 import java.io.File

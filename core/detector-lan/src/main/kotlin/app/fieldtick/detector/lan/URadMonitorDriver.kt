@@ -27,7 +27,6 @@ import app.fieldtick.detector.LinkDiagnosticKind
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.NsdMatcher
 import app.fieldtick.detector.ReadingStamper
-import app.fieldtick.detector.TransportEvent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
@@ -184,15 +183,7 @@ class URadMonitorConnection(
                 incoming.trySend(Item.Ok(snap))
             }
         }
-        transport.setLinkListener { ev ->
-            when (ev) {
-                is TransportEvent.Disconnected -> abort("link lost: ${ev.reason}")
-                is TransportEvent.PermissionLost -> abort("permission denied: ${ev.reason}")
-                is TransportEvent.Detached -> abort("detached: ${ev.reason}")
-                is TransportEvent.BlockedWhileLocked -> abort("blocked while locked: ${ev.reason}")
-                is TransportEvent.MtuChanged -> Unit
-            }
-        }
+        abortOnLinkEvents(transport)
     }
 
     override fun onAbort(reason: String) {
@@ -272,17 +263,15 @@ class URadMonitorConnection(
 
     @Suppress("UNCHECKED_CAST")
     override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
-        DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
-        is DetectorCommand.ReadDiagnostics -> diagnostics() as R
         DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(
-            identity!!,
+            ident,
             env.clock.wallMs(),
             mapOf("poll_period_ms" to "$effectivePeriodMs"),
         ) as R
-        else -> throw IllegalStateException("${command.name} reached perform() without capability")
+        else -> super.perform(command)
     }
 
-    private fun firmwareInfo(): FirmwareInfo = FirmwareInfo(
+    override suspend fun readFirmwareInfo(): FirmwareInfo = FirmwareInfo(
         components = listOf(FirmwareComponent(DetectorIdentity.FW_APPLICATION, lastSnap?.swVersion ?: "unknown")),
         details = listOfNotNull(
             lastSnap?.hwVersion?.let { DiagnosticEntry("hw.revision", "Hardware", it) },
@@ -291,17 +280,17 @@ class URadMonitorConnection(
         updatePath = FirmwareUpdatePath.Unknown,
     )
 
-    private fun diagnostics(): DetectorDiagnostics {
+    override suspend fun readDiagnostics(experimental: Boolean): DetectorDiagnostics {
         val s = lastSnap
         return DetectorDiagnostics(
-            identity = identity!!,
+            identity = ident,
             sections = listOf(
                 DiagnosticSection(
                     DiagnosticSectionId.IDENTITY,
                     listOfNotNull(
                         DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", URadMonitorDriver.VENDOR),
                         DiagnosticEntry(DiagnosticKeys.MODEL, "Model", s?.type?.let { "uRADMonitor $it" } ?: "uRADMonitor"),
-                        DiagnosticEntry(DiagnosticKeys.SERIAL, "ID", s?.id ?: identity!!.serial, sensitive = true),
+                        DiagnosticEntry(DiagnosticKeys.SERIAL, "ID", s?.id ?: ident.serial, sensitive = true),
                         DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
                     ),
                 ),
@@ -324,7 +313,7 @@ class URadMonitorConnection(
                     ),
                 ),
             ),
-            firmware = firmwareInfo(),
+            firmware = readFirmwareInfo(),
             registers = null,
             configurationText = null,
             collectedAtWallMs = env.clock.wallMs(),

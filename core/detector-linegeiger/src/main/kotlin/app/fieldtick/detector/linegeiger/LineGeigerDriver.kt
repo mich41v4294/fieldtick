@@ -30,7 +30,6 @@ import app.fieldtick.detector.NordicUart
 import app.fieldtick.detector.NsdMatcher
 import app.fieldtick.detector.ReadingStamper
 import app.fieldtick.detector.SppMatcher
-import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.UsbMatcher
 import app.fieldtick.detector.framing.DelimiterFramer
 import app.fieldtick.detector.framing.FramerOutput
@@ -160,15 +159,7 @@ class LineGeigerConnection(
                 }
             }
         }
-        transport.setLinkListener { event ->
-            when (event) {
-                is TransportEvent.Disconnected -> abort("link lost: ${event.reason}")
-                is TransportEvent.Detached -> abort("detached: ${event.reason}")
-                is TransportEvent.PermissionLost -> abort("permission lost: ${event.reason}")
-                is TransportEvent.BlockedWhileLocked -> abort("blocked while locked: ${event.reason}")
-                is TransportEvent.MtuChanged -> Unit
-            }
-        }
+        abortOnLinkEvents(transport)
     }
 
     override fun onAbort(reason: String) {
@@ -310,28 +301,13 @@ class LineGeigerConnection(
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
-    override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
-        is DetectorCommand.ReadDiagnostics -> diagnostics() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), emptyMap()) as R
-        else -> throw IllegalStateException("${command.name} reached perform() without capability")
-    }
-
-    private fun diagnostics(): DetectorDiagnostics {
-        val id = identity!!
+    override suspend fun readDiagnostics(experimental: Boolean): DetectorDiagnostics {
+        val id = ident
         val r = lastReading
         return DetectorDiagnostics(
             identity = id,
             sections = listOf(
-                DiagnosticSection(
-                    DiagnosticSectionId.IDENTITY,
-                    listOf(
-                        DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", id.vendor),
-                        DiagnosticEntry(DiagnosticKeys.MODEL, "Model", id.model),
-                        DiagnosticEntry(DiagnosticKeys.SERIAL, "Serial", id.serial, sensitive = true),
-                        DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
-                    ),
-                ),
+                identitySection("Serial"),
                 DiagnosticSection(
                     DiagnosticSectionId.HARDWARE,
                     listOf(

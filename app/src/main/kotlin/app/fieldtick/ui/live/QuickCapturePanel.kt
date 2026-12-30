@@ -35,13 +35,8 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Undo
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -77,6 +72,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import app.fieldtick.R
 import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.ftMinTouchTarget
 import app.fieldtick.designsystem.ftSunlightBorder
 import app.fieldtick.designsystem.levelColor
@@ -175,8 +175,8 @@ internal fun QuickCapturePanel(
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                OutlinedButton(actions::onOpenDetails, Modifier.heightIn(min = min)) { Text(stringResource(R.string.ft_qc_open_details)) }
-                Button(actions::onDone, Modifier.heightIn(min = min)) { Text(stringResource(R.string.ft_voice_sheet_done)) }
+                FtSecondaryButton(actions::onOpenDetails, Modifier.heightIn(min = min)) { Text(stringResource(R.string.ft_qc_open_details)) }
+                FtPrimaryButton(actions::onDone, Modifier.heightIn(min = min)) { Text(stringResource(R.string.ft_voice_sheet_done)) }
             }
         }
     }
@@ -193,7 +193,7 @@ private fun Header(ui: QuickCaptureUi, live: QuickCaptureLive, actions: QuickCap
             )
             // Undo is a small pill beside the title for the ten seconds it is on offer.
             if (ui.undoAvailable) {
-                OutlinedButton(actions::onUndo, Modifier.heightIn(min = ftMinTouchTarget()), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 16.dp)) {
+                FtSecondaryButton(actions::onUndo, Modifier.heightIn(min = ftMinTouchTarget()), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 16.dp)) {
                     Icon(Icons.Rounded.Undo, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.ft_action_undo))
                 }
@@ -233,7 +233,7 @@ private fun NameField(find: QuickFind, defaultName: String, actions: QuickCaptur
     var value by rememberSaveable(find.id, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(initial)) }
     var untouched by rememberSaveable(find.id) { mutableStateOf(true) }
     val focus = LocalFocusManager.current
-    OutlinedTextField(
+    FtTextField(
         value = value,
         onValueChange = {
             untouched = false
@@ -284,7 +284,7 @@ private fun CapturePill(
     onClick: () -> Unit,
     modifier: Modifier,
 ) {
-    FilledTonalButton(
+    FtTonalButton(
         onClick,
         modifier.heightIn(min = min).semantics { contentDescription = description },
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (iconOnly) 0.dp else 8.dp),
@@ -329,7 +329,7 @@ private fun VisibilityChooser(current: FindVisibility, actions: QuickCaptureActi
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (v in FindVisibility.entries) {
                 val selected = v == current
-                FilterChip(
+                FtFilterChip(
                     selected = selected,
                     onClick = { actions.onSetVisibility(v) },
                     label = { Text(visibilityLabel(v), style = MaterialTheme.typography.labelMedium, maxLines = 1) },

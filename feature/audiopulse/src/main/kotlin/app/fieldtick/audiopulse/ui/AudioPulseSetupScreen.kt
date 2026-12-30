@@ -26,17 +26,14 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -64,6 +61,9 @@ import app.fieldtick.audiopulse.Polarity
 import app.fieldtick.audiopulse.ScopeSnapshot
 import app.fieldtick.audiopulse.ThresholdCalibrator
 import app.fieldtick.audiopulse.TubePresets
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtRadioButton
+import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.settings.components.ChoiceRow
 import app.fieldtick.settings.components.ContentRow
@@ -103,7 +103,7 @@ fun AudioPulseSetupScreen(state: AudioPulseSetupUiState, actions: AudioPulseSetu
                 NoticeKind.WARNING, stringResource(R.string.ap_perm_title),
                 body = stringResource(if (state.permission == MicPermission.DENIED) R.string.ap_perm_denied_body else R.string.ap_perm_body),
                 icon = Icons.Rounded.Mic,
-                actions = { Button(onClick = actions::requestPermission) { Text(stringResource(R.string.ap_perm_allow)) } },
+                actions = { FtPrimaryButton(onClick = actions::requestPermission) { Text(stringResource(R.string.ap_perm_allow)) } },
             )
         }
         feedbackNotice(state)?.let { (kind, title, body) ->
@@ -289,11 +289,11 @@ private fun LiveCard(state: AudioPulseSetupUiState, actions: AudioPulseSetupActi
                     }
                 }
                 if (state.monitoring) {
-                    FilledTonalButton(onClick = actions::stopMonitoring, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
+                    FtTonalButton(onClick = actions::stopMonitoring, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
                         Icon(Icons.Rounded.Stop, contentDescription = null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.ap_live_stop))
                     }
                 } else {
-                    Button(
+                    FtPrimaryButton(
                         onClick = actions::startMonitoring, enabled = state.permission == MicPermission.GRANTED && state.selectedInputId != null,
                         modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp),
                     ) { Icon(Icons.Rounded.GraphicEq, contentDescription = null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.ap_live_start)) }
@@ -432,7 +432,7 @@ private fun CalibrateRow(shapes: androidx.compose.material3.ListItemShapes, stat
                     LinearWavyProgressIndicator(progress = { progress.toFloat() }, modifier = Modifier.fillMaxWidth())
                 }
                 Spacer(Modifier.height(8.dp))
-                if (progress == null) OutlinedButton(onClick = actions::calibrateThreshold, enabled = state.monitoring) { Text(stringResource(R.string.ap_calibrate)) }
+                if (progress == null) FtSecondaryButton(onClick = actions::calibrateThreshold, enabled = state.monitoring) { Text(stringResource(R.string.ap_calibrate)) }
                 else FtTonalButton(onClick = actions::cancelCalibration) { Text(stringResource(R.string.ap_cancel)) }
             }
         },
@@ -450,7 +450,7 @@ private fun CalibrationResultCard(r: ThresholdCalibrator.Result, actions: AudioP
     }
     val usable = r.verdict == ThresholdCalibrator.Verdict.GOOD || r.verdict == ThresholdCalibrator.Verdict.NO_PULSES
     NoticeCard(kind, title, body = body + if (usable) "\n" + stringResource(R.string.ap_cal_threshold, fmt1(dbfs(r.threshold))) else "", actions = if (usable) {
-        { Button(onClick = actions::applyCalibratedThreshold) { Text(stringResource(R.string.ap_apply)) } }
+        { FtPrimaryButton(onClick = actions::applyCalibratedThreshold) { Text(stringResource(R.string.ap_apply)) } }
     } else null)
 }
 
@@ -500,7 +500,7 @@ private fun PhaCard(pha: PhaUi, activePeak: Int, onActivePeak: (Int) -> Unit, ac
 private fun PeakRow(index: Int, p: PhaPeakUi, active: Boolean, onSelect: () -> Unit, onEditEnergy: () -> Unit) {
     val glove = LocalGloveMode.current
     Row(Modifier.fillMaxWidth().heightIn(min = if (glove) 56.dp else 44.dp), verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.material3.RadioButton(selected = active, onClick = onSelect)
+        FtRadioButton(selected = active, onClick = onSelect)
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.ap_pha_peak, index, p.label), style = MaterialTheme.typography.bodyLarge)
             Text(

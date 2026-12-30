@@ -44,11 +44,9 @@ import androidx.compose.material.icons.rounded.SignalCellularAlt2Bar
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
@@ -66,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.model.DoseFormat
 import app.fieldtick.model.LinkState
 import app.fieldtick.designsystem.ExperimentalBadge
@@ -422,14 +421,14 @@ private fun DeviceHeroCard(state: DeviceUiState, actions: DeviceActions) {
             Spacer(Modifier.size(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (state.features.locator) {
-                    Button(onClick = actions::onLocator, enabled = connected && state.busy == null) {
+                    FtPrimaryButton(onClick = actions::onLocator, enabled = connected && state.busy == null) {
                         Icon(Icons.Rounded.Campaign, null, Modifier.size(18.dp))
                         Spacer(Modifier.size(8.dp))
                         Text(stringResource(R.string.device_locator))
                     }
                 }
                 if (state.features.timeSync) {
-                    FilledTonalButton(onClick = actions::onSyncTime, enabled = connected && state.busy == null) {
+                    FtTonalButton(onClick = actions::onSyncTime, enabled = connected && state.busy == null) {
                         Icon(Icons.Rounded.Sync, null, Modifier.size(18.dp))
                         Spacer(Modifier.size(8.dp))
                         Text(stringResource(R.string.device_sync_time))
@@ -507,9 +506,9 @@ private fun PairCard(state: DeviceUiState, actions: DeviceActions) {
                     },
                 ) { scanning ->
                     if (scanning) {
-                        FilledTonalButton(onClick = actions::onStopScan) { Text(stringResource(R.string.device_stop_scan)) }
+                        FtTonalButton(onClick = actions::onStopScan) { Text(stringResource(R.string.device_stop_scan)) }
                     } else {
-                        Button(onClick = actions::onStartScan) { Text(stringResource(R.string.device_scan)) }
+                        FtPrimaryButton(onClick = actions::onStartScan) { Text(stringResource(R.string.device_scan)) }
                     }
                 }
                 FtTonalButton(onClick = actions::onUseSimulator) { Text(stringResource(R.string.device_use_simulator)) }

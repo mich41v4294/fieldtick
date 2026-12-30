@@ -58,6 +58,13 @@ class FtComponentsScreenshotTest {
     @Test fun cards_sunlight() = shoot("cards_sunlight", 6, DisplayConfig(dynamicColor = false, sunlightMode = true))
     @Test fun cards_largefont() = shoot("cards_largefont", 6, fontScale = 2f)
 
+    @Test fun controls_light() = shoot("controls_light", 7)
+    @Test fun controls_dark() = shoot("controls_dark", 7, dark)
+    @Test fun controls_largefont() = shoot("controls_largefont", 7, fontScale = 1.6f)
+    @Test fun controls_glove() = shoot("controls_glove", 7, DisplayConfig(dynamicColor = false, gloveMode = true))
+    @Test fun controls_sunlight() = shoot("controls_sunlight", 7, DisplayConfig(dynamicColor = false, sunlightMode = true))
+
+
     @Config(qualifiers = "cs-$TALL")
     @Test fun rows_cs() = shoot("rows_cs", 0)
 

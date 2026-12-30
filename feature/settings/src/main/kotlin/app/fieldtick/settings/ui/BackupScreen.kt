@@ -38,11 +38,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -58,6 +56,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.model.UnitFormat
 import app.fieldtick.settings.BackupStatus
@@ -302,7 +301,7 @@ private fun BackupHero(b: BackupUiState, actions: SettingsActions) {
                 if (p == null) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
                 else LinearWavyProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.size(16.dp))
-                OutlinedButton(
+                FtSecondaryButton(
                     onClick = actions::onCancelBackupTask,
                     modifier = Modifier.fillMaxWidth().heightIn(min = buttonHeight),
                 ) { Text(stringResource(R.string.action_cancel)) }

@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -65,6 +64,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.model.LinkState
 
 /**
@@ -526,7 +526,7 @@ private fun SessionCardIfUseful(state: LiveUiState, actions: LiveActions) {
 private fun ConnectButton(state: LiveUiState, actions: LiveActions) {
     if (state.link.state != LinkState.DISCONNECTED) return
     val tokens = LocalLiveTokens.current
-    Button(
+    FtPrimaryButton(
         onClick = actions.onConnect,
         modifier = Modifier.heightIn(min = if (tokens.glove) 72.dp else 56.dp).widthIn(min = 220.dp),
         contentPadding = ButtonDefaults.contentPaddingFor(56.dp),

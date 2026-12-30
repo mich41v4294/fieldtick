@@ -1,6 +1,5 @@
 package app.fieldtick.ui.printers
 
-import app.fieldtick.designsystem.FtAlertDialog
 import android.content.Intent
 import app.fieldtick.designsystem.FtEmptyHint
 import app.fieldtick.designsystem.FtLoadingRow
@@ -24,24 +23,17 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,7 +62,18 @@ import app.fieldtick.ble.BondedSppDevice
 import app.fieldtick.brother.BrotherMedias
 import app.fieldtick.brother.BrotherModel
 import app.fieldtick.brother.LinkKind
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtModalSheet
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtSwitch
+import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.printing.BrotherCandidate
 import app.fieldtick.printing.BrotherDiscovery
 import app.fieldtick.qr.label.LabelFields
@@ -81,9 +84,6 @@ import app.fieldtick.sessions.ui.LabelFieldsPicker
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.SettingsScaffold
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
-import app.fieldtick.designsystem.FtTonalButton
 
 /** Settings › Printers: set up Brother printers (Wi-Fi or Bluetooth), check what is loaded, test print. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -148,13 +148,13 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
         item(key = "add") {
             FlowRow(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = { sheet = Sheet.WIFI; vm.startDiscovery() }, modifier = Modifier.heightIn(min = 52.dp)) {
+                FtTonalButton(onClick = { sheet = Sheet.WIFI; vm.startDiscovery() }, modifier = Modifier.heightIn(min = 52.dp)) {
                     Icon(Icons.Rounded.Wifi, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text(stringResource(R.string.pr_add_wifi))
                 }
-                OutlinedButton(onClick = { sheet = Sheet.MANUAL }, modifier = Modifier.heightIn(min = 52.dp)) {
+                FtSecondaryButton(onClick = { sheet = Sheet.MANUAL }, modifier = Modifier.heightIn(min = 52.dp)) {
                     Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text(stringResource(R.string.pr_add_manual))
                 }
-                OutlinedButton(onClick = { sheet = Sheet.BLUETOOTH; vm.refreshBonded() }, modifier = Modifier.heightIn(min = 52.dp)) {
+                FtSecondaryButton(onClick = { sheet = Sheet.BLUETOOTH; vm.refreshBonded() }, modifier = Modifier.heightIn(min = 52.dp)) {
                     Icon(Icons.Rounded.Bluetooth, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text(stringResource(R.string.pr_add_bt))
                 }
             }
@@ -199,7 +199,7 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 for (c in found) CandidateRow(c, onAdd = { model -> vm.addDiscovered(c, model); vm.stopDiscovery(); sheet = Sheet.NONE })
             }
             // Pinned: the way out when the printer is not listed.
-            OutlinedButton(onClick = { vm.stopDiscovery(); sheet = Sheet.MANUAL }, modifier = Modifier.padding(top = 12.dp).heightIn(min = 52.dp)) { Text(stringResource(R.string.pr_add_manual)) }
+            FtSecondaryButton(onClick = { vm.stopDiscovery(); sheet = Sheet.MANUAL }, modifier = Modifier.padding(top = 12.dp).heightIn(min = 52.dp)) { Text(stringResource(R.string.pr_add_manual)) }
             }
         }
     }
@@ -231,7 +231,7 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 Text(stringResource(R.string.pr_bt_title), style = MaterialTheme.typography.titleLarge)
                 if (!btGranted) {
                     Text(stringResource(R.string.pr_bt_permission), style = MaterialTheme.typography.bodyMedium)
-                    Button(onClick = { btPermission.launch(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT)) }, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.pr_grant)) }
+                    FtPrimaryButton(onClick = { btPermission.launch(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT)) }, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.pr_grant)) }
                 } else {
                     val (brother, other) = bonded.partition { BrotherModel.fromName(it.name) != null }
                     if (bonded.isEmpty()) Text(stringResource(R.string.pr_bt_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -242,7 +242,7 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     }
                 }
             }
-            OutlinedButton(
+            FtSecondaryButton(
                 onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
                 modifier = Modifier.padding(top = 12.dp).heightIn(min = 52.dp),
             ) { Text(stringResource(R.string.pr_bt_open_settings)) }
@@ -293,12 +293,12 @@ private fun PrinterCard(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
-                IconButton(onClick = onRefresh, modifier = Modifier.size(56.dp)) { Icon(Icons.Rounded.Refresh, stringResource(R.string.pr_check_again)) }
+                FtIconButton(Icons.Rounded.Refresh, stringResource(R.string.pr_check_again), onClick = onRefresh, modifier = Modifier.size(56.dp))
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onTest, enabled = job !is BrotherJobUi.Running, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.pr_test_print)) }
-                if (p.isDefault) AssistChip(onClick = {}, label = { Text(stringResource(R.string.pr_default_chip)) }, enabled = false, modifier = Modifier.heightIn(min = 48.dp))
-                else OutlinedButton(onClick = onDefault, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.pr_make_default)) }
+                FtPrimaryButton(onClick = onTest, enabled = job !is BrotherJobUi.Running, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.pr_test_print)) }
+                if (p.isDefault) AssistChip(onClick = {}, label = { Text(stringResource(R.string.pr_default_chip)) }, enabled = false)
+                else FtSecondaryButton(onClick = onDefault, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.pr_make_default)) }
             }
             job?.let { JobLine(it, p, onRetry, onStop, onDismissJob) }
 
@@ -306,16 +306,16 @@ private fun PrinterCard(
             val stocks = remember(p.model) { BrotherMedias.forModel(p.model) }
             Text(stringResource(R.string.pr_stock), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Box {
-                OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                FtSecondaryButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                     Text(
                         BrotherMedias.byId(p.defaultMediaId)?.let { BrotherTexts.mediaTitle(res, it) } ?: stringResource(R.string.pr_stock_auto),
                         modifier = Modifier.weight(1f), textAlign = TextAlign.Start,
                     )
                     Icon(Icons.Rounded.ArrowDropDown, null)
                 }
-                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.pr_stock_auto)) }, onClick = { open = false; onStock(null) }, modifier = Modifier.heightIn(min = 48.dp))
-                    for (m in stocks) DropdownMenuItem(text = { Text(BrotherTexts.mediaTitle(res, m)) }, onClick = { open = false; onStock(m.id) }, modifier = Modifier.heightIn(min = 48.dp))
+                FtMenu(expanded = open, onDismissRequest = { open = false }) {
+                    FtMenuItem(text = { Text(stringResource(R.string.pr_stock_auto)) }, onClick = { open = false; onStock(null) })
+                    for (m in stocks) FtMenuItem(text = { Text(BrotherTexts.mediaTitle(res, m)) }, onClick = { open = false; onStock(m.id) })
                 }
             }
             Row(
@@ -326,9 +326,9 @@ private fun PrinterCard(
                     Text(stringResource(R.string.pr_rotate), style = MaterialTheme.typography.bodyLarge)
                     Text(stringResource(R.string.pr_rotate_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(checked = p.rotate180, onCheckedChange = null)
+                FtSwitch(checked = p.rotate180, onCheckedChange = null)
             }
-            FtTonalButton(onClick = onRemove, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.pr_remove)) }
+            FtTonalButton(onClick = onRemove) { Text(stringResource(R.string.pr_remove)) }
         }
     }
 }
@@ -343,8 +343,8 @@ private fun JobLine(job: BrotherJobUi, p: BrotherPrinterUi, onRetry: () -> Unit,
             is BrotherJobUi.Failed -> {
                 Text(BrotherTexts.failureText(res, job.failure, p.link), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(app.fieldtick.sessions.R.string.st_br_retry)) }
-                    OutlinedButton(onClick = onStop, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(app.fieldtick.sessions.R.string.st_br_cancel)) }
+                    FtTonalButton(onClick = onRetry) { Text(stringResource(app.fieldtick.sessions.R.string.st_br_retry)) }
+                    FtSecondaryButton(onClick = onStop) { Text(stringResource(app.fieldtick.sessions.R.string.st_br_cancel)) }
                 }
             }
             is BrotherJobUi.Finished -> {
@@ -353,7 +353,7 @@ private fun JobLine(job: BrotherJobUi, p: BrotherPrinterUi, onRetry: () -> Unit,
                     else res.getQuantityString(app.fieldtick.sessions.R.plurals.st_br_job_done, job.total, job.total),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                FtTonalButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(app.fieldtick.sessions.R.string.st_br_close)) }
+                FtTonalButton(onClick = onDismiss) { Text(stringResource(app.fieldtick.sessions.R.string.st_br_close)) }
             }
         }
     }
@@ -363,12 +363,12 @@ private fun JobLine(job: BrotherJobUi, p: BrotherPrinterUi, onRetry: () -> Unit,
 private fun ModelDropdown(models: List<BrotherModel>, selected: BrotherModel?, onSelect: (BrotherModel) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        FtSecondaryButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
             Text(selected?.displayName ?: stringResource(R.string.pr_model), modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
             Icon(Icons.Rounded.ArrowDropDown, null)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for (m in models) DropdownMenuItem(text = { Text(m.displayName) }, onClick = { open = false; onSelect(m) }, modifier = Modifier.heightIn(min = 48.dp))
+        FtMenu(expanded = open, onDismissRequest = { open = false }) {
+            for (m in models) FtMenuItem(text = { Text(m.displayName) }, onClick = { open = false; onSelect(m) })
         }
     }
 }
@@ -381,7 +381,7 @@ private fun CandidateRow(c: BrotherCandidate, onAdd: (BrotherModel) -> Unit) {
         Text(c.host, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             ModelDropdown(BrotherModel.entries.filter { it.wifi || it.ethernet }, model, { model = it }, Modifier.weight(1f))
-            Button(onClick = { model?.let(onAdd) }, enabled = model != null, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.pr_add)) }
+            FtPrimaryButton(onClick = { model?.let(onAdd) }, enabled = model != null, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.pr_add)) }
         }
     }
 }
@@ -393,7 +393,7 @@ private fun BondedRow(d: BondedSppDevice, onAdd: (BrotherModel) -> Unit) {
         Text(d.name ?: d.address, style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             ModelDropdown(BrotherModel.entries.filter { it.bluetooth }, model, { model = it }, Modifier.weight(1f))
-            Button(onClick = { model?.let(onAdd) }, enabled = model != null, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.pr_add)) }
+            FtPrimaryButton(onClick = { model?.let(onAdd) }, enabled = model != null, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.pr_add)) }
         }
     }
 }
@@ -411,14 +411,14 @@ private fun ManualDialog(onDismiss: () -> Unit, onAdd: (String, BrotherModel, St
         title = { Text(stringResource(R.string.pr_add_manual)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
+                FtTextField(
                     value = address, onValueChange = { address = it; touched = true }, singleLine = true,
                     label = { Text(stringResource(R.string.pr_address)) }, placeholder = { Text(stringResource(R.string.pr_address_hint)) },
                     isError = touched && !valid, supportingText = { if (touched && !valid) Text(stringResource(R.string.pr_address_invalid)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 ModelDropdown(BrotherModel.entries.filter { it.wifi || it.ethernet }, model, { modelName = it.name })
-                OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text(stringResource(R.string.pr_name)) }, modifier = Modifier.fillMaxWidth())
+                FtTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text(stringResource(R.string.pr_name)) }, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = { FtDialogConfirmButton(onClick = { model?.let { onAdd(address, it, name.trim()) } }, enabled = valid && model != null) { Text(stringResource(R.string.pr_add)) } },

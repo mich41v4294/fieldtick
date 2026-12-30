@@ -22,12 +22,9 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.SignalWifiOff
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +42,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAvatar
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.GroupAvailability
 import app.fieldtick.groupui.model.GroupSummaryUi
@@ -80,9 +79,7 @@ fun GroupHomeScreen(
         onBack = onBack,
         modifier = modifier,
         actions = {
-            IconButton(onClick = onOpenSettings) {
-                Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.ft_grp_settings_title))
-            }
+            FtIconButton(Icons.Rounded.Settings, stringResource(R.string.ft_grp_settings_title), onClick = onOpenSettings)
         },
     ) { pad ->
         LazyColumn(
@@ -101,11 +98,11 @@ fun GroupHomeScreen(
             if (state.nearbyMissing) item { NearbyMissingCard() }
             item {
                 Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onCreate, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp)) {
+                    FtPrimaryButton(onClick = onCreate, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp)) {
                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text(stringResource(R.string.ft_grp_create), modifier = Modifier.padding(start = 8.dp))
                     }
-                    FilledTonalButton(onClick = onJoin, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp)) {
+                    FtTonalButton(onClick = onJoin, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp)) {
                         Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text(stringResource(R.string.ft_grp_join), modifier = Modifier.padding(start = 8.dp))
                     }

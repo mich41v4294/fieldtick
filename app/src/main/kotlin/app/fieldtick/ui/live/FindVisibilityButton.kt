@@ -1,10 +1,7 @@
 package app.fieldtick.ui.live
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.SnackbarDefaults
 import androidx.compose.material3.Text
@@ -19,6 +16,9 @@ import androidx.compose.ui.res.stringResource
 import app.fieldtick.app
 import app.fieldtick.data.db.FindVisibility
 import app.fieldtick.data.db.visibility
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.sessions.R as SessionsR
 import app.fieldtick.sessions.ui.common.visibilityIcon
 import app.fieldtick.sessions.ui.common.visibilityLabel
@@ -42,13 +42,10 @@ internal fun FindVisibilityButton(findId: Long, onMenuOpenChange: (Boolean) -> U
     androidx.compose.runtime.LaunchedEffect(open) { onMenuOpenChange(open) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onMenuOpenChange(false) } }
     Box {
-        IconButton(
-            onClick = { open = true },
-            colors = IconButtonDefaults.iconButtonColors(contentColor = SnackbarDefaults.actionColor),
-        ) { Icon(visibilityIcon(level), stringResource(SessionsR.string.st_vis_title) + ": " + visibilityLabel(level)) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        FtIconButton(visibilityIcon(level), stringResource(SessionsR.string.st_vis_title) + ": " + visibilityLabel(level), onClick = { open = true }, colors = IconButtonDefaults.iconButtonColors(contentColor = SnackbarDefaults.actionColor))
+        FtMenu(expanded = open, onDismissRequest = { open = false }) {
             for (v in FindVisibility.entries) {
-                DropdownMenuItem(
+                FtMenuItem(
                     text = { Text(visibilityLabel(v)) },
                     leadingIcon = { Icon(visibilityIcon(v), null) },
                     onClick = {

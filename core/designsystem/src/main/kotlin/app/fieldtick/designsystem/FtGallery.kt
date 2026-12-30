@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.material3.IconButton
@@ -52,10 +53,10 @@ import app.fieldtick.model.AlarmLevel
 internal fun FtGallery(page: Int = 0) {
     val snackbar = remember { SnackbarHostState() }
     FtScreenScaffold(
-        title = "Component gallery",
-        subtitle = "Material 3 Expressive building blocks",
+        title = stringResource(R.string.ft_gal_title),
+        subtitle = stringResource(R.string.ft_gal_subtitle),
         onBack = {},
-        actions = { IconButton(onClick = {}) { Icon(Icons.Rounded.Share, contentDescription = "Share") } },
+        actions = { IconButton(onClick = {}) { Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.ft_gal_share)) } },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         LazyColumn(
@@ -105,21 +106,21 @@ private fun GalleryCardsAndStates() {
 private fun GalleryRows() {
     var checked by remember { mutableStateOf(true) }
     var radio by remember { mutableIntStateOf(1) }
-    FtRowGroup(header = "Alarms", supporting = "Thresholds apply to every connected detector.") {
-        row { FtSwitchRow("Phone alarms", checked, { checked = it }, shapes = it, summary = "Sound and vibration on this phone", leading = { FtRowIcon(Icons.Rounded.Bolt) }) }
+    FtRowGroup(header = stringResource(R.string.ft_gal_alarms), supporting = stringResource(R.string.ft_gal_alarms_note)) {
+        row { FtSwitchRow(stringResource(R.string.ft_gal_phone_alarms), checked, { checked = it }, shapes = it, summary = stringResource(R.string.ft_gal_phone_alarms_sum), leading = { FtRowIcon(Icons.Rounded.Bolt) }) }
         row {
             FtSliderRow(
-                "Alarm volume", 0.6f, 0f..1f, {}, { "${(it * 100).toInt()}\u00A0%" }, shapes = it,
-                summary = "Follows the system alarm stream", leading = { FtRowIcon(Icons.Rounded.Settings) },
+                stringResource(R.string.ft_gal_volume), 0.6f, 0f..1f, {}, { "${(it * 100).toInt()}\u00A0%" }, shapes = it,
+                summary = stringResource(R.string.ft_gal_volume_sum), leading = { FtRowIcon(Icons.Rounded.Settings) },
             )
         }
-        row { FtValueRow("Warning threshold", "1.0 μSv/h", {}, shapes = it, summary = "Tap to change") }
-        row { FtNavRow("Map layers", {}, shapes = it, summary = "Base map, overlays", leading = { FtRowIcon(Icons.Rounded.Map) }) }
+        row { FtValueRow(stringResource(R.string.ft_gal_threshold), stringResource(R.string.ft_gal_threshold_value), {}, shapes = it, summary = stringResource(R.string.ft_gal_threshold_sum)) }
+        row { FtNavRow(stringResource(R.string.ft_gal_layers), {}, shapes = it, summary = stringResource(R.string.ft_gal_layers_sum), leading = { FtRowIcon(Icons.Rounded.Map) }) }
     }
-    FtRowGroup(header = "Units") {
-        row { FtRadioRow("Microsievert per hour", radio == 0, { radio = 0 }, shapes = it) }
-        row { FtRadioRow("Counts per second", radio == 1, { radio = 1 }, shapes = it, summary = "Raw detector counts") }
-        row { FtRadioRow("Disabled option", false, {}, shapes = it, enabled = false) }
+    FtRowGroup(header = stringResource(R.string.ft_gal_units)) {
+        row { FtRadioRow(stringResource(R.string.ft_gal_unit_usv), radio == 0, { radio = 0 }, shapes = it) }
+        row { FtRadioRow(stringResource(R.string.ft_gal_unit_cps), radio == 1, { radio = 1 }, shapes = it, summary = stringResource(R.string.ft_gal_unit_cps_sum)) }
+        row { FtRadioRow(stringResource(R.string.ft_gal_unit_disabled), false, {}, shapes = it, enabled = false) }
     }
     var withFinds by remember { mutableStateOf(true) }
     FtRowGroup(header = "Export") {
@@ -131,17 +132,17 @@ private fun GalleryRows() {
 
 @Composable
 private fun GalleryStatus() {
-    FtSection(header = "Status", supporting = "Chips describe state; they are never buttons.") {
+    FtSection(header = stringResource(R.string.ft_gal_status), supporting = stringResource(R.string.ft_gal_status_note)) {
         androidx.compose.foundation.layout.FlowRow(
             horizontalArrangement = Arrangement.spacedBy(FtSpacing.s),
             verticalArrangement = Arrangement.spacedBy(FtSpacing.s),
         ) {
-            FtStatusChip("Connected", FtTone.Ok)
-            FtStatusChip("Low battery", FtTone.Warn)
-            FtStatusChip("Link lost", FtTone.Error)
-            FtStatusChip("Offline", FtTone.Offline)
-            FtStatusChip("Syncing", FtTone.Syncing)
-            FtStatusChip("Simulator", FtTone.Neutral)
+            FtStatusChip(stringResource(R.string.ft_gal_st_connected), FtTone.Ok)
+            FtStatusChip(stringResource(R.string.ft_gal_st_low_battery), FtTone.Warn)
+            FtStatusChip(stringResource(R.string.ft_gal_st_link_lost), FtTone.Error)
+            FtStatusChip(stringResource(R.string.ft_gal_st_offline), FtTone.Offline)
+            FtStatusChip(stringResource(R.string.ft_gal_st_syncing), FtTone.Syncing)
+            FtStatusChip(stringResource(R.string.ft_gal_st_simulator), FtTone.Neutral)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             FtAvatar("MK", levelColor(AlarmLevel.NONE))
@@ -152,20 +153,20 @@ private fun GalleryStatus() {
         }
         FtLegend(
             listOf(
-                FtLegendItem("Normal", levelColor(AlarmLevel.NONE)),
-                FtLegendItem("Notice", levelColor(AlarmLevel.NOTICE)),
-                FtLegendItem("Warning", levelColor(AlarmLevel.WARNING)),
-                FtLegendItem("Danger", levelColor(AlarmLevel.DANGER)),
-                FtLegendItem("Connection lost", levelColor(AlarmLevel.CONNECTION_LOST), MaterialShapes.Diamond.toShape()),
+                FtLegendItem(stringResource(R.string.ft_gal_lv_normal), levelColor(AlarmLevel.NONE)),
+                FtLegendItem(stringResource(R.string.ft_gal_lv_notice), levelColor(AlarmLevel.NOTICE)),
+                FtLegendItem(stringResource(R.string.ft_gal_lv_warning), levelColor(AlarmLevel.WARNING)),
+                FtLegendItem(stringResource(R.string.ft_gal_lv_danger), levelColor(AlarmLevel.DANGER)),
+                FtLegendItem(stringResource(R.string.ft_gal_lv_lost), levelColor(AlarmLevel.CONNECTION_LOST), MaterialShapes.Diamond.toShape()),
             ),
         )
     }
-    FtSection(header = "Live values") {
-        FtHeroValue("0.12", unit = "μSv/h")
+    FtSection(header = stringResource(R.string.ft_gal_live_values)) {
+        FtHeroValue(stringResource(R.string.ft_gal_hero_value), unit = "μSv/\u2060h")
         Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
-            FtMetricTile("Count rate", "14.2", Modifier.weight(1f), unit = "cps")
-            FtMetricTile("Detector temperature", "23", Modifier.weight(1f), unit = "°C", tone = FtTone.Warn)
-            FtMetricTile("Members", "4", Modifier.weight(1f), tone = FtTone.Ok)
+            FtMetricTile(stringResource(R.string.ft_gal_count_rate), stringResource(R.string.ft_gal_tile_cps), Modifier.weight(1f), unit = "cps")
+            FtMetricTile(stringResource(R.string.ft_gal_detector_temp), "23", Modifier.weight(1f), unit = "°C", tone = FtTone.Warn)
+            FtMetricTile(stringResource(R.string.ft_gal_members), "4", Modifier.weight(1f), tone = FtTone.Ok)
         }
     }
     FtDoseComparison(microSv = 250.0)

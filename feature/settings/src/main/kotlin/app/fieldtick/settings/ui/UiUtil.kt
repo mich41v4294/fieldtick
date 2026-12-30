@@ -34,7 +34,8 @@ internal fun relativeTime(wallMs: Long): String {
     if (kotlin.math.abs(now - wallMs) < DateUtils.MINUTE_IN_MILLIS) return stringResource(R.string.time_just_now)
     val locale = currentLocale()
     return DateUtils.getRelativeTimeSpanString(wallMs, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE)
-        .toString().replaceFirstChar { it.lowercase(locale) }
+        // No-break spaces: "11 hr. ago" is one unit, it used to leave "ago" alone on the next line.
+        .toString().replaceFirstChar { it.lowercase(locale) }.replace(' ', '\u00A0')
 }
 
 /** Medium date + short time in the current locale. */

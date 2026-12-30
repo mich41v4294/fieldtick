@@ -26,6 +26,7 @@ import app.fieldtick.detector.UsbId
 import app.fieldtick.detector.hasUsbLink
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.android.registerBroadcast
+import app.fieldtick.engine.android.BroadcastSource
 import app.fieldtick.lan.LocalNetworkPermission
 import app.fieldtick.lan.NsdDiscoveryHelper
 import app.fieldtick.detector.lan.GenericJsonHttpConfig
@@ -340,7 +341,7 @@ class AndroidUsbDiscoverySource(
             addAction(Intent.ACTION_USER_PRESENT)
             addAction(Intent.ACTION_SCREEN_OFF)
         }
-        val registration = runCatching { context.registerBroadcast(filter) { emitNow() } }.getOrNull()
+        val registration = runCatching { context.registerBroadcast(filter, BroadcastSource.System) { emitNow() } }.getOrNull()
         // Re-snapshot on explicit refresh() (Connect tab open, pull-to-refresh) so the list is never stale.
         val refreshJob = launch { _refreshTick.collect { emitNow() } }
         emitNow()

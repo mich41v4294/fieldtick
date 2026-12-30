@@ -18,6 +18,7 @@ import app.fieldtick.detector.DriverRegistry
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.UsbInterfaceInfo
 import app.fieldtick.engine.android.registerBroadcast
+import app.fieldtick.engine.android.BroadcastSource
 import app.fieldtick.lan.LocalNetworkPermission
 import app.fieldtick.lan.NsdDiscoveryHelper
 import app.fieldtick.ui.connect.SurveyPermissions
@@ -75,7 +76,7 @@ class UnfilteredDiscovery(
             list.update(CandidateMapper.map(DiscoveredEndpoint.Spp(d.address, name, bonded), reg, now).copy(rssi = rssi))
         }
         runCatching { adapter.bondedDevices.orEmpty() }.getOrDefault(emptySet()).forEach { add(it, true, null) }
-        val registration = context.registerBroadcast(IntentFilter(BluetoothDevice.ACTION_FOUND), exported = true) found@{ i ->
+        val registration = context.registerBroadcast(IntentFilter(BluetoothDevice.ACTION_FOUND), BroadcastSource.System) found@{ i ->
             if (i.action != BluetoothDevice.ACTION_FOUND) return@found
             val d: BluetoothDevice = IntentCompat.getParcelableExtra(i, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) ?: return@found
             val rssi = i.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE).toInt().takeIf { it != Short.MIN_VALUE.toInt() }
@@ -100,7 +101,7 @@ class UnfilteredDiscovery(
             trySend(list.snapshot(now))
         }
         val filter = IntentFilter().apply { addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED); addAction(UsbManager.ACTION_USB_DEVICE_DETACHED) }
-        val registration = context.registerBroadcast(filter) { emit() }
+        val registration = context.registerBroadcast(filter, BroadcastSource.System) { emit() }
         emit()
         awaitClose { registration.close() }
     }

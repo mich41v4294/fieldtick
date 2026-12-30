@@ -1,6 +1,7 @@
 package app.fieldtick
 
 import app.fieldtick.engine.android.registerBroadcast
+import app.fieldtick.engine.android.BroadcastSource
 import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.protocol.sim.SimulatorOptions
 import app.fieldtick.widget.FieldTickWidgetReceiver
@@ -174,7 +175,7 @@ class FieldTickApp : Application() {
         // the map composables and OfflineMapManager (FieldTickMaps.ensure), not on every cold start: a service-only
         // start (detector presence, process restart) never needs it.
         // Reconnect immediately when Bluetooth comes back (instead of waiting out the backoff).
-        registerBroadcast(IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)) { i ->
+        registerBroadcast(IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), BroadcastSource.System) { i ->
             when (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
                 BluetoothAdapter.STATE_ON -> if (graph.engine.isRunning) graph.engine.onBluetoothStateChanged(true)
                 BluetoothAdapter.STATE_OFF -> if (graph.engine.isRunning) graph.engine.onBluetoothStateChanged(false)

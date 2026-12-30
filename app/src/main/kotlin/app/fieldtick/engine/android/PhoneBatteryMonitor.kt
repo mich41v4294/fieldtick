@@ -16,7 +16,7 @@ class PhoneBatteryMonitor(context: Context) : PhoneBatteryPort {
     override val battery: StateFlow<PhoneBattery?> = _battery.asStateFlow()
 
     init {
-        val registration = context.applicationContext.registerBroadcast(IntentFilter(Intent.ACTION_BATTERY_CHANGED)) { intent ->
+        val registration = context.applicationContext.registerBroadcast(IntentFilter(Intent.ACTION_BATTERY_CHANGED), BroadcastSource.System) { intent ->
             parse(intent)?.let { _battery.value = it }
         }
         registration.sticky?.let { parse(it) }?.let { _battery.value = it }

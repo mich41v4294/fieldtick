@@ -8,6 +8,7 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import app.fieldtick.engine.android.BroadcastRegistration
 import app.fieldtick.engine.android.registerBroadcast
+import app.fieldtick.engine.android.BroadcastSource
 import androidx.core.content.IntentCompat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,8 +71,8 @@ class UsbDeviceMonitor(
         // System-protected USB broadcasts.
         // App-private permission callback sent with explicit package.
         registrations = listOf(
-            context.registerBroadcast(attachFilter, exported = true, onReceive = ::onAttachBroadcast),
-            context.registerBroadcast(IntentFilter(ACTION_USB_PERMISSION), exported = false, onReceive = ::onPermissionBroadcast),
+            context.registerBroadcast(attachFilter, BroadcastSource.System, onReceive = ::onAttachBroadcast),
+            context.registerBroadcast(IntentFilter(ACTION_USB_PERMISSION), BroadcastSource.App, onReceive = ::onPermissionBroadcast),
         )
     }
 

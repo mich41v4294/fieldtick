@@ -30,6 +30,7 @@ import app.fieldtick.detector.WriteType
 import app.fieldtick.detector.splitForWrite
 import app.fieldtick.engine.android.BroadcastRegistration
 import app.fieldtick.engine.android.registerBroadcast
+import app.fieldtick.engine.android.BroadcastSource
 import app.fieldtick.engine.android.withBroadcast
 import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.CompletableDeferred
@@ -303,7 +304,7 @@ class GattTransport(
                 BluetoothDevice.BOND_NONE -> bonded.complete(false)
             }
         }
-        context.withBroadcast(IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED), exported = true, onReceive = onBondChange) {
+        context.withBroadcast(IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED), BroadcastSource.System, onReceive = onBondChange) {
             log("bonding (${gattProfile.bonding})")
             if (device.bondState != BluetoothDevice.BOND_BONDING && !device.createBond()) throw GattException("createBond refused")
             val ok = withTimeoutOrNull(BOND_TIMEOUT_MS) { bonded.await() } ?: throw GattException("bonding timed out")
@@ -402,7 +403,7 @@ class GattTransport(
         val aclDown = CompletableDeferred<Unit>()
         val registration = if (awaitRadioLink) {
             runCatching {
-                context.registerBroadcast(IntentFilter(BluetoothDevice.ACTION_ACL_DISCONNECTED), exported = true) { i ->
+                context.registerBroadcast(IntentFilter(BluetoothDevice.ACTION_ACL_DISCONNECTED), BroadcastSource.System) { i ->
                     val d: BluetoothDevice? = IntentCompat.getParcelableExtra(i, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
                     if (d?.address == device.address) aclDown.complete(Unit)
                 }
@@ -453,7 +454,7 @@ class GattTransport(
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
         }
         linkWatch = runCatching {
-            context.registerBroadcast(filter, exported = true) { i ->
+            context.registerBroadcast(filter, BroadcastSource.System) { i ->
                 val d: BluetoothDevice? = IntentCompat.getParcelableExtra(i, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
                 val up = i.action == BluetoothDevice.ACTION_ACL_CONNECTED
                 val who = if (d?.address == device.address) "the detector" else "another device"

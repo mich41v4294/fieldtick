@@ -37,7 +37,6 @@ import app.fieldtick.detector.framing.FramerOutput
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.selects.onTimeout
@@ -206,10 +205,7 @@ class ShprotoConnection(
     }
 
     override fun onAbort(reason: String) {
-        val e = DetectorLinkLostException(reason)
-        firstSweepReady.completeExceptionally(e)
-        data.close(e)
-        textReplies.close(e)
+        firstSweepReady.completeExceptionally(failChannels(reason, data, textReplies))
     }
 
     override suspend fun onClose() {
@@ -233,11 +229,7 @@ class ShprotoConnection(
     private suspend fun queryInfo(): ShprotoProtocol.DeviceInfo = linkLock.withLock {
         while (textReplies.tryReceive().isSuccess) Unit
         sendText(ShprotoProtocol.TEXT_INFO)
-        val reply = try {
-            textReplies.receiveWithin(REPLY_TIMEOUT_MS)
-        } catch (_: ClosedReceiveChannelException) {
-            throw DetectorLinkLostException("closed")
-        }
+        val reply = receiveOrLinkLost(recheck = false) { textReplies.receiveWithin(REPLY_TIMEOUT_MS) }
         if (reply == null) {
             throw DetectorTimeoutException("shproto: no reply to -inf within $REPLY_TIMEOUT_MS ms")
         }
@@ -308,12 +300,7 @@ class ShprotoConnection(
         }
         while (true) {
             checkUsable()
-            val item = try {
-                data.receiveWithin(NOMINAL_INTERVAL_MS) ?: continue
-            } catch (_: ClosedReceiveChannelException) {
-                checkUsable()
-                throw DetectorLinkLostException("closed")
-            }
+            val item = receiveOrLinkLost { data.receiveWithin(NOMINAL_INTERVAL_MS) } ?: continue
             val now = env.clock.elapsedMs()
             val wall = env.clock.wallMs()
             when (item) {

@@ -486,7 +486,7 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
                         color = levelContentColor(h.level),
                     )
                     Spacer(Modifier.size(6.dp))
-                    Text(headline.unit, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+                    Text(headline.unit, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp), softWrap = false, maxLines = 1)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     LevelBadge(h.level)

@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -164,13 +165,17 @@ fun SpectrumScreen(
                     }
                 }
             } else {
-                val plotH = (maxWidth * 0.9f).coerceIn(260.dp, 420.dp)
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    PlotCard(state, actions, plotState, colors, plotHeight = plotH, onNuclide = { infoNuclide = it }, modifier = Modifier.fillMaxWidth())
-                    SidePanel(state, actions, colors, onReset = { showReset = true }, onSave = { showSave = true }, onNuclide = { infoNuclide = it })
+                // Portrait tablets: a centred column of readable width instead of a phone layout stretched across the window.
+                val columnW = maxWidth.coerceAtMost(640.dp)
+                val plotH = (columnW * 0.9f).coerceIn(260.dp, 420.dp)
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    Column(
+                        Modifier.widthIn(max = 640.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        PlotCard(state, actions, plotState, colors, plotHeight = plotH, onNuclide = { infoNuclide = it }, modifier = Modifier.fillMaxWidth())
+                        SidePanel(state, actions, colors, onReset = { showReset = true }, onSave = { showSave = true }, onNuclide = { infoNuclide = it })
+                    }
                 }
             }
         }

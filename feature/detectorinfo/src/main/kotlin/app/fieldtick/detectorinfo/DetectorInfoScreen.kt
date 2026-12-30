@@ -654,9 +654,9 @@ private val BUILD_STAMP = DateTimeFormatter.ofPattern("MMM d yyyy HH:mm:ss", jav
  * Firmware build stamps arrive as the compiler's English `__DATE__ __TIME__` text ("Oct 15 2026 10:18:57"); shown in the
  * phone's date format like the other timestamps on this screen. Anything else is shown as received.
  */
-internal fun localizedBuildStamp(raw: String): String = try {
+internal fun localizedBuildStamp(raw: String, locale: java.util.Locale = java.util.Locale.getDefault()): String = try {
     val parsed = java.time.LocalDateTime.parse(raw.trim().replace(Regex("\\s+"), " "), BUILD_STAMP)
-    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).format(parsed)
+    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withLocale(locale).format(parsed)
 } catch (_: java.time.format.DateTimeParseException) {
     raw
 }

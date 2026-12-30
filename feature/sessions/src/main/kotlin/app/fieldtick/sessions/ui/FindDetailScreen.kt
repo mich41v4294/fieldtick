@@ -459,7 +459,7 @@ private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDeta
                             color = levelContentColor(f.level),
                         )
                         Spacer(Modifier.size(6.dp))
-                        Text(if (f.hasReading) headline.unit else unit.label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+                        Text(if (f.hasReading) headline.unit else unit.label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp), softWrap = false, maxLines = 1)
                     }
                     if (f.hasReading) {
                         LevelBadge(f.level)
@@ -728,7 +728,7 @@ private fun LocationBlock(f: FindItem, mapSlot: (@Composable (Modifier) -> Unit)
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (f.hasLocation) {
                     // Coordinates get the full width so they never wrap, even at 360 dp or a large font.
-                    Text(SessionFormat.latLon(f.lat!!, f.lon!!), style = MaterialTheme.typography.bodyLarge.tabular())
+                    Text(SessionFormat.latLon(f.lat!!, f.lon!!, locale = currentLocale()), style = MaterialTheme.typography.bodyLarge.tabular())
                     val extra = listOfNotNull(
                         f.accuracyM?.let { stringResource(R.string.st_accuracy, it.toInt().toString()) },
                         f.altitudeM?.let { "▲ ${it.toInt()} m" },

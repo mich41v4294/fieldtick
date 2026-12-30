@@ -98,6 +98,9 @@ object LiveFormat {
     /** Compact age with SI-style units: "0 s", "12 s", "4 min", "2 h". Used inside an "… ago" template. */
     fun age(ms: Long): String = UnitFormat.age(ms)
 
+    /** Keeps a "µSv/h" unit on one line: a word joiner after the slash (the rock cards wrapped "µSv/" and "h"). */
+    fun noBreakUnit(text: String): String = text.replace("/", "/\u2060")
+
     /** Coordinates as "49.1953° N, 16.6083° E". */
     fun latLon(lat: Double, lon: Double): String {
         val ns = if (lat >= 0) "N" else "S"

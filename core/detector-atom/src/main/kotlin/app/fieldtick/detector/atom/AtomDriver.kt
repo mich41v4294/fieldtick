@@ -39,7 +39,6 @@ import app.fieldtick.detector.SubscribeMode
 import app.fieldtick.detector.WriteType
 import app.fieldtick.detector.readDeviceInformation
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
@@ -124,7 +123,7 @@ class AtomConnection(
         abortOnLinkEvents(transport)
     }
 
-    override fun onAbort(reason: String) { data.close(DetectorLinkLostException(reason)) }
+    override fun onAbort(reason: String) { failChannels(reason, data) }
     override suspend fun onClose() { data.close() }
 
     override suspend fun doHandshake(): HandshakeResult {
@@ -164,7 +163,7 @@ class AtomConnection(
         var sinceStatus = 0
         while (true) {
             checkUsable()
-            val item = try { data.receive() } catch (e: ClosedReceiveChannelException) { checkUsable(); throw DetectorLinkLostException("closed") }
+            val item = receiveOrLinkLost { data.receive() }
             val now = env.clock.elapsedMs()
             val wall = env.clock.wallMs()
             when (item) {

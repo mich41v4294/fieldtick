@@ -1,13 +1,13 @@
-package app.fieldtick.group.transport.lan
+package app.fieldtick.model.backoff
 
 import kotlin.random.Random
 
 /**
- * Exponential redial backoff 2 s .. 60 s with jitter (design 3.4). Pure: the caller supplies the delay clock, so a
- * fake clock test can drive it. [next] returns how long to wait before the next attempt; [reset] after a link was
+ * Exponential backoff with jitter, 2 s .. 60 s by default (the group transports' redial, design 3.4). Pure: the
+ * caller supplies the delay clock, so a fake clock test can drive it. [next] returns how long to wait before the next attempt; [reset] after a link was
  * up long enough to be considered healthy.
  */
-class ReconnectBackoff(
+class ExponentialBackoff(
     private val minMs: Long = 2_000,
     private val maxMs: Long = 60_000,
     private val jitter: Double = 0.25,

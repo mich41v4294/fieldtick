@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Component gallery (previews and screenshot scenes): translated so the Czech and Slovak scenes really are Czech and Slovak. -->
+    <string name="ft_gal_title">Galéria komponentov</string>
+    <string name="ft_gal_subtitle">Stavebné prvky Material 3 Expressive</string>
+    <string name="ft_gal_share">Zdieľať</string>
+    <string name="ft_gal_alarms">Alarmy</string>
+    <string name="ft_gal_alarms_note">Prahy platia pre každý pripojený detektor.</string>
+    <string name="ft_gal_phone_alarms">Alarmy v telefóne</string>
+    <string name="ft_gal_phone_alarms_sum">Zvuk a vibrácie v tomto telefóne</string>
+    <string name="ft_gal_volume">Hlasitosť alarmu</string>
+    <string name="ft_gal_volume_sum">Riadi sa systémovým kanálom alarmov</string>
+    <string name="ft_gal_threshold">Prah varovania</string>
+    <string name="ft_gal_threshold_value">1,0\u00A0μSv/\u2060h</string>
+    <string name="ft_gal_threshold_sum">Ťuknutím zmeníte</string>
+    <string name="ft_gal_layers">Vrstvy mapy</string>
+    <string name="ft_gal_layers_sum">Podkladová mapa, prekrytia</string>
+    <string name="ft_gal_units">Jednotky</string>
+    <string name="ft_gal_unit_usv">Mikrosievert za hodinu</string>
+    <string name="ft_gal_unit_cps">Impulzy za sekundu</string>
+    <string name="ft_gal_unit_cps_sum">Surové počty z detektora</string>
+    <string name="ft_gal_unit_disabled">Zakázaná voľba</string>
+    <string name="ft_gal_status">Stav</string>
+    <string name="ft_gal_status_note">Štítky opisujú stav, nikdy to nie sú tlačidlá.</string>
+    <string name="ft_gal_st_connected">Pripojené</string>
+    <string name="ft_gal_st_low_battery">Slabá batéria</string>
+    <string name="ft_gal_st_link_lost">Spojenie stratené</string>
+    <string name="ft_gal_st_offline">Mimo prevádzky</string>
+    <string name="ft_gal_st_syncing">Synchronizácia</string>
+    <string name="ft_gal_st_simulator">Simulátor</string>
+    <string name="ft_gal_lv_normal">Normálny</string>
+    <string name="ft_gal_lv_notice">Upozornenie</string>
+    <string name="ft_gal_lv_warning">Varovanie</string>
+    <string name="ft_gal_lv_danger">Nebezpečenstvo</string>
+    <string name="ft_gal_lv_lost">Spojenie stratené</string>
+    <string name="ft_gal_live_values">Živé hodnoty</string>
+    <string name="ft_gal_hero_value">0,12</string>
+    <string name="ft_gal_count_rate">Početnosť</string>
+    <string name="ft_gal_detector_temp">Teplota detektora</string>
+    <string name="ft_gal_members">Členovia</string>
+    <string name="ft_gal_tile_cps">14,2</string>
+</resources>

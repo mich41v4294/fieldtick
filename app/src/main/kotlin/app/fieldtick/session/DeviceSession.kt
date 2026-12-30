@@ -1173,6 +1173,7 @@ class DeviceSession(
                     unsupportedFirmware = e is UnsupportedFirmwareException
                     mtuTooSmall = e is MtuTooSmallException
                     linkMaybeMute = linkMaybeMute(e)
+                    if (linkMaybeMute) gatt?.logContextBeforeStall()
                     val msg = if (unsupportedFirmware) "unsupported firmware: ${e.message} — update the detector with its vendor's app" else e.message
                     if (e !is BluetoothOffException) log("link error: ${e.javaClass.simpleName}: $msg")
                     val problem = when (val ev = terminalEvent) {

@@ -306,18 +306,12 @@ internal data class WidgetTexts(val level: String, val status: String, val summa
                     ?: context.getString(R.string.widget_connection_lost)
                 p.connection == WidgetConnection.NO_DATA -> lastAt?.let { context.getString(R.string.widget_last_reading, it) }
                     ?: context.getString(R.string.widget_no_data)
-                else -> elapsed(context, p.elapsedMinutes)
+                else -> surveyElapsedText(context, p.elapsedMinutes)
             }
             val value = if (p.value != null) "${p.value} ${p.unit.orEmpty()}".trim() else status
             // Nothing is running: "Not connected, Normal, Not connected" would read a level and the status twice.
             val summary = if (p.freshness == WidgetFreshness.IDLE) status else context.getString(R.string.widget_summary, value, level, status)
             return WidgetTexts(level, status, summary)
-        }
-
-        private fun elapsed(context: Context, minutes: Long?): String = when {
-            minutes == null -> context.getString(R.string.widget_survey_running)
-            minutes < 60 -> context.getString(R.string.widget_survey_elapsed_min, minutes.toInt())
-            else -> context.getString(R.string.widget_survey_elapsed_hours, (minutes / 60).toInt(), (minutes % 60).toInt())
         }
     }
 }

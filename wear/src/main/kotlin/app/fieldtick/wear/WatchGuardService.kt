@@ -15,6 +15,7 @@ import androidx.core.app.ServiceCompat
 import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.wear.logic.AlarmMachine
 import app.fieldtick.wear.audio.WatchAudio
 import app.fieldtick.wear.logic.AlarmPolicy
@@ -166,7 +167,7 @@ class WatchGuardService : Service() {
     private enum class StatusKind { SILENT, VALUE, DETECTOR_OFFLINE, MONITORING }
 
     private fun statusText(age: Long, lost: Boolean): Pair<String, StatusKind> {
-        if (lost) return getString(R.string.guard_status_silent, Fmt.age(age)) to StatusKind.SILENT
+        if (lost) return getString(R.string.guard_status_silent, UnitFormat.age(age)) to StatusKind.SILENT
         val f = LiveStore.frame ?: return getString(R.string.guard_status_monitoring) to StatusKind.MONITORING
         return when (FreshnessRules.classify(f.link, age, readingAgeMs = LiveStore.readingAgeMs())) {
             Freshness.LIVE, Freshness.LAGGING ->

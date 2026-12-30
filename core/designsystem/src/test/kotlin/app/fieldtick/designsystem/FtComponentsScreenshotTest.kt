@@ -70,6 +70,8 @@ class FtComponentsScreenshotTest {
 
     @Test fun sheets_light() = shoot("sheets_light", 5)
     @Test fun sheets_dark() = shoot("sheets_dark", 5, dark)
+    @Test fun charts_light() = shoot("charts_light", 8)
+    @Test fun charts_dark() = shoot("charts_dark", 8, dark)
 
     @Config(qualifiers = "cs-w360dp-h700dp-xxhdpi")
     @Test fun dialog_destructive_cs() {

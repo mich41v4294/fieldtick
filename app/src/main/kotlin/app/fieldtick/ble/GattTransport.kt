@@ -8,12 +8,10 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
-import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import app.fieldtick.detector.Bonding
 import app.fieldtick.detector.Channel
@@ -31,6 +29,10 @@ import app.fieldtick.detector.SubscribeMode
 import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.WriteType
 import app.fieldtick.detector.splitForWrite
+import app.fieldtick.engine.android.BroadcastRegistration
+import app.fieldtick.engine.android.registerBroadcast
+import app.fieldtick.engine.android.BroadcastSource
+import app.fieldtick.engine.android.withBroadcast
 import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -295,24 +297,19 @@ class GattTransport(
     private suspend fun ensureBonded() {
         if (device.bondState == BluetoothDevice.BOND_BONDED) return
         val bonded = CompletableDeferred<Boolean>()
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, i: Intent) {
-                val d: BluetoothDevice? = IntentCompat.getParcelableExtra(i, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-                if (d?.address != device.address) return
-                when (i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR)) {
-                    BluetoothDevice.BOND_BONDED -> bonded.complete(true)
-                    BluetoothDevice.BOND_NONE -> bonded.complete(false)
-                }
+        val onBondChange: (Intent) -> Unit = bond@{ i ->
+            val d: BluetoothDevice? = IntentCompat.getParcelableExtra(i, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+            if (d?.address != device.address) return@bond
+            when (i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR)) {
+                BluetoothDevice.BOND_BONDED -> bonded.complete(true)
+                BluetoothDevice.BOND_NONE -> bonded.complete(false)
             }
         }
-        ContextCompat.registerReceiver(context, receiver, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)
-        try {
+        context.withBroadcast(IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED), BroadcastSource.System, onReceive = onBondChange) {
             log("bonding (${gattProfile.bonding})")
             if (device.bondState != BluetoothDevice.BOND_BONDING && !device.createBond()) throw GattException("createBond refused")
             val ok = withTimeoutOrNull(BOND_TIMEOUT_MS) { bonded.await() } ?: throw GattException("bonding timed out")
             if (!ok) throw GattException("bonding rejected")
-        } finally {
-            runCatching { context.unregisterReceiver(receiver) }
         }
     }
 
@@ -405,19 +402,17 @@ class GattTransport(
         }
         val started = monotonicMs()
         val aclDown = CompletableDeferred<Unit>()
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, i: Intent) {
-                val d: BluetoothDevice? = if (Build.VERSION.SDK_INT >= 33) {
-                    i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-                } else {
-                    @Suppress("DEPRECATION") i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+        val registration = if (awaitRadioLink) {
+            runCatching {
+                context.registerBroadcast(IntentFilter(BluetoothDevice.ACTION_ACL_DISCONNECTED), BroadcastSource.System) { i ->
+                    val d: BluetoothDevice? = IntentCompat.getParcelableExtra(i, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                    if (d?.address == device.address) aclDown.complete(Unit)
                 }
-                if (d?.address == device.address) aclDown.complete(Unit)
-            }
+            }.getOrNull()
+        } else {
+            null
         }
-        val listening = awaitRadioLink && runCatching {
-            ContextCompat.registerReceiver(context, receiver, IntentFilter(BluetoothDevice.ACTION_ACL_DISCONNECTED), ContextCompat.RECEIVER_EXPORTED)
-        }.isSuccess
+        val listening = registration != null
         try {
             // The GATT close always completes (a cancelled caller must not leave the client half-released) ...
             val status = withContext(NonCancellable) {
@@ -441,12 +436,12 @@ class GattTransport(
                 )
             }
         } finally {
-            if (listening) runCatching { context.unregisterReceiver(receiver) }
+            registration?.close()
             close()
         }
     }
 
-    private var linkWatch: BroadcastReceiver? = null
+    private var linkWatch: BroadcastRegistration? = null
 
     /** Other devices' Bluetooth events by ephemeral label only (no addresses, names); in memory, per connection attempt. */
     private val btContext = BtContextLog(
@@ -462,33 +457,26 @@ class GattTransport(
      */
     internal fun startLinkWatch() {
         if (linkWatch != null) return
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, i: Intent) {
-                val d: BluetoothDevice? = if (Build.VERSION.SDK_INT >= 33) {
-                    i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-                } else {
-                    @Suppress("DEPRECATION") i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
-                }
-                btContext.onIntent(i, device.address, d)
-            }
-        }
         val filter = IntentFilter().apply {
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             addAction(android.bluetooth.BluetoothA2dp.ACTION_PLAYING_STATE_CHANGED)
             addAction(android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
         }
-        if (runCatching { ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED) }.isSuccess) {
-            linkWatch = receiver
-            btContext.sampleMusic()
-        }
+        linkWatch = runCatching {
+            context.registerBroadcast(filter, BroadcastSource.System) { i ->
+                val d: BluetoothDevice? = IntentCompat.getParcelableExtra(i, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                btContext.onIntent(i, device.address, d)
+            }
+        }.getOrNull()
+        if (linkWatch != null) btContext.sampleMusic()
     }
 
     /** One "context before stall" line for the session log: what else the radio did in the last minute (see [BtContextLog]). */
     fun logContextBeforeStall() = btContext.contextBeforeStall()
 
     private fun stopLinkWatch() {
-        linkWatch?.let { runCatching { context.unregisterReceiver(it) } }
+        linkWatch?.close()
         linkWatch = null
         btContext.clear()
     }

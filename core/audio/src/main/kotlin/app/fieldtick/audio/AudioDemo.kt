@@ -5,6 +5,7 @@ import app.fieldtick.audio.synth.Earcon
 import app.fieldtick.audio.synth.IntensityMap
 import app.fieldtick.model.SoundMode
 import app.fieldtick.model.Trend
+import app.fieldtick.model.sim.SimRandom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -72,7 +73,7 @@ class AudioDemo(
                     if (!isActive) break
                     val x = (i - steps / 2.0) / (steps / 6.0)
                     val cps = backgroundCps * (1 + (peakFactor - 1) * exp(-x * x))
-                    val counts = poisson(cps * 0.5)
+                    val counts = SimRandom.poisson(random, cps * 0.5)
                     // z-score of the 0.5 s count against the background expectation.
                     val sigma = (cps - backgroundCps) * 0.5 / sqrt(max(backgroundCps * 0.5, 1.0))
                     val prev = backgroundCps * (1 + (peakFactor - 1) * exp(-(x - 0.35) * (x - 0.35)))
@@ -120,25 +121,5 @@ class AudioDemo(
     fun cancel() {
         job?.cancel()
         job = null
-    }
-
-    private fun poisson(mean: Double): Long {
-        if (mean <= 0) return 0
-        if (mean > 50) return max(0.0, mean + sqrt(mean) * gaussian()).toLong()
-        val l = exp(-mean)
-        var k = 0L
-        var p = 1.0
-        do {
-            k++
-            p *= random.nextDouble()
-        } while (p > l)
-        return k - 1
-    }
-
-    private fun gaussian(): Double {
-        // Box–Muller
-        val u1 = 1.0 - random.nextDouble()
-        val u2 = random.nextDouble()
-        return sqrt(-2.0 * kotlin.math.ln(u1)) * kotlin.math.cos(2 * Math.PI * u2)
     }
 }

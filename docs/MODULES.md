@@ -133,6 +133,7 @@ graph LR
   feature_community_testkit --> feature_map
   feature_zhava[":feature:zhava"]
   feature_zhava --> core_designsystem
+  feature_zhava --> core_export
   feature_zhava --> core_json
   feature_zhava --> core_location
   feature_zhava --> core_model
@@ -315,7 +316,7 @@ graph LR
 | `:feature:settings` | `:core:designsystem`, `:core:model` |
 | `:feature:community` | `:core:codec`, `:core:designsystem`, `:core:location`, `:core:model`, `:core:net`, `:core:prefs`, `:feature:map`, `:feature:sessions` |
 | `:feature:community-testkit` | `:feature:community`, `:feature:map` |
-| `:feature:zhava` | `:core:designsystem`, `:core:json`, `:core:location`, `:core:model`, `:feature:community`, `:feature:map` |
+| `:feature:zhava` | `:core:designsystem`, `:core:export`, `:core:json`, `:core:location`, `:core:model`, `:feature:community`, `:feature:map` |
 | `:feature:safecast` | `:core:json`, `:feature:community`, `:feature:map` |
 | `:feature:detectorinfo` | `:core:designsystem`, `:core:detector` |
 | `:feature:audiopulse` | `:core:audiopulse`, `:core:designsystem`, `:feature:settings` |

@@ -41,9 +41,6 @@ object GroupFormat {
         return if (cps.size <= OUTING_NAME_MAX) one else String(cps, 0, OUTING_NAME_MAX).trim()
     }
 
-    /** Age in whole minutes for "last seen N min ago"; hours/days are the screen's job. */
-    fun ageMinutes(lastHeardMs: Long, nowMs: Long): Long = ((nowMs - lastHeardMs).coerceAtLeast(0)) / 60_000L
-
     /** The compass point (0 = N, 1 = NE, ... 7 = NW) nearest to [bearingDeg]. */
     fun compassPoint(bearingDeg: Double): Int = (((bearingDeg % 360 + 360) % 360) / 45.0).roundToInt() % 8
 

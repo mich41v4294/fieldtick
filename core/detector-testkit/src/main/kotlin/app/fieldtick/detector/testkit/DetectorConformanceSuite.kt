@@ -2,6 +2,7 @@ package app.fieldtick.detector.testkit
 
 import app.fieldtick.detector.Advertisement
 import app.fieldtick.detector.Capability
+import app.fieldtick.detector.ConfirmationRequiredException
 import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorConnection
@@ -10,21 +11,23 @@ import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorException
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorStateException
-import app.fieldtick.detector.ConfirmationRequiredException
-import app.fieldtick.detector.DeviceSettingsSnapshot
-import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.DetectorTransport
+import app.fieldtick.detector.DeviceSettingsSnapshot
 import app.fieldtick.detector.DiagnosticSectionId
 import app.fieldtick.detector.DiscoveredEndpoint
 import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.LinkProfile
+import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.MatchConfidence
-import app.fieldtick.detector.UsbId
 import app.fieldtick.detector.transportKind
 import app.fieldtick.detector.UnsupportedCapabilityException
+import app.fieldtick.detector.UsbId
+import app.fieldtick.model.chart.Series
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import kotlin.random.Random
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,8 +39,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-import kotlin.random.Random
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * One simulated detector for one test, driven by virtual time.
@@ -334,15 +335,15 @@ abstract class DetectorConformanceSuite {
         advance(streamMs + 30_000)
         c.job!!.cancel()
         val late = c.readings.drop(c.readings.size / 2)
-        val cps = late.mapNotNull { it.cps }.sorted()
+        val cps = late.mapNotNull { it.cps }
         assumeTrue(cps.isNotEmpty())
-        val median = cps[cps.size / 2]
+        val median = Series.upperMedian(cps.toDoubleArray())
         assertWithMessage("median cps vs true $trueCps").that(median).isWithin(trueCps!! * cpsTolerance).of(trueCps)
         val profile = r.connection.profile!!
-        val dose = late.mapNotNull { it.doseRateMicroSvH }.sorted()
+        val dose = late.mapNotNull { it.doseRateMicroSvH }
         if (dose.isNotEmpty()) {
             val expected = median / profile.cpsPerMicroSvH
-            val m = dose[dose.size / 2]
+            val m = Series.upperMedian(dose.toDoubleArray())
             assertWithMessage("dose rate µSv/h vs cps/sensitivity").that(m).isIn(com.google.common.collect.Range.closed(expected / 2, expected * 2))
         }
     }

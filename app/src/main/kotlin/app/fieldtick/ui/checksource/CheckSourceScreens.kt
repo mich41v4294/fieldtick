@@ -76,6 +76,7 @@ import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.settings.components.ContentRow
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.settings.components.NavRow
 import app.fieldtick.settings.components.NoticeCard
@@ -139,11 +140,6 @@ private fun dateTimeText(wallMs: Long): String =
 private fun detectorLabel(d: DetectorChoice): String {
     val base = if (d.tail != null) stringResource(R.string.ft_cs_detector_tail, d.model, d.tail) else d.model
     return if (d.simulated) stringResource(R.string.ft_cs_detector_sim, base) else base
-}
-
-private fun mmss(ms: Long): String {
-    val s = (ms / 1000).coerceAtLeast(0)
-    return "%d:%02d".format(s / 60, s % 60)
 }
 
 @Composable
@@ -668,7 +664,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.counting(state: Check
     group("live") {
         val p = state.progress
         row {
-            ContentRow(it, title = { Text(stringResource(R.string.ft_cs_run_elapsed)) }, trailing = { Text(mmss(p?.phaseElapsedMs ?: 0L)) })
+            ContentRow(it, title = { Text(stringResource(R.string.ft_cs_run_elapsed)) }, trailing = { Text(UnitFormat.clock(p?.phaseElapsedMs ?: 0L)) })
         }
         if (bgPhase) {
             row {
@@ -739,7 +735,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.result(state: CheckRu
         row {
             ContentRow(it, title = { Text(stringResource(if (r.backgroundReused) R.string.ft_cs_res_background_reused else R.string.ft_cs_res_background)) }, trailing = { Text(rateText(r.background.cps, r.background.sigma)) })
         }
-        row { ContentRow(it, title = { Text(stringResource(R.string.ft_cs_res_counted)) }, trailing = { Text(mmss(r.source.accumulatedMs)) }) }
+        row { ContentRow(it, title = { Text(stringResource(R.string.ft_cs_res_counted)) }, trailing = { Text(UnitFormat.clock(r.source.accumulatedMs)) }) }
         state.temperatureC?.let { t ->
             row { ContentRow(it, title = { Text(stringResource(R.string.ft_cs_res_temperature)) }, trailing = { Text(stringResource(R.string.ft_cs_fmt_temperature, fmtPlain(t, 1, locale()))) }) }
         }

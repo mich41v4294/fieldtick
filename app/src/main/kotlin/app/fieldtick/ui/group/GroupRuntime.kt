@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.util.Log
-import androidx.core.content.ContextCompat
 import app.fieldtick.data.FieldTickData
 import app.fieldtick.data.group.AndroidGroupIdentityWiper
 import app.fieldtick.data.group.GroupDataGuard
@@ -36,6 +35,7 @@ import app.fieldtick.groupui.model.TransportStatusUi
 import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.prefs.UiPrefs
 import app.fieldtick.prefs.UiPrefsStore
+import app.fieldtick.ui.permissions.isGranted
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -109,7 +109,7 @@ class GroupRuntime(
             backend = GmsNearbyBackend(context),
             playServices = GmsPlayServicesCheck(context),
             missingPermissions = {
-                NearbyPermissions.missing(Build.VERSION.SDK_INT) { ContextCompat.checkSelfPermission(context, it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+                NearbyPermissions.missing(Build.VERSION.SDK_INT) { context.isGranted(it) }
             },
         )
     }

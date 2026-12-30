@@ -3,6 +3,7 @@
 package app.fieldtick.groupui.ui
 
 import app.fieldtick.designsystem.FtSnackbarHost
+import app.fieldtick.designsystem.ftAgoText
 import app.fieldtick.designsystem.ftInkOn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -102,15 +103,9 @@ internal fun lastSeenText(member: MemberUi, now: Long = nowMs()): String {
     }
 }
 
+/** "just now", "4 min ago", "3 h ago", "2 days ago": the shared rule of [ftAgoText]. */
 @Composable
-internal fun ageText(heardMs: Long, now: Long): String {
-    val min = GroupFormat.ageMinutes(heardMs, now).toInt()
-    return when {
-        min < 60 -> pluralStringResource(R.plurals.ft_grp_ago_min, min.coerceAtLeast(1), min.coerceAtLeast(1))
-        min < 24 * 60 -> (min / 60).let { pluralStringResource(R.plurals.ft_grp_ago_h, it, it) }
-        else -> (min / (24 * 60)).let { pluralStringResource(R.plurals.ft_grp_ago_d, it, it) }
-    }
-}
+internal fun ageText(heardMs: Long, now: Long): String = ftAgoText(heardMs, now)
 
 /** The calm one-line sync status ("Synced with 2 of 3", "Catching up 120 events", ...). */
 @Composable

@@ -34,6 +34,7 @@ import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.ftAgoText
 
 /**
  * One source in the Map tab's "Layers" sheet: switch (with the source's marker shape as its glyph),
@@ -96,7 +97,7 @@ internal fun CommunityRefreshRow(layer: LayerState, actions: CommunityActions, n
     val text = when {
         layer.refreshedJustNow -> stringResource(R.string.cm_updated_just_now)
         layer.status.loading -> stringResource(R.string.cm_loading)
-        fetched != null -> stringResource(R.string.cm_updated, ago(fetched, nowMs))
+        fetched != null -> stringResource(R.string.cm_updated, ftAgoText(fetched, nowMs))
         else -> null
     }
     val glove = LocalGloveMode.current

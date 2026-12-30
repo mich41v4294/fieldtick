@@ -7,7 +7,6 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.PowerManager
@@ -32,6 +31,7 @@ import app.fieldtick.model.DisplayConfig
 import app.fieldtick.model.HeroValue
 import app.fieldtick.model.LinkState
 import app.fieldtick.session.autoResumeAllowed
+import app.fieldtick.ui.permissions.isGranted
 import app.fieldtick.widget.WidgetUpdater
 import app.fieldtick.wear.WearBridge
 import app.fieldtick.wearbridge.GuardStatus
@@ -211,10 +211,10 @@ class RadiacodeService : LifecycleService() {
     }
 
     private fun hasFineLocation() =
-        checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
 
     private fun hasRecordAudio() =
-        checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        isGranted(Manifest.permission.RECORD_AUDIO)
 
     private fun stopSurvey() {
         // A stop from the notification is a user decision: don't let CDM presence restart the survey.

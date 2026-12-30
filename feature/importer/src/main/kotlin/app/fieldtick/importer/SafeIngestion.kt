@@ -2,7 +2,6 @@ package app.fieldtick.importer
 
 import android.content.ContentResolver
 import android.net.Uri
-import android.provider.OpenableColumns
 import app.fieldtick.data.storage.FileStore
 import app.fieldtick.export.BgeigieLogReader
 import app.fieldtick.export.XmlSecurity
@@ -451,7 +450,7 @@ class SafeIngestion(
         if (scheme != ContentResolver.SCHEME_CONTENT && scheme != ContentResolver.SCHEME_ANDROID_RESOURCE && scheme != ContentResolver.SCHEME_FILE) {
             throw ImportException(ImportErrorCode.READ_FAILED, strings.get(R.string.imp_msg_ingest_bad_scheme, scheme ?: "none"))
         }
-        val displayName = queryDisplayName(resolver, uri) ?: uri.lastPathSegment ?: "import"
+        val displayName = UriInfo.displayName(resolver, uri) ?: uri.lastPathSegment ?: "import"
         val resolvedMime = declaredMime ?: runCatching { resolver.getType(uri) }.getOrNull()
         val input = try {
             resolver.openInputStream(uri)
@@ -549,12 +548,6 @@ class SafeIngestion(
             if (nowMs - c.lastModified() > maxAgeMs) c.deleteRecursively()
         }
     }
-
-    private fun queryDisplayName(resolver: ContentResolver, uri: Uri): String? = runCatching {
-        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } else null
-        }
-    }.getOrNull()
 
     private companion object {
         /** Consecutive zero-byte reads tolerated before a provider stream is treated as broken. */

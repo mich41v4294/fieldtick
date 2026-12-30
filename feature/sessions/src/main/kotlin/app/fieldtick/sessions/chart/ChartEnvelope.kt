@@ -2,6 +2,9 @@ package app.fieldtick.sessions.chart
 
 import app.fieldtick.data.db.ChartPoint
 import app.fieldtick.model.chart.Axis
+import app.fieldtick.model.chart.BucketStats
+import app.fieldtick.model.chart.Series
+import app.fieldtick.model.chart.bucket
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
@@ -14,7 +17,7 @@ data class EnvelopePoint(val tMs: Long, val min: Double, val avg: Double, val ma
 
 /**
  * Pure helpers that turn SQL-downsampled [ChartPoint]s into what the chart draws: pixel-column
- * merging, gap splitting (no line across a link outage), axis ranges and ticks.
+ * merging, gap splitting (no line across a link outage) and axis ranges (ticks come from [Axis]).
  */
 object ChartEnvelope {
 
@@ -36,27 +39,21 @@ object ChartEnvelope {
     fun downsample(points: List<EnvelopePoint>, columns: Int, fromMs: Long, toMs: Long): List<EnvelopePoint> {
         if (points.isEmpty() || columns <= 0) return emptyList()
         if (points.size <= columns || toMs <= fromMs) return points
-        val span = (toMs - fromMs).toDouble()
+        val width = (toMs - fromMs).toDouble() / columns
         val out = ArrayList<EnvelopePoint>(columns)
         var col = -1
-        var t = 0L
-        var mn = 0.0
-        var mx = 0.0
-        var sum = 0.0
-        var n = 0
+        val stats = BucketStats()
         fun emit() {
-            if (col >= 0 && n > 0) out += EnvelopePoint(t, mn, sum / n, mx, n)
+            if (col >= 0 && !stats.isEmpty) out += EnvelopePoint(stats.firstTime.toLong(), stats.lo, stats.mean, stats.hi, stats.n)
+            stats.clear()
         }
         for (p in points) {
-            val c = (((p.tMs - fromMs) / span) * columns).toInt().coerceIn(0, columns - 1)
+            val c = bucket(p.tMs.toDouble(), fromMs.toDouble(), width).toInt().coerceIn(0, columns - 1)
             if (c != col) {
                 emit()
-                col = c; t = p.tMs; mn = p.min; mx = p.max; sum = 0.0; n = 0
+                col = c
             }
-            mn = min(mn, p.min)
-            mx = max(mx, p.max)
-            sum += p.avg * p.n
-            n += p.n
+            stats.add(p.avg, weight = p.n, lo = p.min, hi = p.max, t = p.tMs.toDouble())
         }
         emit()
         return out
@@ -65,9 +62,7 @@ object ChartEnvelope {
     /** Typical spacing between consecutive points (median), ms; 0 for < 2 points. */
     fun typicalStepMs(points: List<EnvelopePoint>): Long {
         if (points.size < 2) return 0
-        val d = LongArray(points.size - 1) { points[it + 1].tMs - points[it].tMs }
-        d.sort()
-        return d[d.size / 2]
+        return Series.upperMedian(LongArray(points.size - 1) { points[it + 1].tMs - points[it].tMs })
     }
 
     /**
@@ -97,7 +92,7 @@ object ChartEnvelope {
         var hi = points.maxOfOrNull { it.max } ?: 0.0
         for (v in include) if (v != null && v.isFinite()) hi = max(hi, v)
         if (hi <= 0) hi = 0.1
-        return 0.0 to niceCeil(hi * 1.08)
+        return 0.0 to Axis.niceCeil(hi * 1.08)
     }
 
     /** Log Y axis bounds (decades) covering the data, at least one decade. */
@@ -109,48 +104,6 @@ object ChartEnvelope {
         var hi = 10.0.pow(ceil(log10(vals.max())))
         if (hi <= lo) hi = lo * 10
         return lo to hi
-    }
-
-    /** 1, 2, 2.5, 5 × 10ⁿ ceiling. */
-    fun niceCeil(v: Double): Double = Axis.niceCeil(v)
-
-    /** Up to ~[count] evenly spaced nice ticks in [0, max]. */
-    fun linearTicks(max: Double, count: Int = 4): List<Double> {
-        if (max <= 0 || !max.isFinite()) return listOf(0.0)
-        val step = niceCeil(max / count)
-        val out = ArrayList<Double>()
-        var v = 0.0
-        while (v <= max * 1.0001) {
-            out += v
-            v += step
-        }
-        return out
-    }
-
-    /** Decade ticks between [lo] and [hi]. */
-    fun logTicks(lo: Double, hi: Double): List<Double> {
-        val out = ArrayList<Double>()
-        var v = lo
-        while (v <= hi * 1.0001) {
-            out += v
-            v *= 10
-        }
-        return out
-    }
-
-    /** Time ticks (aligned to round minutes/hours) between [fromMs] and [toMs], about [count]. */
-    fun timeTicks(fromMs: Long, toMs: Long, count: Int = 4, zoneOffsetMs: Long = 0): List<Long> {
-        if (toMs <= fromMs) return listOf(fromMs)
-        val span = toMs - fromMs
-        val step = Axis.timeStepMs(span.toDouble(), count, wholeSteps = true).toLong()
-        val first = ((fromMs + zoneOffsetMs + step - 1) / step) * step - zoneOffsetMs
-        val out = ArrayList<Long>()
-        var t = first
-        while (t <= toMs) {
-            out += t
-            t += step
-        }
-        return out
     }
 
     /** The point closest in time to [tMs] (for scrubbing), or null. */

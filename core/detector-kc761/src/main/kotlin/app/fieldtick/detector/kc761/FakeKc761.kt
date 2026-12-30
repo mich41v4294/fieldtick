@@ -3,6 +3,7 @@ package app.fieldtick.detector.kc761
 import app.fieldtick.detector.NordicUart
 import app.fieldtick.detector.PeripheralLink
 import app.fieldtick.detector.SimulatedPeripheral
+import app.fieldtick.model.sim.SimRandom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -101,7 +102,7 @@ class FakeKc761(
     }
 
     private fun status(): ByteArray {
-        val c = poisson(cps).toInt()
+        val c = SimRandom.poisson(random, cps).toInt()
         val microSvH = c / Kc761Connection.ESTIMATED_CPS_PER_MICRO_SV_H
         return Kc761Protocol.encodeStatus(
             autoUpload = autoUpload, battery = 0x80 or 87,
@@ -127,14 +128,6 @@ class FakeKc761(
         if (truncateNext && f[1].toInt() and 0xFF == Kc761Protocol.FLAG_STATUS_UPLOAD) { truncateNext = false; f = f.copyOf(f.size / 2) }
         val size = packet
         for (i in f.indices step size) link.notify(NordicUart.TX, f.copyOfRange(i, minOf(i + size, f.size)))
-    }
-
-    private fun poisson(lambda: Double): Long {
-        val l = exp(-lambda)
-        var k = 0L
-        var p = 1.0
-        do { k++; p *= random.nextDouble() } while (p > l && k < 10_000)
-        return k - 1
     }
 
     companion object {

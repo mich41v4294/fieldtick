@@ -6,13 +6,13 @@ import android.app.NotificationChannelGroup
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationManagerCompat
 import app.fieldtick.R
 import app.fieldtick.drive.DriveBackup
+import app.fieldtick.ui.permissions.isGranted
 
 /** Channel groups, as the system settings show them (one heading per group). */
 enum class ChannelGroup(val id: String, @StringRes val title: Int) {
@@ -139,7 +139,7 @@ object NotificationChannels {
     fun blockOf(context: Context, channelId: String): Block {
         val nm = NotificationManagerCompat.from(context)
         val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            context.isGranted(Manifest.permission.POST_NOTIFICATIONS)
         val channel = nm.getNotificationChannel(channelId)
         val group = channel?.group?.let { nm.getNotificationChannelGroup(it) }
         return decide(nm.areNotificationsEnabled(), granted, channel?.importance, group?.isBlocked == true)

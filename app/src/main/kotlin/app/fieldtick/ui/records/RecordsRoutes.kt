@@ -55,9 +55,7 @@ import app.fieldtick.spectrum.SpectrumScreen
 import app.fieldtick.voice.MicrophoneMessage
 import app.fieldtick.voice.openMicrophoneSettings
 import app.fieldtick.voice.rememberMicrophoneGate
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
@@ -399,24 +397,7 @@ fun FindDetailRoute(
     // The app declares CAMERA (QR label scanner). From then on the platform throws SecurityException when the camera
     // app is started without the permission, so "Take photo" asks for it first (and says what to do when refused).
     val launchCapture: () -> Unit = {
-        scope.launch {
-            // File creation (mkdirs) and the FileProvider URI (canonical paths) touch the disk: not on main.
-            val (file, uri) = withContext(Dispatchers.IO) {
-                runCatching { deps.files.newPhotoFile("find").let { it to deps.files.uriFor(it) } }.getOrNull()
-            } ?: return@launch
-            pendingPhoto = file.absolutePath
-            try {
-                takePicture.launch(uri)
-            } catch (e: ActivityNotFoundException) {
-                withContext(Dispatchers.IO) { file.delete() }
-                pendingPhoto = null
-                snackbar.showSnackbar(noCamera)
-            } catch (e: SecurityException) {
-                withContext(Dispatchers.IO) { file.delete() }
-                pendingPhoto = null
-                snackbar.showSnackbar(cameraOff)
-            }
-        }
+        scope.launch { launchPhotoCapture(deps.files, takePicture, snackbar, noCamera, cameraOff) { pendingPhoto = it?.absolutePath } }
     }
     val cameraGate = app.fieldtick.ui.permissions.rememberPermissionGate()
     val actions = remember(vm) {

@@ -313,7 +313,7 @@ class OpenGammaConnection(
             }
             val item = receiveOrLinkLost { data.receiveWithin(NOMINAL_INTERVAL_MS) } ?: continue
             val now = env.clock.elapsedMs()
-            val wall = env.clock.wallMs()
+            val wall = env.clock.nowMs()
             when (item) {
                 is InboundItem.Bad -> emit(
                     DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, "OpenGamma: ${item.reason}")
@@ -443,7 +443,7 @@ class OpenGammaConnection(
             firmware = readFirmwareInfo(),
             registers = null,
             configurationText = if (settings.isEmpty()) null else settings.entries.joinToString("\n") { "${it.key}: ${it.value}" },
-            collectedAtWallMs = env.clock.wallMs(),
+            collectedAtWallMs = env.clock.nowMs(),
         )
     }
 

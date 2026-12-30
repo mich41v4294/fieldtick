@@ -1,7 +1,7 @@
 package app.fieldtick.data
 
 import app.fieldtick.data.db.EventKinds
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.data.db.SampleRow
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SessionEvent
 import app.fieldtick.model.coverage.CoverageGrid
@@ -33,7 +33,7 @@ class DriveCoverageTest {
 
     private fun run(sid: Long, speed: Double, seconds: Int, y: Double) = (0 until seconds).map { s ->
         val p = proj.toGeo(LocalProjection.Pt(speed * s, y))
-        SamplePoint(sessionId = sid, wallMs = 1_000_000L + s * 1000L, elapsedMs = s * 1000L, cps = 20.0, cpsErrPct = 5.0,
+        SampleRow(sessionId = sid, wallMs = 1_000_000L + s * 1000L, elapsedMs = s * 1000L, cps = 20.0, cpsErrPct = 5.0,
             doseRateMicroSvH = 0.1, lat = p.lat, lon = p.lon, accuracyM = 5f)
     }
 

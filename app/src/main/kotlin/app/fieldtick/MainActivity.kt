@@ -29,7 +29,7 @@ import app.fieldtick.session.autoResumeAllowed
 import app.fieldtick.ui.group.GroupFindIntents
 import app.fieldtick.ui.group.GroupIntents
 import app.fieldtick.ui.location.LocationIntents
-import app.fieldtick.ui.permissions.isGranted
+import app.fieldtick.android.isGranted
 import app.fieldtick.ui.shell.AppRequest
 import app.fieldtick.ui.shell.FieldTickAppRoot
 import app.fieldtick.ui.shell.ShellViewModel

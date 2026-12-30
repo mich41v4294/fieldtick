@@ -4,7 +4,6 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
-import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRouting
 import android.media.AudioTrack
@@ -12,6 +11,8 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
 import android.util.Log
+import app.fieldtick.android.monoFloatMinBufferBytes
+import app.fieldtick.android.monoFloatTrack
 import app.fieldtick.audio.synth.Earcon
 import app.fieldtick.audio.synth.SonificationSynth
 import app.fieldtick.model.SoundMode
@@ -334,27 +335,11 @@ class AudioEngine(
     }
 
     private fun createTrack(block: Int): AudioTrack? = try {
-        val format = AudioFormat.Builder()
-            .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-            .setSampleRate(sampleRate)
-            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-            .build()
-        val minBytes = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
+        val minBytes = monoFloatMinBufferBytes(sampleRate)
         // About 40 ms of buffer: robust against scheduling hiccups with the screen off, while
         // still far below Bluetooth's own 150–250 ms.
         val bytes = maxOf(minBytes, block * 4 * 4, sampleRate / 25 * 4)
-        AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(tickUsage)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build(),
-            )
-            .setAudioFormat(format)
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
-            .setBufferSizeInBytes(bytes)
-            .build()
+        monoFloatTrack(sampleRate, tickUsage, AudioTrack.MODE_STREAM, bytes, AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
             .also { t ->
                 if (t.state != AudioTrack.STATE_INITIALIZED) {
                     t.release()
@@ -388,23 +373,7 @@ class AudioEngine(
         releaseAlarmTrack()
         val pcm = synth.earconPcm(kind)
         try {
-            val t = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build(),
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                        .setSampleRate(sampleRate)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build(),
-                )
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .setBufferSizeInBytes(pcm.size * 4)
-                .build()
+            val t = monoFloatTrack(sampleRate, AudioAttributes.USAGE_ALARM, AudioTrack.MODE_STATIC, pcm.size * 4)
             if (t.state == AudioTrack.STATE_NO_STATIC_DATA || t.state == AudioTrack.STATE_INITIALIZED) {
                 t.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
                 t.setPreferredDevice(speaker)

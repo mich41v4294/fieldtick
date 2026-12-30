@@ -2,7 +2,6 @@ package app.fieldtick.detector.kc761
 
 import app.fieldtick.detector.Advertisement
 import app.fieldtick.detector.Capability
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorEvent
@@ -16,6 +15,7 @@ import app.fieldtick.detector.NordicUart
 import app.fieldtick.detector.framing.FramerOutput
 import app.fieldtick.detector.testkit.DetectorConformanceSuite
 import app.fieldtick.detector.testkit.SimulatedDetector
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -46,7 +46,7 @@ class Kc761SimulatedDetector(
 
 class Kc761ConformanceTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = Kc761Driver()
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = Kc761SimulatedDetector(scope)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = Kc761SimulatedDetector(scope)
 }
 
 class Kc761ProtocolTest {
@@ -262,9 +262,9 @@ class Kc761ProtocolTest {
 }
 
 class Kc761ConnectionTest {
-    private fun TestScope.clock() = object : DetectorClock {
+    private fun TestScope.clock() = object : Clock {
         override fun elapsedMs() = testScheduler.currentTime
-        override fun wallMs() = testScheduler.currentTime
+        override fun nowMs() = testScheduler.currentTime
     }
 
     @Test

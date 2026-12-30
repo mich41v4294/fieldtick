@@ -4,7 +4,8 @@ import androidx.room.withTransaction
 import app.fieldtick.data.db.EventKinds
 import app.fieldtick.data.db.FieldTickDatabase
 import app.fieldtick.data.db.Find
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.data.db.toRow
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SessionEvent
 import app.fieldtick.data.db.SpectrumSnapshot
@@ -117,7 +118,7 @@ class TripRepository internal constructor(
                     var i = 0
                     while (i < sorted.size) {
                         val end = minOf(i + 500, sorted.size)
-                        sampleDao.insertAll(sorted.subList(i, end).map { it.copy(rowId = 0, sessionId = sid) })
+                        sampleDao.insertAll(sorted.subList(i, end).map { it.copy(rowId = 0, sessionId = sid).toRow() })
                         i = end
                     }
                     eventDao.insert(

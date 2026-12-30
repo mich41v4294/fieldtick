@@ -2,7 +2,7 @@ package app.fieldtick.importer
 
 import app.fieldtick.data.db.Find
 import app.fieldtick.data.db.FindWithRock
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.export.TripArchive
 import app.fieldtick.export.TripArea

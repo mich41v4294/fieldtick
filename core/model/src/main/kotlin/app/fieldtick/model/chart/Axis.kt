@@ -47,10 +47,12 @@ object Axis {
     fun linearTicks(lo: Double, hi: Double, step: Double, slack: Double = 1e-6): List<Double> {
         if (!lo.isFinite() || !hi.isFinite() || !(step > 0) || !step.isFinite() || hi < lo) return emptyList()
         val out = ArrayList<Double>()
-        var v = ceil(lo / step) * step
-        while (v <= hi + step * slack) {
-            out += v
-            v += step
+        // Each tick is k × step (not a running sum), so 0.1-style steps do not drift: 8 × 0.1 is 0.8, the eighth sum is 0.7999….
+        var k = ceil(lo / step)
+        val last = hi / step + slack
+        while (k <= last) {
+            out += k * step
+            k += 1.0
         }
         return out
     }
@@ -105,6 +107,12 @@ object Axis {
         }
         return out
     }
+
+    /** The power of ten at or below [v] (positive): 0.3 gives 0.1, 700 gives 100. */
+    fun decadeFloor(v: Double): Double = 10.0.pow(floor(log10(v)))
+
+    /** The power of ten at or above [v] (positive): 0.3 gives 1, 700 gives 1000, 100 gives 100. */
+    fun decadeCeil(v: Double): Double = 10.0.pow(ceil(log10(v)))
 
     /** Position of [v] between [lo] and [hi] on a log scale (0 at [lo], 1 at [hi]); unclamped, all three must be positive. */
     fun logFraction(v: Double, lo: Double, hi: Double): Double = (log10(v) - log10(lo)) / (log10(hi) - log10(lo))

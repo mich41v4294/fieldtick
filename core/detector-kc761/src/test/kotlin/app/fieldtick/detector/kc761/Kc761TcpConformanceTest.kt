@@ -1,7 +1,6 @@
 package app.fieldtick.detector.kc761
 
 import app.fieldtick.detector.Advertisement
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.PeripheralLink
@@ -10,6 +9,7 @@ import app.fieldtick.detector.testkit.LoopbackStreamTransport
 import app.fieldtick.detector.testkit.SimulatedDetector
 import app.fieldtick.detector.testkit.SimulatedStreamPeer
 import app.fieldtick.detector.testkit.StreamPeerLink
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import org.junit.Test
@@ -62,7 +62,7 @@ class Kc761TcpSimulatedDetector(
 class Kc761TcpConformanceTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = Kc761Driver()
     override val linkProfile: LinkProfile = driver.links.filterIsInstance<LinkProfile.Tcp>().single()
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = Kc761TcpSimulatedDetector(scope)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = Kc761TcpSimulatedDetector(scope)
 
     @Test
     fun exposesKc761LanTcpProfileOnPort7601() {

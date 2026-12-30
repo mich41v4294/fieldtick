@@ -2,7 +2,7 @@ package app.fieldtick.data
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.data.db.SampleRow
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.settings.SettingsRepository
 import com.google.common.truth.Truth.assertThat
@@ -39,7 +39,7 @@ class SessionStatsMigrationTest {
             (0 until 120).map { i ->
                 val jx = 1.5 * sin(i * 1.7)
                 val jy = 1.5 * cos(i * 2.3)
-                SamplePoint(
+                SampleRow(
                     sessionId = id, wallMs = T0 + i * 1000L, elapsedMs = E0 + i * 1000L,
                     cps = 20.0, cpsErrPct = 10.0, doseRateMicroSvH = 0.1,
                     lat = 49.0 + (i * moveM + jy) / 111_195.08,

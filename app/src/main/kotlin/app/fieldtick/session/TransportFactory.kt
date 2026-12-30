@@ -3,11 +3,11 @@ package app.fieldtick.session
 import android.Manifest
 import android.bluetooth.BluetoothManager
 import android.content.Context
-import app.fieldtick.ui.permissions.isGranted
+import app.fieldtick.android.isGranted
 import android.hardware.usb.UsbManager
 import app.fieldtick.ble.BtSppTransport
 import app.fieldtick.ble.GattTransport
-import app.fieldtick.detector.DetectorClock
+import app.fieldtick.model.Clock
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorException
 import app.fieldtick.detector.DetectorStateException
@@ -53,7 +53,7 @@ internal class UsbDetachedException(message: String) : DetectorException(message
 internal class TransportFactory(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val detectorClock: DetectorClock,
+    private val clock: Clock,
     private val log: (String) -> Unit,
     /** Link to a simulated device (tests inject a controllable one); default: the driver's own loopback. */
     private val simulatorTransport: ((SimulatedDetectorDriver) -> DetectorTransport)?,
@@ -216,7 +216,7 @@ internal class TransportFactory(
                             link = http,
                             socketFactory = sf,
                             minPollPeriodMs = minPeriod,
-                            clock = detectorClock,
+                            clock = clock,
                             permissionCheck = lanPermissionCheck,
                             peerName = target.name,
                             onStreamingChanged = onStreaming,

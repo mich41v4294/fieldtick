@@ -4,7 +4,7 @@ import android.database.sqlite.SQLiteConstraintException
 import android.util.Log
 import androidx.room.withTransaction
 import app.fieldtick.data.db.FieldTickDatabase
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.data.db.SampleRow
 import app.fieldtick.data.db.SessionEvent
 import app.fieldtick.location.TrackBuilder
 import app.fieldtick.location.TrackConfig
@@ -100,7 +100,7 @@ class SessionRecorder internal constructor(
         private set
 
     // Consumer-confined state.
-    private val samples = ArrayList<SamplePoint>(config.flushBatchSize * 2)
+    private val samples = ArrayList<SampleRow>(config.flushBatchSize * 2)
     private val events = ArrayList<SessionEvent>()
     private val track = TrackBuilder(config.track)
     /** Track length already stored (a resumed session); the new track is added to it. */
@@ -215,7 +215,7 @@ class SessionRecorder internal constructor(
             lastSampleWallMs = sample.wallMs,
         )
         _stats.value = s
-        samples += SamplePoint(
+        samples += SampleRow(
             sessionId = sessionId,
             wallMs = sample.wallMs,
             elapsedMs = sample.elapsedMs,

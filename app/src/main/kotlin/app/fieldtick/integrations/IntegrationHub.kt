@@ -18,7 +18,7 @@ import app.fieldtick.integration.schema.SessionEventKind
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.GeoFix
-import app.fieldtick.ui.permissions.isGranted
+import app.fieldtick.android.isGranted
 import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

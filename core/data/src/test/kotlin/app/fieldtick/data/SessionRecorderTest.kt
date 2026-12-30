@@ -218,7 +218,7 @@ class SessionRecorderTest {
         g.db.sampleDao().insertAll((0..100).map { i ->
             val s = sample(i * 1.0, cps = 50.0 + i, dose = 1.0)
             val f = fix(i * 1.0, northM = i * 1.0)
-            app.fieldtick.data.db.SamplePoint(
+            app.fieldtick.data.db.SampleRow(
                 sessionId = sid, wallMs = s.wallMs, elapsedMs = s.elapsedMs, cps = s.cps, cpsErrPct = 1.0,
                 doseRateMicroSvH = s.doseRateMicroSvH, lat = f.lat, lon = f.lon, accuracyM = 4f,
             )

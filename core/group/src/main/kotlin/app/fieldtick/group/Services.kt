@@ -1,5 +1,6 @@
 package app.fieldtick.group
 
+import app.fieldtick.model.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -415,7 +416,7 @@ interface GroupFeed {
 
 /** Attached to `RadiacodeService`. */
 interface GroupHost {
-    fun attach(scope: CoroutineScope, transports: List<GroupTransport>, clock: GroupClock)
+    fun attach(scope: CoroutineScope, transports: List<GroupTransport>, clock: Clock)
     suspend fun detach()
 
     /** True while an outing is active and sharing. */

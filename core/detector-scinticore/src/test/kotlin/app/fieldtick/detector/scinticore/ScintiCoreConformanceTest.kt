@@ -1,7 +1,6 @@
 package app.fieldtick.detector.scinticore
 
 import app.fieldtick.detector.Advertisement
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.LinkProfile
@@ -9,6 +8,7 @@ import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.testkit.DetectorConformanceSuite
 import app.fieldtick.detector.testkit.LoopbackStreamTransport
 import app.fieldtick.detector.testkit.SimulatedDetector
+import app.fieldtick.model.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlin.random.Random
 
@@ -36,7 +36,7 @@ class ScintiCoreSimulatedDetector(scope: CoroutineScope, cps: Double = 40.0, mtu
 
 class ScintiCoreConformanceTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = ScintiCoreDriver()
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = ScintiCoreSimulatedDetector(scope)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = ScintiCoreSimulatedDetector(scope)
 }
 
 /**
@@ -62,5 +62,5 @@ class ScintiCoreSerialConformanceTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = ScintiCoreDriver()
     override val discoveredByBleScan: Boolean = false
     override val linkProfile: LinkProfile get() = ScintiCoreDriver.DPU_SERIAL_PROFILE
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = ScintiCoreSerialSimulatedDetector(scope)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = ScintiCoreSerialSimulatedDetector(scope)
 }

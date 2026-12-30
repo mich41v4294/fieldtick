@@ -118,7 +118,7 @@ class ScintiCoreBleConnection(
                         data.trySend(Inbound.Bad("bad telemetry (${p.bytes.size} B)"))
                     } else {
                         lastTelemetry = t
-                        data.trySend(Inbound.Telemetry(t, env.clock.elapsedMs(), env.clock.wallMs()))
+                        data.trySend(Inbound.Telemetry(t, env.clock.elapsedMs(), env.clock.nowMs()))
                     }
                 }
                 ScintiCoreWim.SPEC_DATA -> {
@@ -306,7 +306,7 @@ class ScintiCoreBleConnection(
                 }
             }
             val now = env.clock.elapsedMs()
-            val wall = env.clock.wallMs()
+            val wall = env.clock.nowMs()
             when (item) {
                 is Inbound.Bad -> emit(DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, item.reason))
                 is Inbound.Telemetry -> {
@@ -625,7 +625,7 @@ class ScintiCoreBleConnection(
             firmware = readFirmwareInfo(),
             registers = null,
             configurationText = null,
-            collectedAtWallMs = env.clock.wallMs(),
+            collectedAtWallMs = env.clock.nowMs(),
         )
     }
 

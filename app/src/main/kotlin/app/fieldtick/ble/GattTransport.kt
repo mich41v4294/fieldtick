@@ -29,10 +29,10 @@ import app.fieldtick.detector.SubscribeMode
 import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.WriteType
 import app.fieldtick.detector.splitForWrite
-import app.fieldtick.engine.android.BroadcastRegistration
-import app.fieldtick.engine.android.registerBroadcast
-import app.fieldtick.engine.android.BroadcastSource
-import app.fieldtick.engine.android.withBroadcast
+import app.fieldtick.android.BroadcastRegistration
+import app.fieldtick.android.withBroadcast
+import app.fieldtick.android.registerBroadcast
+import app.fieldtick.android.BroadcastSource
 import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable

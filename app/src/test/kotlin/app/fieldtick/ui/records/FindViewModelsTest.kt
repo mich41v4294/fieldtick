@@ -1,6 +1,6 @@
 package app.fieldtick.ui.records
 
-import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.model.FindVisibility
 import app.fieldtick.data.db.visibility
 import android.graphics.Bitmap
 import app.fieldtick.R

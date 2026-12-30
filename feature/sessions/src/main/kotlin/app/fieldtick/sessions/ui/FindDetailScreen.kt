@@ -112,7 +112,7 @@ import app.fieldtick.sessions.ui.common.levelContentColor
 import app.fieldtick.sessions.ui.common.readableColor
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.common.visibilityLabel
-import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.model.FindVisibility
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import kotlinx.coroutines.launch
 import app.fieldtick.designsystem.FtDialogConfirmButton

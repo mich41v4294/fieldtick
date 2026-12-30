@@ -80,7 +80,7 @@ import app.fieldtick.settings.WatchLinkUiState
 import app.fieldtick.ui.onboarding.AndroidSetupProbe
 import app.fieldtick.ui.onboarding.SetupChecks
 import app.fieldtick.ui.onboarding.SetupSnapshot
-import app.fieldtick.ui.permissions.isGranted
+import app.fieldtick.android.isGranted
 import app.fieldtick.wearbridge.AlarmMessage
 import java.util.Locale
 import kotlinx.coroutines.CancellationException

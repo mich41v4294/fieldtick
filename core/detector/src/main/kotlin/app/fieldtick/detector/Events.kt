@@ -1,8 +1,10 @@
 package app.fieldtick.detector
 
+import app.fieldtick.model.Clock
+
 /**
  * What a connection streams. Every event carries receive-side times stamped by the driver with the
- * [DetectorClock] of its [DriverEnvironment]: `elapsedMs` (monotonic) and `wallMs` (epoch UTC).
+ * [Clock] of its [DriverEnvironment]: `elapsedMs` (monotonic) and `nowMs` (epoch UTC).
  */
 sealed interface DetectorEvent {
     val elapsedMs: Long

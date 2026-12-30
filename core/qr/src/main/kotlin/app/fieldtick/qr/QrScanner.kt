@@ -76,6 +76,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.fieldtick.android.isGranted
 import kotlinx.coroutines.delay
 import java.util.concurrent.Executors
 
@@ -373,7 +374,7 @@ private fun CameraPreview(
 }
 
 private fun cameraGranted(context: Context): Boolean =
-    ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    context.isGranted(Manifest.permission.CAMERA)
 
 private fun openAppSettings(context: Context) {
     val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))

@@ -301,7 +301,7 @@ class DatabaseMigrationTest {
             kotlinx.coroutines.runBlocking {
                 val dao = room.sampleDao()
                 assertThat(dao.all(1).single().pressureHpa).isNull()
-                dao.insertAll(listOf(SamplePoint(sessionId = 1, wallMs = 2, elapsedMs = 2, cps = 1.0, cpsErrPct = 1.0, doseRateMicroSvH = 0.1, pressureHpa = 975.25)))
+                dao.insertAll(listOf(SampleRow(sessionId = 1, wallMs = 2, elapsedMs = 2, cps = 1.0, cpsErrPct = 1.0, doseRateMicroSvH = 0.1, pressureHpa = 975.25)))
                 assertThat(dao.all(1).map { it.pressureHpa }).containsExactly(null, 975.25).inOrder()
             }
         } finally {

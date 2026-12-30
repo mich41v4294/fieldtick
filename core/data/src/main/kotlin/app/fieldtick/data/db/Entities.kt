@@ -9,6 +9,7 @@ import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.CalibrationProvenance
 import app.fieldtick.model.CalibrationSourceKind
+import app.fieldtick.model.FindVisibility
 import java.util.UUID
 
 /*
@@ -76,13 +77,13 @@ data class Session(
     val isActive: Boolean get() = endWallMs == null
 }
 
-/** One recorded reading with the position known at that moment. ~30k rows per 4 h session. */
+/** One recorded reading with the position known at that moment. ~30k rows per 4 h session (the UI-facing form is `app.fieldtick.model.SamplePoint`, mapped at the repository boundary). */
 @Entity(
     tableName = "samples",
     foreignKeys = [ForeignKey(Session::class, ["id"], ["sessionId"], onDelete = ForeignKey.CASCADE)],
     indices = [Index(value = ["sessionId", "wallMs"])],
 )
-data class SamplePoint(
+data class SampleRow(
     @PrimaryKey(autoGenerate = true) val rowId: Long = 0,
     val sessionId: Long,
     val wallMs: Long,
@@ -190,16 +191,6 @@ data class Find(
     /** Display label of the origin for the "From …" badge. Schema v8. */
     val originLabel: String? = null,
 )
-
-/** Who may see a find. Persisted as [Find.isPrivate] + [Find.shareWithGroup] so every older reader of `isPrivate` stays correct. */
-enum class FindVisibility {
-    /** Only me: never sent to the group, never published. */
-    PRIVATE,
-    /** Me and my group (while in an outing); never published. */
-    GROUP,
-    /** Shared with the group and may be published (cards, Žhavá místa, public exports). */
-    PUBLIC,
-}
 
 val Find.visibility: FindVisibility
     get() = when {

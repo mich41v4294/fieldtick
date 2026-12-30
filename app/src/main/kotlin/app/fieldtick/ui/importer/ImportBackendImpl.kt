@@ -9,7 +9,7 @@ import app.fieldtick.data.TripSpectrumData
 import app.fieldtick.data.backup.BackupManifest
 import app.fieldtick.data.db.CustomMapLayerRecord
 import app.fieldtick.data.db.Find
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SpectrumSnapshot
 import app.fieldtick.detector.Capability

@@ -1,7 +1,6 @@
 package app.fieldtick.detector.linegeiger
 
 import app.fieldtick.detector.Capability
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorStateException
@@ -11,6 +10,7 @@ import app.fieldtick.detector.LinkDiagnosticKind
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.diagnostics
 import app.fieldtick.detector.testkit.LoopbackStreamTransport
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -35,9 +35,9 @@ class LineGeigerConnectionTest {
         )
         val conn = LineGeigerDriver(config, configId, name).create(
             transport,
-            DriverEnvironment(object : DetectorClock {
+            DriverEnvironment(object : Clock {
                 override fun elapsedMs() = scope.testScheduler.currentTime
-                override fun wallMs() = 1_798_027_200_000L + scope.testScheduler.currentTime
+                override fun nowMs() = 1_798_027_200_000L + scope.testScheduler.currentTime
             }),
         )
         val events = mutableListOf<DetectorEvent>()

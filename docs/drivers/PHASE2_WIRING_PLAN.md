@@ -78,7 +78,7 @@ File: `app/src/main/kotlin/app/fieldtick/session/DeviceSession.kt`
 | `simulatorTransport()` | `(registry.byId("simulator") as SimulatorDriver).newTransport()` |
 | `c.handshake(): DeviceIdentity` | `connection.handshake(): HandshakeResult`, stored in `SessionState.detector` |
 | `poll()` loop with `readDataBufRaw` / `decodeDataBuf` / `apply` | `connection.events().collect { onEvent(it) }`. The driver polls. The session keeps the watchdog and the `FORCE_RECONNECT_MS` check (see below). |
-| `SampleSpreader` | Deleted. Drivers stamp with `ReadingStamper`; `DetectorClock` wraps `SurveyClock`. |
+| `SampleSpreader` | Deleted. Drivers stamp with `ReadingStamper`; `the drivers and the engine share `model.Clock`. |
 | `call(name, bulk) { client -> }` | `suspend fun <R> execute(cmd: DetectorCommand<R>): R`. Bulk is `cmd.bulk`, and `pausedMsSince` stays exactly as is. |
 | `withClient(...)` | `executeAsync(cmd)`, fire-and-forget with logging |
 | `client.abort(...)` on Bluetooth off | `connection.abort(...)`; the transport also reports `Disconnected` |

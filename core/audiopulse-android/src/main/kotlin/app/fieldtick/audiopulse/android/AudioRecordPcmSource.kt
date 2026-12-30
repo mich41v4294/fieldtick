@@ -2,7 +2,6 @@ package app.fieldtick.audiopulse.android
 
 import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
@@ -15,7 +14,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import androidx.annotation.RequiresPermission
-import androidx.core.content.ContextCompat
+import app.fieldtick.android.isGranted
 import app.fieldtick.audiopulse.InputMode
 import app.fieldtick.audiopulse.PcmBlock
 import app.fieldtick.audiopulse.PcmSource
@@ -91,7 +90,7 @@ class AudioRecordPcmSource(
     @RequiresPermission(Manifest.permission.RECORD_AUDIO)
     override fun start(sink: (PcmBlock) -> Unit, events: (PcmSourceEvent) -> Unit) {
         this.events = events
-        if (ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+        if (!app.isGranted(Manifest.permission.RECORD_AUDIO)) {
             events(PcmSourceEvent.Lost("microphone permission not granted")); return
         }
         val rec = open() ?: run { events(PcmSourceEvent.Lost("the input refused every sample rate")); return }

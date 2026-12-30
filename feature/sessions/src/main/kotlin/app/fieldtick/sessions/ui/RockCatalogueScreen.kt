@@ -71,6 +71,7 @@ import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSearchField
 import app.fieldtick.designsystem.FtTonalButton
+import androidx.compose.ui.unit.sp
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.model.Catalogue
@@ -192,13 +193,14 @@ internal fun RockCatalogueGrid(
                 CatalogueChips(controls, chains, sites, onControls)
             }
             item(span = { GridItemSpan(maxLineSpan) }, key = "cat-count", contentType = "header") {
-                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                    // No weight: the count keeps its own width and the buttons wrap below it when they do not fit beside it.
                     Text(
                         if (controls.filter.active) stringResource(R.string.st_cat_count_filtered, visibleCount, state.items.size)
                         else pluralStringResource(R.plurals.st_cat_count, state.items.size, state.items.size),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f).padding(start = 4.dp),
+                        modifier = Modifier.padding(start = 4.dp, end = 8.dp),
                     )
                     FtTonalButton(onClick = { onSelectionChange(if (selecting) null else emptyList()) }, enabled = visibleCount > 0) {
                         Text(stringResource(R.string.st_cat_select), maxLines = 1)
@@ -448,7 +450,8 @@ internal fun CatalogueCard(
                 } else {
                     ChainPlaceholder(item, tileValue, Modifier.fillMaxSize())
                 }
-                ChainBadge(chain, Catalogue.glyph(item.mainChain), Modifier.align(Alignment.TopStart).padding(8.dp))
+                // The placeholder already shows the chain monogram: a second glyph badge on top of it only collides at large fonts.
+                if (hasPhoto) ChainBadge(chain, Catalogue.glyph(item.mainChain), Modifier.align(Alignment.TopStart).padding(8.dp))
                 Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
                     if (selecting) {
                         Icon(
@@ -467,11 +470,10 @@ internal fun CatalogueCard(
             Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (hasPhoto) {
-                    Text(
+                    TileValue(
                         tileValue,
                         style = MaterialTheme.typography.titleSmall.tabular().copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.tertiary,
-                        maxLines = 2,
                     )
                 }
                 Text(facts, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -519,17 +521,38 @@ private fun ChainPlaceholder(item: CatalogueItem, value: String, modifier: Modif
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(Modifier.size(64.dp).background(bg, MaterialShapes.Cookie9Sided.toShape()), contentAlignment = Alignment.Center) {
-            Text(Catalogue.glyph(item.mainChain), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = fg, maxLines = 1)
+        // Smaller monogram at large fonts so the two value lines still fit the square tile.
+        val monogram = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) 40.dp else 64.dp
+        Box(Modifier.size(monogram).background(bg, MaterialShapes.Cookie9Sided.toShape()), contentAlignment = Alignment.Center) {
+            Text(
+                Catalogue.glyph(item.mainChain), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = fg,
+                maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 4.dp),
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = MaterialTheme.typography.titleLarge.fontSize, stepSize = 0.5.sp),
+            )
         }
-        Spacer(Modifier.size(8.dp))
-        Text(
+        Spacer(Modifier.size(4.dp))
+        TileValue(
             value,
             style = MaterialTheme.typography.titleMedium.tabular().copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.tertiary,
             textAlign = TextAlign.Center,
-            maxLines = 3,
         )
+    }
+}
+
+/**
+ * A tile value from [unitOnOwnLine]: the number and the unit on their own lines, each on ONE line that shrinks to the tile
+ * width instead of wrapping mid-number ("0,42 ± 0,0 / 5") or running the unit off the card at large font scales.
+ */
+@Composable
+private fun TileValue(value: String, style: androidx.compose.ui.text.TextStyle, color: androidx.compose.ui.graphics.Color, textAlign: TextAlign? = null) {
+    Column(horizontalAlignment = if (textAlign == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start) {
+        value.split('\n').forEach { line ->
+            Text(
+                line, style = style, color = color, textAlign = textAlign, maxLines = 1, softWrap = false,
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+            )
+        }
     }
 }
 

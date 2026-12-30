@@ -10,7 +10,6 @@
     <string name="ft_ds_dc_hide_all">Skryť referenčné body</string>
     <string name="ft_ds_dc_you">Vaša dávka</string>
     <string name="ft_ds_dc_ladder_desc">Referenčné body na logaritmickej stupnici; vaša dávka je medzi nimi vyznačená.</string>
-    <string name="ft_ds_dc_row_desc">%1$s: %2$s</string>
     <string name="ft_ds_dc_ref_banana">banán</string>
     <string name="ft_ds_dc_ref_flight_hour">hodina letu</string>
     <string name="ft_ds_dc_ref_dental">zubný röntgen</string>

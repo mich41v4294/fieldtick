@@ -10,7 +10,6 @@
     <string name="ft_ds_dc_hide_all">Hide reference points</string>
     <string name="ft_ds_dc_you">Your dose</string>
     <string name="ft_ds_dc_ladder_desc">Reference points on a logarithmic scale; your dose is marked among them.</string>
-    <string name="ft_ds_dc_row_desc">%1$s: %2$s</string>
     <string name="ft_ds_dc_ref_banana">banana</string>
     <string name="ft_ds_dc_ref_flight_hour">hour of flight</string>
     <string name="ft_ds_dc_ref_dental">dental X-ray</string>

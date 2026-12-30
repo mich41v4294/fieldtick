@@ -5,18 +5,18 @@ import kotlin.math.log10
 
 /** Everyday and medical reference doses a measured dose is compared with. Sources: docs/design/DOSE_COMPARISONS.md. */
 enum class DoseRefId(val microSv: Double, val family: DoseRefFamily) {
-    BANANA(0.1, DoseRefFamily.FOOD),
-    FLIGHT_HOUR(4.0, DoseRefFamily.FLIGHT),
-    DENTAL_XRAY(5.0, DoseRefFamily.MEDICAL),
-    NATURAL_DAY(2400.0 / 365.0, DoseRefFamily.BACKGROUND),
-    TRANSATLANTIC_FLIGHT(30.0, DoseRefFamily.FLIGHT),
-    CHEST_XRAY(100.0, DoseRefFamily.MEDICAL),
-    MAMMOGRAM(280.0, DoseRefFamily.MEDICAL),
-    HEAD_CT(1_600.0, DoseRefFamily.MEDICAL),
-    NATURAL_YEAR(2_400.0, DoseRefFamily.BACKGROUND),
-    CHEST_CT(6_100.0, DoseRefFamily.MEDICAL),
-    ABDOMEN_CT(7_700.0, DoseRefFamily.MEDICAL),
-    OCCUPATIONAL_LIMIT(20_000.0, DoseRefFamily.LIMIT),
+    BANANA(0.1, DoseRefFamily.FOOD), // Banana equivalent dose, K-40 in one banana (ICRP ingestion coefficient; informal unit).
+    FLIGHT_HOUR(4.0, DoseRefFamily.FLIGHT), // Derived from SKYbrary "Cosmic Radiation" (about 60 µSv return transatlantic) and CDC "Air Travel".
+    DENTAL_XRAY(5.0, DoseRefFamily.MEDICAL), // RadiologyInfo.org (ACR/RSNA), 0.005 mSv.
+    NATURAL_DAY(2400.0 / 365.0, DoseRefFamily.BACKGROUND), // UNSCEAR 2008 Annex B, 2.4 mSv/year divided by 365.
+    TRANSATLANTIC_FLIGHT(30.0, DoseRefFamily.FLIGHT), // Half of the SKYbrary return-flight figure (60 µSv); consistent with CDC "Air Travel".
+    CHEST_XRAY(100.0, DoseRefFamily.MEDICAL), // RadiologyInfo.org, 0.1 mSv.
+    MAMMOGRAM(280.0, DoseRefFamily.MEDICAL), // RadiologyInfo.org, screening digital mammography 0.28 mSv.
+    HEAD_CT(1_600.0, DoseRefFamily.MEDICAL), // RadiologyInfo.org, CT of the brain 1.6 mSv.
+    NATURAL_YEAR(2_400.0, DoseRefFamily.BACKGROUND), // UNSCEAR 2008 Annex B, world-average natural background 2.4 mSv/year.
+    CHEST_CT(6_100.0, DoseRefFamily.MEDICAL), // RadiologyInfo.org, 6.1 mSv.
+    ABDOMEN_CT(7_700.0, DoseRefFamily.MEDICAL), // RadiologyInfo.org, abdomen and pelvis CT 7.7 mSv.
+    OCCUPATIONAL_LIMIT(20_000.0, DoseRefFamily.LIMIT), // ICRP Publication 103 (2007), 20 mSv/year averaged over five years.
 }
 
 /** Reference points of one kind; a comparison list shows at most one of each, so it stays varied. */

@@ -22,6 +22,12 @@ class SharedPreferencesKeyValueStore(private val sp: SharedPreferences) : KeyVal
         if (commit) e.commit() else e.apply()
     }
 
+    override fun observe(onChange: (key: String) -> Unit): AutoCloseable {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key != null) onChange(key) }
+        sp.registerOnSharedPreferenceChangeListener(listener)
+        return AutoCloseable { sp.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
     private class EditorAdapter(private val e: SharedPreferences.Editor) : KeyValueStore.Editor {
         override fun putString(key: String, value: String?) { e.putString(key, value) }
         override fun putBoolean(key: String, value: Boolean) { e.putBoolean(key, value) }

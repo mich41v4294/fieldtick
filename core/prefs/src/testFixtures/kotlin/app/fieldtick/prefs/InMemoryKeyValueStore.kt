@@ -3,6 +3,7 @@ package app.fieldtick.prefs
 /** In-memory [KeyValueStore] for tests (and previews): same type and null semantics as `SharedPreferences`, no disk, no Android. */
 class InMemoryKeyValueStore(initial: Map<String, Any?> = emptyMap()) : KeyValueStore {
     private val lock = Any()
+    private val listeners = java.util.concurrent.CopyOnWriteArrayList<(String) -> Unit>()
     private val data = HashMap<String, Any>().apply { initial.forEach { (k, v) -> if (v != null) put(k, v) } }
 
     override fun contains(key: String) = synchronized(lock) { key in data }
@@ -20,10 +21,17 @@ class InMemoryKeyValueStore(initial: Map<String, Any?> = emptyMap()) : KeyValueS
 
     override fun edit(commit: Boolean, block: KeyValueStore.Editor.() -> Unit) {
         val staged = StagedEditor().apply(block)
+        val changed = LinkedHashSet<String>()
         synchronized(lock) {
-            if (staged.cleared) data.clear()
-            staged.ops.forEach { (k, v) -> if (v == null) data.remove(k) else data[k] = v }
+            if (staged.cleared) { changed += data.keys; data.clear() }
+            staged.ops.forEach { (k, v) -> changed += k; if (v == null) data.remove(k) else data[k] = v }
         }
+        for (key in changed) for (l in listeners) l(key)
+    }
+
+    override fun observe(onChange: (key: String) -> Unit): AutoCloseable {
+        listeners += onChange
+        return AutoCloseable { listeners -= onChange }
     }
 
     /** A value stored with another type throws `ClassCastException`, like `SharedPreferences`. */

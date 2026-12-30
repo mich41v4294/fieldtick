@@ -274,6 +274,7 @@ dependencies {
     implementation(project(":core:alarms"))
     implementation(project(":core:audio"))
     implementation(project(":core:data"))
+    implementation(project(":core:prefs"))
     implementation(project(":core:location"))
     implementation(project(":core:wearbridge"))
     // ADB-over-Wi-Fi install of the watch app (cold install): sideload builds only.
@@ -359,6 +360,7 @@ dependencies {
     testImplementation(project(":tools:screenshot-kit"))
     testImplementation(project(":core:detector-testkit"))
     testImplementation(testFixtures(project(":core:group")))
+    testImplementation(testFixtures(project(":core:prefs")))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinx.coroutines.test)

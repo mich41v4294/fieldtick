@@ -30,6 +30,12 @@ interface KeyValueStore {
      */
     fun edit(commit: Boolean = false, block: Editor.() -> Unit)
 
+    /**
+     * Calls [onChange] with the key after every write or removal of a key (also one made by another [KeyValueStore] over the
+     * same file) until the returned handle is closed. Called on the main thread for the `SharedPreferences` implementation.
+     */
+    fun observe(onChange: (key: String) -> Unit): AutoCloseable
+
     fun remove(key: String) = edit { remove(key) }
     fun clear(commit: Boolean = false) = edit(commit) { clear() }
 

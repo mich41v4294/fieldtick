@@ -416,6 +416,8 @@ private fun TopSessions(report: DoseReport, locale: Locale, onOpenSession: (Long
 private fun Sources(report: DoseReport) {
     Column(verticalArrangement = Arrangement.spacedBy(FtSpacing.xs)) {
         FtSupportingText(stringResource(R.string.ft_dl_sources, report.deviceCounterSessions, report.integratedSessions))
+        // QA pass 1: one session read 0.012 µSv in Records and 0.010 here; both are right, the counter just starts at its first reading
+        if (report.deviceCounterSessions > 0) FtSupportingText(stringResource(R.string.ft_dl_sources_note))
         if (report.excludedImported > 0) {
             FtSupportingText(stringResource(R.string.ft_dl_excluded, report.excludedImported))
         }

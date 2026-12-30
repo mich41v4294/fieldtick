@@ -34,6 +34,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -373,7 +374,7 @@ class MapViewModel(
                                     }
                                 }
                             }
-                        }
+                        }.flowOn(kotlinx.coroutines.Dispatchers.IO) // the loader and the index directory touch disk (StrictMode, QA pass 1)
                         override suspend fun samplesAfter(sessionId: Long, afterRowId: Long, limit: Int): List<SamplePoint> =
                             g.dataAsync().sessions.samplesPage(sessionId, afterRowId, limit)
                         override fun fixes(): Flow<GeoFix> = if (g.location.hasPermission()) g.location.fixes() else emptyFlow()

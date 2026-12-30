@@ -1,6 +1,7 @@
 package app.fieldtick.tools.capture
 
 import app.fieldtick.capture.*
+import app.fieldtick.codec.toHex
 import app.fieldtick.detector.FrameDirection
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -55,7 +56,7 @@ class ToolTest {
     @Test fun `analyzer finds crc16 modbus little endian`() {
         val frames = (1..8).map { i ->
             val body = byteArrayOf(0x01, 0x03, (i * 5).toByte(), i.toByte(), (i * 11).toByte())
-            val crc = app.fieldtick.detector.framing.Checksums.crc16Modbus(body)
+            val crc = app.fieldtick.codec.Checksums.crc16Modbus(body)
             body + byteArrayOf(crc.toByte(), (crc ushr 8).toByte())
         }
         val a = FrameAnalyzer.analyze("c", frames)

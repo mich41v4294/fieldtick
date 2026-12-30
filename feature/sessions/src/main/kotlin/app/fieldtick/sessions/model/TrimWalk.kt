@@ -130,6 +130,20 @@ data class TrimCut(
 @Immutable
 data class TrimMapPoint(val lat: Double, val lon: Double, val doseRate: Double, val wallMs: Long)
 
+/**
+ * Whether a drawn track covers any ground: a single fix, or fixes that never leave a ~5 m box (a simulator, a phone left on a
+ * table), is not a track worth a map. Callers show the "No GPS track in this session" state instead of a map of one point.
+ */
+fun trackHasExtent(points: Iterable<Pair<Double, Double>>, minSpanDeg: Double = 0.00005): Boolean {
+    var minLat = Double.POSITIVE_INFINITY; var maxLat = Double.NEGATIVE_INFINITY
+    var minLon = Double.POSITIVE_INFINITY; var maxLon = Double.NEGATIVE_INFINITY
+    for ((lat, lon) in points) {
+        if (lat < minLat) minLat = lat; if (lat > maxLat) maxLat = lat
+        if (lon < minLon) minLon = lon; if (lon > maxLon) maxLon = lon
+    }
+    return maxLat - minLat >= minSpanDeg || maxLon - minLon >= minSpanDeg
+}
+
 /** One walk on the trim map ([TrimWalk.mapPart]). */
 @Immutable
 data class TrimMapWalk(

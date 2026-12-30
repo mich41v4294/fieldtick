@@ -16,10 +16,13 @@ kotlin {
 
 dependencies {
     api(project(":core:model"))
+    // Public: group.ByteReader extends the codec reader, and Hex is used by group clients.
+    api(project(":core:codec"))
     implementation(project(":core:geo"))
     api(project(":core:spake2"))
     api(libs.kotlinx.coroutines.core)
 
+    testFixturesApi(project(":core:codec"))
     testFixturesApi(libs.kotlinx.coroutines.test)
     testFixturesApi(libs.kotlinx.coroutines.core)
     testFixturesApi(libs.junit)

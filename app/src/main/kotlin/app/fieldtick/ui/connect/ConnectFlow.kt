@@ -50,7 +50,6 @@ import androidx.compose.material.icons.rounded.UsbOff
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -65,9 +64,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
@@ -91,10 +88,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
@@ -110,6 +105,8 @@ import app.fieldtick.app
 import app.fieldtick.audiopulse.InputMode
 import app.fieldtick.audiopulse.android.InputKind
 import app.fieldtick.designsystem.ExperimentalBadge
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.feedback.openBugForm
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.designsystem.LocalSunlightMode
@@ -121,7 +118,6 @@ import app.fieldtick.linegeiger.ui.LineGeigerConfigScreen
 import app.fieldtick.model.LinkState
 import app.fieldtick.session.LinkProblem
 import app.fieldtick.session.Target
-import app.fieldtick.session.isSimulated
 import app.fieldtick.settings.FoundDetector
 import app.fieldtick.settings.components.ShapeIcon
 import kotlinx.coroutines.Dispatchers
@@ -266,13 +262,13 @@ fun ConnectFlowHost(
         onPauseOrDispose { }
     }
 
-    ModalBottomSheet(
+    FtModalSheet(
         onDismissRequest = { showLineGeigerConfig = false; vm.onClose(); flow.close() },
         sheetState = sheetState,
+        scrollContent = false,
+        padContent = false,
         // Landscape phones: the drag handle row would waste scarce height.
-        dragHandle = if (LocalConfiguration.current.screenHeightDp < 480) null else {
-            { BottomSheetDefaults.DragHandle() }
-        },
+        showHandle = LocalConfiguration.current.screenHeightDp >= 480,
         modifier = Modifier.semantics { testTag = "connect_sheet" },
     ) {
         if (showLineGeigerConfig) {
@@ -848,7 +844,7 @@ private fun UsbDisambiguationDialog(
     onDismiss: () -> Unit,
 ) {
     val glove = LocalGloveMode.current
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.Cable, null) },
         title = { Text(stringResource(R.string.ft_connect_usb_disambig_title)) },
@@ -1351,7 +1347,7 @@ private val LocalExperimentalHelp = androidx.compose.runtime.staticCompositionLo
 
 @Composable
 internal fun ExperimentalHelpDialog(onRequest: () -> Unit, onBug: () -> Unit, onClose: () -> Unit) {
-    androidx.compose.material3.AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.dreq_exp_sheet_title)) },
         text = { Text(stringResource(R.string.dreq_exp_sheet_body)) },

@@ -1,5 +1,8 @@
 package app.fieldtick.capture
 
+import app.fieldtick.codec.toHex
+import app.fieldtick.detector.FrameDirection
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -10,7 +13,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import app.fieldtick.detector.FrameDirection
 
 enum class CaptureStepKind { ADVERTISEMENT, CONNECT, SERVICES, DEVICE_INFO, SUBSCRIBE, USB_DESCRIPTORS, LAN_PROBE, LISTEN }
 enum class StepStatus { PENDING, RUNNING, DONE, SKIPPED, FAILED }
@@ -116,13 +118,13 @@ class DetectorCaptureSession(
             }
             r ?: throw IllegalStateException("connect timed out")
         } catch (e: CancellationException) {
-            runCatching { port.close() }
+            runCatchingCancellable { port.close() }
             throw e
         } catch (e: Throwable) {
             recorder.addError("could not connect: ${e.message ?: "unknown error"}")
             mark(CaptureStepKind.CONNECT, StepStatus.FAILED, e.message)
             skipRemaining()
-            runCatching { port.close() }
+            runCatchingCancellable { port.close() }
             return CaptureOutcome.PARTIAL
         }
         mark(CaptureStepKind.CONNECT, StepStatus.DONE, "MTU $mtu")
@@ -146,7 +148,7 @@ class DetectorCaptureSession(
             recorder.addError("capture stopped: ${e.message ?: "unknown error"}")
             return CaptureOutcome.PARTIAL
         } finally {
-            withContextNoCancel { runCatching { port.close() } }
+            withContextNoCancel { runCatchingCancellable { port.close() } }
         }
         return CaptureOutcome.COMPLETE
     }
@@ -219,7 +221,7 @@ class DetectorCaptureSession(
             val outcome = listenStream { s.port.listen(it) }
             outcome
         } finally {
-            withContextNoCancel { runCatching { s.port.close() } }
+            withContextNoCancel { runCatchingCancellable { s.port.close() } }
         }
     }
 
@@ -229,7 +231,7 @@ class DetectorCaptureSession(
         return try {
             listenStream(onConnected = { mark(kind, StepStatus.DONE) }, block = start)
         } finally {
-            withContextNoCancel { runCatching { port.close() } }
+            withContextNoCancel { runCatchingCancellable { port.close() } }
         }
     }
 

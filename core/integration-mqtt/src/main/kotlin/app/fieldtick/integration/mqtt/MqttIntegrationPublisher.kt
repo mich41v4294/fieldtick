@@ -11,6 +11,9 @@ import app.fieldtick.integration.schema.ReadingEvent
 import app.fieldtick.integration.schema.SessionEvent
 import app.fieldtick.integration.schema.WireAlarmLevel
 import app.fieldtick.integration.schema.WireLinkState
+import app.fieldtick.model.coroutines.runCatchingCancellable
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -23,8 +26,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.nio.charset.StandardCharsets
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Manages the MQTT publishing lifecycle, Home Assistant auto-discovery, offline buffering,
@@ -225,7 +226,7 @@ class MqttIntegrationPublisher(
                 true
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                if (t == null) runCatching { client.disconnect() }
+                if (t == null) runCatchingCancellable { client.disconnect() }
                 false
             }
         } ?: false
@@ -253,7 +254,7 @@ class MqttIntegrationPublisher(
             )
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            runCatching { transport.disconnect() }
+            runCatchingCancellable { transport.disconnect() }
             val latency = (monotonicMs() - start).coerceAtLeast(0L)
             val msg = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
             ConnectionTestResult(
@@ -274,7 +275,7 @@ class MqttIntegrationPublisher(
         job?.cancel()
         activeTransport?.let { t ->
             val connectionCfg = activeConfig ?: config
-            runCatching {
+            runCatchingCancellable {
                 if (t.isConnected) {
                     t.publish(MqttOutbound(connectionCfg.availabilityTopic, "offline".toByteArray(StandardCharsets.UTF_8), 1, true))
                 }
@@ -306,7 +307,7 @@ class MqttIntegrationPublisher(
                 val cleanupCfg = activeConfig ?: cfg
                 if (removalRequested && discoveryTopics.isNotEmpty() && networkAvailable && cleanupCfg.validate() == null) {
                     removalRequested = false
-                    runCatching { removeDiscoveryWith(cleanupCfg) }
+                    runCatchingCancellable { removeDiscoveryWith(cleanupCfg) }
                 }
                 disconnectQuietly(publishOffline = true, cfg = cleanupCfg)
                 _status.update {
@@ -357,7 +358,7 @@ class MqttIntegrationPublisher(
                     // Announce online availability immediately (matches retained LWT).
                     fresh.publish(MqttOutbound(cfg.availabilityTopic, "online".toByteArray(StandardCharsets.UTF_8), 1, retain = true))
                     if (cfg.haDiscoveryEnabled) {
-                        runCatching { fresh.subscribe(cfg.haBirthTopic, 1) }
+                        runCatchingCancellable { fresh.subscribe(cfg.haBirthTopic, 1) }
                         publishDiscovery(fresh, cfg)
                     } else if (removalRequested) {
                         removalRequested = false
@@ -391,11 +392,11 @@ class MqttIntegrationPublisher(
             }
             if (removalRequested) {
                 removalRequested = false
-                runCatching { removeDiscoveryOn(transport) }
+                runCatchingCancellable { removeDiscoveryOn(transport) }
             }
             if (birthRepublishRequested && cfg.haDiscoveryEnabled) {
                 birthRepublishRequested = false
-                runCatching { publishDiscovery(transport, cfg) }
+                runCatchingCancellable { publishDiscovery(transport, cfg) }
                     .onFailure { e -> _status.update { it.copy(lastError = "discovery: ${e.message}") } }
             }
             // Drain queued outbound messages without blocking the producer.
@@ -418,7 +419,7 @@ class MqttIntegrationPublisher(
                     if (e is CancellationException) throw e
                     queue.pushFrontIfSpace(msg)
                     activeTransport = null
-                    runCatching { transport.disconnect() }
+                    runCatchingCancellable { transport.disconnect() }
                     _status.update {
                         it.copy(
                             connectionState = MqttConnectionState.BACKING_OFF,
@@ -479,7 +480,7 @@ class MqttIntegrationPublisher(
             removeDiscoveryOn(t)
         } finally {
             if (existing == null) {
-                runCatching { t.disconnect() }
+                runCatchingCancellable { t.disconnect() }
             }
         }
     }
@@ -488,7 +489,7 @@ class MqttIntegrationPublisher(
         val t = activeTransport ?: return
         val connectionCfg = activeConfig ?: cfg
         activeTransport = null
-        runCatching {
+        runCatchingCancellable {
             if (publishOffline && t.isConnected) {
                 t.publish(MqttOutbound(connectionCfg.availabilityTopic, "offline".toByteArray(StandardCharsets.UTF_8), 1, retain = true))
             }

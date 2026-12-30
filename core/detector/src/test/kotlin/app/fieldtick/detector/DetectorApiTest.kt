@@ -1,16 +1,16 @@
 package app.fieldtick.detector
 
-import app.fieldtick.detector.framing.Checksums
+import app.fieldtick.codec.Checksums
 import app.fieldtick.detector.framing.DelimiterFramer
 import app.fieldtick.detector.framing.FramerOutput
 import app.fieldtick.detector.framing.LengthFieldFramer
 import com.google.common.truth.Truth.assertThat
+import java.util.UUID
+import kotlin.random.Random
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
-import java.util.UUID
-import kotlin.random.Random
 
 class DetectorApiTest {
     private lateinit var peripheralLink: PeripheralLink

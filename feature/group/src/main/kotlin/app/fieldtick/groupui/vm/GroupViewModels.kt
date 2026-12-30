@@ -176,7 +176,7 @@ class GroupDetailViewModel(private val repo: GroupUiRepository, val groupId: Str
         }
     }
 
-    fun startOuting(name: String, linkSession: Boolean) = act(GroupMessage.OUTING_STARTED) { repo.startOuting(groupId, GroupFormat.cleanName(name), linkSession) }
+    fun startOuting(name: String, linkSession: Boolean) = act(GroupMessage.OUTING_STARTED) { repo.startOuting(groupId, GroupFormat.cleanOutingName(name), linkSession) }
     fun joinOuting(outingId: String, linkSession: Boolean) = act(GroupMessage.OUTING_JOINED) { repo.joinOuting(outingId, linkSession) }
     fun leaveOuting(outingId: String) = act(GroupMessage.OUTING_LEFT) { repo.leaveOuting(outingId) }
     fun removeMember(memberId: String) = act(GroupMessage.MEMBER_REMOVED) { repo.removeMember(groupId, memberId) }

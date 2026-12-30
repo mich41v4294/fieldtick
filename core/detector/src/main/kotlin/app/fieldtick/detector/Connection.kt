@@ -118,7 +118,69 @@ abstract class BaseDetectorConnection(
     final override val handshakeResult: HandshakeResult? get() = result
 
     protected abstract suspend fun doHandshake(): HandshakeResult
-    protected abstract suspend fun <R> perform(command: DetectorCommand<R>): R
+
+    /**
+     * The identity of the connected detector. Only valid after the handshake succeeded (drivers read it from the
+     * commands and diagnostics they serve, which [execute] only calls then).
+     */
+    protected val ident: DetectorIdentity
+        get() = identity ?: throw DetectorStateException("$driverId: identity read before the handshake finished")
+
+    /**
+     * Runs one command that passed the capability guard. The universal commands (firmware info, diagnostics, settings
+     * snapshot) are answered here from [readFirmwareInfo], [readDiagnostics] and [settingsValues]; a driver with more
+     * commands overrides this and ends its `when` with `else -> super.perform(command)`.
+     */
+    @Suppress("UNCHECKED_CAST")
+    protected open suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
+        DetectorCommand.ReadFirmwareInfo -> readFirmwareInfo() as R
+        is DetectorCommand.ReadDiagnostics -> readDiagnostics(command.experimental) as R
+        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(ident, env.clock.wallMs(), settingsValues()) as R
+        else -> throw IllegalStateException("${command.name} reached perform() without capability")
+    }
+
+    /** Default firmware info: the identity's components and no update path. Override to add model details. */
+    protected open suspend fun readFirmwareInfo(): FirmwareInfo = FirmwareInfo(components = ident.firmware)
+
+    /** Drivers advertising [Capability.DIAGNOSTICS] override this ([experimental] = the user enabled unverified reads). */
+    protected open suspend fun readDiagnostics(experimental: Boolean): DetectorDiagnostics =
+        throw IllegalStateException("$driverId advertises diagnostics without implementing readDiagnostics()")
+
+    /** The values of the settings snapshot (id to display value); empty when the detector has no readable settings. */
+    protected open suspend fun settingsValues(): Map<String, String> = emptyMap()
+
+    /**
+     * The IDENTITY diagnostics section every driver starts with: vendor, model, serial (sensitive) and driver id.
+     * [serialLabel] is the detector's own word for it ("Device ID", "Identifier" ...) and [serialNote] explains a serial
+     * that is not the hardware serial (a Bluetooth address, for example). [extras] come after the driver entry.
+     */
+    protected fun identitySection(
+        serialLabel: String = "Serial number",
+        serialNote: String? = null,
+        extras: List<DiagnosticEntry> = emptyList(),
+    ): DiagnosticSection {
+        val id = ident
+        return DiagnosticSection(
+            DiagnosticSectionId.IDENTITY,
+            listOf(
+                DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", id.vendor),
+                DiagnosticEntry(DiagnosticKeys.MODEL, "Model", id.model),
+                DiagnosticEntry(DiagnosticKeys.SERIAL, serialLabel, id.serial, sensitive = true, note = serialNote),
+                DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
+            ) + extras,
+        )
+    }
+
+    /**
+     * Wires [transport]'s link events to [abort] with one wording for every terminal event (disconnect, detach, lost
+     * permission, blocked while the phone is locked), so a driver cannot forget the USB events. A driver that treats a
+     * disconnect specially (a power-off) passes [onDisconnect]; returning true means "handled, do not abort".
+     */
+    protected fun abortOnLinkEvents(transport: DetectorTransport, onDisconnect: (TransportEvent.Disconnected) -> Boolean = { false }) {
+        transport.setLinkListener { ev ->
+            if (ev !is TransportEvent.Disconnected || !onDisconnect(ev)) linkAbortReason(ev)?.let(::abort)
+        }
+    }
 
     /** Maps driver-specific exceptions to [DetectorException]s. Default: wrap as protocol error. */
     protected open fun translate(e: Throwable): Throwable = when (e) {
@@ -167,6 +229,15 @@ abstract class BaseDetectorConnection(
     }
 
     protected open suspend fun onClose() {}
+}
+
+/** The `abort` reason for a terminal link [event]; null for events that do not end the link (an MTU change). */
+fun linkAbortReason(event: TransportEvent): String? = when (event) {
+    is TransportEvent.Disconnected -> "link lost: ${event.reason}"
+    is TransportEvent.Detached -> "detached: ${event.reason}"
+    is TransportEvent.PermissionLost -> "permission lost: ${event.reason}"
+    is TransportEvent.BlockedWhileLocked -> "blocked while locked: ${event.reason}"
+    is TransportEvent.MtuChanged -> null
 }
 
 /**

@@ -14,10 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -39,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fieldtick.R
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.settings.WatchLinkStatus
 import app.fieldtick.wear.WatchAdbIssue
 import app.fieldtick.wear.WatchAdbStep
@@ -96,10 +94,10 @@ fun rememberWatchInstall(onMessage: (Int) -> Unit): WatchInstallController {
                 val adbUi by adb.state.collectAsStateWithLifecycle()
                 val uri = pendingUri
                 if (uri != null) {
-                    AlertDialog(
+                    FtAlertDialog(
                         onDismissRequest = { pendingUri = null },
                         title = { Text(stringResource(R.string.ft_settings_watch_install_title)) },
-                        text = { Text(stringResource(R.string.ft_adbinstall_method_body), Modifier.verticalScroll(rememberScrollState())) },
+                        text = { Text(stringResource(R.string.ft_adbinstall_method_body)) },
                         confirmButton = {
                             FtDialogConfirmButton(onClick = { pendingUri = null; datalayer.start(uri) }) {
                                 Text(stringResource(R.string.ft_adbinstall_method_watch))
@@ -122,12 +120,12 @@ fun rememberWatchInstall(onMessage: (Int) -> Unit): WatchInstallController {
 
 @Composable
 private fun DataLayerDialog(ui: app.fieldtick.wear.WatchApkInstallUi, installer: app.fieldtick.wear.WatchApkInstaller) {
-    AlertDialog(
+    FtAlertDialog(
         // While a transfer runs the dialog is only closed through Cancel (a tap-out would silently kill it).
         onDismissRequest = { if (!ui.active) installer.dismiss() },
         title = { Text(stringResource(R.string.ft_settings_watch_install_title)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column {
                 val result = ui.result
                 when {
                     result != null -> Text(stringResource(watchApkResultString(result)))
@@ -231,12 +229,12 @@ private fun AdbWizardDialog(ui: app.fieldtick.wear.WatchAdbUi, installer: app.fi
         if (address.isBlank()) endpoints.firstOrNull()?.let { address = "${it.host}:${it.port}" }
     }
 
-    AlertDialog(
+    FtAlertDialog(
         // Mid-install (or mid-pairing) the dialog is closed through Cancel only.
         onDismissRequest = { if (!ui.busy && ui.step != WatchAdbStep.INSTALLING) installer.dismiss() },
         title = { Text(titleText) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (ui.step) {
                     WatchAdbStep.PREPARE -> {
                         Text(stringResource(R.string.ft_adbinstall_prepare_body))

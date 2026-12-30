@@ -294,7 +294,7 @@ class AudioInputConnection(
         DetectorCommand.ResetSpectrum -> processor?.resetSpectrum() as R
         DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
         is DetectorCommand.ReadDiagnostics -> diagnosticsNow() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), settingsValues()) as R
+        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(ident, env.clock.wallMs(), settingsValues()) as R
         else -> throw app.fieldtick.detector.UnsupportedCapabilityException(command.name, command.requires)
     }
 
@@ -323,7 +323,7 @@ class AudioInputConnection(
         updatePath = FirmwareUpdatePath.NotUpdatable,
     )
 
-    private fun settingsValues(): Map<String, String> = buildMap {
+    override suspend fun settingsValues(): Map<String, String> = buildMap {
         put("mode", config.mode.name)
         put("polarity", config.polarity.name)
         put("threshold", config.fixedThreshold?.let { "%.5f FS".format(Locale.ROOT, it) } ?: "%.1f σ".format(Locale.ROOT, config.thresholdSigma))
@@ -341,7 +341,7 @@ class AudioInputConnection(
     }
 
     private fun diagnosticsNow(): DetectorDiagnostics {
-        val id = identity!!
+        val id = ident
         val r = last
         val p = processor
         fun e(key: String, label: String, value: String, unit: String? = null, sensitive: Boolean = false) = DiagnosticEntry(key, label, value, unit = unit, sensitive = sensitive)

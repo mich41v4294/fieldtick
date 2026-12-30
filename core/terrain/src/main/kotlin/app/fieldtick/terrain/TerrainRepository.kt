@@ -21,7 +21,6 @@ sealed interface DemLoad {
  * source: one area, one source, one vertical datum. Blocking.
  */
 class TerrainRepository(private val cache: DemCache, private val fetcher: DemFetcher?) {
-    fun cachedInfo(areaKey: String): TerrainInfo? = cache.load(areaKey)?.info
 
     fun hasCache(areaKey: String): Boolean = cache.has(areaKey)
 

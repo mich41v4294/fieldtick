@@ -38,6 +38,10 @@ interface SessionDao {
     @Query("SELECT * FROM sessions WHERE endWallMs IS NULL ORDER BY startWallMs")
     suspend fun unfinished(): List<Session>
 
+    /** Ids of all closed sessions, newest first (stats recompute, see `SessionStatsMigration`). */
+    @Query("SELECT id FROM sessions WHERE endWallMs IS NOT NULL ORDER BY startWallMs DESC, id DESC")
+    suspend fun finishedIds(): List<Long>
+
     /** Links (or, with null, unlinks) the session with this uuid to a group outing (schema v13). */
     @Query("UPDATE sessions SET groupOutingId = :outingId WHERE uuid = :uuid")
     suspend fun setGroupOuting(uuid: String, outingId: String?)

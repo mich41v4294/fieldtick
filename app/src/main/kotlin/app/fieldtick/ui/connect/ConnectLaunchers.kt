@@ -1,5 +1,7 @@
 package app.fieldtick.ui.connect
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -58,19 +60,19 @@ object SurveyPermissions {
 
     /** Permissions asked at least once (a denial without rationale then means "don't ask again"). Kept across restarts. */
     private val asked = HashSet<String>()
-    private var store: android.content.SharedPreferences? = null
+    private var store: app.fieldtick.prefs.KeyValueStore? = null
 
     /** Loads the remembered answers; call once with any context (the application start does). */
     @Synchronized fun init(context: Context) {
         if (store != null) return
-        val prefs = context.applicationContext.getSharedPreferences("permissions_asked", Context.MODE_PRIVATE)
+        val prefs = SharedPreferencesKeyValueStore.open(context, PrefsFiles.PERMISSIONS_ASKED)
         store = prefs
-        asked += prefs.getStringSet("asked", emptySet()).orEmpty()
+        asked += prefs.getStringSet("asked")
     }
 
     @Synchronized fun markAsked(permissions: Collection<String>) {
         asked += permissions
-        store?.edit()?.putStringSet("asked", HashSet(asked))?.apply()
+        store?.edit { putStringSet("asked", HashSet(asked)) }
     }
 
     @Synchronized fun wasAsked(permission: String): Boolean = permission in asked

@@ -100,15 +100,30 @@ object UnitFormat {
 
     // --- ratios and significance -----------------------------------------------------------------
 
-    /** Multiplier: "×3.4", "×12" (one decimal below 10). Unknown -> [DASH]. */
-    fun ratio(value: Double, locale: Locale = Locale.getDefault()): String {
+    /** Multiplier: "×3.4", "×12", "×1 500" (one decimal below 10, whole numbers above). Unknown -> [DASH] (no "×"). */
+    fun ratio(value: Double, locale: Locale = Locale.getDefault()): String =
+        if (!value.isFinite()) DASH else "×" + ratioValue(value, locale)
+
+    /** The number of [ratio] without the "×", for strings that carry their own multiplication sign. Unknown -> [DASH]. */
+    fun ratioValue(value: Double, locale: Locale = Locale.getDefault()): String {
         if (!value.isFinite()) return DASH
-        return "×" + if (abs(value) < 9.95) DoseFormat.fixed(value, 1, locale) else DoseFormat.fixed(value, 0, locale)
+        return if (abs(value) < 9.95) DoseFormat.fixed(value, 1, locale) else DoseFormat.grouped(value)
     }
 
-    /** Statistical significance: "6.2σ", "14σ". Unknown -> [DASH]. */
-    fun sigma(value: Double, locale: Locale = Locale.getDefault()): String {
+    /**
+     * Statistical significance: "6.2σ", "14σ"; with [signed] an explicit sign ("+4.2σ", "\u22120.8σ", "+38σ").
+     * A value that rounds to zero never prints a minus. Unknown -> [DASH].
+     */
+    fun sigma(value: Double, locale: Locale = Locale.getDefault(), signed: Boolean = false): String {
         if (!value.isFinite()) return DASH
-        return (if (abs(value) < 9.95) DoseFormat.fixed(value, 1, locale) else DoseFormat.fixed(value, 0, locale)) + "σ"
+        val a = abs(value)
+        val body = if (a < 9.95) DoseFormat.fixed(a, 1, locale) else DoseFormat.grouped(a)
+        val negative = value < 0 && body.any { it in '1'..'9' }
+        val sign = when {
+            negative -> DoseFormat.MINUS.toString()
+            signed -> "+"
+            else -> ""
+        }
+        return "$sign${body}σ"
     }
 }

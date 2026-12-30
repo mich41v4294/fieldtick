@@ -96,7 +96,7 @@ class ZhavaAreasTest {
     }
 
     private fun repo() = ZhavaRepository(
-        api = ZhavaApi(server.url("/").toString(), ZhavaApi.userAgent("1.0"), gate = clock.gate(minIntervalMs = 0), now = clock::nowMs),
+        api = ZhavaApi(server.url("/").toString(), gate = clock.gate(minIntervalMs = 0), now = clock::nowMs),
         cache = ResponseCache(tmp.root.resolve("cache").also { it.mkdirs() }, now = clock::nowMs),
         now = clock::nowMs,
     )

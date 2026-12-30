@@ -82,4 +82,4 @@ Starting a pack sends the area's bounding box (as tile requests, an elevation re
 
 ## Code
 
-`feature/map/.../map/pack/`: `OfflineProviderTerms`, `PackPlanner`/`PackTiles` (plan, tile enumeration, estimate), `OfflinePack`/`PackStore`, `PackRunner`, `PoliteHostInterceptor`. `app/.../ui/offlinepack/`: `OfflinePackController` (engines), `OfflinePacksScreen`.
+`feature/map/.../map/pack/`: `OfflineProviderTerms`, `PackPlanner`/`PackTiles` (plan, tile enumeration, estimate), `OfflinePack`/`PackStore`, `PackRunner`; the pacing (`PoliteHostInterceptor`, `RequestPacer`) lives in `core/net`. `app/.../ui/offlinepack/`: `OfflinePackController` (engines), `OfflinePacksScreen`.

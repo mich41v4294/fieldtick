@@ -63,6 +63,17 @@ abstract class KeyValueStoreContract {
         assertThat(s.getStringSet("set")).containsExactly("a")
     }
 
+    @Test fun `observe reports written keys until closed`() {
+        val s = newStore()
+        val seen = mutableListOf<String>()
+        val handle = s.observe { seen += it }
+        s.edit { putString("a", "1") }
+        assertThat(seen).containsExactly("a")
+        handle.close()
+        s.edit { putString("b", "2") }
+        assertThat(seen).containsExactly("a")
+    }
+
     @Test fun `reading another type throws like SharedPreferences`() {
         val s = newStore()
         s.edit { putString("k", "text") }

@@ -75,6 +75,14 @@ data class DriveSchedule(
  * | Error(msg) | Failed(msg) |
  */
 interface DriveBackup : BackupManager {
+    companion object {
+        /**
+         * The id of the backup notification channel. The app's channel registry (`NotificationChannels.BACKUP`) and the
+         * worker's foreground notification both use this one constant; the id is the user's channel settings, never change it.
+         */
+        const val NOTIFICATION_CHANNEL_ID = "fieldtick_drive_backup"
+    }
+
     val driveState: StateFlow<DriveBackupState>
     val schedule: StateFlow<DriveSchedule>
 

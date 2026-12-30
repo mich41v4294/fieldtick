@@ -267,6 +267,31 @@ indices, `A`/`V` flags), [bGeigie Nano specifications](https://github.com/Safeca
 [Safecast map methodology](https://map.safecast.org/methodology.html) (`CPM/350`). The README's example line shows checksum `6D`, which
 does not match the NMEA XOR of its own text (`58`), so tests use real lines from the public issue tracker instead.
 
+### Export: Safecast-ready `.LOG`
+
+Records › Export (session sheet) › **Safecast log (.LOG)** writes the walk as a bGeigie Nano log (`BgeigieLogWriter`, the counterpart of the
+reader, same `$BNRDD` layout and checksum). The user uploads the file at safecast.org (account, moderation) themselves; the app makes **no
+network request**. The file contains the track: the sheet's "Trim start and end" applies like for every other export.
+
+- **Rows:** one per 5 s (the bGeigie's own cadence), written on the last fixed sample of each 5 s slot, UTC `yyyy-MM-ddTHH:mm:ssZ`.
+  Samples without a usable position (not finite, out of range, exactly 0/0) are skipped; no row is written with a made-up position.
+  A walk with no fix at all is refused with the "needs GPS" message.
+- **Coordinates:** `DDMM.MMMM` / `DDDMM.MMMM` with `N`/`S`, `E`/`W` (a minute value that rounds to 60 carries into the degrees); GPS flag `A`.
+- **CPM is derived, not counted:** mean dose rate of the preceding 60 s of fixed samples x **334 CPM per µSv/h** (the Nano / LND 7317
+  factor the reader uses the other way round); the 5 s field is the current rate per 5 s and the total a running sum; the counter flag is
+  `A` for a nonzero CPM. For a detector other than a bGeigie this is an estimate that is comparable to a Nano only for Cs-137-like
+  spectra, so the in-app description and the file's `#` comment say so. Safecast's own importer accepts any `$BNRDD` row with valid
+  flags (see below) and its tile map divides by 350 for all bGeigies, so the uploaded values are an approximation either way.
+- **Header:** `# NEW LOG`, `# format=1.2.9nano` (the importer takes the version from it), `# deadtime=off`, then `# generator=` (with the
+  334 factor) and `# detector=` model comments; the importer ignores comments.
+- **Device id:** a made-up number 900000..999999 derived from the serial's hash (the serial itself is never written); satellites `0`
+  (unknown), HDOP = fix accuracy / 5 m (`0.00` if unknown), altitude `0.0` if unknown. **File name:** device id + UTC month + day +
+  `.LOG` (like the device's `21080716.LOG`).
+- **Safecast's side (public source: `bgeigie_import.rb`):** lines need >= 13 fields, a known header, ISO date, `A`/`V` flags, parseable
+  coordinates; no file-name or size rule. Auto-approval additionally wants CPM 1..120, at most 50 % void-GPS rows and a device id with
+  prior approved imports, so a first upload from a new device id waits for manual moderation. Safecast documents no calibration for
+  non-bGeigie devices; whether they accept such data is their decision, which is why the app only produces the file.
+
 ## Shared trips (`.fieldtick`)
 
 Server-less sharing of a prospecting trip between friends: **Records › Share trip…** (one session, via the export sheet) or **long-press sessions in Records** to select several, then the share icon. The result is one file that is sent with the normal Android share sheet (or saved with "Save to…"). There are no accounts and no network: nothing leaves the phone unless the user sends the file ("no data collected" stays true).
@@ -334,12 +359,33 @@ The Import Hub (share / open-with / file picker) recognises the format by conten
 
 Caps use binary units like the rest of the importer (see the generated table above): 256 MiB file, 1 GiB total decompressed, at most 10,000 entries, 500 sessions, 50,000 finds, 500,000 samples per session, 16,384 channels per spectrum, per entry 32 MiB (session), 16 MiB (finds), 4 MiB (areas, at most 200, 2,000 corners per ring), 4 MiB (spectrum), 8 MiB (photo), 4 MiB (voice note). The reader (`TripArchive`) opens the central directory, whitelists entry names (`manifest.json`, `finds.geojson`, `areas.geojson`, `sessions/…`, `spectra/…`, `photos/…`, `voice/…`; other safe names are ignored), rejects `..`, absolute paths, backslashes, drive letters, NUL and duplicate (case-insensitive) names (zip-slip), **counts the bytes it really decompresses** per entry and per archive (declared sizes in a ZIP can lie, so a 40 MiB entry of zeros stops at its cap: zip-bomb), never extracts to a path derived from an entry name, validates every UUID, bounds all text (control characters removed) and treats malformed JSON as a clean "damaged file" error.
 
-## Exports: KML and GeoJSON
+## Exports: GPX, KML and GeoJSON
 
-Records › Export offers **KML 2.2** (`KmlWriter`: the track as `LineString` placemarks split by dose-rate band with a style per band,
-finds as `Point` placemarks with time, dose/cps/notes and `ExtendedData`) and **GeoJSON** (`GeoJsonWriter`, RFC 7946, coordinates
-`[lon, lat(, alt)]`: a `FeatureCollection` of banded track `LineString`s and find `Point`s with properties). Both are covered by
-`GeoExportTest`.
+Records › Export offers **GPX 1.1** (`GpxWriter`), **KML 2.2** (`KmlWriter`: the track as `LineString` placemarks split by dose-rate band with a
+shared style per band, finds as `Point` placemarks with time, dose/cps/notes and `ExtendedData`) and **GeoJSON** (`GeoJsonWriter`, RFC 7946,
+coordinates `[lon, lat(, alt)]`: a `FeatureCollection` of a track data feature, banded track `LineString`s and find `Point`s with properties).
+Covered by `GeoExportTest` and `ExportColoursTest`.
+
+### Track colours
+
+All three writers colour the track by the same dose-rate bands (`DoseBands`: green below 0.3 µSv/h, yellow, orange, red, purple from the
+alarm ladder 1/10/100 µSv/h; the scale foreign viewers already render well). The band colour is encoded in exactly one place,
+`TrackColors` in `:core:export`, and every writer calls it, so the formats cannot drift apart. A run of points in one band is one
+line; neighbouring runs share their boundary point, so the line has no gaps.
+
+| Format | What is written | Viewers that honour it |
+| --- | --- | --- |
+| KML | one shared `<Style id="band-N">` per band in the `<Document>` with `LineStyle/color` in **`aabbggrr`** (alpha, blue, green, red, not `rrggbb`), `colorMode` `normal`, `width` 4; each run is a `<Placemark>` with `<styleUrl>#band-N</styleUrl>`; finds use `IconStyle` | Google Earth (Pro, Web, mobile), Google My Maps, Marble, QGIS, Mapy.cz, OsmAnd |
+| GPX (opt-in only, not used by the app's exports) | one `<trk>` per band run (same name), extensions before the `<trkseg>`: `gpxx:TrackExtension/gpxx:DisplayColor` (Garmin 16 named colours, nearest to the band: DarkGreen, Yellow, Red, Red, DarkMagenta; orange and red share `Red`) and `gpx_style:line/gpx_style:color` (`RRGGBB`, full precision) | Garmin devices, BaseCamp, Garmin Connect (`gpxx`); OsmAnd, Locus, GPX Studio (`gpx_style`) |
+| GeoJSON | one `LineString` feature per band run (`kind` `track-band`) with simplestyle `stroke` (`#RRGGBB`), `stroke-width` 4, `stroke-opacity` 1; the track data feature (`coordinateProperties`) is kept with `stroke-opacity` 0 so it is not drawn twice; finds and sample points carry `marker-color` | geojson.io, GitHub, Mapbox, uMap, Leaflet simplestyle plugins; QGIS ignores simplestyle (style by `kind` / dose properties) |
+
+**GPX exports stay one plain track** (one `<trk>` per recorded track with a `<trkseg>` per continuous segment, no colour extensions) for
+compatibility: Garmin, Strava, Komoot and most importers treat every `<trk>` as a separate track or activity, so splitting by band would
+turn one walk into dozens. Use KML for colours in Google Earth and GeoJSON for web maps. `GpxWriter`'s `bands` parameter (default `null`)
+produces the coloured per-band variant for a possible opt-in. `GeoJsonWriter` with `bands = null` writes no style properties. FieldTick
+does not import its own GeoJSON track export (trips use their own `finds.geojson`/`areas.geojson`), so the extra `track-band` features
+are never read back; they are told apart by `kind`. The GPX namespaces are `http://www.garmin.com/xmlschemas/GpxExtensions/v3` (`gpxx`) and
+`http://www.topografix.com/GPX/gpx_style/0/2` (`gpx_style`), declared on `<gpx>`.
 
 ## JSON Envelopes
 

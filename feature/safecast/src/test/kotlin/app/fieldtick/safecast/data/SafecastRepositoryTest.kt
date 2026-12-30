@@ -35,7 +35,7 @@ class SafecastRepositoryTest {
     private fun gate(minIntervalMs: Long) = RequestGate(maxConcurrent = 1, minIntervalMs = minIntervalMs, now = clock::get, sleep = { clock.addAndGet(it) })
 
     private fun newRepo(minIntervalMs: Long = 0) = SafecastRepository(
-        PoliteHttpClient(server.url("/").toString().trimEnd('/'), PoliteHttpClient.userAgent("1.0"), gate = gate(minIntervalMs), now = clock::get),
+        PoliteHttpClient(server.url("/").toString().trimEnd('/'), gate = gate(minIntervalMs), now = clock::get),
         ResponseCache(tmp.newFolder(), now = clock::get),
         now = clock::get,
     )

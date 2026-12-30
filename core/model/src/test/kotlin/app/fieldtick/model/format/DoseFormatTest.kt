@@ -140,4 +140,39 @@ class DoseFormatTest {
         assertThat(DoseFormat.energyRate(1.5e8, en)).isEqualTo(Measure("150", "GeV/s"))
         assertThat(DoseFormat.energyRate(2.5e9, cs)).isEqualTo(Measure("2,50", "TeV/s"))
     }
+
+    @Test fun significantRoundsToTheGivenDigitsAndTrimsZeros() {
+        fun f(v: Double, l: Locale = en) = DoseFormat.significant(v, 2, true, l)
+        assertThat(f(2.5)).isEqualTo("2.5")
+        assertThat(f(2.50001)).isEqualTo("2.5")
+        assertThat(f(38.0)).isEqualTo("38")
+        assertThat(f(8.33)).isEqualTo("8.3")
+        assertThat(f(0.10)).isEqualTo("0.1")
+        assertThat(f(0.0123)).isEqualTo("0.012")
+        assertThat(f(4.0)).isEqualTo("4")
+        assertThat(f(9.96)).isEqualTo("10")
+        assertThat(f(99.6)).isEqualTo("100")
+        assertThat(f(1234.0)).isEqualTo("1200")
+        assertThat(f(250_000.0)).isEqualTo("250\u202F000")
+        assertThat(f(2.5, cs)).isEqualTo("2,5")
+        assertThat(f(Double.NaN)).isEqualTo(DoseFormat.DASH)
+    }
+
+    @Test fun significantWithoutTrimmingKeepsAllDigits() {
+        assertThat(DoseFormat.significant(2.5, 2, false, en)).isEqualTo("2.5")
+        assertThat(DoseFormat.significant(4.0, 2, false, en)).isEqualTo("4.0")
+        assertThat(DoseFormat.significant(38.0, 2, false, en)).isEqualTo("38")
+        assertThat(DoseFormat.significant(0.1, 3, false, cs)).isEqualTo("0,100")
+    }
+
+    @Test fun approxDoseIsTwoDigitsWithTheRightUnit() {
+        assertThat(DoseFormat.approxDose(0.1, locale = en)).isEqualTo(Measure("0.1", "\u03BCSv"))
+        assertThat(DoseFormat.approxDose(4.0, locale = en)).isEqualTo(Measure("4", "\u03BCSv"))
+        assertThat(DoseFormat.approxDose(6.6, locale = en)).isEqualTo(Measure("6.6", "\u03BCSv"))
+        assertThat(DoseFormat.approxDose(30.0, locale = en)).isEqualTo(Measure("30", "\u03BCSv"))
+        assertThat(DoseFormat.approxDose(1_600.0, locale = en)).isEqualTo(Measure("1.6", "mSv"))
+        assertThat(DoseFormat.approxDose(20_000.0, locale = en)).isEqualTo(Measure("20", "mSv"))
+        assertThat(DoseFormat.approxDose(1_600.0, locale = cs)).isEqualTo(Measure("1,6", "mSv"))
+        assertThat(DoseFormat.approxDose(996.0, locale = en)).isEqualTo(Measure("1", "mSv"))
+    }
 }

@@ -3,11 +3,9 @@ package app.fieldtick.designsystem
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,11 +34,12 @@ fun FtInfoButton(title: String, body: String, modifier: Modifier = Modifier) {
         )
     }
     if (open) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { open = false },
-            title = { Text(title) },
-            text = { Text(body) },
-            confirmButton = { FtDialogConfirmButton(onClick = { open = false }) { Text(stringResource(R.string.ft_ds_info_close)) } },
+            title = title,
+            message = body,
+            confirmLabel = stringResource(R.string.ft_ds_info_close),
+            onConfirm = { open = false },
         )
     }
 }

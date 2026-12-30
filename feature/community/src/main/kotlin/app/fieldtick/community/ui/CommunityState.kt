@@ -97,6 +97,8 @@ data class SearchRow(
     val lon: Double?,
     val microSvH: Double?,
     val sourceId: String = "",
+    /** A point the source gave no name; the row shows the shared fallback label. */
+    val unnamed: Boolean = false,
 )
 
 data class RoutesInView(

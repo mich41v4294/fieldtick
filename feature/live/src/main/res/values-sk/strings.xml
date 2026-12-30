@@ -85,7 +85,6 @@
     <string name="live_set_background">Nastaviť pozadie</string>
 
     <!-- Session card -->
-    <string name="live_session">Záznam</string>
     <string name="live_record">Nahrávať</string>
     <string name="live_stop">Zastaviť</string>
     <string name="live_record_options">Možnosti nahrávania</string>
@@ -122,7 +121,6 @@
     <string name="live_bg_unsteady_hint">Počas merania sa hodnoty menili viac, než zodpovedá šumu (anomália alebo meniaci sa terén). Odľahlé hodnoty boli vynechané, spoľahlivejšie je však nové meranie na bežnom teréne.</string>
     <string name="live_bg_unsteady_recapture">Zmerať znova</string>
     <string name="live_bg_unsteady_keep">Ponechať</string>
-    <string name="live_bg_set">Pozadie %1$s\u00A0cps · pred %2$s</string>
 
     <!-- Find my detector -->
     <string name="live_find_title">Nájdite svoj detektor</string>

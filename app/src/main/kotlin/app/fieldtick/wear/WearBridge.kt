@@ -1,5 +1,7 @@
 package app.fieldtick.wear
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -69,7 +71,7 @@ class WearBridge(context: Context) : WatchPort, WatchCrashSource {
 
     @Volatile override var onAction: ((WatchAction) -> Unit)? = null
 
-    private val prefs by lazy { appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    private val prefs by lazy { SharedPreferencesKeyValueStore.open(appContext, PrefsFiles.WEAR_BRIDGE) }
     @Volatile private var seenCached: Boolean? = null
 
     /**
@@ -87,7 +89,7 @@ class WearBridge(context: Context) : WatchPort, WatchCrashSource {
     private fun markWatchSeen() {
         if (seenCached == true) return
         seenCached = true
-        runCatching { prefs.edit().putBoolean(KEY_WATCH_SEEN, true).apply() }
+        runCatching { prefs.edit { putBoolean(KEY_WATCH_SEEN, true) } }
     }
 
     override fun guardArmed(): Boolean? = guardFlow.value?.let { it.status == GuardStatus.RUNNING }
@@ -340,7 +342,6 @@ class WearBridge(context: Context) : WatchPort, WatchCrashSource {
 
     companion object {
         private const val TAG = "FieldTick"
-        private const val PREFS = "fieldtick_wear_bridge"
         private const val KEY_WATCH_SEEN = "watch_seen"
         const val FIRST_FRAME_WAIT_MS = 20_000L
         const val GUARD_REPORT_WAIT_MS = 6_000L

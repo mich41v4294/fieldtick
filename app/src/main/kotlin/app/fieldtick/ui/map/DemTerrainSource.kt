@@ -1,7 +1,6 @@
 package app.fieldtick.ui.map
 
 import android.content.Context
-import app.fieldtick.map.FieldTickMaps
 import app.fieldtick.model.coverage.GeoPolygon
 import app.fieldtick.model.terrain.ElevationSamplesCodec
 import app.fieldtick.terrain.DemCache
@@ -26,7 +25,7 @@ internal class DemTerrainSource(context: Context) : TerrainSource {
     private val repo: TerrainRepository by lazy {
         val app = context.applicationContext
         val cache = DemCache(File(app.filesDir, "terrain")).also { it.trim(MAX_CACHE_BYTES, keep = OfflinePacks.demKeys(app).toSet()) }
-        TerrainRepository(cache, DemFetcher.create(FieldTickMaps.defaultUserAgent(app)))
+        TerrainRepository(cache, DemFetcher.create())
     }
 
     override suspend fun cached(areaId: Long, polygon: GeoPolygon, walkSamples: String?): TerrainLoad = withContext(Dispatchers.IO) {

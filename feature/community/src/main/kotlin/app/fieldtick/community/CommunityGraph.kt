@@ -17,13 +17,10 @@ object CommunityGraph {
     @Volatile private var importedImages: CommunityImageLoader? = null
     @Volatile private var prefs: CommunityPrefs? = null
 
-    fun userAgent(context: Context): String = PoliteHttpClient.userAgent(appVersion(context))
-
     /** One photo loader for every source; it fetches only from the sources' declared photo hosts. */
     fun imageLoader(context: Context, sources: List<CommunitySource>): CommunityImageLoader = images ?: synchronized(this) {
         images ?: CachingImageLoader(
             File(context.applicationContext.cacheDir, "community/photos"),
-            userAgent(context),
             hosts = sources.flatMap { it.info.photoHosts }.toSet(),
         ).also { images = it }
     }
@@ -35,7 +32,6 @@ object CommunityGraph {
     fun importedPhotoLoader(context: Context): CommunityImageLoader = importedImages ?: synchronized(this) {
         importedImages ?: CachingImageLoader(
             File(context.applicationContext.cacheDir, "imported/photos"),
-            userAgent(context),
             anyHttpsHost = true,
             maxDiskBytes = 64L * 1024 * 1024,
         ).also { importedImages = it }
@@ -48,9 +44,6 @@ object CommunityGraph {
     /** The layers' state holder (create it activity-scoped so the layers survive tab switches). */
     fun viewModel(context: Context, sources: List<CommunitySource>): CommunityViewModel = CommunityViewModel(sources, prefs(context))
 
-    private fun appVersion(context: Context): String = runCatching {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName
-    }.getOrNull() ?: "0"
 }
 
 /** One preferences file per source ("zhava_layer" is the file the Žhavá layer has always used). */

@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.designsystem.LocalGloveMode
@@ -73,7 +74,9 @@ internal fun MapLegend(
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Info, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.size(8.dp))
-                    Text("$title · ${kinds.size}", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    // Large fonts: the count only (the pill would run into the Near me / locate buttons); the name stays spoken.
+                    val label = if (LocalDensity.current.fontScale >= 1.5f) "${kinds.size}" else "$title · ${kinds.size}"
+                    Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 }
             }
         } else {

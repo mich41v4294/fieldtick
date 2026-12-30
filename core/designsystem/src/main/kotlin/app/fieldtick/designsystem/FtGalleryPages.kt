@@ -40,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LevelPalette
 
 // The remaining gallery pages (2 buttons, 3 labels and misc, 4 tokens). Strings are English: the gallery is a dev tool.
 
@@ -236,9 +238,30 @@ internal fun GalleryTokens() {
             "tintLight" to FtAlpha.tintLight, "subtle" to FtAlpha.subtle, "medium" to FtAlpha.medium, "strong" to FtAlpha.strong,
         ).forEach { (n, a) -> Swatch(n, a.toString(), Modifier.size(FtSize.touch, FtSize.chip), MaterialTheme.colorScheme.primary.copy(alpha = a)) }
     }
-    FtSection(header = "Level palette (LevelColors)") {
-        listOf("calm" to LevelColors.calm, "notice" to LevelColors.notice, "warning" to LevelColors.warning, "danger" to LevelColors.danger, "lost" to LevelColors.lost)
-            .forEach { (n, c) -> Swatch(n, "", Modifier.size(FtSize.touch, FtSize.chip), c) }
+    FtSection(header = "Level palette (LevelPalette: LIGHT, DARK, ON_BLACK; LevelColors / levelColor / levelInk in the UI)") {
+        val surfaces = mapOf(
+            LevelPalette.Variant.LIGHT to Color(0xFFFFFFFF),
+            LevelPalette.Variant.DARK to Color(0xFF10140F),
+            LevelPalette.Variant.ON_BLACK to Color(0xFF000000),
+        )
+        val labels = listOf("calm", "notice", "warning", "danger", "lost")
+        LevelPalette.Variant.entries.forEach { variant ->
+            Text(variant.name, style = MaterialTheme.typography.labelLarge)
+            Row(
+                Modifier.background(surfaces.getValue(variant)).padding(FtSpacing.s),
+                horizontalArrangement = Arrangement.spacedBy(FtSpacing.s),
+            ) {
+                AlarmLevel.entries.forEachIndexed { i, level ->
+                    val fill = Color(LevelPalette.color(level, variant))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(FtSize.touch, FtSize.chip).clip(CircleShape).background(fill), contentAlignment = Alignment.Center) {
+                            Text("Aa", color = Color(LevelPalette.ink(level, variant)))
+                        }
+                        Text(labels[i], style = MaterialTheme.typography.labelSmall, color = fill)
+                    }
+                }
+            }
+        }
     }
     FtSection(header = "Tone colours (container, content, accent)") {
         FtTone.values().forEach { tone ->

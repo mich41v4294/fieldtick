@@ -18,7 +18,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.levelColor
+import app.fieldtick.model.AlarmLevel
 
 /*
  * Simple vector illustrations of the two protocol geometries (no bitmap assets). Colours come from the theme, so
@@ -37,7 +38,7 @@ fun SpecimenIllustration(description: String, modifier: Modifier = Modifier) {
     val rockEdge = MaterialTheme.colorScheme.tertiary
     val bag = MaterialTheme.colorScheme.outline
     val mark = MaterialTheme.colorScheme.primary
-    val hot = LevelColors.warning
+    val hot = levelColor(AlarmLevel.WARNING)
     Canvas(modifier.fillMaxWidth().aspectRatio(2.2f).semantics { contentDescription = description }) {
         val w = size.width
         val h = size.height

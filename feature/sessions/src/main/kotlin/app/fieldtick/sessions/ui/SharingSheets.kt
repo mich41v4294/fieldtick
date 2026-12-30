@@ -2,6 +2,8 @@ package app.fieldtick.sessions.ui
 
 import app.fieldtick.designsystem.FtAlertDialog
 import android.content.ClipData
+import app.fieldtick.designsystem.FtSize
+import app.fieldtick.designsystem.FtLoadingIndicator
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
@@ -190,7 +192,7 @@ fun ExportSheetContent(
                     )
                     if (exporting == f) {
                         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            FtLoadingIndicator(size = FtSize.iconSmall)
                             Text(stringResource(R.string.st_exporting), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         }
                     }

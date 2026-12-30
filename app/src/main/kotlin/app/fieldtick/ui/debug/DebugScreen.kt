@@ -57,7 +57,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.fieldtick.R
 import app.fieldtick.ble.FoundDevice
-import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.levelColor
+import app.fieldtick.designsystem.levelInk
 import app.fieldtick.service.formatDose
 import app.fieldtick.engine.HistoryPoint
 import app.fieldtick.engine.SurveyState
@@ -239,7 +240,7 @@ private fun targetName(s: SurveyState): String = when (val t = s.target) {
 @Composable
 private fun Hero(state: SurveyState) {
     val level = state.alarms.level
-    val color by animateColorAsState(LevelColors.of(level), label = "level")
+    val color by animateColorAsState(levelColor(level), label = "level")
     val shape = when (level) {
         AlarmLevel.NONE -> MaterialShapes.Cookie12Sided
         AlarmLevel.NOTICE -> MaterialShapes.SoftBurst
@@ -262,7 +263,7 @@ private fun Hero(state: SurveyState) {
                 .background(if (live || level == AlarmLevel.CONNECTION_LOST) color else MaterialTheme.colorScheme.surfaceContainerHighest),
         )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            val onColor = if (live || level == AlarmLevel.CONNECTION_LOST) Color.White else MaterialTheme.colorScheme.onSurface
+            val onColor = if (live || level == AlarmLevel.CONNECTION_LOST) levelInk(level) else MaterialTheme.colorScheme.onSurface
             Text(
                 if (r != null) formatDose(r.doseRateMicroSvH) else UnitFormat.DASH,
                 fontSize = 64.sp, fontWeight = FontWeight.Black, color = onColor,
@@ -306,7 +307,7 @@ private fun Metric(label: String, value: String, unit: String?, modifier: Modifi
 
 @Composable
 private fun HistoryCard(history: List<HistoryPoint>, level: AlarmLevel) {
-    val line = LevelColors.of(level)
+    val line = levelColor(level)
     val band = line.copy(alpha = 0.18f)
     val grid = MaterialTheme.colorScheme.outlineVariant
     Card(Modifier.fillMaxWidth()) {

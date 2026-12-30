@@ -1,6 +1,8 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtCard
 import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.export.ShareTrim
 import app.fieldtick.export.TrimSpec
 import app.fieldtick.model.UnitFormat
@@ -116,7 +118,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.designsystem.connectedToggleButtonShapes
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.sessions.R
@@ -604,7 +605,7 @@ private fun ChartBlock(state: SessionDetailUiState, playback: SessionPlayback) {
             ) { Text(stringResource(R.string.st_chart_log), style = MaterialTheme.typography.labelLarge) }
         }
     })
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column {
             DoseRateChart(
                 points = state.chart,
@@ -698,13 +699,13 @@ private fun ProfileBlock(state: SessionDetailUiState, playback: SessionPlayback)
             ) { Text(stringResource(R.string.st_profile_axis_time), style = MaterialTheme.typography.labelLarge) }
         }
     })
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 8.dp, end = 12.dp, top = 12.dp, bottom = 10.dp)) {
             Row(Modifier.padding(start = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 FtChartLegendItem(stringResource(R.string.st_profile_elevation) + " (m)") { FtLegendDot(MaterialTheme.colorScheme.secondary) }
                 // The dose line takes the map's band colours, so its swatch is a short ramp.
                 FtChartLegendItem(stringResource(R.string.st_chart_title) + " (" + unit.label + ")") {
-                    FtLegendLine(listOf(LevelColors.of(AlarmLevel.NONE), LevelColors.of(AlarmLevel.NOTICE), LevelColors.of(AlarmLevel.WARNING)))
+                    FtLegendLine(listOf(levelColor(AlarmLevel.NONE), levelColor(AlarmLevel.NOTICE), levelColor(AlarmLevel.WARNING)))
                 }
             }
             ElevationProfileChart(
@@ -765,7 +766,7 @@ private fun ProfileBlock(state: SessionDetailUiState, playback: SessionPlayback)
 @Composable
 private fun ProfileEmptyBlock() {
     SectionTitle(stringResource(R.string.st_profile_title))
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Terrain, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Column {
@@ -830,7 +831,7 @@ private fun MiniFindCard(f: FindItem, display: SessionsDisplay, onClick: () -> U
         Column {
             Box {
                 PhotoImage(f.coverPhoto, null, Modifier.fillMaxWidth().height(96.dp), maxSidePx = 400)
-                Box(Modifier.padding(6.dp).size(10.dp).background(LevelColors.of(f.level), CircleShape))
+                Box(Modifier.padding(6.dp).size(10.dp).background(levelColor(f.level), CircleShape))
             }
             Column(Modifier.padding(10.dp)) {
                 Text(findTitle(f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -911,10 +912,10 @@ private fun TimelineBlock(events: List<TimelineEvent>, display: SessionsDisplay,
     val shown = if (expanded || events.size <= COLLAPSED_EVENTS) events else events.take(COLLAPSED_EVENTS)
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 8.dp).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
             shown.forEachIndexed { i, e ->
-                val accent = if (e.level >= AlarmLevel.NOTICE) LevelColors.of(e.level) else MaterialTheme.colorScheme.secondary
+                val accent = if (e.level >= AlarmLevel.NOTICE) levelColor(e.level) else MaterialTheme.colorScheme.secondary
                 val row = Modifier.fillMaxWidth().height(IntrinsicSize.Min)
                 Surface(
                     onClick = { e.findId?.let(onOpenFind) },

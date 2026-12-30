@@ -1,5 +1,6 @@
 package app.fieldtick
 
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.engine.android.registerBroadcast
 import app.fieldtick.engine.android.BroadcastSource
 import app.fieldtick.model.coroutines.runCatchingCancellable
@@ -31,6 +32,7 @@ import app.fieldtick.ui.checksource.CheckSourceReminderWorker
 import app.fieldtick.detector.linegeiger.LineGeigerDriver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import app.fieldtick.session.Target
 import app.fieldtick.prefs.KeyValueStore
 import app.fieldtick.prefs.PrefsFiles
@@ -189,6 +191,18 @@ class FieldTickApp : Application() {
         }
     }
 
+    /**
+     * Never called on a device (the process is simply killed). Robolectric calls it when a test's application is torn
+     * down: the app-scope coroutines started in [onCreate] (IO warm-up, notifiers, prefs collectors) then stop instead
+     * of failing against the removed storage, and a late failure cannot surface in a later test of the same JVM
+     * (`UncaughtExceptionsBeforeTest`).
+     */
+    override fun onTerminate() {
+        if (realGraphLazy.isInitialized()) realGraphLazy.value.appScope.cancel()
+        graphOverride?.appScope?.cancel()
+        super.onTerminate()
+    }
+
     /** Channels and channel groups (names follow the locale; re-run on locale change by [onConfigurationChanged]). */
     private fun createChannels() = NotificationChannels.ensure(this)
 
@@ -236,7 +250,7 @@ class FieldTickApp : Application() {
         if (p.getBoolean("sim", false)) return Target.simulatorFor(p.getString("simDriver", null) ?: Target.SIMULATOR_DRIVER)
         if (p.getString("kind", "ble") == "usb") {
             val deviceId = p.getString("usbDeviceId", null) ?: return null
-            val driver = p.getString("driver", null) ?: Target.DEFAULT_DRIVER
+            val driver = p.getString("driver", null) ?: DEFAULT_DRIVER
             return Target.Usb(
                 deviceId = deviceId,
                 name = p.getString("name", deviceId) ?: deviceId,
@@ -292,7 +306,7 @@ class FieldTickApp : Application() {
         return Target.Ble(
             address = addr,
             name = name,
-            driverId = driver ?: Target.DEFAULT_DRIVER,
+            driverId = driver ?: DEFAULT_DRIVER,
             configId = p.getString("configId", null),
             configJson = p.getString("configJson", null),
             configDisplayName = p.getString("configDisplayName", null),

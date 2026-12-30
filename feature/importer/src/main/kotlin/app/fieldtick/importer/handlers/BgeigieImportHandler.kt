@@ -1,8 +1,8 @@
 package app.fieldtick.importer.handlers
 
-import app.fieldtick.data.db.DEFAULT_DRIVER
 import app.fieldtick.data.db.SamplePoint
 import app.fieldtick.data.db.Session
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.export.BgeigieLogReader
 import app.fieldtick.importer.FileSniff
 import app.fieldtick.importer.ImportBackend

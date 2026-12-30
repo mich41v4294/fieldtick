@@ -1,5 +1,7 @@
 package app.fieldtick.sessions.ui.chart
 
+import androidx.compose.ui.graphics.luminance
+import app.fieldtick.designsystem.LevelColors
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -41,7 +43,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.fieldtick.data.db.ChartPoint
 import app.fieldtick.designsystem.FtChartStroke
-import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.designsystem.rememberFtChartStyle
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
@@ -86,6 +87,7 @@ fun DoseRateChart(
     val zone = LocalDisplayZone.current
     val env = remember(points) { ChartEnvelope.fromChartPoints(points) }
     val colors = MaterialTheme.colorScheme
+    val dark = colors.surface.luminance() < 0.5f
     val measurer = rememberTextMeasurer()
     val chart = rememberFtChartStyle()
     val labelStyle = chart.axisText
@@ -224,7 +226,7 @@ fun DoseRateChart(
             val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
             for ((v, level) in guides) {
                 val yy = y(v)
-                drawLine(LevelColors.of(level).copy(alpha = 0.8f), Offset(leftPad, yy), Offset(leftPad + plotW, yy), FtChartStroke.guide.toPx(), pathEffect = dash)
+                drawLine(LevelColors.of(level, dark).copy(alpha = 0.8f), Offset(leftPad, yy), Offset(leftPad + plotW, yy), FtChartStroke.guide.toPx(), pathEffect = dash)
             }
             backgroundMicroSvH?.takeIf { it > 0 }?.let { bg ->
                 val yy = y(bg)
@@ -234,7 +236,7 @@ fun DoseRateChart(
             }
 
             // Envelope + average line per continuous segment.
-            val lineBrush = levelBrush(guides, ::y, topPad, plotH, colors.primary)
+            val lineBrush = levelBrush(guides, ::y, topPad, plotH, colors.primary, dark)
             val bandColor = chart.band(colors.primary)
             for (seg in segments) {
                 if (seg.size == 1) {
@@ -273,7 +275,7 @@ fun DoseRateChart(
             val px = x(peak.tMs)
             val py = y(peak.max)
             drawCircle(chart.halo, 4.5.dp.toPx(), Offset(px, py))
-            drawCircle(LevelColors.of(levelFor(peak.max, guides)).takeIf { guides.isNotEmpty() && peak.max >= guides.first().first } ?: colors.primary, 3.dp.toPx(), Offset(px, py))
+            drawCircle(LevelColors.of(levelFor(peak.max, guides), dark).takeIf { guides.isNotEmpty() && peak.max >= guides.first().first } ?: colors.primary, 3.dp.toPx(), Offset(px, py))
             val pm = measurer.measure(
                 SessionFormat.doseRate(peak.max, locale, doseUnit),
                 labelStyle.copy(color = colors.onSurface, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
@@ -306,16 +308,17 @@ private fun levelBrush(
     top: Float,
     plotH: Float,
     base: Color,
+    dark: Boolean,
 ): Brush {
     if (guides.isEmpty()) return Brush.verticalGradient(listOf(base, base))
     // Stops from top (0) to bottom (1) of the full canvas height range [top, top+plotH].
     val stops = ArrayList<Pair<Float, Color>>()
     val sorted = guides.sortedByDescending { it.first }
-    var prevColor = LevelColors.of(sorted.first().second)
+    var prevColor = LevelColors.of(sorted.first().second, dark)
     stops += 0f to prevColor
     for ((i, g) in sorted.withIndex()) {
         val f = ((y(g.first) - top) / plotH).coerceIn(0f, 1f)
-        val below = if (i + 1 < sorted.size) LevelColors.of(sorted[i + 1].second) else base
+        val below = if (i + 1 < sorted.size) LevelColors.of(sorted[i + 1].second, dark) else base
         stops += f to prevColor
         stops += f to below
         prevColor = below

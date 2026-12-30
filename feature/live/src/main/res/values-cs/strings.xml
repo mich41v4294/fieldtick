@@ -36,7 +36,7 @@
     <string name="live_unit_spoken_cps_fraction">impulzu za sekundu</string>
 
     <!-- Metric tiles -->
-    <string name="live_tile_background">× pozadí</string>
+    <string name="live_tile_background">×\u00A0pozadí</string>
     <string name="live_tile_sigma">Jistota nálezu (σ)</string>
     <string name="live_tile_session_dose">dávka %1$s</string>
     <string name="live_pip_session_dose">Dávka %1$s</string>

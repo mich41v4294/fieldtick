@@ -1,5 +1,6 @@
 package app.fieldtick.ui.detectoradd
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -66,7 +67,11 @@ class DetectorRequestFailedCaptureTest {
         org.robolectric.RuntimeEnvironment.setFontScale(font)
         compose.setContent {
             FieldTickTheme(display = DisplayConfig(dynamicColor = false), darkTheme = dark, colorScheme = if (dark) FieldTickPalettes.dark else FieldTickPalettes.light) {
-                DetectorRequestScreen(state(partial = true), Rec())
+                // The screen draws no background of its own (the app's scaffold does): without it the dark scheme's pale
+                // text landed on the white host window.
+                androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                    DetectorRequestScreen(state(partial = true), Rec())
+                }
             }
         }
         compose.waitForIdle()

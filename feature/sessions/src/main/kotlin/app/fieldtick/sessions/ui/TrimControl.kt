@@ -1,6 +1,7 @@
 package app.fieldtick.sessions.ui
 
 import androidx.compose.foundation.Canvas
+import app.fieldtick.designsystem.FtProgressBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Surface
@@ -152,7 +152,7 @@ fun TrimStartEndSection(state: ShareTrimState, mapSlot: TrimMapSlot? = null, mod
         Text(stringResource(R.string.st_trim_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (walks == null) {
             Text(stringResource(R.string.st_trim_loading), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            LinearProgressIndicator(Modifier.fillMaxWidth())
+            FtProgressBar(Modifier.fillMaxWidth())
             return@Column
         }
         val shown = walks.filter { !it.isEmpty }

@@ -21,6 +21,7 @@ import app.fieldtick.detector.DetectorException
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.GattProfile
+import app.fieldtick.detector.InboundDispatcher
 import app.fieldtick.detector.InboundPacket
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.MtuTooSmallException
@@ -84,7 +85,9 @@ class GattTransport(
     private fun completeOp(kind: GattOpQueue.Kind, target: UUID?, status: Int): Boolean = ops.complete(kind, target, status)
     private val connected = CompletableDeferred<Unit>()
     private val servicesDiscovered = CompletableDeferred<Int>()
-    @Volatile private var inbound: (InboundPacket) -> Unit = {}
+    // GATT notifications arrive per characteristic, not as a byte stream, so GattTransport is not a StreamTransportBase;
+    // it shares the inbound-handler failure policy (log, count, end the link after a run of failures) through this dispatcher.
+    private val inboundDispatcher = InboundDispatcher(log = log) { reason -> reportDisconnected(reason, null) }
     @Volatile private var linkListener: (TransportEvent) -> Unit = {}
     private val linkReported = AtomicBoolean(false)
 
@@ -94,20 +97,18 @@ class GattTransport(
     @Volatile override var mtu: Int = 23
         private set
 
-    override fun setInboundHandler(handler: (InboundPacket) -> Unit) { inbound = handler }
+    override fun setInboundHandler(handler: (InboundPacket) -> Unit) { inboundDispatcher.handler = handler }
     override fun setLinkListener(listener: (TransportEvent) -> Unit) { linkListener = listener }
 
     /**
      * Hands a notification to the driver. This runs on a Binder thread, where an exception would crash the process:
-     * a throwing handler (a parser bug) becomes a link error instead, which ends the session cleanly.
+     * [InboundDispatcher] applies the shared failure policy (tolerate isolated parser failures, end the link after a run).
      */
     internal fun deliverInbound(packet: InboundPacket) {
         try {
-            inbound(packet)
-        } catch (e: Throwable) {
-            if (e is kotlinx.coroutines.CancellationException) return
-            log("GATT inbound handler failed: ${e.javaClass.simpleName}: ${e.message}")
-            reportDisconnected("inbound handler failed: ${e.message ?: e.javaClass.simpleName}", null)
+            inboundDispatcher.deliver(packet)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // never a failure, and must not propagate into the Binder thread
         }
     }
 

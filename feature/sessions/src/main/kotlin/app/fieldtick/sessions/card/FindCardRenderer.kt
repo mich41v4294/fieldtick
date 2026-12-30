@@ -16,10 +16,9 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.Size
-import androidx.compose.ui.graphics.toArgb
-import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.export.FindCard
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LevelPalette
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -57,7 +56,8 @@ data class FindCardStyle(
 )
 
 /** Fixed level colour (the same semantic colours as the app) as ARGB. */
-fun levelArgb(level: AlarmLevel): Int = LevelColors.of(level).toArgb()
+/** Find cards are drawn on a light paper background. */
+fun levelArgb(level: AlarmLevel): Int = LevelPalette.color(level, LevelPalette.Variant.LIGHT)
 
 /**
  * Renders a shareable "find card": [photo] full-bleed (centre-cropped) or, without a photo, a

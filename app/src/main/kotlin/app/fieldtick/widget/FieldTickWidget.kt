@@ -48,8 +48,8 @@ import androidx.glance.unit.ColorProvider
 import androidx.glance.color.ColorProvider
 import app.fieldtick.R
 import app.fieldtick.app
-import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LevelPalette
 import app.fieldtick.model.Trend
 import java.util.Date
 import kotlinx.coroutines.channels.awaitClose
@@ -271,16 +271,10 @@ private fun LevelShape(p: WidgetPresentation, size: androidx.compose.ui.unit.Dp)
 private fun secondary(size: androidx.compose.ui.unit.TextUnit) =
     TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = size)
 
-/** Level colours for the light and dark widget surface (the dark ones are lighter so that they keep their contrast). */
+/** Level colours for the light and dark widget surface (shared [LevelPalette]). */
 internal fun levelColor(level: AlarmLevel): ColorProvider = ColorProvider(
-    day = LevelColors.of(level),
-    night = when (level) {
-        AlarmLevel.NONE -> Color(0xFF66BB9A)
-        AlarmLevel.NOTICE -> Color(0xFFFFB74D)
-        AlarmLevel.WARNING -> Color(0xFFFF8A65)
-        AlarmLevel.DANGER -> Color(0xFFEF5350)
-        AlarmLevel.CONNECTION_LOST -> Color(0xFFCE93D8)
-    },
+    day = Color(LevelPalette.color(level, LevelPalette.Variant.LIGHT)),
+    night = Color(LevelPalette.color(level, LevelPalette.Variant.DARK)),
 )
 
 internal fun levelDrawable(level: AlarmLevel): Int = when (level) {

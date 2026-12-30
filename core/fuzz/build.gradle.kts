@@ -27,6 +27,7 @@ dependencies {
     testImplementation(project(":core:spake2"))
     testImplementation(project(":core:adb"))
     testImplementation(project(":core:capture"))
+    testImplementation(project(":core:json"))
     testImplementation(project(":core:brother"))
     testImplementation(project(":core:protocol"))
     testImplementation(project(":core:detector"))

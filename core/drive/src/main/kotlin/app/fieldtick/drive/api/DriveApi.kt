@@ -1,5 +1,6 @@
 package app.fieldtick.drive.api
 
+import app.fieldtick.json.str
 import app.fieldtick.drive.DriveConfig
 import app.fieldtick.drive.auth.AccessTokenSource
 import app.fieldtick.drive.auth.DriveAuthException
@@ -525,7 +526,5 @@ class DriveApi(
             is IOException -> networkError(e)
             else -> DriveApiException(e.message ?: "Drive error", 0, retryable = true, cause = e)
         }
-
-        private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
     }
 }

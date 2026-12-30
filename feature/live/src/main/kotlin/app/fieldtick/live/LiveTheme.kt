@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DisplayConfig
 
@@ -117,12 +117,8 @@ data class LevelPalette(
 internal fun levelPalette(level: AlarmLevel): LevelPalette {
     val scheme = MaterialTheme.colorScheme
     val sunlight = LocalLiveTokens.current.sunlight
-    val dark = scheme.surface.luminance() < 0.5f
-    val base = LevelColors.of(level)
-    // In light mode, use a brighter, more yellowish amber for solid NOTICE fills (hero/banner)
-    // so dark ink sits on clear amber instead of muddy brown; soft tiles and charts keep LevelColors.notice.
-    val fill = if (level == AlarmLevel.NOTICE && !dark) Color(0xFFF2B01E) else base
-    return levelPalette(fill, scheme.surface, sunlight, accentBase = base)
+    val base = levelColor(level)
+    return levelPalette(base, scheme.surface, sunlight, accentBase = base)
 }
 
 internal fun levelPalette(

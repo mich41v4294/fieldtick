@@ -3,6 +3,8 @@
 package app.fieldtick.ui.connect
 
 import android.Manifest
+import app.fieldtick.designsystem.FtEmptyHint
+import app.fieldtick.designsystem.FtErrorState
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -102,6 +104,8 @@ import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.audiopulse.InputMode
 import app.fieldtick.audiopulse.android.InputKind
+import app.fieldtick.designsystem.FtTone
+import app.fieldtick.designsystem.ftToneColors
 import app.fieldtick.designsystem.ExperimentalBadge
 import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtModalSheet
@@ -566,8 +570,9 @@ private fun BluetoothTabContent(
             icon = Icons.Rounded.Bluetooth,
             title = if (gateMessage != null) stringResource(gateMessage.text) else stringResource(R.string.ft_setup_connect_permission_title),
             body = if (gateMessage == null) stringResource(R.string.ft_setup_connect_permission_body) else null,
-            container = cs.errorContainer,
-            content = cs.onErrorContainer,
+            // A permission request is something to allow, not an error: the warning tone, not the error red.
+            container = ftToneColors(FtTone.Warn).container,
+            content = ftToneColors(FtTone.Warn).content,
             modifier = Modifier.semantics { testTag = "bt_permission_card" },
             action = {
                 if (gateMessage?.opensSettings == true) {
@@ -641,16 +646,9 @@ private fun BluetoothTabContent(
     if (scan.scanning && scan.devices.isEmpty()) {
         Text(stringResource(R.string.ft_setup_connect_scanning), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
     }
-    scan.error?.let {
-        Text(it, style = MaterialTheme.typography.bodyMedium, color = cs.error)
-    }
+    scan.error?.let { FtErrorState(it) }
     if (!scan.scanning && state.searched && scan.devices.isEmpty() && scan.error == null) {
-        Text(
-            stringResource(R.string.ft_setup_connect_none),
-            style = MaterialTheme.typography.bodyMedium,
-            color = cs.onSurfaceVariant,
-            modifier = Modifier.semantics { testTag = "bt_empty_state" },
-        )
+        FtEmptyHint(stringResource(R.string.ft_setup_connect_none), Modifier.semantics { testTag = "bt_empty_state" }, icon = Icons.Rounded.Bluetooth)
         ScanEmptyHelp(onSupported = actions.onReportDetectorBug, onNotSupported = actions.onRequestDetectorSupport)
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
@@ -687,7 +685,7 @@ private fun BluetoothTabContent(
         },
     )
     if (state.sppDevices.isEmpty()) {
-        Text(stringResource(R.string.ft_connect_bt_spp_empty), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        FtEmptyHint(stringResource(R.string.ft_connect_bt_spp_empty), icon = Icons.Rounded.Bluetooth)
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
             state.sppDevices.forEach { dev ->
@@ -814,12 +812,7 @@ private fun UsbTabContent(
 
     SectionHeader(title = stringResource(R.string.ft_connect_usb_header))
     if (state.usbDevices.isEmpty()) {
-        Text(
-            stringResource(R.string.ft_connect_usb_empty),
-            style = MaterialTheme.typography.bodyMedium,
-            color = cs.onSurfaceVariant,
-            modifier = Modifier.semantics { testTag = "usb_empty_state" },
-        )
+        FtEmptyHint(stringResource(R.string.ft_connect_usb_empty), Modifier.semantics { testTag = "usb_empty_state" }, icon = Icons.Rounded.Usb)
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
             state.usbDevices.forEach { dev ->
@@ -943,12 +936,7 @@ private fun NetworkTabContent(
         Spacer(Modifier.size(6.dp))
     }
     if (state.networkDevices.isEmpty()) {
-        Text(
-            stringResource(R.string.ft_connect_net_empty),
-            style = MaterialTheme.typography.bodyMedium,
-            color = cs.onSurfaceVariant,
-            modifier = Modifier.semantics { testTag = "net_empty_state" },
-        )
+        FtEmptyHint(stringResource(R.string.ft_connect_net_empty), Modifier.semantics { testTag = "net_empty_state" }, icon = Icons.Rounded.Wifi)
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
             state.networkDevices.forEach { dev ->
@@ -1055,8 +1043,9 @@ private fun AudioTabContent(
             icon = Icons.Rounded.Mic,
             title = stringResource(R.string.ft_connect_audio_perm_title),
             body = stringResource(R.string.ft_connect_audio_perm_body),
-            container = cs.errorContainer,
-            content = cs.onErrorContainer,
+            // A permission request is something to allow, not an error: the warning tone, not the error red.
+            container = ftToneColors(FtTone.Warn).container,
+            content = ftToneColors(FtTone.Warn).content,
             modifier = Modifier.semantics { testTag = "audio_permission_card" },
             action = {
                 FilledTonalButton(
@@ -1091,12 +1080,7 @@ private fun AudioTabContent(
 
     SectionHeader(title = stringResource(R.string.ft_connect_audio_header))
     if (state.audioDevices.isEmpty()) {
-        Text(
-            stringResource(R.string.ft_connect_audio_empty),
-            style = MaterialTheme.typography.bodyMedium,
-            color = cs.onSurfaceVariant,
-            modifier = Modifier.semantics { testTag = "audio_empty_state" },
-        )
+        FtEmptyHint(stringResource(R.string.ft_connect_audio_empty), Modifier.semantics { testTag = "audio_empty_state" }, icon = Icons.Rounded.Mic)
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
             state.audioDevices.forEach { dev ->

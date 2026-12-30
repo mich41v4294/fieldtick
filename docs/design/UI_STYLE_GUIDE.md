@@ -5,14 +5,14 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 ## Theme
 - `FieldTickTheme` wraps `MaterialExpressiveTheme` with `MotionScheme.expressive()`. Dynamic colour on Android 12+, brand moss-green palette otherwise (and in previews/tests). Sunlight mode is a separate always-light, black-outline scheme.
 - Typography stays Roboto (system, no font download). Use the `*Emphasized` styles for titles, hero numbers and values (`titleLargeEmphasized`, `displayMediumEmphasized`, `labelLargeEmphasized`); plain styles for body text.
-- Radiation level colours come only from `LevelColors`; they are never taken from the wallpaper. Status colours (`FtTone`) are tints with onSurface text; the accent colour is used on icons and swatches only. State is never colour alone: always icon or text too.
+- Radiation level colours come only from `LevelPalette` (`:core:model`, plain ARGB ints, shared by phone, widget, car, Android Auto, watch and notifications) with three variants: `LIGHT`, `DARK` and `ON_BLACK` (watch, always-on display, car night). In Compose use `levelColor(level)` / `levelInk(level)` (they follow the theme surface); `LevelColors` is the same table as `Color`. Every colour keeps 3:1 on its surfaces and the ink on a filled level colour 4.5:1 (`LevelPaletteContrastTest`). Level colours are never taken from the wallpaper. Status colours (`FtTone`) are tints with onSurface text; the accent colour is used on icons and swatches only. State is never colour alone: always icon or text too.
 
 ## Which component
 | Need | Use |
 |---|---|
 | Screen frame, app bar, snackbars, keyboard insets | `FtScreenScaffold` (new screens use it; Settings pages and the sessions list already do, the other existing screens still build their own frame; migrating them is planned). `barBehavior` (`FtBarBehavior`: `Collapsing` default, `Pinned`, `EnterAlways`), `contentMaxWidth` (centred column on tablets), `navigationIcon` (replaces the back arrow, e.g. cancel selection), `topBarFooter` (tab row under the bar). Titles are headings. |
 | Back arrow in a top bar | `FtBackButton` (one shared "Back" label; never a hand-made `IconButton` + `ArrowBack`) |
-| Titled group of free content | `FtSection` |
+| Titled group of free content | `FtSection` (header, card, supporting text); a bare card without a title is `FtCard` (`FtSection` is built on it) |
 | Group of list rows (settings, pickers) | `FtRowGroup` + `FtSwitchRow` / `FtSliderRow` / `FtNavRow` / `FtValueRow` / `FtRadioRow` / `FtContentRow` (Settings still has its own row set; unifying it is planned) |
 | Read-only state (connected, low battery) | `FtStatusChip` (not a button) |
 | Person | `FtAvatar` |
@@ -20,8 +20,10 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 | A dose in everyday terms (X-rays, flights, background) | `FtDoseComparison` (see docs/design/DOSE_COMPARISONS.md); one shared component, do not rebuild it per screen |
 | Colour key | `FtLegend` |
 | Message that needs attention, with an action | `FtBanner` (actions are pill buttons, right-aligned, wrapping, 48 dp min height: one filled primary plus optional outlined `FtBannerAction` secondaries); transient confirmation: snackbar |
-| Nothing here yet | `FtEmptyState` (one primary action at most) |
-| Waiting | `FtLoadingIndicator` / `FtLoadingBox`; progress `FtProgressBar` |
+| Nothing here yet (whole screen) | `FtEmptyState` (one primary action at most) |
+| Nothing here yet (sheet, card, short list) | `FtEmptyHint` (24 dp icon + one sentence) |
+| Failed | `FtErrorState(message, onRetry)` (icon, text, optional pill button, same button as `FtEmptyState`) |
+| Waiting | `FtLoadingRow` (inline, sheets and cards), `FtLoadingIndicator` (alone or centred, `contained = true` for a block); progress `FtProgressBar` (never a raw `LinearProgressIndicator`) |
 | Related actions side by side | `FtButtonRow` (max three; one Filled; kinds Filled, Tonal, Outlined and Text, the last a plain text button for the lowest-emphasis action) |
 | Detail window on the map (find, imported GPX point, community point or area, geology unit, peak estimate, group member, revisit spot, coverage/sweep info) `FtMapDetailSheet` (title, subtitle, leading glyph, content, pill-button actions); custom header: `FtMapSheet`. Non-modal, so the map stays pannable; drag handle, pull down and close button come built in (`draggable = false` for a card that must not be pulled away, e.g. the live navigation card: no handle, close button only). Panels without a title (community intro, near me, legend) use `FtMapSheet` directly |
 | Picker, form or settings panel over a screen | `FtModalSheet` (modal; same container, handle and header as the map sheets via `FtSheetChrome`). Content that scrolls itself or pins actions below a scrolling body sets `scrollContent = false`; shared content composables that pad themselves set `padContent = false`; `showHandle = false` only for landscape phones |
@@ -41,7 +43,7 @@ Use the theme scale, not hand-made radii: small (8) chips, medium (12) inputs, l
 Use springs from `MaterialTheme.motionScheme` (`fastSpatialSpec`, `defaultEffectsSpec`), not hand-tuned tweens. Decorative infinite animation must stop when the user disables animations (`rememberReduceMotion()`; `FtLoadingIndicator` and `FtProgressBar` do it already). Sliders that couple to each other must update live from `onValueChange`, not on release.
 
 ## Elevation and surfaces
-Prefer tonal surfaces over shadows: page `surfaceContainer`, cards `surfaceContainerHigh` (a number of existing cards still use `surfaceContainerLow`; they move to the standard when touched). In sunlight mode every container is white, so cards and chips get a 2 dp black outline (`ftSunlightBorder()`); do not add your own.
+Prefer tonal surfaces over shadows: page `surfaceContainer`, cards `surfaceContainerHigh` via `FtCard` (28 dp, optional `onClick`, adds the sunlight outline; no tone: notices are `FtBanner`, status tints are `FtMetricTile`; a number of existing cards still use `surfaceContainerLow`; they move to the standard when touched). In sunlight mode every container is white, so cards and chips get a 2 dp black outline (`ftSunlightBorder()`); do not add your own.
 
 Shadows only through `FtElevation` (`chip` 2, `floating` 6, `sheet` 8 dp; `tonal` 2 dp for sheets). `FtModalSheet` and `FtMapSheet` share one chrome (`FtSheetChrome`, `FtSheetHandle`, `FtSheetHeader`, `FtSheetTitle`: `surfaceContainerLow` container, 36 x 4 dp handle in a 48 dp touch strip (56 dp in glove mode), 16 dp side padding, `titleMedium` heading, 48 dp close button); the only difference is that the non-modal map sheet casts the `sheet` shadow because no scrim separates it from the map.
 
@@ -63,5 +65,6 @@ Hand-drawn (canvas) charts take their chrome from `rememberFtChartStyle()`: grid
 
 ## Do / don't
 - Do use `FtStatusChip` for state; don't use a `FilterChip` that does nothing.
-- Do use `FtEmptyState` with one action; don't show an empty list with a bare grey sentence.
+- Do use `FtEmptyState` with one action (`FtEmptyHint` in sheets and cards); don't show an empty list with a bare grey sentence.
+- Don't hand-build a card with `Surface`/`Card` and a container colour: use `FtCard` (or `FtSection` when it has a title).
 - Don't build a new card/row/header inside a feature: add or extend a component here.

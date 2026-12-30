@@ -5,11 +5,14 @@ name: Smoke tests
 # Settings page, link-loss banner and recovery, About > privacy policy and licence texts, plus Accessibility Test
 # Framework checks on every screen it visits and the main screens at font scale 2.0. Needs no detector, phone or
 # network service. Kept apart from the @DemoVideo journeys of fgs-videos.yml.
-# Runs on pull requests that touch the app or its modules, and on main. Failure artifacts: test output, logcat,
+# Runs on pull requests that touch the app or its modules, and on main; on a pull request only when it is ready for review
+# and targets the default branch (drafts and stacked pull requests get the fast checks only; ci-retarget.yml starts it
+# when a pull request is retargeted to main). Failure artifacts: test output, logcat,
 # screenshots of the failing screens.
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "app/**"
       - "feature/**"
@@ -37,6 +40,9 @@ concurrency:
 jobs:
   smoke:
     name: Smoke tests (API 34 emulator)
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft && github.event.pull_request.base.ref == github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

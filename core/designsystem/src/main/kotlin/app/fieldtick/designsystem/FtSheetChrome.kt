@@ -43,13 +43,13 @@ internal object FtSheetChrome {
         @Composable get() = MaterialTheme.colorScheme.surfaceContainerLow
 }
 
-/** The drag handle bar; [onClick] (when set) makes it a button that closes the sheet, [label] is its TalkBack text. */
+/** The drag handle bar in a full-width strip of [ftMinTouchTarget] (48 dp, 56 dp in glove mode) height; [onClick] (when set) makes it a button that closes the sheet, [label] is its TalkBack text. */
 @Composable
 internal fun FtSheetHandle(label: String, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     Box(
         modifier
             .fillMaxWidth()
-            .height(FtSize.sheetHandleArea)
+            .height(ftMinTouchTarget())
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
             .semantics {
                 contentDescription = label

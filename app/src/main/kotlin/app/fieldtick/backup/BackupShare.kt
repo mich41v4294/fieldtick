@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Log
+import androidx.core.content.IntentCompat
 import app.fieldtick.FieldTickApp
 import kotlinx.coroutines.launch
 
@@ -54,8 +55,7 @@ object BackupShare {
 /** Receives the share-sheet's chosen target and records the backup ("Last backup … · shared to Drive"). */
 class BackupShareReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        @Suppress("DEPRECATION")
-        val chosen = intent.getParcelableExtra<ComponentName>(Intent.EXTRA_CHOSEN_COMPONENT)
+        val chosen = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_CHOSEN_COMPONENT, ComponentName::class.java)
         val size = intent.getLongExtra(BackupShare.EXTRA_SIZE, -1L).takeIf { it >= 0 }
         val label = BackupShare.appLabel(context.packageManager, chosen)
         val now = System.currentTimeMillis()

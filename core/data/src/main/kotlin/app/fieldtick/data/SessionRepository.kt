@@ -139,11 +139,6 @@ class SessionRepository internal constructor(
         )
     }
 
-    /** Finishes the active recording, if any. */
-    suspend fun finishActive(endWallMs: Long? = null) {
-        _active.value?.finish(endWallMs)
-    }
-
     /**
      * Crash recovery — call once on app start (before starting a new session). Every session without
      * `endWallMs` that is not the active one gets its stats recomputed from stored samples and is closed
@@ -210,7 +205,6 @@ class SessionRepository internal constructor(
     /** Your sessions that took part in a group outing. */
     fun observeGroupSessions(): Flow<List<Session>> = sessions.observeGroupSessions()
 
-    suspend fun sessionsOfGroupOuting(outingId: String): List<Session> = withContext(io) { sessions.forGroupOuting(outingId) }
     fun observeEvents(sessionId: Long): Flow<List<SessionEvent>> = eventDao.observe(sessionId)
     suspend fun events(sessionId: Long): List<SessionEvent> = withContext(io) { eventDao.all(sessionId) }
 
@@ -220,10 +214,6 @@ class SessionRepository internal constructor(
     /** Keyset page of samples (insertion order) for streaming large exports. */
     suspend fun samplesPage(sessionId: Long, afterRowId: Long = 0, limit: Int = PAGE): List<SamplePoint> =
         withContext(io) { sampleDao.page(sessionId, afterRowId, limit) }
-
-    /** Raw samples in a time window (e.g. the last minutes of a live session). */
-    fun observeSamples(sessionId: Long, fromMs: Long, toMs: Long = Long.MAX_VALUE): Flow<List<SamplePoint>> =
-        sampleDao.observeRange(sessionId, fromMs, toMs)
 
     /**
      * Chart data downsampled in SQL to at most ~[maxPoints] min/avg/max buckets over [fromMs, toMs].

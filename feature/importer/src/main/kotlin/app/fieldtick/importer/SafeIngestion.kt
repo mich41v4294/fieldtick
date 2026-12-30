@@ -20,8 +20,6 @@ import java.util.UUID
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
-import org.xmlpull.v1.XmlPullParser
-import org.xmlpull.v1.XmlPullParserFactory
 
 /** Per-type byte caps enforced during stream ingestion and handler parsing. */
 object ImportSizeCaps {
@@ -417,28 +415,10 @@ object ContentSniffer {
 
     private fun decodeSample(bytes: ByteArray): String = String(bytes, charsetOf(bytes))
 
-    /**
-     * Finds the first element with XmlPull instead of assuming that the XML prolog fits in the 16 KiB
-     * sniff header. Comments and processing instructions may be arbitrarily long; the parser still
-     * consumes only a bounded stream and never builds a DOM or a document-sized string.
-     */
+    /** First element (name, namespace) of the file, read with a bounded stream; see [XmlSecurity.firstElement]. */
     private fun sniffXmlRoot(file: File): Pair<String?, String?> = try {
         file.inputStream().buffered().use { input ->
-            val secured = XmlSecurity.cappedInputStream(input, ImportSizeCaps.HARD_INGEST_BYTES.toInt(), "XML")
-            // Strip comments before parsing so a large prolog comment never needs comment-sized heap
-            // here — and a failed sniff would misclassify a perfectly valid GPX/spectrum file as
-            // unsupported.
-            val stripped = XmlSecurity.commentStrippingInputStream(secured)
-            val parser = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }.newPullParser()
-            parser.setInput(stripped, null)
-            var result: Pair<String?, String?> = null to null
-            while (parser.eventType != XmlPullParser.END_DOCUMENT) {
-                if (parser.next() == XmlPullParser.START_TAG) {
-                    result = parser.name to parser.namespace
-                    break
-                }
-            }
-            result
+            XmlSecurity.firstElement(XmlSecurity.cappedInputStream(input, ImportSizeCaps.HARD_INGEST_BYTES.toInt(), "XML"))
         }
     } catch (_: Exception) {
         null to null

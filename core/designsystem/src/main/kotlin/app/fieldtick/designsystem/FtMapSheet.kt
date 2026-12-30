@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Test tags of [FtMapSheet]. */
@@ -59,6 +60,9 @@ object FtMapSheetTags {
  *
  * @param onClose null makes the card stay (no handle, no close button, no pull down): a navigation target the user must stop
  *   explicitly
+ * @param draggable false for a card that must not be closed by accident (a live navigation): no handle, no pull down; the
+ *   close button (when [onClose] is set) stays the only way to close it
+ * @param actionsArrangement how the [actions] row lays out its buttons (default: start-aligned like every map sheet)
  * @param scrollContent false when [content] scrolls itself (a lazy list)
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -71,6 +75,8 @@ fun FtMapSheet(
     header: (@Composable RowScope.() -> Unit)? = null,
     actions: (@Composable FlowRowScope.() -> Unit)? = null,
     scrollContent: Boolean = header != null,
+    draggable: Boolean = true,
+    actionsArrangement: Arrangement.Horizontal = Arrangement.spacedBy(FtSpacing.s),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -89,9 +95,14 @@ fun FtMapSheet(
         scope.launch {
             drag.animateTo(exitPx, tween(150))
             onClose()
+            // A caller that ignores onClose keeps the sheet in composition: bring it back instead of leaving it invisible.
+            // (When the caller removes it, this scope is cancelled before the delay ends.)
+            delay(500)
+            drag.snapTo(0f)
+            closing = false
         }
     }
-    val dragState = rememberDraggableState { delta -> if (!closing && onClose != null) scope.launch { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) } }
+    val dragState = rememberDraggableState { delta -> if (!closing && onClose != null && draggable) scope.launch { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) } }
     val pullLabel = stringResource(R.string.ft_ds_sheet_pull_down)
     Surface(
         modifier = modifier
@@ -110,7 +121,7 @@ fun FtMapSheet(
         Box {
             Column(Modifier.fillMaxWidth()) {
                 Column(
-                    if (onClose == null) Modifier else Modifier.draggable(
+                    if (onClose == null || !draggable) Modifier else Modifier.draggable(
                         orientation = Orientation.Vertical,
                         state = dragState,
                         onDragStopped = { velocity ->
@@ -118,7 +129,7 @@ fun FtMapSheet(
                         },
                     ),
                 ) {
-                    if (onClose == null) Spacer(Modifier.height(FtSpacing.m)) else FtSheetHandle(
+                    if (onClose == null || !draggable) Spacer(Modifier.height(FtSpacing.m)) else FtSheetHandle(
                         label = pullLabel,
                         onClick = ::dismiss,
                         modifier = Modifier.semantics { testTag = FtMapSheetTags.HANDLE },
@@ -130,7 +141,7 @@ fun FtMapSheet(
                 if (actions != null) {
                     FlowRow(
                         Modifier.fillMaxWidth().padding(start = FtSheetChrome.sidePadding, end = FtSheetChrome.sidePadding, top = FtSpacing.s, bottom = FtSpacing.l),
-                        horizontalArrangement = Arrangement.spacedBy(FtSpacing.s),
+                        horizontalArrangement = actionsArrangement,
                         verticalArrangement = Arrangement.spacedBy(FtSpacing.xs),
                         itemVerticalAlignment = Alignment.CenterVertically,
                     ) { actions() }

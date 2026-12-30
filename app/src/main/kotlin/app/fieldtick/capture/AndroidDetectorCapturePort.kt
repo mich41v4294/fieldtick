@@ -1,12 +1,15 @@
 package app.fieldtick.capture
 
+import app.fieldtick.appinfo.AppInfo
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
 import android.hardware.usb.UsbManager
 import android.os.SystemClock
 import app.fieldtick.FieldTickApp
 import app.fieldtick.R
+import app.fieldtick.codec.toHex
 import app.fieldtick.detector.DiscoveredEndpoint
+import app.fieldtick.model.FileStamp
 import app.fieldtick.ui.connect.SurveyPermissions
 import app.fieldtick.ui.detectoradd.CaptureFacts
 import app.fieldtick.ui.detectoradd.CaptureGroup
@@ -18,6 +21,8 @@ import app.fieldtick.ui.detectoradd.RequestCandidate
 import app.fieldtick.ui.detectoradd.ReviewGroup
 import app.fieldtick.ui.detectoradd.WrittenCapture
 import app.fieldtick.ui.diagnostics.AppDiagnosticsFiles
+import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,9 +35,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.withContext
-import app.fieldtick.model.FileStamp
-import java.time.ZoneId
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Real capture engine behind the detector request flow (see docs/design/DETECTOR_REQUEST_FLOW.md section 6.1).
@@ -252,7 +254,7 @@ class AndroidDetectorCapturePort(private val app: FieldTickApp) : DetectorCaptur
         return app.getString(R.string.dcap_removed, parts.joinToString(", "))
     }
 
-    private fun versionName(): String = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull().orEmpty()
+    private fun versionName(): String = AppInfo.of(app).versionName
 
     private companion object {
         const val PREVIEW_LINES = 12

@@ -12,6 +12,7 @@ import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorProfile
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DeviceSettingsSnapshot
 import app.fieldtick.detector.DiagnosticEntry
@@ -27,9 +28,7 @@ import app.fieldtick.detector.HandshakeResult
 import app.fieldtick.detector.LinkDiagnosticKind
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.ReadingStamper
-import app.fieldtick.detector.TransportEvent
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.Serializable
@@ -126,6 +125,7 @@ class GenericJsonHttpDriver(
     val configDisplayName: String = "JSON HTTP Detector",
 ) : DetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.UNKNOWN
     override val displayName = configDisplayName
     override val vendor = VENDOR
 
@@ -197,15 +197,7 @@ class GenericJsonHttpConnection(
                 incoming.trySend(Item.Ok(extracted))
             }
         }
-        transport.setLinkListener { ev ->
-            when (ev) {
-                is TransportEvent.Disconnected -> abort("link lost: ${ev.reason}")
-                is TransportEvent.PermissionLost -> abort("permission denied: ${ev.reason}")
-                is TransportEvent.Detached -> abort("detached: ${ev.reason}")
-                is TransportEvent.BlockedWhileLocked -> abort("blocked while locked: ${ev.reason}")
-                is TransportEvent.MtuChanged -> Unit
-            }
-        }
+        abortOnLinkEvents(transport)
     }
 
     private fun extract(raw: ByteArray): ExtractedReading? {
@@ -247,7 +239,7 @@ class GenericJsonHttpConnection(
         ?: config.url.substringBefore('?').substringBefore('#').substringAfter("://", config.url).let { it.substringAfter('@') }
 
     override fun onAbort(reason: String) {
-        incoming.close(DetectorLinkLostException(reason))
+        failChannels(reason, incoming)
     }
 
     override suspend fun onClose() {
@@ -292,12 +284,7 @@ class GenericJsonHttpConnection(
     override fun events(): Flow<DetectorEvent> = flow {
         while (true) {
             checkUsable()
-            val item = try {
-                incoming.receive()
-            } catch (e: ClosedReceiveChannelException) {
-                checkUsable()
-                throw DetectorLinkLostException("stream closed")
-            }
+            val item = receiveOrLinkLost("stream closed") { incoming.receive() }
             val now = env.clock.elapsedMs()
             val wall = env.clock.nowMs()
             when (item) {
@@ -337,42 +324,26 @@ class GenericJsonHttpConnection(
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
-    override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
-        DetectorCommand.ReadFirmwareInfo -> FirmwareInfo(
-            components = identity!!.firmware,
-            details = listOf(DiagnosticEntry("link.url", "URL", displayUrl)),
-            updatePath = FirmwareUpdatePath.Unknown,
-        ) as R
-        is DetectorCommand.ReadDiagnostics -> diagnostics() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(
-            identity!!,
-            env.clock.nowMs(),
-            buildMap {
-                put("url", displayUrl)
-                put("poll_period_ms", "$effectivePeriodMs")
-                config.cpmPath?.let { put("cpm_path", it) }
-                config.cpsPath?.let { put("cps_path", it) }
-                config.doseRateMicroSvHPath?.let { put("dose_rate_path", it) }
-                config.batteryPctPath?.let { put("battery_path", it) }
-                config.temperatureCPath?.let { put("temperature_path", it) }
-            },
-        ) as R
-        else -> throw IllegalStateException("${command.name} reached perform() without capability")
+    override suspend fun readFirmwareInfo(): FirmwareInfo = FirmwareInfo(
+        components = ident.firmware,
+        details = listOf(DiagnosticEntry("link.url", "URL", displayUrl)),
+        updatePath = FirmwareUpdatePath.Unknown,
+    )
+
+    override suspend fun settingsValues(): Map<String, String> = buildMap {
+        put("url", displayUrl)
+        put("poll_period_ms", "$effectivePeriodMs")
+        config.cpmPath?.let { put("cpm_path", it) }
+        config.cpsPath?.let { put("cps_path", it) }
+        config.doseRateMicroSvHPath?.let { put("dose_rate_path", it) }
+        config.batteryPctPath?.let { put("battery_path", it) }
+        config.temperatureCPath?.let { put("temperature_path", it) }
     }
 
-    private fun diagnostics(): DetectorDiagnostics = DetectorDiagnostics(
-        identity = identity!!,
+    override suspend fun readDiagnostics(experimental: Boolean): DetectorDiagnostics = DetectorDiagnostics(
+        identity = ident,
         sections = listOf(
-            DiagnosticSection(
-                DiagnosticSectionId.IDENTITY,
-                listOf(
-                    DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", GenericJsonHttpDriver.VENDOR),
-                    DiagnosticEntry(DiagnosticKeys.MODEL, "Model", configDisplayName),
-                    DiagnosticEntry(DiagnosticKeys.SERIAL, "Endpoint", identity!!.serial, sensitive = true),
-                    DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
-                ),
-            ),
+            identitySection("Endpoint", vendor = GenericJsonHttpDriver.VENDOR, model = configDisplayName),
             DiagnosticSection(
                 DiagnosticSectionId.LINK,
                 listOf(
@@ -383,7 +354,7 @@ class GenericJsonHttpConnection(
                 ),
             ),
         ),
-        firmware = FirmwareInfo(identity!!.firmware, updatePath = FirmwareUpdatePath.Unknown),
+        firmware = FirmwareInfo(ident.firmware, updatePath = FirmwareUpdatePath.Unknown),
         registers = null,
         configurationText = null,
         collectedAtWallMs = env.clock.nowMs(),

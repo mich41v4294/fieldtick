@@ -14,10 +14,12 @@ import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DeviceSettingsSnapshot
 import app.fieldtick.detector.DiagnosticSectionId
 import app.fieldtick.detector.DiscoveredEndpoint
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.MatchConfidence
+import app.fieldtick.detector.transportKind
 import app.fieldtick.detector.UnsupportedCapabilityException
 import app.fieldtick.detector.UsbId
 import app.fieldtick.model.Clock
@@ -152,6 +154,20 @@ abstract class DetectorConformanceSuite {
     // ---- static checks ---------------------------------------------------------------------------
 
     @Test
+    fun driverMetadataIsCoherent() {
+        val kind = driver.defaultTransportKind
+        assertWithMessage("driver must declare a default transport family").that(kind).isNotNull()
+        if (!driver.isSimulator) {
+            assertWithMessage("default transport family must be one of the driver's links")
+                .that(driver.links.map { it.transportKind }).contains(kind)
+        }
+        driver.minPollPeriodMs?.let { period ->
+            assertWithMessage("minPollPeriodMs is for HTTP-poll drivers").that(driver.links.any { it is LinkProfile.HttpPoll }).isTrue()
+            assertThat(period).isAtLeast(1L)
+        }
+    }
+
+    @Test
     fun linkProfilesAreValid() {
         assertWithMessage("driver must declare at least one link profile").that(driver.links).isNotEmpty()
         for (link in driver.links) {
@@ -215,6 +231,11 @@ abstract class DetectorConformanceSuite {
             assertThat(firmware).isNotEmpty()
             assertThat(storageKey).isEqualTo(driver.storageKey(serial))
             assertThat(simulated).isEqualTo(driver.isSimulator || simulated)
+        }
+        // The per-unit sensor kind is always answerable, and never less specific than a declared driver default.
+        val unitSensor = driver.sensorKindFor(h.identity)
+        if (driver.sensorKind != DetectorSensorKind.UNKNOWN) {
+            assertWithMessage("sensorKindFor must not drop a declared driver sensor kind").that(unitSensor).isNotEqualTo(DetectorSensorKind.UNKNOWN)
         }
         assertThat(h.capabilities.supported).isNotEmpty()
         assertThat(h.capabilities.supported).containsAtLeastElementsIn(h.capabilities.experimental)

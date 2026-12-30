@@ -1,6 +1,7 @@
 package app.fieldtick.live.rock
 
 import androidx.compose.foundation.background
+import app.fieldtick.designsystem.FtCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,6 @@ import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.WbTwilight
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -49,9 +49,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtBackButton
-import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.live.R
+import app.fieldtick.model.AlarmLevel
 
 /**
  * "How to measure a rock": the field version of docs/measurement/ROCK_MEASUREMENT_PROTOCOL.md, reachable from the
@@ -74,7 +76,7 @@ fun RockHelpScreen(onBack: () -> Unit, onStart: (() -> Unit)? = null, modifier: 
         bottomBar = {
             if (onStart != null) {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                    Button(
+                    FtPrimaryButton(
                         onClick = onStart,
                         shape = CircleShape,
                         modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).heightIn(min = 56.dp),
@@ -114,7 +116,7 @@ fun RockHelpScreen(onBack: () -> Unit, onStart: (() -> Unit)? = null, modifier: 
                 Note(Icons.Rounded.Science, stringResource(R.string.rh_limits_title), stringResource(R.string.rh_limits_body), MaterialTheme.colorScheme.secondary)
             }
             item {
-                Note(Icons.Rounded.HealthAndSafety, stringResource(R.string.rh_safety_title), stringResource(R.string.rh_safety_body), LevelColors.notice)
+                Note(Icons.Rounded.HealthAndSafety, stringResource(R.string.rh_safety_title), stringResource(R.string.rh_safety_body), levelColor(AlarmLevel.NOTICE))
             }
         }
     }
@@ -122,7 +124,7 @@ fun RockHelpScreen(onBack: () -> Unit, onStart: (() -> Unit)? = null, modifier: 
 
 @Composable
 private fun Figure(modifier: Modifier, caption: String, content: @Composable () -> Unit) {
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier) {
+    FtCard(modifier = modifier) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             content()
             Text(caption, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
@@ -134,7 +136,7 @@ private fun Figure(modifier: Modifier, caption: String, content: @Composable () 
 @Composable
 private fun StepCard(index: Int, icon: ImageVector, title: String, body: String) {
     val shapes = listOf(MaterialShapes.Cookie9Sided, MaterialShapes.Sunny, MaterialShapes.Cookie7Sided, MaterialShapes.Clover4Leaf)
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Box(
                 Modifier.size(52.dp).background(MaterialTheme.colorScheme.primaryContainer, shapes[index % shapes.size].toShape()),

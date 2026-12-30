@@ -27,6 +27,27 @@ object Stubs {
         """,
     ).indented()
 
+    val context: TestFile = java(
+        """
+        package android.content;
+
+        public class Context {
+            public static final int MODE_PRIVATE = 0;
+            public Object getSharedPreferences(String name, int mode) { return null; }
+        }
+        """,
+    ).indented()
+
+    val contextWrapper: TestFile = java(
+        """
+        package android.content;
+
+        public class ContextWrapper extends Context {
+            @Override public Object getSharedPreferences(String name, int mode) { return null; }
+        }
+        """,
+    ).indented()
+
     val material3: TestFile = kotlin(
         """
         package androidx.compose.material3

@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.fieldtick.android.BroadcastSource
 import app.fieldtick.android.registerBroadcast
 import app.fieldtick.map.R
 import app.fieldtick.map.terrain3d.DeviceFacts
@@ -76,7 +77,7 @@ fun rememberTerrain3d(requested: Boolean, exaggeration: Float, engineReady: Bool
             )
         }
         read()
-        val registration = app.registerBroadcast(IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)) { read() }
+        val registration = app.registerBroadcast(IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), BroadcastSource.System) { read() }
         onDispose { registration.close() }
     }
     // The facts and the too-slow flag are snapshot state: reading them here re-applies the view when they change.

@@ -43,6 +43,7 @@ private class LoopbackDriver(
         private set
     override val displayName = real.displayName
     override val vendor = real.vendor
+    override val sensorKind = real.sensorKind
     override val links = real.links
     override val matcher = real.matcher
     override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection = real.create(transport, env)

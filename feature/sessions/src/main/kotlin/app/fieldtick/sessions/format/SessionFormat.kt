@@ -24,6 +24,10 @@ import kotlin.math.roundToLong
  * Never use these for files: machine-readable output goes through `:core:export`'s `ExportFormat`.
  */
 object SessionFormat {
+    /** A unit that never breaks across lines: the number and the unit stay together (NBSP) and "µSv/h" keeps its slash (word joiner). */
+    fun joinedUnit(label: String): String = label.replace("/", "/\u2060")
+
+
 
     private fun localize(s: String, locale: Locale): String {
         val sep = DecimalFormatSymbols.getInstance(locale).decimalSeparator
@@ -59,7 +63,7 @@ object SessionFormat {
 
     /** Background ratio with the multiplication sign: `×12`, `×3.4` (`×3,4` in cs). */
     fun ratio(r: Double?, locale: Locale): String =
-        if (r == null || !r.isFinite() || r <= 0) DASH else "×" + localize(FindValues.ratio(r), locale)
+        if (r == null || !r.isFinite() || r <= 0) DASH else UnitFormat.ratio(r, locale)
 
     /**
      * `± 0.06` style uncertainty with the same number of decimals as [value]'s formatting.
@@ -92,7 +96,7 @@ object SessionFormat {
 
     /** Significance in σ: `6.2σ`, `14σ`. */
     fun sigma(s: Double, locale: Locale): String =
-        if (!s.isFinite()) DASH else localize(if (abs(s) < 10) ExportFormat.decimal(s, 1) else ExportFormat.decimal(s, 0), locale) + "σ"
+        UnitFormat.sigma(s, locale)
 
     /** Compact duration: `38 s`, `12 min`, `1 h 05 min`, `4 h`, `2 d 3 h`; negative/unknown is the dash. */
     fun duration(ms: Long): String = UnitFormat.duration(ms)
@@ -161,12 +165,14 @@ object SessionFormat {
     }
 
     /** Coordinates for display: `50.38612° N, 12.91403° E`. */
-    fun latLon(lat: Double, lon: Double, decimals: Int = 5): String {
+    fun latLon(lat: Double, lon: Double, decimals: Int = 5, locale: Locale = Locale.ROOT): String {
         if (!lat.isFinite() || !lon.isFinite()) return DASH
         val ns = if (lat >= 0) "N" else "S"
         val ew = if (lon >= 0) "E" else "W"
-        return ExportFormat.fixed(abs(lat), decimals) + "°$NBSP$ns, " +
-            ExportFormat.fixed(abs(lon), decimals) + "°$NBSP$ew"
+        // Labels and exports keep the dot ([Locale.ROOT]); on screen the decimal separator follows the UI language.
+        val sep = java.text.DecimalFormatSymbols.getInstance(locale).decimalSeparator
+        return (ExportFormat.fixed(abs(lat), decimals) + "°$NBSP$ns, " + ExportFormat.fixed(abs(lon), decimals) + "°$NBSP$ew")
+            .let { if (sep == '.') it else it.replace('.', sep) }
     }
 
     /** Short model label: `RC-110` from `RadiaCode-110`, `RC-110`, or a serial `RC-110-000042`. */

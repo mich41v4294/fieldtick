@@ -13,6 +13,7 @@ import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorProfile
 import app.fieldtick.detector.DetectorProtocolException
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DeviceSettingsSnapshot
 import app.fieldtick.detector.DiagnosticEntry
@@ -29,17 +30,16 @@ import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.Parity
 import app.fieldtick.detector.ReadingStamper
 import app.fieldtick.detector.SerialPortConfigurable
-import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.UsbId
 import app.fieldtick.detector.UsbMatcher
+import app.fieldtick.model.coroutines.runCatchingCancellable
+import java.io.ByteArrayOutputStream
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.ByteArrayOutputStream
-import java.util.Locale
 
 /**
  * GQ GMC Geiger counter driver (stock firmware, GQ-RFC1201 v1.40 / GQ-RFC1801 v1.00) over USB serial.
@@ -51,6 +51,7 @@ import java.util.Locale
  */
 class GqGmcDriver : DetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.GEIGER
     override val displayName = "GQ GMC"
     override val vendor = VENDOR
 
@@ -110,24 +111,16 @@ class GqGmcConnection(
                 inboundBytes.trySend(packet.bytes)
             }
         }
-        transport.setLinkListener { ev ->
-            when (ev) {
-                is TransportEvent.Disconnected -> abort("link lost: ${ev.reason}")
-                is TransportEvent.Detached -> abort("detached: ${ev.reason}")
-                is TransportEvent.PermissionLost -> abort("permission lost: ${ev.reason}")
-                is TransportEvent.BlockedWhileLocked -> abort("blocked while locked: ${ev.reason}")
-                is TransportEvent.MtuChanged -> Unit
-            }
-        }
+        abortOnLinkEvents(transport)
     }
 
     override fun onAbort(reason: String) {
-        inboundBytes.close(DetectorLinkLostException(reason))
+        failChannels(reason, inboundBytes)
     }
 
     override suspend fun onClose() {
         if (heartbeatEnabled && abortReason == null) {
-            runCatching { transport.write(GqGmcProtocol.CMD_HEARTBEAT_OFF, LinkChannel.Stream) }
+            runCatchingCancellable { transport.write(GqGmcProtocol.CMD_HEARTBEAT_OFF, LinkChannel.Stream) }
             heartbeatEnabled = false
         }
         inboundBytes.close()
@@ -155,12 +148,9 @@ class GqGmcConnection(
             receiveBuffer.reset()
             return pending
         }
-        return try {
+        return receiveOrLinkLost("GQ GMC stream closed") {
             if (timeoutMs == Long.MAX_VALUE) inboundBytes.receive()
             else withTimeoutOrNull(timeoutMs) { inboundBytes.receive() }
-        } catch (e: ClosedReceiveChannelException) {
-            checkUsable()
-            throw DetectorLinkLostException("GQ GMC stream closed")
         }
     }
 
@@ -335,16 +325,8 @@ class GqGmcConnection(
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
-    override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
-        DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
-        is DetectorCommand.ReadDiagnostics -> diagnostics() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.nowMs(), emptyMap()) as R
-        else -> throw IllegalStateException("${command.name} reached perform() without capability")
-    }
-
-    private fun firmwareInfo(): FirmwareInfo {
-        val id = identity!!
+    override suspend fun readFirmwareInfo(): FirmwareInfo {
+        val id = ident
         return FirmwareInfo(
             components = id.firmware,
             details = listOfNotNull(
@@ -354,21 +336,13 @@ class GqGmcConnection(
         )
     }
 
-    private fun diagnostics(): DetectorDiagnostics {
-        val id = identity!!
+    override suspend fun readDiagnostics(experimental: Boolean): DetectorDiagnostics {
+        val id = ident
         val ver = versionInfo
         return DetectorDiagnostics(
             identity = id,
             sections = listOf(
-                DiagnosticSection(
-                    DiagnosticSectionId.IDENTITY,
-                    listOf(
-                        DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", id.vendor),
-                        DiagnosticEntry(DiagnosticKeys.MODEL, "Model", id.model),
-                        DiagnosticEntry(DiagnosticKeys.SERIAL, "Serial", id.serial, sensitive = true),
-                        DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
-                    ),
-                ),
+                identitySection("Serial"),
                 DiagnosticSection(
                     DiagnosticSectionId.FIRMWARE,
                     listOf(
@@ -407,7 +381,7 @@ class GqGmcConnection(
                     ),
                 ),
             ),
-            firmware = firmwareInfo(),
+            firmware = readFirmwareInfo(),
             registers = null,
             configurationText = null,
             collectedAtWallMs = env.clock.nowMs(),

@@ -269,11 +269,9 @@
     <string name="ec_note_manual">Placed by hand</string>
     <string name="ec_note_not_found">Not found</string>
     <string name="ec_peak_reset">Reset</string>
-    <string name="ec_peak_include">Use %1$s&#160;keV in the fit</string>
     <string name="ec_peaks_next">Fit</string>
     <string name="ec_chart_desc">Spectrum with expected peak positions</string>
     <string name="ec_chart_all">All</string>
-    <string name="ec_chart_axis">Channel</string>
     <string name="ec_legend_old">Current calibration</string>
     <string name="ec_legend_new">New calibration</string>
     <string name="ec_fit_title">Fit</string>

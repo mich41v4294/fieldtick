@@ -37,7 +37,6 @@ import app.fieldtick.detector.RegisterDirectory
 import app.fieldtick.detector.RegisterRow
 import app.fieldtick.detector.RawFrame
 import app.fieldtick.detector.SpectrumInfo
-import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.UnsupportedFirmwareException
 import app.fieldtick.detector.evaluateFirmware
 import app.fieldtick.protocol.ByteWriter
@@ -119,15 +118,7 @@ class RadiacodeConnection(
     @Volatile private var lastStopReason: String? = null
 
     init {
-        transport.setLinkListener { ev ->
-            when (ev) {
-                is TransportEvent.Disconnected -> abort("link lost: ${ev.reason}")
-                is TransportEvent.Detached -> abort("detached: ${ev.reason}")
-                is TransportEvent.PermissionLost -> abort("permission lost: ${ev.reason}")
-                is TransportEvent.BlockedWhileLocked -> abort("blocked while locked: ${ev.reason}")
-                is TransportEvent.MtuChanged -> Unit
-            }
-        }
+        abortOnLinkEvents(transport)
     }
 
     override fun onAbort(reason: String) = client.abort(reason)
@@ -352,14 +343,14 @@ class RadiacodeConnection(
             }) as R
             is DetectorCommand.SetDeviceLanguage -> st.apply(mapOf(SettingKeys.LANGUAGE to command.language)) as R
             DetectorCommand.ReadDeviceSettings -> st.read() as R
-            is DetectorCommand.RestoreSettings -> st.restore(command, identity!!) as R
+            is DetectorCommand.RestoreSettings -> st.restore(command, ident) as R
             is DetectorCommand.PowerOff -> powerOffNow() as R
             is DetectorCommand.WriteRegister -> st.writeRegister(command.address, command.value) as R
             is DetectorCommand.ReadDiagnostics -> diagnostics(command.experimental) as R
             DetectorCommand.ReadFirmwareInfo -> firmwareInfo(mutableListOf()) as R
             DetectorCommand.ReadRegisters -> registers().first as R
             DetectorCommand.ReadConfigurationText -> client.readConfigurationText() as R
-            DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.nowMs(), st.read().toValues()) as R
+            DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(ident, env.clock.nowMs(), st.read().toValues()) as R
         }
     }
 
@@ -477,7 +468,7 @@ class RadiacodeConnection(
     }
 
     private suspend fun diagnostics(experimental: Boolean): DetectorDiagnostics {
-        val id = identity!!
+        val id = ident
         val errors = ArrayList<String>()
         val profile = profile!!
         val hwSerial = attempt(errors, "GET_SERIAL") { client.readHardwareSerial() }
@@ -499,11 +490,10 @@ class RadiacodeConnection(
             value?.let { DiagnosticEntry(key, label, it, raw, unit, note, sensitive, noteKey) }
 
         val sections = listOf(
-            DiagnosticSection(DiagnosticSectionId.IDENTITY, listOfNotNull(
-                e(K.VENDOR, "Vendor", id.vendor), e(K.MODEL, "Model", id.model), e(K.SERIAL, "Serial number", id.serial, sensitive = true),
-                e(K.HARDWARE_SERIAL, "Hardware serial", hwSerial?.display, sensitive = true),
-                e(K.DRIVER, "Driver", driverId), e(K.SIMULATED, "Simulated", if (simulated) "yes" else null),
-            )),
+            identitySection(
+                beforeDriver = listOfNotNull(e(K.HARDWARE_SERIAL, "Hardware serial", hwSerial?.display, sensitive = true)),
+                extras = listOfNotNull(e(K.SIMULATED, "Simulated", if (simulated) "yes" else null)),
+            ),
             DiagnosticSection(DiagnosticSectionId.FIRMWARE, listOfNotNull(
                 fw.components.firstOrNull { it.id == DetectorIdentity.FW_APPLICATION }?.let { e(K.FW_APPLICATION, "Firmware", it.version, note = it.build) },
                 fw.components.firstOrNull { it.id == DetectorIdentity.FW_BOOTLOADER }?.let { e(K.FW_BOOTLOADER, "Boot loader", it.version, note = it.build) },

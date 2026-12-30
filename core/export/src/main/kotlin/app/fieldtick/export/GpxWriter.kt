@@ -8,10 +8,20 @@ import java.io.Writer
  * `trk` with a `trkseg` per continuous segment (see [TrackGeometry.segments]). Radiation values
  * live in `<extensions>` (always the last child) in the [NAMESPACE] namespace:
  * `ft:doseRate` (µSv/h), `ft:cps`, `ft:accuracy` (m), `ft:ratio` (× background), `ft:photo`.
+ *
+ * Colours are opt-in (`bands`, default `null`: one plain `trk` per track, the form every importer
+ * treats as one activity); with bands each band `trk` carries Garmin
+ * `gpxx:DisplayColor` and `gpx_style:line/color`.
  */
 object GpxWriter {
     const val GPX_NAMESPACE: String = "http://www.topografix.com/GPX/1/1"
     const val NAMESPACE: String = "urn:fieldtick:gpx-extensions:1"
+
+    /** Garmin GPX extensions v3 (`gpxx:TrackExtension/gpxx:DisplayColor`). */
+    const val GPXX_NAMESPACE: String = "http://www.garmin.com/xmlschemas/GpxExtensions/v3"
+
+    /** GPX style extension 0.2 (`gpx_style:line/gpx_style:color`, `RRGGBB`): OsmAnd, Locus, GPX Studio. */
+    const val GPX_STYLE_NAMESPACE: String = "http://www.topografix.com/GPX/gpx_style/0/2"
 
     /**
      * @param track may be `null` to export only finds.
@@ -26,6 +36,14 @@ object GpxWriter {
         maxGapMs: Long = TrackGeometry.DEFAULT_MAX_GAP_MS,
         /** More tracks (the other members of a group outing, already filtered for the destination); one `<trk>` each. */
         extraTracks: List<ExportTrack> = emptyList(),
+        /**
+         * Opt-in colours of the track lines (default `null`: one plain `<trk>` per track, so Garmin, Strava, Komoot
+         * and importers see one track). GPX 1.1 has no colour of its own and viewers read it per `<trk>`, so with a
+         * non-null value every run of points in one dose band becomes its own `<trk>` (same name, shared boundary
+         * points, so the line stays continuous) carrying the band colour in both extensions. `null` writes one
+         * plain `<trk>` per track with a `<trkseg>` per continuous segment.
+         */
+        bands: DoseBands? = null,
     ) {
         val x = XmlWriter(out)
         x.declaration("UTF-8")
@@ -36,7 +54,11 @@ object GpxWriter {
             "xmlns" to GPX_NAMESPACE,
             "xmlns:xsi" to "http://www.w3.org/2001/XMLSchema-instance",
             "xmlns:ft" to NAMESPACE,
-            "xsi:schemaLocation" to "$GPX_NAMESPACE http://www.topografix.com/GPX/1/1/gpx.xsd",
+            "xmlns:gpxx" to GPXX_NAMESPACE,
+            "xmlns:gpx_style" to GPX_STYLE_NAMESPACE,
+            "xsi:schemaLocation" to "$GPX_NAMESPACE http://www.topografix.com/GPX/1/1/gpx.xsd " +
+                "$GPXX_NAMESPACE http://www8.garmin.com/xmlschemas/GpxExtensionsv3.xsd " +
+                "$GPX_STYLE_NAMESPACE http://www.topografix.com/GPX/gpx_style/0/2/gpx_style.xsd",
         )
         val pts = track?.points.orEmpty().filter { it.lat.isFinite() && it.lon.isFinite() }
         val boundsPts = pts + extraTracks.flatMap { t -> t.points.filter { it.lat.isFinite() && it.lon.isFinite() } }
@@ -76,28 +98,28 @@ object GpxWriter {
 
         for (t in listOfNotNull(track) + extraTracks) {
             val tpts = t.points.filter { it.lat.isFinite() && it.lon.isFinite() }
-            x.start("trk")
-            if (t.name.isNotBlank()) x.leaf("name", t.name)
-            if (t.comment.isNotBlank()) x.leaf("desc", t.comment)
-            val src = listOfNotNull(t.deviceModel?.takeIf { it.isNotBlank() }, t.deviceSerial?.takeIf { it.isNotBlank() })
-            if (src.isNotEmpty()) x.leaf("src", src.joinToString(" "))
-            x.leaf("type", "radiation survey")
-            for (seg in TrackGeometry.segments(tpts, maxGapMs)) {
-                x.start("trkseg")
-                for (p in seg) {
-                    x.start("trkpt", "lat" to coord(p.lat), "lon" to lon(p.lon))
-                    ExportFormat.knownAltitude(p.altitudeM)?.let { x.leaf("ele", ExportFormat.decimal(it, 1)) }
-                    x.leaf("time", ExportFormat.isoUtcMillis(p.wallMs))
-                    p.comment?.takeIf { it.isNotBlank() }?.let { x.leaf("cmt", it) }
-                    x.start("extensions")
-                    radiation(x, p.doseRateMicroSvH, p.cps, p.accuracyM, null)
-                    p.temperatureC?.takeIf { it.isFinite() }?.let { x.leaf("ft:temperature", ExportFormat.decimal(it, 1)) }
-                    x.end()
-                    x.end()
-                }
+            val segments = TrackGeometry.segments(tpts, maxGapMs)
+            if (bands == null) {
+                trackStart(x, t, null)
+                for (seg in segments) segment(x, seg)
                 x.end()
+            } else {
+                // One <trk> per band run (single points have no line to colour and are kept as their own plain <trk>).
+                for (seg in segments) {
+                    val runs = TrackGeometry.bandRuns(seg, bands)
+                    if (runs.isEmpty()) {
+                        trackStart(x, t, null)
+                        segment(x, seg)
+                        x.end()
+                    } else {
+                        for ((band, run) in runs) {
+                            trackStart(x, t, band)
+                            segment(x, run)
+                            x.end()
+                        }
+                    }
+                }
             }
-            x.end()
         }
         x.endAll()
         out.flush()
@@ -111,10 +133,52 @@ object GpxWriter {
         creator: String = "FieldTick",
         maxGapMs: Long = TrackGeometry.DEFAULT_MAX_GAP_MS,
         extraTracks: List<ExportTrack> = emptyList(),
-    ) = writeUtf8(out) { write(track, finds, it, creator, maxGapMs, extraTracks) }
+        bands: DoseBands? = null,
+    ) = writeUtf8(out) { write(track, finds, it, creator, maxGapMs, extraTracks, bands) }
 
-    fun toString(track: ExportTrack?, finds: List<ExportFind> = emptyList(), creator: String = "FieldTick"): String =
-        java.io.StringWriter().also { write(track, finds, it, creator) }.toString()
+    fun toString(
+        track: ExportTrack?,
+        finds: List<ExportFind> = emptyList(),
+        creator: String = "FieldTick",
+        bands: DoseBands? = null,
+    ): String = java.io.StringWriter().also { write(track, finds, it, creator, bands = bands) }.toString()
+
+    /** Opens a `<trk>` with its header (`extensions` before the `trkseg`s, as GPX 1.1 orders them); the caller closes it. */
+    private fun trackStart(x: XmlWriter, t: ExportTrack, band: DoseBand?) {
+        x.start("trk")
+        if (t.name.isNotBlank()) x.leaf("name", t.name)
+        if (t.comment.isNotBlank()) x.leaf("desc", t.comment)
+        val src = listOfNotNull(t.deviceModel?.takeIf { it.isNotBlank() }, t.deviceSerial?.takeIf { it.isNotBlank() })
+        if (src.isNotEmpty()) x.leaf("src", src.joinToString(" "))
+        x.leaf("type", "radiation survey")
+        if (band != null) {
+            x.start("extensions")
+            x.start("gpxx:TrackExtension")
+            x.leaf("gpxx:DisplayColor", band.garminColor)
+            x.end()
+            x.start("gpx_style:line")
+            x.leaf("gpx_style:color", band.hexNoHash)
+            x.end()
+            x.leaf("ft:band", band.label)
+            x.end()
+        }
+    }
+
+    private fun segment(x: XmlWriter, seg: List<ExportTrackPoint>) {
+        x.start("trkseg")
+        for (p in seg) {
+            x.start("trkpt", "lat" to coord(p.lat), "lon" to lon(p.lon))
+            ExportFormat.knownAltitude(p.altitudeM)?.let { x.leaf("ele", ExportFormat.decimal(it, 1)) }
+            x.leaf("time", ExportFormat.isoUtcMillis(p.wallMs))
+            p.comment?.takeIf { it.isNotBlank() }?.let { x.leaf("cmt", it) }
+            x.start("extensions")
+            radiation(x, p.doseRateMicroSvH, p.cps, p.accuracyM, null)
+            p.temperatureC?.takeIf { it.isFinite() }?.let { x.leaf("ft:temperature", ExportFormat.decimal(it, 1)) }
+            x.end()
+            x.end()
+        }
+        x.end()
+    }
 
     private fun radiation(x: XmlWriter, dose: Double, cps: Double?, acc: Double?, ratio: Double?) {
         if (dose.isFinite()) x.leaf("ft:doseRate", ExportFormat.decimal(dose, 4), "unit" to "uSv/h")

@@ -1,5 +1,7 @@
 package app.fieldtick.ui.group
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Build
@@ -33,6 +35,7 @@ import app.fieldtick.model.SystemClock
 import app.fieldtick.prefs.UiPrefs
 import app.fieldtick.prefs.UiPrefsStore
 import app.fieldtick.android.isGranted
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -162,12 +165,12 @@ class GroupRuntime(
         started = true
         scope.launch(Dispatchers.IO) {
             try {
-                runCatching { checkGroupDataOnStart() }.onFailure { Log.w(TAG, "group data check failed", it) }
+                runCatchingCancellable { checkGroupDataOnStart() }.onFailure { Log.w(TAG, "group data check failed", it) }
             } finally {
                 startChecked.open()
             }
             // Loads the stored groups so an outing that was running before a restart is seen below.
-            runCatching { engine.compact(OutingId("0".repeat(32))) }
+            runCatchingCancellable { engine.compact(OutingId("0".repeat(32))) }
             launch { syncSettings() }
             launch { linkSessions() }
             launch { lifecycle() }
@@ -189,10 +192,10 @@ class GroupRuntime(
 
     /** Saves the non-secret results of every outing that ended into the (backed-up) archive table. */
     private suspend fun archiveEndedOutings() {
-        runCatching {
+        runCatchingCancellable {
             val d = data()
             val store = createGroupStore(context, d.database)
-            val builder = GroupArchiveBuilder(engine, coverageOf = { id -> runCatching { store.coverage(id, app.fieldtick.model.coverage.CoverageGrid.GRID_ID) }.getOrDefault(emptyMap()) }, viewerFinds = { emptyList() })
+            val builder = GroupArchiveBuilder(engine, coverageOf = { id -> runCatchingCancellable { store.coverage(id, app.fieldtick.model.coverage.CoverageGrid.GRID_ID) }.getOrDefault(emptyMap()) }, viewerFinds = { emptyList() })
             OutingArchiveKeeper(engine, builder, d.outingArchives).run()
         }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "outing archive failed", it) }
     }
@@ -214,7 +217,7 @@ class GroupRuntime(
         if (result != GroupDataGuard.StartCheck.NOTHING) Log.i(TAG, "group data check: $result")
         // After a restore (or a cleared database) the app's group preferences name outings and plans that no longer exist.
         // The answers about past groups stay: they label leaderboards that came back with the backup.
-        if (!store.groups().any() && !store.hasFriendData()) for (name in GROUP_PREFS - PrefsPastGroupRecords.PREFS) runCatching { context.deleteSharedPreferences(name) }
+        if (!store.groups().any() && !store.hasFriendData()) for (name in GROUP_PREFS - PrefsFiles.GROUP_PAST.name) runCatching { context.deleteSharedPreferences(name) }
     }
 
     /** Everything of group mode on this phone: tables, friends' cells, group files and the app's group preferences. */
@@ -232,7 +235,7 @@ class GroupRuntime(
     suspend fun deleteGroupData(group: app.fieldtick.group.GroupId) {
         val d = data()
         val s = engine.groups.value.firstOrNull { it.group.id == group }
-        val builder = GroupArchiveBuilder(engine, coverageOf = { id -> runCatching { store.coverage(id, app.fieldtick.model.coverage.CoverageGrid.GRID_ID) }.getOrDefault(emptyMap()) }, viewerFinds = { emptyList() })
+        val builder = GroupArchiveBuilder(engine, coverageOf = { id -> runCatchingCancellable { store.coverage(id, app.fieldtick.model.coverage.CoverageGrid.GRID_ID) }.getOrDefault(emptyMap()) }, viewerFinds = { emptyList() })
         // Members of this group who are in no other group of this phone: their ids must not outlive the group's data.
         val elsewhere = engine.groups.value.filter { it.group.id != group }.flatMap { o -> o.members.map { it.id.hex } }.toSet()
         val onlyHere = s?.members?.map { it.id.hex }?.filter { it !in elsewhere }.orEmpty()
@@ -255,12 +258,13 @@ class GroupRuntime(
         s ?: return
         val outings = (s.pastOutings + s.runningOutings + listOfNotNull(s.activeOuting)).map { it.id.hex }.toSet()
         runCatching {
-            val notified = context.getSharedPreferences("group_find_notified", Context.MODE_PRIVATE)
-            notified.edit().apply { for (k in notified.all.keys) if (k in outings) remove(k) }.apply()
-            val offers = context.getSharedPreferences("group_outing_offers", Context.MODE_PRIVATE)
-            val e = offers.edit()
-            for (key in listOf("offered", "shown")) offers.getStringSet(key, null)?.let { set -> e.putStringSet(key, set.filterNot { it in outings }.toSet()) }
-            e.apply()
+            val notified = SharedPreferencesKeyValueStore.open(context, PrefsFiles.GROUP_FIND_NOTIFIED)
+            val seenKeys = notified.all().keys
+            notified.edit { for (k in seenKeys) if (k in outings) remove(k) }
+            val offers = SharedPreferencesKeyValueStore.open(context, PrefsFiles.GROUP_OUTING_OFFERS)
+            offers.edit {
+                for (key in listOf("offered", "shown")) if (offers.contains(key)) putStringSet(key, offers.getStringSet(key).filterNot { it in outings }.toSet())
+            }
         }
     }
 
@@ -280,13 +284,13 @@ class GroupRuntime(
                 .distinctUntilChanged().debounce(PROFILE_SETTLE_MS)
                 .collect { (name, colour) ->
                     if (name.isNotBlank() && engine.profile.value.let { it.name != name || it.colourArgb != colour }) {
-                        runCatching { engine.setProfile(name, colour) }
+                        runCatchingCancellable { engine.setProfile(name, colour) }
                     }
                 }
         }
         prefs.prefs.distinctUntilChanged().collect { p ->
             engine.updateSettings(GroupSettings(autoShareFinds = p.groupAutoShareFinds, shareAlarms = p.groupShareAlarms, fetchThumbnails = p.groupFetchThumbnails))
-            runCatching { engine.setAllowsPublicSharing(p.groupAllowPublicSharing) }
+            runCatchingCancellable { engine.setAllowsPublicSharing(p.groupAllowPublicSharing) }
         }
     }
 
@@ -296,12 +300,12 @@ class GroupRuntime(
             .distinctUntilChanged()
             .collect { (outing, sessionId) ->
                 if (outing == null || sessionId == null) return@collect
-                runCatching {
+                runCatchingCancellable {
                     val d = data()
                     d.sessions.getSession(sessionId)?.let { d.sessions.linkGroupOuting(it.uuid, outing) }
                 }
                 // waits for the engine to attach: on its own, so linking the next session is not held up
-                scope.launch(Dispatchers.IO) { runCatching { sendUnsentFinds(sessionId) }.onFailure { Log.w(TAG, "unsent finds check failed", it) } }
+                scope.launch(Dispatchers.IO) { runCatchingCancellable { sendUnsentFinds(sessionId) }.onFailure { Log.w(TAG, "unsent finds check failed", it) } }
             }
     }
 
@@ -358,7 +362,7 @@ class GroupRuntime(
         const val PROFILE_SETTLE_MS = 1_500L
 
         /** App preferences that hold group data (outing, find and plan ids): purged with the group data. */
-        val GROUP_PREFS = listOf("group_find_notified", "group_outing_offers", "sweep_proposals", PrefsPastGroupRecords.PREFS)
+        val GROUP_PREFS = listOf(PrefsFiles.GROUP_FIND_NOTIFIED, PrefsFiles.GROUP_OUTING_OFFERS, PrefsFiles.SWEEP_PROPOSALS, PrefsFiles.GROUP_PAST).map { it.name }
     }
 }
 

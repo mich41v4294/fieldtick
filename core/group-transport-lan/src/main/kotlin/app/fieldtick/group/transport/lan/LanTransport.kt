@@ -11,6 +11,7 @@ import app.fieldtick.group.TransportCaps
 import app.fieldtick.group.TransportEvent
 import app.fieldtick.group.TransportId
 import app.fieldtick.group.TransportStatus
+import app.fieldtick.model.backoff.ExponentialBackoff
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -276,7 +277,7 @@ class LanTransport(
 
     private suspend fun dialLoop(host: String, port: Int, peerId: String) {
         val self = currentCoroutineContext()[Job]
-        val backoff = ReconnectBackoff(random = random)
+        val backoff = ExponentialBackoff(random = random)
         val firstFailureAt = nowMs()
         try {
             while (currentCoroutineContext().isActive) {

@@ -1,6 +1,7 @@
 package app.fieldtick.tools.capture
 
-import app.fieldtick.detector.framing.Checksums
+import app.fieldtick.codec.Checksums
+
 
 data class LengthFieldGuess(val offset: Int, val size: Int, val littleEndian: Boolean, val adjust: Int, val hitRatio: Double) {
     /** Frame size = offset + size + value + adjust (the `LengthFieldFramer` convention). */

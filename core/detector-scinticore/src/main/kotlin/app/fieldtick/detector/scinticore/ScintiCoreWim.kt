@@ -1,5 +1,6 @@
 package app.fieldtick.detector.scinticore
 
+import app.fieldtick.codec.Le
 import app.fieldtick.detector.AdvertisementMatcher
 import app.fieldtick.detector.Bonding
 import app.fieldtick.detector.CharacteristicRole
@@ -250,11 +251,7 @@ object ScintiCoreWim {
      */
     fun maxChannelsForMtu(mtu: Int): Int = minOf(125, maxOf(1, (mtu - 7) / 4))
 
-    private fun u16(b: ByteArray, at: Int): Int = (b[at].toInt() and 0xFF) or ((b[at + 1].toInt() and 0xFF) shl 8)
-    private fun u32(b: ByteArray, at: Int): Long =
-        (b[at].toLong() and 0xFF) or ((b[at + 1].toLong() and 0xFF) shl 8) or
-            ((b[at + 2].toLong() and 0xFF) shl 16) or ((b[at + 3].toLong() and 0xFF) shl 24)
-
-    private fun f32(b: ByteArray, at: Int): Double =
-        ByteBuffer.wrap(b, at, 4).order(ByteOrder.LITTLE_ENDIAN).float.toDouble()
+    private fun u16(b: ByteArray, at: Int): Int = Le.u16(b, at)
+    private fun u32(b: ByteArray, at: Int): Long = Le.u32(b, at)
+    private fun f32(b: ByteArray, at: Int): Double = Le.f32(b, at).toDouble()
 }

@@ -4,6 +4,8 @@ import app.fieldtick.detector.Advertisement
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorEvent
+import app.fieldtick.detector.DetectorIdentity
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorProtocolException
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.LinkProfile
@@ -107,6 +109,19 @@ class AtomProtocolTest {
         assertThat(AtomProtocol.modelFrom("Atom Swift", null)).isEqualTo(AtomProtocol.ATOM_SWIFT)
         assertThat(AtomProtocol.modelFrom("", "ATOM-TAG 12")).isEqualTo(AtomProtocol.ATOM_TAG)
         assertThat(AtomProtocol.modelFrom(null, null)).isEqualTo(AtomProtocol.UNKNOWN)
+    }
+
+    @Test
+    fun sensorKindFollowsTheModel() {
+        fun kind(model: String, dis: String? = null) = AtomDriver().sensorKindFor(
+            DetectorIdentity("atom", "KB Radar", model, "s1", emptyList(), storageKey = "atom:s1", extra = listOfNotNull(dis?.let { "dis.model" to it }).toMap()),
+        )
+        assertThat(kind(AtomProtocol.ATOM_FAST.name)).isEqualTo(DetectorSensorKind.SCINTILLATOR)
+        assertThat(kind(AtomProtocol.ATOM_SWIFT.name)).isEqualTo(DetectorSensorKind.SCINTILLATOR)
+        assertThat(kind(AtomProtocol.ATOM_TAG.name)).isEqualTo(DetectorSensorKind.GEIGER)
+        assertThat(kind(AtomProtocol.UNKNOWN.name)).isEqualTo(DetectorSensorKind.UNKNOWN)
+        assertThat(kind("Atom", dis = "AtomTag")).isEqualTo(DetectorSensorKind.GEIGER)
+        assertThat(AtomDriver().sensorKind).isEqualTo(DetectorSensorKind.UNKNOWN)
     }
 
     @Test

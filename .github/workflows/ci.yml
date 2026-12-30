@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+    # ready_for_review: marking a draft ready starts the heavy jobs. A pull request retargeted to main is handled by
+    # ci-retarget.yml (an `edited` trigger here would also run, and cancel, CI on every title edit).
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -25,7 +28,9 @@ concurrency:
 #   docs            generated documentation, permissions table and licence inventories
 #   readme-screenshots  the generated README screenshots
 # release-build, build-variants and readme-screenshots run only when `changes` says the app can be affected (always on
-# main). The job named "Build, unit and Robolectric tests, lint" (the required check, docs/GITHUB_SETUP.md) waits for all
+# main) AND the pull request is heavy: ready for review (not a draft) and targeting the default branch. Drafts and
+# stacked pull requests (base is not the default branch) get the fast checks only, so `changes` reports app=false for
+# them. The `screenshots` comparison has the same gate. The job named "Build, unit and Robolectric tests, lint" (the required check, docs/GITHUB_SETUP.md) waits for all
 # of them and fails unless every one succeeded; a job skipped because nothing relevant changed counts as success there.
 # The shards ("Unit tests (core|feature|apps)", required) always run, so they always report.
 # Every job restores the Gradle state its own job saved on main (pull requests only read it), so a pull request reuses
@@ -48,6 +53,8 @@ jobs:
         id: filter
         env:
           EVENT_NAME: ${{ github.event_name }}
+          # Heavy jobs: not on a draft pull request nor on one that targets another branch than the default one.
+          HEAVY_PR: ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.pull_request.base.ref == github.event.repository.default_branch) }}
         run: .github/scripts/ci-changes.sh
 
   # The release half of `build`: release compile of every module, R8 (app, wear, watch faces) and lintVital.
@@ -278,6 +285,8 @@ jobs:
       actions: write
     env:
       GH_TOKEN: ${{ github.token }}
+      # No checkout in this job: `gh workflow run` needs the repository named, it cannot read it from a .git directory.
+      GH_REPO: ${{ github.repository }}
       HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
       HEAD_REF: ${{ github.event.pull_request.head.ref }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -363,6 +372,76 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # Informational coverage report (Kotlinx Kover): all debug unit tests of all modules in one run, because Kover's binary
+  # data needs the compiled classes of the same build and cannot be merged across the shard jobs. It therefore runs on
+  # main and on pull requests labelled `coverage` only, never as a required check (not in `build`'s needs).
+  coverage:
+    name: Coverage (informational)
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'coverage'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-build
+        with:
+          gradle-cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Unit tests with Kover and the aggregated report
+        continue-on-error: true
+        run: ./gradlew koverHtmlReportUnit koverXmlReportUnit -Pfieldtick.coverage=true --continue --stacktrace
+
+      - name: Per-module coverage table
+        run: python3 .github/scripts/kover-summary.py build/reports/kover/reportUnit.xml >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the HTML and XML report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: |
+            build/reports/kover/
+          retention-days: 14
+          if-no-files-found: warn
+
+  # Informational dependency health (dependency-analysis-gradle-plugin): unused, misdeclared and undeclared dependencies.
+  dependency-health:
+    name: Dependency health (informational)
+    # About 8 runner minutes: only on main or when a pull request carries the `coverage` label.
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'coverage'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-build
+        with:
+          gradle-cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: buildHealth
+        continue-on-error: true
+        run: ./gradlew buildHealth -Pfieldtick.dependencyAnalysis=true --continue --stacktrace
+
+      - name: Summary
+        run: |
+          {
+            echo "## Dependency health (informational)"
+            echo '```'
+            head -c 60000 build/reports/dependency-analysis/build-health-report.txt 2>/dev/null || echo "No report was produced."
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-health
+          path: build/reports/dependency-analysis/
+          retention-days: 14
+          if-no-files-found: ignore
+
   # The required check (branch protection, docs/GITHUB_SETUP.md). `if: always()`: a job skipped because one it needs
   # failed would otherwise count as passed; here every needed job has to end with `success`. The only accepted `skipped`
   # are the jobs `changes` switched off (release-build, build-variants, readme-screenshots when nothing relevant changed).
@@ -399,7 +478,12 @@ jobs:
   # (root build.gradle.kts: never restored from the build cache when a Roborazzi task is requested).
   screenshots:
     name: ${{ github.event_name == 'pull_request' && 'Compare screenshots with the main baseline' || 'Record screenshot baseline (main)' }}
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    # On a pull request only when it is ready for review and targets the default branch (drafts and stacked pull requests
+    # get the fast checks only); on main it records the baseline. Not a required check.
+    if: >-
+      github.ref == 'refs/heads/main' ||
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft &&
+       github.event.pull_request.base.ref == github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:

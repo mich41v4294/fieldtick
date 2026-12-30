@@ -39,6 +39,9 @@
  */
 package app.fieldtick.detector.raysid
 
+import app.fieldtick.codec.Hex
+import app.fieldtick.codec.Le
+import app.fieldtick.codec.hexToBytes
 import java.util.UUID
 
 /**
@@ -587,7 +590,7 @@ object RaysidProtocol {
         val minor = u8(f, 3)
         if (major > 10 || minor > 99) return null
         val build = (u8(f, 4) shl 8) or u8(f, 5)
-        val id = if (f.size >= 10 + CHECKSUM_BYTES) f.copyOfRange(6, 10).joinToString("") { "%02X".format(it.toInt() and 0xFF) } else null
+        val id = if (f.size >= 10 + CHECKSUM_BYTES) Hex.encode(f.copyOfRange(6, 10), upper = true) else null
         return VersionPacket(major, minor, build, id)
     }
 
@@ -801,15 +804,18 @@ object RaysidProtocol {
 
     // ---- byte helpers ----------------------------------------------------------------------------
 
-    fun u8(b: ByteArray, i: Int): Int = b[i].toInt() and 0xFF
-    fun u16(b: ByteArray, i: Int): Int = u8(b, i) or (u8(b, i + 1) shl 8)
-    fun s16(b: ByteArray, i: Int): Int = u16(b, i).let { if (it >= 0x8000) it - 0x10000 else it }
-    fun u24(b: ByteArray, i: Int): Long = (u8(b, i) or (u8(b, i + 1) shl 8) or (u8(b, i + 2) shl 16)).toLong()
-    fun u32(b: ByteArray, i: Int): Long = u24(b, i) or (u8(b, i + 3).toLong() shl 24)
-    internal fun putU16(b: ByteArray, i: Int, v: Int) { b[i] = v.toByte(); b[i + 1] = (v ushr 8).toByte() }
-    internal fun putU24(b: ByteArray, i: Int, v: Long) { b[i] = v.toByte(); b[i + 1] = (v ushr 8).toByte(); b[i + 2] = (v ushr 16).toByte() }
-    internal fun putU32(b: ByteArray, i: Int, v: Long) { putU24(b, i, v); b[i + 3] = (v ushr 24).toByte() }
+    fun u8(b: ByteArray, i: Int): Int = Le.u8(b, i)
+    fun u16(b: ByteArray, i: Int): Int = Le.u16(b, i)
+    fun s16(b: ByteArray, i: Int): Int = Le.s16(b, i)
+    fun u24(b: ByteArray, i: Int): Long = Le.u24(b, i)
+    fun u32(b: ByteArray, i: Int): Long = Le.u32(b, i)
+    internal fun putU16(b: ByteArray, i: Int, v: Int) = Le.putU16(b, i, v)
+    internal fun putU24(b: ByteArray, i: Int, v: Long) = Le.putU24(b, i, v)
+    internal fun putU32(b: ByteArray, i: Int, v: Long) = Le.putU32(b, i, v)
 
-    fun hex(s: String): ByteArray = s.split(' ', ':').filter { it.isNotBlank() }.map { it.toInt(16).toByte() }.toByteArray()
-    fun ByteArray.toHex(): String = joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+    /** Parses hex written as spaced (or colon separated) byte pairs, the way the Raysid documentation lists frames. */
+    fun hex(s: String): ByteArray = s.replace(':', ' ').hexToBytes()
+
+    /** Spaced upper-case hex, the Raysid log and diagnostics format. */
+    fun ByteArray.toHex(): String = Hex.encode(this, " ", upper = true)
 }

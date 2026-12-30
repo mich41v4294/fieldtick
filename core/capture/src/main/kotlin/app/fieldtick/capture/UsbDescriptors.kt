@@ -1,5 +1,8 @@
 package app.fieldtick.capture
 
+import app.fieldtick.codec.Le
+import app.fieldtick.codec.toHex
+
 /**
  * Parser for the raw USB descriptor blob (`UsbDeviceConnection.rawDescriptors`): device descriptor followed by
  * the configuration descriptor with its interface and endpoint descriptors. Pure and bounds-checked, so a
@@ -18,8 +21,8 @@ object UsbDescriptors {
             val len = raw[i].toInt() and 0xFF
             val type = raw[i + 1].toInt() and 0xFF
             if (len < 2 || i + len > raw.size) break
-            fun u8(o: Int) = raw[i + o].toInt() and 0xFF
-            fun u16(o: Int) = u8(o) or (u8(o + 1) shl 8)
+            fun u8(o: Int) = Le.u8(raw, i + o)
+            fun u16(o: Int) = Le.u16(raw, i + o)
             when (type) {
                 0x01 -> if (len >= 18) { // device
                     usbBcd = u16(2); devClass = u8(4); devSub = u8(5); devProto = u8(6); vid = u16(8); pid = u16(10); devBcd = u16(12)

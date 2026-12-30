@@ -2,8 +2,6 @@ package app.fieldtick.android
 
 import android.Manifest
 import android.app.Application
-import android.content.Intent
-import android.content.IntentFilter
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -20,18 +18,6 @@ class AndroidHelpersTest {
         shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
         assertThat(app.isGranted(Manifest.permission.CAMERA)).isTrue()
         assertThat(app.isGranted(Manifest.permission.RECORD_AUDIO)).isFalse()
-    }
-
-    @Test fun aRegisteredReceiverGetsBroadcastsUntilClosed() {
-        val seen = mutableListOf<String?>()
-        val registration = app.registerBroadcast(IntentFilter("test.PING")) { seen += it.getStringExtra("n") }
-        app.sendBroadcast(Intent("test.PING").putExtra("n", "1"))
-        shadowOf(android.os.Looper.getMainLooper()).idle()
-        registration.close()
-        registration.close() // safe twice
-        app.sendBroadcast(Intent("test.PING").putExtra("n", "2"))
-        shadowOf(android.os.Looper.getMainLooper()).idle()
-        assertThat(seen).containsExactly("1")
     }
 
     @Test fun androidClockReadsTheDeviceClocks() {

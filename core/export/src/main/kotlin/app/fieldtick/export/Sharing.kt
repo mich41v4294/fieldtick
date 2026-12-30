@@ -4,8 +4,9 @@ import app.fieldtick.geo.Geo
 import app.fieldtick.geo.GridSnap
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.SharingConfig
+import app.fieldtick.model.UnitFormat
 import java.time.ZoneId
-import kotlin.math.abs
+import java.util.Locale
 import kotlin.math.floor
 import kotlin.math.log10
 
@@ -132,7 +133,7 @@ object ZhavaMista {
         doseUnit: DoseRateUnit = DoseRateUnit.MICRO_SV_H,
     ): String = buildString {
         val blur = SharingConfig.publishBlur(blurMeters, exactConfirmed)
-        append(labels.find).append(": ").append(find.name.singleLineCell().ifBlank { "—" }).append('\n')
+        append(labels.find).append(": ").append(find.name.singleLineCell().ifBlank { UnitFormat.DASH }).append('\n')
         append(FindValues.doseRate(doseUnit.fromMicroSvH(find.doseRateMicroSvH))).append(' ').append(doseUnit.exportLabel)
         find.ratio?.takeIf { it.isFinite() && it > 0 }?.let {
             append(" (×").append(FindValues.ratio(it)).append(' ').append(labels.background).append(')')
@@ -155,13 +156,13 @@ object ZhavaMista {
 /** Display formatting of radiation values shared by find summaries and cards (locale-free digits). */
 object FindValues {
     /** 3 significant digits, at most 3 decimals: `0.123`, `2.35`, `23.5`, `235`. */
-    fun doseRate(microSvH: Double): String = if (microSvH.isFinite()) ExportFormat.significant(microSvH, 3, 3) else "—"
+    fun doseRate(microSvH: Double): String = if (microSvH.isFinite()) ExportFormat.significant(microSvH, 3, 3) else UnitFormat.DASH
 
-    /** `12`, `3.4`, `120`: one decimal below 10, none above. */
-    fun ratio(r: Double): String = if (!r.isFinite()) "—" else if (abs(r) < 10) ExportFormat.decimal(r, 1) else ExportFormat.decimal(r, 0)
+    /** `12`, `3.4`, `3.0`, `120`: one decimal below 10, none above ([UnitFormat.ratioValue]). */
+    fun ratio(r: Double): String = UnitFormat.ratioValue(r, Locale.ROOT)
 
     /** `182`, `45.3`, `3.21`: 3 significant digits, at most 2 decimals. */
-    fun cps(cps: Double): String = if (cps.isFinite()) ExportFormat.significant(cps, 3, 2) else "—"
+    fun cps(cps: Double): String = if (cps.isFinite()) ExportFormat.significant(cps, 3, 2) else UnitFormat.DASH
 
     /** `2026-12-23 14:05 CET` in [zone]. */
     fun dateTime(wallMs: Long, zone: ZoneId): String = ExportFormat.pattern(wallMs, "yyyy-MM-dd HH:mm z", zone)

@@ -6,6 +6,7 @@ import app.fieldtick.detector.Capabilities
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.Channel as LinkChannel
 import app.fieldtick.detector.DetectorCommand
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.bestEffort
 import app.fieldtick.detector.DetectorConnection
 import app.fieldtick.detector.DetectorDiagnostics
@@ -18,7 +19,6 @@ import app.fieldtick.detector.DetectorProtocolException
 import app.fieldtick.detector.DetectorSpectrum
 import app.fieldtick.detector.DetectorTimeoutException
 import app.fieldtick.detector.DetectorTransport
-import app.fieldtick.detector.DeviceSettingsSnapshot
 import app.fieldtick.detector.DiagnosticEntry
 import app.fieldtick.detector.DiagnosticKeys
 import app.fieldtick.detector.DiagnosticSection
@@ -35,12 +35,10 @@ import app.fieldtick.detector.NordicUart
 import app.fieldtick.detector.NoteKeys
 import app.fieldtick.detector.ReadingStamper
 import app.fieldtick.detector.SpectrumInfo
-import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.WriteType
 import app.fieldtick.detector.framing.FramerOutput
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
@@ -61,6 +59,7 @@ import java.util.UUID
  */
 class Kc761Driver(serviceUuid: UUID = Kc761Protocol.SERVICE) : DetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.SCINTILLATOR
     override val displayName = "KC761"
     override val vendor = VENDOR
 
@@ -145,15 +144,7 @@ class Kc761Connection(
                 is FramerOutput.Discarded -> { discardedBytes += out.bytes.size; data.trySend(Item.Bad(out.reason)) }
             }
         }
-        transport.setLinkListener {
-            when (it) {
-                is TransportEvent.Disconnected -> abort("link lost: ${it.reason}")
-                is TransportEvent.PermissionLost -> abort("permission denied: ${it.reason}")
-                is TransportEvent.Detached -> abort("detached: ${it.reason}")
-                is TransportEvent.BlockedWhileLocked -> abort("blocked while locked: ${it.reason}")
-                is TransportEvent.MtuChanged -> Unit
-            }
-        }
+        abortOnLinkEvents(transport)
     }
 
     private fun route(bytes: ByteArray) {
@@ -175,9 +166,7 @@ class Kc761Connection(
     }
 
     override fun onAbort(reason: String) {
-        val e = DetectorLinkLostException(reason)
-        replies.close(e)
-        data.close(e)
+        failChannels(reason, replies, data)
     }
 
     override suspend fun onClose() { replies.close(); data.close() }
@@ -202,7 +191,7 @@ class Kc761Connection(
         while (true) {
             val left = deadline - env.clock.elapsedMs()
             if (left <= 0) return null
-            val r = try { replies.receiveWithin(left) } catch (e: ClosedReceiveChannelException) { throw DetectorLinkLostException("closed") }
+            val r = receiveOrLinkLost(recheck = false) { replies.receiveWithin(left) }
                 ?: return null
             if (r.sync == sync && r.flag == flag) return r
         }
@@ -300,9 +289,7 @@ class Kc761Connection(
                 } finally { linkLock.unlock() }
                 lastStatusAtMs = now0 - POLL_AFTER_MS + NOMINAL_INTERVAL_MS // next poll in ≥ 1 s if still nothing
             }
-            val item = try {
-                data.receiveWithin(NOMINAL_INTERVAL_MS) ?: continue
-            } catch (e: ClosedReceiveChannelException) { checkUsable(); throw DetectorLinkLostException("closed") }
+            val item = receiveOrLinkLost { data.receiveWithin(NOMINAL_INTERVAL_MS) } ?: continue
             val now = env.clock.elapsedMs()
             val wall = env.clock.nowMs()
             when (item) {
@@ -330,10 +317,7 @@ class Kc761Connection(
     @Suppress("UNCHECKED_CAST")
     override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
         is DetectorCommand.ReadSpectrum -> readSpectrum() as R
-        DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
-        is DetectorCommand.ReadDiagnostics -> diagnostics() as R
-        DetectorCommand.ReadSettingsSnapshot -> settingsSnapshot() as R
-        else -> throw IllegalStateException("${command.name} reached perform() without capability")
+        else -> super.perform(command)
     }
 
     private suspend fun readSpectrum(): DetectorSpectrum {
@@ -350,10 +334,10 @@ class Kc761Connection(
 
     private fun sensorName(t: Int) = Kc761Protocol.SENSOR_NAMES[t] ?: "unknown (0x%02x)".format(t)
 
-    private fun firmwareInfo(): FirmwareInfo {
+    override suspend fun readFirmwareInfo(): FirmwareInfo {
         val i = info!!
         return FirmwareInfo(
-            components = identity!!.firmware,
+            components = ident.firmware,
             details = listOf(
                 DiagnosticEntry(DiagnosticKeys.HW_PRODUCT_NAME, "Model", i.modelName, raw = "${i.model}"),
                 DiagnosticEntry("hw.revision", "Hardware version", i.hardwareText, raw = "${i.hardwareVersion}"),
@@ -363,7 +347,7 @@ class Kc761Connection(
         )
     }
 
-    private fun settingsSnapshot(): DeviceSettingsSnapshot {
+    override suspend fun settingsValues(): Map<String, String> {
         val values = LinkedHashMap<String, String>()
         lastStatus?.let {
             values["sensor_status"] = "0x%02x".format(it.sensorStatus)
@@ -379,11 +363,11 @@ class Kc761Connection(
             values["cal.custom"] = "${c.custom}"
             values["cal.gamma"] = "${c.gammaLow} | ${c.gammaMiddle} | ${c.gammaHigh} @ ${c.node1},${c.node2}"
         }
-        return DeviceSettingsSnapshot(identity!!, env.clock.nowMs(), values)
+        return values
     }
 
-    private suspend fun diagnostics(): DetectorDiagnostics {
-        val id = identity!!
+    override suspend fun readDiagnostics(experimental: Boolean): DetectorDiagnostics {
+        val id = ident
         val i = info!!
         val s = lastStatus
         val c = calibration
@@ -391,12 +375,7 @@ class Kc761Connection(
         return DetectorDiagnostics(
             identity = id,
             sections = listOf(
-                DiagnosticSection(DiagnosticSectionId.IDENTITY, listOf(
-                    DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", id.vendor),
-                    DiagnosticEntry(DiagnosticKeys.MODEL, "Model", id.model, raw = "${i.model}"),
-                    DiagnosticEntry(DiagnosticKeys.SERIAL, "Device ID", id.serial, sensitive = true),
-                    DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
-                )),
+                identitySection("Device ID", modelRaw = "${i.model}"),
                 DiagnosticSection(DiagnosticSectionId.FIRMWARE, listOf(
                     DiagnosticEntry(DiagnosticKeys.FW_APPLICATION, "Firmware", i.firmwareText, raw = "${i.firmwareVersion}"),
                     DiagnosticEntry("fw.coprocessor", "Coprocessor firmware", i.coprocessorText, raw = "${i.coprocessorVersion}", noteKey = NoteKeys.ENCODING_UNVERIFIED,
@@ -444,7 +423,7 @@ class Kc761Connection(
                     },
                 )),
             ),
-            firmware = firmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.nowMs(),
+            firmware = readFirmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.nowMs(),
         )
     }
 

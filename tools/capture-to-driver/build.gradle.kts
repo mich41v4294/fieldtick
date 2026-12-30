@@ -23,6 +23,7 @@ java {
 
 dependencies {
     implementation(project(":core:capture"))
+    implementation(project(":core:codec"))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
 }

@@ -36,7 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.model.ComparisonBasis
@@ -237,7 +237,7 @@ private fun ErrorBarPlot(cmp: FindComparison) {
     val whisker = MaterialTheme.colorScheme.onSurface
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rows.forEach { (v, err, f) ->
-            val color = LevelColors.of(f.level)
+            val color = levelColor(f.level)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(findTitle(f), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(0.38f))
                 Spacer(Modifier.size(8.dp))

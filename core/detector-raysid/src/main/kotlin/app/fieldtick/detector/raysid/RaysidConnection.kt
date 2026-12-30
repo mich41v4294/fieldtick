@@ -27,14 +27,12 @@ import app.fieldtick.detector.HandshakeResult
 import app.fieldtick.detector.LinkDiagnosticKind
 import app.fieldtick.detector.NoteKeys
 import app.fieldtick.detector.ReadingStamper
-import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.framing.FramerOutput
 import app.fieldtick.detector.raysid.RaysidProtocol.toHex
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -95,7 +93,7 @@ class RaysidConnection(
 
     init {
         transport.setInboundHandler { p -> onInbound(p.bytes) }
-        transport.setLinkListener { if (it is TransportEvent.Disconnected) abort("link lost: ${it.reason}") }
+        abortOnLinkEvents(transport)
     }
 
     private class Discard(val reason: String, val bytes: Int)
@@ -126,12 +124,7 @@ class RaysidConnection(
     }
 
     override fun onAbort(reason: String) {
-        val e = DetectorLinkLostException(reason)
-        data.close(e)
-        spectrumFrames.close(e)
-        settingsReplies.close(e)
-        versionReplies.close(e)
-        firstFrame.completeExceptionally(e)
+        firstFrame.completeExceptionally(failChannels(reason, data, spectrumFrames, settingsReplies, versionReplies))
     }
 
     override suspend fun onClose() {
@@ -162,12 +155,7 @@ class RaysidConnection(
         if (env.clock.elapsedMs() - lastPingMs >= RaysidProtocol.PING_INTERVAL_MS) ping()
     }
 
-    private suspend fun <T> receive(ch: Channel<T>): T = try {
-        ch.receive()
-    } catch (e: ClosedReceiveChannelException) {
-        checkUsable()
-        throw DetectorLinkLostException("closed")
-    }
+    private suspend fun <T> receive(ch: Channel<T>): T = receiveOrLinkLost { ch.receive() }
 
     /**
      * `1B 01` → the settings block. The first reply after connecting may be lost (API.md §10),
@@ -371,7 +359,7 @@ class RaysidConnection(
         DetectorCommand.ReadDeviceAlarms -> alarmsOf(readSettings()) as R
         is DetectorCommand.WriteDeviceAlarms -> writeAlarms(command.settings) as R
         // Everything else is not advertised, so BaseDetectorConnection already refused it.
-        else -> throw IllegalStateException("${command.name} reached perform() without capability")
+        else -> super.perform(command)
     }
 
     /**
@@ -493,7 +481,7 @@ class RaysidConnection(
     private fun firmwareInfo(): FirmwareInfo {
         val v = lastVersion?.takeIf { experimental }
         return FirmwareInfo(
-            components = identity!!.firmware,
+            components = ident.firmware,
             details = listOf(
                 DiagnosticEntry(
                     "fw.source", "Version source",
@@ -519,21 +507,17 @@ class RaysidConnection(
     }
 
     private suspend fun diagnostics(withExperimental: Boolean): DetectorDiagnostics {
-        val id = identity!!
+        val id = ident
         val rssi = try { transport.readRssi() } catch (e: CancellationException) { throw e } catch (e: Throwable) { null }
         val settings = readSettingsOrNull() ?: lastSettings
         val st = lastStatus
         val meta = lastMeta
         val p = RaysidDriver.DETECTOR_PROFILE
         val sections = mutableListOf(
-            DiagnosticSection(DiagnosticSectionId.IDENTITY, listOfNotNull(
-                DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", id.vendor),
-                DiagnosticEntry(DiagnosticKeys.MODEL, "Model", id.model),
-                DiagnosticEntry(DiagnosticKeys.SERIAL, "Serial number", id.serial, sensitive = true,
-                    note = "Source: ${id.extra["serial_source"]}"),
-                gapName?.let { DiagnosticEntry("gap_name", "Bluetooth name", it, sensitive = true) },
-                DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
-            )),
+            identitySection(
+                serialNote = "Source: ${id.extra["serial_source"]}",
+                beforeDriver = listOfNotNull(gapName?.let { DiagnosticEntry("gap_name", "Bluetooth name", it, sensitive = true) }),
+            ),
             DiagnosticSection(DiagnosticSectionId.FIRMWARE, buildList {
                 add(DiagnosticEntry(DiagnosticKeys.FW_APPLICATION, "Firmware", id.applicationFirmware?.version ?: RaysidDriver.UNKNOWN))
                 id.firmware.firstOrNull { it.id == FW_BLE_MODULE }?.let {
@@ -614,7 +598,7 @@ class RaysidConnection(
     private suspend fun settingsSnapshot(): DeviceSettingsSnapshot {
         val s = readSettingsOrNull()
         return DeviceSettingsSnapshot(
-            identity = identity!!,
+            identity = ident,
             takenAtWallMs = env.clock.nowMs(),
             values = buildMap {
                 s?.let {

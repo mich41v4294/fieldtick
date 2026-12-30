@@ -23,32 +23,24 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.FilterAltOff
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -72,6 +64,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSearchField
+import app.fieldtick.designsystem.FtTonalButton
+import androidx.compose.ui.unit.sp
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.model.Catalogue
@@ -193,23 +193,22 @@ internal fun RockCatalogueGrid(
                 CatalogueChips(controls, chains, sites, onControls)
             }
             item(span = { GridItemSpan(maxLineSpan) }, key = "cat-count", contentType = "header") {
-                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                    // No weight: the count keeps its own width and the buttons wrap below it when they do not fit beside it.
                     Text(
                         if (controls.filter.active) stringResource(R.string.st_cat_count_filtered, visibleCount, state.items.size)
                         else pluralStringResource(R.plurals.st_cat_count, state.items.size, state.items.size),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f).padding(start = 4.dp),
+                        modifier = Modifier.padding(start = 4.dp, end = 8.dp),
                     )
-                    androidx.compose.material3.FilledTonalButton(onClick = { onSelectionChange(if (selecting) null else emptyList()) }, enabled = visibleCount > 0) {
+                    FtTonalButton(onClick = { onSelectionChange(if (selecting) null else emptyList()) }, enabled = visibleCount > 0) {
                         Text(stringResource(R.string.st_cat_select), maxLines = 1)
                     }
                     Box {
-                        IconButton(onClick = { menuOpen = true }, enabled = visibleCount > 0) {
-                            Icon(Icons.Rounded.MoreVert, stringResource(R.string.st_cat_more))
-                        }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
+                        FtIconButton(Icons.Rounded.MoreVert, stringResource(R.string.st_cat_more), onClick = { menuOpen = true }, enabled = visibleCount > 0)
+                        FtMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            FtMenuItem(
                                 text = { Text(stringResource(R.string.st_cat_print_all)) },
                                 onClick = { menuOpen = false; onPrintAll(sections.flatMap { it.items }) },
                             )
@@ -227,7 +226,7 @@ internal fun RockCatalogueGrid(
                     Icons.Rounded.Diamond,
                     stringResource(R.string.st_cat_empty_title),
                     stringResource(R.string.st_cat_empty_body),
-                    action = { androidx.compose.material3.Button(onClick = onStartRockMeasurement) { Text(stringResource(R.string.st_rocks_start)) } },
+                    action = { FtPrimaryButton(onClick = onStartRockMeasurement) { Text(stringResource(R.string.st_rocks_start)) } },
                 )
             }
             visibleCount == 0 -> item(span = { GridItemSpan(maxLineSpan) }, key = "cat-nomatch") {
@@ -236,7 +235,7 @@ internal fun RockCatalogueGrid(
                     stringResource(R.string.st_cat_no_match_title),
                     stringResource(R.string.st_cat_no_match_body),
                     action = {
-                        androidx.compose.material3.Button(onClick = { onControls(controls.copy(filter = app.fieldtick.sessions.model.CatalogueFilter())) }) {
+                        FtPrimaryButton(onClick = { onControls(controls.copy(filter = app.fieldtick.sessions.model.CatalogueFilter())) }) {
                             Text(stringResource(R.string.st_cat_filters_clear))
                         }
                     },
@@ -288,23 +287,11 @@ internal fun toggle(selection: List<String>, key: String): List<String> =
 
 @Composable
 private fun CatalogueSearchField(query: String, onChange: (String) -> Unit) {
-    TextField(
-        value = query,
-        onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth(),
-        placeholder = { Text(stringResource(R.string.st_cat_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingIcon = { Icon(Icons.Rounded.Search, null) },
-        trailingIcon = {
-            if (query.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.st_cat_search_clear)) }
-        },
-        singleLine = true,
-        shape = CircleShape,
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-        ),
+    FtSearchField(
+        query = query,
+        onQueryChange = onChange,
+        placeholder = stringResource(R.string.st_cat_search_hint),
+        clearLabel = stringResource(R.string.st_cat_search_clear),
     )
 }
 
@@ -349,7 +336,7 @@ private fun CatalogueChips(
         }
         items(CatalogueChain.entries.filter { (chains[it] ?: 0) > 0 || it in f.chains }, key = { "chain-$it" }) { c ->
             val on = c in f.chains
-            FilterChip(
+            FtFilterChip(
                 selected = on,
                 onClick = { onControls(controls.copy(filter = f.copy(chains = if (on) f.chains - c else f.chains + c))) },
                 label = { Text(chainLabel(c) + " · " + (chains[c] ?: 0)) },
@@ -357,7 +344,7 @@ private fun CatalogueChips(
             )
         }
         item(key = "photo") {
-            FilterChip(
+            FtFilterChip(
                 selected = f.withPhotoOnly,
                 onClick = { onControls(controls.copy(filter = f.copy(withPhotoOnly = !f.withPhotoOnly))) },
                 label = { Text(stringResource(R.string.st_cat_filter_photo)) },
@@ -365,7 +352,7 @@ private fun CatalogueChips(
             )
         }
         item(key = "significant") {
-            FilterChip(
+            FtFilterChip(
                 selected = f.significantOnly,
                 onClick = { onControls(controls.copy(filter = f.copy(significantOnly = !f.significantOnly))) },
                 label = { Text(stringResource(R.string.st_cat_filter_significant)) },
@@ -398,9 +385,9 @@ private fun <T> MenuChip(
             label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(icon, null, Modifier.size(FilterChipDefaults.IconSize)) },
         )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        FtMenu(expanded = open, onDismissRequest = { open = false }) {
             for ((value, text) in options) {
-                DropdownMenuItem(
+                FtMenuItem(
                     text = { Text(text) },
                     leadingIcon = if (value == selected) ({ Icon(Icons.Rounded.Done, null) }) else null,
                     onClick = { open = false; onPick(value) },
@@ -463,7 +450,8 @@ internal fun CatalogueCard(
                 } else {
                     ChainPlaceholder(item, tileValue, Modifier.fillMaxSize())
                 }
-                ChainBadge(chain, Catalogue.glyph(item.mainChain), Modifier.align(Alignment.TopStart).padding(8.dp))
+                // The placeholder already shows the chain monogram: a second glyph badge on top of it only collides at large fonts.
+                if (hasPhoto) ChainBadge(chain, Catalogue.glyph(item.mainChain), Modifier.align(Alignment.TopStart).padding(8.dp))
                 Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
                     if (selecting) {
                         Icon(
@@ -482,11 +470,10 @@ internal fun CatalogueCard(
             Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (hasPhoto) {
-                    Text(
+                    TileValue(
                         tileValue,
                         style = MaterialTheme.typography.titleSmall.tabular().copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.tertiary,
-                        maxLines = 2,
                     )
                 }
                 Text(facts, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -534,17 +521,38 @@ private fun ChainPlaceholder(item: CatalogueItem, value: String, modifier: Modif
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(Modifier.size(64.dp).background(bg, MaterialShapes.Cookie9Sided.toShape()), contentAlignment = Alignment.Center) {
-            Text(Catalogue.glyph(item.mainChain), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = fg, maxLines = 1)
+        // Smaller monogram at large fonts so the two value lines still fit the square tile.
+        val monogram = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) 40.dp else 64.dp
+        Box(Modifier.size(monogram).background(bg, MaterialShapes.Cookie9Sided.toShape()), contentAlignment = Alignment.Center) {
+            Text(
+                Catalogue.glyph(item.mainChain), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = fg,
+                maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 4.dp),
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = MaterialTheme.typography.titleLarge.fontSize, stepSize = 0.5.sp),
+            )
         }
-        Spacer(Modifier.size(8.dp))
-        Text(
+        Spacer(Modifier.size(4.dp))
+        TileValue(
             value,
             style = MaterialTheme.typography.titleMedium.tabular().copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.tertiary,
             textAlign = TextAlign.Center,
-            maxLines = 3,
         )
+    }
+}
+
+/**
+ * A tile value from [unitOnOwnLine]: the number and the unit on their own lines, each on ONE line that shrinks to the tile
+ * width instead of wrapping mid-number ("0,42 ± 0,0 / 5") or running the unit off the card at large font scales.
+ */
+@Composable
+private fun TileValue(value: String, style: androidx.compose.ui.text.TextStyle, color: androidx.compose.ui.graphics.Color, textAlign: TextAlign? = null) {
+    Column(horizontalAlignment = if (textAlign == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start) {
+        value.split('\n').forEach { line ->
+            Text(
+                line, style = style, color = color, textAlign = textAlign, maxLines = 1, softWrap = false,
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+            )
+        }
     }
 }
 

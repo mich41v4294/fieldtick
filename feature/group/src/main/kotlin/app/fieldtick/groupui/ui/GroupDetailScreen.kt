@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
@@ -25,21 +24,13 @@ import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -63,14 +54,23 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtBanner
+import app.fieldtick.designsystem.FtDestructiveButton
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtNavRow
 import app.fieldtick.designsystem.FtOnContainerButton
 import app.fieldtick.designsystem.FtOnContainerOutlinedButton
-import app.fieldtick.designsystem.FtNavRow
 import app.fieldtick.designsystem.FtRowGroup
 import app.fieldtick.designsystem.FtStatusChip
+import app.fieldtick.designsystem.FtSwitch
+import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtTone
-import androidx.compose.material3.ButtonDefaults
 import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.Freshness
 import app.fieldtick.groupui.model.GroupDetailUi
@@ -83,9 +83,6 @@ import app.fieldtick.groupui.model.TransportStatusUi
 import app.fieldtick.groupui.vm.GroupDetailScreenState
 import app.fieldtick.groupui.vm.GroupMessage
 import kotlinx.coroutines.flow.Flow
-import app.fieldtick.designsystem.FtDestructiveButton
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
 
 data class GroupDetailActions(
     val onBack: () -> Unit = {},
@@ -253,7 +250,7 @@ private fun DetailList(
             )
         }
         item {
-            FilledTonalButton(onClick = a.onInvite, enabled = !d.full, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            FtTonalButton(onClick = a.onInvite, enabled = !d.full, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Icon(Icons.Rounded.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(if (d.full) R.string.ft_grp_invite_full else R.string.ft_grp_invite), modifier = Modifier.padding(start = 8.dp))
             }
@@ -333,7 +330,7 @@ private fun DetailList(
         val target = d.otherOutings.firstOrNull { it.id == id }
         val current = d.outing
         if (target == null || current == null) switchTo = null
-        else AlertDialog(
+        else FtAlertDialog(
             onDismissRequest = { switchTo = null },
             title = { Text(stringResource(R.string.ft_grp_switch_title, target.name)) },
             text = { Text(stringResource(R.string.ft_grp_switch_body, current.name)) },
@@ -381,7 +378,7 @@ private fun SyncCard(d: GroupDetailUi, a: GroupDetailActions) {
         }
         // one "Allow" for both: the group's permission request covers Nearby and, on Android 17, the local network
         if (d.sync.transports.any { it.problem == TransportProblem.NEEDS_PERMISSION }) {
-            FilledTonalButton(onClick = a.onAllowNearby, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_grp_nearby_allow)) }
+            FtTonalButton(onClick = a.onAllowNearby, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_grp_nearby_allow)) }
         }
     }
 }
@@ -481,7 +478,7 @@ private fun ObserverRow(active: Boolean, onChange: (Boolean) -> Unit) {
             Text(stringResource(R.string.ft_grp_observer_title), style = MaterialTheme.typography.titleSmall, color = onC)
             Text(stringResource(R.string.ft_grp_observer_body), style = MaterialTheme.typography.bodySmall, color = onC)
         }
-        Switch(checked = active, onCheckedChange = null, colors = onContainerSwitchColors())
+        FtSwitch(checked = active, onCheckedChange = null, colors = onContainerSwitchColors())
     }
 }
 
@@ -500,7 +497,7 @@ private fun SharingRow(sharing: Boolean, onChange: (Boolean) -> Unit) {
             Text(stringResource(if (sharing) R.string.ft_grp_share_position_on else R.string.ft_grp_share_position_off), style = MaterialTheme.typography.bodySmall, color = onC)
         }
         if (!sharing) Icon(Icons.Rounded.VisibilityOff, contentDescription = null, tint = onC)
-        Switch(checked = sharing, onCheckedChange = null, colors = onContainerSwitchColors())
+        FtSwitch(checked = sharing, onCheckedChange = null, colors = onContainerSwitchColors())
     }
 }
 
@@ -540,10 +537,10 @@ internal fun MemberRow(m: MemberUi, now: Long, canRemove: Boolean, onClick: (() 
             trailingContent = if ((canRemove && m.active) || extraActions.isNotEmpty()) {
                 {
                     Column {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.ft_grp_member_actions, m.name)) }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            for ((label, run) in extraActions) DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; run() })
-                            if (canRemove && m.active) DropdownMenuItem(text = { Text(stringResource(R.string.ft_grp_remove_confirm)) }, onClick = { menu = false; onRemove() })
+                        FtIconButton(Icons.Rounded.MoreVert, stringResource(R.string.ft_grp_member_actions, m.name), onClick = { menu = true })
+                        FtMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            for ((label, run) in extraActions) FtMenuItem(text = { Text(label) }, onClick = { menu = false; run() })
+                            if (canRemove && m.active) FtMenuItem(text = { Text(stringResource(R.string.ft_grp_remove_confirm)) }, onClick = { menu = false; onRemove() })
                         }
                     }
                 }
@@ -554,7 +551,7 @@ internal fun MemberRow(m: MemberUi, now: Long, canRemove: Boolean, onClick: (() 
 
 @Composable
 internal fun ConfirmDialog(title: String, body: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(body) },
@@ -566,20 +563,20 @@ internal fun ConfirmDialog(title: String, body: String, confirm: String, onConfi
 @Composable
 private fun StartOutingDialog(suggested: String, sessionRunning: Boolean, onStart: (String, Boolean) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(suggested) }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.ft_grp_start_outing)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = name, onValueChange = { name = it.take(GroupFormat.NAME_MAX) }, singleLine = true,
+                FtTextField(
+                    value = name, onValueChange = { name = it.take(GroupFormat.OUTING_NAME_MAX) }, singleLine = true,
                     label = { Text(stringResource(R.string.ft_grp_outing_name)) }, modifier = Modifier.fillMaxWidth(),
                 )
                 StartOutingInfo(sessionRunning)
             }
         },
         confirmButton = {
-            FtDialogConfirmButton(onClick = { onStart(name, true) }, enabled = GroupFormat.cleanName(name).isNotEmpty()) { Text(stringResource(R.string.ft_grp_start_action)) }
+            FtDialogConfirmButton(onClick = { onStart(name, true) }, enabled = GroupFormat.cleanOutingName(name).isNotEmpty()) { Text(stringResource(R.string.ft_grp_start_action)) }
         },
         dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.ft_grp_cancel)) } },
     )

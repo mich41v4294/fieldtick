@@ -19,6 +19,7 @@ import app.fieldtick.audio.speech.VoiceGuide
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.model.AppSettings
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.settings.PermissionsUiState
 import app.fieldtick.settings.SetupItem
 import app.fieldtick.settings.TtsGuidanceUi
@@ -216,7 +217,7 @@ class PermissionsViewModel(
     /** Switches the app's TTS engine (null = system default); persists to UiPrefs so Settings › Sound matches. */
     fun selectTtsEngine(packageName: String?) {
         lastSelectedEngine = packageName
-        viewModelScope.launch { runCatching { prefs.update { it.copy(ttsEngine = packageName) } } }
+        viewModelScope.launch { runCatchingCancellable { prefs.update { it.copy(ttsEngine = packageName) } } }
     }
 
     /** Package of the engine to pass to `ACTION_INSTALL_TTS_DATA`. */
@@ -227,7 +228,7 @@ class PermissionsViewModel(
 
     fun pingWatch() {
         viewModelScope.launch {
-            val rtt = runCatching { commands.pingWatch() }.getOrNull()
+            val rtt = runCatchingCancellable { commands.pingWatch() }.getOrNull()
             pingAnswered.value = rtt != null
             messageChannel.trySend(
                 if (rtt != null) text.get(R.string.ft_setup_debug_ping_ok, rtt.toInt()) else text.get(R.string.ft_setup_debug_ping_fail),

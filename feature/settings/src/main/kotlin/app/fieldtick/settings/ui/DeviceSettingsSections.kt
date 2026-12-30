@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,6 +42,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyListScope
+import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.model.ValueDisplay
 import app.fieldtick.settings.DeviceActions
 import app.fieldtick.settings.DeviceAlarmQuantity
@@ -227,7 +228,7 @@ internal fun LazyListScope.deviceSoundSection(state: DeviceUiState, actions: Dev
                             if (recommended) {
                                 Text(stringResource(R.string.device_masks_ok), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                             } else {
-                                FilledTonalButton(onClick = actions::onApplyAlarmsOnlyMasks, enabled = connected && state.busy == null) {
+                                FtTonalButton(onClick = actions::onApplyAlarmsOnlyMasks, enabled = connected && state.busy == null) {
                                     Text(stringResource(R.string.device_masks_apply))
                                 }
                             }
@@ -451,7 +452,7 @@ internal fun LazyListScope.deviceDeveloperSection(state: DeviceUiState, open: (D
                         Text(
                             stringResource(
                                 R.string.device_register_result,
-                                w.before?.let { b -> "0x%X".format(b) } ?: "—", "0x%X".format(w.written), w.readBack?.let { b -> "0x%X".format(b) } ?: "—",
+                                w.before?.let { b -> "0x%X".format(b) } ?: UnitFormat.DASH, "0x%X".format(w.written), w.readBack?.let { b -> "0x%X".format(b) } ?: UnitFormat.DASH,
                             ),
                         )
                     },
@@ -588,7 +589,7 @@ internal fun settingLabel(key: String): String {
 /** Human form of a canonical snapshot value. */
 @Composable
 internal fun settingValue(key: String, value: String?): String {
-    if (value == null) return "—"
+    if (value == null) return UnitFormat.DASH
     val locale = currentLocale()
     return when {
         value == "true" -> stringResource(R.string.value_on)

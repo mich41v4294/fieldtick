@@ -151,7 +151,7 @@ class SpectrumAuditTablet {
     // ---- Czech locale: the translations must fit as well as the English texts ----------------------
 
     @Test
-    @Config(qualifiers = "w840dp-h1600dp-xhdpi")
+    @Config(qualifiers = "cs-rCZ-w840dp-h1600dp-xhdpi")
     fun q_uraninite_light_cs() {
         val s = series("u", SyntheticSpectra.uraninite(), "Uraninit")
         val st = stateFor(s, background = bg)
@@ -159,7 +159,7 @@ class SpectrumAuditTablet {
     }
 
     @Test
-    @Config(qualifiers = "w840dp-h1600dp-xhdpi")
+    @Config(qualifiers = "cs-rCZ-w840dp-h1600dp-xhdpi")
     fun r_low_count_light_cs_360() {
         val s = series("low", SyntheticSpectra.lowCount(), "Toto spektrum")
         val st = stateFor(s)
@@ -167,14 +167,14 @@ class SpectrumAuditTablet {
     }
 
     @Test
-    @Config(qualifiers = "w840dp-h1600dp-xhdpi")
+    @Config(qualifiers = "cs-rCZ-w840dp-h1600dp-xhdpi")
     fun s_snapshot_list_dark_cs_360() {
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Prague"))
         shot("sat_s_snapshot_list_dark_cs_360", TestTheme.DARK, 1.0f) { SpectrumListScreen(SpectrumListUiState(snapshots), SpectrumListActions.None) }
     }
 
     @Test
-    @Config(qualifiers = "w840dp-h1600dp-xhdpi")
+    @Config(qualifiers = "sk-rSK-w840dp-h1600dp-xhdpi")
     fun t_kfeldspar_dark_sk_360() {
         val s = series("k", SyntheticSpectra.kFeldspar(), "K-živec")
         val st = stateFor(s, background = bg, view = SpectrumViewOptions(markers = setOf(Series.K40, Series.U238, Series.TH232)))
@@ -184,7 +184,7 @@ class SpectrumAuditTablet {
     @Test
     @Config(qualifiers = "w840dp-h1600dp-xhdpi")
     fun p_save_dialog_light() {
-        shot("sat_p_save_dialog_light", TestTheme.LIGHT, 1.0f) { SaveSnapshotDialog("Spectrum 23 Dec 14:05", {}, { _, _ -> }) }
+        shot("sat_p_save_dialog_light", TestTheme.LIGHT, 1.0f) { SaveSnapshotDialog(fixtureSnapshotName(), {}, { _, _ -> }) }
     }
 
     // ---- Saved snapshot (read-only: back icon, "saved …" subtitle, export only) ----------------------
@@ -199,7 +199,7 @@ class SpectrumAuditTablet {
     }
 
     @Test
-    @Config(qualifiers = "w840dp-h1600dp-xhdpi")
+    @Config(qualifiers = "cs-rCZ-w840dp-h1600dp-xhdpi")
     fun v_snapshot_dark_cs_360() {
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Prague"))
         val s = series("snap", SyntheticSpectra.uraninite(), "Uraninit, Jáchymov")

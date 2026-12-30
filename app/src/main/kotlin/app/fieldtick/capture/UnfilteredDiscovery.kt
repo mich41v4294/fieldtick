@@ -1,7 +1,6 @@
 package app.fieldtick.capture
 
 import android.annotation.SuppressLint
-import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Context
@@ -11,6 +10,7 @@ import android.hardware.usb.UsbManager
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
+import androidx.core.content.IntentCompat
 import app.fieldtick.audiopulse.android.AudioInputDevices
 import app.fieldtick.ble.DetectorScanner
 import app.fieldtick.detector.DiscoveredEndpoint
@@ -18,6 +18,7 @@ import app.fieldtick.detector.DriverRegistry
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.UsbInterfaceInfo
 import app.fieldtick.android.registerBroadcast
+import app.fieldtick.android.BroadcastSource
 import app.fieldtick.lan.LocalNetworkPermission
 import app.fieldtick.lan.NsdDiscoveryHelper
 import app.fieldtick.ui.connect.SurveyPermissions
@@ -75,13 +76,9 @@ class UnfilteredDiscovery(
             list.update(CandidateMapper.map(DiscoveredEndpoint.Spp(d.address, name, bonded), reg, now).copy(rssi = rssi))
         }
         runCatching { adapter.bondedDevices.orEmpty() }.getOrDefault(emptySet()).forEach { add(it, true, null) }
-        val registration = context.registerBroadcast(IntentFilter(BluetoothDevice.ACTION_FOUND), exported = true) found@{ i ->
+        val registration = context.registerBroadcast(IntentFilter(BluetoothDevice.ACTION_FOUND), BroadcastSource.System) found@{ i ->
             if (i.action != BluetoothDevice.ACTION_FOUND) return@found
-            val d: BluetoothDevice = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-            } else {
-                @Suppress("DEPRECATION") i.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
-            }) ?: return@found
+            val d: BluetoothDevice = IntentCompat.getParcelableExtra(i, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) ?: return@found
             val rssi = i.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE).toInt().takeIf { it != Short.MIN_VALUE.toInt() }
             add(d, d.bondState == BluetoothDevice.BOND_BONDED, rssi)
         }
@@ -104,7 +101,7 @@ class UnfilteredDiscovery(
             trySend(list.snapshot(now))
         }
         val filter = IntentFilter().apply { addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED); addAction(UsbManager.ACTION_USB_DEVICE_DETACHED) }
-        val registration = context.registerBroadcast(filter) { emit() }
+        val registration = context.registerBroadcast(filter, BroadcastSource.System) { emit() }
         emit()
         awaitClose { registration.close() }
     }

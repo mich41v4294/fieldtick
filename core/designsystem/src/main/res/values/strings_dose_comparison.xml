@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_ds_dc_header">In everyday terms</string>
+    <string name="ft_ds_dc_info_title">About these comparisons</string>
+    <string name="ft_ds_dc_info_body">The reference values are typical effective doses from public sources (UNSCEAR, ICRP, RadiologyInfo.org, CDC) and are approximate. Your detector measures ambient dose equivalent H*(10), which is not the same quantity as the effective dose of an X-ray, a scan or a flight. Use this for a feel of scale, not as a health assessment.</string>
+    <string name="ft_ds_dc_times">≈\u00A0%1$s×\u00A0%2$s</string>
+    <string name="ft_ds_dc_less">Less than one banana</string>
+    <string name="ft_ds_dc_footnote">Approximate: typical values, not a health assessment.</string>
+    <string name="ft_ds_dc_show_all">Show all reference points</string>
+    <string name="ft_ds_dc_hide_all">Hide reference points</string>
+    <string name="ft_ds_dc_you">Your dose</string>
+    <string name="ft_ds_dc_ladder_desc">Reference points on a logarithmic scale; your dose is marked among them.</string>
+    <string name="ft_ds_dc_ref_banana">banana</string>
+    <string name="ft_ds_dc_ref_flight_hour">hour of flight</string>
+    <string name="ft_ds_dc_ref_dental">dental X-ray</string>
+    <string name="ft_ds_dc_ref_natural_day">day of natural background</string>
+    <string name="ft_ds_dc_ref_transatlantic">transatlantic flight, one way</string>
+    <string name="ft_ds_dc_ref_chest_xray">chest X-ray</string>
+    <string name="ft_ds_dc_ref_mammogram">mammogram</string>
+    <string name="ft_ds_dc_ref_head_ct">head CT scan</string>
+    <string name="ft_ds_dc_ref_natural_year">year of natural background</string>
+    <string name="ft_ds_dc_ref_chest_ct">chest CT scan</string>
+    <string name="ft_ds_dc_ref_abdomen_ct">abdomen and pelvis CT scan</string>
+    <string name="ft_ds_dc_ref_limit">annual limit for radiation workers</string>
+</resources>

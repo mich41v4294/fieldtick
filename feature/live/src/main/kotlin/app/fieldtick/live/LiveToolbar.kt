@@ -14,7 +14,6 @@ import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.TooltipAnchorPosition
@@ -48,7 +47,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.model.LinkState
+import app.fieldtick.designsystem.FtFloatingToolbar
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 
@@ -76,17 +77,6 @@ internal fun LiveToolbar(
     compact: Boolean = false,
 ) {
     val tokens = LocalLiveTokens.current
-    val colors = if (tokens.sunlight) {
-        FloatingToolbarDefaults.standardFloatingToolbarColors(
-            toolbarContainerColor = MaterialTheme.colorScheme.surface,
-            toolbarContentColor = MaterialTheme.colorScheme.onSurface,
-            fabContainerColor = MaterialTheme.colorScheme.onSurface,
-            fabContentColor = MaterialTheme.colorScheme.surface,
-        )
-    } else FloatingToolbarDefaults.vibrantFloatingToolbarColors()
-    val toolbarModifier = if (tokens.sunlight) {
-        Modifier.border(BorderStroke(tokens.outline, MaterialTheme.colorScheme.onSurface), FloatingToolbarDefaults.ContainerShape)
-    } else Modifier
     // Glove mode enlarges everything; on tight layouts the secondary actions drop back to the
     // 48 dp minimum and the two FABs to 72 dp so [toolbar][Mark find][Stop survey] still fits.
     val fabSize = if (!tokens.glove) 64.dp else if (compact) 72.dp else 80.dp
@@ -111,15 +101,7 @@ internal fun LiveToolbar(
     // A destructive button must not sit within a missed tap of "Mark find": extra room while a survey runs.
     val stopGap = if (!state.surveying) ToolbarGap else if (compact) StopGapCompact else StopGap
     val toolbar: @Composable () -> Unit = {
-        if (vertical) {
-            VerticalFloatingToolbar(expanded = true, floatingActionButton = fab, modifier = toolbarModifier, colors = colors) {
-                ToolbarItems(state, actions, itemSize)
-            }
-        } else {
-            HorizontalFloatingToolbar(expanded = true, floatingActionButton = fab, modifier = toolbarModifier, colors = colors) {
-                ToolbarItems(state, actions, itemSize)
-            }
-        }
+        FtFloatingToolbar(vertical = vertical, vibrant = true, fab = fab) { ToolbarItems(state, actions, itemSize) }
     }
     val stop: @Composable () -> Unit = {
         if (state.surveying) {
@@ -144,7 +126,7 @@ internal fun LiveToolbar(
         }
     }
     if (confirmStop && state.surveying) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { confirmStop = false },
             title = { Text(stringResource(R.string.live_stop_survey_confirm_title)) },
             text = { Text(stringResource(R.string.live_stop_survey_confirm_body)) },

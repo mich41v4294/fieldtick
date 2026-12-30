@@ -15,6 +15,7 @@ import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorProfile
 import app.fieldtick.detector.DetectorProtocolException
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DeviceSettingsSnapshot
 import app.fieldtick.detector.DiagnosticEntry
@@ -31,11 +32,9 @@ import app.fieldtick.detector.LinkDiagnosticKind
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.ReadingStamper
 import app.fieldtick.detector.SubscribeMode
-import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.WriteType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeoutOrNull
@@ -100,6 +99,7 @@ object MultiGeigerProtocol {
 
 class MultiGeigerDriver : DetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.GEIGER
     override val displayName = "MultiGeiger"
     override val vendor = VENDOR
 
@@ -164,10 +164,10 @@ class MultiGeigerConnection(
             val m = MultiGeigerProtocol.parseMeasurement(p.bytes)
             if (m == null) { bad++; data.trySend(Item.Bad("malformed measurement (${p.bytes.size} B)")) } else { packets++; data.trySend(Item.Ok(m)) }
         }
-        transport.setLinkListener { if (it is TransportEvent.Disconnected) abort("link lost: ${it.reason}") }
+        abortOnLinkEvents(transport)
     }
 
-    override fun onAbort(reason: String) { data.close(DetectorLinkLostException(reason)) }
+    override fun onAbort(reason: String) { failChannels(reason, data) }
     override suspend fun onClose() { data.close() }
 
     override suspend fun doHandshake(): HandshakeResult {
@@ -201,7 +201,7 @@ class MultiGeigerConnection(
         var lastCounter: Int? = null
         while (true) {
             checkUsable()
-            val item = try { data.receive() } catch (e: ClosedReceiveChannelException) { checkUsable(); throw DetectorLinkLostException("closed") }
+            val item = receiveOrLinkLost { data.receive() }
             val now = env.clock.elapsedMs()
             val wall = env.clock.nowMs()
             when (item) {
@@ -222,32 +222,21 @@ class MultiGeigerConnection(
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
-    override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
-        DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
-        is DetectorCommand.ReadDiagnostics -> diagnostics() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.nowMs(), mapOf("tube.index" to "${tubeIndex ?: "unread"}")) as R
-        else -> throw IllegalStateException("${command.name} reached perform() without capability")
-    }
+    override suspend fun settingsValues(): Map<String, String> = mapOf("tube.index" to "${tubeIndex ?: "unread"}")
 
-    private fun firmwareInfo() = FirmwareInfo(
-        components = identity!!.firmware,
+    override suspend fun readFirmwareInfo() = FirmwareInfo(
+        components = ident.firmware,
         // The device updates itself from a .bin uploaded in its own web UI; nothing over BLE.
         updatePath = FirmwareUpdatePath.Unknown,
     )
 
-    private suspend fun diagnostics(): DetectorDiagnostics {
-        val id = identity!!
+    override suspend fun readDiagnostics(experimental: Boolean): DetectorDiagnostics {
+        val id = ident
         val rssi = transport.readRssi()
         return DetectorDiagnostics(
             identity = id,
             sections = listOf(
-                DiagnosticSection(DiagnosticSectionId.IDENTITY, listOf(
-                    DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", id.vendor),
-                    DiagnosticEntry(DiagnosticKeys.MODEL, "Model", id.model),
-                    DiagnosticEntry(DiagnosticKeys.SERIAL, "Chip ID", id.serial, sensitive = true),
-                    DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
-                )),
+                identitySection("Chip ID"),
                 DiagnosticSection(DiagnosticSectionId.HARDWARE, listOf(
                     DiagnosticEntry(DiagnosticKeys.HW_SENSOR, "Tube", tube.name, raw = "${tubeIndex ?: "unread"}"),
                     DiagnosticEntry(DiagnosticKeys.HW_SENSITIVITY, "Sensitivity", "${tube.cpsPerMicroSvH}", unit = "cps per µSv/h", note = tube.source),
@@ -260,7 +249,7 @@ class MultiGeigerConnection(
                     DiagnosticEntry("link.bad", "Malformed updates", "$bad"),
                 )),
             ),
-            firmware = firmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.nowMs(),
+            firmware = readFirmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.nowMs(),
         )
     }
 }

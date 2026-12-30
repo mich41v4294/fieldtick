@@ -7,7 +7,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -97,6 +99,8 @@ internal class PlotStrings(
     val channelUnit: String = "ch",
     /** %1$s channel, for the readout of an uncalibrated spectrum. */
     val channelCross: String = "ch %1\$s",
+    /** Locale of the digits on the axes and in the cursor bubble: the numbers are built with ROOT, then localised by [app.fieldtick.spectrum.Fmt.decimal]. */
+    val locale: java.util.Locale = java.util.Locale.ROOT,
 ) {
     fun series(s: Series): String = when (s) {
         Series.U238 -> seriesU238
@@ -105,6 +109,9 @@ internal class PlotStrings(
     }
 
     fun format(template: String, vararg args: Any): String = String.format(java.util.Locale.ROOT, template, *args)
+
+    /** Decimal point of the UI language ("0.5" becomes "0,5" in Czech and Slovak). */
+    fun decimal(text: String): String = app.fieldtick.spectrum.Fmt.decimal(text, locale)
 }
 
 @Composable
@@ -120,8 +127,9 @@ private fun rememberPlotStrings(): PlotStrings {
     val th = stringResource(R.string.sp_series_th232)
     val channelUnit = stringResource(R.string.sp_axis_channel_unit)
     val channelCross = stringResource(R.string.sp_cross_channel)
-    return remember(axisCounts, axisNetCounts, axisCps, axisNetCps, energyChannel, counts, net, u, th, channelUnit, channelCross) {
-        PlotStrings(axisCounts, axisNetCounts, axisCps, axisNetCps, energyChannel, counts, net, u, th, channelUnit, channelCross)
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0] ?: java.util.Locale.ROOT
+    return remember(axisCounts, axisNetCounts, axisCps, axisNetCps, energyChannel, counts, net, u, th, channelUnit, channelCross, locale) {
+        PlotStrings(axisCounts, axisNetCounts, axisCps, axisNetCps, energyChannel, counts, net, u, th, channelUnit, channelCross, locale)
     }
 }
 
@@ -213,8 +221,11 @@ internal fun SpectrumPlot(
     colors: SpectrumColors,
     modifier: Modifier = Modifier,
     description: String = stringResource(R.string.sp_plot_cd_default),
+    onNuclideTap: ((String) -> Unit)? = null,
 ) {
     val strings = rememberPlotStrings()
+    val currentContent by rememberUpdatedState(content)
+    val currentTap by rememberUpdatedState(onNuclideTap)
     val measurer = rememberTextMeasurer(cacheSize = 96)
     val typo = MaterialTheme.typography
     val tickStyle = remember(typo, colors) {
@@ -225,16 +236,16 @@ internal fun SpectrumPlot(
         state.updateDomain(content.model.domainMinKeV, content.model.domainMaxKeV)
     }
     // Pre-measured static labels (markers, peaks, ROIs): measured once per content change, not per frame.
-    val markerLayouts = remember(content.markers, tickStyle, colors) {
+    val markerLayouts = remember(content.markers, tickStyle, colors, strings) {
         content.markers.map { m ->
-            measurer.measure(m.label, tickStyle.copy(color = colors.series(m.line.series), fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Clip)
+            measurer.measure(strings.decimal(m.label), tickStyle.copy(color = colors.series(m.line.series), fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Clip)
         }
     }
-    val peakLayouts = remember(content, tickStyle, colors) {
+    val peakLayouts = remember(content, tickStyle, colors, strings) {
         content.peaks.mapIndexed { i, p ->
             val line = content.match.peakLine[i]
             val c = line?.let { colors.series(it.series) } ?: colors.text
-            measurer.measure(peakLabel(p, line), tickStyle.copy(color = c, fontWeight = FontWeight.SemiBold), maxLines = 1)
+            measurer.measure(strings.decimal(peakLabel(p, line)), tickStyle.copy(color = c, fontWeight = FontWeight.SemiBold), maxLines = 1)
         }
     }
     val roiLayouts = remember(content.rois, tickStyle, colors, content.model.liveTimeS) {
@@ -258,7 +269,13 @@ internal fun SpectrumPlot(
             .semantics { contentDescription = description }
             .pointerInput(state) {
                 detectTapGestures(
-                    onTap = { pos -> painter.keVAt(pos.x)?.let { state.cursorKeV = it } },
+                    onTap = { pos ->
+                        painter.keVAt(pos.x)?.let { state.cursorKeV = it }
+                        // A tap on an identified peak or an isotope marker opens its info sheet.
+                        val open = currentTap
+                        val tol = painter.keVPerPixel() * NUCLIDE_TAP_RADIUS.toPx()
+                        if (open != null) painter.keVAt(pos.x)?.let { keV -> nuclideNear(currentContent, keV, tol)?.let(open) }
+                    },
                     onDoubleTap = {
                         state.resetZoom()
                         state.cursorKeV = null
@@ -325,6 +342,29 @@ internal fun SpectrumPlot(
             draw(content, state, colors, measurer, tickStyle, markerLayouts, peakLayouts, roiLayouts, this@Canvas, strings)
         }
     }
+}
+
+/** Touch radius around a peak or marker line that counts as a tap on it. */
+private val NUCLIDE_TAP_RADIUS = 18.dp
+
+/**
+ * The nuclide of the identified peak or isotope marker closest to [keV] within [tolKeV] (peaks win ties: they are
+ * what the measurement found, markers only what the library expects), or null. Peaks without an attributed line
+ * (unknown energies) and hidden peaks never match.
+ */
+internal fun nuclideNear(content: PlotContent, keV: Double, tolKeV: Double): String? {
+    if (!(tolKeV > 0)) return null
+    var best: String? = null
+    var bestDist = Double.MAX_VALUE
+    fun consider(energyKeV: Double, nuclide: String) {
+        val d = abs(energyKeV - keV)
+        if (d <= tolKeV && d < bestDist) { best = nuclide; bestDist = d }
+    }
+    if (content.showPeaks) {
+        for ((i, p) in content.peaks.withIndex()) content.match.peakLine[i]?.let { consider(p.energyKeV, it.nuclide) }
+    }
+    for (mk in content.markers) consider(mk.line.energyKeV, mk.line.nuclide)
+    return best
 }
 
 /** Holds re-used drawing objects and the last frame's geometry (for gesture → energy mapping). */
@@ -444,7 +484,7 @@ internal class PlotPainter {
         // y ticks first: the gutter width depends on their labels.
         val yTicks = yTickCache.get(yLo, yHi, if (c.log) 1 else 0, if (c.log) max(2, ((plotBottom - plotTop) / (labelH * 2.6f)).toInt()) else max(2, ((plotBottom - plotTop) / (labelH * 3.2f)).toInt())) { lo, hi, mode, n ->
             val ticks = if (mode == 1) PlotMath.logTicks(10.0.pow(lo), 10.0.pow(hi), maxMajor = n) else PlotMath.linearTicks(lo, hi, targetMajor = n)
-            ticks to ticks.map { if (it.major) measurer.measure(PlotMath.compactNumber(it.value), tickStyle) else null }
+            ticks to ticks.map { if (it.major) measurer.measure(strings.decimal(PlotMath.compactNumber(it.value)), tickStyle) else null }
         }
         var gutter = 0f
         for (lay in yTicks.second) if (lay != null) gutter = max(gutter, lay.size.width.toFloat())
@@ -481,7 +521,7 @@ internal class PlotPainter {
         val xTicks = xTickCache.get(wMin, wMax, 0, max(2, ((plotRight - plotLeft) / (digitsW * 1.7f)).toInt())) { lo, hi, _, n ->
             val ticks = PlotMath.linearTicks(lo, hi, targetMajor = n)
             val step = if (ticks.size >= 2) (ticks[1].value - ticks[0].value) * 2 else 100.0
-            ticks to ticks.map { if (it.major) measurer.measure(PlotMath.energyLabel(it.value, step), tickStyle) else null }
+            ticks to ticks.map { if (it.major) measurer.measure(strings.decimal(PlotMath.energyLabel(it.value, step)), tickStyle) else null }
         }
         var lastLabelRight = -Float.MAX_VALUE
         // keV, or channel numbers when the spectrum has no energy scale.
@@ -758,7 +798,7 @@ internal class PlotPainter {
         val e = m.main.energies[idx].toDouble()
         // The energy is the cursor's own, formatted exactly like the readout line under the plot (PlotMath.cursorEnergy).
         val line1 = if (m.uncalibrated) strings.format(strings.channelCross, (ch ?: e.roundToInt()).toString())
-        else if (ch != null) strings.format(strings.energyChannel, PlotMath.cursorEnergy(cur), ch.toString()) else "${PlotMath.cursorEnergy(cur)} keV"
+        else strings.decimal(if (ch != null) strings.format(strings.energyChannel, PlotMath.cursorEnergy(cur), ch.toString()) else "${PlotMath.cursorEnergy(cur)} keV")
         val line2 = if (ch != null) {
             val raw = m.rawCounts[ch]
             val sig = m.rawSigma[ch]
@@ -769,10 +809,10 @@ internal class PlotPainter {
         val near = if (m.uncalibrated) null else nearestLine(cur, c.resolution) // library lines are keV: meaningless on a channel axis
         val bubbleStyle = tickStyle.copy(color = colors.bubbleText)
         val l1 = measurer.measure(line1, bubbleStyle.copy(fontWeight = FontWeight.SemiBold))
-        val l2 = measurer.measure(line2, bubbleStyle)
+        val l2 = measurer.measure(strings.decimal(line2), bubbleStyle)
         val l3 = near?.let {
             val nearCol = SpectrumColors.seriesColor(it.series, !colors.dark)
-            measurer.measure("≈ ${markerLabel(it)} · ${strings.series(it.series)}", bubbleStyle.copy(color = nearCol, fontWeight = FontWeight.Medium))
+            measurer.measure(strings.decimal("≈ ${markerLabel(it)} · ${strings.series(it.series)}"), bubbleStyle.copy(color = nearCol, fontWeight = FontWeight.Medium))
         }
         val pad = 8.dp.toPx()
         val w = max(l1.size.width, max(l2.size.width, l3?.size?.width ?: 0)) + 2 * pad

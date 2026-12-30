@@ -1,5 +1,7 @@
 package app.fieldtick.protocol
 
+import app.fieldtick.codec.toHex
+
 /*
  * Verbose, read-only device information ("Detector details"). Reply layouts are taken from
  * cdump/radiacode (MIT) where it implements the command; everything else is returned as a raw blob.

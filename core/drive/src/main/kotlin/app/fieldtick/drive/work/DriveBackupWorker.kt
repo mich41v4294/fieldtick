@@ -15,6 +15,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.fieldtick.android.isGranted
+import app.fieldtick.drive.DriveBackup
 import app.fieldtick.drive.DriveBackupException
 import app.fieldtick.drive.DriveBackupManager
 import app.fieldtick.drive.DriveBackupState
@@ -109,7 +110,7 @@ class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineW
         const val TRIGGER_AFTER_SESSION = "after_session"
         const val MAX_ATTEMPTS = 5
 
-        const val CHANNEL_ID = "fieldtick_drive_backup"
+        const val CHANNEL_ID = DriveBackup.NOTIFICATION_CHANNEL_ID
         const val NOTIFICATION_ID = 0x0D41
         const val FAILURE_NOTIFICATION_ID = 0x0D42
 

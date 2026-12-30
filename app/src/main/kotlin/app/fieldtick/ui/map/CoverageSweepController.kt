@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.fieldtick.audio.speech.GuidanceSpeech
 import app.fieldtick.audio.speech.GuideTurn
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.model.coverage.NavAudioGuide
 import app.fieldtick.model.coverage.NavSpeech
 import app.fieldtick.model.coverage.NavTurn
@@ -346,6 +347,11 @@ internal class CoverageSweepController(
     private var viewport: MapViewport? = null
     private var position: MapPosition? = null
     private val kick = Channel<Unit>(Channel.CONFLATED)
+
+    private val simplifiedNotes = Channel<app.fieldtick.data.AreaSimplification>(Channel.BUFFERED)
+
+    /** One event per saved area whose outline was thinned to fit the size limit ("Area simplified from N to M points"); the map shows it in its snackbar. */
+    val simplified: kotlinx.coroutines.flow.Flow<app.fieldtick.data.AreaSimplification> = simplifiedNotes.receiveAsFlow()
     private var areas: List<SurveyArea> = emptyList()
 
     /** Cells reported by other members (grid = the local grid only), per member. */
@@ -395,6 +401,7 @@ internal class CoverageSweepController(
             },
             // A group was deleted or left: its declined proposals go from the list (and the disk).
             scope.launch { proposalMemory.wiped.collect { proposals.forgetDeclinedDetails(); refreshDeclined() } },
+            scope.launch { repo().simplifications.collect { simplifiedNotes.trySend(it) } },
             scope.launch {
                 repo().observeAreas().collect { list ->
                     areas = list
@@ -428,7 +435,7 @@ internal class CoverageSweepController(
                     }
                     // Cells that arrived while this screen was not collecting (app restart, a reconnect sync): read them from the store.
                     val seedJob = launch {
-                        runCatching { g.union(CoverageGrid.GRID_ID) }.getOrNull()?.let { u ->
+                        runCatchingCancellable { g.union(CoverageGrid.GRID_ID) }.getOrNull()?.let { u ->
                             // Wait (briefly) for the roster: without it "me" is unknown and my own cells would be filed as a friend's.
                             val me = (members.firstOrNull { it.isMe } ?: kotlinx.coroutines.withTimeoutOrNull(5_000) { g.members.first { m -> m.any { it.isMe } }.first { it.isMe } })?.id
                             for ((member, cells) in u.entries.groupBy({ it.value }, { it.key })) {
@@ -471,7 +478,7 @@ internal class CoverageSweepController(
         val set = remote.getOrPut(member) { HashSet() }
         // A grow-only set per member, bounded: a misbehaving peer cannot grow it without limit.
         if (set.size < MAX_REMOTE_CELLS) cells.forEach { c -> set += c }
-        runCatching { repo().addRemoteCells(member.hex, cells) }
+        runCatchingCancellable { repo().addRemoteCells(member.hex, cells) }
     }
 
     /** In an outing my cells must reach the group even with the layer off and no sweep running. */
@@ -870,7 +877,7 @@ internal class CoverageSweepController(
         scope.launch {
             for (a in areas) {
                 val polygon = PolygonCodec.decode(a.polygon) ?: continue
-                val result = runCatching { repo().measure(polygon, null, remoteLookup()) }.getOrNull() ?: continue
+                val result = runCatchingCancellable { repo().measure(polygon, null, remoteLookup()) }.getOrNull() ?: continue
                 ui = ui.copy(areas = ui.areas.map { if (it.id == a.id) it.copy(percent = result.percent) else it })
             }
         }
@@ -887,7 +894,7 @@ internal class CoverageSweepController(
         setMode(CoverageMode.Planning(id))
         planJob?.cancel()
         planJob = scope.launch {
-            val t = runCatching { terrain.cached(id, polygon, area.elevationSamples) }.getOrDefault(TerrainLoad(null, null))
+            val t = runCatchingCancellable { terrain.cached(id, polygon, area.elevationSamples) }.getOrDefault(TerrainLoad(null, null))
             updatePlan { it.copy(terrain = t) }
             applySteepDefault(polygon)
             recomputePlan()
@@ -914,7 +921,7 @@ internal class CoverageSweepController(
         updatePlan { it.copy(fetching = true, fetchFailure = null, fetchProgress = null) }
         planJob?.cancel()
         planJob = scope.launch {
-            val t = runCatching { terrain.fetch(p.areaId, polygon, area.elevationSamples) { src -> updatePlan { it.copy(fetchProgress = src) } } }
+            val t = runCatchingCancellable { terrain.fetch(p.areaId, polygon, area.elevationSamples) { src -> updatePlan { it.copy(fetchProgress = src) } } }
                 .getOrDefault(TerrainLoad(null, null, ElevationFailure.OFFLINE))
             updatePlan { it.copy(terrain = if (t.dem != null) t else it.terrain, fetching = false, fetchProgress = null, fetchFailure = t.failure ?: if (t.dem == null) ElevationFailure.NO_DATA else null) }
             applySteepDefault(polygon)
@@ -939,12 +946,12 @@ internal class CoverageSweepController(
         val area = areas.firstOrNull { it.id == p.areaId } ?: return
         val polygon = PolygonCodec.decode(area.polygon) ?: return
         updatePlan { it.copy(computing = true) }
-        val covered = runCatching { UnionCoverage(listOf(repo().lookupFor(polygon, null), remoteLookup())) }.getOrNull()
+        val covered = runCatchingCancellable { UnionCoverage(listOf(repo().lookupFor(polygon, null), remoteLookup())) }.getOrNull()
         val near = position?.let { GeoPoint(it.lat, it.lon) }
         // In an outing the carried lines must fit what is left of the shared plan's parameter string after our own keys.
         val budget = if (ui.inOuting) PlanParams.MAX_BYTES - PlanParams(p.areaName, 999, SweepMode.FOLLOW_CONTOURS.name, true).encode().toByteArray().size - "\np=".length else null
         val c = withContext(Dispatchers.Default) { SweepPlanning.compute(polygon, p.options, p.terrain, near, ui.inOuting, covered, budget) }
-        val percent = runCatching { repo().measure(polygon, null, remoteLookup()).percent }.getOrNull()
+        val percent = runCatchingCancellable { repo().measure(polygon, null, remoteLookup()).percent }.getOrNull()
         updatePlan { it.copy(computation = c, computing = false, coveredPercent = percent) }
         val plan = c.preview?.plan
         if (plan == null) {
@@ -1092,7 +1099,7 @@ internal class CoverageSweepController(
 
     /** "Not now": the current sweep stays; this plan is not offered again. */
     fun declineProposal() {
-        proposals.pending?.let { p -> scope.launch { runCatching { group.value?.acceptPlan(p.planId, false) } } }
+        proposals.pending?.let { p -> scope.launch { runCatchingCancellable { group.value?.acceptPlan(p.planId, false) } } }
         proposals.decline()
         endProposalPreview()
         ui = ui.copy(undoPlanId = proposals.lastDeclined)
@@ -1154,7 +1161,7 @@ internal class CoverageSweepController(
     }
 
     private fun startAdopt(plan: GroupSweepPlan) {
-        scope.launch { runCatching { group.value?.acceptPlan(plan.planId, true) } }
+        scope.launch { runCatchingCancellable { group.value?.acceptPlan(plan.planId, true) } }
         endProposalPreview()
         // the accepted sweep's area in view, wherever the map was (also after accepting from the declined list)
         showBounds(plan.polygon)
@@ -1202,7 +1209,7 @@ internal class CoverageSweepController(
 
     private suspend fun summaryOf(st: SweepStatus, ended: Boolean): SweepSummary {
         val since = st.startedWallMs
-        val hi = since?.let { runCatching { repo().sweepHighlights(it) }.getOrNull() }
+        val hi = since?.let { runCatchingCancellable { repo().sweepHighlights(it) }.getOrNull() }
         val view = lastView
         val done = view?.states?.count { it == SweepLineState.DONE } ?: st.doneMine
         return SweepSummary(
@@ -1351,14 +1358,14 @@ internal class CoverageSweepController(
         val sid = activeSessionId()
         if (g != null && sid != null && (publishedGroup !== g || publishedSession != sid)) {
             // The outing started after some of this survey was marked: hand over what is already stored (duplicates are harmless).
-            val existing = runCatching { r.sessionCells(sid) }.getOrNull()
+            val existing = runCatchingCancellable { r.sessionCells(sid) }.getOrNull()
             if (existing != null) {
                 if (existing.isNotEmpty()) g.sink.publish(CoverageGrid.GRID_ID, existing)
                 publishedGroup = g
                 publishedSession = sid
             }
         }
-        runCatching { r.catchUp(params(), sink = g?.sink, publishSessionId = sid) }
+        runCatchingCancellable { r.catchUp(params(), sink = g?.sink, publishSessionId = sid) }
         if (ui.enabled) drawCoverage(r) else if (ui.zoomIn || ui.tooMany) ui = ui.copy(zoomIn = false, tooMany = false)
         val active = areas.firstOrNull { it.sweepActive }
         if (active != null) updateSweep(r, active) else if (ui.sweep != null) ui = ui.copy(sweep = null)
@@ -1488,7 +1495,7 @@ internal class CoverageSweepController(
         val id = (ui.mode as? CoverageMode.AreaPanel)?.id ?: return
         val area = areas.firstOrNull { it.id == id } ?: return
         val polygon = PolygonCodec.decode(area.polygon) ?: return
-        val result = runCatching { repo().measure(polygon, null, remoteLookup()) }.getOrNull() ?: return
+        val result = runCatchingCancellable { repo().measure(polygon, null, remoteLookup()) }.getOrNull() ?: return
         ui = ui.copy(panelCoverage = result, areas = ui.areas.map { if (it.id == id) it.copy(percent = result.percent) else it })
     }
 

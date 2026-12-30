@@ -6,6 +6,7 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import app.fieldtick.engine.PhoneBattery
 import app.fieldtick.engine.PhoneBatteryPort
+import app.fieldtick.android.BroadcastSource
 import app.fieldtick.android.registerBroadcast
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +18,7 @@ class PhoneBatteryMonitor(context: Context) : PhoneBatteryPort {
     override val battery: StateFlow<PhoneBattery?> = _battery.asStateFlow()
 
     init {
-        val registration = context.applicationContext.registerBroadcast(IntentFilter(Intent.ACTION_BATTERY_CHANGED)) { intent ->
+        val registration = context.applicationContext.registerBroadcast(IntentFilter(Intent.ACTION_BATTERY_CHANGED), BroadcastSource.System) { intent ->
             parse(intent)?.let { _battery.value = it }
         }
         registration.sticky?.let { parse(it) }?.let { _battery.value = it }

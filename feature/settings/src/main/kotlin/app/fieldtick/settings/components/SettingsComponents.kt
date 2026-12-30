@@ -2,7 +2,6 @@
 
 package app.fieldtick.settings.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,8 +23,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -38,9 +36,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,15 +50,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.LocalSunlightMode
-import app.fieldtick.designsystem.connectedToggleButtonShapes
+import app.fieldtick.designsystem.FtSegmented
+import app.fieldtick.designsystem.FtSlider
+import app.fieldtick.designsystem.FtSwitch
 import kotlinx.coroutines.delay
 
 // ---------------------------------------------------------------------------------------------
@@ -348,7 +340,7 @@ fun SwitchRow(
         leadingContent = leading,
         verticalAlignment = rowLines.alignment,
         trailingContent = {
-            Switch(
+            FtSwitch(
                 checked = checked,
                 onCheckedChange = null,
                 enabled = enabled,
@@ -374,15 +366,6 @@ private fun neutralToggleColors(): ListItemColors {
         selectedSupportingContentColor = base.supportingContentColor,
         selectedOverlineContentColor = base.overlineContentColor,
     )
-}
-
-/** Above this many steps the stop dots get too dense; snap a continuous slider instead. */
-private const val MAX_VISIBLE_STEPS = 12
-
-private fun snapTo(value: Float, range: ClosedFloatingPointRange<Float>, steps: Int): Float {
-    if (steps <= 0) return value
-    val stepSize = (range.endInclusive - range.start) / (steps + 1)
-    return (range.start + kotlin.math.round((value - range.start) / stepSize) * stepSize).coerceIn(range)
 }
 
 /** Static content inside a group (no click). */
@@ -433,7 +416,6 @@ fun SliderRow(
     below: (@Composable ColumnScope.(current: Float) -> Unit)? = null,
 ) {
     var current by remember(value) { mutableFloatStateOf(value) }
-    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     SegmentedListItem(
         shapes = shapes,
         modifier = modifier.gloveRow().searchTarget(title),
@@ -458,24 +440,20 @@ fun SliderRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Slider(
+                FtSlider(
                     value = current,
-                    onValueChange = {
-                        val next = coerce(snapTo(it, valueRange, steps))
-                        // Too many stops to draw: tick by hand when the thumb moves onto a new one (the slider does it itself otherwise).
-                        if (next != current && steps > MAX_VISIBLE_STEPS) {
-                            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentFrequentTick)
-                        }
+                    onValueChange = { next ->
                         current = next
                         onValueChange?.invoke(next)
                     },
                     onValueChangeFinished = { onValueChangeFinished(current) },
                     valueRange = valueRange,
-                    steps = if (steps > MAX_VISIBLE_STEPS) 0 else steps,
+                    steps = steps,
                     enabled = enabled,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { contentDescription = title; stateDescription = valueLabel(current) },
+                    modifier = Modifier.fillMaxWidth(),
+                    description = title,
+                    valueDescription = valueLabel(current),
+                    coerce = coerce,
                 )
                 if (error != null) {
                     Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -516,68 +494,10 @@ fun <T> ChoiceRow(
                     Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Spacer(Modifier.size(8.dp))
-                ConnectedChoice(options, selected, onSelect, label, enabled = enabled)
+                FtSegmented(options, selected, onSelect, label, enabled = enabled)
             }
         },
     )
-}
-
-/** Connected toggle-button group for a single-select enum. */
-@Composable
-fun <T> ConnectedChoice(
-    options: List<T>,
-    selected: T,
-    onSelect: (T) -> Unit,
-    label: @Composable (T) -> String,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    val glove = LocalGloveMode.current
-    val sunlight = LocalSunlightMode.current
-    val selectedIndex = options.indexOf(selected)
-    // At large font sizes equal-width segments cut their labels ("Alar…"): the options wrap onto several lines instead.
-    if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f) {
-        androidx.compose.foundation.layout.FlowRow(
-            modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            options.forEach { option ->
-                ToggleButton(
-                    checked = option == selected,
-                    onCheckedChange = { onSelect(option) },
-                    enabled = enabled,
-                    modifier = Modifier.heightIn(min = if (glove) 56.dp else 48.dp).semantics { role = Role.RadioButton },
-                    border = if (sunlight) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
-                ) { Text(label(option), style = MaterialTheme.typography.labelLarge) }
-            }
-        }
-        return
-    }
-    Row(
-        modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
-        options.forEachIndexed { i, option ->
-            val checked = option == selected
-            val text = label(option)
-            ToggleButton(
-                checked = checked,
-                onCheckedChange = { onSelect(option) },
-                enabled = enabled,
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = if (glove) 56.dp else 40.dp)
-                    .semantics { role = Role.RadioButton },
-                shapes = connectedToggleButtonShapes(index = i, count = options.size, selectedIndex = selectedIndex),
-                // Sunlight mode paints every container white: an outline keeps the unselected segments visible.
-                border = if (sunlight) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-            ) {
-                Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
-            }
-        }
-    }
 }
 
 /** A full-width block inside the list (cards, buttons) with the standard spacing. */

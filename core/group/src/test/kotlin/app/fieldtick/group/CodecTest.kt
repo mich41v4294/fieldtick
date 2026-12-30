@@ -1,8 +1,9 @@
 package app.fieldtick.group
 
+import app.fieldtick.codec.Hex
 import com.google.common.truth.Truth.assertThat
-import org.junit.Test
 import java.util.Random
+import org.junit.Test
 
 class CodecTest {
     private val w = MemberId("0123456789abcdef0123456789abcdef")
@@ -204,3 +205,12 @@ class CapabilitiesTest {
 }
 const val OUTING_START_V5_HEX = "0507070707070707070707070707070707080808080808080801111111111111111111111111111111110422222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222333333333333333333333333444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444285a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
 const val ENDORSE_V5_HEX = "02aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa04010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010402020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202044a616e61ffffffff0080c0e285e368011111111111111111111111111111111112"
+
+/** Golden vector of the self-certifying member id (the one derivation shared by Identity, the roster fold and the join protocol). */
+class MemberIdDeriveTest {
+    @org.junit.Test fun derivesTheFirst16BytesOfSha256OfBothPublicKeys() {
+        val id = MemberId.derive(byteArrayOf(1, 2), byteArrayOf(3, 4))
+        com.google.common.truth.Truth.assertThat(id.hex).isEqualTo("9f64a747e1b97f131fabb6b447296c9b")
+        com.google.common.truth.Truth.assertThat(Identity(byteArrayOf(1, 2), byteArrayOf(3, 4)).memberId).isEqualTo(id)
+    }
+}

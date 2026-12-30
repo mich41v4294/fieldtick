@@ -95,6 +95,7 @@ class DeviceSessionTransportTest {
             override val id = "serial-test"
             override val displayName = "Serial test"
             override val vendor = "Test"
+            override val sensorKind = app.fieldtick.detector.DetectorSensorKind.UNKNOWN
             override val links = listOf(usbLink)
             override fun newSimulatorTransport(scope: CoroutineScope): DetectorTransport = error("unused")
             override fun create(transport: DetectorTransport, env: DriverEnvironment): DetectorConnection {

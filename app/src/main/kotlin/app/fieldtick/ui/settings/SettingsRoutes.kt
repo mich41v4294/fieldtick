@@ -1,28 +1,19 @@
 package app.fieldtick.ui.settings
 
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.appinfo.AppInfo
 import app.fieldtick.designsystem.FtSnackbarHost
 import app.fieldtick.feedback.BugReportSheet
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.provider.Settings
-import android.speech.tts.TextToSpeech
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -34,7 +25,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +37,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.feedback.openFeedbackLink
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.model.feedback.FeedbackLink
 import app.fieldtick.data.settings.AppSettingsJson
 import app.fieldtick.importer.IncomingImportUri
@@ -66,7 +57,6 @@ import app.fieldtick.backup.BackupShare
 import androidx.core.content.FileProvider
 import androidx.lifecycle.repeatOnLifecycle
 import app.fieldtick.settings.SettingsDestination
-import app.fieldtick.settings.WatchLinkStatus
 import app.fieldtick.settings.ui.AboutScreen
 import app.fieldtick.settings.ui.SettingsSection
 import kotlinx.coroutines.delay
@@ -140,7 +130,7 @@ fun SettingsRoute(
     val exportAppSettingsDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             scope.launch {
-                val ok = runCatching {
+                val ok = runCatchingCancellable {
                     val data = context.app.graph.dataAsync()
                     val cur = data.settings.current()
                     val json = AppSettingsJson.encode(
@@ -276,7 +266,7 @@ fun SettingsRoute(
             }
 
             override fun onDismissFeedbackTip() {
-                scope.launch { runCatching { app.graph.uiPrefs.update { it.copy(feedbackTipDismissed = true) } } }
+                scope.launch { runCatchingCancellable { app.graph.uiPrefs.update { it.copy(feedbackTipDismissed = true) } } }
             }
 
             override fun onAddQuickTile(tile: QuickTile) =
@@ -367,7 +357,7 @@ fun SettingsRoute(
     }
 
     if (restartPending) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = vm::dismissRestart,
             title = { Text(stringResource(R.string.ft_settings_restart_title)) },
             text = { Text(stringResource(R.string.ft_settings_restart_body)) },
@@ -425,13 +415,8 @@ fun AboutRoute(onBack: () -> Unit, onOpenSafety: () -> Unit, onOpenDetectorReque
 
 /** Version and build type of the installed app. */
 internal fun aboutState(context: Context): AboutUiState {
-    val info = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
-    val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-    return AboutUiState(
-        versionName = info?.versionName.orEmpty(),
-        versionCode = info?.longVersionCode ?: 0L,
-        buildType = if (debuggable) "debug" else "release",
-    )
+    val info = AppInfo.of(context)
+    return AboutUiState(versionName = info.versionName, versionCode = info.versionCode, buildType = info.buildType)
 }
 
 private const val RESTART_GRACE_MS = 1_500L

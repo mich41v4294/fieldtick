@@ -1,8 +1,8 @@
 package app.fieldtick.terrain
 
+import app.fieldtick.codec.Zlib
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.zip.Inflater
 
 /**
  * Minimal single-band GeoTIFF reader for what the elevation services return: little- or big-endian, strips or tiles,
@@ -89,16 +89,8 @@ object Tiff {
             if (offset < 0 || offset + count > b.size || count < 0) return null
             val raw = b.copyOfRange(offset.toInt(), (offset + count).toInt())
             val data = if (compression == 1) raw else {
-                val inf = Inflater()
-                inf.setInput(raw)
                 val out = ByteArray(expected)
-                var got = 0
-                while (got < expected && !inf.finished()) {
-                    val k = inf.inflate(out, got, expected - got)
-                    if (k == 0 && (inf.needsInput() || inf.needsDictionary())) break
-                    got += k
-                }
-                inf.end()
+                Zlib.inflateInto(raw, out)
                 out
             }
             return ByteBuffer.wrap(data).order(order)

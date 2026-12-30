@@ -67,9 +67,11 @@ fun CalibrationChart(
         }
     } else Modifier
     val axisRows = if (calibration != null) 2 else 1
-    Canvas(modifier.fillMaxWidth().height(200.dp + 18.dp * axisRows).semantics { contentDescription = description }.then(tap)) {
+    // The axis rows grow with the text (large font scales), so the keV and the channel rows never print over each other.
+    val rowHeight = with(androidx.compose.ui.platform.LocalDensity.current) { max(18.dp.toPx(), measurer.measure("0", axisStyle).size.height + 4.dp.toPx()).toDp() }
+    Canvas(modifier.fillMaxWidth().height(200.dp + rowHeight * axisRows).semantics { contentDescription = description }.then(tap)) {
         val w = size.width
-        val axisH = 18.dp.toPx() * axisRows
+        val axisH = rowHeight.toPx() * axisRows
         val h = size.height - axisH
         val n = counts.size
         if (n < 2) return@Canvas
@@ -103,7 +105,7 @@ fun CalibrationChart(
         }
         // Axes: energy row (when a calibration is known) and channel row, ticks at round numbers.
         fun row(index: Int, unit: String, ticks: List<Pair<Double, String>>) {
-            val y = h + 18.dp.toPx() * index + 2.dp.toPx()
+            val y = h + rowHeight.toPx() * index + 2.dp.toPx()
             val unitLayout = measurer.measure(unit, axisStyle)
             val unitX = w - unitLayout.size.width
             drawText(unitLayout, topLeft = Offset(unitX, y))

@@ -275,11 +275,9 @@
     <string name="ec_note_manual">Umístěno ručně</string>
     <string name="ec_note_not_found">Nenalezeno</string>
     <string name="ec_peak_reset">Obnovit</string>
-    <string name="ec_peak_include">Použít %1$s&#160;keV v proložení</string>
     <string name="ec_peaks_next">Proložení</string>
     <string name="ec_chart_desc">Spektrum s očekávanými polohami píků</string>
     <string name="ec_chart_all">Vše</string>
-    <string name="ec_chart_axis">Kanál</string>
     <string name="ec_legend_old">Aktuální kalibrace</string>
     <string name="ec_legend_new">Nová kalibrace</string>
     <string name="ec_fit_title">Proložení</string>

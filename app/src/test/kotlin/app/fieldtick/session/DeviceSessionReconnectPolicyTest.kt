@@ -77,6 +77,7 @@ class DeviceSessionReconnectPolicyTest {
                 override val id = "usb-sim"
                 override val displayName = "USB Sim"
                 override val vendor = "Test"
+                override val sensorKind = app.fieldtick.detector.DetectorSensorKind.UNKNOWN
                 override val links = listOf(usbLink)
                 override fun newSimulatorTransport(scope: CoroutineScope): DetectorTransport {
                     created++

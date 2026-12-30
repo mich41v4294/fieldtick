@@ -2,6 +2,7 @@
 <resources>
     <string name="ft_ds_back">Späť</string>
     <string name="ft_ds_loading">Načítanie</string>
+    <string name="ft_ds_retry">Skúsiť znova</string>
     <string name="ft_ds_dismiss">Zavrieť</string>
     <string name="ft_ds_more_actions">Ďalšie akcie</string>
     <string name="ft_ds_cps_compare_note">Počet impulzov za sekundu závisí od detektora – cps rôznych detektorov nemožno porovnávať. Na porovnanie použite dávkový príkon (μSv/\u2060h).</string>
@@ -29,4 +30,6 @@
         <item quantity="many">pred %1$d\u00A0dňa</item>
         <item quantity="other">pred %1$d\u00A0dňami</item>
     </plurals>
+    <string name="ft_ds_sheet_close">Zavrieť</string>
+    <string name="ft_ds_sheet_pull_down">Potiahnutím nadol zavrieť</string>
 </resources>

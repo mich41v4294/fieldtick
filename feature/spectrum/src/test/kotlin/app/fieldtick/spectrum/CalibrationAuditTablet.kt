@@ -116,7 +116,7 @@ class CalibrationAuditTablet {
         "cal_3_peaks_light",
     )
 
-    @Test @Config(qualifiers = "w840dp-h1600dp-xhdpi")
+    @Test @Config(qualifiers = "sk-rSK-w840dp-h1600dp-xhdpi")
     fun peaks_dark_sk_scale() = st(
         base().copy(page = CalibrationPage.PEAKS, peaks = peaks(), chartCounts = counts, selectedCount = 1), "cal_3_peaks_dark_fs13", TestTheme.DARK, 1.3f,
     )
@@ -178,6 +178,6 @@ class CalibrationAuditTablet {
     @Test @Config(qualifiers = "w840dp-h1600dp-xhdpi")
     fun history_empty_dark() = st(CalibrationUiState(page = CalibrationPage.HISTORY, connected = true), "cal_6_history_empty_dark", TestTheme.DARK)
 
-    @Test @Config(qualifiers = "w840dp-h1600dp-xhdpi")
+    @Test @Config(qualifiers = "sk-rSK-w840dp-h1600dp-xhdpi")
     fun sources_sk_fs16() = st(base().copy(drift = DriftUi(drifted = true, measuredKeV = 662.9, offsetKeV = 9.2, sigmaKeV = 0.4)), "cal_1_sources_sk_fs16", TestTheme.LIGHT, 1.6f)
 }

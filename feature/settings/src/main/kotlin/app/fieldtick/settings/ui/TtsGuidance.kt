@@ -3,12 +3,12 @@ package app.fieldtick.settings.ui
 import android.content.res.Resources
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.RecordVoiceOver
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.settings.R
 import app.fieldtick.settings.TtsGuidanceActions
 import app.fieldtick.settings.TtsGuidanceUi
@@ -116,7 +116,7 @@ internal fun TtsGuidanceCard(g: TtsGuidanceUi, actions: TtsGuidanceActions) {
 fun TtsGuidanceButtons(g: TtsGuidanceUi, actions: TtsGuidanceActions, tonal: Boolean) {
     @Composable
     fun button(label: String, onClick: () -> Unit) {
-        if (tonal) FilledTonalButton(onClick = onClick) { Text(label) } else NoticeButton(onClick = onClick) { Text(label) }
+        if (tonal) FtTonalButton(onClick = onClick) { Text(label) } else NoticeButton(onClick = onClick) { Text(label) }
     }
     when (g) {
         TtsGuidanceUi.Checking, is TtsGuidanceUi.Ready -> Unit

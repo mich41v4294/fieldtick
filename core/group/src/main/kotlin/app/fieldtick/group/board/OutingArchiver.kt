@@ -1,5 +1,7 @@
 package app.fieldtick.group.board
 
+import app.fieldtick.geo.DistanceAccumulator
+import app.fieldtick.geo.DistanceFilterConfig
 import app.fieldtick.group.Capabilities
 import app.fieldtick.group.MemberId
 import app.fieldtick.group.OutingSnapshot
@@ -95,15 +97,8 @@ object OutingArchiver {
     }
 
     fun distanceM(pts: List<TrackPoint>): Double {
-        var d = 0.0
-        val sorted = pts.sortedBy { it.tMs }
-        for (i in 1 until sorted.size) {
-            val a = sorted[i - 1]
-            val b = sorted[i]
-            val step = app.fieldtick.geo.Geo.distanceM(a.lat, a.lon, b.lat, b.lon)
-            val dt = (b.tMs - a.tMs).coerceAtLeast(1) / 1000.0
-            if (step / dt < MAX_WALKING_MPS) d += step
-        }
-        return d
+        val track = DistanceAccumulator(DistanceFilterConfig(maxSpeedMps = MAX_WALKING_MPS))
+        for (p in pts.sortedBy { it.tMs }) track.add(p.tMs, p.lat, p.lon, p.accDm.takeIf { it > 0 }?.let { it / 10.0 })
+        return track.distanceM
     }
 }

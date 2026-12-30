@@ -135,8 +135,9 @@ class SpectrumAuditCs20 {
         shot("sa20_m_snapshot_list_light", TestTheme.LIGHT, 2.0f) { SpectrumListScreen(SpectrumListUiState(snapshots), SpectrumListActions.None) }
     }
 
+    // The English counterpart of s_snapshot_list_dark_cs_360 (the two used to be byte-identical Czech renders).
     @Test
-    @Config(qualifiers = "cs-rCZ-w360dp-h3600dp-xhdpi")
+    @Config(qualifiers = "w360dp-h3600dp-xhdpi")
     fun n_snapshot_list_dark_360() {
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Prague"))
         shot("sa20_n_snapshot_list_dark_360", TestTheme.DARK, 2.0f) { SpectrumListScreen(SpectrumListUiState(snapshots), SpectrumListActions.None) }
@@ -174,7 +175,7 @@ class SpectrumAuditCs20 {
     }
 
     @Test
-    @Config(qualifiers = "cs-rCZ-w360dp-h3600dp-xhdpi")
+    @Config(qualifiers = "sk-rSK-w360dp-h3600dp-xhdpi")
     fun t_kfeldspar_dark_sk_360() {
         val s = series("k", SyntheticSpectra.kFeldspar(), "K-živec")
         val st = stateFor(s, background = bg, view = SpectrumViewOptions(markers = setOf(Series.K40, Series.U238, Series.TH232)))
@@ -184,7 +185,7 @@ class SpectrumAuditCs20 {
     @Test
     @Config(qualifiers = "cs-rCZ-w360dp-h3600dp-xhdpi")
     fun p_save_dialog_light() {
-        shot("sa20_p_save_dialog_light", TestTheme.LIGHT, 2.0f) { SaveSnapshotDialog("Spectrum 23 Dec 14:05", {}, { _, _ -> }) }
+        shot("sa20_p_save_dialog_light", TestTheme.LIGHT, 2.0f) { SaveSnapshotDialog(fixtureSnapshotName(), {}, { _, _ -> }) }
     }
 
     // ---- Saved snapshot (read-only: back icon, "saved …" subtitle, export only) ----------------------

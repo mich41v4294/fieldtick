@@ -1,6 +1,6 @@
 package app.fieldtick.detector.shproto
 
-import app.fieldtick.detector.framing.Checksums
+import app.fieldtick.codec.Checksums
 import app.fieldtick.detector.framing.FramerOutput
 import app.fieldtick.detector.framing.StreamFramer
 import java.io.ByteArrayOutputStream

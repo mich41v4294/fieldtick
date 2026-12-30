@@ -64,7 +64,7 @@ class SimNetwork(val seed: Long) {
      * Two limits of the real transports, on by default (`-Dgroup.sim.lenient=1` switches both off): a phone holds at most 4 links on
      * Nearby (plane 0, `NearbyConfig.maxLinks`) and 12 on LAN (`LanConfig.maxLinks`), and refuses or never completes a link beyond that;
      * and a failed or dropped connection is not retried before a back-off of 2 s doubling to 60 s (reset by a link that lived 10 s),
-     * like `ReconnectBackoff`.
+     * like `ExponentialBackoff`.
      */
     var linkCaps = System.getProperty("group.sim.lenient") == null
     var connectBackoff = System.getProperty("group.sim.lenient") == null

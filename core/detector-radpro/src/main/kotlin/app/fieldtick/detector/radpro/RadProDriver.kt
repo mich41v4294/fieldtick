@@ -5,6 +5,7 @@ import app.fieldtick.detector.Capabilities
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.Channel as LinkChannel
 import app.fieldtick.detector.DetectorCommand
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.bestEffort
 import app.fieldtick.detector.DetectorConnection
 import app.fieldtick.detector.DetectorDiagnostics
@@ -31,14 +32,12 @@ import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.Parity
 import app.fieldtick.detector.ReadingStamper
 import app.fieldtick.detector.SerialPortConfigurable
-import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.UsbId
 import app.fieldtick.detector.UsbMatcher
 import app.fieldtick.detector.framing.FramerOutput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -56,6 +55,7 @@ import java.util.Locale
  */
 class RadProDriver : DetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.GEIGER
     override val displayName = "Rad Pro"
     override val vendor = VENDOR
 
@@ -125,19 +125,11 @@ class RadProConnection(
                 is FramerOutput.Discarded -> discardedBytes += out.bytes.size
             }
         }
-        transport.setLinkListener { ev ->
-            when (ev) {
-                is TransportEvent.Disconnected -> abort("link lost: ${ev.reason}")
-                is TransportEvent.Detached -> abort("detached: ${ev.reason}")
-                is TransportEvent.PermissionLost -> abort("permission lost: ${ev.reason}")
-                is TransportEvent.BlockedWhileLocked -> abort("blocked while locked: ${ev.reason}")
-                is TransportEvent.MtuChanged -> Unit
-            }
-        }
+        abortOnLinkEvents(transport)
     }
 
     override fun onAbort(reason: String) {
-        lines.close(DetectorLinkLostException(reason))
+        failChannels(reason, lines)
     }
 
     override suspend fun onClose() {
@@ -177,11 +169,8 @@ class RadProConnection(
             val deadline = env.clock.elapsedMs() + timeoutMs
             while (true) {
                 val remaining = (deadline - env.clock.elapsedMs()).coerceAtLeast(1L)
-                val line = try {
+                val line = receiveOrLinkLost("Rad Pro stream closed") {
                     withTimeoutOrNull(remaining) { lines.receive() }
-                } catch (e: ClosedReceiveChannelException) {
-                    checkUsable()
-                    throw DetectorLinkLostException("Rad Pro stream closed")
                 } ?: run {
                     replyOutstanding = true
                     throw DetectorTimeoutException("Rad Pro: timeout waiting for $command")
@@ -352,16 +341,8 @@ class RadProConnection(
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
-    override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
-        DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
-        is DetectorCommand.ReadDiagnostics -> diagnostics() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.nowMs(), emptyMap()) as R
-        else -> throw IllegalStateException("${command.name} reached perform() without capability")
-    }
-
-    private fun firmwareInfo(): FirmwareInfo {
-        val id = identity!!
+    override suspend fun readFirmwareInfo(): FirmwareInfo {
+        val id = ident
         return FirmwareInfo(
             components = id.firmware,
             details = listOfNotNull(
@@ -371,20 +352,12 @@ class RadProConnection(
         )
     }
 
-    private fun diagnostics(): DetectorDiagnostics {
-        val id = identity!!
+    override suspend fun readDiagnostics(experimental: Boolean): DetectorDiagnostics {
+        val id = ident
         return DetectorDiagnostics(
             identity = id,
             sections = listOf(
-                DiagnosticSection(
-                    DiagnosticSectionId.IDENTITY,
-                    listOf(
-                        DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", id.vendor),
-                        DiagnosticEntry(DiagnosticKeys.MODEL, "Model", id.model),
-                        DiagnosticEntry(DiagnosticKeys.SERIAL, "Device ID", id.serial, sensitive = true),
-                        DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
-                    ),
-                ),
+                identitySection("Device ID"),
                 DiagnosticSection(
                     DiagnosticSectionId.FIRMWARE,
                     listOf(
@@ -422,7 +395,7 @@ class RadProConnection(
                     ),
                 ),
             ),
-            firmware = firmwareInfo(),
+            firmware = readFirmwareInfo(),
             registers = null,
             configurationText = null,
             collectedAtWallMs = env.clock.nowMs(),

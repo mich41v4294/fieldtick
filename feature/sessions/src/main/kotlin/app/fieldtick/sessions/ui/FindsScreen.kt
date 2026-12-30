@@ -7,9 +7,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import app.fieldtick.designsystem.onSecondaryClick
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,23 +17,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
-import app.fieldtick.designsystem.ftHorizontalEdgeFade
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Diamond
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Person
@@ -43,27 +41,18 @@ import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -86,7 +75,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtModalSheet
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.ftHorizontalEdgeFade
+import app.fieldtick.designsystem.onSecondaryClick
 import app.fieldtick.model.DoseRateUnit
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.model.FindComparator
@@ -100,15 +101,13 @@ import app.fieldtick.sessions.model.SessionsDisplay
 import app.fieldtick.sessions.photo.PhotoImage
 import app.fieldtick.sessions.ui.common.EmptyState
 import app.fieldtick.sessions.ui.common.LevelShape
-import app.fieldtick.data.db.FindVisibility
 import app.fieldtick.sessions.ui.common.VisibilityIcon
-import app.fieldtick.sessions.ui.common.visibilityIcon
-import app.fieldtick.sessions.ui.common.visibilityLabel
 import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.levelContentColor
 import app.fieldtick.sessions.ui.common.tabular
+import app.fieldtick.sessions.ui.common.visibilityIcon
+import app.fieldtick.sessions.ui.common.visibilityLabel
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
-import app.fieldtick.designsystem.FtTonalButton
 
 /** Callbacks of [FindsScreen]. */
 @Stable
@@ -172,19 +171,15 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
                     AdaptiveTopAppBar(
                         title = { Text(pluralStringResource(R.plurals.st_trip_selected, tripSelected.size, tripSelected.size)) },
                         navigationIcon = {
-                            IconButton(onClick = { tripSelection = emptySet() }) {
-                                Icon(Icons.Rounded.Close, stringResource(R.string.st_trip_cancel_selection))
-                            }
+                            FtIconButton(Icons.Rounded.Close, stringResource(R.string.st_trip_cancel_selection), onClick = { tripSelection = emptySet() })
                         },
                         actions = {
                             var visMenu by remember { mutableStateOf(false) }
                             Box {
-                                IconButton(onClick = { visMenu = true }) {
-                                    Icon(Icons.Rounded.Visibility, stringResource(R.string.st_vis_set_action))
-                                }
-                                DropdownMenu(expanded = visMenu, onDismissRequest = { visMenu = false }) {
+                                FtIconButton(Icons.Rounded.Visibility, stringResource(R.string.st_vis_set_action), onClick = { visMenu = true })
+                                FtMenu(expanded = visMenu, onDismissRequest = { visMenu = false }) {
                                     for (v in FindVisibility.entries) {
-                                        DropdownMenuItem(
+                                        FtMenuItem(
                                             text = { Text(visibilityLabel(v)) },
                                             leadingIcon = { Icon(visibilityIcon(v), null) },
                                             onClick = {
@@ -197,12 +192,8 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
                                 }
                             }
                             // Finds placed on the map outside a walk have no session to share.
-                            IconButton(onClick = { showLabels = true }) {
-                                Icon(Icons.Rounded.QrCode2, stringResource(R.string.st_labels_action))
-                            }
-                            IconButton(onClick = { actions.onShareTrip(sessionIds); tripSelection = emptySet() }, enabled = sessionIds.isNotEmpty()) {
-                                Icon(Icons.Rounded.IosShare, stringResource(R.string.st_trip_title))
-                            }
+                            FtIconButton(Icons.Rounded.QrCode2, stringResource(R.string.st_labels_action), onClick = { showLabels = true })
+                            FtIconButton(Icons.Rounded.IosShare, stringResource(R.string.st_trip_title), onClick = { actions.onShareTrip(sessionIds); tripSelection = emptySet() }, enabled = sessionIds.isNotEmpty())
                         },
                         scrollBehavior = scroll,
                     )
@@ -213,7 +204,7 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
                         if (state.finds.isNotEmpty() || !state.loading) Text(pluralStringResource(R.plurals.st_finds_count, state.finds.size, state.finds.size))
                     },
                     actions = {
-                        IconButton(onClick = actions::onScanLabel) { Icon(Icons.Rounded.QrCodeScanner, stringResource(R.string.st_scan_label)) }
+                        FtIconButton(Icons.Rounded.QrCodeScanner, stringResource(R.string.st_scan_label), onClick = actions::onScanLabel)
                         IconToggleButton(
                             checked = compareMode,
                             onCheckedChange = { compareMode = it; if (!it) selected = emptyList() },
@@ -221,7 +212,7 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
                         ) {
                             Icon(Icons.Rounded.CompareArrows, stringResource(if (compareMode) R.string.st_exit_compare else R.string.st_compare))
                         }
-                        IconButton(onClick = actions::onOpenRockHelp) { Icon(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.st_rock_help)) }
+                        FtIconButton(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.st_rock_help), onClick = actions::onOpenRockHelp)
                     },
                     scrollBehavior = scroll,
                 )
@@ -244,7 +235,7 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.weight(1f),
                         )
-                        Button(onClick = { showComparison = true }, enabled = selected.size == 2) {
+                        FtPrimaryButton(onClick = { showComparison = true }, enabled = selected.size == 2) {
                             Icon(Icons.Rounded.CompareArrows, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
                             Text(stringResource(R.string.st_compare_action))
                         }
@@ -312,7 +303,7 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
     val a = state.finds.firstOrNull { it.id == selected.getOrNull(0) }
     val b = state.finds.firstOrNull { it.id == selected.getOrNull(1) }
     if (showComparison && a != null && b != null) {
-        ModalBottomSheet(onDismissRequest = { showComparison = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        FtModalSheet(onDismissRequest = { showComparison = false }, scrollContent = false, padContent = false) {
             ComparisonContent(FindComparator.compare(a, b), state.display, Modifier.navigationBarsPadding())
         }
     }
@@ -325,7 +316,7 @@ private fun SortChips(order: FindOrder, doseUnit: DoseRateUnit, onChange: (FindO
     LaunchedEffect(order) { listState.animateScrollToItem(FindOrder.entries.indexOf(order)) }
     LazyRow(state = listState, modifier = Modifier.ftHorizontalEdgeFade(listState), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
         items(FindOrder.entries) { o ->
-            FilterChip(
+            FtFilterChip(
                 selected = order == o,
                 onClick = { onChange(o) },
                 label = {
@@ -363,7 +354,8 @@ internal fun rockSummary(r: RockUi, doseUnit: DoseRateUnit): String {
         r.settled -> stringResource(R.string.st_rock_settled)
         else -> stringResource(R.string.st_rock_cut_short)
     }
-    return SessionFormat.withSigma(r.netMicroSvH, r.netMicroSvHSigma, locale, doseUnit) + " " + doseUnit.label + " · " + state
+    // A normal space before the unit: "1,84 ± 0,06" is already one unbreakable chunk, so the unit may wrap whole.
+    return SessionFormat.withSigma(r.netMicroSvH, r.netMicroSvHSigma, locale, doseUnit) + " " + SessionFormat.joinedUnit(doseUnit.label) + " · " + state
 }
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
@@ -446,12 +438,12 @@ fun FindCardRow(
                 Row(verticalAlignment = Alignment.Bottom) {
                     val headline = SessionFormat.doseRateMeasure(find.headlineDoseRate, locale, display.doseUnit)
                     Text(
-                        if (find.hasReading) headline.value else "—",
+                        if (find.hasReading) headline.value else UnitFormat.DASH,
                         style = MaterialTheme.typography.headlineSmall.tabular().copy(fontWeight = FontWeight.Bold),
                         color = levelContentColor(find.level),
                     )
                     Spacer(Modifier.size(4.dp))
-                    Text(if (find.hasReading) headline.unit else display.doseUnit.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
+                    Text(if (find.hasReading) headline.unit else display.doseUnit.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp), softWrap = false, maxLines = 1)
                     find.headlineRatio?.let {
                         Spacer(Modifier.size(10.dp))
                         Text(SessionFormat.ratio(it, locale), style = MaterialTheme.typography.titleSmall.tabular(), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(bottom = 3.dp))
@@ -488,7 +480,7 @@ fun FindCardRow(
 @Composable
 internal fun BulkShareDialog(prompt: app.fieldtick.sessions.model.BulkSharePrompt, onChoice: (app.fieldtick.sessions.model.BulkShareChoice) -> Unit) {
     val cancel = { onChoice(app.fieldtick.sessions.model.BulkShareChoice.CANCEL) }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = cancel,
         icon = { Icon(Icons.Rounded.Visibility, null) },
         title = { Text(stringResource(R.string.st_bulk_share_title)) },
@@ -500,10 +492,10 @@ internal fun BulkShareDialog(prompt: app.fieldtick.sessions.model.BulkSharePromp
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FtTonalButton(cancel, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.st_bulk_share_cancel)) }
-                androidx.compose.material3.FilledTonalButton({ onChoice(app.fieldtick.sessions.model.BulkShareChoice.ONLY_NEW) }, Modifier.heightIn(min = 48.dp)) {
+                FtTonalButton({ onChoice(app.fieldtick.sessions.model.BulkShareChoice.ONLY_NEW) }, Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.st_bulk_share_only_new))
                 }
-                Button({ onChoice(app.fieldtick.sessions.model.BulkShareChoice.SHARE_ALL) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.st_bulk_share_all)) }
+                FtPrimaryButton({ onChoice(app.fieldtick.sessions.model.BulkShareChoice.SHARE_ALL) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.st_bulk_share_all)) }
             }
         },
     )

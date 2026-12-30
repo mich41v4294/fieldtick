@@ -79,6 +79,7 @@ import app.fieldtick.community.R as CR
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtAlertDialog
 
 /** Which overlays the Map tab draws (community layer switches live in their own persisted prefs). */
 @Immutable
@@ -392,7 +393,7 @@ internal fun ImportedLayerList(areas: CustomAreasInfo) {
     }
     removing?.let { item ->
         val name = item.name.ifBlank { item.sourceLabel }
-        androidx.compose.material3.AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { removing = null },
             title = { Text(stringResource(R.string.ft_map_custom_layer_remove_title, name)) },
             text = { Text(stringResource(R.string.ft_map_custom_layer_remove_body)) },

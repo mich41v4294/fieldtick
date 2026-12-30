@@ -27,12 +27,10 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAction
 import app.fieldtick.designsystem.FtButtonKind
 import app.fieldtick.designsystem.FtButtonRow
+import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.qr.label.PaperSize
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
@@ -87,7 +86,7 @@ fun MineralSheetSheet(
     onRequest: (MineralSheetRequest) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    FtModalSheet(onDismissRequest = onDismiss, scrollContent = false, padContent = false) {
         MineralSheetContent(items, display, onRequest)
     }
 }

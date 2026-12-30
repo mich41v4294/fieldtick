@@ -20,7 +20,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -58,6 +57,7 @@ import app.fieldtick.R
 import app.fieldtick.data.HeatBox
 import app.fieldtick.data.HeatFilter
 import app.fieldtick.data.HeatHistoryRepository
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.live.LiveFormat
 import app.fieldtick.map.DoseColorScale
 import app.fieldtick.map.FindShape
@@ -231,7 +231,7 @@ private fun SessionPicker(
 ) {
     var chosen by remember { mutableStateOf(selected) }
     val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.ft_map_history_sessions_pick)) },
         text = {

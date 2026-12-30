@@ -3,10 +3,7 @@ package app.fieldtick.settings.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,6 +16,9 @@ import androidx.compose.ui.res.stringResource
 import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.settings.R
 import app.fieldtick.settings.SettingsActions
 import app.fieldtick.settings.SettingsDestination
@@ -37,11 +37,9 @@ const val RESTORE_ITEM_TAG = "restore_defaults_item"
 fun RestoreDefaultsMenu(page: SettingsDestination, actions: SettingsActions, detail: String? = null) {
     var menu by remember { mutableStateOf(false) }
     var confirm by rememberSaveable { mutableStateOf(false) }
-    IconButton(onClick = { menu = true }, modifier = androidx.compose.ui.Modifier.testTag(RESTORE_MENU_TAG)) {
-        Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more))
-    }
-    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-        DropdownMenuItem(
+    FtIconButton(Icons.Rounded.MoreVert, stringResource(R.string.action_more), onClick = { menu = true }, modifier = androidx.compose.ui.Modifier.testTag(RESTORE_MENU_TAG))
+    FtMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        FtMenuItem(
             text = { Text(stringResource(R.string.restore_defaults)) },
             leadingIcon = { Icon(Icons.Rounded.RestartAlt, contentDescription = null) },
             onClick = { menu = false; confirm = true },

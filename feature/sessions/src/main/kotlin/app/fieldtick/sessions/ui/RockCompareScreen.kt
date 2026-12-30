@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.sessions.R
@@ -115,7 +116,7 @@ fun RockCompareScreen(
                             Icon(Icons.Rounded.Description, stringResource(R.string.st_cat_sheet))
                         }
                     } else {
-                        androidx.compose.material3.FilledTonalButton(onClick = { onSheet(items) }, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(R.string.st_cat_sheet), maxLines = 1) }
+                        FtTonalButton(onClick = { onSheet(items) }, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(R.string.st_cat_sheet), maxLines = 1) }
                     }
                 },
             )

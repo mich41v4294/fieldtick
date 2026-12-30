@@ -175,7 +175,7 @@ class SpectrumAuditCs20 {
     }
 
     @Test
-    @Config(qualifiers = "cs-rCZ-w360dp-h3600dp-xhdpi")
+    @Config(qualifiers = "sk-rSK-w360dp-h3600dp-xhdpi")
     fun t_kfeldspar_dark_sk_360() {
         val s = series("k", SyntheticSpectra.kFeldspar(), "K-živec")
         val st = stateFor(s, background = bg, view = SpectrumViewOptions(markers = setOf(Series.K40, Series.U238, Series.TH232)))

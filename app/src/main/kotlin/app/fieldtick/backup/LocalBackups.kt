@@ -10,6 +10,7 @@ import app.fieldtick.data.FieldTickData
 import app.fieldtick.data.backup.BackupArchive
 import app.fieldtick.data.backup.BackupManifest
 import app.fieldtick.data.storage.FileStore
+import app.fieldtick.importer.UriInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -94,7 +95,7 @@ class LocalBackups(
         onProgress(null)
         val tmp = tempFile("restore")
         try {
-            val size = sizeOf(uri)
+            val size = UriInfo.size(resolver, uri)
             val input = resolver.openInputStream(uri) ?: throw IOException("Cannot open the chosen file")
             input.use { inp -> tmp.outputStream().use { copyWithProgress(inp, it, size, onProgress) } }
             currentCoroutineContext().ensureActive()
@@ -156,12 +157,6 @@ class LocalBackups(
         val dir = backupsDir().apply { mkdirs() }
         return File(dir, ".$kind-${System.nanoTime()}.zip")
     }
-
-    private fun sizeOf(uri: Uri): Long? = runCatching {
-        resolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
-            if (c.moveToFirst() && !c.isNull(0)) c.getLong(0).takeIf { it > 0 } else null
-        }
-    }.getOrNull()
 
     private fun deleteDocumentQuietly(uri: Uri) {
         runCatching { DocumentsContract.deleteDocument(resolver, uri) }

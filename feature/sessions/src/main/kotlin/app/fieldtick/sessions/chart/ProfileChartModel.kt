@@ -152,16 +152,8 @@ class ProfileChartModel(val profile: TrackProfile, val axis: ProfileAxis, privat
         val c = count.coerceAtLeast(2)
         return when (axis) {
             ProfileAxis.DISTANCE -> Axis.niceTicks(vp.from, vp.to, c).ifEmpty { listOf(vp.from) }
-            ProfileAxis.TIME -> timeTicks(vp.from, vp.to, c)
+            ProfileAxis.TIME -> Axis.timeTicks(vp.from, vp.to, c, candidates = Axis.TIME_STEPS_FINE_MS)
         }
-    }
-
-    private fun timeTicks(from: Double, to: Double, count: Int): List<Double> {
-        val step = Axis.timeStepMs(to - from, count, Axis.TIME_STEPS_FINE_MS)
-        val out = ArrayList<Double>()
-        var t = kotlin.math.ceil(from / step) * step
-        while (t <= to + 1e-6) { out += t; t += step }
-        return out
     }
 
     companion object {

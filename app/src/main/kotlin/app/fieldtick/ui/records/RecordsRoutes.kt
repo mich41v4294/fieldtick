@@ -2,7 +2,6 @@ package app.fieldtick.ui.records
 
 import android.content.ActivityNotFoundException
 import android.content.Context
-import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -15,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import app.fieldtick.importer.UriInfo
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -581,11 +581,7 @@ fun SpectrumListRoute(onBack: () -> Unit, onOpenSnapshot: (Long) -> Unit) {
     val spectrumPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val resolver = context.contentResolver
-            val displayName = runCatching {
-                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                    if (c.moveToFirst()) c.getString(0) else null
-                }
-            }.getOrNull()?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment ?: "spectrum"
+            val displayName = UriInfo.displayName(resolver, uri) ?: uri.lastPathSegment ?: "spectrum"
             vm.onSpectrumFilePicked(displayName) { runCatching { resolver.openInputStream(uri) }.getOrNull() }
         }
     }

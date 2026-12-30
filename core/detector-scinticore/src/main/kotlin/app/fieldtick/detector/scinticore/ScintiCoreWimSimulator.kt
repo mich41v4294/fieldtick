@@ -2,12 +2,12 @@ package app.fieldtick.detector.scinticore
 
 import app.fieldtick.detector.PeripheralLink
 import app.fieldtick.detector.SimulatedPeripheral
+import app.fieldtick.model.sim.SimRandom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
-import kotlin.math.exp
 import kotlin.random.Random
 
 /**
@@ -133,7 +133,7 @@ class ScintiCoreWimSimulator(
         job = scope.launch {
             while (true) {
                 delay(1_000)
-                val sample = poisson(cps)
+                val sample = SimRandom.poisson(random, cps).toInt()
                 accumulate(sample)
                 // detector_refresh_task: one of the 32 histogram blocks per second, not all 4096.
                 val block = nextBlock
@@ -258,16 +258,5 @@ class ScintiCoreWimSimulator(
             poweredOff = true
             link.disconnect("powered off")
         }
-    }
-
-    private fun poisson(lambda: Double): Int {
-        if (lambda <= 0.0) return 0
-        val l = exp(-lambda)
-        var k = 0
-        var p = 1.0
-        do {
-            k++; p *= random.nextDouble()
-        } while (p > l && k < 10_000)
-        return k - 1
     }
 }

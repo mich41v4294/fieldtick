@@ -1,13 +1,11 @@
 package app.fieldtick.integrations
 
 import android.content.Context
-import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.util.Log
-import androidx.core.content.ContextCompat
 import app.fieldtick.alarms.AlarmEventType
 import app.fieldtick.alarms.AlarmKind
 import app.fieldtick.engine.FindSummary
@@ -20,6 +18,7 @@ import app.fieldtick.integration.schema.SessionEventKind
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.GeoFix
+import app.fieldtick.ui.permissions.isGranted
 import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -328,7 +327,7 @@ class IntegrationHub(
             if (!isLocalNetworkPermissionRequired(sdk)) {
                 true
             } else {
-                ContextCompat.checkSelfPermission(context, PERMISSION_ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+                context.isGranted(PERMISSION_ACCESS_LOCAL_NETWORK)
             }
     }
 }

@@ -6,18 +6,6 @@ import kotlin.math.abs
 
 class PlotMathTest {
 
-    @Test fun niceSteps() {
-        assertThat(PlotMath.niceStep(0.7)).isEqualTo(1.0)
-        assertThat(PlotMath.niceStep(1.0)).isEqualTo(1.0)
-        assertThat(PlotMath.niceStep(1.3)).isEqualTo(2.0)
-        assertThat(PlotMath.niceStep(2.2)).isEqualTo(2.5)
-        assertThat(PlotMath.niceStep(380.0)).isEqualTo(500.0)
-        assertThat(PlotMath.niceStep(600.0)).isEqualTo(1000.0)
-        assertThat(PlotMath.niceStep(0.003)).isWithin(1e-12).of(0.005)
-        assertThat(PlotMath.niceStep(-1.0)).isEqualTo(1.0)
-        assertThat(PlotMath.niceStep(Double.NaN)).isEqualTo(1.0)
-    }
-
     @Test fun linearTicksCoverRangeWithNiceMajors() {
         val t = PlotMath.linearTicks(20.0, 3030.0, 7)
         val majors = t.filter { it.major }.map { it.value }
@@ -102,28 +90,6 @@ class PlotMathTest {
         assertThat(PlotMath.clampWindow(-50.0, 150.0, 0.0, 3000.0)).isEqualTo(0.0 to 200.0)
         assertThat(PlotMath.clampWindow(2950.0, 3150.0, 0.0, 3000.0)).isEqualTo(2800.0 to 3000.0)
         assertThat(PlotMath.clampWindow(-10.0, 5000.0, 0.0, 3000.0)).isEqualTo(0.0 to 3000.0)
-    }
-
-    @Test fun movingAveragePreservesFlatAndArea() {
-        val flat = DoubleArray(50) { 7.0 }
-        assertThat(PlotMath.movingAverage(flat, 3).all { abs(it - 7.0) < 1e-12 }).isTrue()
-        val spike = DoubleArray(21).also { it[10] = 9.0 }
-        val sm = PlotMath.movingAverage(spike, 1)
-        assertThat(sm[9]).isWithin(1e-12).of(3.0)
-        assertThat(sm[10]).isWithin(1e-12).of(3.0)
-        assertThat(sm[11]).isWithin(1e-12).of(3.0)
-        assertThat(sm.sum()).isWithin(1e-9).of(9.0)
-        // half = 0 is a copy, not the same array.
-        val copy = PlotMath.movingAverage(spike, 0)
-        assertThat(copy).isEqualTo(spike)
-        assertThat(copy).isNotSameInstanceAs(spike)
-    }
-
-    @Test fun adaptiveWindowShrinksSymmetricallyAtEdges() {
-        // A linear ramp stays exactly linear under a symmetric window, including at the edges.
-        val ramp = DoubleArray(30) { it.toDouble() }
-        val sm = PlotMath.adaptiveMovingAverage(ramp, IntArray(30) { 5 })
-        for (i in ramp.indices) assertThat(sm[i]).isWithin(1e-9).of(ramp[i])
     }
 
     @Test fun resolutionHalfWidthsAtLeastOne() {

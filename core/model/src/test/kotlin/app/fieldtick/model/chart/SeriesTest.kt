@@ -6,9 +6,9 @@ import kotlin.math.min
 import kotlin.random.Random
 import org.junit.Test
 
-/** Characterization: the verbatim old implementations (elevation profile, spectrum plot, peak assigner) against [Series]. */
+/** [Series] against plain definitional implementations (a window cut at the end, a window shrunk to stay centred). */
 class SeriesTest {
-    private fun legacyMedian(values: DoubleArray, window: Int): DoubleArray {
+    private fun naiveMedianFilter(values: DoubleArray, window: Int): DoubleArray {
         val n = values.size
         val w = window.coerceAtLeast(1) or 1
         if (n == 0 || w == 1) return values.copyOf()
@@ -26,7 +26,7 @@ class SeriesTest {
         return out
     }
 
-    private fun legacyClampAverage(values: DoubleArray, window: Int): DoubleArray {
+    private fun naiveClampAverage(values: DoubleArray, window: Int): DoubleArray {
         val n = values.size
         val w = window.coerceAtLeast(1) or 1
         if (n == 0 || w == 1) return values.copyOf()
@@ -40,7 +40,7 @@ class SeriesTest {
         }
     }
 
-    private fun legacyShrinkAverage(values: DoubleArray, halfWidths: IntArray): DoubleArray {
+    private fun naiveShrinkAverage(values: DoubleArray, halfWidths: IntArray): DoubleArray {
         val n = values.size
         val prefix = DoubleArray(n + 1)
         for (i in 0 until n) prefix[i + 1] = prefix[i] + values[i]
@@ -65,19 +65,19 @@ class SeriesTest {
         }
     }
 
-    @Test fun `median filter matches the elevation profile's old one`() {
-        for (v in inputs()) for (w in listOf(0, 1, 2, 3, 5, 8, 21)) same(Series.medianFilter(v, w), legacyMedian(v, w))
+    @Test fun `median filter matches the definition`() {
+        for (v in inputs()) for (w in listOf(0, 1, 2, 3, 5, 8, 21)) same(Series.medianFilter(v, w), naiveMedianFilter(v, w))
     }
 
-    @Test fun `window moving average matches the elevation profile's old one`() {
-        for (v in inputs()) for (w in listOf(0, 1, 2, 3, 5, 8, 21)) same(Series.movingAverageWindow(v, w), legacyClampAverage(v, w))
+    @Test fun `clamped moving average matches the definition`() {
+        for (v in inputs()) for (h in listOf(0, 1, 2, 4, 10, 40)) same(Series.movingAverage(v, h, Series.Edge.CLAMP), naiveClampAverage(v, 2 * h + 1))
     }
 
-    @Test fun `shrinking moving average matches the spectrum plot's old one`() {
+    @Test fun `shrinking moving average matches the definition`() {
         for (v in inputs().filter { v -> v.all { it.isFinite() } }) {
-            for (h in listOf(1, 2, 5, 40)) same(Series.movingAverage(v, h, Series.Edge.SHRINK), legacyShrinkAverage(v, IntArray(v.size) { h }))
+            for (h in listOf(1, 2, 5, 40)) same(Series.movingAverage(v, h, Series.Edge.SHRINK), naiveShrinkAverage(v, IntArray(v.size) { h }))
             val hw = IntArray(v.size) { (it % 4) - 1 }
-            same(Series.adaptiveMovingAverage(v, hw), legacyShrinkAverage(v, hw))
+            same(Series.adaptiveMovingAverage(v, hw), naiveShrinkAverage(v, hw))
         }
     }
 
@@ -93,5 +93,50 @@ class SeriesTest {
         assertThat(Series.median(doubleArrayOf(5.0, 1.0, 3.0))).isEqualTo(3.0)
         assertThat(Series.median(doubleArrayOf(4.0, 1.0, 3.0, 2.0))).isEqualTo(2.5)
         assertThat(Series.medianFilter(doubleArrayOf(1.0, 100.0, 2.0), 3).toList()).containsExactly(50.5, 2.0, 51.0).inOrder()
+    }
+
+    @Test fun `upper median is the element above the middle`() {
+        assertThat(Series.upperMedian(doubleArrayOf(4.0, 1.0, 3.0, 2.0))).isEqualTo(3.0)
+        assertThat(Series.upperMedian(doubleArrayOf(5.0, 1.0, 3.0))).isEqualTo(3.0)
+        assertThat(Series.upperMedian(doubleArrayOf()).isNaN()).isTrue()
+        assertThat(Series.upperMedian(longArrayOf(30_000, 10_000, 20_000, 40_000))).isEqualTo(30_000L)
+        assertThat(Series.upperMedian(longArrayOf())).isEqualTo(0L)
+    }
+
+    @Test fun `quantile interpolates between neighbours`() {
+        val sorted = listOf(10.0, 20.0, 30.0, 40.0, 50.0)
+        assertThat(Series.quantile(sorted, 0.0)).isEqualTo(10.0)
+        assertThat(Series.quantile(sorted, 0.5)).isEqualTo(30.0)
+        assertThat(Series.quantile(sorted, 0.625)).isWithin(1e-9).of(35.0)
+        assertThat(Series.quantile(sorted, 1.0)).isEqualTo(50.0)
+        assertThat(Series.quantile(listOf(7.0), 0.9)).isEqualTo(7.0)
+    }
+
+    @Test fun `a shrinking average keeps a flat series and the area of a spike`() {
+        val flat = DoubleArray(50) { 7.0 }
+        assertThat(Series.movingAverage(flat, 3, Series.Edge.SHRINK).all { Math.abs(it - 7.0) < 1e-12 }).isTrue()
+        val spike = DoubleArray(21).also { it[10] = 9.0 }
+        val sm = Series.movingAverage(spike, 1, Series.Edge.SHRINK)
+        for (i in 9..11) assertThat(sm[i]).isWithin(1e-12).of(3.0)
+        assertThat(sm.sum()).isWithin(1e-9).of(9.0)
+        // half = 0 is a copy, not the same array.
+        val copy = Series.movingAverage(spike, 0, Series.Edge.SHRINK)
+        assertThat(copy).isEqualTo(spike)
+        assertThat(copy).isNotSameInstanceAs(spike)
+    }
+
+    @Test fun `a ramp stays exactly linear under a window that shrinks symmetrically at the edges`() {
+        val ramp = DoubleArray(30) { it.toDouble() }
+        val sm = Series.adaptiveMovingAverage(ramp, IntArray(30) { 5 }, Series.Edge.SHRINK)
+        for (i in ramp.indices) assertThat(sm[i]).isWithin(1e-9).of(ramp[i])
+    }
+
+    @Test fun `a non-finite sample only spoils the windows that contain it`() {
+        val v = doubleArrayOf(1.0, 2.0, Double.NaN, 4.0, 5.0, 6.0, 7.0)
+        val sm = Series.movingAverage(v, 1, Series.Edge.CLAMP)
+        assertThat(sm[0]).isEqualTo(1.5)
+        assertThat(sm[1].isNaN()).isTrue()
+        assertThat(sm[3].isNaN()).isTrue()
+        assertThat(sm[5]).isEqualTo(6.0)
     }
 }

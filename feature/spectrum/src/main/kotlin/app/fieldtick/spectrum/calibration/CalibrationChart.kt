@@ -19,6 +19,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtChartStroke
+import app.fieldtick.designsystem.rememberFtChartStyle
 import app.fieldtick.model.chart.Axis
 import app.fieldtick.signal.spectrum.EnergyCalibration
 import app.fieldtick.spectrum.R
@@ -43,14 +45,15 @@ fun CalibrationChart(
     calibration: EnergyCalibration? = null,
 ) {
     val measurer = rememberTextMeasurer()
-    val axisStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val style = rememberFtChartStyle()
+    val axisStyle = style.axisText
     val unitKeV = stringResource(R.string.ec_axis_kev)
     val unitChannel = stringResource(R.string.ec_axis_channel)
-    val line = MaterialTheme.colorScheme.onSurfaceVariant
+    val line = style.axis
     val oldColor = MaterialTheme.colorScheme.outline
     val newColor = MaterialTheme.colorScheme.primary
     val selColor = MaterialTheme.colorScheme.tertiary
-    val grid = MaterialTheme.colorScheme.outlineVariant
+    val grid = style.grid
     // Trim the first channels (electronic noise edge) from the vertical scale.
     val scale = remember(counts) {
         val from = (counts.size / 40).coerceAtLeast(1)
@@ -72,7 +75,7 @@ fun CalibrationChart(
         val h = size.height - axisH
         val n = counts.size
         if (n < 2) return@Canvas
-        for (k in 1..3) drawLine(grid, Offset(0f, h * k / 4f), Offset(w, h * k / 4f), strokeWidth = 1f)
+        for (k in 1..3) drawLine(grid, Offset(0f, h * k / 4f), Offset(w, h * k / 4f), strokeWidth = FtChartStroke.hairline.toPx())
         val path = Path()
         val step = max(1, n / w.toInt().coerceAtLeast(1))
         var i = 0
@@ -87,17 +90,17 @@ fun CalibrationChart(
             if (first) { path.moveTo(x, y); first = false } else path.lineTo(x, y)
             i += step
         }
-        drawPath(path, line, style = Stroke(width = 2f))
+        drawPath(path, line, style = Stroke(width = FtChartStroke.line.toPx()))
         for (m in markers) {
             if (m.channel < 0 || m.channel > n - 1) continue
             val x = (m.channel / (n - 1)).toFloat() * w
             val color = when { m.selected -> selColor; m.dashed -> oldColor; else -> newColor }
             // The selected peak also gets a band, so it stands out from the other markers without reading any text.
-            if (m.selected) drawRect(selColor.copy(alpha = 0.22f), Offset(x - 0.012f * w, 0f), androidx.compose.ui.geometry.Size(0.024f * w, h))
+            if (m.selected) drawRect(style.band(selColor), Offset(x - 0.012f * w, 0f), androidx.compose.ui.geometry.Size(0.024f * w, h))
             drawLine(
                 color, Offset(x, 0f), Offset(x, h),
-                strokeWidth = if (m.selected) 4f else 3f,
-                pathEffect = if (m.dashed) PathEffect.dashPathEffect(floatArrayOf(12f, 10f)) else null,
+                strokeWidth = (if (m.selected) FtChartStroke.markerSelected else FtChartStroke.marker).toPx(),
+                pathEffect = if (m.dashed) PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())) else null,
             )
         }
         // Axes: energy row (when a calibration is known) and channel row, ticks at round numbers.
@@ -108,7 +111,7 @@ fun CalibrationChart(
             drawText(unitLayout, topLeft = Offset(unitX, y))
             for ((channel, label) in ticks) {
                 val x = (channel / (n - 1)).toFloat() * w
-                drawLine(line, Offset(x, h), Offset(x, h + 3.dp.toPx()), strokeWidth = 1f)
+                drawLine(line, Offset(x, h), Offset(x, h + 3.dp.toPx()), strokeWidth = FtChartStroke.hairline.toPx())
                 val l = measurer.measure(label, axisStyle)
                 val lx = (x - l.size.width / 2f).coerceIn(0f, w - l.size.width)
                 if (lx + l.size.width < unitX - 6.dp.toPx()) drawText(l, topLeft = Offset(lx, y))
@@ -119,16 +122,16 @@ fun CalibrationChart(
             val e0 = calibration.energyKeV(0.0)
             val e1 = calibration.energyKeV((n - 1).toDouble())
             if (e1 > e0) {
-                val ticks = niceTicks(max(e0, 0.0), e1).mapNotNull { e -> calibration.channel(e)?.takeIf { it in 0.0..(n - 1).toDouble() }?.let { it to tickLabel(e) } }
+                val ticks = Axis.niceTicks(max(e0, 0.0), e1, TICK_DIVISIONS).mapNotNull { e -> calibration.channel(e)?.takeIf { it in 0.0..(n - 1).toDouble() }?.let { it to tickLabel(e) } }
                 row(rowIndex++, unitKeV, ticks)
             }
         }
-        row(rowIndex, unitChannel, niceTicks(0.0, (n - 1).toDouble()).map { it to tickLabel(it) })
+        row(rowIndex, unitChannel, Axis.niceTicks(0.0, (n - 1).toDouble(), TICK_DIVISIONS).map { it to tickLabel(it) })
     }
 }
 
-/** About four to six round-number ticks in [lo, hi]. */
-internal fun niceTicks(lo: Double, hi: Double): List<Double> = Axis.niceTicks(lo, hi, 7)
+/** About four to six round-number ticks over the axis (7 divisions, rounded up to a nice step). */
+private const val TICK_DIVISIONS = 7
 
 /** Labels with at most three significant digits: 250, 1.5k. */
 internal fun tickLabel(v: Double): String = when {

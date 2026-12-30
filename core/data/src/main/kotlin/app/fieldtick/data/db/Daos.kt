@@ -94,6 +94,18 @@ interface SessionDao {
     suspend fun idsForUuids(uuids: List<String>): List<UuidId>
 }
 
+/**
+ * The downsampling query of the chart: per time bucket of [bucketMs] the first time and the mean, lowest and highest cps and
+ * dose rate, and the sample count. One constant for the live ([SampleDao.observeDownsampled]) and the one-off ([SampleDao.downsample]) form.
+ */
+internal const val DOWNSAMPLE_SQL =
+    """SELECT (wallMs - :fromMs) / :bucketMs AS bucket, MIN(wallMs) AS wallMs,
+             AVG(cps) AS cpsAvg, MIN(cps) AS cpsMin, MAX(cps) AS cpsMax,
+             AVG(doseRateMicroSvH) AS doseAvg, MIN(doseRateMicroSvH) AS doseMin, MAX(doseRateMicroSvH) AS doseMax,
+             COUNT(*) AS n
+           FROM samples WHERE sessionId = :sessionId AND wallMs BETWEEN :fromMs AND :toMs
+           GROUP BY bucket ORDER BY bucket"""
+
 @Dao
 interface SampleDao {
     @Insert suspend fun insertAll(samples: List<SamplePoint>)
@@ -108,24 +120,10 @@ interface SampleDao {
     @Query("SELECT * FROM samples WHERE sessionId = :sessionId AND wallMs BETWEEN :fromMs AND :toMs ORDER BY wallMs, rowId")
     fun observeRange(sessionId: Long, fromMs: Long, toMs: Long): Flow<List<SamplePoint>>
 
-    @Query(
-        """SELECT (wallMs - :fromMs) / :bucketMs AS bucket, MIN(wallMs) AS wallMs,
-             AVG(cps) AS cpsAvg, MIN(cps) AS cpsMin, MAX(cps) AS cpsMax,
-             AVG(doseRateMicroSvH) AS doseAvg, MIN(doseRateMicroSvH) AS doseMin, MAX(doseRateMicroSvH) AS doseMax,
-             COUNT(*) AS n
-           FROM samples WHERE sessionId = :sessionId AND wallMs BETWEEN :fromMs AND :toMs
-           GROUP BY bucket ORDER BY bucket""",
-    )
+    @Query(DOWNSAMPLE_SQL)
     fun observeDownsampled(sessionId: Long, fromMs: Long, toMs: Long, bucketMs: Long): Flow<List<ChartPoint>>
 
-    @Query(
-        """SELECT (wallMs - :fromMs) / :bucketMs AS bucket, MIN(wallMs) AS wallMs,
-             AVG(cps) AS cpsAvg, MIN(cps) AS cpsMin, MAX(cps) AS cpsMax,
-             AVG(doseRateMicroSvH) AS doseAvg, MIN(doseRateMicroSvH) AS doseMin, MAX(doseRateMicroSvH) AS doseMax,
-             COUNT(*) AS n
-           FROM samples WHERE sessionId = :sessionId AND wallMs BETWEEN :fromMs AND :toMs
-           GROUP BY bucket ORDER BY bucket""",
-    )
+    @Query(DOWNSAMPLE_SQL)
     suspend fun downsample(sessionId: Long, fromMs: Long, toMs: Long, bucketMs: Long): List<ChartPoint>
 
     /** Grid aggregation; cell indices are offset so they are always non-negative. */

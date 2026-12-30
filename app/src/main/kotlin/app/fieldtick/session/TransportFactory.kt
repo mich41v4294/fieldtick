@@ -3,7 +3,7 @@ package app.fieldtick.session
 import android.Manifest
 import android.bluetooth.BluetoothManager
 import android.content.Context
-import android.content.pm.PackageManager
+import app.fieldtick.ui.permissions.isGranted
 import android.hardware.usb.UsbManager
 import app.fieldtick.ble.BtSppTransport
 import app.fieldtick.ble.GattTransport
@@ -76,7 +76,7 @@ internal class TransportFactory(
                 TransportHandle(simulatorTransport?.invoke(sim) ?: sim.newSimulatorTransport(scope))
             }
             is Target.Audio -> {
-                if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                if (!context.isGranted(Manifest.permission.RECORD_AUDIO)) {
                     throw DetectorStateException("Microphone permission missing")
                 }
                 val factory = audioTransportFactory
@@ -85,7 +85,7 @@ internal class TransportFactory(
                 TransportHandle(factory(target))
             }
             is Target.Ble -> {
-                if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                if (!context.isGranted(Manifest.permission.BLUETOOTH_CONNECT)) {
                     throw DetectorStateException("Bluetooth permission missing")
                 }
                 val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
@@ -107,7 +107,7 @@ internal class TransportFactory(
                 TransportHandle(g, gatt = g)
             }
             is Target.Spp -> {
-                if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                if (!context.isGranted(Manifest.permission.BLUETOOTH_CONNECT)) {
                     throw DetectorStateException("Bluetooth permission missing")
                 }
                 val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter

@@ -87,13 +87,10 @@ object Stats {
         return z0 * deflate / max(inflation, 1e-9)
     }
 
-    /** Median of [values] (copy-sorted); NaN when empty. */
-    fun median(values: DoubleArray): Double = Series.median(values)
-
     /** Median absolute deviation scaled to a Gaussian σ (×1.4826); 0 when fewer than 2 values. */
     fun madSigma(values: DoubleArray): Double {
         if (values.size < 2) return 0.0
-        val med = median(values)
-        return 1.4826 * median(DoubleArray(values.size) { abs(values[it] - med) })
+        val med = Series.median(values)
+        return 1.4826 * Series.median(DoubleArray(values.size) { abs(values[it] - med) })
     }
 }

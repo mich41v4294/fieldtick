@@ -31,49 +31,9 @@
             column="34"/>
     </issue>
 
-    <issue
-        id="MissingNbspBeforeUnit"
-        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… s&quot;"
-        errorLine1="            s &lt; 60 -> &quot;$s s&quot;"
-        errorLine2="                      ~~~~~~">
-        <location
-            file="src/main/kotlin/app/fieldtick/spectrum/Format.kt"
-            line="39"
-            column="23"/>
-    </issue>
 
-    <issue
-        id="MissingNbspBeforeUnit"
-        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… min&quot;"
-        errorLine1="            s &lt; 3600 -> if (s % 60 == 0L) &quot;${s / 60} min&quot; else &quot;${s / 60} min ${s % 60} s&quot;"
-        errorLine2="                                          ~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/app/fieldtick/spectrum/Format.kt"
-            line="40"
-            column="43"/>
-    </issue>
 
-    <issue
-        id="MissingNbspBeforeUnit"
-        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… min&quot;"
-        errorLine1="            s &lt; 3600 -> if (s % 60 == 0L) &quot;${s / 60} min&quot; else &quot;${s / 60} min ${s % 60} s&quot;"
-        errorLine2="                                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/app/fieldtick/spectrum/Format.kt"
-            line="40"
-            column="64"/>
-    </issue>
 
-    <issue
-        id="MissingNbspBeforeUnit"
-        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;%02d min&quot;"
-        errorLine1="            else -> String.format(Locale.ROOT, &quot;%d h %02d min&quot;, s / 3600, (s % 3600) / 60)"
-        errorLine2="                                               ~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/app/fieldtick/spectrum/Format.kt"
-            line="41"
-            column="48"/>
-    </issue>
 
     <issue
         id="MissingNbspBeforeUnit"

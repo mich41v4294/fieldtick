@@ -2,12 +2,12 @@ package app.fieldtick.detector.multigeiger
 
 import app.fieldtick.detector.PeripheralLink
 import app.fieldtick.detector.SimulatedPeripheral
+import app.fieldtick.model.sim.SimRandom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
-import kotlin.math.exp
 import kotlin.random.Random
 
 /**
@@ -38,7 +38,7 @@ class FakeMultiGeiger(
             var seconds = 0
             while (true) {
                 delay(1_000)
-                acc += poisson(cps)
+                acc += SimRandom.poisson(random, cps)
                 seconds++
                 if (acc >= 100 || seconds >= 10) {
                     counter = (counter + 1) and 0xFFFF
@@ -57,12 +57,4 @@ class FakeMultiGeiger(
 
     override fun onRead(characteristic: UUID): ByteArray? =
         if (characteristic == MultiGeigerProtocol.SENSOR_LOCATION) byteArrayOf(tubeIndex.toByte()) else null
-
-    private fun poisson(lambda: Double): Long {
-        val l = exp(-lambda)
-        var k = 0L
-        var p = 1.0
-        do { k++; p *= random.nextDouble() } while (p > l && k < 10_000)
-        return k - 1
-    }
 }

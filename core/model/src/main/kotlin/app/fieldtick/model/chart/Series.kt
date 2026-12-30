@@ -49,18 +49,29 @@ object Series {
         }
     }
 
-    /** Moving average over a window of [window] samples (even sizes round up to odd), clamped at the ends. */
-    fun movingAverageWindow(values: DoubleArray, window: Int): DoubleArray {
-        val w = window.coerceAtLeast(1) or 1
-        return if (w == 1) values.copyOf() else movingAverage(values, w / 2, Edge.CLAMP)
-    }
-
     /** Median of [values] (mean of the two middle ones for an even count); NaN when empty. */
     fun median(values: DoubleArray): Double {
         if (values.isEmpty()) return Double.NaN
         val s = values.sortedArray()
         val m = s.size / 2
         return if (s.size % 2 == 1) s[m] else (s[m - 1] + s[m]) / 2.0
+    }
+
+    /**
+     * The upper median: the element at index size / 2 of the sorted values (for an even count the larger of the two
+     * middle ones). Used where the result must be one of the inputs (a typical step in ms); NaN when empty.
+     */
+    fun upperMedian(values: DoubleArray): Double = if (values.isEmpty()) Double.NaN else values.sortedArray()[values.size / 2]
+
+    /** The upper median of [values] (see the [DoubleArray] overload); 0 when empty. */
+    fun upperMedian(values: LongArray): Long = if (values.isEmpty()) 0L else values.sortedArray()[values.size / 2]
+
+    /** The [q] quantile (0..1) of [sorted] (ascending), linearly interpolated between neighbours; [sorted] must not be empty. */
+    fun quantile(sorted: List<Double>, q: Double): Double {
+        val pos = q * (sorted.size - 1)
+        val lo = pos.toInt()
+        val hi = minOf(lo + 1, sorted.size - 1)
+        return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo)
     }
 
     /** Running median over a window of [window] samples (odd; clamped at the ends, so shorter there). */

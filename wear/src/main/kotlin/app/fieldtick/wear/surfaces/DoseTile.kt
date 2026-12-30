@@ -57,6 +57,7 @@ import androidx.wear.tiles.timelineEntry
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.LevelPalette
 import app.fieldtick.model.Trend
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.wear.R
 import app.fieldtick.wear.WatchActivity
 import app.fieldtick.wear.WatchNotifications
@@ -367,7 +368,7 @@ object DoseTile {
         // Lagging: how late the data is, next to the amber phone (the app only dims the value).
         if (m.status == SurfaceStatus.LAGGING) {
             row.addContent(spacer(w = 2f))
-            row.addContent(text(Fmt.age(m.ageMs).layoutString, typography = Typography.LABEL_SMALL, color = phoneColor.argb, maxLines = 1))
+            row.addContent(text(UnitFormat.age(m.ageMs).layoutString, typography = Typography.LABEL_SMALL, color = phoneColor.argb, maxLines = 1))
         }
         if (m.batteryPct >= 0) {
             val low = m.batteryPct <= 20

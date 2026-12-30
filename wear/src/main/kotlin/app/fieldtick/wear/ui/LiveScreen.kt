@@ -57,6 +57,7 @@ import androidx.wear.compose.material3.Text
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.LevelPalette
 import app.fieldtick.model.Trend
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.wear.LiveStore
 import app.fieldtick.wear.R
 import app.fieldtick.wear.WatchPrefs
@@ -430,7 +431,7 @@ private fun StatusRow(f: LiveFrame, freshness: Freshness, reachable: Boolean?, a
 
 @Composable
 private fun PhoneSilentAge(ageMs: () -> Long) {
-    Text(stringResource(R.string.live_phone_silent, Fmt.age(ageMs())), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+    Text(stringResource(R.string.live_phone_silent, UnitFormat.age(ageMs())), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
 }
 
 @Composable

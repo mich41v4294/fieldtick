@@ -62,6 +62,7 @@ import app.fieldtick.designsystem.FtSupportingText
 import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtTone
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.signal.calibration.FitDegree
 import app.fieldtick.signal.calibration.FitKept
 import app.fieldtick.signal.calibration.FitWarning
@@ -332,7 +333,7 @@ private fun MeasurePage(state: CalibrationUiState, actions: CalibrationActions) 
         FtProgressBar(progress = { c.fraction })
         // Wraps instead of running the three values together at large font scales.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FtSpacing.l), verticalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
-            Stat(stringResource(R.string.ec_measure_time), formatDuration(c.elapsedS))
+            Stat(stringResource(R.string.ec_measure_time), UnitFormat.clock((c.elapsedS * 1000).toLong()))
             Stat(stringResource(R.string.ec_measure_counts), countsText(c.totalCounts.toDouble()))
             Stat(stringResource(R.string.ec_measure_window, num(c.source.anchorKeV, 1)).replace("\u00A0", " "), countsText(c.windowCounts.toDouble()))
         }
@@ -358,12 +359,6 @@ private fun Stat(label: String, value: String) {
         Text(value, style = MaterialTheme.typography.titleMedium)
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-}
-
-private fun formatDuration(s: Double): String {
-    val t = s.toLong()
-    return if (t >= 3600) String.format(Locale.getDefault(), "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60)
-    else String.format(Locale.getDefault(), "%d:%02d", t / 60, t % 60)
 }
 
 // ---- peaks -----------------------------------------------------------------------------------------------

@@ -4,10 +4,8 @@ import app.fieldtick.appinfo.AppInfo
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -82,6 +80,7 @@ import app.fieldtick.settings.WatchLinkUiState
 import app.fieldtick.ui.onboarding.AndroidSetupProbe
 import app.fieldtick.ui.onboarding.SetupChecks
 import app.fieldtick.ui.onboarding.SetupSnapshot
+import app.fieldtick.ui.permissions.isGranted
 import app.fieldtick.wearbridge.AlarmMessage
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -970,7 +969,7 @@ internal fun openSetupItems(snapshot: SetupSnapshot, watch: WatchInfo, probe: Wa
 }
 
 internal fun missingRequiredPermissions(context: Context): Int =
-    requiredPermissions().count { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
+    requiredPermissions().count { !context.isGranted(it) }
 
 // ---------------------------------------------------------------------------------------------
 // Pure mapping (unit-tested)

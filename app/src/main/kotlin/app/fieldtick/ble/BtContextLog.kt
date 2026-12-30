@@ -121,6 +121,7 @@ internal class BtContextLog(
     }
 
     /** Coarse facts only: bond state and major device class. */
+    @android.annotation.SuppressLint("MissingPermission") // every call is wrapped in runCatching (SecurityException without BLUETOOTH_CONNECT)
     private fun describe(d: BluetoothDevice?): String {
         if (d == null) return "unknown device"
         val bond = if (runCatching { d.bondState }.getOrDefault(BluetoothDevice.BOND_NONE) == BluetoothDevice.BOND_BONDED) "bonded" else "unbonded"

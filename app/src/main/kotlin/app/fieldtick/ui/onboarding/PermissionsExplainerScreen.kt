@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatterySaver
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -25,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.designsystem.FtContentRow
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.designsystem.FtScreenScaffold
 import app.fieldtick.designsystem.FtSpacing
@@ -55,7 +55,7 @@ fun PermissionsExplainerScreen(onContinue: () -> Unit, onBack: () -> Unit) {
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                 Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(16.dp)) {
-                    Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
+                    FtPrimaryButton(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.jit_explainer_continue))
                     }
                 }

@@ -1,6 +1,6 @@
 # FieldTick UI style guide
 
-Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/designsystem` (prefix `Ft`); see `FtGallery.kt` for the components it covers (five pages: rows and status, feedback, buttons, labels and misc, tokens; previews and the screenshot test `FtComponentsScreenshotTest`). Every new design-system component or token object gets a gallery entry; `GalleryCoverageTest` scans the public `@Composable` components and fails when one is missing (non-visual helpers go on its documented allow-list). Components marked _planned_ below do not exist yet.
+Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/designsystem` (prefix `Ft`); see `FtGallery.kt` for the components it covers (seven pages: rows and status, feedback, buttons, labels and misc, tokens, sheets, controls; previews and the screenshot test `FtComponentsScreenshotTest`). Every new design-system component or token object gets a gallery entry; `GalleryCoverageTest` scans the public `@Composable` components and fails when one is missing (non-visual helpers go on its documented allow-list). Components marked _planned_ below do not exist yet.
 
 ## Theme
 - `FieldTickTheme` wraps `MaterialExpressiveTheme` with `MotionScheme.expressive()`. Dynamic colour on Android 12+, brand moss-green palette otherwise (and in previews/tests). Sunlight mode is a separate always-light, black-outline scheme.
@@ -27,13 +27,32 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 | Failed | `FtErrorState(message, onRetry)` (icon, text, optional pill button, same button as `FtEmptyState`) |
 | Waiting | `FtLoadingRow` (inline, sheets and cards), `FtLoadingIndicator` (alone or centred, `contained = true` for a block); progress `FtProgressBar` (never a raw `LinearProgressIndicator`) |
 | Related actions side by side | `FtButtonRow` (max three; one Filled; kinds Filled, Tonal, Outlined and Text, the last a plain text button for the lowest-emphasis action) |
+| One of a few options | `FtSegmented` (2 to 4 short labels, a connected toggle-button group; wraps at large fonts) or `FtRadioRow` (longer labels, with a summary) |
+| Text input | `FtTextField` (label, error in `supportingText`, keyboard type and IME action set for the content); search: `FtSearchField` |
+| Switch, checkbox, radio outside a list row | `FtSwitch` / `FtCheckbox` / `FtRadioButton` (pass `null` as the change callback inside a row or container that handles the tap); a labelled row: `FtSwitchRow` / `FtCheckboxRow` / `FtRadioRow` |
+| Value on a range | `FtSlider` (snaps, ticks on every stop; give it a `description` and `valueDescription`); with a label row: `FtSliderRow` |
+| Filter that narrows a list | `FtFilterChip` |
+| Menu, date picker | `FtMenu` + `FtMenuItem` (`destructive = true` for delete), `FtDatePickerDialog` with `FtDialogConfirmButton` / `FtDialogDismissButton` |
+| Tabs | `FtTabRow` (`scrollable = true` when more than three or at large fonts) |
+| Floating actions | `FtFab` (collapses to icon-only at large fonts when asked), `FtFloatingToolbar` (`vibrant` is the Live toolbar look, the map toolbar uses the standard scheme) |
+| Icon-only button | `FtIconButton(icon, label, ...)`: the label is mandatory (content description, optional tooltip) |
+| Button in a screen or card | `FtPrimaryButton` (one per area), `FtTonalButton`, `FtSecondaryButton`, `FtDestructiveButton`; in dialogs `FtDialogConfirmButton` / `FtDialogDismissButton`. No raw Material buttons: they miss the 48 / 56 dp target and the sunlight outline |
 | Detail window on the map (find, imported GPX point, community point or area, geology unit, peak estimate, group member, revisit spot, coverage/sweep info) `FtMapDetailSheet` (title, subtitle, leading glyph, content, pill-button actions); custom header: `FtMapSheet`. Non-modal, so the map stays pannable; drag handle, pull down and close button come built in (`draggable = false` for a card that must not be pulled away, e.g. the live navigation card: no handle, close button only). Panels without a title (community intro, near me, legend) use `FtMapSheet` directly |
 | Picker, form or settings panel over a screen | `FtModalSheet` (modal; same container, handle and header as the map sheets via `FtSheetChrome`). Content that scrolls itself or pins actions below a scrolling body sets `scrollContent = false`; shared content composables that pad themselves set `padContent = false`; `showHandle = false` only for landscape phones |
 | Question, confirmation or short form that interrupts | `FtAlertDialog` (slot form, or the title / message / labels form with `destructive`). Never `AlertDialog` directly (lint `RawMaterialDialog`). Sanctioned exceptions: the Material `DatePickerDialog` (a picker, already M3 Expressive; `DoseLogScreen`, `LeaderboardScreen`) and the `Dialog` of full-screen viewers (`PhotoGallery`, the track-point pager in `RecordsMaps`), which own their whole window |
 | Tool panel over the map (coverage / sweep cards, saved areas, area panel) and the Live peak estimate | `FtMapSheet`; a panel that may be put away passes `onClose` (handle, close button, pull down to close), a running tool leaves it null so the card stays until the tool's own buttons end it (`ToolCard` in `CoverageSweepUi.kt` applies this) |
-| One of a few options | `FtRadioRow`; in Settings `ConnectedChoice` (lives in `feature/settings`, not the design system) |
 
 Metric tile labels: at most two short words ("Count rate", "Battery"); the tile reserves two lines so a row of tiles stays level. Stack banners with `FtBannerStack` (8 dp gap).
+
+## Haptics
+Controls fire their own feedback through `FtHaptics` (`rememberFtHaptics()`), so a screen never picks a feedback type for a plain tap.
+
+| Event | Feedback |
+|---|---|
+| Switch, checkbox, radio or segment changed | `toggle(on)` (`FtSwitch`, `FtCheckbox`, `FtRadioButton`, `FtSegmented` and the `Ft...Row` variants do it) |
+| Slider moves onto a new stop | `tick()` (`FtSlider`) |
+| Action accepted / refused | `confirm()` / `reject()` (QR scanner) |
+| Long-press gesture recognised | `longPress()`; never for a plain tap |
 
 ## Spacing
 4/8 grid via `FtSpacing`: 4, 8, 12, 16, 24, 32 (`xxs` = 2 only for hairline gaps). Fixed sizes (icons, touch target, avatar) come from `FtSize`, alpha steps from `FtAlpha`; do not add dp or alpha literals to new code. Screen edge padding 16. Between groups 24. Inside cards 16.

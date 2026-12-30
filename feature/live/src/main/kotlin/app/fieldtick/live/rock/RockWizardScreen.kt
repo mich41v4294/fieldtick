@@ -41,17 +41,13 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -74,6 +70,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.levelColor
@@ -112,7 +112,7 @@ fun RockWizardScreen(state: RockWizardUiState, actions: RockWizardActions, modif
                         FtBackButton(actions::onBack)
                     },
                     actions = {
-                        IconButton(onClick = actions::onHelp) { Icon(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.rw_help)) }
+                        FtIconButton(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.rw_help), onClick = actions::onHelp)
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
                 )
@@ -217,12 +217,12 @@ private fun BottomActions(state: RockWizardUiState, actions: RockWizardActions) 
                 }
                 WizardStep.SEARCH -> Primary(stringResource(R.string.rw_start_counting), Icons.Rounded.PlayArrow, touch, enabled = state.connected, onClick = actions::onStartCounting)
                 WizardStep.MEASURE -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(
+                    FtSecondaryButton(
                         onClick = actions::onCancelMeasurement,
                         shape = CircleShape,
                         modifier = Modifier.weight(1f).heightIn(min = touch),
                     ) { Text(stringResource(R.string.rw_cancel)) }
-                    FilledTonalButton(
+                    FtTonalButton(
                         onClick = actions::onStop,
                         shape = CircleShape,
                         modifier = Modifier.weight(1.4f).heightIn(min = touch),
@@ -235,18 +235,18 @@ private fun BottomActions(state: RockWizardUiState, actions: RockWizardActions) 
                 }
                 WizardStep.RESULT -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedButton(onClick = actions::onRepeat, shape = CircleShape, modifier = Modifier.weight(1f).heightIn(min = touch), enabled = state.connected && state.result?.spectrumPending != true) {
+                        FtSecondaryButton(onClick = actions::onRepeat, shape = CircleShape, modifier = Modifier.weight(1f).heightIn(min = touch), enabled = state.connected && state.result?.spectrumPending != true) {
                             Icon(Icons.Rounded.Replay, null, Modifier.size(ButtonDefaults.IconSize))
                             Text(stringResource(R.string.rw_repeat), Modifier.padding(start = 6.dp), textAlign = TextAlign.Center)
                         }
-                        OutlinedButton(onClick = actions::onOpenFind, shape = CircleShape, modifier = Modifier.weight(1f).heightIn(min = touch), enabled = state.result?.saved == true) {
+                        FtSecondaryButton(onClick = actions::onOpenFind, shape = CircleShape, modifier = Modifier.weight(1f).heightIn(min = touch), enabled = state.result?.saved == true) {
                             Icon(Icons.Rounded.PhotoCamera, null, Modifier.size(ButtonDefaults.IconSize))
                             Text(stringResource(R.string.rw_open_find), Modifier.padding(start = 6.dp), textAlign = TextAlign.Center)
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         FtTonalButton(onClick = actions::onDiscard, modifier = Modifier.heightIn(min = touch)) { Text(stringResource(R.string.rw_discard)) }
-                        Button(onClick = actions::onDone, shape = CircleShape, modifier = Modifier.weight(1f).heightIn(min = touch)) {
+                        FtPrimaryButton(onClick = actions::onDone, shape = CircleShape, modifier = Modifier.weight(1f).heightIn(min = touch)) {
                             Icon(Icons.Rounded.CheckCircle, null, Modifier.size(ButtonDefaults.IconSize))
                             Text(stringResource(R.string.rw_done), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
                         }
@@ -259,7 +259,7 @@ private fun BottomActions(state: RockWizardUiState, actions: RockWizardActions) 
 
 @Composable
 private fun Primary(text: String, icon: ImageVector?, height: androidx.compose.ui.unit.Dp, enabled: Boolean, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, shape = CircleShape, modifier = Modifier.fillMaxWidth().heightIn(min = height)) {
+    FtPrimaryButton(onClick = onClick, enabled = enabled, shape = CircleShape, modifier = Modifier.fillMaxWidth().heightIn(min = height)) {
         icon?.let { Icon(it, null, Modifier.size(ButtonDefaults.IconSize)) }
         Text(text, Modifier.padding(start = if (icon != null) 8.dp else 0.dp), style = MaterialTheme.typography.titleMedium)
     }
@@ -267,7 +267,7 @@ private fun Primary(text: String, icon: ImageVector?, height: androidx.compose.u
 
 @Composable
 private fun Secondary(text: String, icon: ImageVector, height: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, shape = CircleShape, modifier = Modifier.fillMaxWidth().heightIn(min = height)) {
+    FtSecondaryButton(onClick = onClick, shape = CircleShape, modifier = Modifier.fillMaxWidth().heightIn(min = height)) {
         Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
         Text(text, Modifier.padding(start = 8.dp))
     }
@@ -595,7 +595,7 @@ private fun ColumnScope.ResultStep(state: RockWizardUiState, actions: RockWizard
     }
     SpectrumCard(state, r)
     if (r.saved) {
-        androidx.compose.material3.OutlinedTextField(
+        FtTextField(
             value = state.name,
             onValueChange = actions::onNameChange,
             modifier = Modifier.fillMaxWidth(),

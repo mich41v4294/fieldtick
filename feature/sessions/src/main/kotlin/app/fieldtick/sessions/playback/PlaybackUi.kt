@@ -22,17 +22,13 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -66,6 +62,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSlider
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.connectedToggleButtonShapes
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
@@ -104,7 +104,7 @@ fun PlaybackScrubber(playback: SessionPlayback, modifier: Modifier = Modifier) {
     val settledMs = rememberSettledCursor(playback)
     val fraction = playback.cursorMs?.let { PlaybackMath.fraction(it, data.startMs, data.endMs) } ?: 0f
     Column(modifier.fillMaxWidth()) {
-        Slider(
+        FtSlider(
             value = fraction,
             onValueChange = {
                 playback.scrubbing = true
@@ -222,10 +222,8 @@ fun PlaybackControls(playback: SessionPlayback, modifier: Modifier = Modifier) {
     )
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            IconButton(onClick = { playback.stepEvent(forward = false) }) {
-                Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.st_pb_prev_event))
-            }
-            Button(
+            FtIconButton(Icons.Rounded.SkipPrevious, stringResource(R.string.st_pb_prev_event), onClick = { playback.stepEvent(forward = false) })
+            FtPrimaryButton(
                 onClick = { playback.togglePlay() },
                 enabled = playback.data.isUsable,
                 contentPadding = ButtonDefaults.ContentPadding,
@@ -234,9 +232,7 @@ fun PlaybackControls(playback: SessionPlayback, modifier: Modifier = Modifier) {
                 Spacer(Modifier.size(ButtonDefaults.IconSpacing))
                 Text(stringResource(if (playing) R.string.st_pb_pause else R.string.st_pb_play), maxLines = 1)
             }
-            IconButton(onClick = { playback.stepEvent(forward = true) }) {
-                Icon(Icons.Rounded.SkipNext, stringResource(R.string.st_pb_next_event))
-            }
+            FtIconButton(Icons.Rounded.SkipNext, stringResource(R.string.st_pb_next_event), onClick = { playback.stepEvent(forward = true) })
         }
         val selected = speeds.indexOf(playback.speed)
         Row(
@@ -380,7 +376,7 @@ fun PlaybackMapBar(playback: SessionPlayback, doseUnit: DoseRateUnit, modifier: 
                     }
                 }
                 val speed = playback.speed
-                FilledTonalButton(
+                FtTonalButton(
                     onClick = { playback.chooseSpeed(PlaybackSpeed.entries[(speed.ordinal + 1) % PlaybackSpeed.entries.size]) },
                     contentPadding = ButtonDefaults.ExtraSmallContentPadding,
                     modifier = Modifier.heightIn(min = 40.dp),

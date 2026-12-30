@@ -1,5 +1,6 @@
 package app.fieldtick.ui.live
 
+import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import app.fieldtick.ui.connect.SurveyPermissions
 import app.fieldtick.ui.permissions.rememberPermissionGate
@@ -17,8 +18,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDefaults
@@ -240,10 +239,7 @@ internal fun FindSavedSnackbarContent(data: SnackbarData, onUndo: (Long) -> Unit
             action = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FindVisibilityButton(visuals.findId, onMenuOpenChange = { menuOpen = it })
-                    IconButton(
-                        onClick = { onVoiceNote(visuals.findId); data.dismiss() },
-                        colors = IconButtonDefaults.iconButtonColors(contentColor = SnackbarDefaults.actionColor),
-                    ) { Icon(Icons.Rounded.Mic, androidx.compose.ui.res.stringResource(R.string.ft_action_voice_note)) }
+                    FtIconButton(Icons.Rounded.Mic, androidx.compose.ui.res.stringResource(R.string.ft_action_voice_note), onClick = { onVoiceNote(visuals.findId); data.dismiss() }, colors = IconButtonDefaults.iconButtonColors(contentColor = SnackbarDefaults.actionColor))
                     app.fieldtick.designsystem.FtOnContainerOutlinedButton(
                         onClick = { onUndo(visuals.findId); data.dismiss() },
                         container = androidx.compose.material3.MaterialTheme.colorScheme.inverseSurface,

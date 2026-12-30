@@ -28,16 +28,11 @@ import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.WifiFind
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
@@ -57,6 +52,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.AlarmLevel
@@ -132,7 +132,7 @@ internal fun NoBackgroundCard(onSet: () -> Unit, modifier: Modifier = Modifier) 
             }
         }
         val button: @Composable () -> Unit = {
-            FilledTonalButton(onClick = onSet, modifier = Modifier.heightIn(min = tokens.touch)) {
+            FtTonalButton(onClick = onSet, modifier = Modifier.heightIn(min = tokens.touch)) {
                 Text(stringResource(R.string.live_set_background))
             }
         }
@@ -173,7 +173,7 @@ internal fun BackgroundUnsteadyCard(onRecapture: () -> Unit, onKeep: () -> Unit,
             }
             Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FtTonalButton(onClick = onKeep, modifier = Modifier.heightIn(min = tokens.touch)) { Text(stringResource(R.string.live_bg_unsteady_keep)) }
-                FilledTonalButton(onClick = onRecapture, modifier = Modifier.heightIn(min = tokens.touch)) {
+                FtTonalButton(onClick = onRecapture, modifier = Modifier.heightIn(min = tokens.touch)) {
                     Text(stringResource(R.string.live_bg_unsteady_recapture))
                 }
             }
@@ -209,7 +209,7 @@ internal fun NotificationsBlockedCard(onFix: () -> Unit, modifier: Modifier = Mo
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
             )
-            FilledTonalButton(onClick = onFix, modifier = Modifier.heightIn(min = tokens.touch)) {
+            FtTonalButton(onClick = onFix, modifier = Modifier.heightIn(min = tokens.touch)) {
                 Text(stringResource(R.string.live_notif_blocked_fix))
             }
         }
@@ -275,7 +275,7 @@ internal fun FindDetectorCard(
                 Text(stringResource(R.string.live_locator_unavailable), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
+                FtSecondaryButton(
                     onClick = onLocator,
                     enabled = find.locatorAvailable,
                     modifier = Modifier.heightIn(min = tokens.touch),
@@ -284,7 +284,7 @@ internal fun FindDetectorCard(
                     Icon(Icons.Rounded.Campaign, null, Modifier.size(ButtonDefaults.IconSize))
                     Text(stringResource(R.string.live_locator_beep), Modifier.padding(start = 8.dp))
                 }
-                Button(
+                FtPrimaryButton(
                     onClick = onNavigate,
                     enabled = find.lastLat != null,
                     modifier = Modifier.heightIn(min = tokens.touch),
@@ -385,7 +385,7 @@ private fun StopSessionPill(onClick: () -> Unit) {
     val tokens = LocalLiveTokens.current
     // The theme's error role, so the outline and label stay readable on the dark surface too.
     val danger = MaterialTheme.colorScheme.error
-    OutlinedButton(
+    FtSecondaryButton(
         onClick = onClick,
         modifier = Modifier.heightIn(min = tokens.touch),
         border = BorderStroke(maxOf(tokens.outline, 1.dp), danger),
@@ -403,40 +403,37 @@ private fun RecordOptionsButton(state: LiveUiState, actions: LiveActions) {
     var menu by remember { mutableStateOf(false) }
     val desc = stringResource(R.string.live_record_options)
     Box {
-        androidx.compose.material3.IconButton(
-            onClick = { menu = true },
-            modifier = Modifier.size(tokens.touch).semantics { contentDescription = desc },
-        ) { Icon(Icons.Rounded.MoreVert, null) }
+        FtIconButton(Icons.Rounded.MoreVert, desc, onClick = { menu = true }, modifier = Modifier.size(tokens.touch))
         RecordMenu(menu, { menu = false }, recording = true, actions)
     }
 }
 
 @Composable
 private fun RecordMenu(expanded: Boolean, onDismiss: () -> Unit, recording: Boolean, actions: LiveActions) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        DropdownMenuItem(
+    FtMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        FtMenuItem(
             text = { Text(stringResource(R.string.live_open_car_mode)) },
             leadingIcon = { Icon(Icons.Rounded.DirectionsCar, null) },
             onClick = { onDismiss(); actions.onOpenCarMode() },
         )
         if (!recording) {
-            DropdownMenuItem(
+            FtMenuItem(
                 text = { Text(stringResource(R.string.live_start_session)) },
                 leadingIcon = { Icon(Icons.Rounded.FiberManualRecord, null) },
                 onClick = { onDismiss(); actions.onStartRecording() },
             )
         }
-        DropdownMenuItem(
+        FtMenuItem(
             text = { Text(stringResource(R.string.live_measure_rock_standard)) },
             leadingIcon = { Icon(Icons.Rounded.Verified, null) },
             onClick = { onDismiss(); actions.onStartStandardRockMeasurement() },
         )
-        DropdownMenuItem(
+        FtMenuItem(
             text = { Text(stringResource(R.string.live_measure_rock)) },
             leadingIcon = { Icon(Icons.Rounded.Diamond, null) },
             onClick = { onDismiss(); actions.onStartRockMeasurement() },
         )
-        DropdownMenuItem(
+        FtMenuItem(
             text = { Text(stringResource(R.string.live_scan_label)) },
             leadingIcon = { Icon(Icons.Rounded.QrCodeScanner, null) },
             onClick = { onDismiss(); actions.onScanLabel() },

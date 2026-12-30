@@ -20,13 +20,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +42,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.GroupPalette
 import app.fieldtick.groupui.vm.CreateGroupUiState
@@ -66,7 +66,7 @@ fun CreateGroupScreen(
             Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            OutlinedTextField(
+            FtTextField(
                 value = state.groupName, onValueChange = onGroupName, singleLine = true,
                 label = { Text(stringResource(R.string.ft_grp_group_name)) },
                 supportingText = { Text(stringResource(R.string.ft_grp_group_name_hint)) },
@@ -76,7 +76,7 @@ fun CreateGroupScreen(
             IdentityFields(state.displayName, state.colourArgb, onDisplayName, onColour)
             ConsentCard()
             if (state.error) Text(stringResource(R.string.ft_grp_create_failed), color = MaterialTheme.colorScheme.error)
-            Button(onClick = onCreate, enabled = state.canCreate, modifier = Modifier.fillMaxWidth()) {
+            FtPrimaryButton(onClick = onCreate, enabled = state.canCreate, modifier = Modifier.fillMaxWidth()) {
                 if (state.busy) LoadingIndicator(Modifier.size(24.dp)) else Text(stringResource(R.string.ft_grp_create_action))
             }
         }
@@ -87,7 +87,7 @@ fun CreateGroupScreen(
 @Composable
 internal fun IdentityFields(name: String, colourArgb: Int, onName: (String) -> Unit, onColour: (Int) -> Unit, modifier: Modifier = Modifier, nameEnabled: Boolean = true) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedTextField(
+        FtTextField(
             value = name, onValueChange = onName, singleLine = true, enabled = nameEnabled,
             label = { Text(stringResource(R.string.ft_grp_display_name)) },
             supportingText = { Text(stringResource(R.string.ft_grp_display_name_hint)) },

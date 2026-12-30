@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -87,7 +86,7 @@ fun GitHubReportDialog(
                     }
                 },
                 confirmButton = {
-                    FilledTonalButton(onClick = { if (context.openInBrowser(state.url)) onOpened() else onNoBrowser() }) {
+                    FtTonalButton(onClick = { if (context.openInBrowser(state.url)) onOpened() else onNoBrowser() }) {
                         Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.ft_gh_open))
@@ -113,7 +112,7 @@ fun GitHubHelpLink(label: String, title: String, summary: String, modifier: Modi
     }
     // Tonal while something is actually failing (the map layers page), a quiet text link otherwise.
     if (tonal) {
-        androidx.compose.material3.FilledTonalButton(onClick = open, modifier = modifier) { Text(label) }
+        FtTonalButton(onClick = open, modifier = modifier) { Text(label) }
     } else {
         FtTonalButton(onClick = open, modifier = modifier) { Text(label) }
     }

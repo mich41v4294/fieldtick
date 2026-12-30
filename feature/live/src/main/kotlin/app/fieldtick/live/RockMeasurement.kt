@@ -18,14 +18,12 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Leaderboard
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,6 +40,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtModalSheet
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.AlarmLevel
@@ -171,7 +171,7 @@ internal fun RockMeasurementContent(rock: RockUiState, state: LiveUiState, actio
                     Text(stringResource(R.string.live_cancel))
                 }
                 Spacer(Modifier.weight(1f))
-                Button(
+                FtPrimaryButton(
                     onClick = actions.onStopRockMeasurement,
                     modifier = Modifier.heightIn(min = tokens.touch),
                 ) {
@@ -193,10 +193,10 @@ internal fun RockMeasurementContent(rock: RockUiState, state: LiveUiState, actio
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = actions.onDiscardRockResult, modifier = Modifier.weight(1f).heightIn(min = tokens.touch)) {
+                FtSecondaryButton(onClick = actions.onDiscardRockResult, modifier = Modifier.weight(1f).heightIn(min = tokens.touch)) {
                     Text(stringResource(R.string.live_rock_discard))
                 }
-                Button(onClick = actions.onSaveRockAsFind, modifier = Modifier.weight(1.4f).heightIn(min = tokens.touch)) {
+                FtPrimaryButton(onClick = actions.onSaveRockAsFind, modifier = Modifier.weight(1.4f).heightIn(min = tokens.touch)) {
                     Icon(Icons.Rounded.CheckCircle, null, Modifier.size(ButtonDefaults.IconSize))
                     Text(stringResource(R.string.live_rock_save), Modifier.padding(start = 8.dp))
                 }

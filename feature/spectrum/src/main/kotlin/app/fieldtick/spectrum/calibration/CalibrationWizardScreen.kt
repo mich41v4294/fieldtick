@@ -1,30 +1,22 @@
 package app.fieldtick.spectrum.calibration
 
-import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,21 +33,34 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAction
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtBanner
 import app.fieldtick.designsystem.FtBannerStack
 import app.fieldtick.designsystem.FtButtonKind
 import app.fieldtick.designsystem.FtButtonRow
+import app.fieldtick.designsystem.FtCheckbox
 import app.fieldtick.designsystem.FtContentRow
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtEmptyState
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtInfoButton
+import app.fieldtick.designsystem.FtLegend
+import app.fieldtick.designsystem.FtLegendItem
 import app.fieldtick.designsystem.FtProgressBar
 import app.fieldtick.designsystem.FtRowGroup
 import app.fieldtick.designsystem.FtScreenScaffold
-import app.fieldtick.designsystem.FtInfoButton
+import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtSection
+import app.fieldtick.designsystem.FtSnackbarHost
 import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtStatusChip
 import app.fieldtick.designsystem.FtSupportingText
+import app.fieldtick.designsystem.FtSwitch
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtTone
 import app.fieldtick.model.UnitFormat
 import app.fieldtick.signal.calibration.FitDegree
@@ -64,17 +69,11 @@ import app.fieldtick.signal.calibration.FitWarning
 import app.fieldtick.signal.calibration.PeakNote
 import app.fieldtick.signal.calibration.ReferenceSource
 import app.fieldtick.signal.spectrum.EnergyCalibration
-import app.fieldtick.designsystem.FtLegend
-import app.fieldtick.designsystem.FtLegendItem
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.unit.dp
 import app.fieldtick.spectrum.R
 import app.fieldtick.spectrum.countsText
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
 
 private fun num(v: Double, digits: Int): String {
     // A residual that rounds to zero must not read "-0.00" (the fit passes exactly through two peaks).
@@ -84,6 +83,10 @@ private fun num(v: Double, digits: Int): String {
 }
 
 /** a0 / a1 / a2 as shown in tables and dialogs. */
+/** Medium date + short time; the spaces inside "24. 12. 2025" are no-break so a date never splits across lines. */
+private fun stamp(ms: Long): String =
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ms)).replace(Regex("(?<=\\d\\.) (?=\\d)"), "\u00A0")
+
 internal fun coefText(c: List<Double>): String =
     // Trailing zero terms (a linear calibration has no a2, a3) are left out; a0 and a1 always show.
     c.withIndex().filter { (i, v) -> i < 2 || c.drop(i).any { it != 0.0 } }.joinToString(", ") { (i, v) -> "a$i = " + if (i >= 2) String.format(Locale.getDefault(), "%.3e", v) else num(v, if (i == 0) 3 else 5) }
@@ -137,12 +140,12 @@ fun CalibrationWizardScreen(
         title = if (page == CalibrationPage.HISTORY) stringResource(R.string.ec_history_title) else stringResource(R.string.ec_title),
         subtitle = subtitle ?: state.deviceLabel,
         onBack = actions::onBack,
+        titleMaxLines = 2, // "Energetická kalibrace" no longer ends in "…" on a narrow phone
+        contentMaxWidth = 720.dp, // tablets: a centred column instead of rows 600 px apart
         snackbarHost = { FtSnackbarHost(snackbar) },
         actions = {
             if (page == CalibrationPage.SOURCES) {
-                IconButton(onClick = { actions.onGoToPage(CalibrationPage.HISTORY) }) {
-                    Icon(Icons.Rounded.History, contentDescription = stringResource(R.string.ec_history))
-                }
+                FtIconButton(Icons.Rounded.History, stringResource(R.string.ec_history), onClick = { actions.onGoToPage(CalibrationPage.HISTORY) })
             }
         },
     ) { padding ->
@@ -175,7 +178,7 @@ fun CalibrationWizardScreen(
         }
     }
     if (state.confirmPoorApply) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = actions::onDismissPoorApply,
             title = { Text(stringResource(R.string.ec_poor_title)) },
             text = { Text(stringResource(R.string.ec_poor_body)) },
@@ -205,7 +208,7 @@ private fun LinkBanners(state: CalibrationUiState, actions: CalibrationActions) 
         // No "Start over" while a write is unconfirmed: that is settled first, when the detector is back.
         val canStartOver = state.device.result != WriteResult.UNCONFIRMED
         FtBanner(
-            stringResource(R.string.ec_resumed_body, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(resumed))),
+            stringResource(R.string.ec_resumed_body, stamp(resumed)),
             actionLabel = if (canStartOver) stringResource(R.string.ec_start_over) else null,
             onAction = if (canStartOver) actions::onStartOver else null, onDismiss = actions::onDismissResumed,
         )
@@ -237,8 +240,8 @@ private fun CurrentCalibrationCard(state: CalibrationUiState, actions: Calibrati
         if (cur.version != 0) {
             // A wrapping row, not an overflow menu: "Use the detector's calibration" must always be visible.
             FlowRow(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s), verticalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
-                FilledTonalButton(actions::onUndo, enabled = state.canUndo) { Text(stringResource(R.string.ec_undo)) }
-                OutlinedButton(actions::onUseDetectorCalibration) { Text(stringResource(R.string.ec_use_detector)) }
+                FtTonalButton(actions::onUndo, enabled = state.canUndo) { Text(stringResource(R.string.ec_undo)) }
+                FtSecondaryButton(actions::onUseDetectorCalibration) { Text(stringResource(R.string.ec_use_detector)) }
             }
         }
     }
@@ -254,7 +257,7 @@ private fun SourcesPage(state: CalibrationUiState, actions: CalibrationActions) 
             FtContentRow(
                 shapes = shapes,
                 modifier = Modifier.clickable(role = Role.Checkbox) { actions.onToggleSource(s.source) },
-                leading = { Checkbox(checked = s.selected, onCheckedChange = null) },
+                leading = { FtCheckbox(checked = s.selected, onCheckedChange = null) },
                 supporting = {
                     Column {
                         Text(stringResource(R.string.ec_source_lines, s.source.lines.joinToString(", ") { num(it.energyKeV, 1) }))
@@ -309,6 +312,7 @@ private fun DriftSection(state: CalibrationUiState, actions: CalibrationActions)
 
 // ---- measure ---------------------------------------------------------------------------------------------
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MeasurePage(state: CalibrationUiState, actions: CalibrationActions) {
     val c = state.capture ?: return
@@ -327,7 +331,8 @@ private fun MeasurePage(state: CalibrationUiState, actions: CalibrationActions) 
     }
     if (c.running) {
         FtProgressBar(progress = { c.fraction })
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        // Wraps instead of running the three values together at large font scales.
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FtSpacing.l), verticalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
             Stat(stringResource(R.string.ec_measure_time), UnitFormat.clock((c.elapsedS * 1000).toLong()))
             Stat(stringResource(R.string.ec_measure_counts), countsText(c.totalCounts.toDouble()))
             Stat(stringResource(R.string.ec_measure_window, num(c.source.anchorKeV, 1)).replace("\u00A0", " "), countsText(c.windowCounts.toDouble()))
@@ -363,8 +368,8 @@ private fun Stat(label: String, value: String) {
 private fun SourceChips(state: CalibrationUiState, actions: CalibrationActions, withAll: Boolean) {
     if (state.chartSources.size < 2 && !withAll) return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
-        if (withAll) FilterChip(state.chartSource == null, { actions.onChartSource(null) }, label = { Text(stringResource(R.string.ec_chart_all)) })
-        for (s in state.chartSources) FilterChip(state.chartSource == s, { actions.onChartSource(s) }, label = { Text(shortName(s)) })
+        if (withAll) FtFilterChip(state.chartSource == null, { actions.onChartSource(null) }, label = { Text(stringResource(R.string.ec_chart_all)) })
+        for (s in state.chartSources) FtFilterChip(state.chartSource == s, { actions.onChartSource(s) }, label = { Text(shortName(s)) })
     }
 }
 
@@ -410,12 +415,12 @@ private fun PeaksPage(state: CalibrationUiState, actions: CalibrationActions) {
                         p.expectedChannel?.let { Text(stringResource(R.string.ec_peak_expected, num(it, 0))) }
                         p.note?.takeIf { it != PeakNote.NOT_FOUND }?.let { Text(noteText(it), color = MaterialTheme.colorScheme.tertiary) }
                         if (p.energyKeV == state.selectedPeak && p.manual) {
-                            OutlinedButton({ actions.onResetPeak(p.energyKeV) }) { Text(stringResource(R.string.ec_peak_reset)) }
+                            FtSecondaryButton({ actions.onResetPeak(p.energyKeV) }) { Text(stringResource(R.string.ec_peak_reset)) }
                         }
                     }
                 },
                 trailing = {
-                    Switch(
+                    FtSwitch(
                         checked = p.enabled, onCheckedChange = { actions.onTogglePeak(p.energyKeV, it) }, enabled = p.channel != null,
                     )
                 },
@@ -452,13 +457,17 @@ private fun warningText(w: FitWarning): String = stringResource(
     },
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FitPage(state: CalibrationUiState, actions: CalibrationActions) {
     Text(stringResource(R.string.ec_fit_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+    FlowRow(
+        verticalArrangement = Arrangement.spacedBy(FtSpacing.s), horizontalArrangement = Arrangement.spacedBy(FtSpacing.s),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(stringResource(R.string.ec_degree_label), style = MaterialTheme.typography.labelLarge)
-        FilterChip(state.degree == FitDegree.LINEAR, { actions.onDegree(FitDegree.LINEAR) }, label = { Text(stringResource(R.string.ec_degree_linear)) })
-        FilterChip(
+        FtFilterChip(state.degree == FitDegree.LINEAR, { actions.onDegree(FitDegree.LINEAR) }, label = { Text(stringResource(R.string.ec_degree_linear)) })
+        FtFilterChip(
             state.degree == FitDegree.QUADRATIC, { actions.onDegree(FitDegree.QUADRATIC) },
             enabled = state.canQuadratic, label = { Text(stringResource(R.string.ec_degree_quadratic)) },
         )
@@ -489,22 +498,22 @@ private fun FitPage(state: CalibrationUiState, actions: CalibrationActions) {
     FtSection {
         val names = listOf(R.string.ec_coef_a0, R.string.ec_coef_a1, R.string.ec_coef_a2, R.string.ec_coef_a3)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
-            Text("", Modifier.weight(1.3f))
-            Text(stringResource(R.string.ec_col_current), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End)
-            Text(stringResource(R.string.ec_col_new), Modifier.weight(1.2f), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End)
+            Text("", Modifier.weight(0.8f))
+            Text(stringResource(R.string.ec_col_current), Modifier.weight(1.1f), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End)
+            Text(stringResource(R.string.ec_col_new), Modifier.weight(1.3f), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End)
         }
         val cubicOld = state.oldCoefficients.getOrElse(3) { 0.0 } != 0.0
         val count = if (cubicOld) 4 else if (fit.degree == FitDegree.QUADRATIC || state.oldCoefficients.getOrElse(2) { 0.0 } != 0.0) 3 else 2
         for (i in 0 until count) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FtSpacing.s), verticalAlignment = Alignment.Top) {
-                Text(stringResource(names[i]), Modifier.weight(1.3f), style = MaterialTheme.typography.bodySmall)
-                Text(coefValue(i, state.oldCoefficients.getOrElse(i) { 0.0 }), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
-                Column(Modifier.weight(1.2f), horizontalAlignment = Alignment.End) {
-                    Text(coefValue(i, fit.coefficients.getOrElse(i) { 0.0 }), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                Text(stringResource(names[i]), Modifier.weight(0.8f), style = MaterialTheme.typography.bodySmall)
+                Text(coefValue(i, state.oldCoefficients.getOrElse(i) { 0.0 }), Modifier.weight(1.1f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End, softWrap = false)
+                Column(Modifier.weight(1.3f), horizontalAlignment = Alignment.End) {
+                    Text(coefValue(i, fit.coefficients.getOrElse(i) { 0.0 }), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, softWrap = false)
                     // A kept (not fitted) term has no uncertainty: "± 0" would suggest a measured, perfect value.
                     val sigma = fit.sigma.getOrElse(i) { 0.0 }
                     if (sigma > 0.0) Text(
-                        "± " + coefValue(i, sigma), style = MaterialTheme.typography.labelSmall,
+                        "± " + coefValue(i, sigma), style = MaterialTheme.typography.labelSmall, softWrap = false,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -634,14 +643,14 @@ private fun WriteDialogs(state: CalibrationUiState, actions: CalibrationActions)
         WriteDialog.WRITE -> {
             var understood by rememberSaveable { mutableStateOf(false) }
             LaunchedEffect(Unit) { understood = false }
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = actions::onDismissWriteDialog,
                 title = { Text(stringResource(R.string.ec_write_title)) },
                 text = {
-                    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(FtSpacing.m)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(FtSpacing.m)) {
                         Text(stringResource(R.string.ec_write_body, coefText(d.deviceCoefficients ?: state.oldCoefficients), coefText(state.fit?.coefficients.orEmpty())))
                         Row(Modifier.clickable(role = Role.Checkbox) { understood = !understood }, verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = understood, onCheckedChange = null)
+                            FtCheckbox(checked = understood, onCheckedChange = null)
                             Text(stringResource(R.string.ec_write_understand), Modifier.padding(start = FtSpacing.s))
                         }
                     }
@@ -650,7 +659,7 @@ private fun WriteDialogs(state: CalibrationUiState, actions: CalibrationActions)
                 dismissButton = { FtDialogDismissButton(actions::onDismissWriteDialog) { Text(stringResource(R.string.sp_cancel)) } },
             )
         }
-        WriteDialog.RESTORE -> AlertDialog(
+        WriteDialog.RESTORE -> FtAlertDialog(
             onDismissRequest = actions::onDismissWriteDialog,
             title = { Text(stringResource(R.string.ec_restore_title)) },
             text = { Text(stringResource(R.string.ec_restore_body, coefText(d.original.orEmpty()))) },
@@ -676,7 +685,7 @@ private fun HistoryPage(state: CalibrationUiState, actions: CalibrationActions) 
                         Column {
                             Text(
                                 stringResource(
-                                    R.string.ec_history_detail, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(h.wallMs)),
+                                    R.string.ec_history_detail, stamp(h.wallMs),
                                     stringResource(
                                         when (h.origin) {
                                             HistoryOrigin.APP -> R.string.ec_origin_app
@@ -688,11 +697,10 @@ private fun HistoryPage(state: CalibrationUiState, actions: CalibrationActions) 
                             )
                             if (h.peaks > 0) Text(stringResource(R.string.ec_history_peaks, h.peaks, num(h.rmsKeV, 2)))
                             Text(coefText(h.coefficients), style = MaterialTheme.typography.bodySmall)
+                            // Below the text, not beside it: next to the badge the date wrapped one word per line.
+                            if (h.active) FtStatusChip(stringResource(R.string.ec_history_active), FtTone.Ok, Modifier.padding(top = FtSpacing.s))
+                            else if (h.origin == HistoryOrigin.APP) FtTonalButton({ actions.onReactivate(h.id) }, Modifier.padding(top = FtSpacing.s)) { Text(stringResource(R.string.ec_history_use)) }
                         }
-                    },
-                    trailing = {
-                        if (h.active) FtStatusChip(stringResource(R.string.ec_history_active), FtTone.Ok)
-                        else if (h.origin == HistoryOrigin.APP) FilledTonalButton({ actions.onReactivate(h.id) }) { Text(stringResource(R.string.ec_history_use)) }
                     },
                     title = { Text(stringResource(R.string.ec_history_row, h.version)) },
                 )

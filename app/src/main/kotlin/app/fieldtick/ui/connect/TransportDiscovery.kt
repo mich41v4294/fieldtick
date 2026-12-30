@@ -26,6 +26,7 @@ import app.fieldtick.detector.UsbId
 import app.fieldtick.detector.hasUsbLink
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.android.registerBroadcast
+import app.fieldtick.engine.android.BroadcastSource
 import app.fieldtick.lan.LocalNetworkPermission
 import app.fieldtick.lan.NsdDiscoveryHelper
 import app.fieldtick.detector.lan.GenericJsonHttpConfig
@@ -340,7 +341,7 @@ class AndroidUsbDiscoverySource(
             addAction(Intent.ACTION_USER_PRESENT)
             addAction(Intent.ACTION_SCREEN_OFF)
         }
-        val registration = runCatching { context.registerBroadcast(filter) { emitNow() } }.getOrNull()
+        val registration = runCatching { context.registerBroadcast(filter, BroadcastSource.System) { emitNow() } }.getOrNull()
         // Re-snapshot on explicit refresh() (Connect tab open, pull-to-refresh) so the list is never stale.
         val refreshJob = launch { _refreshTick.collect { emitNow() } }
         emitNow()
@@ -423,7 +424,7 @@ class DefaultNetworkDiscoverySource(
     private val helper: NsdDiscoveryHelper? = NsdDiscoveryHelper.fromContext(context),
     private val sdkInt: Int = Build.VERSION.SDK_INT,
 ) : NetworkDiscoverySource {
-    override val pickerAvailable: Boolean get() = sdkInt >= 37
+    override val pickerAvailable: Boolean get() = sdkInt >= Build.VERSION_CODES.CINNAMON_BUN
     override val transportAvailable: Boolean get() = helper != null
     private val _granted = MutableStateFlow(checkGranted())
     private val _scanning = MutableStateFlow(false)

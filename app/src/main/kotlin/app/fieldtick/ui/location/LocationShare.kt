@@ -1,5 +1,7 @@
 package app.fieldtick.ui.location
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -118,13 +120,13 @@ class LocationShareActions(private val context: Context) {
     }
 
     /** The format used last time (a remembered choice of the sheet, not a setting). */
-    fun lastStyle(): CoordinateStyle = prefs().getString(KEY_STYLE, null)?.let { runCatching { CoordinateStyle.valueOf(it) }.getOrNull() } ?: CoordinateStyle.DECIMAL
+    fun lastStyle(): CoordinateStyle = prefs().getString(KEY_STYLE)?.let { runCatching { CoordinateStyle.valueOf(it) }.getOrNull() } ?: CoordinateStyle.DECIMAL
 
     fun rememberStyle(style: CoordinateStyle) {
-        prefs().edit().putString(KEY_STYLE, style.name).apply()
+        prefs().edit { putString(KEY_STYLE, style.name) }
     }
 
-    private fun prefs() = context.getSharedPreferences("location_share", Context.MODE_PRIVATE)
+    private fun prefs() = SharedPreferencesKeyValueStore.open(context, PrefsFiles.LOCATION_SHARE)
 
     companion object {
         const val GOOGLE_MAPS = "com.google.android.apps.maps"

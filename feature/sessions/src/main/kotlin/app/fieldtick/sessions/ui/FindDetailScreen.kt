@@ -1,8 +1,19 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtSnackbarHost
+import app.fieldtick.designsystem.FtCard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import app.fieldtick.designsystem.levelColor
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.MainChain
 import androidx.compose.foundation.layout.Arrangement
@@ -43,22 +54,14 @@ import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumFlexibleTopAppBar
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -203,15 +206,15 @@ fun FindDetailScreen(
             AdaptiveTopAppBar(
                 title = { Text(f?.let { findTitle(it) } ?: stringResource(R.string.st_find_title), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 subtitle = { if (f != null) Text(SessionFormat.dateTime(f.wallMs, locale, zone), maxLines = 1) },
-                navigationIcon = { BackButton(actions::onBack) },
+                navigationIcon = { FtBackButton(actions::onBack) },
                 actions = {
                     if (f != null) {
-                        IconButton(onClick = { editing = true }) { Icon(Icons.Rounded.Edit, stringResource(R.string.st_edit_find)) }
+                        FtIconButton(Icons.Rounded.Edit, stringResource(R.string.st_edit_find), onClick = { editing = true })
                         Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.st_more)) }
-                            DropdownMenu(menu, { menu = false }) {
+                            FtIconButton(Icons.Rounded.MoreVert, stringResource(R.string.st_more), onClick = { menu = true })
+                            FtMenu(menu, { menu = false }) {
                                 for (fmt in FindExportFormat.entries) {
-                                    DropdownMenuItem(
+                                    FtMenuItem(
                                         text = { Text(stringResource(R.string.st_export_find) + " · " + fmt.name) },
                                         leadingIcon = { Icon(Icons.Rounded.Route, null) },
                                         enabled = f.hasLocation,
@@ -221,7 +224,7 @@ fun FindDetailScreen(
                                         },
                                     )
                                 }
-                                DropdownMenuItem(
+                                FtMenuItem(
                                     text = { Text(stringResource(R.string.st_delete)) },
                                     leadingIcon = { Icon(Icons.Rounded.Delete, null) },
                                     onClick = { menu = false; deleting = true },
@@ -321,7 +324,7 @@ fun FindDetailScreen(
             }
         }
         if (deleting) {
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { deleting = false },
                 icon = { Icon(Icons.Rounded.Delete, null) },
                 title = { Text(stringResource(R.string.st_delete_find_title)) },
@@ -331,7 +334,7 @@ fun FindDetailScreen(
             )
         }
         removing?.let { p ->
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { removing = null },
                 title = { Text(stringResource(R.string.st_remove_photo_title)) },
                 confirmButton = { FtDialogConfirmButton(onClick = { actions.onRemovePhoto(p); removing = null }, destructive = true) { Text(stringResource(R.string.st_delete)) } },
@@ -396,11 +399,11 @@ private fun Gallery(f: FindItem, actions: FindDetailActions, onRemove: (PhotoRef
                             textAlign = TextAlign.Center,
                         )
                         val wide = Modifier.widthIn(max = 320.dp).fillMaxWidth().heightIn(min = 48.dp)
-                        FilledTonalButton(onClick = actions::onTakePhoto, modifier = wide) {
+                        FtTonalButton(onClick = actions::onTakePhoto, modifier = wide) {
                             Icon(Icons.Rounded.AddAPhoto, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
                             Text(stringResource(R.string.st_take_photo), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        OutlinedButton(onClick = actions::onPickPhoto, modifier = wide) {
+                        FtSecondaryButton(onClick = actions::onPickPhoto, modifier = wide) {
                             Icon(Icons.Rounded.PhotoLibrary, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
                             Text(stringResource(R.string.st_pick_photo), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -412,10 +415,10 @@ private fun Gallery(f: FindItem, actions: FindDetailActions, onRemove: (PhotoRef
                     val tall = Modifier.fillMaxWidth().weight(1f)
                     val shape = MaterialTheme.shapes.extraLarge
                     val padding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-                    FilledTonalButton(onClick = actions::onTakePhoto, modifier = tall, shape = shape, contentPadding = padding) {
+                    FtTonalButton(onClick = actions::onTakePhoto, modifier = tall, shape = shape, contentPadding = padding) {
                         AddPhotoLabel(Icons.Rounded.AddAPhoto, stringResource(R.string.st_take_photo))
                     }
-                    OutlinedButton(onClick = actions::onPickPhoto, modifier = tall, shape = shape, contentPadding = padding) {
+                    FtSecondaryButton(onClick = actions::onPickPhoto, modifier = tall, shape = shape, contentPadding = padding) {
                         AddPhotoLabel(Icons.Rounded.PhotoLibrary, stringResource(R.string.st_pick_photo))
                     }
                 }
@@ -445,7 +448,7 @@ private fun AddPhotoLabel(icon: androidx.compose.ui.graphics.vector.ImageVector,
 private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDetailActions) {
     val locale = currentLocale()
     val unit = state.display.doseUnit
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+    FtCard(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LevelShape(f.level, size = 60.dp)
@@ -459,12 +462,12 @@ private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDeta
                     Row(verticalAlignment = Alignment.Bottom) {
                         val headline = SessionFormat.doseRateMeasure(f.headlineDoseRate, locale, unit)
                         Text(
-                            if (f.hasReading) headline.value else "—",
+                            if (f.hasReading) headline.value else UnitFormat.DASH,
                             style = MaterialTheme.typography.displaySmall.tabular().copy(fontWeight = FontWeight.Bold),
                             color = levelContentColor(f.level),
                         )
                         Spacer(Modifier.size(6.dp))
-                        Text(if (f.hasReading) headline.unit else unit.label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+                        Text(if (f.hasReading) headline.unit else unit.label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp), softWrap = false, maxLines = 1)
                     }
                     if (f.hasReading) {
                         LevelBadge(f.level)
@@ -476,7 +479,7 @@ private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDeta
             Spacer(Modifier.size(14.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Stat(stringResource(R.string.st_ratio), SessionFormat.ratio(f.headlineRatio, locale))
-                Stat(stringResource(R.string.st_peak_cps), if (f.hasReading) SessionFormat.cps(f.peakCps, locale) else "—", unit = "cps")
+                Stat(stringResource(R.string.st_peak_cps), if (f.hasReading) SessionFormat.cps(f.peakCps, locale) else UnitFormat.DASH, unit = "cps")
                 val who = whoLine(f)
                 if (who.isNotBlank()) Stat(stringResource(R.string.st_device), who)
             }
@@ -501,18 +504,18 @@ private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDeta
 @Composable
 private fun ShareBlock(f: FindItem, onCard: () -> Unit, onCopy: () -> Unit, onZhava: () -> Unit) {
     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = onCard, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        FtPrimaryButton(onClick = onCard, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
             Icon(Icons.Rounded.Share, null, Modifier.size(20.dp)); Spacer(Modifier.size(10.dp))
             Text(stringResource(R.string.st_share_card), style = MaterialTheme.typography.titleSmall)
         }
         // Large fonts: stack the two buttons so "Kopírovat" never breaks mid-word.
         val stacked = LocalDensity.current.fontScale > 1.15f
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (stacked) 1 else 2) {
-            OutlinedButton(onClick = onCopy, modifier = (if (stacked) Modifier.fillMaxWidth() else Modifier.weight(1f)).heightIn(min = 48.dp)) {
+            FtSecondaryButton(onClick = onCopy, modifier = (if (stacked) Modifier.fillMaxWidth() else Modifier.weight(1f)).heightIn(min = 48.dp)) {
                 Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
                 Text(stringResource(R.string.st_copy_summary), maxLines = 2, textAlign = TextAlign.Center)
             }
-            OutlinedButton(onClick = onZhava, enabled = f.hasLocation, modifier = (if (stacked) Modifier.fillMaxWidth() else Modifier.weight(1f)).heightIn(min = 48.dp)) {
+            FtSecondaryButton(onClick = onZhava, enabled = f.hasLocation, modifier = (if (stacked) Modifier.fillMaxWidth() else Modifier.weight(1f)).heightIn(min = 48.dp)) {
                 Icon(Icons.Rounded.Radar, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
                 Text(stringResource(R.string.st_open_zhava), maxLines = 2, textAlign = TextAlign.Center)
             }
@@ -532,11 +535,11 @@ private fun ShareBlock(f: FindItem, onCard: () -> Unit, onCopy: () -> Unit, onZh
 private fun LabelBlock(f: FindItem, onMake: () -> Unit) {
     if (!app.fieldtick.qr.label.LabelContent.canLabel(f.uuid)) return
     val id = remember(f.uuid) { app.fieldtick.qr.LabelId.fromUuid(f.uuid.trim().lowercase()) }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+    FtCard(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
         // Large fonts: the button drops under the ID instead of squeezing it into a column of 3 characters.
         val stacked = LocalDensity.current.fontScale > 1.15f
         val button: @Composable (Modifier) -> Unit = { m ->
-            FilledTonalButton(onClick = onMake, modifier = m.heightIn(min = 48.dp)) {
+            FtTonalButton(onClick = onMake, modifier = m.heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.st_label_make), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -571,7 +574,7 @@ private fun LabelBlock(f: FindItem, onMake: () -> Unit) {
 private fun RockBlock(rock: RockUi?, older: Int, doseUnit: DoseRateUnit, onStartRockMeasurement: () -> Unit) {
     val locale = currentLocale()
     SectionTitle(stringResource(R.string.st_rock_title))
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         if (rock == null) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -586,31 +589,33 @@ private fun RockBlock(rock: RockUi?, older: Int, doseUnit: DoseRateUnit, onStart
                 }
                 MeasureRockButton(onStartRockMeasurement)
             }
-            return@Surface
+            return@FtCard
         }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val large = LocalDensity.current.fontScale >= 1.5f
+            // At large fonts the pairs stack into one column: two weighted columns cut the values ("1,84 ±").
+            StatPair(large, verticalAlignment = Alignment.CenterVertically) {
                 Stat(
                     stringResource(R.string.st_rock_net),
                     SessionFormat.withSigma(rock.netMicroSvH, rock.netMicroSvHSigma, locale, doseUnit),
                     unit = doseUnit.label,
                     emphasized = true,
                     valueColor = MaterialTheme.colorScheme.tertiary,
-                    modifier = Modifier.weight(1f),
+                    modifier = if (large) Modifier else Modifier.weight(1f),
                 )
                 RockStateChip(rock)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            StatPair(large) {
                 Stat(
                     stringResource(R.string.st_ratio),
                     rock.ratio?.let { r -> "×" + (rock.ratioSigma?.let { SessionFormat.withSigma(r, it, locale) } ?: SessionFormat.ratio(r, locale).removePrefix("×")) } ?: SessionFormat.DASH,
-                    Modifier.weight(1f),
+                    if (large) Modifier else Modifier.weight(1f),
                 )
-                Stat(stringResource(R.string.st_rock_significance), SessionFormat.sigma(rock.significance, locale), Modifier.weight(1f))
+                Stat(stringResource(R.string.st_rock_significance), SessionFormat.sigma(rock.significance, locale), if (large) Modifier else Modifier.weight(1f))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                Stat(stringResource(R.string.st_rock_gross), SessionFormat.cps(rock.grossCps, locale), Modifier.weight(1f), unit = "cps")
-                Stat(stringResource(R.string.st_rock_duration), SessionFormat.duration((rock.durationS * 1000).toLong()), Modifier.weight(1f))
+            StatPair(large) {
+                Stat(stringResource(R.string.st_rock_gross), SessionFormat.cps(rock.grossCps, locale), if (large) Modifier else Modifier.weight(1f), unit = "cps")
+                Stat(stringResource(R.string.st_rock_duration), SessionFormat.duration((rock.durationS * 1000).toLong()), if (large) Modifier else Modifier.weight(1f))
             }
             Text(
                 stringResource(R.string.st_rock_net_explain),
@@ -643,7 +648,7 @@ private fun RockBlock(rock: RockUi?, older: Int, doseUnit: DoseRateUnit, onStart
 
 @Composable
 private fun MeasureRockButton(onStartRockMeasurement: () -> Unit) {
-    FilledTonalButton(
+    FtTonalButton(
         onClick = onStartRockMeasurement,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
     ) {
@@ -656,7 +661,7 @@ private fun MeasureRockButton(onStartRockMeasurement: () -> Unit) {
 @Composable
 internal fun RockStateChip(rock: RockUi) {
     val (text, accent) = when {
-        rock.compliant -> "✓ " + stringResource(R.string.st_rock_standard) to app.fieldtick.designsystem.LevelColors.calm
+        rock.compliant -> "✓ " + stringResource(R.string.st_rock_standard) to app.fieldtick.designsystem.levelColor(AlarmLevel.NONE)
         !rock.backgroundKnown -> stringResource(R.string.st_rock_no_bg) to MaterialTheme.colorScheme.error
         rock.settled -> stringResource(R.string.st_rock_settled) to MaterialTheme.colorScheme.primary
         else -> stringResource(R.string.st_rock_cut_short) to MaterialTheme.colorScheme.secondary
@@ -723,7 +728,7 @@ private fun analysisLine(chain: MainChain): String {
 @Composable
 private fun LocationBlock(f: FindItem, mapSlot: (@Composable (Modifier) -> Unit)?, actions: FindDetailActions) {
     SectionTitle(stringResource(R.string.st_location))
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column {
             if (f.hasLocation && mapSlot != null) {
                 mapSlot(Modifier.fillMaxWidth().height(200.dp).clip(MaterialTheme.shapes.extraLarge))
@@ -731,7 +736,7 @@ private fun LocationBlock(f: FindItem, mapSlot: (@Composable (Modifier) -> Unit)
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (f.hasLocation) {
                     // Coordinates get the full width so they never wrap, even at 360 dp or a large font.
-                    Text(SessionFormat.latLon(f.lat!!, f.lon!!), style = MaterialTheme.typography.bodyLarge.tabular())
+                    Text(SessionFormat.latLon(f.lat!!, f.lon!!, locale = currentLocale()), style = MaterialTheme.typography.bodyLarge.tabular())
                     val extra = listOfNotNull(
                         f.accuracyM?.let { stringResource(R.string.st_accuracy, it.toInt().toString()) },
                         f.altitudeM?.let { "▲ ${it.toInt()} m" },
@@ -741,13 +746,11 @@ private fun LocationBlock(f: FindItem, mapSlot: (@Composable (Modifier) -> Unit)
                     Text(stringResource(R.string.st_no_location), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = actions::onNavigate, enabled = f.hasLocation, modifier = Modifier.heightIn(min = 48.dp)) {
+                    FtTonalButton(onClick = actions::onNavigate, enabled = f.hasLocation, modifier = Modifier.heightIn(min = 48.dp)) {
                         Icon(Icons.Rounded.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
                         Text(stringResource(R.string.st_navigate), maxLines = 1)
                     }
-                    IconButton(onClick = actions::onShareLocation, enabled = f.hasLocation, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.Share, stringResource(R.string.st_share_location))
-                    }
+                    FtIconButton(Icons.Rounded.Share, stringResource(R.string.st_share_location), onClick = actions::onShareLocation, modifier = Modifier.size(48.dp), enabled = f.hasLocation)
                 }
             }
         }
@@ -757,7 +760,7 @@ private fun LocationBlock(f: FindItem, mapSlot: (@Composable (Modifier) -> Unit)
 @Composable
 private fun PrivacyBlock(f: FindItem, blurMeters: Int, actions: FindDetailActions) {
     SectionTitle(stringResource(R.string.st_privacy))
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.st_vis_title), style = MaterialTheme.typography.labelLarge)
             val levels = FindVisibility.entries
@@ -794,4 +797,11 @@ private fun NoteBlock(f: FindItem) {
     if (f.note.isBlank()) return
     SectionTitle(stringResource(R.string.st_note))
     Text(f.note, style = MaterialTheme.typography.bodyLarge)
+}
+
+/** Two stats side by side, or one under the other ([stacked], at large font scales). */
+@Composable
+private fun StatPair(stacked: Boolean, verticalAlignment: Alignment.Vertical = Alignment.Top, content: @Composable () -> Unit) {
+    if (stacked) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    else Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = verticalAlignment) { content() }
 }

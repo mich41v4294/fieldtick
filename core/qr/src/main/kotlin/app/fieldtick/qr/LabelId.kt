@@ -1,6 +1,6 @@
 package app.fieldtick.qr
 
-import java.security.MessageDigest
+import app.fieldtick.codec.Digests
 
 /**
  * The short, human-readable label ID printed next to a sample's QR code, e.g. `FT-7K3P-Q9XM`.
@@ -23,7 +23,7 @@ object LabelId {
 
     /** `FT-XXXX-XXXX` for [uuid] (any text; real finds use a canonical UUID). */
     fun fromUuid(uuid: String): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(uuid.trim().lowercase().toByteArray(Charsets.UTF_8))
+        val digest = Digests.sha256(uuid.trim().lowercase().toByteArray(Charsets.UTF_8))
         var bits = 0L
         for (i in 0 until 5) bits = (bits shl 8) or (digest[i].toLong() and 0xFF)
         return fromBits(bits)

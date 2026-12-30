@@ -31,6 +31,8 @@ fun ComposeContentTestRule.shoot(
     content: @Composable () -> Unit,
 ) {
     TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    // Dialogs and sheets are their own windows and ignore a LocalDensity override: scale the real configuration too.
+    if (fontScale != null) org.robolectric.RuntimeEnvironment.setFontScale(fontScale)
     setContent {
         SettingsPreviewTheme(dark = dark, sunlight = sunlight, glove = glove, fontScale = fontScale) {
             CompositionLocalProvider(LocalNowWallMs provides NOW, content = content)

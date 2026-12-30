@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.data.backup.BackupState
+import app.fieldtick.prefs.InMemoryKeyValueStore
 import app.fieldtick.drive.api.DriveApi
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
@@ -35,7 +36,7 @@ class DriveBackupManagerTest {
 
     @Before fun setUp() {
         drive.start()
-        prefs = DrivePrefs(ctx.getSharedPreferences("drive-test", Context.MODE_PRIVATE).also { it.edit().clear().commit() })
+        prefs = DrivePrefs(InMemoryKeyValueStore())
         archives.createdAt = now
     }
 

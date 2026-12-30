@@ -31,6 +31,11 @@ data class TrackSummary(
     val profile: TrackProfile? = null,
     /** Full-resolution time index of the track for the timeline playback; null without a GPS fix. */
     val playback: PlaybackTrack? = null,
+    /**
+     * Length of the track recomputed from the samples with the shared jitter filter; null without a position. It replaces the
+     * stored header distance, so a walk recorded standing still before the filter existed no longer shows kilometres.
+     */
+    val distanceM: Double? = null,
 )
 
 /** Pure session-track logic (profile, cumulative distance, map preview): no I/O, no persistence types. */
@@ -41,7 +46,7 @@ object SessionTrack {
      * Elevation profile of [geo] (samples with a valid position, in order). The distance runs through the same
      * gated [TrackBuilder] as the session's header distance, so the profile's end matches the Distance tile; samples
      * the builder rejects (poor accuracy, outliers) are left out. Fixes without a recorded accuracy (imports such as
-     * bGeigie logs) count as 10 m.
+     * bGeigie logs) have an unknown accuracy and fall back to the minimum-step rule.
      */
     fun profileOf(geo: List<SamplePoint>): TrackProfile? {
         if (geo.none { it.altitudeM != null || it.pressureHpa != null }) return null
@@ -50,7 +55,7 @@ object SessionTrack {
         for (s in geo) {
             val lat = s.lat ?: continue
             val lon = s.lon ?: continue
-            val step = builder.add(GeoFix(s.wallMs, s.elapsedMs, lat, lon, s.accuracyM ?: 10f, s.altitudeM))
+            val step = builder.add(GeoFix(s.wallMs, s.elapsedMs, lat, lon, s.accuracyM ?: Float.NaN, s.altitudeM))
             if (step is TrackStep.Duplicate || step is TrackStep.PoorAccuracy || step is TrackStep.Outlier) continue
             inputs += ProfileInput(s.wallMs, builder.distanceM, lat, lon, s.altitudeM, s.pressureHpa, s.doseRateMicroSvH)
         }
@@ -65,7 +70,7 @@ object SessionTrack {
         val builder = TrackBuilder(TrackConfig())
         val out = DoubleArray(geo.size)
         for ((i, s) in geo.withIndex()) {
-            builder.add(GeoFix(s.wallMs, s.elapsedMs, s.lat ?: 0.0, s.lon ?: 0.0, s.accuracyM ?: 10f, s.altitudeM))
+            builder.add(GeoFix(s.wallMs, s.elapsedMs, s.lat ?: 0.0, s.lon ?: 0.0, s.accuracyM ?: Float.NaN, s.altitudeM))
             out[i] = builder.distanceM
         }
         return out
@@ -76,6 +81,7 @@ object SessionTrack {
         val geo = samples.filter { s -> SessionTrim.validPosition(s.lat, s.lon) }
         if (geo.isEmpty()) return TrackSummary(false, null, null, emptyList())
         val profile = profileOf(geo)
+        val cumulative = distancesOf(geo)
         val hottest = geo.maxBy { if (it.doseRateMicroSvH.isFinite()) it.doseRateMicroSvH else Double.NEGATIVE_INFINITY }
         val stride = max(1, (geo.size + MAX_MAP_POINTS - 1) / MAX_MAP_POINTS)
         val kept = geo.filterIndexed { i, s -> i % stride == 0 || i == geo.lastIndex || s === hottest }
@@ -84,7 +90,8 @@ object SessionTrack {
             hottestLat = hottest.lat,
             hottestLon = hottest.lon,
             profile = profile,
-            playback = PlaybackTrack.build(geo, distancesOf(geo), profile, rawAltitude = profile != null),
+            playback = PlaybackTrack.build(geo, cumulative, profile, rawAltitude = profile != null),
+            distanceM = cumulative.lastOrNull(),
             track = kept.mapNotNull {
                 val lat = it.lat ?: return@mapNotNull null
                 val lon = it.lon ?: return@mapNotNull null

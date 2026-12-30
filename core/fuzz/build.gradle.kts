@@ -27,6 +27,7 @@ dependencies {
     testImplementation(project(":core:spake2"))
     testImplementation(project(":core:adb"))
     testImplementation(project(":core:capture"))
+    testImplementation(project(":core:json"))
     testImplementation(project(":core:brother"))
     testImplementation(project(":core:protocol"))
     testImplementation(project(":core:detector"))
@@ -72,8 +73,10 @@ val externalParserSources = listOf(
     "feature/map/src/main/kotlin/app/fieldtick/map/MapModels.kt",
     "feature/map/src/main/kotlin/app/fieldtick/map/GeoMath.kt",
     "feature/community/src/main/kotlin/app/fieldtick/community/data/CommunityModels.kt",
+    "feature/community/src/main/kotlin/app/fieldtick/community/data/CommunityNames.kt",
     "feature/community/src/main/kotlin/app/fieldtick/community/data/DoseUnits.kt",
     "feature/community/src/main/kotlin/app/fieldtick/community/data/AreaGrid.kt",
+    "feature/community/src/main/kotlin/app/fieldtick/community/data/LenientTime.kt",
     "feature/safecast/src/main/kotlin/app/fieldtick/safecast/data/SafecastJson.kt",
     "feature/safecast/src/main/kotlin/app/fieldtick/safecast/data/SafecastUnits.kt",
     "feature/zhava/src/main/kotlin/app/fieldtick/zhava/data/ZhavaJson.kt",

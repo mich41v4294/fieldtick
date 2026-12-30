@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import app.fieldtick.MainActivity
 import app.fieldtick.app
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.session.Target
 
 /**
@@ -39,7 +40,7 @@ object SurveyShortcuts {
     suspend fun markFind(context: Context): Boolean {
         val graph = context.app.graph
         if (!graph.engine.isRunning) return false
-        return runCatching { graph.commands.markFind() }.getOrNull() != null
+        return runCatchingCancellable { graph.commands.markFind() }.getOrNull() != null
     }
 
     /** The Live screen, for surfaces that start an activity themselves. */

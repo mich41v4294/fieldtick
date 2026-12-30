@@ -3,6 +3,8 @@ package app.fieldtick.spectrum
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.expressiveLightColorScheme
@@ -92,12 +94,18 @@ fun TestThemed(theme: TestTheme, fontScale: Float? = null, content: @Composable 
     MaterialExpressiveTheme(colorScheme = scheme, motionScheme = MotionScheme.expressive()) {
         if (fontScale != null) {
             val d = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale), content = content)
-        } else content()
+            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale)) { ThemeSurface(content) }
+        } else ThemeSurface(content)
     }
 }
 
+/** Every screen of the app sits on the theme surface; a dark fixture without it would sit on the white test window. */
+@Composable
+private fun ThemeSurface(content: @Composable () -> Unit) = Surface(color = MaterialTheme.colorScheme.background, content = content)
+
 fun shot(name: String, theme: TestTheme = TestTheme.LIGHT, fontScale: Float? = null, content: @Composable () -> Unit) {
+    // Dialogs and sheets are their own windows and ignore a LocalDensity override: scale the real configuration too.
+    if (fontScale != null) org.robolectric.RuntimeEnvironment.setFontScale(fontScale)
     captureRoboImage("build/outputs/roborazzi/$name.png") {
         TestThemed(theme, fontScale, content)
     }
@@ -125,5 +133,11 @@ fun stateFor(
     live = true,
     deviceLabel = "RC-110",
     highContrast = highContrast,
-    defaultSnapshotName = "Spectrum 23 Dec 14:05",
+    defaultSnapshotName = fixtureSnapshotName(),
 )
+
+/** Default snapshot name as the app builds it ("Spectrum 23 Dec 14:05" / "Spektrum 23. 12. 14:05"), in the scene's locale. */
+fun fixtureSnapshotName(): String = when (java.util.Locale.getDefault().language) {
+    "cs", "sk" -> "Spektrum 23. 12. 14:05"
+    else -> "Spectrum 23 Dec 14:05"
+}

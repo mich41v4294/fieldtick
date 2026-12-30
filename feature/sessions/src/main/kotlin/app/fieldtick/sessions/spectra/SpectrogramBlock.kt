@@ -1,6 +1,7 @@
 package app.fieldtick.sessions.spectra
 
 import android.graphics.Bitmap
+import app.fieldtick.designsystem.FtCard
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -106,7 +108,7 @@ fun SpectrogramBlock(
 
     Column(modifier) {
         SectionTitle(stringResource(R.string.swalk_title))
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+        FtCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(start = 8.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     stringResource(R.string.swalk_summary, spectra.slices.size, spectra.typicalSliceS),
@@ -132,7 +134,7 @@ fun SpectrogramBlock(
                     )
                     CursorSpectrum(g, cursor, locale, zone, Modifier.padding(start = 8.dp))
                 } else {
-                    Box(Modifier.fillMaxWidth().height(CANVAS_HEIGHT), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().height(CANVAS_HEIGHT).testTag(LOADING_TAG), contentAlignment = Alignment.Center) {
                         androidx.compose.material3.LoadingIndicator()
                     }
                 }
@@ -430,3 +432,6 @@ private const val RAMP_STEPS = 12
 private val CANVAS_HEIGHT = 170.dp
 private val LEFT_AXIS = 44.dp
 private val RIGHT_MARGIN = 6.dp
+
+/** Test tag of the placeholder shown while the spectrogram is built on a background thread (tests wait for it to go). */
+internal const val LOADING_TAG = "spectrogram_loading"

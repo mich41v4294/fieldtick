@@ -1,5 +1,6 @@
 package app.fieldtick.ui.map
 
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,7 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.FiberManualRecord
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.text.style.TextOverflow
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.importer.IncomingImportUri
 import app.fieldtick.map.HeatDetectorChoice
 import app.fieldtick.map.HeatHistoryPrefs
@@ -74,6 +75,8 @@ import app.fieldtick.map.HistoryHeatSource
 import app.fieldtick.map.CustomPointInfo
 import app.fieldtick.map.CustomPointLookup
 import androidx.core.net.toUri
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.ui.settings.startSafely
 import app.fieldtick.map.ui.CustomMapPlugin
 import app.fieldtick.map.ui.HistoryHeatPlugin
@@ -109,7 +112,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.fieldtick.R
 import app.fieldtick.app
-import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.live.LiveFormat
 import app.fieldtick.prefs.UiPrefs
@@ -337,7 +339,7 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
     val state by vm.state.collectAsStateWithLifecycle()
     val pending by vm.pendingFind.collectAsStateWithLifecycle()
     val cvm = communityViewModel()
-    val community by cvm.state.collectAsStateWithLifecycle()
+    val communityLoaded by cvm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var voiceNoteFor by rememberSaveable { mutableStateOf<Long?>(null) }
     val res = androidx.compose.ui.platform.LocalResources.current
@@ -390,6 +392,20 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
     val heatScope = androidx.compose.runtime.rememberCoroutineScope()
     // Coverage layer, area tools, sweep helper and voice guidance (lives in the activity, not in this screen).
     val coverage = coverageController()
+    LaunchedEffect(coverage) {
+        coverage.simplified.collect { n ->
+            snackbar.showSnackbar(
+                res.getString(R.string.ft_cov_area_simplified, app.fieldtick.model.DoseFormat.grouped(n.before.toDouble()), app.fieldtick.model.DoseFormat.grouped(n.after.toDouble())),
+                withDismissAction = true,
+            )
+        }
+    }
+    // A layer's intro sheet waits while an area tool or the sweep planner is open: it used to pop up over the circle editor
+    // (QA pass 1). The layer keeps showIntro, so the sheet appears once the tool is closed.
+    val toolActive = coverage.ui.mode != CoverageMode.Idle || coverage.ui.plan != null
+    val community = remember(communityLoaded, toolActive) {
+        if (toolActive && communityLoaded.intro != null) communityLoaded.copy(layers = communityLoaded.layers.map { it.copy(showIntro = false) }) else communityLoaded
+    }
     val heatSource = remember(context) {
         DataHistoryHeatSource({ context.app.graph.dataAsync().heatHistory })
     }
@@ -460,6 +476,7 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
                 coverage.useExternalArea(name, app.fieldtick.model.coverage.GeoPolygon(ring(rings.first()), rings.drop(1).map(::ring)), sourceName)
             },
             onFitRoute = cvm::fitRoute,
+            onNeedNames = cvm::requestPointNames,
             onNearbyClick = cvm::selectNearby,
             onCloseSelection = cvm::clearSelection,
             onRetryDetail = cvm::retryDetail,
@@ -521,12 +538,12 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
             layerPrefs = layerPrefs,
             terrain3dEnabled = uiPrefs.map3dEnabled,
             terrain3dExaggeration = uiPrefs.map3dExaggeration,
-            onTerrain3d = { on, strength -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.copy(map3dEnabled = on, map3dExaggeration = strength) } } } },
-            onLayerPrefs = { change -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.withMapLayerPrefs(change(it.mapLayerPrefs())) } } } },
+            onTerrain3d = { on, strength -> heatScope.launch { runCatchingCancellable { context.app.graph.uiPrefs.update { it.copy(map3dEnabled = on, map3dExaggeration = strength) } } } },
+            onLayerPrefs = { change -> heatScope.launch { runCatchingCancellable { context.app.graph.uiPrefs.update { it.withMapLayerPrefs(change(it.mapLayerPrefs())) } } } },
             // The Settings screen writes the same value (map.style): tiles and the Settings row always agree.
-            onBaseMapStyle = { style -> heatScope.launch { runCatching { context.app.graph.updateSettings { it.copy(map = it.map.copy(style = style)) } } } },
+            onBaseMapStyle = { style -> heatScope.launch { runCatchingCancellable { context.app.graph.updateSettings { it.copy(map = it.map.copy(style = style)) } } } },
             heat = heatPrefs,
-            onHeat = { next -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.withHeatHistory(next) } } } },
+            onHeat = { next -> heatScope.launch { runCatchingCancellable { context.app.graph.uiPrefs.update { it.withHeatHistory(next) } } } },
             heatSource = heatSource,
             heatSessions = heatSessions,
             heatDetectors = heatDetectors,
@@ -950,7 +967,7 @@ internal fun MapContent(
     }
     LaunchedEffect(revisitPlugin, state.recording) {
         revisitPlugin.update(
-            runCatching {
+            runCatchingCancellable {
                 val rows = locateContext.app.graph.dataAsync().database.eventDao().payloadsOfKind(EventKinds.REVISIT)
                 val counters = HashMap<Long, Int>()
                 rows.mapNotNull { r ->
@@ -1393,7 +1410,7 @@ internal fun MapContent(
                         onRetry = { geologyId.retry() },
                         onOpenLink = openPointLink,
                         maxHeight = sheetMax,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     customPoint != null -> CustomPointCallout(
                         info = customPoint!!,
@@ -1410,7 +1427,7 @@ internal fun MapContent(
                         onOpenLink = openPointLink,
                         photoLoader = importedPhotos,
                         maxHeight = sheetMax,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     selectedFind != null -> FindCallout(
                         find = selectedFind,
@@ -1426,7 +1443,7 @@ internal fun MapContent(
                             shareLocation(app.fieldtick.ui.location.ShareLocationRequest(selectedFind.lat, selectedFind.lon, selectedFind.title, app.fieldtick.ui.location.LocationPrivacy.FIND_PRIVATE))
                         },
                         onClose = { selectedFindId = null },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     // A friend's callout sits in the bottom stack like a find's, so the control column rides above it (it used to
                     // float on its own and run under the zoom and track buttons, e2e round 2).
@@ -1441,7 +1458,7 @@ internal fun MapContent(
                         target = LatLon(target.lat, target.lon),
                         position = state.position,
                         accentColor = when (target.kind) {
-                            NavKind.DETECTOR -> LevelColors.lost
+                            NavKind.DETECTOR -> levelColor(AlarmLevel.CONNECTION_LOST)
                             NavKind.MEMBER -> MaterialTheme.colorScheme.tertiary
                             NavKind.MAP_POINT -> MaterialTheme.colorScheme.secondary
                             else -> MaterialTheme.colorScheme.primary
@@ -1460,7 +1477,7 @@ internal fun MapContent(
                         actionLabel = if (target.kind == NavKind.PEAK && peakPin != null) stringResource(R.string.ft_peak_mark_find) else null,
                         onAction = {
                             peakScope.launch {
-                                val id = runCatching { locateContext.app.graph.commands.markPeakFind() }.getOrNull()
+                                val id = runCatchingCancellable { locateContext.app.graph.commands.markPeakFind() }.getOrNull()
                                 android.widget.Toast.makeText(
                                     locateContext,
                                     if (id != null) R.string.ft_peak_find_marked else R.string.ft_live_find_not_saved,
@@ -1472,7 +1489,7 @@ internal fun MapContent(
                         voiceGuidance = coverage?.ui?.navVoice,
                         onVoiceGuidance = { on -> coverage?.setNavVoice(on) },
                         onClose = onCloseFocus,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -1709,7 +1726,7 @@ private fun MapFloatingControls(
 internal fun LiveValuePill(state: MapUiState) {
     val v = state.liveDoseRateMicroSvH ?: return
     val unit = state.settings.display.doseRateUnit
-    val color = LevelColors.of(state.liveLevel)
+    val color = levelColor(state.liveLevel)
     // The dot carries the level by colour only: speak it ("0.38 μSv/h, normal") so it is not colour-only.
     val levelWord = stringResource(app.fieldtick.live.levelText(state.liveLevel))
     val spoken = LiveFormat.doseRateText(v, unit) + ", " + levelWord + if (state.recording) ", " + stringResource(R.string.ft_map_recording) else ""
@@ -1731,7 +1748,7 @@ internal fun LiveValuePill(state: MapUiState) {
                 Icon(
                     Icons.Rounded.FiberManualRecord,
                     contentDescription = null,
-                    tint = LevelColors.danger,
+                    tint = levelColor(AlarmLevel.DANGER),
                     modifier = Modifier.size(14.dp),
                 )
             }
@@ -1742,7 +1759,7 @@ internal fun LiveValuePill(state: MapUiState) {
 @Composable
 private fun AddFindDialog(at: LatLon, onConfirm: (String) -> Unit, onDismiss: () -> Unit, onNavigate: () -> Unit = {}, onShare: (() -> Unit)? = null) {
     var note by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.ft_map_add_find_title)) },
         text = {
@@ -1863,7 +1880,7 @@ private fun MapSearchHost(
         near = near,
         onlineBias = center?.let { app.fieldtick.model.coverage.GeoPoint(it.lat, it.lon) },
         onlineEnabled = prefs.mapOnlineSearch,
-        onOnlineEnabled = { on -> scope.launch { runCatching { graph.uiPrefs.update { it.copy(mapOnlineSearch = on) } } } },
+        onOnlineEnabled = { on -> scope.launch { runCatchingCancellable { graph.uiPrefs.update { it.copy(mapOnlineSearch = on) } } } },
         onPick = { r ->
             onPick(
                 when (r.kind) {

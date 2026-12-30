@@ -1,5 +1,8 @@
 package app.fieldtick.ui.map
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
+import app.fieldtick.prefs.KeyValueStore
 import android.content.Context
 
 /**
@@ -20,20 +23,25 @@ internal interface PassedLanesStore {
 }
 
 /** [PassedLanesStore] in a small private preferences file (no backup; nothing leaves the phone). */
-internal class PrefsPassedLanesStore(context: Context) : PassedLanesStore {
-    private val prefs = context.applicationContext.getSharedPreferences("sweep_passed_lanes", Context.MODE_PRIVATE)
+internal class PrefsPassedLanesStore(private val prefs: KeyValueStore) : PassedLanesStore {
+    constructor(context: Context) : this(SharedPreferencesKeyValueStore.open(context, PrefsFiles.SWEEP_PASSED_LANES))
+
 
     override fun load(areaId: Long, startedAtMs: Long): Set<Int> {
         if (prefs.getLong(AREA, -1L) != areaId || prefs.getLong(SINCE, -1L) != startedAtMs) return emptySet()
-        return prefs.getString(LANES, null).orEmpty().split(',').mapNotNull { it.toIntOrNull() }.toSet()
+        return prefs.getString(LANES).orEmpty().split(',').mapNotNull { it.toIntOrNull() }.toSet()
     }
 
     override fun save(areaId: Long, startedAtMs: Long, lanes: Set<Int>) {
-        prefs.edit().putLong(AREA, areaId).putLong(SINCE, startedAtMs).putString(LANES, lanes.sorted().joinToString(",")).apply()
+        prefs.edit {
+            putLong(AREA, areaId)
+            putLong(SINCE, startedAtMs)
+            putString(LANES, lanes.sorted().joinToString(","))
+        }
     }
 
     override fun clear() {
-        prefs.edit().clear().apply()
+        prefs.clear()
     }
 
     private companion object {

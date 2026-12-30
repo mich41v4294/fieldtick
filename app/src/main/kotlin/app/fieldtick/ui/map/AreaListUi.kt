@@ -7,22 +7,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.data.db.AreaKind
 import kotlin.math.roundToInt
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 
@@ -86,12 +82,11 @@ private fun sweptText(ms: Long?, covered: Boolean = false): String =
 @Composable
 internal fun SavedAreasCard(c: CoverageSweepController, modifier: Modifier) {
     LaunchedEffect(c.ui.areas.size) { c.measureAll() }
-    ToolCard(modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.6f).dp)) {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.ft_cov_areas_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = c::closeAreas, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_close)) }
-            }
+    ToolCard(
+        modifier, onClose = c::closeAreas, title = stringResource(R.string.ft_cov_areas_title),
+        maxHeight = (LocalConfiguration.current.screenHeightDp * 0.6f).dp,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.ft_cov_new_area), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { NewAreaButtons(c) }
             if (c.ui.areas.isEmpty()) Text(stringResource(R.string.ft_cov_areas_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -137,7 +132,7 @@ private fun AreaListRow(c: CoverageSweepController, a: AreaRow) {
     }
     if (renaming) NameDialog(defaultName = a.name, existingNames = c.ui.areas.filter { it.id != a.id }.map { it.name }, title = stringResource(R.string.ft_cov_rename_title), onDismiss = { renaming = false }) { c.renameArea(a.id, it); renaming = false }
     if (deleting) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { deleting = false },
             title = { Text(stringResource(R.string.ft_cov_delete_title)) },
             text = { Text(stringResource(R.string.ft_cov_delete_body, a.name)) },

@@ -1,6 +1,7 @@
 package app.fieldtick.engine
 
 import app.fieldtick.alarms.AlarmKind
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.LinkState
@@ -8,6 +9,7 @@ import app.fieldtick.model.SoundMode
 import app.fieldtick.model.Trend
 import app.fieldtick.detector.Capabilities
 import app.fieldtick.detector.Capability
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DeviceAlarmSettings
 import app.fieldtick.session.Target
 import app.fieldtick.signal.BackgroundSource
@@ -152,9 +154,11 @@ data class DeviceInfo(
     /** Cs-137 sensitivity used for statistics, cps per µSv/h. */
     val cpsPerMicroSvH: Double,
     /** Driver of the connected detector ("radiacode", "scinticore" …): persistence and wording only, never feature gates. */
-    val driverId: String = "radiacode",
+    val driverId: String = DEFAULT_DRIVER,
     /** Vendor name for display. */
     val vendor: String = "",
+    /** Sensor physics of this unit (the driver's per-model answer); reported in integration payloads. */
+    val sensorKind: DetectorSensorKind = DetectorSensorKind.UNKNOWN,
     /** Key of per-device data (backgrounds, background spectra): the bare serial for RadiaCode, "driver:serial" otherwise. */
     val storageKey: String = serial,
     /** What the detector can do; gate every control on this. Null = not known (treated as "nothing"). */
@@ -212,6 +216,11 @@ data class LiveReading(
     val intensity: Float,
     val hotspotActive: Boolean,
     val hotspotPeak: HotspotPeak?,
+    /** Relative 1σ error of [doseRateMicroSvH] (device's own, else Poisson), % (NaN = unknown). */
+    val doseRateErrPct: Double = Double.NaN,
+    /** Errors of the smoothed values, matched to the smoothing window (see `SignalSnapshot.smoothedCpsErrPct`), %. */
+    val smoothedCpsErrPct: Double = Double.NaN,
+    val smoothedDoseRateErrPct: Double = Double.NaN,
 )
 
 data class BackgroundInfo(

@@ -7,19 +7,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -32,14 +31,9 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,6 +51,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.fieldtick.designsystem.FtMapSheet
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtSpacing
+import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtTonalButton
 
 private fun sideText(side: PeakSideUi?): Int = when (side) {
@@ -93,56 +92,53 @@ internal fun PeakCard(peak: PeakUiState, actions: LiveActions, modifier: Modifie
     val u = peak.unavailable
     if (!peak.enabled || (e == null && u == null)) return
     val tokens = LocalLiveTokens.current
-    LiveCard(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.tertiaryContainer) {
-        Column(Modifier.padding(tokens.pad), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Rounded.MyLocation, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer)
-                val headline = if (e != null) peakHeadline(e) else stringResource(R.string.live_peak_na_title)
-                val detail = if (e != null) {
-                    val within = stringResource(R.string.live_peak_estimated, LiveFormat.distance(e.radiusM.coerceAtLeast(1.0)))
-                    if (e.inside) within + " " + stringResource(R.string.live_peak_inside) else within
-                } else unavailableText(u!!)
-                Column(
-                    Modifier.weight(1f).semantics(mergeDescendants = true) {
-                        liveRegion = LiveRegionMode.Polite
-                        contentDescription = "$headline. $detail"
-                    },
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(headline, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.semantics { heading() })
-                    Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
-                }
-                IconButton(onClick = actions.onPeakDismiss, modifier = Modifier.size(tokens.touch)) {
-                    Icon(Icons.Rounded.Close, stringResource(R.string.live_peak_dismiss), tint = MaterialTheme.colorScheme.onTertiaryContainer)
-                }
+    val headline = if (e != null) peakHeadline(e) else stringResource(R.string.live_peak_na_title)
+    val detail = if (e != null) {
+        val within = stringResource(R.string.live_peak_estimated, LiveFormat.distance(e.radiusM.coerceAtLeast(1.0)))
+        if (e.inside) within + " " + stringResource(R.string.live_peak_inside) else within
+    } else unavailableText(u!!)
+    // The shared map window: handle, close button and pull-down-to-close all dismiss the estimate like the old close icon.
+    FtMapSheet(
+        onClose = actions.onPeakDismiss,
+        modifier = modifier,
+        closeLabel = stringResource(R.string.live_peak_dismiss),
+        header = {
+            Icon(Icons.Rounded.MyLocation, null, Modifier.padding(top = FtSpacing.xs, end = FtSpacing.m).size(32.dp), tint = MaterialTheme.colorScheme.tertiary)
+            Column(
+                Modifier.weight(1f).padding(top = FtSpacing.xs + FtSpacing.xxs).semantics(mergeDescendants = true) {
+                    liveRegion = LiveRegionMode.Polite
+                    contentDescription = "$headline. $detail"
+                },
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(headline, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        },
+        actions = {
             if (e != null) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = actions.onPeakNavigate, modifier = Modifier.heightIn(min = tokens.touch)) {
-                        Icon(Icons.Rounded.Navigation, null, Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.live_peak_navigate))
-                    }
-                    FilledTonalButton(onClick = actions.onPinpointStart, modifier = Modifier.heightIn(min = tokens.touch)) {
-                        Icon(Icons.Rounded.MyLocation, null, Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.live_peak_pinpoint))
-                    }
-                    FtTonalButton(onClick = actions.onPeakMarkFind, modifier = Modifier.heightIn(min = tokens.touch)) {
-                        Icon(Icons.Rounded.AddLocationAlt, null, Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.live_peak_mark))
-                    }
+                FtPrimaryButton(onClick = actions.onPeakNavigate, modifier = Modifier.heightIn(min = tokens.touch)) {
+                    Icon(Icons.Rounded.Navigation, null, Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.live_peak_navigate))
+                }
+                FtTonalButton(onClick = actions.onPinpointStart, modifier = Modifier.heightIn(min = tokens.touch)) {
+                    Icon(Icons.Rounded.MyLocation, null, Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.live_peak_pinpoint))
+                }
+                FtTonalButton(onClick = actions.onPeakMarkFind, modifier = Modifier.heightIn(min = tokens.touch)) {
+                    Icon(Icons.Rounded.AddLocationAlt, null, Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.live_peak_mark))
                 }
             } else {
-                Row(Modifier.align(Alignment.End)) {
-                    FtTonalButton(onClick = actions.onPeakLocate, modifier = Modifier.heightIn(min = tokens.touch)) {
-                        Text(stringResource(R.string.live_peak_retry))
-                    }
+                FtTonalButton(onClick = actions.onPeakLocate, modifier = Modifier.heightIn(min = tokens.touch)) {
+                    Text(stringResource(R.string.live_peak_retry))
                 }
             }
-        }
-    }
+        },
+    ) {}
 }
 
 /**
@@ -229,16 +225,16 @@ internal fun PinpointScreen(state: LiveUiState, actions: LiveActions, modifier: 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.live_pinpoint_sound), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 val soundCd = stringResource(R.string.live_pinpoint_sound_cd)
-                Switch(checked = p.audio, onCheckedChange = actions.onPinpointAudioChange, modifier = Modifier.semantics { contentDescription = soundCd })
+                FtSwitch(checked = p.audio, onCheckedChange = actions.onPinpointAudioChange, modifier = Modifier.semantics { contentDescription = soundCd })
             }
             Text(stringResource(R.string.live_pinpoint_hint), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = actions.onPinpointResetHold, modifier = Modifier.weight(1f).heightIn(min = tokens.touch)) {
+                FtSecondaryButton(onClick = actions.onPinpointResetHold, modifier = Modifier.weight(1f).heightIn(min = tokens.touch)) {
                     Icon(Icons.Rounded.RestartAlt, null, Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.live_pinpoint_reset))
                 }
-                Button(onClick = actions.onPinpointMarkFind, modifier = Modifier.weight(1f).heightIn(min = tokens.touch)) {
+                FtPrimaryButton(onClick = actions.onPinpointMarkFind, modifier = Modifier.weight(1f).heightIn(min = tokens.touch)) {
                     Icon(Icons.Rounded.AddLocationAlt, null, Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.live_pinpoint_mark))

@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Common -->
-    <string name="st_back">Zpět</string>
     <string name="st_more">Další možnosti</string>
     <string name="st_cancel">Zrušit</string>
     <string name="st_save">Uložit</string>
     <string name="st_delete">Smazat</string>
     <string name="st_undo">Vrátit</string>
-    <string name="st_close">Zavřít</string>
     <string name="st_share">Sdílet</string>
     <string name="st_rename">Přejmenovat</string>
     <string name="st_name">Název</string>
@@ -19,9 +17,7 @@
     <string name="st_private_cd">Soukromé: nesdílí se</string>
     <string name="st_public_cd">Označeno jako sdílitelné</string>
     <string name="st_recording">Nahrávání</string>
-    <string name="st_unknown_device">Neznámý detektor</string>
     <string name="st_no_location">Bez polohy GPS</string>
-    <string name="st_loading">Načítání</string>
     <string name="st_copied">Zkopírováno do schránky</string>
     <string name="st_records_finds">Nálezy</string>
     <string name="st_records_sessions">Záznamy</string>
@@ -36,14 +32,11 @@
 
     <!-- Units / stat labels -->
     <string name="st_max">Max</string>
-    <string name="st_peak">Špička</string>
-    <string name="st_dose">Dávka</string>
     <string name="st_distance">Vzdálenost</string>
     <string name="st_duration">Trvání</string>
     <string name="st_background">Pozadí</string>
     <string name="st_background_short">poz.</string>
     <string name="st_times_background">%1$s pozadí</string>
-    <string name="st_samples">Měření</string>
     <string name="st_device">Detektor</string>
     <string name="st_firmware">Firmware %1$s</string>
     <string name="st_not_captured">nezměřeno</string>
@@ -68,8 +61,6 @@
     <string name="st_delete_session_finds">Smazat i jeho nálezy a fotky</string>
     <string name="st_cannot_delete_active">Před smazáním zastavte nahrávání</string>
     <string name="st_rename_session">Přejmenovat záznam</string>
-    <string name="st_open_finds">Žebříček nálezů</string>
-    <string name="st_open_rocks">Žebříček kamenů</string>
     <string name="st_export">Export</string>
 
     <!-- Session detail -->
@@ -82,6 +73,7 @@
     <string name="st_chart_scrub">%1$s · prům. %2$s · max %3$s</string>
     <string name="st_map_title">Mapa</string>
     <string name="st_no_track">Tento záznam nemá trasu GPS</string>
+    <string name="st_trim_no_track_hint">Pohybujte se s detektorem a zapnutým GPS a trasa se tu zobrazí.</string>
     <string name="st_finds_title">Nálezy</string>
     <string name="st_no_finds_in_session">Během této vycházky nebyly označeny žádné nálezy.</string>
     <string name="st_timeline_title">Časová osa</string>
@@ -146,6 +138,8 @@
     <string name="st_fmt_kml_desc">Google Earth, barevně podle dávkového příkonu</string>
     <string name="st_fmt_geojson">GeoJSON</string>
     <string name="st_fmt_geojson_desc">QGIS a webové mapy</string>
+    <string name="st_fmt_log">Záznam Safecast (.LOG)</string>
+    <string name="st_fmt_log_desc">Pro safecast.org: nahrajete ho sami, aplikace nic neposílá. CPM je odhad z dávkového příkonu (334\u00A0CPM na µSv/h); obsahuje vaši trasu</string>
     <string name="st_needs_gps">Vyžaduje GPS</string>
     <string name="st_exporting">Exportuji…</string>
 
@@ -161,7 +155,6 @@
     <string name="st_zhava_step_copy">2. Zkopírujte souhrn</string>
     <string name="st_zhava_step_open">3. Otevřete mapu a přidejte místo</string>
     <string name="st_zhava_open">Kopírovat souhrn a otevřít mapu</string>
-    <string name="st_zhava_open_map">Otevřít mapu</string>
     <string name="st_zhava_private_warning">Tato položka je soukromá. FieldTick to sám nemění: až ji zveřejníte, můžete ji označit jako sdílitelnou.</string>
 
     <!-- Finds leaderboard -->
@@ -183,7 +176,6 @@
     <string name="st_rock_no_bg">Bez pozadí</string>
     <string name="st_rank">#%1$d</string>
     <string name="st_measured_by">Autor měření: %1$s</string>
-    <string name="st_me">já</string>
     <string name="st_photo_count">Fotky: %1$d</string>
 
     <!-- Comparison -->
@@ -206,7 +198,6 @@
 
     <!-- Find detail -->
     <string name="st_find_title">Nález</string>
-    <string name="st_add_photo">Přidat fotku</string>
     <string name="st_take_photo">Vyfotit</string>
     <string name="st_pick_photo">Z galerie</string>
     <string name="st_remove_photo">Odebrat fotku</string>
@@ -214,7 +205,6 @@
     <string name="st_photo_cd">Fotka %1$d z %2$d</string>
     <string name="st_no_photos">Zatím bez fotky. Z fotky kamene vznikne karta ke sdílení.</string>
     <string name="st_edit_find">Upravit nález</string>
-    <string name="st_values">Hodnoty</string>
     <string name="st_peak_dose_rate">Špičkový dávkový příkon</string>
     <string name="st_peak_cps">Špičková četnost</string>
     <string name="st_ratio">Vůči pozadí</string>
@@ -238,7 +228,7 @@
     <string name="st_navigate">Navigovat sem</string>
     <string name="st_privacy">Soukromí</string>
     <string name="st_blur_title">Rozmazat souřadnice při sdílení</string>
-    <string name="st_blur_exact">Bez</string>
+    <string name="st_blur_exact">Přesně</string>
     <string name="st_blur_m">%1$s\u00A0m</string>
     <string name="st_blur_km">%1$s\u00A0km</string>
     <string name="st_share_card">Sdílet kartu s fotkou</string>

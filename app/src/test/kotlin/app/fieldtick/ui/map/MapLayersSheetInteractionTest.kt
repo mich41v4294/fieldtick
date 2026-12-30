@@ -69,21 +69,21 @@ class MapLayersSheetInteractionTest {
     @Test
     fun layersButtonOpensTheSheetAndTogglesItClosed() {
         showMapContent(layersOpen = false)
-        compose.onNodeWithTag("community_pull_down_sheet").assertDoesNotExist()
+        compose.onNodeWithTag("ft_map_sheet").assertDoesNotExist()
         compose.onNodeWithContentDescription("Prospecting layers", substring = true).assertIsEnabled().performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("community_pull_down_sheet").assertExists()
+        compose.onNodeWithTag("ft_map_sheet").assertExists()
         // The button stays enabled while open and closes the sheet on the next tap.
         compose.onNodeWithContentDescription("Prospecting layers", substring = true).assertIsEnabled().performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("community_pull_down_sheet").assertDoesNotExist()
+        compose.onNodeWithTag("ft_map_sheet").assertDoesNotExist()
     }
 
     @Test
     fun pullDownOfTheHandleClosesTheSheet() {
         showMapContent(layersOpen = true)
-        compose.onNodeWithTag("community_pull_down_sheet_handle").assertExists()
-        compose.onNodeWithTag("community_pull_down_sheet_handle").performTouchInput {
+        compose.onNodeWithTag("ft_map_sheet_handle").assertExists()
+        compose.onNodeWithTag("ft_map_sheet_handle").performTouchInput {
             swipe(
                 Offset(center.x, center.y),
                 Offset(center.x, center.y + 500),
@@ -91,13 +91,13 @@ class MapLayersSheetInteractionTest {
             )
         }
         compose.waitForIdle()
-        compose.onNodeWithTag("community_pull_down_sheet").assertDoesNotExist()
+        compose.onNodeWithTag("ft_map_sheet").assertDoesNotExist()
     }
 
     @Test
     fun tapOnTheMapAwayFromTheSheetClosesIt() {
         showMapContent(layersOpen = true)
-        compose.onNodeWithTag("community_pull_down_sheet").assertExists()
+        compose.onNodeWithTag("ft_map_sheet").assertExists()
         compose.onNodeWithTag("fake_map").performTouchInput {
             // A point of bare map: below the top bar, above the sheet (which covers the bottom 60 %).
             // A zero-length swipe is a tap there; a centre click would land on the sheet.
@@ -105,12 +105,12 @@ class MapLayersSheetInteractionTest {
             swipe(bare, bare, durationMillis = 50)
         }
         compose.waitForIdle()
-        compose.onNodeWithTag("community_pull_down_sheet").assertDoesNotExist()
+        compose.onNodeWithTag("ft_map_sheet").assertDoesNotExist()
     }
 
     @Test
     fun sheetIsClosedByDefault() {
         showMapContent(layersOpen = false)
-        compose.onNodeWithTag("community_pull_down_sheet").assertDoesNotExist()
+        compose.onNodeWithTag("ft_map_sheet").assertDoesNotExist()
     }
 }

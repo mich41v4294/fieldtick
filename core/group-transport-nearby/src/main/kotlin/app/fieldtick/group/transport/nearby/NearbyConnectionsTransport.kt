@@ -12,6 +12,7 @@ import app.fieldtick.group.TransportEvent
 import app.fieldtick.group.TransportId
 import app.fieldtick.group.TransportStatus
 import app.fieldtick.group.TransportStatus.Unavailable.Reason
+import app.fieldtick.model.backoff.ExponentialBackoff
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -108,7 +109,7 @@ class NearbyConnectionsTransport(
         var lastAnnouncedAt: Long? = null
         var requestedAt = 0L
         var notBefore = 0L
-        val backoff = ReconnectBackoff()
+        val backoff = ExponentialBackoff()
     }
 
     private val startLock = Mutex()

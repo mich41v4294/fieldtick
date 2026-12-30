@@ -64,7 +64,7 @@
     <string name="dreq_help_close">Rozumiem</string>
     <string name="dreq_supported_tag">Podporované</string>
     <string name="dreq_unknown_tag">Nerozpoznané</string>
-    <string name="dreq_signal">%1$d dBm</string>
+    <string name="dreq_signal">%1$s\u00A0dBm</string>
     <string name="dreq_not_listed">Nie je v zozname? Skontrolujte, či je detektor zapnutý a blízko telefónu, a hľadajte znova.</string>
     <string name="dreq_candidate_selected">Vybrané</string>
     <string name="dreq_known_title">FieldTick toto už podporuje</string>

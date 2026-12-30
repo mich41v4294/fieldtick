@@ -15,14 +15,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
@@ -31,22 +30,17 @@ import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -71,11 +65,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtBackButton
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.model.UnitFormat
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.SourceHint
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
 
 /**
  * Saved spectrum snapshots: name, date, duration, counts, hint badge and background flag. Tap opens; the
@@ -104,12 +104,10 @@ fun SpectrumListScreen(state: SpectrumListUiState, actions: SpectrumListActions,
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = actions::onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.sp_back)) }
+                    FtBackButton(actions::onBack)
                 },
                 actions = {
-                    IconButton(onClick = actions::onImport) {
-                        Icon(Icons.Rounded.FileUpload, contentDescription = stringResource(R.string.sp_import_cd))
-                    }
+                    FtIconButton(Icons.Rounded.FileUpload, stringResource(R.string.sp_import_cd), onClick = actions::onImport)
                 },
             )
         },
@@ -119,8 +117,9 @@ fun SpectrumListScreen(state: SpectrumListUiState, actions: SpectrumListActions,
                 LoadingIndicator(Modifier.size(64.dp))
             }
             state.items.isEmpty() -> EmptyList(onImport = actions::onImport, modifier = Modifier.fillMaxSize().padding(padding))
-            else -> LazyColumn(
-                Modifier.fillMaxSize().padding(padding),
+            // Tablets: a centred column of readable width.
+            else -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) { LazyColumn(
+                Modifier.widthIn(max = 640.dp).fillMaxSize(),
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -135,7 +134,7 @@ fun SpectrumListScreen(state: SpectrumListUiState, actions: SpectrumListActions,
                         onDelete = { deleteId = item.id },
                     )
                 }
-            }
+            } }
         }
     }
     renameId?.let { id ->
@@ -148,7 +147,7 @@ fun SpectrumListScreen(state: SpectrumListUiState, actions: SpectrumListActions,
     }
     deleteId?.let { id ->
         val item = state.items.firstOrNull { it.id == id }
-        if (item == null) deleteId = null else AlertDialog(
+        if (item == null) deleteId = null else FtAlertDialog(
             onDismissRequest = { deleteId = null },
             icon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
             title = { Text(stringResource(R.string.sp_delete_title, item.name)) },
@@ -245,7 +244,7 @@ private fun HintBadge(hint: SourceHint?, confidence: HintConfidence?, dark: Bool
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            if (hint == null || hint == SourceHint.NONE || confidence == HintConfidence.INSUFFICIENT) "—" else Fmt.hintShort(hint),
+            if (hint == null || hint == SourceHint.NONE || confidence == HintConfidence.INSUFFICIENT) UnitFormat.DASH else Fmt.hintShort(hint),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
             color = if (weak) c.copy(alpha = 0.7f) else c,
@@ -275,20 +274,21 @@ private fun Overflow(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.sp_more_actions, item.name)) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(16.dp)) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.sp_rename)) }, leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, null) }, onClick = { open = false; onRename() })
+        FtIconButton(Icons.Rounded.MoreVert, stringResource(R.string.sp_more_actions, item.name), onClick = { open = true })
+        FtMenu(expanded = open, onDismissRequest = { open = false }) {
+            FtMenuItem(text = { Text(stringResource(R.string.sp_rename)) }, leadingIcon = { Icon(Icons.Rounded.DriveFileRenameOutline, null) }, onClick = { open = false; onRename() })
             if (!item.isBackground) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.sp_use_as_background)) }, leadingIcon = { Icon(Icons.Rounded.Landscape, null) }, onClick = { open = false; onSetBackground() })
+                FtMenuItem(text = { Text(stringResource(R.string.sp_use_as_background)) }, leadingIcon = { Icon(Icons.Rounded.Landscape, null) }, onClick = { open = false; onSetBackground() })
             }
             HorizontalDivider()
             for (f in SpectrumExportFormat.entries) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.sp_export_format, f.label)) }, leadingIcon = { Icon(Icons.Rounded.FileDownload, null) }, onClick = { open = false; onExport(f) })
+                FtMenuItem(text = { Text(stringResource(R.string.sp_export_format, f.label)) }, leadingIcon = { Icon(Icons.Rounded.FileDownload, null) }, onClick = { open = false; onExport(f) })
             }
             HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.sp_delete), color = MaterialTheme.colorScheme.error) },
-                leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) },
+            FtMenuItem(
+                text = { Text(stringResource(R.string.sp_delete)) },
+                leadingIcon = { Icon(Icons.Rounded.Delete, null) },
+                destructive = true,
                 onClick = { open = false; onDelete() },
             )
         }
@@ -298,12 +298,12 @@ private fun Overflow(
 @Composable
 private fun RenameDialog(current: String, onDismiss: () -> Unit, onRename: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf(current) }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.DriveFileRenameOutline, contentDescription = null) },
         title = { Text(stringResource(R.string.sp_rename_title)) },
         text = {
-            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.sp_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            FtTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.sp_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         },
         confirmButton = { FtDialogConfirmButton(onClick = { onRename(name.trim()) }, enabled = name.isNotBlank() && name.trim() != current) { Text(stringResource(R.string.sp_rename)) } },
         dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.sp_cancel)) } },

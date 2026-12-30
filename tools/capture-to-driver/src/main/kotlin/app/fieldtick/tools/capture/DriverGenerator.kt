@@ -3,7 +3,7 @@ package app.fieldtick.tools.capture
 import app.fieldtick.capture.CaptureArchive
 import app.fieldtick.capture.CaptureData
 import app.fieldtick.capture.GattServiceInfo
-import app.fieldtick.capture.hexToBytesOrNull
+import app.fieldtick.codec.hexToBytesOrNull
 import app.fieldtick.detector.FrameDirection
 import app.fieldtick.detector.UsbId
 import java.io.File
@@ -204,6 +204,7 @@ dependencies {
         appendLine("import app.fieldtick.detector.CharacteristicSpec")
         appendLine("import app.fieldtick.detector.DetectorConnection")
         appendLine("import app.fieldtick.detector.DetectorDriver")
+        appendLine("import app.fieldtick.detector.DetectorSensorKind")
         appendLine("import app.fieldtick.detector.DetectorTransport")
         appendLine("import app.fieldtick.detector.DriverEnvironment")
         appendLine("import app.fieldtick.detector.GattProfile")
@@ -220,6 +221,7 @@ dependencies {
         appendLine("    override val displayName = \"${n.pascal}\" // TODO: marketing name")
         appendLine("    override val vendor = \"TODO vendor\"")
         appendLine("    override val experimental = true")
+        appendLine("    override val sensorKind = DetectorSensorKind.UNKNOWN // TODO: GEIGER, SCINTILLATOR or SEMICONDUCTOR")
         appendLine()
         appendLine("    override val links: List<LinkProfile> = listOf(")
         val links = ArrayList<String>()

@@ -11,6 +11,7 @@ import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorProfile
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DeviceSettingsSnapshot
 import app.fieldtick.detector.DiagnosticEntry
@@ -27,10 +28,8 @@ import app.fieldtick.detector.LinkDiagnosticKind
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.NsdMatcher
 import app.fieldtick.detector.ReadingStamper
-import app.fieldtick.detector.TransportEvent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeoutOrNull
@@ -114,6 +113,8 @@ class URadMonitorDriver(
     val cpsPerMicroSvH: Double = ESTIMATED_CPS_PER_MICRO_SV_H,
 ) : DetectorDriver {
     override val id = ID
+    override val sensorKind = DetectorSensorKind.GEIGER
+    override val minPollPeriodMs: Long = URadMonitorProtocol.MIN_POLL_PERIOD_MS
     override val displayName = "uRADMonitor"
     override val vendor = VENDOR
 
@@ -184,20 +185,11 @@ class URadMonitorConnection(
                 incoming.trySend(Item.Ok(snap))
             }
         }
-        transport.setLinkListener { ev ->
-            when (ev) {
-                is TransportEvent.Disconnected -> abort("link lost: ${ev.reason}")
-                is TransportEvent.PermissionLost -> abort("permission denied: ${ev.reason}")
-                is TransportEvent.Detached -> abort("detached: ${ev.reason}")
-                is TransportEvent.BlockedWhileLocked -> abort("blocked while locked: ${ev.reason}")
-                is TransportEvent.MtuChanged -> Unit
-            }
-        }
+        abortOnLinkEvents(transport)
     }
 
     override fun onAbort(reason: String) {
-        incoming.close(DetectorLinkLostException(reason))
-        firstSnap.completeExceptionally(DetectorLinkLostException(reason))
+        firstSnap.completeExceptionally(failChannels(reason, incoming))
     }
 
     override suspend fun onClose() {
@@ -241,12 +233,7 @@ class URadMonitorConnection(
     override fun events(): Flow<DetectorEvent> = flow {
         while (true) {
             checkUsable()
-            val item = try {
-                incoming.receive()
-            } catch (e: ClosedReceiveChannelException) {
-                checkUsable()
-                throw DetectorLinkLostException("stream closed")
-            }
+            val item = receiveOrLinkLost("stream closed") { incoming.receive() }
             val now = env.clock.elapsedMs()
             val wall = env.clock.wallMs()
             when (item) {
@@ -270,19 +257,9 @@ class URadMonitorConnection(
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
-    override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
-        DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
-        is DetectorCommand.ReadDiagnostics -> diagnostics() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(
-            identity!!,
-            env.clock.wallMs(),
-            mapOf("poll_period_ms" to "$effectivePeriodMs"),
-        ) as R
-        else -> throw IllegalStateException("${command.name} reached perform() without capability")
-    }
+    override suspend fun settingsValues(): Map<String, String> = mapOf("poll_period_ms" to "$effectivePeriodMs")
 
-    private fun firmwareInfo(): FirmwareInfo = FirmwareInfo(
+    override suspend fun readFirmwareInfo(): FirmwareInfo = FirmwareInfo(
         components = listOf(FirmwareComponent(DetectorIdentity.FW_APPLICATION, lastSnap?.swVersion ?: "unknown")),
         details = listOfNotNull(
             lastSnap?.hwVersion?.let { DiagnosticEntry("hw.revision", "Hardware", it) },
@@ -291,19 +268,16 @@ class URadMonitorConnection(
         updatePath = FirmwareUpdatePath.Unknown,
     )
 
-    private fun diagnostics(): DetectorDiagnostics {
+    override suspend fun readDiagnostics(experimental: Boolean): DetectorDiagnostics {
         val s = lastSnap
         return DetectorDiagnostics(
-            identity = identity!!,
+            identity = ident,
             sections = listOf(
-                DiagnosticSection(
-                    DiagnosticSectionId.IDENTITY,
-                    listOfNotNull(
-                        DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", URadMonitorDriver.VENDOR),
-                        DiagnosticEntry(DiagnosticKeys.MODEL, "Model", s?.type?.let { "uRADMonitor $it" } ?: "uRADMonitor"),
-                        DiagnosticEntry(DiagnosticKeys.SERIAL, "ID", s?.id ?: identity!!.serial, sensitive = true),
-                        DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
-                    ),
+                identitySection(
+                    "ID",
+                    vendor = URadMonitorDriver.VENDOR,
+                    model = s?.type?.let { "uRADMonitor $it" } ?: "uRADMonitor",
+                    serial = s?.id,
                 ),
                 DiagnosticSection(
                     DiagnosticSectionId.LIVE,
@@ -324,7 +298,7 @@ class URadMonitorConnection(
                     ),
                 ),
             ),
-            firmware = firmwareInfo(),
+            firmware = readFirmwareInfo(),
             registers = null,
             configurationText = null,
             collectedAtWallMs = env.clock.wallMs(),

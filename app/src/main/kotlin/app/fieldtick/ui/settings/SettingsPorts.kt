@@ -24,6 +24,7 @@ import app.fieldtick.engine.SurveyState
 import app.fieldtick.engine.android.AndroidAudioPort
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.SoundMode
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.session.Target
 import app.fieldtick.settings.OfflineMapsSummary
 import app.fieldtick.wearbridge.AlarmMessage
@@ -207,7 +208,7 @@ internal class AnnouncerTtsPort(
     override fun engines(): List<TtsEngineInfo> = runCatching { announcer.engines() }.getOrDefault(emptyList())
     override fun availableLanguages(): Set<Locale> = runCatching { announcer.availableLanguages() }.getOrDefault(emptySet())
     override fun refreshLanguage() { runCatching { announcer.refreshLanguage() } }
-    override suspend fun inventory(): TtsInventory? = runCatching { probe.inventory(announcer) }.getOrNull()
+    override suspend fun inventory(): TtsInventory? = runCatchingCancellable { probe.inventory(announcer) }.getOrNull()
 }
 
 internal class AudioAuditions(private val audio: AndroidAudioPort) : AuditionPort {

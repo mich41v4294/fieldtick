@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -17,36 +19,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.automirrored.rounded.BatteryUnknown
+import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
 import androidx.compose.material.icons.rounded.Battery1Bar
 import androidx.compose.material.icons.rounded.Battery3Bar
 import androidx.compose.material.icons.rounded.Battery5Bar
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatteryFull
-import androidx.compose.material.icons.automirrored.rounded.BatteryUnknown
-import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.GpsFixed
-import androidx.compose.material.icons.rounded.LocationDisabled
-import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.GpsNotFixed
 import androidx.compose.material.icons.rounded.GpsOff
-import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.Headset
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LocationDisabled
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.SensorsOff
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material.icons.rounded.WatchOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -61,6 +55,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -72,17 +67,21 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.HeroValue
 import app.fieldtick.model.LinkState
 import kotlin.math.roundToInt
-import app.fieldtick.designsystem.FtDialogConfirmButton
 
 /** Card used throughout the Live screen: tonal in normal mode, outlined ink-on-paper in sunlight. */
 @Composable
@@ -116,22 +115,16 @@ internal fun StatusRow(
     onChip: (StatusChipKind) -> Unit = {},
     actions: LiveActions? = null,
 ) {
-    // One line on normal font sizes (the pill ellipsizes); wraps only for very large fonts.
-    if (LocalDensity.current.fontScale <= 1.3f) {
-        Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { LinkPill(state.link, onOpenStatus) }
-            Row(verticalAlignment = Alignment.CenterVertically) { StatusIcons(state, onChip, actions) }
-        }
-    } else {
-        FlowRow(
-            modifier = modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            LinkPill(state.link, onOpenStatus)
-            StatusIcons(state, onChip, actions)
-        }
+    // The detector pill keeps its natural width (it ellipsizes only when it alone is wider than the row); the status icons
+    // flow after it and wrap to a second line when there is no room, so the name never collapses to "R…4".
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        LinkPill(state.link, onOpenStatus)
+        StatusIcons(state, onChip, actions)
     }
 }
 
@@ -209,6 +202,16 @@ private fun StatusIcons(state: LiveUiState, onChip: (StatusChipKind) -> Unit, ac
                 onLongClickLabel = stringResource(R.string.live_peak_chip_long_click),
             )
         }
+}
+
+@Composable
+private fun linkLabel(link: LinkUiState): String = when (link.state) {
+    LinkState.CONNECTED -> link.deviceName ?: stringResource(R.string.live_status_connected)
+    LinkState.SCANNING -> stringResource(R.string.live_link_scanning)
+    LinkState.CONNECTING -> stringResource(R.string.live_link_connecting)
+    LinkState.RECONNECTING -> stringResource(R.string.live_link_reconnecting)
+    LinkState.NO_DATA -> stringResource(R.string.live_link_no_data)
+    LinkState.DISCONNECTED -> stringResource(R.string.live_link_disconnected)
 }
 
 @Composable
@@ -448,7 +451,7 @@ private fun MetricTile(tile: Tile, modifier: Modifier, labelLines: Int = 1) {
         }
     }
     if (infoOpen && tile.info != null) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { infoOpen = false },
             title = { Text(tile.label) },
             text = { Text(tile.info) },
@@ -534,7 +537,7 @@ internal fun AlarmBanner(alarms: AlarmsUiState, onAcknowledge: () -> Unit, modif
                 }
             }
             val ack: @Composable (Modifier) -> Unit = { m ->
-                Button(
+                FtPrimaryButton(
                     onClick = onAcknowledge,
                     colors = ButtonDefaults.buttonColors(containerColor = palette.onStrong, contentColor = palette.strong),
                     contentPadding = ButtonDefaults.contentPaddingFor(40.dp),

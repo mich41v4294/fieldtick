@@ -24,6 +24,7 @@ kotlin {
 dependencies {
     // Brother raster protocol + label planner (pure JVM); the renderer in label/ paints its plans with Android graphics.
     api(project(":core:brother"))
+    implementation(project(":core:codec"))
     // zxing-core: pure-Java QR codec (Apache-2.0). Chosen over ML Kit barcode scanning because it has no
     // Google Play services / proprietary model dependency, so it works on de-Googled phones (GrapheneOS).
     implementation(libs.zxing.core)

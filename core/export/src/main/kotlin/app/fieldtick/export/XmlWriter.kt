@@ -1,5 +1,6 @@
 package app.fieldtick.export
 
+import app.fieldtick.codec.XmlText
 import java.io.Writer
 
 /**
@@ -147,65 +148,16 @@ class XmlWriter(
 
     companion object {
         /** True if [cp] is a character allowed by the XML 1.0 `Char` production. */
-        fun isValidXmlCodePoint(cp: Int): Boolean =
-            cp == 0x9 || cp == 0xA || cp == 0xD ||
-                cp in 0x20..0xD7FF || cp in 0xE000..0xFFFD || cp in 0x10000..0x10FFFF
+        fun isValidXmlCodePoint(cp: Int): Boolean = XmlText.isValidCodePoint(cp)
 
         /** Removes characters that may not appear in an XML 1.0 document (including lone surrogates). */
-        fun stripInvalidXmlChars(s: String): String {
-            var i = 0
-            var clean = true
-            while (i < s.length) {
-                val cp = s.codePointAt(i)
-                // An unpaired surrogate comes back from codePointAt as itself (D800..DFFF), which is invalid.
-                if (!isValidXmlCodePoint(cp)) {
-                    clean = false
-                    break
-                }
-                i += Character.charCount(cp)
-            }
-            if (clean) return s
-            val sb = StringBuilder(s.length)
-            i = 0
-            while (i < s.length) {
-                val cp = s.codePointAt(i)
-                if (isValidXmlCodePoint(cp)) sb.appendCodePoint(cp)
-                i += Character.charCount(cp)
-            }
-            return sb.toString()
-        }
+        fun stripInvalidXmlChars(s: String): String = XmlText.stripInvalid(s)
 
         /** Escapes character data. `>` is escaped too so `]]>` can never appear in text. */
-        fun escapeText(s: String): String {
-            val v = stripInvalidXmlChars(s)
-            val sb = StringBuilder(v.length + 16)
-            for (c in v) when (c) {
-                '&' -> sb.append("&amp;")
-                '<' -> sb.append("&lt;")
-                '>' -> sb.append("&gt;")
-                '\r' -> sb.append("&#13;") // a raw CR would be normalised to LF by parsers
-                else -> sb.append(c)
-            }
-            return sb.toString()
-        }
+        fun escapeText(s: String): String = XmlText.escapeText(s)
 
         /** Escapes an attribute value (for use inside double quotes). */
-        fun escapeAttr(s: String): String {
-            val v = stripInvalidXmlChars(s)
-            val sb = StringBuilder(v.length + 16)
-            for (c in v) when (c) {
-                '&' -> sb.append("&amp;")
-                '<' -> sb.append("&lt;")
-                '>' -> sb.append("&gt;")
-                '"' -> sb.append("&quot;")
-                '\'' -> sb.append("&apos;")
-                '\t' -> sb.append("&#9;")
-                '\n' -> sb.append("&#10;")
-                '\r' -> sb.append("&#13;")
-                else -> sb.append(c)
-            }
-            return sb.toString()
-        }
+        fun escapeAttr(s: String): String = XmlText.escapeAttr(s)
 
         /**
          * Returns a CDATA section for [s]. `]]>` is split into `]]]]><![CDATA[>` and invalid

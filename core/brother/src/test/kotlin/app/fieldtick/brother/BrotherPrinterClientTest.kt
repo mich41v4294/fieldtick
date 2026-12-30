@@ -1,5 +1,6 @@
 package app.fieldtick.brother
 
+import app.fieldtick.model.FakeClock
 import com.google.common.truth.Truth.assertThat
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -28,10 +29,10 @@ class BrotherPrinterClientTest {
         }
 
     private fun client(link: PrinterLink, clock: FakeClock, requireStatus: Boolean = false) =
-        BrotherPrinterClient(model, { link }, ClientTimeouts(statusMs = 1000, completionMs = 5000, pollMs = 250), requireStatus, nowMs = { clock.now })
+        BrotherPrinterClient(model, { link }, ClientTimeouts(statusMs = 1000, completionMs = 5000, pollMs = 250), requireStatus, nowMs = { clock.nowMs() })
 
     @Test fun happyPathChecksStatusSendsTheJobAndConfirmsCompletion() {
-        val clock = FakeClock()
+        val clock = FakeClock(wallMs = 1_000L)
         val link = printer(clock)
         val r = client(link, clock).print(m62, listOf(page), PrintOptions(compress = false))
         assertThat(r.confirmed).isTrue()
@@ -46,7 +47,7 @@ class BrotherPrinterClientTest {
 
     @Test fun errorStatusStopsBeforeAnyDataIsSent() {
         for ((e2, expected) in listOf(0x10 to BrotherError.COVER_OPEN, 0x80 to BrotherError.SYSTEM_ERROR)) {
-            val clock = FakeClock()
+            val clock = FakeClock(wallMs = 1_000L)
             val link = printer(clock, reply = frame(e2 = e2))
             val ex = assertThrows(BrotherException::class.java) { client(link, clock).print(m62, listOf(page)) }
             val f = ex.failure as BrotherFailure.PrinterReported
@@ -57,7 +58,7 @@ class BrotherPrinterClientTest {
     }
 
     @Test fun wrongRollIsReportedWithWhatIsLoaded() {
-        val clock = FakeClock()
+        val clock = FakeClock(wallMs = 1_000L)
         val link = printer(clock, reply = frame(w = 29))
         val ex = assertThrows(BrotherException::class.java) { client(link, clock).print(m62, listOf(page)) }
         val f = ex.failure as BrotherFailure.WrongMedia
@@ -67,21 +68,21 @@ class BrotherPrinterClientTest {
     }
 
     @Test fun noMediaIsAnErrorNotAWrongRoll() {
-        val clock = FakeClock()
+        val clock = FakeClock(wallMs = 1_000L)
         val link = printer(clock, reply = frame(w = 0, t = 0))
         val ex = assertThrows(BrotherException::class.java) { client(link, clock).print(m62, listOf(page)) }
         assertThat((ex.failure as BrotherFailure.PrinterReported).errors).containsExactly(BrotherError.NO_MEDIA)
     }
 
     @Test fun mediaCheckCanBeSkipped() {
-        val clock = FakeClock()
+        val clock = FakeClock(wallMs = 1_000L)
         val link = printer(clock, reply = frame(w = 29))
         val r = client(link, clock).print(m62, listOf(page), checkMedia = false)
         assertThat(r.confirmed).isTrue()
     }
 
     @Test fun silentWifiPrinterIsSentUnconfirmed() {
-        val clock = FakeClock()
+        val clock = FakeClock(wallMs = 1_000L)
         val link = FakeLink(clock) // never answers
         val r = client(link, clock, requireStatus = false).print(m62, listOf(page))
         assertThat(r.confirmed).isFalse()
@@ -90,7 +91,7 @@ class BrotherPrinterClientTest {
     }
 
     @Test fun bluetoothRequiresAStatusReply() {
-        val clock = FakeClock()
+        val clock = FakeClock(wallMs = 1_000L)
         val link = FakeLink(clock)
         val ex = assertThrows(BrotherException::class.java) { client(link, clock, requireStatus = true).print(m62, listOf(page)) }
         assertThat(ex.failure).isEqualTo(BrotherFailure.NoStatus)
@@ -98,38 +99,38 @@ class BrotherPrinterClientTest {
     }
 
     @Test fun errorDuringPrintingIsReported() {
-        val clock = FakeClock()
+        val clock = FakeClock(wallMs = 1_000L)
         val link = printer(clock, completion = listOf(frame(type = 0x02, e1 = 0x04)))
         val ex = assertThrows(BrotherException::class.java) { client(link, clock).print(m62, listOf(page)) }
         assertThat((ex.failure as BrotherFailure.PrinterReported).errors).containsExactly(BrotherError.CUTTER_JAM)
     }
 
     @Test fun coverOpenedMidJobComesBackAsAnErrorStatusEvenWithoutTheErrorType() {
-        val clock = FakeClock()
+        val clock = FakeClock(wallMs = 1_000L)
         val link = printer(clock, completion = listOf(frame(type = 0x06, e2 = 0x10)))
         val ex = assertThrows(BrotherException::class.java) { client(link, clock).print(m62, listOf(page)) }
         assertThat((ex.failure as BrotherFailure.PrinterReported).errors).containsExactly(BrotherError.COVER_OPEN)
     }
 
     @Test fun completionStatusSplitAcrossReadsIsReassembled() {
-        val clock = FakeClock()
+        val clock = FakeClock(wallMs = 1_000L)
         val done = frame(type = 0x01)
         val link = printer(clock, completion = listOf(done.copyOfRange(0, 10), done.copyOfRange(10, 32)))
         assertThat(client(link, clock).print(m62, listOf(page)).confirmed).isTrue()
     }
 
     @Test fun printerThatNeverCompletesTimesOutWhenStatusIsRequiredElseCountsAsSent() {
-        val clock = FakeClock()
+        val clock = FakeClock(wallMs = 1_000L)
         val noDone = printer(clock, completion = emptyList())
         assertThat(client(noDone, clock).print(m62, listOf(page)).confirmed).isFalse()
-        val clock2 = FakeClock()
+        val clock2 = FakeClock(wallMs = 1_000L)
         val strict = printer(clock2, completion = emptyList())
         val ex = assertThrows(BrotherException::class.java) { client(strict, clock2, requireStatus = true).print(m62, listOf(page)) }
         assertThat(ex.failure).isEqualTo(BrotherFailure.TimedOut("completion"))
     }
 
     @Test fun dropWhileSendingIsADisconnect() {
-        val clock = FakeClock()
+        val clock = FakeClock(wallMs = 1_000L)
         val link = printer(clock).also { it.failWritesAfter = 2 }
         val ex = assertThrows(BrotherException::class.java) { client(link, clock).print(m62, listOf(page)) }
         assertThat(ex.failure).isInstanceOf(BrotherFailure.Disconnected::class.java)
@@ -155,7 +156,7 @@ class BrotherPrinterClientTest {
     }
 
     @Test fun queryStatusReturnsTheParsedReply() {
-        val clock = FakeClock()
+        val clock = FakeClock(wallMs = 1_000L)
         val s = client(printer(clock, reply = frame(w = 12, t = 0x4A)), clock).queryStatus()!!
         assertThat(s.loadedMedia(model)).isEqualTo(LoadedMedia.Known(BrotherMedias.byId("ql-c12")!!))
         assertThat(client(FakeLink(clock), clock).queryStatus()).isNull()

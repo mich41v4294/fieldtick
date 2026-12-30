@@ -7,12 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.crash.shareZip
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtTonalButton
@@ -46,7 +43,7 @@ fun GitHubReportDialog(
     val context = LocalContext.current
     when (state) {
         GitHubReportState.Idle -> Unit
-        GitHubReportState.Saving -> AlertDialog(
+        GitHubReportState.Saving -> FtAlertDialog(
             onDismissRequest = {},
             title = { Text(stringResource(R.string.ft_gh_report)) },
             text = {
@@ -58,7 +55,7 @@ fun GitHubReportDialog(
             },
             confirmButton = {},
         )
-        GitHubReportState.Failed -> AlertDialog(
+        GitHubReportState.Failed -> FtAlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.ft_gh_report)) },
             text = { Text(stringResource(if (detectorRequest) R.string.dreq_gh_failed else R.string.ft_gh_failed)) },
@@ -66,11 +63,11 @@ fun GitHubReportDialog(
         )
         is GitHubReportState.Saved -> {
             val title = stringResource(R.string.ft_crash_share_title)
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = onDismiss,
                 title = { Text(stringResource(R.string.ft_gh_report)) },
                 text = {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Column {
                         Text(stringResource(if (detectorRequest) R.string.dreq_gh_saved else R.string.ft_gh_saved, state.fileName), style = MaterialTheme.typography.bodyMedium)
                         Spacer(Modifier.size(12.dp))
                         Text(stringResource(if (detectorRequest) R.string.dreq_gh_checklist else R.string.ft_gh_checklist), style = MaterialTheme.typography.bodyMedium)
@@ -89,7 +86,7 @@ fun GitHubReportDialog(
                     }
                 },
                 confirmButton = {
-                    FilledTonalButton(onClick = { if (context.openInBrowser(state.url)) onOpened() else onNoBrowser() }) {
+                    FtTonalButton(onClick = { if (context.openInBrowser(state.url)) onOpened() else onNoBrowser() }) {
                         Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.ft_gh_open))
@@ -115,7 +112,7 @@ fun GitHubHelpLink(label: String, title: String, summary: String, modifier: Modi
     }
     // Tonal while something is actually failing (the map layers page), a quiet text link otherwise.
     if (tonal) {
-        androidx.compose.material3.FilledTonalButton(onClick = open, modifier = modifier) { Text(label) }
+        FtTonalButton(onClick = open, modifier = modifier) { Text(label) }
     } else {
         FtTonalButton(onClick = open, modifier = modifier) { Text(label) }
     }

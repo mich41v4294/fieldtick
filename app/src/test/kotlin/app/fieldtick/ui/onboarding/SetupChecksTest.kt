@@ -21,13 +21,11 @@ import app.fieldtick.settings.TtsVoiceLanguage
 import app.fieldtick.ui.device.FakeSurveyCommands
 import app.fieldtick.ui.device.FakeText
 import app.fieldtick.ui.device.fakeText
-import app.fieldtick.ui.diagnostics.UiPrefsAccess
+import app.fieldtick.testutil.FakeUiPrefs
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -161,17 +159,11 @@ class PermissionsViewModelTest {
         override fun stores(): StoreAvailability = storeAvailability
     }
 
-    private class FakePrefs : UiPrefsAccess {
-        val flow = MutableStateFlow(UiPrefs())
-        override val prefs: Flow<UiPrefs> get() = flow
-        override suspend fun update(transform: (UiPrefs) -> UiPrefs) = flow.update(transform)
-    }
-
     @Test fun `refresh re-reads the system and the watch row follows the survey state`() = runTest(main) {
         val survey = MutableStateFlow(SurveyState())
         val probe = FakeProbe(SetupSnapshot(sdkInt = 37, bluetoothGranted = false))
         val commands = FakeSurveyCommands()
-        val prefs = FakePrefs()
+        val prefs = FakeUiPrefs()
         val vm = PermissionsViewModel(survey, commands, probe, prefs, FakeText, io = main)
         backgroundScope.launch { vm.state.collect { } }
         vm.refresh()
@@ -191,7 +183,7 @@ class PermissionsViewModelTest {
     }
 
     @Test fun `ping fix marks the watch answered and safety acceptance persists`() = runTest(main) {
-        val prefs = FakePrefs()
+        val prefs = FakeUiPrefs()
         val vm = PermissionsViewModel(MutableStateFlow(SurveyState(watch = WatchInfo(nodes = listOf("w")))), FakeSurveyCommands(), FakeProbe(SetupSnapshot(sdkInt = 37)), prefs, FakeText, io = main)
         backgroundScope.launch { vm.state.collect { } }
         vm.refresh()
@@ -216,7 +208,7 @@ class PermissionsViewModelTest {
             ttsResult = TtsInventory(listOf(graphene), graphene.packageName),
             storeAvailability = StoreAvailability(play = false, fdroid = true),
         )
-        val prefs = FakePrefs()
+        val prefs = FakeUiPrefs()
         val vm = PermissionsViewModel(MutableStateFlow(SurveyState()), FakeSurveyCommands(), probe, prefs, FakeText, settingsFlow, io = main)
         backgroundScope.launch { vm.state.collect { } }
         vm.refresh()

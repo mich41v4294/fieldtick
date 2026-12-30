@@ -19,6 +19,7 @@ import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.GeoFix
 import app.fieldtick.ui.permissions.isGranted
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -60,7 +61,7 @@ class IntegrationHub(
         scope = scope,
         onDiscoveryTopicsChanged = { topics ->
             scope.launch {
-                runCatching { prefsStore.update { it.copy(haDiscoveryTopics = topics) } }
+                runCatchingCancellable { prefsStore.update { it.copy(haDiscoveryTopics = topics) } }
             }
         },
     )
@@ -320,7 +321,7 @@ class IntegrationHub(
             "io.homeassistant.companion.android.minimal",
         )
 
-        fun isLocalNetworkPermissionRequired(sdk: Int = Build.VERSION.SDK_INT): Boolean = sdk >= 37
+        fun isLocalNetworkPermissionRequired(sdk: Int = Build.VERSION.SDK_INT): Boolean = sdk >= Build.VERSION_CODES.CINNAMON_BUN
 
         fun isLocalNetworkPermissionGranted(context: Context, sdk: Int = Build.VERSION.SDK_INT): Boolean =
             if (!isLocalNetworkPermissionRequired(sdk)) {

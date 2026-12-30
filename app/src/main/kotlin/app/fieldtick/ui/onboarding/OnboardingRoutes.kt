@@ -2,7 +2,6 @@
 
 package app.fieldtick.ui.onboarding
 
-import app.fieldtick.designsystem.FtSnackbarHost
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -33,10 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Science
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -67,6 +63,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.fieldtick.FieldTickApp
 import app.fieldtick.R
 import app.fieldtick.app
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSnackbarHost
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.settings.PermissionsActions
 import app.fieldtick.settings.SetupItem
 import app.fieldtick.settings.TtsInstallOptionUi
@@ -81,8 +82,6 @@ import app.fieldtick.ui.connect.startActivitySafely
 import app.fieldtick.ui.device.showGateMessage
 import app.fieldtick.ui.settings.TtsLinks
 import kotlinx.coroutines.launch
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtTonalButton
 
 private enum class Step { WELCOME, SAFETY, SETUP, READY }
 
@@ -223,9 +222,9 @@ internal fun ReadyScreen(onFinish: () -> Unit, onTrySimulator: () -> Unit, onBac
             Text(stringResource(R.string.ft_setup_ready_body), style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant)
         }
             Spacer(Modifier.size(16.dp))
-            Button(onClick = onFinish, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_setup_ready_finish)) }
+            FtPrimaryButton(onClick = onFinish, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ft_setup_ready_finish)) }
             Spacer(Modifier.size(12.dp))
-            FilledTonalButton(onClick = onTrySimulator, modifier = Modifier.fillMaxWidth()) {
+            FtTonalButton(onClick = onTrySimulator, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Science, null, Modifier.size(18.dp))
                 Spacer(Modifier.size(8.dp))
                 Text(stringResource(R.string.ft_setup_ready_simulator))
@@ -233,7 +232,7 @@ internal fun ReadyScreen(onFinish: () -> Unit, onTrySimulator: () -> Unit, onBac
             Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.ft_setup_ready_sim_note), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             Spacer(Modifier.size(8.dp))
-            FtTonalButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.ft_setup_back)) }
+            FtTonalButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(app.fieldtick.designsystem.R.string.ft_ds_back)) }
         }
     }
 }
@@ -258,7 +257,7 @@ internal class SetupFixer(
                 else -> vm.refresh()
             }
             SetupItem.NOTIFICATIONS -> when {
-                Build.VERSION.SDK_INT >= 33 && s?.notificationPermission != true &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && s?.notificationPermission != true &&
                     !SurveyPermissions.permanentlyDenied(activity, Manifest.permission.POST_NOTIFICATIONS) ->
                     requestOrSettings(SurveyPermissions.notifications)
                 s != null && s.notificationsEnabled && !s.alarmChannelEnabled -> open(
@@ -274,7 +273,7 @@ internal class SetupFixer(
             }
             SetupItem.BATTERY_OPTIMISATION -> if (!BatteryExemption.request(context)) noApp()
             SetupItem.LIVE_UPDATES -> {
-                val opened = Build.VERSION.SDK_INT >= 36 && context.startActivitySafely(
+                val opened = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && context.startActivitySafely(
                     Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
                 )
                 if (!opened) openNotificationSettings()
@@ -320,7 +319,7 @@ internal class SetupFixer(
     @Composable
     fun Dialogs() {
         if (showWatchHelp) {
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { showWatchHelp = false },
                 title = { Text(stringResource(R.string.ft_setup_watch_fs_title)) },
                 text = { Text(stringResource(R.string.ft_setup_watch_fs_body)) },

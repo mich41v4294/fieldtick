@@ -1,6 +1,7 @@
 package app.fieldtick.model.board
 
-import java.security.MessageDigest
+import app.fieldtick.codec.Digests
+import app.fieldtick.codec.toHex
 
 /*
  * Outing archive: the plain, non-secret summary of a group outing that is kept in the normal (backed-up) database so
@@ -17,8 +18,8 @@ object ArchiveKeys {
     fun outing(outingHex: String): String = digest("outing", outingHex, "", 16)
 
     private fun digest(kind: String, a: String, b: String, bytes: Int): String {
-        val d = MessageDigest.getInstance("SHA-256").digest("ft-archive:$kind:$a:$b".toByteArray(Charsets.UTF_8))
-        return buildString { for (i in 0 until bytes) append("%02x".format(d[i].toInt() and 0xFF)) }
+        val d = Digests.sha256("ft-archive:$kind:$a:$b".toByteArray(Charsets.UTF_8))
+        return d.copyOf(bytes).toHex()
     }
 }
 

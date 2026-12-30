@@ -1,6 +1,5 @@
 package app.fieldtick.adb
 
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
@@ -155,22 +154,4 @@ object AdbProtocol {
         return out
     }
 
-    /** Accumulates WRTE payloads into a list of byte arrays (stdout of a shell stream, ...). */
-    class PayloadAccumulator {
-        private val chunks = mutableListOf<ByteArray>()
-        private var size = 0
-
-        fun add(payload: ByteArray) {
-            chunks += payload
-            size += payload.size
-        }
-
-        fun isEmpty(): Boolean = size == 0
-
-        fun toByteArray(): ByteArray {
-            val out = ByteArrayOutputStream(size)
-            for (c in chunks) out.write(c)
-            return out.toByteArray()
-        }
-    }
 }

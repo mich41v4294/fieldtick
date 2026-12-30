@@ -10,10 +10,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -23,16 +23,13 @@ import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,10 +51,12 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAction
 import app.fieldtick.designsystem.FtButtonKind
 import app.fieldtick.designsystem.FtButtonRow
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtModalSheet
+import app.fieldtick.model.SharingConfig
 import app.fieldtick.qr.label.PaperSize
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
-import app.fieldtick.model.SharingConfig
 import app.fieldtick.sessions.model.Catalogue
 import app.fieldtick.sessions.model.CatalogueItem
 import app.fieldtick.sessions.model.LabelOutputKind
@@ -87,7 +86,7 @@ fun MineralSheetSheet(
     onRequest: (MineralSheetRequest) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    FtModalSheet(onDismissRequest = onDismiss, scrollContent = false, padContent = false) {
         MineralSheetContent(items, display, onRequest)
     }
 }
@@ -155,19 +154,35 @@ fun MineralSheetContent(
         Text(stringResource(R.string.st_ms_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         if (items.size > 1) {
             Text(stringResource(R.string.st_ms_mode), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(selected = !grid, onClick = { grid = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) {
-                    Text(stringResource(R.string.st_ms_mode_page), maxLines = 2)
+            if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) {
+                // The segmented control has a fixed height: at large text the labels clip, so stack the two options instead.
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FtFilterChip(
+                        selected = !grid, onClick = { grid = false }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.st_ms_mode_page)) },
+                        leadingIcon = if (!grid) ({ Icon(Icons.Rounded.Done, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
+                    )
+                    FtFilterChip(
+                        selected = grid, onClick = { grid = true }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.st_ms_mode_grid)) },
+                        leadingIcon = if (grid) ({ Icon(Icons.Rounded.Done, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
+                    )
                 }
-                SegmentedButton(selected = grid, onClick = { grid = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) {
-                    Text(stringResource(R.string.st_ms_mode_grid), maxLines = 2)
+            } else {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SegmentedButton(selected = !grid, onClick = { grid = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) {
+                        Text(stringResource(R.string.st_ms_mode_page), maxLines = 2)
+                    }
+                    SegmentedButton(selected = grid, onClick = { grid = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) {
+                        Text(stringResource(R.string.st_ms_mode_grid), maxLines = 2)
+                    }
                 }
             }
         }
         Text(stringResource(R.string.st_ms_paper), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (p in PaperSize.entries) {
-                FilterChip(
+                FtFilterChip(
                     selected = paper == p,
                     onClick = { paperName = p.name },
                     label = { Text(stringResource(if (p == PaperSize.A4) R.string.st_ms_paper_a4 else R.string.st_ms_paper_letter)) },
@@ -226,7 +241,7 @@ fun MineralSheetContent(
 
 @Composable
 private fun OptionChip(label: Int, selected: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    FilterChip(
+    FtFilterChip(
         selected = selected,
         enabled = enabled,
         onClick = { onChange(!selected) },

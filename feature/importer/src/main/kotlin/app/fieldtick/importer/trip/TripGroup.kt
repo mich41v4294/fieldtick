@@ -1,5 +1,6 @@
 package app.fieldtick.importer.trip
 
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.export.KeptRange
 import app.fieldtick.export.SessionTrim
 import app.fieldtick.export.TrimSpec
@@ -8,13 +9,11 @@ import app.fieldtick.export.TripContent
 import app.fieldtick.export.TripFind
 import app.fieldtick.export.TripPrivacy
 import app.fieldtick.export.TripTrack
+import app.fieldtick.geo.DistanceAccumulator
+import app.fieldtick.geo.DistanceFilterConfig
 import java.security.MessageDigest
 import java.util.UUID
-import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 /** One fix of a group member's track (plain data: the importer module knows nothing of `:core:group`). */
 class GroupTripPoint(
@@ -179,13 +178,10 @@ object TripGroup {
         val n = pts.size
         val start = pts.first().tMs
         val end = max(pts.last().tMs, start)
-        var dist = 0.0
-        for (i in 1 until n) {
-            val d = meters(pts[i - 1], pts[i])
-            // A jump faster than a car on a walking track is a bad fix, not distance.
-            val dt = (pts[i].tMs - pts[i - 1].tMs).coerceAtLeast(1) / 1000.0
-            if (d / dt < 40.0) dist += d
-        }
+        // The shared jitter filter (`:core:geo`), so a friend's standing-still track adds no distance; a jump faster than a car is a bad fix.
+        val track = DistanceAccumulator(DistanceFilterConfig(maxSpeedMps = 40.0))
+        for (p in pts) track.add(p.tMs, p.lat, p.lon, p.accuracyM)
+        val dist = track.distanceM
         val dose = DoubleArray(n) { pts[it].doseRateMicroSvH?.takeIf { v -> v.isFinite() } ?: 0.0 }
         val cps = DoubleArray(n) { pts[it].cps?.takeIf { v -> v.isFinite() } ?: 0.0 }
         return TripTrack(
@@ -195,7 +191,7 @@ object TripGroup {
             startMs = start,
             endMs = end,
             deviceModel = "",
-            deviceDriver = "radiacode",
+            deviceDriver = DEFAULT_DRIVER,
             maxDoseRate = dose.maxOrNull() ?: 0.0,
             maxCps = cps.maxOrNull() ?: 0.0,
             sessionDoseMicroSv = 0.0,
@@ -211,15 +207,5 @@ object TripGroup {
             altitudeM = DoubleArray(n) { Double.NaN },
             author = m.name.trim().take(80),
         )
-    }
-
-    private fun meters(a: GroupTripPoint, b: GroupTripPoint): Double {
-        val r = 6_371_000.0
-        val p1 = Math.toRadians(a.lat)
-        val p2 = Math.toRadians(b.lat)
-        val dp = p2 - p1
-        val dl = Math.toRadians(b.lon - a.lon)
-        val h = sin(dp / 2) * sin(dp / 2) + cos(p1) * cos(p2) * sin(dl / 2) * sin(dl / 2)
-        return 2 * r * atan2(sqrt(h), sqrt(1 - h))
     }
 }

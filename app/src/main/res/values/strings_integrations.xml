@@ -10,4 +10,12 @@
     <string name="ft_mqtt_err_topic_wildcard">Base topic cannot contain wildcards</string>
     <string name="ft_mqtt_err_ca_empty">Custom CA PEM is empty</string>
     <string name="ft_mqtt_err_pin_empty">Pinned SHA-256 fingerprint is empty</string>
+    <string name="ft_bcast_sent_open">Sent an open broadcast (%1$s)</string>
+    <string name="ft_bcast_no_targets">No target packages configured in the allow-list</string>
+    <string name="ft_bcast_sent_permission">Sent permission-gated broadcast (%1$s)</string>
+    <string name="ft_mqtt_connected">Connected to %1$s (%2$d ms)</string>
+    <plurals name="ft_bcast_sent_explicit">
+        <item quantity="one">Sent an explicit broadcast to %1$d target package</item>
+        <item quantity="other">Sent an explicit broadcast to %1$d target packages</item>
+    </plurals>
 </resources>

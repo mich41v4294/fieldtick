@@ -236,6 +236,11 @@ internal data class TrackSummary(
     val profile: TrackProfile? = null,
     /** Full-resolution time index of the track for the timeline playback; null without a GPS fix. */
     val playback: app.fieldtick.sessions.playback.PlaybackTrack? = null,
+    /**
+     * Length of the track recomputed from the samples with the shared jitter filter; null without a position. It replaces the
+     * stored header distance, so a walk recorded standing still before the filter existed no longer shows kilometres.
+     */
+    val distanceM: Double? = null,
 )
 
 /** The key that tells [recordingAware] whether the session's data changed. */
@@ -314,7 +319,8 @@ class SessionDetailViewModel(
         val s = d.session
         val display = display(d.settings).let { disp -> d.blur?.let { disp.copy(defaultBlurMeters = it) } ?: disp }
         SessionDetailUiState(
-            header = s?.let { SessionsMapper.header(it, d.settings.alarm, d.transport) },
+            header = s?.let { SessionsMapper.header(it, d.settings.alarm, d.transport) }
+                ?.let { h -> track?.distanceM?.let { h.copy(distanceM = it) } ?: h },
             chart = chartPoints,
             // The recorded CONNECTED transport wins over the driver-id inference (dual-transport
             // drivers such as ScintiCore: WIM BLE vs DPU UART).
@@ -475,6 +481,7 @@ class SessionDetailViewModel(
                 track = t.track.map { MapTrackPoint(it.lat, it.lon, it.doseRateMicroSvH, elapsedMs = it.elapsedMs, wallMs = it.wallMs) },
                 profile = t.profile,
                 playback = t.playback,
+                distanceM = t.distanceM,
             )
         }
     }

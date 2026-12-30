@@ -6,9 +6,10 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
-import android.os.Build
 import app.fieldtick.engine.android.BroadcastRegistration
 import app.fieldtick.engine.android.registerBroadcast
+import app.fieldtick.engine.android.BroadcastSource
+import androidx.core.content.IntentCompat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -70,8 +71,8 @@ class UsbDeviceMonitor(
         // System-protected USB broadcasts.
         // App-private permission callback sent with explicit package.
         registrations = listOf(
-            context.registerBroadcast(attachFilter, exported = true, onReceive = ::onAttachBroadcast),
-            context.registerBroadcast(IntentFilter(ACTION_USB_PERMISSION), exported = false, onReceive = ::onPermissionBroadcast),
+            context.registerBroadcast(attachFilter, BroadcastSource.System, onReceive = ::onAttachBroadcast),
+            context.registerBroadcast(IntentFilter(ACTION_USB_PERMISSION), BroadcastSource.App, onReceive = ::onPermissionBroadcast),
         )
     }
 
@@ -152,12 +153,7 @@ class UsbDeviceMonitor(
     }
 
     private fun usbDeviceExtra(intent: Intent): UsbDevice? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
-        }
+        IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
 
     companion object {
         const val ACTION_USB_PERMISSION = "app.fieldtick.USB_PERMISSION"

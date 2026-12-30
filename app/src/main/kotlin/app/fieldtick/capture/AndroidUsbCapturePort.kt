@@ -11,6 +11,7 @@ import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import app.fieldtick.engine.android.withBroadcast
+import app.fieldtick.engine.android.BroadcastSource
 import app.fieldtick.usb.UsbProbeTables
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import kotlinx.coroutines.CompletableDeferred
@@ -112,7 +113,7 @@ class AndroidUsbCapturePort(
     private suspend fun requestPermission() {
         val granted = CompletableDeferred<Boolean>()
         val action = "app.fieldtick.USB_CAPTURE_PERMISSION"
-        context.withBroadcast(IntentFilter(action), onReceive = { i -> granted.complete(i.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) }) {
+        context.withBroadcast(IntentFilter(action), BroadcastSource.App, onReceive = { i -> granted.complete(i.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) }) {
             val pi = PendingIntent.getBroadcast(context, device.deviceId, Intent(action).setPackage(context.packageName), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             manager.requestPermission(device, pi)
             val ok = withTimeoutOrNull(60_000) { granted.await() } ?: false

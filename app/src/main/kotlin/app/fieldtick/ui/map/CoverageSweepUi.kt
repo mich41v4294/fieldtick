@@ -1,30 +1,24 @@
 package app.fieldtick.ui.map
 
-import androidx.compose.foundation.clickable
+import app.fieldtick.model.coverage.AreaCoverageResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Texture
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -34,12 +28,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,10 +43,14 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtMapDetailSheet
+import app.fieldtick.designsystem.FtMapSheet
+import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.map.GeoMath
-import app.fieldtick.model.coverage.Geo
 import app.fieldtick.model.coverage.GeoPoint
 import app.fieldtick.model.coverage.GeoPolygon
 import java.util.Locale
@@ -203,14 +199,26 @@ internal fun CoverageBottomCard(c: CoverageSweepController, modifier: Modifier =
     ui.endSweep?.let { SweepEndDialog(c, it) }
 }
 
+/**
+ * The card of every coverage / sweep tool, drawn in the shared map window ([FtMapSheet]). A panel the user may put away
+ * passes [onClose] and a [title]: it gets the handle, the close button and pull-down-to-close, and its body scrolls inside
+ * [maxHeight]. A running tool (drawing, walking, a sweep in progress, a decision to take) leaves [onClose] null: the card stays
+ * until the tool's own buttons end it, and [content] arranges itself (it may scroll with `weight(1f, fill = false)`).
+ */
 @Composable
-internal fun ToolCard(modifier: Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Card(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-    ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+internal fun ToolCard(
+    modifier: Modifier,
+    onClose: (() -> Unit)? = null,
+    title: String? = null,
+    maxHeight: Dp = Dp.Unspecified,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (onClose != null && title != null) {
+        FtMapDetailSheet(title = title, onClose = onClose, modifier = modifier, maxHeight = maxHeight) { content() }
+    } else {
+        FtMapSheet(onClose = onClose, modifier = modifier, maxHeight = maxHeight, scrollContent = false) {
+            Column(Modifier.padding(start = FtSpacing.l, end = FtSpacing.l, bottom = FtSpacing.l), verticalArrangement = Arrangement.spacedBy(FtSpacing.s)) { content() }
+        }
     }
 }
 
@@ -252,7 +260,7 @@ internal fun NameDialog(
 ) {
     var name by remember { mutableStateOf(defaultName) }
     val duplicate = AreaNames.isDuplicate(name, existingNames)
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -267,6 +275,25 @@ internal fun NameDialog(
 }
 
 /** A saved area's panel: how much is covered, when it was last swept, and what can be done with it. */
+/**
+ * The covered percent of the open area. While it is still being measured (seconds for a large area) the block keeps exactly
+ * the height it has afterwards: it used to grow when the result arrived, which moved the buttons under the finger and
+ * cancelled a first tap on "Plan a sweep".
+ */
+@Composable
+internal fun AreaCoverageSummary(cov: AreaCoverageResult?) {
+    val headline = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (cov == null) {
+            Text(stringResource(R.string.ft_cov_panel_measuring), style = headline, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        } else {
+            Text(stringResource(R.string.ft_cov_percent_covered, cov.percent.roundToInt()) + if (cov.sampled) " · " + stringResource(R.string.ft_cov_estimate) else "", style = headline)
+            LinearProgressIndicator(progress = { (cov.percent / 100.0).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AreaPanelCard(c: CoverageSweepController, area: AreaRow, modifier: Modifier) {
@@ -274,20 +301,10 @@ private fun AreaPanelCard(c: CoverageSweepController, area: AreaRow, modifier: M
     var confirmDelete by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     val copyName = stringResource(R.string.ft_cov_copy_name, area.name)
-    ToolCard(modifier.heightIn(max = 520.dp)) {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(area.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val cov = ui.panelCoverage
+    ToolCard(modifier, onClose = c::closeArea, title = area.name, maxHeight = 520.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(areaSubtitle(area), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (cov == null) {
-                Text(stringResource(R.string.ft_cov_panel_measuring), style = MaterialTheme.typography.bodyMedium)
-            } else {
-                Text(
-                    stringResource(R.string.ft_cov_percent_covered, cov.percent.roundToInt()) + if (cov.sampled) " · " + stringResource(R.string.ft_cov_estimate) else "",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-                )
-                LinearProgressIndicator(progress = { (cov.percent / 100.0).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-            }
+            AreaCoverageSummary(ui.panelCoverage)
             if (ui.sweepFailed) Warning(stringResource(R.string.ft_cov_failed))
             Button(onClick = { c.openPlan(area.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.ft_cov_plan_sweep)) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -300,14 +317,12 @@ private fun AreaPanelCard(c: CoverageSweepController, area: AreaRow, modifier: M
                     onClick = { confirmDelete = true }, modifier = Modifier.heightIn(min = 48.dp),
                     colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { Text(stringResource(R.string.ft_cov_delete)) }
-                Spacer(Modifier.weight(1f))
-                OutlinedButton(onClick = c::closeArea, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_close)) }
             }
         }
     }
     if (renaming) NameDialog(defaultName = area.name, existingNames = ui.areas.filter { it.id != area.id }.map { it.name }, title = stringResource(R.string.ft_cov_rename_title), onDismiss = { renaming = false }) { c.renameArea(area.id, it); renaming = false }
     if (confirmDelete) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(stringResource(R.string.ft_cov_delete_title)) },
             text = { Text(stringResource(R.string.ft_cov_delete_body, area.name)) },
@@ -390,11 +405,11 @@ internal fun durationText(ms: Long): String {
 @Composable
 internal fun SweepEndDialog(c: CoverageSweepController, s: SweepSummary) {
     val locale = LocalConfiguration.current.locales[0]
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = c::dismissEnd,
         title = { Text(if (s.ended) stringResource(R.string.ft_cov_sum_title, s.areaName) else stringResource(R.string.ft_cov_end_title)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (!s.ended) Text(stringResource(R.string.ft_cov_end_body), style = MaterialTheme.typography.bodyMedium)
                 Text(stringResource(R.string.ft_cov_sum_covered, s.percent), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
                 Text(stringResource(R.string.ft_cov_sum_lines, s.linesDone, s.linesTotal), style = MaterialTheme.typography.bodyMedium)

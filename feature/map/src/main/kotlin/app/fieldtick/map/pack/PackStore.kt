@@ -1,5 +1,8 @@
 package app.fieldtick.map.pack
 
+import app.fieldtick.json.bool
+import app.fieldtick.json.longOrNull
+import app.fieldtick.json.str
 import app.fieldtick.map.GeoBounds
 import app.fieldtick.map.MapLayerSelection
 import kotlinx.serialization.json.Json
@@ -118,10 +121,6 @@ class PackStore(private val file: File) {
             })
         }
 
-        private fun JsonObject.str(k: String) = this[k]?.takeIf { it !is JsonNull }?.jsonPrimitive?.contentOrNull
-        private fun JsonObject.lng(k: String) = this[k]?.takeIf { it !is JsonNull }?.jsonPrimitive?.longOrNull
-        private fun JsonObject.bool(k: String) = this[k]?.jsonPrimitive?.booleanOrNull ?: false
-
         private fun unpack(o: JsonObject): OfflinePack {
             fun dbl(k: String) = o.getValue(k).jsonPrimitive.doubleOrNull!!
             return OfflinePack(
@@ -131,9 +130,9 @@ class PackStore(private val file: File) {
                 baseMapId = o.str("base")!!,
                 layers = MapLayerSelection(o.bool("lidar"), o.bool("sat"), o.bool("ter"), o.bool("tour")),
                 includeDem = o.bool("dem"), includeCommunity = o.bool("comm"),
-                savedAreaId = o.lng("area"),
-                createdMs = o.lng("created") ?: 0, updatedMs = o.lng("updated") ?: 0, completedMs = o.lng("completed"),
-                estimatedBytes = o.lng("est") ?: 0, regionId = o.lng("region"), demKey = o.str("demKey").orEmpty(),
+                savedAreaId = o.longOrNull("area"),
+                createdMs = o.longOrNull("created") ?: 0, updatedMs = o.longOrNull("updated") ?: 0, completedMs = o.longOrNull("completed"),
+                estimatedBytes = o.longOrNull("est") ?: 0, regionId = o.longOrNull("region"), demKey = o.str("demKey").orEmpty(),
                 paused = o.bool("paused"), refreshing = o.bool("refr"),
                 steps = o["steps"]?.jsonArray.orEmpty().mapNotNull { e ->
                     val s = e.jsonObject
@@ -141,7 +140,7 @@ class PackStore(private val file: File) {
                     PackStep(
                         kind,
                         StepState.entries.firstOrNull { it.name == s.str("st") } ?: StepState.PENDING,
-                        s.lng("b") ?: 0,
+                        s.longOrNull("b") ?: 0,
                         s.str("skip")?.let { n -> SkipReason.entries.firstOrNull { it.name == n } },
                         s.str("err"), s.str("d"),
                     )

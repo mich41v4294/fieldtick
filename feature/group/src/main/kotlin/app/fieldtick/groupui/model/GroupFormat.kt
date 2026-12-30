@@ -8,6 +8,9 @@ object GroupFormat {
     const val STALE_WINDOW_MS = 10 * 60_000L
     const val NAME_MAX = 24
 
+    /** Outings carry a longer name (the offered "Outing · Dec 29, 10:39 PM" must fit); the group engine caps the same way. */
+    const val OUTING_NAME_MAX = 40
+
     fun freshness(lastHeardMs: Long?, nowMs: Long): Freshness {
         if (lastHeardMs == null) return Freshness.OFFLINE
         val age = (nowMs - lastHeardMs).coerceAtLeast(0)
@@ -31,8 +34,12 @@ object GroupFormat {
         return if (cps.size <= NAME_MAX) one else String(cps, 0, NAME_MAX).trim()
     }
 
-    /** Age in whole minutes for "last seen N min ago"; hours/days are the screen's job. */
-    fun ageMinutes(lastHeardMs: Long, nowMs: Long): Long = ((nowMs - lastHeardMs).coerceAtLeast(0)) / 60_000L
+    /** [cleanName] for an outing: [OUTING_NAME_MAX] code points. */
+    fun cleanOutingName(raw: String): String {
+        val one = raw.trim().replace(Regex("\\s+"), " ")
+        val cps = one.codePoints().toArray()
+        return if (cps.size <= OUTING_NAME_MAX) one else String(cps, 0, OUTING_NAME_MAX).trim()
+    }
 
     /** The compass point (0 = N, 1 = NE, ... 7 = NW) nearest to [bearingDeg]. */
     fun compassPoint(bearingDeg: Double): Int = (((bearingDeg % 360 + 360) % 360) / 45.0).roundToInt() % 8

@@ -1,5 +1,6 @@
 package app.fieldtick.ui.onboarding
 
+import android.os.Build
 import androidx.annotation.StringRes
 import app.fieldtick.R
 import app.fieldtick.settings.PermissionsUiState
@@ -69,7 +70,7 @@ object SetupChecks {
                 if (s.ignoringBatteryOptimisations) SetupCheck(item, SetupStatus.OK, R.string.ft_setup_detail_battery_ok)
                 else SetupCheck(item, SetupStatus.RECOMMENDED, R.string.ft_setup_detail_battery_missing)
             SetupItem.LIVE_UPDATES -> when {
-                s.sdkInt < 36 || s.canPostPromoted == null -> SetupCheck(item, SetupStatus.UNKNOWN, R.string.ft_setup_detail_live_unsupported)
+                s.sdkInt < Build.VERSION_CODES.BAKLAVA || s.canPostPromoted == null -> SetupCheck(item, SetupStatus.UNKNOWN, R.string.ft_setup_detail_live_unsupported)
                 s.canPostPromoted && s.notificationsEnabled -> SetupCheck(item, SetupStatus.OK, R.string.ft_setup_detail_live_ok)
                 else -> SetupCheck(item, SetupStatus.RECOMMENDED, R.string.ft_setup_detail_live_off)
             }

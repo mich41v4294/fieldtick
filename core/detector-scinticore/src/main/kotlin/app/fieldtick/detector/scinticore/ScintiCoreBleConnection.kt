@@ -37,22 +37,20 @@ import app.fieldtick.detector.RestoreStatus
 import app.fieldtick.detector.SettingKeys
 import app.fieldtick.detector.SettingsRestore
 import app.fieldtick.detector.SpectrumInfo
-import app.fieldtick.detector.TransportEvent
-import kotlinx.coroutines.CancellationException
+import app.fieldtick.detector.bestEffort
+import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.UUID
 
 /**
  * ScintiCore over the WIM BLE GATT service ([ScintiCoreWim]).
@@ -143,20 +141,14 @@ class ScintiCoreBleConnection(
                 }
             }
         }
-        transport.setLinkListener { ev ->
-            when (ev) {
-                is TransportEvent.Disconnected ->
-                    // After a power-off the graceful shutdown drops the link ~3 s later: that is a
-                    // successful command, not a link loss — complete the stream normally.
-                    if (poweredOffByUser && !poweredOffSeen) {
-                        poweredOffSeen = true
-                        data.trySend(Inbound.PoweredOff)
-                    } else abort("link lost: ${ev.reason}")
-                is TransportEvent.Detached -> abort("detached: ${ev.reason}")
-                is TransportEvent.PermissionLost -> abort("permission lost: ${ev.reason}")
-                is TransportEvent.BlockedWhileLocked -> abort(ev.reason)
-                is TransportEvent.MtuChanged -> Unit
-            }
+        abortOnLinkEvents(transport) {
+            // After a power-off the graceful shutdown drops the link ~3 s later: that is a
+            // successful command, not a link loss — complete the stream normally.
+            if (poweredOffByUser && !poweredOffSeen) {
+                poweredOffSeen = true
+                data.trySend(Inbound.PoweredOff)
+                true
+            } else false
         }
     }
 
@@ -178,14 +170,8 @@ class ScintiCoreBleConnection(
         }
     }
 
-    /** Optional read: null on any failure, but a cancelled coroutine must stay cancelled. */
-    private inline fun <T> bestEffort(block: () -> T): T? =
-        try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-
     override fun onAbort(reason: String) {
-        val e = DetectorLinkLostException(reason)
-        data.close(e)
-        clicks.close(e)
+        val e = failChannels(reason, data, clicks)
         pending?.done?.completeExceptionally(e)
     }
 
@@ -312,15 +298,12 @@ class ScintiCoreBleConnection(
     private suspend fun kotlinx.coroutines.flow.FlowCollector<DetectorEvent>.streamLoop() {
         while (true) {
             checkStreamUsable()
-            val item = try {
-                // Telemetry / control first (select prefers the earlier clause), so a click flood cannot starve them.
+            // Telemetry / control first (select prefers the earlier clause), so a click flood cannot starve them.
+            val item = receiveOrLinkLost(usable = ::checkStreamUsable) {
                 select<Inbound> {
                     data.onReceive { it }
                     clicks.onReceive { it }
                 }
-            } catch (e: ClosedReceiveChannelException) {
-                checkStreamUsable()
-                throw DetectorLinkLostException("closed")
             }
             val now = env.clock.elapsedMs()
             val wall = env.clock.wallMs()
@@ -366,18 +349,17 @@ class ScintiCoreBleConnection(
 
     // ---- commands ----------------------------------------------------------------------------------------------
 
+    override suspend fun settingsValues(): Map<String, String> = readDeviceSettings().toValues()
+
     @Suppress("UNCHECKED_CAST")
     override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
         is DetectorCommand.ReadSpectrum -> readSpectrum(command.accumulated) as R
         DetectorCommand.ResetSpectrum -> resetSpectrum() as R
         is DetectorCommand.SetSoundEnabled -> setSoundEnabled(command.on) as R
         DetectorCommand.ReadDeviceSettings -> readDeviceSettings() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), readDeviceSettings().toValues()) as R
-        DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
-        is DetectorCommand.ReadDiagnostics -> diagnostics() as R
         is DetectorCommand.RestoreSettings -> restoreSettings(command) as R
         is DetectorCommand.PowerOff -> powerOff() as R
-        else -> throw IllegalStateException("${command.name} reached perform() without capability")
+        else -> super.perform(command)
     }
 
     private suspend fun readSpectrum(accumulated: Boolean): DetectorSpectrum {
@@ -450,7 +432,7 @@ class ScintiCoreBleConnection(
      * snapshot is reported as skipped, never silently written.
      */
     private suspend fun restoreSettings(command: DetectorCommand.RestoreSettings): RestoreReport {
-        val id = identity!!
+        val id = ident
         val snap = command.snapshot
         val settings = readDeviceSettings()
         val current = settings.toValues()
@@ -582,14 +564,14 @@ class ScintiCoreBleConnection(
         return PowerOffResult(acknowledged = true)
     }
 
-    private fun firmwareInfo() = FirmwareInfo(
-        components = identity!!.firmware,
+    override suspend fun readFirmwareInfo() = FirmwareInfo(
+        components = ident.firmware,
         details = listOf(DiagnosticEntry("fw.update_path", "Firmware update", ScintiCoreCommon.UPDATE_PATH_NOTE)),
         updatePath = FirmwareUpdatePath.Unknown,
     )
 
-    private suspend fun diagnostics(): DetectorDiagnostics {
-        val id = identity!!
+    override suspend fun readDiagnostics(experimental: Boolean): DetectorDiagnostics {
+        val id = ident
         val t = lastTelemetry
         val hw = hwStats
         val det = detConfig
@@ -598,13 +580,7 @@ class ScintiCoreBleConnection(
         return DetectorDiagnostics(
             identity = id,
             sections = listOf(
-                DiagnosticSection(DiagnosticSectionId.IDENTITY, listOf(
-                    DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", id.vendor),
-                    DiagnosticEntry(DiagnosticKeys.MODEL, "Model", id.model),
-                    DiagnosticEntry(DiagnosticKeys.SERIAL, "Serial number", id.serial, sensitive = true),
-                    DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
-                    DiagnosticEntry("link.mode", "Link", "BLE (WIM)"),
-                )),
+                identitySection(extras = listOf(DiagnosticEntry("link.mode", "Link", "BLE (WIM)"))),
                 DiagnosticSection(DiagnosticSectionId.FIRMWARE, listOf(
                     DiagnosticEntry(DiagnosticKeys.FW_APPLICATION, "Firmware", id.applicationFirmware?.version ?: "?"),
                     DiagnosticEntry(DiagnosticKeys.FW_OTA_POSSIBLE, "In-app firmware update", "no"),
@@ -646,7 +622,7 @@ class ScintiCoreBleConnection(
                     add(DiagnosticEntry("link.discarded", "Discarded frames/bytes", "$discarded"))
                 }),
             ),
-            firmware = firmwareInfo(),
+            firmware = readFirmwareInfo(),
             registers = null,
             configurationText = null,
             collectedAtWallMs = env.clock.wallMs(),

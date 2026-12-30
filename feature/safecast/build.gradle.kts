@@ -27,6 +27,7 @@ dependencies {
     implementation(libs.okhttp)
     // JSON tree API only (no compiler plugin).
     implementation(libs.kotlinx.serialization.json)
+    implementation(project(":core:json"))
 
     testImplementation(project(":feature:community-testkit"))
     testImplementation(libs.junit)

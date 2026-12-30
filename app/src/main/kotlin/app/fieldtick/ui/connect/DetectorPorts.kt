@@ -1,9 +1,12 @@
 package app.fieldtick.ui.connect
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
 import android.content.Context
 import app.fieldtick.FieldTickApp
 import app.fieldtick.R
 import app.fieldtick.companion.DetectorCompanion
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.session.Target
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -34,13 +37,13 @@ interface CompanionPort {
 }
 
 class AppDetectorMemory(private val app: FieldTickApp) : DetectorMemory {
-    private val displayPrefs get() = app.getSharedPreferences("device_display", Context.MODE_PRIVATE)
+    private val displayPrefs get() = SharedPreferencesKeyValueStore.open(app, PrefsFiles.DEVICE_DISPLAY)
 
     override suspend fun savedTarget(): Target? = withContext(Dispatchers.IO) { app.savedTarget() }
 
     override suspend fun forget() = withContext(Dispatchers.IO) {
         app.forgetTarget()
-        runCatching { app.graph.knownDetectors.forget() }
+        runCatchingCancellable { app.graph.knownDetectors.forget() }
         try {
             app.graph.dataAsync().settings.updateDevice { it.copy(lastDeviceAddress = null, lastDeviceName = null) }
         } catch (e: CancellationException) {
@@ -62,10 +65,10 @@ class AppDetectorMemory(private val app: FieldTickApp) : DetectorMemory {
     }
 
     override suspend fun saveDisplay(serial: String, memory: DisplayMemory) = withContext(Dispatchers.IO) {
-        displayPrefs.edit().apply {
+        displayPrefs.edit(commit = true) {
             memory.brightness?.let { putInt("brt:$serial", it) }
             memory.autoOffS?.let { putInt("off:$serial", it) }
-        }.commit()
+        }
         Unit
     }
 }

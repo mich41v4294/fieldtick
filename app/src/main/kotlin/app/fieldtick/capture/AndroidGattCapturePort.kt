@@ -11,6 +11,7 @@ import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import android.os.Build
 import app.fieldtick.detector.GattProfile
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -92,7 +93,7 @@ class AndroidGattCapturePort(
         gatt = g
         connected.await()
         delay(300) // avoids sporadic 133/129 on some phones, as GattTransport does
-        runCatching { op("mtu", 3_000) { g.requestMtu(247) } }
+        runCatchingCancellable { op("mtu", 3_000) { g.requestMtu(247) } }
         if (!g.discoverServices()) error("service discovery refused")
         val st = withTimeoutOrNull(12_000) { discovered.await() } ?: error("service discovery timed out")
         if (st != BluetoothGatt.GATT_SUCCESS) error("service discovery failed (status $st)")

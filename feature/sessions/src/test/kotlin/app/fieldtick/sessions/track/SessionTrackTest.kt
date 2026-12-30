@@ -30,8 +30,8 @@ class SessionTrackTest {
         assertThat(p.totalDistanceM).isWithin(60.0).of(399 * 5.56)
     }
 
-    @Test fun missingAccuracyCountsAsTenMetres() {
-        // 10 m is inside the gate: an import without accuracy keeps its distance.
+    @Test fun missingAccuracyFallsBackToMinimumStepRule() {
+        // An import without accuracy keeps its distance.
         val noAcc = climb().map { it.copy(accuracyM = null) }
         assertThat(SessionTrack.profileOf(noAcc)!!.totalDistanceM).isWithin(60.0).of(399 * 5.56)
     }
@@ -43,7 +43,7 @@ class SessionTrackTest {
         assertThat(d[0]).isEqualTo(0.0)
         for (i in 1 until d.size) assertThat(d[i]).isAtLeast(d[i - 1])
         assertThat(d[30]).isEqualTo(d[29]) // the poor fix adds nothing
-        assertThat(d.last()).isWithin(15.0).of(59 * 5.56)
+        assertThat(d.last()).isWithin(25.0).of(59 * 5.56)
     }
 
     @Test fun summaryWithoutAnyValidPositionHasNoTrack() {

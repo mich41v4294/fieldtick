@@ -8,6 +8,7 @@ import app.fieldtick.model.CustomMapPathKind
 import app.fieldtick.model.CustomMapPoint
 import app.fieldtick.model.CustomMapSegment
 import app.fieldtick.model.CustomMapStyle
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
@@ -35,7 +36,7 @@ internal object SharedTripTracks {
             val points = ArrayList<CustomMapPoint>()
             var after = 0L
             while (true) {
-                val page = runCatching { samplesAfter(s.id, after, PAGE) }.getOrDefault(emptyList())
+                val page = runCatchingCancellable { samplesAfter(s.id, after, PAGE) }.getOrDefault(emptyList())
                 if (page.isEmpty()) break
                 after = page.last().rowId
                 for (p in page) {

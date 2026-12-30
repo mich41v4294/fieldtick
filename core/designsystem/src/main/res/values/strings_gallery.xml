@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Component gallery (previews and screenshot scenes): translated so the Czech and Slovak scenes really are Czech and Slovak. -->
+    <string name="ft_gal_title">Component gallery</string>
+    <string name="ft_gal_subtitle">Material 3 Expressive building blocks</string>
+    <string name="ft_gal_share">Share</string>
+    <string name="ft_gal_alarms">Alarms</string>
+    <string name="ft_gal_alarms_note">Thresholds apply to every connected detector.</string>
+    <string name="ft_gal_phone_alarms">Phone alarms</string>
+    <string name="ft_gal_phone_alarms_sum">Sound and vibration on this phone</string>
+    <string name="ft_gal_volume">Alarm volume</string>
+    <string name="ft_gal_volume_sum">Follows the system alarm stream</string>
+    <string name="ft_gal_threshold">Warning threshold</string>
+    <string name="ft_gal_threshold_value">1.0\u00A0μSv/\u2060h</string>
+    <string name="ft_gal_threshold_sum">Tap to change</string>
+    <string name="ft_gal_layers">Map layers</string>
+    <string name="ft_gal_layers_sum">Base map, overlays</string>
+    <string name="ft_gal_units">Units</string>
+    <string name="ft_gal_unit_usv">Microsievert per hour</string>
+    <string name="ft_gal_unit_cps">Counts per second</string>
+    <string name="ft_gal_unit_cps_sum">Raw detector counts</string>
+    <string name="ft_gal_unit_disabled">Disabled option</string>
+    <string name="ft_gal_status">Status</string>
+    <string name="ft_gal_status_note">Chips describe state; they are never buttons.</string>
+    <string name="ft_gal_st_connected">Connected</string>
+    <string name="ft_gal_st_low_battery">Low battery</string>
+    <string name="ft_gal_st_link_lost">Link lost</string>
+    <string name="ft_gal_st_offline">Offline</string>
+    <string name="ft_gal_st_syncing">Syncing</string>
+    <string name="ft_gal_st_simulator">Simulator</string>
+    <string name="ft_gal_lv_normal">Normal</string>
+    <string name="ft_gal_lv_notice">Notice</string>
+    <string name="ft_gal_lv_warning">Warning</string>
+    <string name="ft_gal_lv_danger">Danger</string>
+    <string name="ft_gal_lv_lost">Connection lost</string>
+    <string name="ft_gal_live_values">Live values</string>
+    <string name="ft_gal_hero_value">0.12</string>
+    <string name="ft_gal_count_rate">Count rate</string>
+    <string name="ft_gal_detector_temp">Detector temperature</string>
+    <string name="ft_gal_members">Members</string>
+    <string name="ft_gal_tile_cps">14.2</string>
+</resources>

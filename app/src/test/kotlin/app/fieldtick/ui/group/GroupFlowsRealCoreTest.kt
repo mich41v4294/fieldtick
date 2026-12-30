@@ -54,7 +54,10 @@ class GroupFlowsRealCoreTest {
 
     private val transports = MutableStateFlow(listOf(TransportStatusUi(TransportKind.NEARBY), TransportStatusUi(TransportKind.LAN)))
 
-    private fun ui(n: SimNode) = CoreGroupUiRepository(n.repo, net.scopeFor(), transports, nowMs = { net.wallNow() })
+    /** Actions run on the simulation's virtual-time dispatcher (production uses Dispatchers.Default for Keystore signing). */
+    private fun simDispatcher() = net.scopeFor().coroutineContext[kotlin.coroutines.ContinuationInterceptor] as kotlinx.coroutines.CoroutineDispatcher
+
+    private fun ui(n: SimNode) = CoreGroupUiRepository(n.repo, net.scopeFor(), transports, nowMs = { net.wallNow() }, actionDispatcher = simDispatcher())
 
     @Before fun setUp() {
         net = SimNetwork(31)

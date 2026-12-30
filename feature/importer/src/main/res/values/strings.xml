@@ -175,7 +175,6 @@
     <string name="imp_msg_gpx_oom">Not enough memory to import GPX. Try a smaller file.</string>
     <string name="imp_msg_gpx_failed">Failed to import GPX</string>
     <string name="imp_msg_gpx_invalid">Not a valid GPX file: the XML is damaged or incomplete.</string>
-    <string name="imp_msg_gpx_oom_mib">This device does not have enough memory to import a %1$d MiB GPX. Try a smaller file.</string>
     <string name="imp_msg_gpx_too_large">GPX file exceeds the %1$d MiB limit (%2$d bytes); this file is %3$d MiB.</string>
     <string name="imp_msg_gpx_empty">GPX contains no importable geographic items</string>
     <string name="imp_msg_img_find_missing">Selected find no longer exists.</string>
@@ -226,9 +225,12 @@
     <string name="imp_msg_cfgdec_too_large">Detector config exceeds %1$d bytes</string>
     <string name="imp_msg_cfgdec_not_json">Not a valid JSON object</string>
     <string name="imp_msg_cfgdec_not_config">Not a FieldTick detector config file</string>
-    <string name="imp_msg_cfgdec_version">Unsupported detector config version: %1$d</string>
+    <string name="imp_msg_cfgdec_version">Unsupported detector config version (only version 1 is supported)</string>
     <string name="imp_msg_cfgdec_driver">Missing or invalid driverId</string>
     <string name="imp_msg_cfgdec_no_config">Missing “config” object</string>
+    <string name="imp_msg_cfgdec_name">Missing or empty detector name</string>
+    <string name="imp_msg_cfgdec_deep">Detector config is nested too deeply</string>
+    <string name="imp_msg_cfgdec_string">Detector config contains a text longer than %1$d characters</string>
     <!-- Shared trips (*.fieldtick) -->
     <string name="imp_kind_trip">Shared trip</string>
     <string name="imp_trip_from">From %1$s</string>

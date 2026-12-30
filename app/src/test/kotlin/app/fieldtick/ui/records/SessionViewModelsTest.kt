@@ -5,6 +5,7 @@ import app.fieldtick.R
 import app.fieldtick.data.db.EventKinds
 import app.fieldtick.model.SamplePoint
 import app.fieldtick.data.db.SessionEvent
+import app.fieldtick.export.BgeigieLogReader
 import app.fieldtick.export.CoordinateBlur
 import app.fieldtick.export.CsvWriter
 import app.fieldtick.export.RcTrackReader
@@ -208,6 +209,14 @@ class SessionViewModelsTest : RecordsTestBase() {
                     assertThat(d.getElementsByTagNameNS("*", "wpt").length).isEqualTo(1)
                 }
                 SessionExportFormat.KML -> assertThat(xml(share.file).getElementsByTagNameNS("*", "Placemark").length).isAtLeast(2)
+                SessionExportFormat.LOG -> {
+                    // bGeigie-style name (made-up device id + UTC month/day), a header and valid checksummed rows; the serial never appears.
+                    assertThat(share.file.name).matches("\\d{6}\\d{4}\\.LOG")
+                    val r = BgeigieLogReader.read(share.file.reader())
+                    assertThat(r.badChecksumRows).isEqualTo(0)
+                    assertThat(r.points).isNotEmpty()
+                    assertThat(share.file.readText()).doesNotContain("RC-110-000123")
+                }
                 SessionExportFormat.GEOJSON -> {
                     val j = JSONObject(share.file.readText())
                     assertThat(j.getString("type")).isEqualTo("FeatureCollection")

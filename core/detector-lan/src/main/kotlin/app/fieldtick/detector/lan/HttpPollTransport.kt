@@ -4,10 +4,10 @@ import app.fieldtick.detector.Channel
 import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorProtocolException
-import app.fieldtick.detector.DetectorTransport
-import app.fieldtick.detector.InboundPacket
 import app.fieldtick.detector.LinkProfile
+import app.fieldtick.detector.StreamTransportBase
 import app.fieldtick.detector.TransportEvent
+import app.fieldtick.detector.terminalReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,8 +50,8 @@ class HttpPollTransport(
     private val maxConsecutiveFailures: Int = DEFAULT_MAX_CONSECUTIVE_FAILURES,
     override val peerName: String? = link.name,
     private val onStreamingChanged: (Boolean) -> Unit = {},
-    private val log: (String) -> Unit = {},
-) : DetectorTransport {
+    log: (String) -> Unit = {},
+) : StreamTransportBase(log, maxConsecutiveInboundFailures = maxConsecutiveFailures) {
 
     constructor(
         url: String,
@@ -116,21 +116,13 @@ class HttpPollTransport(
     override val peerAddress: String = parsedUrl.toString()
     override val maxWrite: Int = 0
 
-    @Volatile private var inbound: (InboundPacket) -> Unit = {}
-    @Volatile private var linkListener: (TransportEvent) -> Unit = {}
     @Volatile private var pollJob: Job? = null
-    @Volatile private var terminalReason: String? = null
-    private val terminalReported = AtomicBoolean(false)
     private val streamingActive = AtomicBoolean(false)
-    private val closed = AtomicBoolean(false)
     private val lastPollElapsed = AtomicLong(Long.MIN_VALUE)
     private val consecutiveFailures = AtomicInteger(0)
 
     /** Total HTTP GET requests dispatched by this transport. */
     val requestCount = AtomicInteger(0)
-
-    override fun setInboundHandler(handler: (InboundPacket) -> Unit) { inbound = handler }
-    override fun setLinkListener(listener: (TransportEvent) -> Unit) { linkListener = listener }
 
     /**
      * Checks local-network permission and launches the periodic HTTP GET loop in [scope].
@@ -139,24 +131,24 @@ class HttpPollTransport(
      * [TransportEvent.PermissionLost]).
      */
     fun open(scope: CoroutineScope) {
-        check(!closed.get()) { "HttpPollTransport is already closed" }
+        check(!isClosed) { "HttpPollTransport is already closed" }
         if (!permissionCheck()) {
             val reason = "ACCESS_LOCAL_NETWORK permission denied"
-            reportTerminal(TransportEvent.PermissionLost(reason), reason)
+            emitTerminal(TransportEvent.PermissionLost(reason))
             throw DetectorLinkLostException(reason)
         }
         setStreaming(true)
         pollJob = scope.launch(Dispatchers.IO) {
             try {
-                while (isActive && !closed.get()) {
+                while (isActive && !isClosed) {
                     val waitMs = remainingCooldownMs()
                     if (waitMs > 0) delay(waitMs)
-                    if (!isActive || closed.get()) break
+                    if (!isActive || isClosed) break
                     try {
                         val body = fetchOnce()
-                        // A throwing driver handler is a link error (counted, then terminal), not a crash of the process.
-                        inbound(InboundPacket(Channel.Stream, body))
                         consecutiveFailures.set(0)
+                        // Driver handler failures follow the shared policy (StreamTransportBase), counted apart from fetch failures.
+                        if (!deliverOwned(body)) return@launch
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: DetectorLinkLostException) {
@@ -167,7 +159,7 @@ class HttpPollTransport(
                         log("HTTP poll $peerAddress failed ($n/$maxConsecutiveFailures): ${e.message}")
                         if (n >= maxConsecutiveFailures) {
                             val reason = "HTTP poll failed $n times: ${e.message ?: e.javaClass.simpleName}"
-                            reportTerminal(TransportEvent.Disconnected(reason), reason)
+                            emitTerminal(TransportEvent.Disconnected(reason))
                             return@launch
                         }
                     }
@@ -181,8 +173,8 @@ class HttpPollTransport(
 
     /** Executes one HTTP GET immediately (respecting permission check and updating cooldown). */
     override suspend fun read(channel: Channel): ByteArray {
-        require(channel is Channel.Stream) { "HttpPollTransport requires Channel.Stream, got $channel" }
-        terminalReason?.let { throw DetectorLinkLostException(it) }
+        requireStream(channel)
+        terminalEvent?.terminalReason?.let { throw DetectorLinkLostException(it) }
         return fetchOnce()
     }
 
@@ -192,11 +184,11 @@ class HttpPollTransport(
 
     /** Performs a single GET request and returns the raw response body bytes. */
     suspend fun fetchOnce(): ByteArray {
-        if (closed.get()) throw DetectorLinkLostException("HTTP poll transport closed")
-        terminalReason?.let { throw DetectorLinkLostException(it) }
+        if (isClosed) throw DetectorLinkLostException("HTTP poll transport closed")
+        terminalEvent?.terminalReason?.let { throw DetectorLinkLostException(it) }
         if (!permissionCheck()) {
             val reason = "ACCESS_LOCAL_NETWORK permission denied"
-            reportTerminal(TransportEvent.PermissionLost(reason), reason)
+            emitTerminal(TransportEvent.PermissionLost(reason))
             throw DetectorLinkLostException(reason)
         }
         lastPollElapsed.set(clock.elapsedMs())
@@ -218,7 +210,7 @@ class HttpPollTransport(
         } catch (e: Throwable) {
             if (LanTransportSupport.isPermissionError(e)) {
                 val reason = e.message ?: "local network permission denied"
-                reportTerminal(TransportEvent.PermissionLost(reason), reason)
+                emitTerminal(TransportEvent.PermissionLost(reason))
                 throw DetectorLinkLostException(reason, e)
             }
             if (e is DetectorProtocolException) throw e
@@ -265,13 +257,13 @@ class HttpPollTransport(
 
     /** Stops polling and emits a terminal disconnected event if not already terminated. Idempotent. */
     fun close() {
-        if (!closed.compareAndSet(false, true)) return
+        if (!markClosed()) return
         pollJob?.cancel()
         pollJob = null
         setStreaming(false)
         // Idle keep-alive sockets would otherwise stay open (up to 5 min) across reconnects; small devices have few sockets.
         runCatching { httpClient.connectionPool.evictAll() }
-        reportTerminal(TransportEvent.Disconnected("HTTP poll transport closed"), "HTTP poll transport closed")
+        emitTerminal(TransportEvent.Disconnected("HTTP poll transport closed"))
     }
 
     private fun setStreaming(active: Boolean) {
@@ -280,12 +272,8 @@ class HttpPollTransport(
         }
     }
 
-    private fun reportTerminal(event: TransportEvent, reason: String) {
-        if (terminalReason == null) terminalReason = reason
+    override fun onTerminal(event: TransportEvent) {
         setStreaming(false)
-        if (terminalReported.compareAndSet(false, true)) {
-            runCatching { linkListener(event) }
-        }
     }
 
     companion object {

@@ -10,6 +10,7 @@ import android.widget.Toast
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -54,9 +55,35 @@ internal class Demo {
         val intent = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         ctx.startActivity(intent)
-        device.wait(Until.hasObject(By.pkg(ctx.packageName).depth(0)), 15_000)
+        awaitStableAppWindow()
         dismissAnrDialog()
         device.waitForIdle()
+    }
+
+    /**
+     * Waits until the app's window exists and has been present without a gap for [settleMs] (max [timeoutMs]). The system
+     * may reconfigure right after the first launch (keyboard layouts, package updates of the emulator image) and
+     * destroy and recreate the activity; during that gap UiAutomation has no active window. Waiting for a continuous
+     * presence, not just the first appearance, lets such a relaunch finish before the test interacts with the app.
+     * Returns false when no stable window showed up (the caller's own checks then fail with a clear message).
+     */
+    fun awaitStableAppWindow(timeoutMs: Long = 30_000, settleMs: Long = 1_500): Boolean {
+        val sel = By.pkg(ctx.packageName).depth(0)
+        val end = SystemClock.uptimeMillis() + timeoutMs
+        var presentSince = -1L
+        while (SystemClock.uptimeMillis() < end) {
+            if (device.hasObject(sel)) {
+                val now = SystemClock.uptimeMillis()
+                if (presentSince < 0) presentSince = now
+                if (now - presentSince >= settleMs) return true
+            } else {
+                presentSince = -1L
+                dismissAnrDialog()
+            }
+            SystemClock.sleep(250)
+        }
+        Log.w(TAG, "no stable window of ${ctx.packageName} within $timeoutMs ms")
+        return false
     }
 
     /**
@@ -91,14 +118,23 @@ internal class Demo {
 
     /** Taps the first object matching [sel]; returns false (and logs) when it never shows up. */
     fun tap(sel: BySelector, timeoutMs: Long = 8_000): Boolean {
-        val o = find(sel, timeoutMs)
-        if (o == null) {
-            Log.w(TAG, "not found: $sel")
-            return false
+        // Compose may recompose the node between find() and click() (StaleObjectException): find it again and retry.
+        repeat(STALE_RETRIES) { attempt ->
+            val o = find(sel, timeoutMs)
+            if (o == null) {
+                Log.w(TAG, "not found: $sel")
+                return false
+            }
+            try {
+                o.click()
+                device.waitForIdle()
+                return true
+            } catch (e: StaleObjectException) {
+                Log.w(TAG, "stale on click (attempt ${attempt + 1}): $sel", e)
+                device.waitForIdle()
+            }
         }
-        o.click()
-        device.waitForIdle()
-        return true
+        return false
     }
 
     fun tapRes(name: String, timeoutMs: Long = 8_000): Boolean = tap(text(str(name)), timeoutMs)
@@ -153,5 +189,6 @@ internal class Demo {
 
     companion object {
         const val TAG = "FieldTickDemo"
+        private const val STALE_RETRIES = 3
     }
 }

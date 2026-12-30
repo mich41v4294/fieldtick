@@ -169,6 +169,7 @@
     <string name="ft_cov_plan_covered">%1$d z %2$d línií je už pokrytých skoršími meraniami.</string>
     <string name="ft_cov_count_earlier">Započítať už pokryté</string>
     <string name="ft_cov_count_earlier_hint">Línie, ktoré ste vy alebo vaša skupina už pokryli, sa hneď zobrazia ako hotové.</string>
+    <string name="ft_cov_dir_off_hint">Smer určuje terén pri tomto štýle čiar.</string>
     <string name="ft_cov_dir_drag_hint">Okrúhlym úchytom na mape otočíte línie.</string>
     <string name="ft_cov_dir_handle_desc">Smer línií: %1$d stupňov</string>
     <string name="ft_cov_start_group">Spustiť pre skupinu</string>
@@ -210,4 +211,5 @@
     <string name="ft_cov_prop_declined_item">%1$s: „%2$s“ (%3$s), odmietnuté o\u00A0%4$s</string>
     <string name="ft_cov_prop_replaced">Nahradený novším plánom. Už ho nemožno prijať.</string>
     <string name="ft_cov_prop_accepted_by">Pôjdu ju: %1$s</string>
+    <string name="ft_cov_area_simplified">Plocha zjednodušená z %1$s na %2$s bodov</string>
 </resources>

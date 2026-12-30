@@ -6,13 +6,13 @@ import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbManager
 import app.fieldtick.detector.Channel
 import app.fieldtick.detector.DetectorLinkLostException
-import app.fieldtick.detector.DetectorTransport
-import app.fieldtick.detector.InboundPacket
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.Parity
 import app.fieldtick.detector.SerialPortConfigurable
+import app.fieldtick.detector.StreamTransportBase
 import app.fieldtick.detector.TransportEvent
 import com.hoho.android.usbserial.driver.UsbSerialPort
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -22,7 +22,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Android USB OTG serial transport backed by `mik3y/usb-serial-for-android` (MIT).
@@ -37,8 +36,8 @@ class UsbSerialTransport(
     private val device: UsbDevice,
     override val link: LinkProfile.UsbSerial,
     private val scope: CoroutineScope,
-    private val log: (String) -> Unit = {},
-) : DetectorTransport, SerialPortConfigurable, OpenableTransport {
+    log: (String) -> Unit = {},
+) : StreamTransportBase(log), SerialPortConfigurable, OpenableTransport {
 
     // `deviceName` ("/dev/bus/usb/001/002") changes on every replug, so prefer the device's stable
     // serial number for identity (ScintiCore keys saved-detector memory on it). Fall back to deviceName
@@ -48,17 +47,10 @@ class UsbSerialTransport(
     override val peerName: String? get() = runCatching { device.productName }.getOrNull() ?: device.deviceName
 
     private val ioLock = Mutex()
-    private val closed = AtomicBoolean(false)
-    private val eventReported = AtomicBoolean(false)
 
-    @Volatile private var inbound: (InboundPacket) -> Unit = {}
-    @Volatile private var linkListener: (TransportEvent) -> Unit = {}
     @Volatile private var usbConnection: UsbDeviceConnection? = null
     @Volatile private var port: UsbSerialPort? = null
     private var readerJob: Job? = null
-
-    override fun setInboundHandler(handler: (InboundPacket) -> Unit) { inbound = handler }
-    override fun setLinkListener(listener: (TransportEvent) -> Unit) { linkListener = listener }
 
     override suspend fun open() {
         if (!usbManager.hasPermission(device)) {
@@ -104,6 +96,9 @@ class UsbSerialTransport(
             if (link.flushOnOpen) {
                 runCatching { serialPort.purgeHwBuffers(true, true) }
             }
+        } catch (e: CancellationException) {
+            close()
+            throw e
         } catch (e: Exception) {
             close()
             throw DetectorLinkLostException("USB serial open failed: ${e.message}", e)
@@ -114,28 +109,27 @@ class UsbSerialTransport(
 
     private fun readLoop(serialPort: UsbSerialPort) {
         val buf = ByteArray(READ_BUFFER_SIZE)
-        while (!closed.get() && scope.isActive) {
+        while (!isClosed && scope.isActive) {
             val n = try {
                 serialPort.read(buf, READ_TIMEOUT_MS)
             } catch (e: IOException) {
-                if (!closed.get()) reportDisconnect("USB serial read failed: ${e.message}")
+                if (!isClosed) reportDisconnect("USB serial read failed: ${e.message}")
                 break
             } catch (e: Exception) {
-                if (!closed.get()) reportDisconnect("USB serial error: ${e.message}")
+                if (!isClosed) reportDisconnect("USB serial error: ${e.message}")
                 break
             }
             if (n > 0) {
-                // A throwing inbound handler must not kill the reader thread (or the app).
-                runCatching { inbound(InboundPacket(Channel.Stream, buf.copyOf(n))) }
-                    .onFailure { log("USB serial inbound handler failed: ${it.message}") }
+                // Shared failure policy (StreamTransportBase): tolerate isolated parser failures, end the link after a run.
+                if (!deliver(buf, n)) break
             }
         }
     }
 
     override suspend fun write(data: ByteArray, channel: Channel) {
-        require(channel is Channel.Stream) { "UsbSerialTransport requires Channel.Stream, got $channel" }
+        requireStream(channel)
         val p = port ?: throw DetectorLinkLostException("USB serial not open")
-        if (closed.get()) throw DetectorLinkLostException("USB serial closed")
+        if (isClosed) throw DetectorLinkLostException("USB serial closed")
         ioLock.withLock {
             try {
                 p.write(data, WRITE_TIMEOUT_MS)
@@ -164,24 +158,11 @@ class UsbSerialTransport(
     }
 
     private fun reportDisconnect(reason: String) {
-        val deviceGone = device.deviceName !in usbManager.deviceList.keys
-        val locked = UsbProbeTables.isDeviceLocked(context)
-        val ev = when {
-            deviceGone && locked -> TransportEvent.BlockedWhileLocked("Unlock phone to reconnect USB")
-            deviceGone -> TransportEvent.Detached(reason)
-            else -> TransportEvent.Disconnected(reason)
-        }
-        emitTerminal(ev)
-    }
-
-    private fun emitTerminal(event: TransportEvent) {
-        if (eventReported.compareAndSet(false, true)) {
-            runCatching { linkListener(event) }
-        }
+        emitTerminal(usbLinkLostEvent(context, usbManager, device, reason))
     }
 
     override fun close() {
-        if (!closed.compareAndSet(false, true)) return
+        if (!markClosed()) return
         readerJob?.cancel()
         readerJob = null
         runCatching { port?.close() }

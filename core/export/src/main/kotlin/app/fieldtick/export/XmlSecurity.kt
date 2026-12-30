@@ -1,6 +1,8 @@
 package app.fieldtick.export
 
 import org.w3c.dom.Document
+import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserFactory
 import java.io.ByteArrayOutputStream
 import java.io.FilterInputStream
 import java.io.IOException
@@ -77,6 +79,26 @@ object XmlSecurity {
      */
     fun commentStrippingInputStream(input: InputStream): InputStream =
         CommentStrippingInputStream(input)
+
+    /**
+     * Name and namespace of the first element of [input], read with XmlPull (comments stripped first, never a
+     * DOM or a document-sized string). Returns `null to null` when there is no element or the XML is malformed.
+     * Wrap [input] in [cappedInputStream] first when it is untrusted.
+     */
+    fun firstElement(input: InputStream): Pair<String?, String?> = try {
+        val parser = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }.newPullParser()
+        parser.setInput(commentStrippingInputStream(input), null)
+        var result: Pair<String?, String?> = null to null
+        while (parser.eventType != XmlPullParser.END_DOCUMENT) {
+            if (parser.next() == XmlPullParser.START_TAG) {
+                result = parser.name to parser.namespace
+                break
+            }
+        }
+        result
+    } catch (_: Exception) {
+        null to null
+    }
 
     /**
      * Runs [input] (typically the capped + comment-stripping chain) on a helper thread that fills a

@@ -5,6 +5,7 @@ import app.fieldtick.data.FieldTickData
 import app.fieldtick.data.db.EventKinds
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyState
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.prefs.UiPrefsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,14 +41,14 @@ class AppCarEnginePort(
             .stateIn(scope, SharingStarted.Eagerly, CarSettings())
 
     override suspend fun saveSettings(settings: CarSettings) {
-        runCatching { uiPrefs.update { it.withCarSettings(settings) } }
+        runCatchingCancellable { uiPrefs.update { it.withCarSettings(settings) } }
     }
 
     override fun setMuted(muted: Boolean) = commands.setMuted(muted)
 
     override fun nowWallMs(): Long = clock()
 
-    override suspend fun startDriveRecording(params: CarParams): Result<Long> = runCatching {
+    override suspend fun startDriveRecording(params: CarParams): Result<Long> = runCatchingCancellable {
         val before = engineState.value.recording.activeSessionId
         commands.startRecording()
         val id = withTimeoutOrNull(recordingTimeoutMs) {
@@ -66,21 +67,21 @@ class AppCarEnginePort(
 
     override suspend fun savePin(sessionId: Long?, pin: RevisitPin): Long? {
         sessionId ?: return null
-        return runCatching { data().sessions.addEvent(sessionId, EventKinds.REVISIT, payload = DrivePayloads.pin(pin), wallMs = pin.wallMs) }.getOrNull()
+        return runCatchingCancellable { data().sessions.addEvent(sessionId, EventKinds.REVISIT, payload = DrivePayloads.pin(pin), wallMs = pin.wallMs) }.getOrNull()
     }
 
     override suspend fun logDriveEvent(sessionId: Long, kind: String, payload: String, wallMs: Long) {
-        runCatching { data().sessions.addEvent(sessionId, kind, payload = payload, wallMs = wallMs) }
+        runCatchingCancellable { data().sessions.addEvent(sessionId, kind, payload = payload, wallMs = wallMs) }
     }
 
     override suspend fun openDriveSession(): Long? =
-        runCatching { data().database.eventDao().sessionIdsWithKind(EventKinds.DRIVE).maxOrNull() }.getOrNull()
+        runCatchingCancellable { data().database.eventDao().sessionIdsWithKind(EventKinds.DRIVE).maxOrNull() }.getOrNull()
 
     override suspend fun loadDriveSamples(sessionId: Long): List<DriveSample> =
-        runCatching { data().sessions.samples(sessionId).map { it.toDriveSample() } }.getOrDefault(emptyList())
+        runCatchingCancellable { data().sessions.samples(sessionId).map { it.toDriveSample() } }.getOrDefault(emptyList())
 
     override suspend fun revisitCount(sessionId: Long): Int =
-        runCatching { data().sessions.events(sessionId).count { it.kind == EventKinds.REVISIT } }.getOrDefault(0)
+        runCatchingCancellable { data().sessions.events(sessionId).count { it.kind == EventKinds.REVISIT } }.getOrDefault(0)
 
     override fun speak(cue: CarCue) {
         speakGuidance(GuidanceSpeech.Phrase { lang -> CarPhrases.text(cue, lang) })

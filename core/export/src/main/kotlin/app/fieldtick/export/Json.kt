@@ -1,6 +1,5 @@
 package app.fieldtick.export
 
-import java.io.Writer
 
 /**
  * A tiny, strict-enough JSON reader (RFC 8259) for importing third-party files without a library.
@@ -126,99 +125,6 @@ internal class JsonReader private constructor(private val s: String) {
         if (s[i] == '-') i++
         while (i < s.length && (s[i].isDigit() || s[i] == '.' || s[i] == 'e' || s[i] == 'E' || s[i] == '+' || s[i] == '-')) i++
         return s.substring(start, i).toDoubleOrNull() ?: fail("Bad number '${s.substring(start, i)}'")
-    }
-}
-
-/** Minimal streaming JSON writer with RFC 8259 string escaping. Non-finite numbers are written as `null`. */
-internal class JsonWriter(private val out: Writer, private val pretty: Boolean = true) {
-    private val first = ArrayDeque<Boolean>()
-    private var afterKey = false
-
-    /** Containers opened while this is > 0 are written on one line. */
-    private var compactDepth = 0
-    private val compactStack = ArrayDeque<Boolean>()
-
-    fun beginObject() = open('{', false)
-    fun endObject() = close('}')
-
-    /** Opens an array; a [compact] array (and everything inside it) is written on one line. */
-    fun beginArray(compact: Boolean = false) = open('[', compact)
-    fun endArray() = close(']')
-
-    fun name(k: String): JsonWriter = apply {
-        separator()
-        out.write(quote(k))
-        out.write(if (pretty) ": " else ":")
-        afterKey = true
-    }
-
-    fun value(v: String?): JsonWriter = raw(if (v == null) "null" else quote(v))
-    fun value(v: Boolean): JsonWriter = raw(v.toString())
-    fun value(v: Long): JsonWriter = raw(v.toString())
-
-    /** Writes [v] with at most [maxDecimals] decimals, or `null` if it is null/NaN/infinite. */
-    fun value(v: Double?, maxDecimals: Int): JsonWriter =
-        raw(if (v == null || !v.isFinite()) "null" else ExportFormat.decimal(v, maxDecimals))
-
-    fun nullValue(): JsonWriter = raw("null")
-
-    fun flush() = out.flush()
-
-    private fun raw(token: String): JsonWriter = apply {
-        separator()
-        out.write(token)
-    }
-
-    private fun open(c: Char, compact: Boolean): JsonWriter = apply {
-        separator()
-        out.write(c.code)
-        first.addLast(true)
-        compactStack.addLast(compact)
-        if (compact) compactDepth++
-    }
-
-    private fun close(c: Char): JsonWriter = apply {
-        val wasEmpty = first.removeLast()
-        if (!wasEmpty) newline() // no-op while this container is compact
-        if (compactStack.removeLast()) compactDepth--
-        out.write(c.code)
-        if (first.isEmpty()) out.write("\n")
-    }
-
-    private fun separator() {
-        if (afterKey) { afterKey = false; return }
-        if (first.isEmpty()) return
-        if (first.last()) {
-            first.removeLast(); first.addLast(false)
-        } else {
-            out.write(",")
-            if (pretty && compactDepth > 0) out.write(" ")
-        }
-        newline()
-    }
-
-    private fun newline() {
-        if (!pretty || compactDepth > 0) return
-        out.write("\n")
-        repeat(first.size) { out.write("  ") }
-    }
-
-    companion object {
-        fun quote(s: String): String {
-            val sb = StringBuilder(s.length + 2)
-            sb.append('"')
-            for (c in s) when {
-                c == '"' -> sb.append("\\\"")
-                c == '\\' -> sb.append("\\\\")
-                c == '\n' -> sb.append("\\n")
-                c == '\r' -> sb.append("\\r")
-                c == '\t' -> sb.append("\\t")
-                c < ' ' || c == '\u2028' || c == '\u2029' -> sb.append("\\u").append(String.format(java.util.Locale.ROOT, "%04x", c.code))
-                else -> sb.append(c)
-            }
-            sb.append('"')
-            return sb.toString()
-        }
     }
 }
 

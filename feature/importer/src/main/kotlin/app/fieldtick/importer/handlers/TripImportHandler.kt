@@ -5,12 +5,12 @@ import app.fieldtick.data.TripFindData
 import app.fieldtick.data.TripSessionData
 import app.fieldtick.data.TripSpectrumData
 import app.fieldtick.data.db.CustomMapLayerRecord
-import app.fieldtick.data.db.DEFAULT_DRIVER
 import app.fieldtick.data.db.Find
 import app.fieldtick.model.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SpectrumSnapshot
 import app.fieldtick.data.db.VoiceNote
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.export.ExportFind
 import app.fieldtick.export.ExportTrack
 import app.fieldtick.export.ExportTrackPoint

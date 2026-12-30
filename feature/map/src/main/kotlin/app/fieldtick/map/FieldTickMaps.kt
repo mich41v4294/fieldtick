@@ -42,7 +42,12 @@ object FieldTickMaps {
             val base = FieldTickHttp.client(FieldTickHttp.Profile.MAP)
             // Real tile hosts are paced and backed off only while an offline pack downloads (PackActivity).
             val upstream = base.newBuilder().addInterceptor(PoliteHostInterceptor(isActive = { PackActivity.active })).build()
-            val mapClient = base.newBuilder().addInterceptor(MapProxy(upstream = upstream)).build()
+            // MapLibre puts its own User-Agent on every request; the shared interceptor keeps a UA a request already
+            // names, so drop MapLibre's first (index 0, before it): tile servers must see the FieldTick UA.
+            val mapClient = base.newBuilder()
+                .apply { interceptors().add(0, DropUserAgentInterceptor) }
+                .addInterceptor(MapProxy(upstream = upstream))
+                .build()
             HttpRequestUtil.setOkHttpClient(mapClient)
             OfflineManager.getInstance(app).setMaximumAmbientCacheSize(
                 AMBIENT_CACHE_BYTES,
@@ -59,4 +64,10 @@ object FieldTickMaps {
     fun ensure(context: Context) {
         if (!initialized) init(context)
     }
+}
+
+/** Removes the User-Agent a request brings along (MapLibre's own), so the shared interceptor sets the FieldTick one. */
+internal object DropUserAgentInterceptor : okhttp3.Interceptor {
+    override fun intercept(chain: okhttp3.Interceptor.Chain): okhttp3.Response =
+        chain.proceed(chain.request().newBuilder().removeHeader("User-Agent").build())
 }

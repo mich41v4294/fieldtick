@@ -1,12 +1,12 @@
-package app.fieldtick.group.transport.lan
+package app.fieldtick.model.backoff
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import kotlin.random.Random
 
-class ReconnectBackoffTest {
+class ExponentialBackoffTest {
     @Test fun growsFromTwoSecondsToTheSixtySecondCapWithJitter() {
-        val b = ReconnectBackoff(random = Random(1))
+        val b = ExponentialBackoff(random = Random(1))
         val delays = List(12) { b.next() }
         assertThat(delays[0]).isIn(1_500L..2_500L)
         assertThat(delays[1]).isIn(3_000L..5_000L)
@@ -17,7 +17,7 @@ class ReconnectBackoffTest {
     }
 
     @Test fun resetStartsOver() {
-        val b = ReconnectBackoff(random = Random(2))
+        val b = ExponentialBackoff(random = Random(2))
         repeat(8) { b.next() }
         b.reset()
         assertThat(b.next()).isAtMost(2_500L)
@@ -25,12 +25,12 @@ class ReconnectBackoffTest {
     }
 
     @Test fun neverOverflowsAfterManyFailures() {
-        val b = ReconnectBackoff(random = Random(3))
+        val b = ExponentialBackoff(random = Random(3))
         repeat(10_000) { assertThat(b.next()).isIn(1_000L..60_000L) }
     }
 
     @Test fun noJitterIsExactDoubling() {
-        val b = ReconnectBackoff(jitter = 0.0)
+        val b = ExponentialBackoff(jitter = 0.0)
         assertThat(List(7) { b.next() }).containsExactly(2_000L, 4_000L, 8_000L, 16_000L, 32_000L, 60_000L, 60_000L).inOrder()
     }
 }

@@ -43,9 +43,9 @@ import app.fieldtick.settings.components.NoticeButton
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.NoticeTextButton
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SettingsScaffold
-import app.fieldtick.settings.components.ShapeIcon
+import app.fieldtick.designsystem.FtShapeIcon
 import app.fieldtick.settings.components.SwitchRow
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
@@ -73,7 +73,7 @@ fun WatchSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
             row {
                 SwitchRow(
                     it, stringResource(R.string.watch_haptic_geiger), w.hapticGeiger, { v -> set(w.copy(hapticGeiger = v)) },
-                    summary = stringResource(R.string.watch_haptic_geiger_summary), leading = { RowIcon(Icons.Rounded.Vibration) },
+                    summary = stringResource(R.string.watch_haptic_geiger_summary), leading = { FtRowIcon(Icons.Rounded.Vibration) },
                 )
             }
             row {
@@ -84,7 +84,7 @@ fun WatchSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
                     onSelect = { v -> set(w.copy(relayHz = v)) },
                     label = { v -> stringResource(R.string.unit_hz, v) },
                     summary = stringResource(R.string.watch_relay_summary),
-                    leading = { RowIcon(Icons.Rounded.Speed) },
+                    leading = { FtRowIcon(Icons.Rounded.Speed) },
                 )
             }
         }
@@ -120,7 +120,7 @@ private fun WatchStatusCard(link: WatchLinkUiState, actions: SettingsActions) {
                 if (link.status == WatchLinkStatus.PINGING) {
                     LoadingIndicator(modifier = Modifier.size(48.dp))
                 } else {
-                    ShapeIcon(
+                    FtShapeIcon(
                         icon = if (good) Icons.Rounded.Watch else Icons.Rounded.WatchOff,
                         shape = (if (good) MaterialShapes.Cookie9Sided else MaterialShapes.Pentagon).toShape(),
                         container = if (good) cs.primary else cs.outline,

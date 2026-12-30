@@ -62,7 +62,7 @@ import app.fieldtick.settings.R
 import app.fieldtick.settings.components.ConfirmDialog
 import app.fieldtick.settings.components.ContentRow
 import app.fieldtick.settings.components.NavRow
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SectionHeader
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.SwitchRow
@@ -144,7 +144,7 @@ fun DiagnosticsScreen(
                 SwitchRow(
                     it, stringResource(R.string.diag_capture), state.capturing, actions::onCaptureChange,
                     summary = stringResource(R.string.diag_capture_summary),
-                    leading = { RowIcon(Icons.Rounded.FiberManualRecord, tint = if (state.capturing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
+                    leading = { FtRowIcon(Icons.Rounded.FiberManualRecord, tint = if (state.capturing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
                 )
             }
             state.captures.forEach { f ->
@@ -173,7 +173,7 @@ fun DiagnosticsScreen(
             row {
                 SwitchRow(
                     it, stringResource(R.string.diag_crash_prompt), state.crashPromptEnabled, actions::onCrashPromptChange,
-                    summary = stringResource(R.string.diag_crash_prompt_summary), leading = { RowIcon(Icons.Rounded.ReportProblem) },
+                    summary = stringResource(R.string.diag_crash_prompt_summary), leading = { FtRowIcon(Icons.Rounded.ReportProblem) },
                 )
             }
             if (state.crashReports.isEmpty()) {
@@ -286,7 +286,7 @@ fun DiagnosticsScreen(
             row {
                 SwitchRow(
                     it, stringResource(R.string.diag_experimental_detectors), state.experimentalDetectors, actions::onExperimentalDetectorsChange,
-                    summary = stringResource(R.string.diag_experimental_detectors_summary), leading = { RowIcon(Icons.Rounded.Sensors) },
+                    summary = stringResource(R.string.diag_experimental_detectors_summary), leading = { FtRowIcon(Icons.Rounded.Sensors) },
                 )
             }
         }
@@ -295,7 +295,7 @@ fun DiagnosticsScreen(
             row {
                 SwitchRow(
                     it, stringResource(R.string.diag_developer), state.developerMode, actions::onDeveloperModeChange,
-                    summary = stringResource(R.string.diag_developer_summary), leading = { RowIcon(Icons.Rounded.Code) },
+                    summary = stringResource(R.string.diag_developer_summary), leading = { FtRowIcon(Icons.Rounded.Code) },
                 )
             }
             // With developer options off, the tools below are simply absent: say so and how to get them.
@@ -303,7 +303,7 @@ fun DiagnosticsScreen(
                 row {
                     NavRow(
                         it, stringResource(R.string.diag_developer_off), { actions.onDeveloperModeChange(true) },
-                        summary = stringResource(R.string.diag_developer_off_summary), leading = { RowIcon(Icons.Rounded.Science) },
+                        summary = stringResource(R.string.diag_developer_off_summary), leading = { FtRowIcon(Icons.Rounded.Science) },
                         showChevron = false,
                     )
                 }
@@ -313,7 +313,7 @@ fun DiagnosticsScreen(
                 row {
                     SwitchRow(
                         it, stringResource(R.string.diag_simulator), state.simulatorEnabled, actions::onSimulatorChange,
-                        summary = stringResource(R.string.diag_simulator_summary), leading = { RowIcon(Icons.Rounded.Science) },
+                        summary = stringResource(R.string.diag_simulator_summary), leading = { FtRowIcon(Icons.Rounded.Science) },
                     )
                 }
             }
@@ -321,7 +321,7 @@ fun DiagnosticsScreen(
                 row {
                     SwitchRow(
                         it, stringResource(R.string.diag_sim_hotspots), state.simulatorHotspots, actions::onSimulatorHotspotsChange,
-                        summary = stringResource(R.string.diag_sim_hotspots_summary), leading = { RowIcon(Icons.Rounded.Science) },
+                        summary = stringResource(R.string.diag_sim_hotspots_summary), leading = { FtRowIcon(Icons.Rounded.Science) },
                     )
                 }
             }
@@ -329,7 +329,7 @@ fun DiagnosticsScreen(
                 row {
                     NavRow(
                         it, stringResource(R.string.diag_sim_tools_debug_only), {}, enabled = false,
-                        summary = stringResource(R.string.diag_sim_tools_debug_only_summary), leading = { RowIcon(Icons.Rounded.Science) },
+                        summary = stringResource(R.string.diag_sim_tools_debug_only_summary), leading = { FtRowIcon(Icons.Rounded.Science) },
                         showChevron = false,
                     )
                 }
@@ -338,14 +338,14 @@ fun DiagnosticsScreen(
                 row {
                     NavRow(
                         it, stringResource(R.string.diag_sim_link_loss), actions::onSimulateLinkLoss,
-                        summary = stringResource(R.string.diag_sim_link_loss_summary), leading = { RowIcon(Icons.Rounded.LinkOff) },
+                        summary = stringResource(R.string.diag_sim_link_loss_summary), leading = { FtRowIcon(Icons.Rounded.LinkOff) },
                         showChevron = false,
                     )
                 }
                 row {
                     NavRow(
                         it, stringResource(R.string.diag_sim_spike), actions::onSimulateDoseSpike,
-                        summary = stringResource(R.string.diag_sim_spike_summary), leading = { RowIcon(Icons.Rounded.Science) },
+                        summary = stringResource(R.string.diag_sim_spike_summary), leading = { FtRowIcon(Icons.Rounded.Science) },
                         showChevron = false,
                     )
                 }
@@ -354,7 +354,7 @@ fun DiagnosticsScreen(
                 row {
                     NavRow(
                         it, stringResource(R.string.diag_crash_test), { confirmCrashNow = true },
-                        summary = stringResource(R.string.diag_crash_test_summary), leading = { RowIcon(Icons.Rounded.ReportProblem) },
+                        summary = stringResource(R.string.diag_crash_test_summary), leading = { FtRowIcon(Icons.Rounded.ReportProblem) },
                         showChevron = false,
                     )
                 }

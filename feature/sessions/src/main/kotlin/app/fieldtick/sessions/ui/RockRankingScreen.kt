@@ -42,10 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -62,7 +59,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -89,6 +85,8 @@ import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtScreenScaffold
+import app.fieldtick.designsystem.FtBarSize
 
 /** Callbacks of [RockRankingScreen]. */
 @Stable
@@ -172,11 +170,32 @@ private fun RockRankingScaffold(
     // Bars scale to the best *comparable* result: no-background rocks ("net" is really gross) don't set the scale.
     val scaleSet = if (state.order == RockOrder.SCORE || state.order == RockOrder.NEWEST) rocks.filter { it.backgroundKnown }.ifEmpty { rocks } else rocks
     val best = scaleSet.maxOfOrNull { barValue(it, state.order) } ?: 0.0
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     // "Measure rock" stays on screen once there are rocks (the empty states carry their own start button).
     val showMeasureFab = !(catalogueView && selection != null) && (if (catalogueView) state.catalogue.items.isNotEmpty() else state.rocks.isNotEmpty())
-    Scaffold(
-        modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
+    val selecting = catalogueView && selection != null
+    FtScreenScaffold(
+        title = when {
+            selecting -> stringResource(R.string.st_cat_selected, picked.size)
+            catalogueView -> stringResource(R.string.st_cat_title)
+            else -> stringResource(R.string.st_rocks_title)
+        },
+        modifier = modifier,
+        barSize = if (selecting) FtBarSize.Medium else FtBarSize.Large,
+        navigationIcon = if (selecting) {
+            { FtIconButton(Icons.Rounded.Close, stringResource(R.string.st_cat_selection_clear), onClick = { selection = null }) }
+        } else null,
+        actions = {
+            if (selecting) {
+                FtTonalButton(onClick = { onSheet(picked) }, enabled = picked.isNotEmpty()) { Text(stringResource(R.string.st_cat_sheet), maxLines = 1) }
+                Spacer(Modifier.size(8.dp))
+                FtPrimaryButton(
+                    onClick = { onCompare(picked.map { it.key }); selection = null },
+                    enabled = picked.size in Catalogue.MIN_COMPARE..Catalogue.MAX_COMPARE,
+                ) { Text(stringResource(R.string.st_cat_compare), maxLines = 1) }
+                Spacer(Modifier.size(8.dp))
+            }
+        },
+        topBarFooter = { RecordsTabRow(RecordsTab.ROCKS, actions::onTabSelected) },
         floatingActionButton = {
             if (showMeasureFab) {
                 FtFab(
@@ -184,35 +203,6 @@ private fun RockRankingScaffold(
                     label = stringResource(R.string.st_rocks_measure),
                     onClick = actions::onStartRockMeasurement,
                 )
-            }
-        },
-        topBar = {
-            Column {
-                if (catalogueView && selection != null) {
-                    AdaptiveTopAppBar(
-                        title = { Text(stringResource(R.string.st_cat_selected, picked.size)) },
-                        navigationIcon = {
-                            FtIconButton(Icons.Rounded.Close, stringResource(R.string.st_cat_selection_clear), onClick = { selection = null })
-                        },
-                        actions = {
-                            FtTonalButton(onClick = { onSheet(picked) }, enabled = picked.isNotEmpty()) { Text(stringResource(R.string.st_cat_sheet), maxLines = 1) }
-                            Spacer(Modifier.size(8.dp))
-                            FtPrimaryButton(
-                                onClick = { onCompare(picked.map { it.key }); selection = null },
-                                enabled = picked.size in Catalogue.MIN_COMPARE..Catalogue.MAX_COMPARE,
-                            ) { Text(stringResource(R.string.st_cat_compare), maxLines = 1) }
-                            Spacer(Modifier.size(8.dp))
-                        },
-                        scrollBehavior = scroll,
-                    )
-                } else {
-                    AdaptiveTopAppBar(
-                        large = true,
-                        title = { Text(stringResource(if (catalogueView) R.string.st_cat_title else R.string.st_rocks_title)) },
-                        scrollBehavior = scroll,
-                    )
-                }
-                RecordsTabRow(RecordsTab.ROCKS, actions::onTabSelected)
             }
         },
     ) { padding ->
@@ -232,7 +222,7 @@ private fun RockRankingScaffold(
                 bottomExtra = if (showMeasureFab) 72.dp else 0.dp,
                 onPrintAll = onSheet,
             )
-            return@Scaffold
+            return@FtScreenScaffold
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(340.dp),

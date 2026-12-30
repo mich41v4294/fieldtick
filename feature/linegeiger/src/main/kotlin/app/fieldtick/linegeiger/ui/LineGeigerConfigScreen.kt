@@ -66,7 +66,7 @@ import app.fieldtick.settings.components.NavRow
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.NumberInputDialog
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.ValueRow
 import app.fieldtick.settings.components.block
@@ -300,17 +300,17 @@ fun LineGeigerConfigScreen(
         // ---- supported transports summary
         group("transports", header = { stringResource(R.string.lg_transports_header) }) {
             row { s ->
-                ContentRow(s, leading = { RowIcon(Icons.Rounded.Bluetooth) }) {
+                ContentRow(s, leading = { FtRowIcon(Icons.Rounded.Bluetooth) }) {
                     Text(stringResource(R.string.lg_transport_spp))
                 }
             }
             row { s ->
-                ContentRow(s, leading = { RowIcon(Icons.Rounded.Usb) }) {
+                ContentRow(s, leading = { FtRowIcon(Icons.Rounded.Usb) }) {
                     Text(stringResource(R.string.lg_transport_usb))
                 }
             }
             row { s ->
-                ContentRow(s, leading = { RowIcon(Icons.Rounded.Bluetooth) }) {
+                ContentRow(s, leading = { FtRowIcon(Icons.Rounded.Bluetooth) }) {
                     Text(stringResource(R.string.lg_transport_ble))
                 }
             }

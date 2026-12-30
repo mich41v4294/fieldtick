@@ -2,12 +2,10 @@
 
 package app.fieldtick.settings.components
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,47 +13,30 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItemColors
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.FtSegmented
-import app.fieldtick.designsystem.FtSlider
-import app.fieldtick.designsystem.FtSwitch
+import app.fieldtick.designsystem.FtChoiceRow
+import app.fieldtick.designsystem.FtContentRow
+import app.fieldtick.designsystem.FtNavRow
+import app.fieldtick.designsystem.FtRowGroup
+import app.fieldtick.designsystem.FtSliderRow
+import app.fieldtick.designsystem.FtSwitchRow
+import app.fieldtick.designsystem.FtValueRow
 import kotlinx.coroutines.delay
+
 
 // ---------------------------------------------------------------------------------------------
 // Scaffold
@@ -152,7 +133,7 @@ class GroupScope internal constructor() {
 }
 
 /**
- * A run of expressive segmented list items: rounded group corners, small gaps between rows.
+ * A run of expressive segmented list items ([FtRowGroup]); a group without a header keeps a 16 dp lead-in so groups stay apart.
  * Use plain Kotlin `if` inside [build] to show rows conditionally.
  */
 @Composable
@@ -164,39 +145,9 @@ fun SettingsGroup(
 ) {
     val scope = GroupScope().apply(build)
     Column(modifier.fillMaxWidth()) {
-        if (header != null) SectionHeader(header) else Spacer(Modifier.size(16.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-            scope.rows.forEachIndexed { i, row ->
-                row(unifiedSegmentedShapes(index = i, count = scope.rows.size))
-            }
-        }
-        if (footer != null) {
-            Text(
-                footer,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-            )
-        }
+        if (header == null) Spacer(Modifier.size(16.dp))
+        FtRowGroup(header = header, supporting = footer) { scope.rows.forEach { row(it) } }
     }
-}
-
-/**
- * Keeps the segmented outer corners, but uses the same geometry in every interaction state.
- * Material's default selected/pressed shapes are fully rounded and would otherwise make a selected
- * middle row look like a different, standalone card.
- */
-@Composable
-private fun unifiedSegmentedShapes(index: Int, count: Int): ListItemShapes {
-    val shapes = ListItemDefaults.segmentedShapes(index = index, count = count)
-    val shape = shapes.shape
-    return shapes.copy(
-        selectedShape = shape,
-        pressedShape = shape,
-        focusedShape = shape,
-        hoveredShape = shape,
-        draggedShape = shape,
-    )
 }
 
 /** Adds a [SettingsGroup] as a lazy item. */
@@ -211,40 +162,14 @@ fun LazyListScope.group(
     }
 }
 
-private val gloveRowMinHeight = 72.dp
-
-@Composable
-private fun Modifier.gloveRow(): Modifier =
-    if (LocalGloveMode.current) this.heightIn(min = gloveRowMinHeight) else this
-
 // ---------------------------------------------------------------------------------------------
 // Icons
 // ---------------------------------------------------------------------------------------------
 
-/** Plain leading icon for sub-screen rows. */
-@Composable
-fun RowIcon(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
-    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
-}
-
-/** Expressive leading icon on a tinted Material shape, used on the top-level settings list. */
-@Composable
-fun ShapeIcon(icon: ImageVector, shape: Shape, container: Color, content: Color = contentColorFor(container)) {
-    Surface(shape = shape, color = container, contentColor = content, modifier = Modifier.size(40.dp)) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
-        }
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
-// Rows
+// Rows: thin settings wrappers over the design-system rows. They take `shapes` first (the group DSL hands it out) and mark
+// the row as a possible search target; all look and behaviour lives in FtListRow.kt / FtChoice.kt.
 // ---------------------------------------------------------------------------------------------
-
-@Composable
-private fun Supporting(text: String?, tracker: app.fieldtick.designsystem.FtRowLines) {
-    if (text != null) app.fieldtick.designsystem.FtTrackedText(text, tracker)
-}
 
 /** Navigates somewhere. Optional trailing value / badge. */
 @Composable
@@ -258,26 +183,9 @@ fun NavRow(
     trailing: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
     showChevron: Boolean = true,
-) {
-    val rowLines = app.fieldtick.designsystem.rememberFtRowLines()
-    SegmentedListItem(
-        onClick = onClick,
-        shapes = shapes,
-        modifier = modifier.gloveRow().searchTarget(title),
-        enabled = enabled,
-        leadingContent = leading,
-        verticalAlignment = rowLines.alignment,
-        trailingContent = if (trailing != null || showChevron) {
-            {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    trailing?.invoke()
-                    if (showChevron) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
-                }
-            }
-        } else null,
-        supportingContent = summary?.let { { Supporting(it, rowLines) } },
-    ) { Text(title) }
-}
+) = FtNavRow(
+    title, onClick, modifier.searchTarget(title), shapes, summary, leading, trailing, enabled, showChevron,
+)
 
 /** A row whose trailing value opens an editor (dialog). */
 @Composable
@@ -291,32 +199,7 @@ fun ValueRow(
     leading: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
     error: String? = null,
-) {
-    val rowLines = app.fieldtick.designsystem.rememberFtRowLines()
-    SegmentedListItem(
-        onClick = onClick,
-        shapes = shapes,
-        modifier = modifier.gloveRow().searchTarget(title),
-        enabled = enabled,
-        leadingContent = leading,
-        verticalAlignment = rowLines.alignment,
-        trailingContent = {
-            Text(
-                value,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            )
-        },
-        supportingContent = if (summary != null || error != null) {
-            {
-                Column {
-                    if (summary != null) app.fieldtick.designsystem.FtTrackedText(summary, rowLines)
-                    if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
-                }
-            }
-        } else null,
-    ) { Text(title) }
-}
+) = FtValueRow(title, value, onClick, modifier.searchTarget(title), shapes, summary, leading, enabled, error)
 
 /** A labelled switch; the whole row toggles. */
 @Composable
@@ -329,44 +212,7 @@ fun SwitchRow(
     summary: String? = null,
     leading: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
-) {
-    val rowLines = app.fieldtick.designsystem.rememberFtRowLines()
-    SegmentedListItem(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        shapes = shapes,
-        modifier = modifier.gloveRow().searchTarget(title),
-        enabled = enabled,
-        leadingContent = leading,
-        verticalAlignment = rowLines.alignment,
-        trailingContent = {
-            FtSwitch(
-                checked = checked,
-                onCheckedChange = null,
-                enabled = enabled,
-                thumbContent = if (checked) {
-                    { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                } else null,
-            )
-        },
-        supportingContent = summary?.let { { Supporting(it, rowLines) } },
-        colors = neutralToggleColors(),
-    ) { Text(title) }
-}
-
-/** Toggle rows keep the normal container when checked; the switch already shows the state. */
-@Composable
-private fun neutralToggleColors(): ListItemColors {
-    val base = ListItemDefaults.segmentedColors()
-    return ListItemDefaults.segmentedColors(
-        selectedContainerColor = base.containerColor,
-        selectedContentColor = base.contentColor,
-        selectedLeadingContentColor = base.leadingContentColor,
-        selectedTrailingContentColor = base.trailingContentColor,
-        selectedSupportingContentColor = base.supportingContentColor,
-        selectedOverlineContentColor = base.overlineContentColor,
-    )
-}
+) = FtSwitchRow(title, checked, onCheckedChange, modifier.searchTarget(title), shapes, summary, leading, enabled)
 
 /** Static content inside a group (no click). */
 @Composable
@@ -377,16 +223,7 @@ fun ContentRow(
     trailing: (@Composable () -> Unit)? = null,
     supporting: (@Composable () -> Unit)? = null,
     title: @Composable () -> Unit,
-) {
-    SegmentedListItem(
-        shapes = shapes,
-        modifier = modifier.gloveRow(),
-        leadingContent = leading,
-        trailingContent = trailing,
-        supportingContent = supporting,
-        content = title,
-    )
-}
+) = FtContentRow(modifier, shapes, leading, trailing, supporting, title)
 
 /**
  * Slider with a live value label. The value is committed through [onValueChangeFinished] only
@@ -408,66 +245,15 @@ fun SliderRow(
     error: String? = null,
     /** Limits the thumb while dragging (e.g. keep above a paired threshold), so what you see is what is committed. */
     coerce: (Float) -> Float = { it },
-    /**
-     * Called on every drag frame with the snapped value, so a parent that couples this slider to others
-     * (a linked pair, a ladder) can update them live. It must feed back into [value]; nothing is persisted here.
-     */
+    /** Called on every drag frame with the snapped value, so a parent that couples this slider to others can update them live. */
     onValueChange: ((Float) -> Unit)? = null,
     below: (@Composable ColumnScope.(current: Float) -> Unit)? = null,
-) {
-    var current by remember(value) { mutableFloatStateOf(value) }
-    SegmentedListItem(
-        shapes = shapes,
-        modifier = modifier.gloveRow().searchTarget(title),
-        enabled = enabled,
-        leadingContent = leading,
-        verticalAlignment = Alignment.Top,
-        content = {
-            Column(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        valueLabel(current),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                    )
-                }
-                if (summary != null) {
-                    Text(
-                        summary,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                FtSlider(
-                    value = current,
-                    onValueChange = { next ->
-                        current = next
-                        onValueChange?.invoke(next)
-                    },
-                    onValueChangeFinished = { onValueChangeFinished(current) },
-                    valueRange = valueRange,
-                    steps = steps,
-                    enabled = enabled,
-                    modifier = Modifier.fillMaxWidth(),
-                    description = title,
-                    valueDescription = valueLabel(current),
-                    coerce = coerce,
-                )
-                if (error != null) {
-                    Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                }
-                below?.invoke(this, current)
-            }
-        },
-    )
-}
+) = FtSliderRow(
+    title, value, valueRange, onValueChangeFinished, valueLabel, modifier.searchTarget(title), shapes, steps, summary, leading,
+    enabled, error, coerce, onValueChange, below,
+)
 
-/**
- * Single choice among a few options, rendered as an expressive connected button group
- * (shape-morphing toggle buttons).
- */
+/** Single choice among a few options as a connected button group. */
 @Composable
 fun <T> ChoiceRow(
     shapes: ListItemShapes,
@@ -480,25 +266,7 @@ fun <T> ChoiceRow(
     summary: String? = null,
     leading: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
-) {
-    SegmentedListItem(
-        shapes = shapes,
-        modifier = modifier.gloveRow().searchTarget(title),
-        enabled = enabled,
-        leadingContent = leading,
-        verticalAlignment = Alignment.Top,
-        content = {
-            Column(Modifier.fillMaxWidth()) {
-                Text(title)
-                if (summary != null) {
-                    Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Spacer(Modifier.size(8.dp))
-                FtSegmented(options, selected, onSelect, label, enabled = enabled)
-            }
-        },
-    )
-}
+) = FtChoiceRow(title, options, selected, onSelect, label, modifier.searchTarget(title), shapes, summary, leading, enabled)
 
 /** A full-width block inside the list (cards, buttons) with the standard spacing. */
 fun LazyListScope.block(key: String, topPadding: Boolean = true, content: @Composable () -> Unit) {

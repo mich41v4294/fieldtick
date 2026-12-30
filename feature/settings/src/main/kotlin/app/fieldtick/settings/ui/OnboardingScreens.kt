@@ -73,7 +73,7 @@ import app.fieldtick.settings.SetupItem
 import app.fieldtick.settings.SetupItemState
 import app.fieldtick.settings.SetupStatus
 import app.fieldtick.settings.components.SettingsScaffold
-import app.fieldtick.settings.components.ShapeIcon
+import app.fieldtick.designsystem.FtShapeIcon
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
 import app.fieldtick.designsystem.FtTonalButton
@@ -169,7 +169,7 @@ private fun SetupRow(shapes: androidx.compose.material3.ListItemShapes, s: Setup
     SegmentedListItem(
         shapes = shapes,
         leadingContent = {
-            ShapeIcon(
+            FtShapeIcon(
                 setupIcon(s.item),
                 (if (s.status == SetupStatus.OK) MaterialShapes.Cookie9Sided else MaterialShapes.Square).toShape(),
                 if (s.status == SetupStatus.OK) cs.primaryContainer else cs.surfaceContainerHighest,
@@ -299,7 +299,7 @@ fun SafetyScreen(
                     SegmentedListItem(
                         shapes = it,
                         leadingContent = {
-                            ShapeIcon(icon, MaterialShapes.Cookie6Sided.toShape(), MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+                            FtShapeIcon(icon, MaterialShapes.Cookie6Sided.toShape(), MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
                         },
                         verticalAlignment = Alignment.Top,
                         supportingContent = { Text(stringResource(body)) },
@@ -424,7 +424,7 @@ fun WelcomeScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
 private fun WelcomePoint(icon: ImageVector, polygon: androidx.graphics.shapes.RoundedPolygon, text: String) {
     val cs = MaterialTheme.colorScheme
     Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        ShapeIcon(icon, polygon.toShape(), cs.secondaryContainer, cs.onSecondaryContainer)
+        FtShapeIcon(icon, polygon.toShape(), cs.secondaryContainer, cs.onSecondaryContainer)
         Spacer(Modifier.size(16.dp))
         Text(text, style = MaterialTheme.typography.bodyLarge)
     }

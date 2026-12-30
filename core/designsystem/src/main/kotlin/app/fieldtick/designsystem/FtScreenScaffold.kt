@@ -70,7 +70,8 @@ fun FtBackButton(onClick: () -> Unit, modifier: Modifier = Modifier, contentDesc
  *
  * @param onBack null for top-level screens (no navigation icon).
  * @param navigationIcon replaces the back arrow (a "cancel selection" cross); null keeps the [onBack] behaviour.
- * @param barBehavior see [FtBarBehavior]; [barSize] only applies to [FtBarBehavior.Collapsing].
+ * @param barBehavior see [FtBarBehavior]; [barSize] only applies to [FtBarBehavior.Collapsing]. A small bar (pinned, enter-always,
+ *  or any bar on a landscape phone) stacks the [subtitle] under the title.
  * @param topBarFooter content shown directly under the bar and moving with it (a tab row).
  * @param contentMaxWidth centres the body in a column of at most this width (tablets, unfolded phones, landscape);
  *  [Dp.Unspecified] fills the window.
@@ -104,11 +105,23 @@ fun FtScreenScaffold(
         else -> TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     }
     val barColors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor, scrolledContainerColor = containerColor)
-    val lines = if (smallBar) 1 else titleMaxLines
+    val lines = if (compactHeight) 1 else titleMaxLines
     val titleContent: @Composable () -> Unit = {
         Text(title, maxLines = lines, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading(); if (lines > 1) contentDescription = title })
     }
     val subtitleContent: (@Composable () -> Unit)? = subtitle?.let { { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } }
+    // A small bar has no subtitle slot: it stacks the subtitle under the title in one row of text.
+    val smallTitleContent: @Composable () -> Unit = if (subtitle == null) titleContent else {
+        {
+            Column {
+                titleContent()
+                Text(
+                    subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
     val navigation: @Composable () -> Unit = navigationIcon ?: { if (onBack != null) FtBackButton(onBack) }
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -118,7 +131,7 @@ fun FtScreenScaffold(
             Column {
                 when {
                     smallBar -> TopAppBar(
-                        title = titleContent, navigationIcon = navigation, actions = actions,
+                        title = smallTitleContent, navigationIcon = navigation, actions = actions,
                         colors = barColors, scrollBehavior = scroll,
                     )
                     barSize == FtBarSize.Large -> LargeFlexibleTopAppBar(

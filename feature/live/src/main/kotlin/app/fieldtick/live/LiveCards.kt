@@ -1,6 +1,5 @@
 package app.fieldtick.live
 
-import app.fieldtick.designsystem.levelColor
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -17,8 +16,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Campaign
-import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Diamond
+import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Landscape
@@ -57,9 +56,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.AlarmLevel
 import kotlin.math.ceil
-import app.fieldtick.designsystem.FtTonalButton
 
 // ------------------------------------------------------------------------------------------
 // Background capture
@@ -358,7 +359,7 @@ internal fun SessionCard(state: LiveUiState, actions: LiveActions, modifier: Mod
             }
         }
         if (confirmStop && rec.active) {
-            androidx.compose.material3.AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { confirmStop = false },
                 title = { Text(stringResource(R.string.live_stop_session_confirm_title)) },
                 text = { Text(stringResource(R.string.live_stop_session_confirm_body)) },

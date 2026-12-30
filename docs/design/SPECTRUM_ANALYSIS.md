@@ -48,6 +48,11 @@ the dose rate comes from the detector.
   TeV → PeV) and `DoseFormat.energyRate` (keV/s → MeV/s → …), at most three significant digits.
 - **Export.** CSV only, as a comment line (see "Exports"). N42, RadiaCode XML and trip files are unchanged.
 
+## Nuclide info sheet
+
+Tapping an identified peak or marker (or a line row in the analysis card) opens an offline sheet with half-life, decay chain,
+main gamma lines, typical sources and equilibrium notes; data and sources in [ISOTOPE_DATA.md](ISOTOPE_DATA.md).
+
 ## Main chain for labels
 
 `IsotopeIdentification.mainChain()` returns chain + confidence or null. Records stored before this analysis only have the old

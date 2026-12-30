@@ -3,7 +3,7 @@ package app.fieldtick.importer
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
+import androidx.core.content.IntentCompat
 import java.io.File
 import java.util.Locale
 
@@ -85,18 +85,8 @@ object IntentUriExtractor {
     private val SHARED_STORAGE_ROOTS = listOf("/storage/", "/sdcard/", "/mnt/media_rw/")
 
     private fun getStreamExtra(intent: Intent): Uri? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri
-        }
+        IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
 
     private fun getStreamExtras(intent: Intent): List<Uri> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
-        }
+        IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
 }

@@ -26,6 +26,7 @@ kotlin {
 
 dependencies {
     api(project(":core:model"))
+    implementation(project(":core:codec"))
     // MapCameraStore takes a KeyValueStore in its public constructor.
     api(project(":core:prefs"))
     // Spatial index of big custom layers (pure JVM); the map only needs its read side.
@@ -46,6 +47,7 @@ dependencies {
     // MapLibre declares OkHttp as runtime-only; we need it at compile time for the custom
     // User-Agent / proxy interceptor (same version MapLibre ships with).
     implementation(libs.okhttp)
+    implementation(project(":core:net"))
     // JSON tree API only (no compiler plugin) for style rewriting; pure Kotlin so it is unit-testable.
     implementation(libs.kotlinx.serialization.json)
 

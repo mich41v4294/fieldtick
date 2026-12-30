@@ -50,7 +50,10 @@ class GroupFlowsR2Test {
 
     private val transports = MutableStateFlow(listOf(TransportStatusUi(TransportKind.NEARBY), TransportStatusUi(TransportKind.LAN)))
 
-    private fun ui(n: SimNode) = CoreGroupUiRepository(n.repo, net.scopeFor(), transports, nowMs = { net.wallNow() })
+    /** Actions run on the simulation's virtual-time dispatcher (production uses Dispatchers.Default for Keystore signing). */
+    private fun simDispatcher() = net.scopeFor().coroutineContext[kotlin.coroutines.ContinuationInterceptor] as kotlinx.coroutines.CoroutineDispatcher
+
+    private fun ui(n: SimNode) = CoreGroupUiRepository(n.repo, net.scopeFor(), transports, nowMs = { net.wallNow() }, actionDispatcher = simDispatcher())
 
     @Before fun setUp() {
         net = SimNetwork(77)
@@ -182,13 +185,13 @@ class GroupFlowsR2Test {
         net.advance(600_000)
         // Jana answered "Keep" to the removal notice
         val past = InMemoryPastGroupRecords()
-        val before = CoreGroupUiRepository(b.repo, net.scopeFor(), transports, nowMs = { net.wallNow() }, past = past)
+        val before = CoreGroupUiRepository(b.repo, net.scopeFor(), transports, nowMs = { net.wallNow() }, actionDispatcher = simDispatcher(), past = past)
         b.exec { before.keepFriendsData(g.id.hex) }
         b.crash(); b.restart(); b.repo.setControlSyncWanted(true)
         net.advance(5_000)
         Scenario.linkAll(net, listOf(a, b))
         net.advance(5_000)
-        val uiA = ui(a); val uiB = CoreGroupUiRepository(b.repo, net.scopeFor(), transports, nowMs = { net.wallNow() }, past = past)
+        val uiA = ui(a); val uiB = CoreGroupUiRepository(b.repo, net.scopeFor(), transports, nowMs = { net.wallNow() }, actionDispatcher = simDispatcher(), past = past)
         assertThat(joinThroughScreens(uiA, uiB, g.id.hex)).isEqualTo(JoinUiState.Failed(JoinFailure.REMOVED))
     }
 
@@ -293,14 +296,14 @@ class GroupFlowsR2Test {
         net.settle(g.id)
         // left through the screen, which records the answer about friends' data (kept across the restart)
         val past = InMemoryPastGroupRecords()
-        val vmB = GroupDetailViewModel(CoreGroupUiRepository(b.repo, net.scopeFor(), transports, nowMs = { net.wallNow() }, past = past), g.id.hex)
+        val vmB = GroupDetailViewModel(CoreGroupUiRepository(b.repo, net.scopeFor(), transports, nowMs = { net.wallNow() }, actionDispatcher = simDispatcher(), past = past), g.id.hex)
         keep(vmB.state); net.advance(1_000)
         vmB.leaveGroup(deleteFriendsData = false)
         assertThat(net.until(60_000) { vmB.gone.value }).isTrue()
         net.advance(120_000)
         b.crash(); b.restart()
         net.advance(5_000)
-        val uiB = CoreGroupUiRepository(b.repo, net.scopeFor(), transports, nowMs = { net.wallNow() }, past = past)
+        val uiB = CoreGroupUiRepository(b.repo, net.scopeFor(), transports, nowMs = { net.wallNow() }, actionDispatcher = simDispatcher(), past = past)
         assertThat(b.exec { uiB.groups.first() }).isEmpty()
         assertThat(b.exec { uiB.pastGroups.first() }.single().decisionPending).isFalse()
         assertThat(b.exec { uiB.pastGroups.first() }.single().reason).isEqualTo(app.fieldtick.groupui.model.PastReason.LEFT)
@@ -323,7 +326,7 @@ class GroupFlowsR2Test {
             check(Scenario.join(net, a, n, g.id))
             net.settle(g.id)
             val past = InMemoryPastGroupRecords()
-            val uiN = CoreGroupUiRepository(n.repo, net.scopeFor(), transports, nowMs = { net.wallNow() }, past = past)
+            val uiN = CoreGroupUiRepository(n.repo, net.scopeFor(), transports, nowMs = { net.wallNow() }, actionDispatcher = simDispatcher(), past = past)
             val vmN = GroupDetailViewModel(uiN, g.id.hex); keep(vmN.state)
             net.advance(1_000)
             vmN.leaveGroup(deleteFriendsData = oldAnswer)
@@ -362,7 +365,7 @@ class GroupFlowsR2Test {
         net.settle(g.id)
         val past = InMemoryPastGroupRecords()
         val key = app.fieldtick.model.board.ArchiveKeys.group(g.id.hex)
-        val uiN = CoreGroupUiRepository(n.repo, net.scopeFor(), transports, nowMs = { net.wallNow() }, past = past)
+        val uiN = CoreGroupUiRepository(n.repo, net.scopeFor(), transports, nowMs = { net.wallNow() }, actionDispatcher = simDispatcher(), past = past)
         val vmN = GroupDetailViewModel(uiN, g.id.hex); keep(vmN.state)
         net.advance(1_000)
         vmN.leaveGroup(deleteFriendsData = true)
@@ -371,7 +374,7 @@ class GroupFlowsR2Test {
         n.crash(); n.restart(); n.repo.setControlSyncWanted(true)
         Scenario.linkAll(net, listOf(a, b, n))
         net.advance(5_000)
-        val uiN2 = CoreGroupUiRepository(n.repo, net.scopeFor(), transports, nowMs = { net.wallNow() }, past = past)
+        val uiN2 = CoreGroupUiRepository(n.repo, net.scopeFor(), transports, nowMs = { net.wallNow() }, actionDispatcher = simDispatcher(), past = past)
         keep(uiN2.pastGroups)
         net.advance(1_000)
         assertThat(joinThroughScreens(ui(a), uiN2, g.id.hex)).isInstanceOf(JoinUiState.Joined::class.java)

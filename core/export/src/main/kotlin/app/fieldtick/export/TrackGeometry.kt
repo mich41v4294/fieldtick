@@ -63,17 +63,17 @@ object TrackGeometry {
  * [rgb] is `0xRRGGBB`.
  */
 data class DoseBand(val minMicroSvH: Double, val rgb: Int, val label: String) {
-    /** `#RRGGBB`. */
-    val hex: String get() = "#" + String.format(java.util.Locale.ROOT, "%06X", rgb and 0xFFFFFF)
+    /** `#RRGGBB` (see [TrackColors]). */
+    val hex: String get() = TrackColors.hex(rgb)
+
+    /** `RRGGBB`. */
+    val hexNoHash: String get() = TrackColors.hexNoHash(rgb)
 
     /** KML `aabbggrr` colour (opaque). */
-    val kmlColor: String
-        get() {
-            val r = (rgb shr 16) and 0xFF
-            val g = (rgb shr 8) and 0xFF
-            val b = rgb and 0xFF
-            return String.format(java.util.Locale.ROOT, "ff%02x%02x%02x", b, g, r)
-        }
+    val kmlColor: String get() = TrackColors.kml(rgb)
+
+    /** Nearest Garmin `gpxx:DisplayColor` name. */
+    val garminColor: String get() = TrackColors.garmin(rgb)
 }
 
 /**

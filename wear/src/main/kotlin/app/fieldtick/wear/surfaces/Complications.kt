@@ -377,7 +377,7 @@ class ComplicationFactory(
     fun preview(kind: ComplicationKind, type: ComplicationType): ComplicationData? = data(kind, type, PREVIEW_MODEL)
 
     companion object {
-        const val DASH = "–"
+        const val DASH = app.fieldtick.model.UnitFormat.DASH
 
         /** The status gauge: value 0..[LEVEL_CODE_MAX], [LEVEL_CODE_NO_DATA] = nothing live to show. */
         const val LEVEL_CODE_NO_DATA = 5

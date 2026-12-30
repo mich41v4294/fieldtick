@@ -2,6 +2,7 @@
 
 package app.fieldtick.ui.onboarding
 
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtSnackbarHost
 import android.Manifest
 import android.content.Context
@@ -33,7 +34,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Science
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -320,7 +320,7 @@ internal class SetupFixer(
     @Composable
     fun Dialogs() {
         if (showWatchHelp) {
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { showWatchHelp = false },
                 title = { Text(stringResource(R.string.ft_setup_watch_fs_title)) },
                 text = { Text(stringResource(R.string.ft_setup_watch_fs_body)) },

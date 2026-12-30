@@ -13,6 +13,7 @@ class FieldTickIssueRegistry : IssueRegistry() {
         MissingNbspBeforeUnitDetector.ISSUE,
         RawMaterialDialogDetector.ISSUE,
         GraphFromComposableDetector.ISSUE,
+        DirectSharedPreferencesDetector.ISSUE,
     )
 
     override val api: Int = CURRENT_API

@@ -2,29 +2,28 @@
 
 package app.fieldtick.settings.ui
 
-import app.fieldtick.designsystem.levelColor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LinkOff
-import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MyLocation
-import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Radar
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.DropdownMenu
@@ -56,16 +55,19 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.levelColor
+import app.fieldtick.designsystem.levelInk
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.settings.FeatureAvailabilityUi
 import app.fieldtick.settings.R
-import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.settings.SettingsActions
+import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.settings.SettingsUiState
-import app.fieldtick.settings.components.ConfirmDialog
 import app.fieldtick.settings.components.ChoiceRow
+import app.fieldtick.settings.components.ConfirmDialog
 import app.fieldtick.settings.components.ContentRow
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
@@ -87,7 +89,6 @@ import app.fieldtick.settings.logic.Fmt
 import app.fieldtick.settings.logic.LogSteps
 import app.fieldtick.settings.logic.toMicroSvH
 import kotlin.math.roundToInt
-import app.fieldtick.designsystem.FtTonalButton
 
 @Composable
 fun AlarmsSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: Modifier = Modifier) {
@@ -521,7 +522,7 @@ private fun DoseThresholdRow(
     SegmentedListItem(
         shapes = shapes,
         leadingContent = {
-            ShapeIcon(Icons.Rounded.WarningAmber, shapeIcon.toShape(), levelColor(level), Color.White)
+            ShapeIcon(Icons.Rounded.WarningAmber, shapeIcon.toShape(), levelColor(level), levelInk(level))
         },
         verticalAlignment = Alignment.Top,
         content = {

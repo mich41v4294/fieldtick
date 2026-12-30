@@ -60,12 +60,16 @@ abstract class WatchScreenshotTest(private val sizeName: String) {
 
     @After fun tearDown() = LiveStore.resetForTest()
 
-    /** Feeds a minute of history ending now, then [last]. */
+    /**
+     * Feeds a minute of history ending now, then [last]. Every history frame carries its own reading timestamp: frames
+     * that repeat one timestamp count as a stalled detector ([app.fieldtick.wear.logic.FreshnessRules.readingSince]) and
+     * the screen would show the "Last …" fallback instead of the live hero value.
+     */
     private fun feed(last: LiveFrame, ageMs: Long = 0) {
         val now = SystemClock.elapsedRealtime()
         for (i in 60 downTo 1) {
             val wobble = 1f + 0.15f * sin(i / 4f)
-            LiveStore.update(last.copy(doseRateMicroSvH = last.doseRateMicroSvH * wobble * (1f - i / 200f), cps = last.cps * wobble), now - ageMs - i * 1_000L)
+            LiveStore.update(last.copy(timestampMs = last.timestampMs - i * 1_000L, doseRateMicroSvH = last.doseRateMicroSvH * wobble * (1f - i / 200f), cps = last.cps * wobble), now - ageMs - i * 1_000L)
         }
         LiveStore.update(last, now - ageMs)
         LiveStore.phoneReachable.value = true

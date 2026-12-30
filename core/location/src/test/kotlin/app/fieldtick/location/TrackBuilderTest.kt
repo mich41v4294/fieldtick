@@ -14,9 +14,9 @@ class TrackBuilderTest {
 
     @Test fun `straight walk accumulates its length`() {
         val b = TrackBuilder()
-        // 1.2 m/s for 100 s along north → 120 m
-        for (t in 0..100) b.add(fixAt(t.toDouble(), northM = 1.2 * t, acc = 4f))
-        assertThat(b.distanceM).isWithin(5.0).of(120.0)
+        // 1.2 m/s for 300 s along north → 360 m (the last partial gate, ~15 m, is not yet counted)
+        for (t in 0..300) b.add(fixAt(t.toDouble(), northM = 1.2 * t, acc = 4f))
+        assertThat(b.distanceM).isWithin(20.0).of(360.0)
     }
 
     @Test fun `standing still with GNSS jitter accumulates almost nothing`() {
@@ -26,6 +26,15 @@ class TrackBuilderTest {
             b.add(fixAt(t.toDouble(), northM = rnd.nextDouble(-2.0, 2.0), eastM = rnd.nextDouble(-2.0, 2.0), acc = 5f))
         }
         assertThat(b.distanceM).isLessThan(5.0)
+    }
+
+    @Test fun `standing still with large indoor jitter for an hour stays near zero`() {
+        val rnd = java.util.Random(7)
+        val b = TrackBuilder()
+        for (t in 0..3600) {
+            b.add(fixAt(t.toDouble(), northM = rnd.nextGaussian() * 8, eastM = rnd.nextGaussian() * 8, acc = 10f))
+        }
+        assertThat(b.distanceM).isLessThan(300.0)
     }
 
     @Test fun `duplicates are ignored`() {
@@ -40,18 +49,27 @@ class TrackBuilderTest {
     @Test fun `poor accuracy is rejected`() {
         val b = TrackBuilder(TrackConfig(maxAccuracyM = 25f))
         assertThat(b.add(fixAt(0.0, acc = 60f))).isEqualTo(TrackStep.PoorAccuracy)
-        assertThat(b.add(fixAt(1.0, acc = Float.NaN))).isEqualTo(TrackStep.PoorAccuracy)
+        assertThat(b.add(fixAt(1.0, acc = Float.POSITIVE_INFINITY))).isEqualTo(TrackStep.PoorAccuracy)
         assertThat(b.rejectedFixes).isEqualTo(2)
         assertThat(b.lastGoodFix).isNull()
+    }
+
+    @Test fun `unknown accuracy is kept and falls back to the minimum step`() {
+        val b = TrackBuilder()
+        assertThat(b.add(fixAt(0.0, acc = Float.NaN))).isEqualTo(TrackStep.Anchored)
+        assertThat(b.add(fixAt(1.0, northM = 3.0, acc = Float.NaN))).isEqualTo(TrackStep.Jitter)
+        b.add(fixAt(11.0, northM = 60.0, acc = Float.NaN))
+        assertThat(b.distanceM).isWithin(0.5).of(60.0)
+        assertThat(b.rejectedFixes).isEqualTo(0)
     }
 
     @Test fun `single spike is rejected and the walk continues`() {
         val b = TrackBuilder()
         b.add(fixAt(0.0, northM = 0.0))
-        b.add(fixAt(1.0, northM = 10.0))
-        assertThat(b.add(fixAt(2.0, northM = 2_000.0))).isEqualTo(TrackStep.Outlier)
-        b.add(fixAt(3.0, northM = 20.0))
-        assertThat(b.distanceM).isWithin(0.5).of(20.0)
+        b.add(fixAt(10.0, northM = 30.0))
+        assertThat(b.add(fixAt(11.0, northM = 2_000.0))).isEqualTo(TrackStep.Outlier)
+        b.add(fixAt(20.0, northM = 60.0))
+        assertThat(b.distanceM).isWithin(0.5).of(60.0)
     }
 
     @Test fun `bad anchor is re-seeded after consecutive outliers`() {
@@ -60,8 +78,8 @@ class TrackBuilderTest {
         assertThat(b.add(fixAt(1.0))).isEqualTo(TrackStep.Outlier)
         assertThat(b.add(fixAt(2.0))).isEqualTo(TrackStep.Outlier)
         assertThat(b.add(fixAt(3.0))).isEqualTo(TrackStep.Anchored)
-        b.add(fixAt(13.0, northM = 10.0))
-        assertThat(b.distanceM).isWithin(0.5).of(10.0) // no 5 km jump counted
+        b.add(fixAt(13.0, northM = 100.0))
+        assertThat(b.distanceM).isWithin(0.5).of(100.0) // no 5 km jump counted
     }
 
     @Test fun `driving speed is not an outlier`() {
@@ -92,16 +110,16 @@ class TrackBuilderTest {
 
     @Test fun `snapshot and reset`() {
         val b = TrackBuilder()
-        b.add(fixAt(0.0)); b.add(fixAt(5.0, northM = 10.0))
+        b.add(fixAt(0.0)); b.add(fixAt(5.0, northM = 100.0))
         val s = b.snapshot()
-        assertThat(s.distanceM).isWithin(0.1).of(10.0)
+        assertThat(s.distanceM).isWithin(0.1).of(100.0)
         assertThat(s.goodFixes).isEqualTo(2)
         b.reset()
         assertThat(b.snapshot()).isEqualTo(TrackSnapshot(0.0, null, null, 0, 0))
     }
 
     @Test fun `distanceOf helper`() {
-        val fixes = (0..10).map { fixAt(it * 2.0, eastM = it * 4.0) }
-        assertThat(TrackBuilder.distanceOf(fixes)).isWithin(0.5).of(40.0)
+        val fixes = (0..10).map { fixAt(it * 5.0, eastM = it * 10.0) }
+        assertThat(TrackBuilder.distanceOf(fixes)).isWithin(15.0).of(100.0)
     }
 }

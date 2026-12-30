@@ -23,7 +23,7 @@ class RawMaterialDialogDetector : Detector(), Detector.UastScanner {
         if (context.project.dir.path.replace('\\', '/').endsWith("core/designsystem")) return
         context.report(
             ISSUE, node, context.getLocation(node),
-            "Raw Material `${method.name.substringBefore('-')}`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists",
+            "Raw Material `${method.name.substringBefore('-')}`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`)",
         )
     }
 
@@ -36,9 +36,9 @@ class RawMaterialDialogDetector : Detector(), Detector.UastScanner {
                 accessibility behave the same on every screen (docs/design/UI_STYLE_GUIDE.md). Calling Material 3 \
                 `AlertDialog` or `ModalBottomSheet` directly from feature or app code duplicates that.
 
-                Planned: `FtAlertDialog` and `FtModalSheet` in `core/designsystem` (not there yet). Until then the existing \
-                call sites are in the lint baselines and this check only reports new ones, as a warning. Once the wrappers \
-                exist, migrate screens opportunistically and shrink the baselines (docs/LINT_RULES.md).
+                Use `FtAlertDialog` (dialogs), `FtModalSheet` (modal sheets) or `FtMapSheet` / `FtMapDetailSheet` (windows over the \
+                map). No call site is baselined any more, so the rule can be raised from warning to error once the open \
+                pull requests that still add raw dialogs have merged (docs/LINT_RULES.md).
             """,
             category = Category.CORRECTNESS,
             priority = 4,

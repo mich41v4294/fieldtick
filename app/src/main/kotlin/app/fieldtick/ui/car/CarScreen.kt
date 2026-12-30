@@ -1,6 +1,5 @@
 package app.fieldtick.ui.car
 
-import app.fieldtick.designsystem.levelColor
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -13,6 +12,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.levelColor
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.sessions.ui.TrimStartEndSection
 import app.fieldtick.sessions.ui.rememberShareTrimState
 import androidx.compose.foundation.layout.PaddingValues
@@ -45,7 +47,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -92,7 +93,6 @@ import app.fieldtick.car.CarStartBlock
 import app.fieldtick.car.CarSurveyState
 import app.fieldtick.car.RevisitPin
 import app.fieldtick.designsystem.FtBanner
-import app.fieldtick.designsystem.FtBannerAction
 import app.fieldtick.designsystem.FtSection
 import app.fieldtick.designsystem.FtStatusChip
 import app.fieldtick.designsystem.FtSupportingText
@@ -197,7 +197,7 @@ fun CarScreen(ui: CarScreenUi, actions: CarScreenActions, modifier: Modifier = M
         }
     }
     if (ui.confirmReplace) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = actions.onDismissReplace,
             title = { Text(stringResource(R.string.car_replace_title)) },
             text = { Text(stringResource(R.string.car_replace_body)) },
@@ -275,7 +275,7 @@ private fun HeroPane(ui: CarScreenUi, actions: CarScreenActions, wide: Boolean, 
                 stringResource(R.string.car_no_reading)
             }
             Text(
-                text = value ?: "\u2014",
+                text = value ?: UnitFormat.DASH,
                 style = MaterialTheme.typography.displayLargeEmphasized.copy(fontSize = maxSize),
                 color = if (value != null) carLevelColor(s.level, dark) else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

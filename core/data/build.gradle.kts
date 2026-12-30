@@ -41,6 +41,7 @@ kotlin {
 
 dependencies {
     api(project(":core:model"))
+    implementation(project(":core:codec"))
     api(project(":core:detector"))
     api(project(":core:group"))
     implementation(project(":core:location"))

@@ -1,5 +1,8 @@
 package app.fieldtick.model.coverage
 
+import app.fieldtick.codec.ByteReader
+import app.fieldtick.codec.ByteWriter
+import app.fieldtick.codec.TruncatedException
 import app.fieldtick.model.terrain.TerrainInfo
 import app.fieldtick.model.terrain.TerrainKind
 import java.io.ByteArrayOutputStream
@@ -100,7 +103,7 @@ object SweepPlanCodec {
 
     private fun write(plan: SweepPlan, ref: GeoPoint): String {
         val proj = LocalProjection(ref.lat, ref.lon)
-        val w = Bytes()
+        val w = ByteWriter()
         w.u8(VERSION)
         w.u8(plan.mode.ordinal)
         w.varint((plan.spacingM * 10).roundToInt().toLong())
@@ -122,14 +125,14 @@ object SweepPlanCodec {
         for (l in plan.lines) {
             val pts = if (l.closed && l.points.size > 1) l.points.dropLast(1) else l.points
             w.varint((pts.size.toLong() shl 2) or (if (l.closed) 1L else 0L) or (if (l.elevationM != null) 2L else 0L))
-            w.zigzag((l.track - prevTrack).toLong())
+            w.svarint((l.track - prevTrack).toLong())
             prevTrack = l.track
-            l.elevationM?.let { val e = (it * 10).roundToInt().toLong(); w.zigzag(e - prevElev); prevElev = e }
+            l.elevationM?.let { val e = (it * 10).roundToInt().toLong(); w.svarint(e - prevElev); prevElev = e }
             for (p in pts) {
                 val q = proj.toPoint(p)
                 val qx = Math.round(q.x / QUANT_M)
                 val qy = Math.round(q.y / QUANT_M)
-                w.zigzag(qx - px); w.zigzag(qy - py)
+                w.svarint(qx - px); w.svarint(qy - py)
                 px = qx; py = qy
             }
             if (l.closed) { val q = proj.toPoint(pts.first()); px = Math.round(q.x / QUANT_M); py = Math.round(q.y / QUANT_M) }
@@ -157,7 +160,7 @@ object SweepPlanCodec {
             if (out.size() > MAX_INFLATED) return null
         }
         inflater.end()
-        val r = Reader(out.toByteArray())
+        val r = ByteReader(out.toByteArray())
         if (r.u8() != VERSION) return null
         val modes = SweepMode.entries
         val mode = modes.getOrNull(r.u8()) ?: return null
@@ -183,14 +186,14 @@ object SweepPlanCodec {
             val closed = h and 1L != 0L
             val hasElev = h and 2L != 0L
             val m = (h ushr 2).toInt()
-            track += r.zigzag().toInt()
-            val elev = if (hasElev) { elevQ += r.zigzag(); elevQ / 10.0 } else null
+            track += r.svarint().toInt()
+            val elev = if (hasElev) { elevQ += r.svarint(); elevQ / 10.0 } else null
             if (m < 1 || m > MAX_POINTS) return null
             val pts = ArrayList<GeoPoint>(m + 1)
             var fx = 0L
             var fy = 0L
             for (k in 0 until m) {
-                qx += r.zigzag(); qy += r.zigzag()
+                qx += r.svarint(); qy += r.svarint()
                 if (k == 0) { fx = qx; fy = qy }
                 pts += proj.toGeo(LocalProjection.Pt(qx * QUANT_M, qy * QUANT_M))
             }
@@ -203,20 +206,14 @@ object SweepPlanCodec {
     private const val MAX_INFLATED = 400_000
     private const val MAX_POINTS = 20_000
 
-    private class Bytes {
-        private val out = ByteArrayOutputStream()
-        fun u8(v: Int) = out.write(v)
-        fun varint(v0: Long) { var v = v0; while (v >= 0x80) { out.write(((v and 0x7F) or 0x80).toInt()); v = v ushr 7 }; out.write(v.toInt()) }
-        fun zigzag(v: Long) = varint((v shl 1) xor (v shr 63))
-        fun str(s: String) { val b = s.toByteArray(Charsets.UTF_8); varint(b.size.toLong()); out.write(b) }
-        fun toByteArray(): ByteArray = out.toByteArray()
+    private fun ByteWriter.str(s: String): ByteWriter {
+        val b = s.toByteArray(Charsets.UTF_8)
+        return varint(b.size.toLong()).raw(b)
     }
 
-    private class Reader(private val b: ByteArray) {
-        private var i = 0
-        fun u8(): Int = if (i < b.size) b[i++].toInt() and 0xFF else throw IllegalStateException("eof")
-        fun varint(): Long { var s = 0; var v = 0L; while (true) { val x = u8(); v = v or ((x and 0x7F).toLong() shl s); if (x < 0x80) return v; s += 7; if (s > 63) throw IllegalStateException() } }
-        fun zigzag(): Long { val v = varint(); return (v ushr 1) xor -(v and 1) }
-        fun str(): String { val n = varint().toInt(); if (n < 0 || i + n > b.size) throw IllegalStateException(); val s = String(b, i, n, Charsets.UTF_8); i += n; return s }
+    private fun ByteReader.str(): String {
+        val n = varint()
+        if (n < 0 || n > remaining) throw TruncatedException("string of $n bytes, $remaining remaining")
+        return String(take(n.toInt()), Charsets.UTF_8)
     }
 }

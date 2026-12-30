@@ -1,33 +1,52 @@
 package app.fieldtick.ui.map
 
-import app.fieldtick.designsystem.levelColor
-import app.fieldtick.model.AlarmLevel
-import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.FiberManualRecord
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.NearMe
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.UploadFile
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.foundation.background
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -36,9 +55,9 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,116 +65,121 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.NearMe
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.IconButton
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.text.style.TextOverflow
-import app.fieldtick.importer.IncomingImportUri
-import app.fieldtick.map.HeatDetectorChoice
-import app.fieldtick.map.HeatHistoryPrefs
-import app.fieldtick.map.HeatSessionChoice
-import app.fieldtick.map.HistoryHeatSource
-import app.fieldtick.map.CustomPointInfo
-import app.fieldtick.map.CustomPointLookup
-import androidx.core.net.toUri
-import app.fieldtick.ui.settings.startSafely
-import app.fieldtick.map.ui.CustomMapPlugin
-import app.fieldtick.map.ui.HistoryHeatPlugin
-import app.fieldtick.map.ui.GeologyMapPlugin
-import kotlin.math.roundToInt
-import app.fieldtick.map.ui.PeakMapPlugin
-import app.fieldtick.map.ui.PeakPin
-import app.fieldtick.map.ui.RevisitMapPlugin
-import app.fieldtick.map.ui.RevisitSpot
-import app.fieldtick.car.DrivePayloads
-import app.fieldtick.data.db.EventKinds
-import app.fieldtick.map.ui.AttributionDialog
-import app.fieldtick.map.ui.MapCompassButton
-import app.fieldtick.map.ui.MapControlMetrics
-import app.fieldtick.map.ui.MapLocateButton
-import app.fieldtick.map.ui.MapMotion
-import app.fieldtick.map.ui.MapZoomGroup
-import app.fieldtick.map.ui.terrain3d.Terrain3dButtons
-import app.fieldtick.map.ui.terrain3d.Terrain3dController
-import app.fieldtick.map.ui.terrain3d.Terrain3dHaze
-import app.fieldtick.map.ui.terrain3d.Terrain3dSection
-import app.fieldtick.map.ui.terrain3d.rememberTerrain3d
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.fieldtick.R
 import app.fieldtick.app
+import app.fieldtick.car.DrivePayloads
+import app.fieldtick.community.CommunityGraph
+import app.fieldtick.community.R as CR
+import app.fieldtick.community.data.CommunityColors
+import app.fieldtick.community.data.OwnFind
+import app.fieldtick.community.ui.CameraRequest
+import app.fieldtick.community.ui.CommunityActions
+import app.fieldtick.community.ui.CommunitySearchResults
+import app.fieldtick.community.ui.CommunitySheet
+import app.fieldtick.community.ui.CommunityStatusRow
+import app.fieldtick.community.ui.CommunityUiState
+import app.fieldtick.community.ui.LocalCommunityImageLoader
+import app.fieldtick.community.ui.Panel
+import app.fieldtick.community.ui.attributions
+import app.fieldtick.community.ui.rememberCommunityMapPlugins
+import app.fieldtick.data.db.EventKinds
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtSnackbarHost
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.LocalGloveMode
+import app.fieldtick.designsystem.levelColor
+import app.fieldtick.importer.IncomingImportUri
 import app.fieldtick.live.LiveFormat
-import app.fieldtick.prefs.UiPrefs
-import app.fieldtick.prefs.heatHistory
-import app.fieldtick.prefs.withHeatHistory
-import app.fieldtick.ui.live.FindSavedSnackbarContent
-import app.fieldtick.ui.live.FindSavedVisuals
+import app.fieldtick.map.Attribution
 import app.fieldtick.map.BaseMap
+import app.fieldtick.map.CustomPointInfo
+import app.fieldtick.map.CustomPointLookup
 import app.fieldtick.map.GeoBounds
+import app.fieldtick.map.HeatDetectorChoice
+import app.fieldtick.map.HeatHistoryPrefs
+import app.fieldtick.map.HeatSessionChoice
+import app.fieldtick.map.HistoryHeatSource
 import app.fieldtick.map.LatLon
 import app.fieldtick.map.LidarFailover
 import app.fieldtick.map.LidarLayerController
 import app.fieldtick.map.LidarProvider
 import app.fieldtick.map.LidarSources
+import app.fieldtick.map.MapCameraStore
 import app.fieldtick.map.MapLayerController
 import app.fieldtick.map.MapLayerKind
 import app.fieldtick.map.MapLayerProvider
 import app.fieldtick.map.MapLayerProviders
 import app.fieldtick.map.MapLayerSelection
-import app.fieldtick.map.MapProxy
 import app.fieldtick.map.MapOrientation
-import app.fieldtick.map.MapCameraStore
+import app.fieldtick.map.MapProxy
 import app.fieldtick.map.MapStartFraming
-import app.fieldtick.map.SavedCamera
-import app.fieldtick.map.StartFraming
 import app.fieldtick.map.MapViewport
 import app.fieldtick.map.OfflineMapManager
+import app.fieldtick.map.SavedCamera
+import app.fieldtick.map.StartFraming
+import app.fieldtick.map.ui.AttributionDialog
+import app.fieldtick.map.ui.CustomMapPlugin
+import app.fieldtick.map.ui.GeologyMapPlugin
+import app.fieldtick.map.ui.HistoryHeatPlugin
+import app.fieldtick.map.ui.LidarMapPlugin
+import app.fieldtick.map.ui.MapCompassButton
+import app.fieldtick.map.ui.MapControlMetrics
+import app.fieldtick.map.ui.MapLocateButton
+import app.fieldtick.map.ui.MapMotion
+import app.fieldtick.map.ui.MapOverlayPlugin
+import app.fieldtick.map.ui.MapZoomGroup
 import app.fieldtick.map.ui.NavigateToFindCard
 import app.fieldtick.map.ui.OfflineRegionsRoute
+import app.fieldtick.map.ui.OptionalMapLayerPlugin
+import app.fieldtick.map.ui.PeakMapPlugin
+import app.fieldtick.map.ui.PeakPin
+import app.fieldtick.map.ui.RevisitMapPlugin
+import app.fieldtick.map.ui.RevisitSpot
 import app.fieldtick.map.ui.SurveyMap
 import app.fieldtick.map.ui.SurveyMapController
 import app.fieldtick.map.ui.rememberHeatCells
 import app.fieldtick.map.ui.rememberSurveyMapController
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.UploadFile
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalUriHandler
-import app.fieldtick.map.Attribution
-import app.fieldtick.map.ui.MapOverlayPlugin
-import app.fieldtick.map.ui.LidarMapPlugin
+import app.fieldtick.map.ui.terrain3d.Terrain3dButtons
+import app.fieldtick.map.ui.terrain3d.Terrain3dController
+import app.fieldtick.map.ui.terrain3d.Terrain3dHaze
+import app.fieldtick.map.ui.terrain3d.Terrain3dSection
+import app.fieldtick.map.ui.terrain3d.rememberTerrain3d
+import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.MapStyle
+import app.fieldtick.model.coroutines.runCatchingCancellable
+import app.fieldtick.prefs.UiPrefs
+import app.fieldtick.prefs.heatHistory
+import app.fieldtick.prefs.withHeatHistory
+import app.fieldtick.ui.adaptive.aboveHinge
+import app.fieldtick.ui.connect.SurveyPermissions
+import app.fieldtick.ui.connect.findActivity
+import app.fieldtick.ui.live.FindSavedSnackbarContent
+import app.fieldtick.ui.live.FindSavedVisuals
 import app.fieldtick.ui.map.layers.BaseMapChoice
 import app.fieldtick.ui.map.layers.BaseMapFab
 import app.fieldtick.ui.map.layers.BaseMapPage
@@ -169,7 +193,6 @@ import app.fieldtick.ui.map.layers.LayersSheetState
 import app.fieldtick.ui.map.layers.LegendRules
 import app.fieldtick.ui.map.layers.MapLayerPrefs
 import app.fieldtick.ui.map.layers.MapLayersSheetHost
-import app.fieldtick.ui.adaptive.aboveHinge
 import app.fieldtick.ui.map.layers.MapLegend
 import app.fieldtick.ui.map.layers.ProspectingButton
 import app.fieldtick.ui.map.layers.ProspectingLayer
@@ -181,38 +204,16 @@ import app.fieldtick.ui.map.layers.labelRes
 import app.fieldtick.ui.map.layers.lidarProviderFor
 import app.fieldtick.ui.map.layers.mapLayerPrefs
 import app.fieldtick.ui.map.layers.withMapLayerPrefs
-import app.fieldtick.map.ui.OptionalMapLayerPlugin
-import androidx.compose.runtime.CompositionLocalProvider
-import app.fieldtick.community.CommunityGraph
-import app.fieldtick.community.data.CommunityColors
-import app.fieldtick.community.data.OwnFind
-import app.fieldtick.community.ui.CameraRequest
-import app.fieldtick.community.ui.CommunityActions
-import app.fieldtick.community.ui.CommunitySearchResults
-import app.fieldtick.community.ui.CommunitySheet
-import app.fieldtick.community.ui.CommunityStatusRow
-import app.fieldtick.community.ui.CommunityUiState
-import app.fieldtick.community.ui.LocalCommunityImageLoader
-import app.fieldtick.community.ui.Panel
-import app.fieldtick.community.ui.attributions
-import app.fieldtick.community.ui.rememberCommunityMapPlugins
 import app.fieldtick.ui.map.search.MapSearchSources
 import app.fieldtick.ui.map.search.UnifiedMapSearch
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInParent
+import app.fieldtick.ui.settings.startSafely
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import app.fieldtick.ui.connect.SurveyPermissions
-import app.fieldtick.ui.connect.findActivity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.emptyFlow
-import app.fieldtick.community.R as CR
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
-import app.fieldtick.designsystem.FtTonalButton
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** Something the map should show when it opens. */
 sealed interface MapFocus {
@@ -338,7 +339,7 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
     val state by vm.state.collectAsStateWithLifecycle()
     val pending by vm.pendingFind.collectAsStateWithLifecycle()
     val cvm = communityViewModel()
-    val community by cvm.state.collectAsStateWithLifecycle()
+    val communityLoaded by cvm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var voiceNoteFor by rememberSaveable { mutableStateOf<Long?>(null) }
     val res = androidx.compose.ui.platform.LocalResources.current
@@ -391,6 +392,20 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
     val heatScope = androidx.compose.runtime.rememberCoroutineScope()
     // Coverage layer, area tools, sweep helper and voice guidance (lives in the activity, not in this screen).
     val coverage = coverageController()
+    LaunchedEffect(coverage) {
+        coverage.simplified.collect { n ->
+            snackbar.showSnackbar(
+                res.getString(R.string.ft_cov_area_simplified, app.fieldtick.model.DoseFormat.grouped(n.before.toDouble()), app.fieldtick.model.DoseFormat.grouped(n.after.toDouble())),
+                withDismissAction = true,
+            )
+        }
+    }
+    // A layer's intro sheet waits while an area tool or the sweep planner is open: it used to pop up over the circle editor
+    // (QA pass 1). The layer keeps showIntro, so the sheet appears once the tool is closed.
+    val toolActive = coverage.ui.mode != CoverageMode.Idle || coverage.ui.plan != null
+    val community = remember(communityLoaded, toolActive) {
+        if (toolActive && communityLoaded.intro != null) communityLoaded.copy(layers = communityLoaded.layers.map { it.copy(showIntro = false) }) else communityLoaded
+    }
     val heatSource = remember(context) {
         DataHistoryHeatSource({ context.app.graph.dataAsync().heatHistory })
     }
@@ -461,6 +476,7 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
                 coverage.useExternalArea(name, app.fieldtick.model.coverage.GeoPolygon(ring(rings.first()), rings.drop(1).map(::ring)), sourceName)
             },
             onFitRoute = cvm::fitRoute,
+            onNeedNames = cvm::requestPointNames,
             onNearbyClick = cvm::selectNearby,
             onCloseSelection = cvm::clearSelection,
             onRetryDetail = cvm::retryDetail,
@@ -522,12 +538,12 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
             layerPrefs = layerPrefs,
             terrain3dEnabled = uiPrefs.map3dEnabled,
             terrain3dExaggeration = uiPrefs.map3dExaggeration,
-            onTerrain3d = { on, strength -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.copy(map3dEnabled = on, map3dExaggeration = strength) } } } },
-            onLayerPrefs = { change -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.withMapLayerPrefs(change(it.mapLayerPrefs())) } } } },
+            onTerrain3d = { on, strength -> heatScope.launch { runCatchingCancellable { context.app.graph.uiPrefs.update { it.copy(map3dEnabled = on, map3dExaggeration = strength) } } } },
+            onLayerPrefs = { change -> heatScope.launch { runCatchingCancellable { context.app.graph.uiPrefs.update { it.withMapLayerPrefs(change(it.mapLayerPrefs())) } } } },
             // The Settings screen writes the same value (map.style): tiles and the Settings row always agree.
-            onBaseMapStyle = { style -> heatScope.launch { runCatching { context.app.graph.updateSettings { it.copy(map = it.map.copy(style = style)) } } } },
+            onBaseMapStyle = { style -> heatScope.launch { runCatchingCancellable { context.app.graph.updateSettings { it.copy(map = it.map.copy(style = style)) } } } },
             heat = heatPrefs,
-            onHeat = { next -> heatScope.launch { runCatching { context.app.graph.uiPrefs.update { it.withHeatHistory(next) } } } },
+            onHeat = { next -> heatScope.launch { runCatchingCancellable { context.app.graph.uiPrefs.update { it.withHeatHistory(next) } } } },
             heatSource = heatSource,
             heatSessions = heatSessions,
             heatDetectors = heatDetectors,
@@ -951,7 +967,7 @@ internal fun MapContent(
     }
     LaunchedEffect(revisitPlugin, state.recording) {
         revisitPlugin.update(
-            runCatching {
+            runCatchingCancellable {
                 val rows = locateContext.app.graph.dataAsync().database.eventDao().payloadsOfKind(EventKinds.REVISIT)
                 val counters = HashMap<Long, Int>()
                 rows.mapNotNull { r ->
@@ -1394,7 +1410,7 @@ internal fun MapContent(
                         onRetry = { geologyId.retry() },
                         onOpenLink = openPointLink,
                         maxHeight = sheetMax,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     customPoint != null -> CustomPointCallout(
                         info = customPoint!!,
@@ -1411,7 +1427,7 @@ internal fun MapContent(
                         onOpenLink = openPointLink,
                         photoLoader = importedPhotos,
                         maxHeight = sheetMax,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     selectedFind != null -> FindCallout(
                         find = selectedFind,
@@ -1427,7 +1443,7 @@ internal fun MapContent(
                             shareLocation(app.fieldtick.ui.location.ShareLocationRequest(selectedFind.lat, selectedFind.lon, selectedFind.title, app.fieldtick.ui.location.LocationPrivacy.FIND_PRIVATE))
                         },
                         onClose = { selectedFindId = null },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     // A friend's callout sits in the bottom stack like a find's, so the control column rides above it (it used to
                     // float on its own and run under the zoom and track buttons, e2e round 2).
@@ -1461,7 +1477,7 @@ internal fun MapContent(
                         actionLabel = if (target.kind == NavKind.PEAK && peakPin != null) stringResource(R.string.ft_peak_mark_find) else null,
                         onAction = {
                             peakScope.launch {
-                                val id = runCatching { locateContext.app.graph.commands.markPeakFind() }.getOrNull()
+                                val id = runCatchingCancellable { locateContext.app.graph.commands.markPeakFind() }.getOrNull()
                                 android.widget.Toast.makeText(
                                     locateContext,
                                     if (id != null) R.string.ft_peak_find_marked else R.string.ft_live_find_not_saved,
@@ -1473,7 +1489,7 @@ internal fun MapContent(
                         voiceGuidance = coverage?.ui?.navVoice,
                         onVoiceGuidance = { on -> coverage?.setNavVoice(on) },
                         onClose = onCloseFocus,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -1743,7 +1759,7 @@ internal fun LiveValuePill(state: MapUiState) {
 @Composable
 private fun AddFindDialog(at: LatLon, onConfirm: (String) -> Unit, onDismiss: () -> Unit, onNavigate: () -> Unit = {}, onShare: (() -> Unit)? = null) {
     var note by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.ft_map_add_find_title)) },
         text = {
@@ -1864,7 +1880,7 @@ private fun MapSearchHost(
         near = near,
         onlineBias = center?.let { app.fieldtick.model.coverage.GeoPoint(it.lat, it.lon) },
         onlineEnabled = prefs.mapOnlineSearch,
-        onOnlineEnabled = { on -> scope.launch { runCatching { graph.uiPrefs.update { it.copy(mapOnlineSearch = on) } } } },
+        onOnlineEnabled = { on -> scope.launch { runCatchingCancellable { graph.uiPrefs.update { it.copy(mapOnlineSearch = on) } } } },
         onPick = { r ->
             onPick(
                 when (r.kind) {

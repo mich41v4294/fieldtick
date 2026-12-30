@@ -23,18 +23,10 @@ interface KnownDetectorStore {
     fun forget()
 }
 
-class InMemoryKnownDetectorStore(initial: KnownDetector? = null) : KnownDetectorStore {
-    private val all = HashMap<String, KnownDetector>().apply { initial?.let { put(it.storageKey, it) } }
-    private val _last = MutableStateFlow(initial)
-    override val last: StateFlow<KnownDetector?> = _last.asStateFlow()
-    override fun remember(d: KnownDetector) { all[d.storageKey] = d; _last.value = d }
-    override fun get(storageKey: String): KnownDetector? = all[storageKey]
-    override fun forget() { all.clear(); _last.value = null }
-}
-
 /** SharedPreferences: one JSON entry per storage key plus the key of the last one. Small, written once per connect. */
-class PrefsKnownDetectorStore(context: Context) : KnownDetectorStore {
-    private val prefs = context.applicationContext.getSharedPreferences("known_detectors", Context.MODE_PRIVATE)
+class PrefsKnownDetectorStore(private val prefs: KeyValueStore) : KnownDetectorStore {
+    constructor(context: Context) : this(SharedPreferencesKeyValueStore.open(context, PrefsFiles.KNOWN_DETECTORS))
+
     private val _last = MutableStateFlow(prefs.getString(LAST, null)?.let(::get))
     override val last: StateFlow<KnownDetector?> = _last.asStateFlow()
 
@@ -42,7 +34,10 @@ class PrefsKnownDetectorStore(context: Context) : KnownDetectorStore {
         if (_last.value == d) return
         val o = JSONObject().put("key", d.storageKey).put("name", d.name).put("driver", d.driverId)
             .put("caps", CapabilitiesJson.encode(d.capabilities))
-        prefs.edit().putString(PREFIX + d.storageKey, o.toString()).putString(LAST, d.storageKey).apply()
+        prefs.edit {
+            putString(PREFIX + d.storageKey, o.toString())
+            putString(LAST, d.storageKey)
+        }
         _last.value = d
     }
 
@@ -55,7 +50,7 @@ class PrefsKnownDetectorStore(context: Context) : KnownDetectorStore {
     }
 
     override fun forget() {
-        prefs.edit().clear().apply()
+        prefs.clear()
         _last.value = null
     }
 

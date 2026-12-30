@@ -1,13 +1,11 @@
 package app.fieldtick.live
 
-import androidx.compose.ui.graphics.luminance
-import app.fieldtick.designsystem.LevelColors
-import app.fieldtick.designsystem.levelColor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -48,6 +47,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -64,10 +64,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.HeroValue
@@ -132,7 +133,7 @@ internal fun ChartCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun RangeRow(chart: ChartUiState, onRange: (ChartRange) -> Unit) {
     val tokens = LocalLiveTokens.current
@@ -149,30 +150,44 @@ private fun RangeRow(chart: ChartUiState, onRange: (ChartRange) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // Single-select time range: equal pills with equal gaps (a connected group made the seams uneven around the selection).
-        Row(
-            Modifier.weight(1f).selectableGroup().semantics { testTag = "live_chart_ranges" },
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            labels.forEachIndexed { i, (range, label) ->
-                val checked = chart.range == range
-                ToggleButton(
-                    checked = checked,
-                    onCheckedChange = { onRange(range) },
-                    modifier = Modifier.weight(1f).heightIn(min = minHeight).semantics {
-                        role = Role.RadioButton
-                        selected = checked
-                    },
-                    shapes = ToggleButtonDefaults.shapesFor(minHeight),
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                ) {
-                    // Shrinks instead of clipping ("30 mi") at large font scales on a 360 dp screen.
-                    val rangeStyle = MaterialTheme.typography.labelLarge
+        // Equal pills while they fit; at large font scales the pills keep their own width and wrap to a second line
+        // instead of shrinking the label until it clips ("30 mi").
+        val large = LocalDensity.current.fontScale >= 1.5f
+        val pill: @Composable (ChartRange, Int, Modifier) -> Unit = { range, label, m ->
+            val checked = chart.range == range
+            ToggleButton(
+                checked = checked,
+                onCheckedChange = { onRange(range) },
+                modifier = m.heightIn(min = minHeight).semantics {
+                    role = Role.RadioButton
+                    selected = checked
+                },
+                shapes = ToggleButtonDefaults.shapesFor(minHeight),
+                contentPadding = PaddingValues(horizontal = 8.dp),
+            ) {
+                val rangeStyle = MaterialTheme.typography.labelLarge
+                if (large) {
+                    Text(stringResource(label), maxLines = 1, softWrap = false, style = rangeStyle)
+                } else {
+                    // Shrinks instead of clipping at moderate font scales on a 360 dp screen.
                     Text(
                         stringResource(label), maxLines = 1, softWrap = false, style = rangeStyle,
                         autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = rangeStyle.fontSize, stepSize = 0.5.sp),
                     )
                 }
             }
+        }
+        if (large) {
+            FlowRow(
+                Modifier.weight(1f).selectableGroup().semantics { testTag = "live_chart_ranges" },
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) { labels.forEach { (range, label) -> pill(range, label, Modifier) } }
+        } else {
+            Row(
+                Modifier.weight(1f).selectableGroup().semantics { testTag = "live_chart_ranges" },
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) { labels.forEach { (range, label) -> pill(range, label, Modifier.weight(1f)) } }
         }
     }
 }

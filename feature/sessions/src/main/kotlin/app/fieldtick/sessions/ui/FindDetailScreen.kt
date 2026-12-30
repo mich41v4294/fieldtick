@@ -1,13 +1,5 @@
 package app.fieldtick.sessions.ui
 
-import app.fieldtick.designsystem.levelColor
-import app.fieldtick.model.AlarmLevel
-import app.fieldtick.designsystem.FtBackButton
-import app.fieldtick.designsystem.FtSnackbarHost
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import app.fieldtick.signal.spectrum.HintConfidence
-import app.fieldtick.signal.spectrum.MainChain
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -46,7 +38,6 @@ import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -83,6 +74,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -91,8 +84,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtBackButton
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtSnackbarHost
+import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.export.ZhavaMista
+import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.card.FindCardRequest
 import app.fieldtick.sessions.format.SessionFormat
@@ -115,12 +118,10 @@ import app.fieldtick.sessions.ui.common.levelContentColor
 import app.fieldtick.sessions.ui.common.readableColor
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.common.visibilityLabel
-import app.fieldtick.data.db.FindVisibility
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
+import app.fieldtick.signal.spectrum.HintConfidence
+import app.fieldtick.signal.spectrum.MainChain
 import kotlinx.coroutines.launch
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
-import app.fieldtick.designsystem.FtTonalButton
 
 /** Callbacks of [FindDetailScreen]; all default to no-ops. */
 @Stable
@@ -323,7 +324,7 @@ fun FindDetailScreen(
             }
         }
         if (deleting) {
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { deleting = false },
                 icon = { Icon(Icons.Rounded.Delete, null) },
                 title = { Text(stringResource(R.string.st_delete_find_title)) },
@@ -333,7 +334,7 @@ fun FindDetailScreen(
             )
         }
         removing?.let { p ->
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { removing = null },
                 title = { Text(stringResource(R.string.st_remove_photo_title)) },
                 confirmButton = { FtDialogConfirmButton(onClick = { actions.onRemovePhoto(p); removing = null }, destructive = true) { Text(stringResource(R.string.st_delete)) } },
@@ -461,7 +462,7 @@ private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDeta
                     Row(verticalAlignment = Alignment.Bottom) {
                         val headline = SessionFormat.doseRateMeasure(f.headlineDoseRate, locale, unit)
                         Text(
-                            if (f.hasReading) headline.value else "—",
+                            if (f.hasReading) headline.value else UnitFormat.DASH,
                             style = MaterialTheme.typography.displaySmall.tabular().copy(fontWeight = FontWeight.Bold),
                             color = levelContentColor(f.level),
                         )
@@ -478,7 +479,7 @@ private fun ValuesBlock(f: FindItem, state: FindDetailUiState, actions: FindDeta
             Spacer(Modifier.size(14.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Stat(stringResource(R.string.st_ratio), SessionFormat.ratio(f.headlineRatio, locale))
-                Stat(stringResource(R.string.st_peak_cps), if (f.hasReading) SessionFormat.cps(f.peakCps, locale) else "—", unit = "cps")
+                Stat(stringResource(R.string.st_peak_cps), if (f.hasReading) SessionFormat.cps(f.peakCps, locale) else UnitFormat.DASH, unit = "cps")
                 val who = whoLine(f)
                 if (who.isNotBlank()) Stat(stringResource(R.string.st_device), who)
             }

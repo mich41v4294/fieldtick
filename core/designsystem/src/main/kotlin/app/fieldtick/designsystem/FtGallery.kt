@@ -2,7 +2,6 @@
 
 package app.fieldtick.designsystem
 
-import app.fieldtick.model.AlarmLevel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +22,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -38,8 +38,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.material3.IconButton
+import app.fieldtick.model.AlarmLevel
 
-/** A scrolling page showing every shared component; drives previews and screenshot tests. */
+/** A scrolling page showing every shared component; drives previews and screenshot tests.
+ * Pages: 0 rows and status, 1 feedback, 2 buttons, 3 labels and misc, 4 tokens, 5 sheets ([GALLERY_PAGES]).
+ * Every new design-system component gets an entry here; GalleryCoverageTest fails otherwise. */
 @Composable
 internal fun FtGallery(page: Int = 0) {
     val snackbar = remember { SnackbarHostState() }
@@ -59,11 +62,16 @@ internal fun FtGallery(page: Int = 0) {
             ),
             verticalArrangement = Arrangement.spacedBy(FtSpacing.m),
         ) {
-            if (page == 0) {
-                item { GalleryRows() }
-                item { GalleryStatus() }
-            } else {
-                item { GalleryFeedback() }
+            when (page) {
+                0 -> {
+                    item { GalleryRows() }
+                    item { GalleryStatus() }
+                }
+                1 -> item { GalleryFeedback() }
+                2 -> item { GalleryButtons() }
+                3 -> item { GalleryLabelsAndMisc() }
+                5 -> item { GallerySheets() }
+                else -> item { GalleryTokens() }
             }
         }
     }
@@ -106,8 +114,8 @@ private fun GalleryStatus() {
             FtStatusChip("Simulator", FtTone.Neutral)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            FtAvatar("MK", Color(0xFF2E7D5B))
-            FtAvatar("AB", Color(0xFFFFB74D), shapeSeed = 1)
+            FtAvatar("MK", levelColor(AlarmLevel.NONE))
+            FtAvatar("AB", levelColor(AlarmLevel.NOTICE), shapeSeed = 1)
             FtAvatar("JN", Color(0xFF7E57C2), shapeSeed = 2)
             FtAvatar("Z", Color(0xFF00ACC1), shapeSeed = 3)
             FtAvatar("PQ", Color(0xFFE53935), shapeSeed = 4, size = 56.dp)
@@ -130,6 +138,51 @@ private fun GalleryStatus() {
             FtMetricTile("Members", "4", Modifier.weight(1f), tone = FtTone.Ok)
         }
     }
+    FtDoseComparison(microSv = 250.0)
+    FtDoseComparison(microSv = 250.0, initiallyExpanded = true)
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun GallerySheets() {
+    FtSection(header = "Map detail sheet") {
+        FtMapDetailSheet(
+            title = "Find 12", subtitle = "Imported layer · 49.12345, 17.54321", onClose = {},
+            actions = {
+                FtTonalButton(onClick = {}) { Text("Navigate") }
+                FtDialogConfirmButton(onClick = {}) { Text("Open") }
+            },
+        ) { Text("Free text of the point, scrolling when it is long.", style = MaterialTheme.typography.bodyMedium) }
+    }
+    FtSection(header = "Modal sheet header") {
+        Surface(color = FtSheetChrome.containerColor, shape = MaterialTheme.shapes.extraLarge) {
+            Column {
+                FtSheetHandle(label = "Pull down to close", onClick = null)
+                FtSheetHeader(onClose = null, closeLabel = "Close") { FtSheetTitle("Pick a unit") }
+            }
+        }
+    }
+    FtSection(header = "Map sheet (non-modal card over the map)") {
+        FtMapSheet(
+            onClose = {},
+            header = { FtSheetTitle("Custom header") },
+            actions = { FtTonalButton(onClick = {}) { Text("Action") } },
+        ) { Text("Body of a map window; the map behind stays pannable.", style = MaterialTheme.typography.bodyMedium) }
+    }
+    FtSection(header = "Modal sheet and alert dialog (open on tap)") {
+        var modal by remember { mutableStateOf(false) }
+        var dialog by remember { mutableStateOf(false) }
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+            FtTonalButton(onClick = { modal = true }) { Text("Modal sheet") }
+            FtTonalButton(onClick = { dialog = true }) { Text("Alert dialog") }
+        }
+        if (modal) FtModalSheet(onDismissRequest = { modal = false }, title = "Pick a unit") { Text("Sheet content scrolls when it is taller than the screen.") }
+        if (dialog) FtAlertDialog(
+            onDismissRequest = { dialog = false }, title = "Delete track?", message = "This cannot be undone.",
+            confirmLabel = "Delete", onConfirm = { dialog = false }, dismissLabel = "Cancel", destructive = true,
+        )
+    }
+    FtSection(header = "Info dialog") { FtInfoButton("Residual", "How far a peak ends up from the fit.") }
 }
 
 @Composable
@@ -169,3 +222,6 @@ private fun FtGalleryRowsPreview() = FieldTickTheme(colorScheme = FieldTickPalet
 @Preview(showBackground = true, widthDp = 412, heightDp = 1500, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun FtGalleryFeedbackDarkPreview() = FieldTickTheme(colorScheme = FieldTickPalettes.dark, darkTheme = true) { FtGallery(1) }
+
+/** Number of gallery pages. */
+internal const val GALLERY_PAGES = 6

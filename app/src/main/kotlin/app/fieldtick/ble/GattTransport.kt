@@ -14,6 +14,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import app.fieldtick.detector.Bonding
 import app.fieldtick.detector.Channel
 import app.fieldtick.detector.CharacteristicRole
@@ -29,7 +30,10 @@ import app.fieldtick.detector.SubscribeMode
 import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.WriteType
 import app.fieldtick.detector.splitForWrite
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
@@ -207,11 +211,19 @@ class GattTransport(
      *   repeated direct-connect failures.
      */
     suspend fun open(timeoutMs: Long = 20_000, autoConnect: Boolean = false) {
+        startLinkWatch()
         val g = device.connectGatt(context, autoConnect, callback, BluetoothDevice.TRANSPORT_LE)
             ?: throw GattException("connectGatt returned null")
         gatt = g
+        val connectStarted = monotonicMs()
         withTimeoutOrNull(timeoutMs) { connected.await() }
             ?: throw GattException(if (autoConnect) "background connect timed out" else "connect timed out")
+        // A fresh radio connection takes hundreds of ms at least. An instant "connected" means the stack attached this
+        // client to a link it still held (a link the detector stopped answering on, see [closeAndAwaitDisconnect]):
+        // service discovery on it usually gets no answer, so it must not be waited out for the full 10 s.
+        val connectMs = monotonicMs() - connectStarted
+        val reattached = !autoConnect && connectMs < REATTACH_CONNECT_MS
+        if (reattached) log("GATT: connected after $connectMs\u00A0ms, probably re-attached to a link the stack still held")
         if (gattProfile.bonding != Bonding.NONE) {
             ensureBonded()
         } else {
@@ -227,7 +239,8 @@ class GattTransport(
         // Give the stack a moment before discovery; avoids sporadic status 129/133 on some phones.
         delay(300)
         if (!g.discoverServices()) throw GattException("discoverServices refused")
-        val st = withTimeoutOrNull(10_000) { servicesDiscovered.await() } ?: throw GattException("service discovery timed out")
+        val st = withTimeoutOrNull(if (reattached) REATTACHED_DISCOVERY_TIMEOUT_MS else DISCOVERY_TIMEOUT_MS) { servicesDiscovered.await() }
+            ?: throw GattException("service discovery timed out")
         if (st != BluetoothGatt.GATT_SUCCESS) throw GattException("service discovery failed", st)
         val service = g.getService(gattProfile.serviceUuid) ?: throw GattException("${gattProfile.name} service not found")
         for (spec in gattProfile.characteristics) {
@@ -245,7 +258,7 @@ class GattTransport(
 
         val wantMtu = maxOf(gattProfile.preferredMtu, gattProfile.minimumMtu).coerceAtMost(MAX_MTU)
         if (wantMtu > 23) {
-            val s = runCatching { op("mtu", GattOpQueue.Kind.MTU, null) { g.requestMtu(wantMtu) } }
+            val s = runCatchingCancellable { op("mtu", GattOpQueue.Kind.MTU, null) { g.requestMtu(wantMtu) } }
                 .onFailure { log("MTU request $wantMtu failed: ${it.message}") }.getOrNull()
             log("MTU request $wantMtu → status ${s ?: "-"}, negotiated mtu=$mtu")
         }
@@ -283,11 +296,7 @@ class GattTransport(
         val bonded = CompletableDeferred<Boolean>()
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
-                val d: BluetoothDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-                } else {
-                    @Suppress("DEPRECATION") i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
-                }
+                val d: BluetoothDevice? = IntentCompat.getParcelableExtra(i, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
                 if (d?.address != device.address) return
                 when (i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR)) {
                     BluetoothDevice.BOND_BONDED -> bonded.complete(true)
@@ -361,34 +370,130 @@ class GattTransport(
 
     override suspend fun readRssi(): Int? {
         val g = gatt ?: return null
-        return runCatching { op("rssi", GattOpQueue.Kind.RSSI, null, timeoutMs = 2_000) { g.readRemoteRssi() } }
+        return runCatchingCancellable { op("rssi", GattOpQueue.Kind.RSSI, null, timeoutMs = 2_000) { g.readRemoteRssi() } }
             .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             .getOrNull()?.takeIf { it == BluetoothGatt.GATT_SUCCESS }?.let { lastRssi }
     }
 
     /**
      * Like [close], but first asks the stack to disconnect and waits (at most [timeoutMs]) for it to report the link
-     * down before releasing the client. Use before connecting again: closing right away left the link up at the
-     * stack for a moment, and an immediate `connectGatt` then re-attached to that dying link ("connected" at once,
-     * then service discovery timing out twice and a status-22 drop — owner log, RC-103 on Android 17), costing ~50 s
-     * per recovery instead of ~2 s.
+     * down, and, when this app ended the link itself, then also waits (at most [aclTimeoutMs]) until the phone's
+     * radio link to the detector is really gone. Use before connecting again.
+     *
+     * Two different things look alike here. `onConnectionStateChange(DISCONNECTED)` is per client and arrives within
+     * milliseconds of `disconnect()`; the radio (ACL) link, however, stays up for several seconds after the last client
+     * let go (owner HCI log, Android 17: no HCI disconnect until ~4 s after the client was released, nothing in
+     * between). A `connectGatt` in that window is "connected" at once, re-attached to the old link, and when the
+     * detector had stopped answering on it, service discovery times out (twice) behind the unanswered request: ~33 s
+     * from loss to data instead of ~15 s. The system broadcasts `ACTION_ACL_DISCONNECTED` when the link is down.
+     * A drop the radio caused (status other than success) means the link is down already: no extra wait.
+     *
+     * [awaitRadioLink] = false skips that second wait. It is only worth its ~4 s when the detector may be mute on the
+     * link (this app gave up on it); when the user stops or switches the session the link is healthy, a new connect
+     * to the same detector may simply re-attach to it, and a different detector never needs the wait.
      */
-    suspend fun closeAndAwaitDisconnect(timeoutMs: Long = DISCONNECT_WAIT_MS) {
+    suspend fun closeAndAwaitDisconnect(
+        timeoutMs: Long = DISCONNECT_WAIT_MS,
+        aclTimeoutMs: Long = ACL_DOWN_WAIT_MS,
+        awaitRadioLink: Boolean = true,
+    ) {
         val g = gatt
-        if (g != null && connectedAtMs > 0 && !disconnected.isCompleted) {
-            val started = monotonicMs()
-            runCatching { g.disconnect() }
-            val status = withTimeoutOrNull(timeoutMs) { disconnected.await() }
-            if (status == null) {
-                log("GATT: no disconnect confirmation within $timeoutMs ms; closing anyway (the stack may keep the link a while)")
-            } else {
-                log("GATT: link down ${monotonicMs() - started} ms after disconnect()")
+        if (g == null || connectedAtMs <= 0 || disconnected.isCompleted) {
+            close()
+            return
+        }
+        val started = monotonicMs()
+        val aclDown = CompletableDeferred<Unit>()
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                val d: BluetoothDevice? = if (Build.VERSION.SDK_INT >= 33) {
+                    i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                } else {
+                    @Suppress("DEPRECATION") i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                }
+                if (d?.address == device.address) aclDown.complete(Unit)
             }
         }
-        close()
+        val listening = awaitRadioLink && runCatching {
+            ContextCompat.registerReceiver(context, receiver, IntentFilter(BluetoothDevice.ACTION_ACL_DISCONNECTED), ContextCompat.RECEIVER_EXPORTED)
+        }.isSuccess
+        try {
+            // The GATT close always completes (a cancelled caller must not leave the client half-released) ...
+            val status = withContext(NonCancellable) {
+                runCatching { g.disconnect() }
+                val st = withTimeoutOrNull(timeoutMs) { disconnected.await() }
+                if (st == null) {
+                    log("GATT: no disconnect confirmation within $timeoutMs\u00A0ms; closing anyway (the stack may keep the link a while)")
+                } else {
+                    log("GATT: client down ${monotonicMs() - started}\u00A0ms after disconnect()")
+                }
+                close()
+                st
+            }
+            // ... but the radio-link wait is cancellable: a stop / restart / switch of the session ends it at once.
+            // Only a disconnect this app asked for can leave the radio link up; a loss the radio reported is over.
+            if (listening && (status == null || status == BluetoothGatt.GATT_SUCCESS)) {
+                val down = withTimeoutOrNull(aclTimeoutMs) { aclDown.await() }
+                log(
+                    if (down != null) "GATT: radio link down ${monotonicMs() - started}\u00A0ms after disconnect()"
+                    else "GATT: radio link still up $aclTimeoutMs\u00A0ms after disconnect(); connecting anyway",
+                )
+            }
+        } finally {
+            if (listening) runCatching { context.unregisterReceiver(receiver) }
+            close()
+        }
+    }
+
+    private var linkWatch: BroadcastReceiver? = null
+
+    /** Other devices' Bluetooth events by ephemeral label only (no addresses, names); in memory, per connection attempt. */
+    private val btContext = BtContextLog(
+        nowMs = { monotonicMs() },
+        musicActive = { runCatching { context.getSystemService(android.media.AudioManager::class.java)?.isMusicActive }.getOrNull() },
+        write = { log(it) },
+    )
+
+    /**
+     * Writes the phone's other Bluetooth link changes (connect / disconnect, classic or LE; never addresses or names) into
+     * the session log while this transport lives, so a bug report shows what else the radio was doing when the detector
+     * went quiet (a watch, earbuds, another phone connecting). The detector's own link is marked as such.
+     */
+    internal fun startLinkWatch() {
+        if (linkWatch != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                val d: BluetoothDevice? = if (Build.VERSION.SDK_INT >= 33) {
+                    i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                } else {
+                    @Suppress("DEPRECATION") i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                }
+                btContext.onIntent(i, device.address, d)
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            addAction(android.bluetooth.BluetoothA2dp.ACTION_PLAYING_STATE_CHANGED)
+            addAction(android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
+        }
+        if (runCatching { ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED) }.isSuccess) {
+            linkWatch = receiver
+            btContext.sampleMusic()
+        }
+    }
+
+    /** One "context before stall" line for the session log: what else the radio did in the last minute (see [BtContextLog]). */
+    fun logContextBeforeStall() = btContext.contextBeforeStall()
+
+    private fun stopLinkWatch() {
+        linkWatch?.let { runCatching { context.unregisterReceiver(it) } }
+        linkWatch = null
+        btContext.clear()
     }
 
     fun close() {
+        stopLinkWatch()
         val g = gatt
         gatt = null
         if (g != null) {
@@ -406,12 +511,24 @@ class GattTransport(
         const val OP_TIMEOUT_MS = 5_000L
         /** How long [closeAndAwaitDisconnect] waits for the stack to report the link down. */
         const val DISCONNECT_WAIT_MS = 3_000L
+        /** How long [closeAndAwaitDisconnect] waits for the radio link itself to go down (seen: ~4 s) before it gives up. */
+        const val ACL_DOWN_WAIT_MS = 8_000L
+        /** A `connectGatt` that reports "connected" faster than this found the link still up instead of creating one. */
+        const val REATTACH_CONNECT_MS = 150L
+        const val DISCOVERY_TIMEOUT_MS = 10_000L
+        /** Discovery on a re-attached link either answers at once (cached) or never. */
+        const val REATTACHED_DISCOVERY_TIMEOUT_MS = 4_000L
 
         private fun monotonicMs(): Long = android.os.SystemClock.elapsedRealtime()
 
-        /** The phone holds a bond for a detector whose profile uses none (see [unneededSystemBond]). */
+        /**
+         * The phone holds (or is trying to make) a bond for a detector whose profile uses none (see [unneededSystemBond]).
+         * BOND_BONDING counts: with a stale key the stack flips between BONDED and BONDING on every connection (owner
+         * system log: bonded at the drop, "key missing" 0.25 s into the next connection, bonding again for 30 s), so
+         * the state read right after a reconnect is mostly BONDING.
+         */
         fun isUnneededBond(profileBonding: Bonding, bondState: Int): Boolean =
-            profileBonding == Bonding.NONE && bondState == BluetoothDevice.BOND_BONDED
+            profileBonding == Bonding.NONE && bondState != BluetoothDevice.BOND_NONE
 
         /**
          * What a GATT status code in a connection-state callback means, for the session log (HCI / GATT codes as

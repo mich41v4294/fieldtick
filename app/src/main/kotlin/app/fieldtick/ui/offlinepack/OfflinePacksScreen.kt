@@ -2,6 +2,7 @@
 
 package app.fieldtick.ui.offlinepack
 
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
@@ -67,7 +67,6 @@ import app.fieldtick.model.coverage.PolygonCodec
 import app.fieldtick.app
 import java.text.DateFormat
 import java.util.Date
-import java.util.Locale
 import kotlin.math.roundToInt
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
@@ -166,7 +165,7 @@ fun OfflinePacksRoute(
     }
 
     delete?.let { p ->
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { delete = null },
             title = { Text(stringResource(R.string.offline_pack_delete_title, p.name)) },
             text = { Text(stringResource(R.string.offline_pack_delete_text, OfflinePlanner.formatBytes(p.storedBytes, androidx.compose.ui.platform.LocalConfiguration.current.locales[0]))) },

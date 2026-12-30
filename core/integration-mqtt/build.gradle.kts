@@ -16,6 +16,9 @@ kotlin {
 
 dependencies {
     api(project(":core:integration-schema"))
+    implementation(project(":core:codec"))
+    // runCatchingCancellable for the suspend transport calls (tiny leaf, no coroutines dependency).
+    implementation(project(":core:lang"))
     api(libs.kotlinx.coroutines.core)
     implementation(libs.hivemq.mqtt.client)
 

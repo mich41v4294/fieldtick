@@ -2,7 +2,6 @@
 
 package app.fieldtick.settings.ui
 
-import app.fieldtick.designsystem.levelColor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -46,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.ftCpsCompareNote
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppearanceMode
 import app.fieldtick.model.DisplayConfig

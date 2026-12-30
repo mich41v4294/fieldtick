@@ -1,6 +1,5 @@
 package app.fieldtick.ui.live
 
-import app.fieldtick.designsystem.levelColor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -80,6 +79,7 @@ import app.fieldtick.R
 import app.fieldtick.data.db.FindVisibility
 import app.fieldtick.designsystem.ftMinTouchTarget
 import app.fieldtick.designsystem.ftSunlightBorder
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.live.LiveFormat
 import app.fieldtick.live.LiveSnackbarBottomOffset
 import app.fieldtick.live.LiveUiState

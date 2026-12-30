@@ -18,6 +18,23 @@ GitHub Actions workflows build, check and release FieldTick:
 | [`fuzz.yml`](../.github/workflows/fuzz.yml) | nightly on `main`, by hand | Coverage-guided fuzzing of the parsers and codecs in `core/fuzz`; never a pull-request check. |
 | [`dependency-graph.yml`](../.github/workflows/dependency-graph.yml) | pushes to `main`, pull requests, by hand | Submits the resolved Gradle dependencies to GitHub's dependency graph (Dependabot alerts, dependency review). |
 
+Two informational jobs of `ci.yml` are not part of the required check (`build` does not wait for them):
+
+- **Coverage (informational)** runs on `main` and on pull requests labelled `coverage`. It runs every debug unit test with Kotlinx Kover
+  (`-Pfieldtick.coverage=true`), writes a per-package-group table to the job summary and uploads the HTML and XML report as the
+  `coverage-report` artifact. It is a separate job, not part of the test shards, because Kover's binary data needs the compiled
+  classes of the same build and cannot be merged across shard jobs; this also keeps the required jobs as fast as before.
+  Locally: `./gradlew koverHtmlReportUnit koverXmlReportUnit -Pfieldtick.coverage=true` (all modules' tests, so slow), output in
+  `build/reports/kover/`. Exclusions (generated code, Room `_Impl`, previews, `R`/`BuildConfig`) are in the root `build.gradle.kts`.
+  To add a ratchet later: add `reports { verify { rule { minBound(<percent>) } } }` there, run `koverVerifyUnit` in this job and add
+  the job to `build`'s `needs`; raise the number as coverage grows.
+- **Dependency health (informational)** runs `./gradlew buildHealth -Pfieldtick.dependencyAnalysis=true`
+  (dependency-analysis-gradle-plugin) on `main` and on pull requests labelled `coverage`, and prints unused, misdeclared (`implementation` vs `api`) and
+  undeclared-but-used dependencies in the job summary. It never fails; open findings are cleaned up gradually.
+
+Both plugins are applied only when their `-Pfieldtick.*` property is set, so they are never on a runtime classpath, in the dependency
+graph or the licensee export; normal builds only resolve them on the build classpath without applying them.
+
 Dependency updates come from Renovate ([`renovate.json5`](../renovate.json5), see [Dependency updates](#dependency-updates)); GitHub-side setup is in [GitHub setup](GITHUB_SETUP.md).
 
 The build workflows use [`.github/actions/setup-build`](../.github/actions/setup-build/action.yml) for setup:
@@ -38,6 +55,13 @@ uses few jobs and skips heavy ones that cannot matter:
   comparison has its own, equivalent check; `smoke.yml` uses a path filter). Always running: the unit test shards (which also
   do the debug build and lint, one job per shard so the code is compiled once), *Generated docs, permissions and licences*,
   CodeQL, dependency review and graph.
+- **Drafts and stacked pull requests get the fast checks only.** `changes` reports "not app" (so the three jobs above are
+  skipped and accepted by the aggregate) and `screenshots` and `smoke.yml` are skipped, unless the pull request is ready for
+  review (not a draft) AND its base is the default branch. `ci.yml` and `smoke.yml` run on `opened`, `synchronize`, `reopened`
+  and `ready_for_review`, so marking a draft ready starts the heavy jobs. A ready pull request whose base is changed to
+  `main` is handled by `ci-retarget.yml` (`pull_request_target` `edited`, only on a base change), which starts CI and the smoke
+  tests by `workflow_dispatch` (without the screenshot comparison, which needs a pull request event: push or toggle draft to get it).
+  Labels (`update-screenshots`, `fgs-videos`, `store-assets`) work on drafts as before.
 - **Required checks never go missing.** Required jobs are not skipped at workflow level (a workflow that does not start
   leaves its required check "pending" forever). They always run and report: `Unit tests (core|feature|apps)`,
   `Analyze (actions)`, `Dependency review`. The aggregate **`Build, unit and Robolectric tests, lint`** runs with `if: always()`,
@@ -704,5 +728,5 @@ reasonably expects the data to be shared"**, and anonymised data; on-device-only
 **Decision (2026-12-26): declare "No data collected".** Nothing is collected unless the user opts in for debugging
 (*Capture raw data*, off by default, and the bug-report ZIP), and even then the files stay on the device until the user shares
 them; nothing is shared automatically. Requests the user triggers straight to third-party services (map tiles, Žhavá místa,
-Safecast reads, photos linked in an imported GPX point the user opens, the user's own MQTT broker) go to those services, never to the developer, and the policy (section 3) lists them.
+Safecast reads (the map area, plus individual point details by id for the rows of an open list, at most 20 per list, to show real names), photos linked in an imported GPX point the user opens, the user's own MQTT broker) go to those services, never to the developer, and the policy (section 3) lists them.
 Safecast/Žhavá místa are read-only; the app uploads no measurements anywhere.

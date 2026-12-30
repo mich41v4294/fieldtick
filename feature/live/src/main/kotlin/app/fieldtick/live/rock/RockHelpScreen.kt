@@ -1,7 +1,5 @@
 package app.fieldtick.live.rock
 
-import app.fieldtick.designsystem.levelColor
-import app.fieldtick.model.AlarmLevel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,7 +50,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtBackButton
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.live.R
+import app.fieldtick.model.AlarmLevel
 
 /**
  * "How to measure a rock": the field version of docs/measurement/ROCK_MEASUREMENT_PROTOCOL.md, reachable from the

@@ -2,7 +2,6 @@ package app.fieldtick.sessions.ui.chart
 
 import androidx.compose.ui.graphics.luminance
 import app.fieldtick.designsystem.LevelColors
-import app.fieldtick.designsystem.levelColor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures

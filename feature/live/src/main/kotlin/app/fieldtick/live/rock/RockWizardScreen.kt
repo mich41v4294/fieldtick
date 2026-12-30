@@ -1,7 +1,5 @@
 package app.fieldtick.live.rock
 
-import app.fieldtick.designsystem.levelColor
-import app.fieldtick.model.AlarmLevel
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,11 +17,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -41,6 +39,7 @@ import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
@@ -75,13 +74,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtBackButton
+import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.live.LiveFormat
 import app.fieldtick.live.LiveTheme
 import app.fieldtick.live.LocalLiveTokens
 import app.fieldtick.live.R
+import app.fieldtick.model.AlarmLevel
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * Guided standard rock measurement: prepare → background → hottest spot → count → result. Each step has one
@@ -123,8 +124,8 @@ fun RockWizardScreen(state: RockWizardUiState, actions: RockWizardActions, modif
                 verticalArrangement = Arrangement.spacedBy(LocalLiveTokens.current.gap),
             ) {
                 StepIndicator(state.step)
-                if (!state.connected && state.step != WizardStep.RESULT) Banner(Icons.Rounded.Warning, stringResource(R.string.rw_not_connected), levelColor(AlarmLevel.NOTICE))
-                state.error?.let { Banner(Icons.Rounded.Warning, it, levelColor(AlarmLevel.WARNING)) }
+                if (!state.connected && state.step != WizardStep.RESULT) Banner(Icons.Rounded.WarningAmber, stringResource(R.string.rw_not_connected), levelColor(AlarmLevel.NOTICE))
+                state.error?.let { Banner(Icons.Rounded.WarningAmber, it, levelColor(AlarmLevel.WARNING)) }
                 AnimatedContent(
                     targetState = state.step,
                     transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -306,7 +307,7 @@ private fun ColumnScope.PrepareStep(state: RockWizardUiState, actions: RockWizar
     CheckRow(state.caseRemoved, stringResource(R.string.rw_check_case), stringResource(R.string.rw_check_case_hint), actions::onCaseRemoved)
     CheckRow(state.bagged, stringResource(R.string.rw_check_bag), stringResource(R.string.rw_check_bag_hint), actions::onBagged)
     CheckRow(state.sensorMarkFound, stringResource(R.string.rw_check_mark), stringResource(R.string.rw_check_mark_hint), actions::onSensorMarkFound)
-    if (!state.caseRemoved) Banner(Icons.Rounded.Warning, stringResource(R.string.rw_case_on_warning), levelColor(AlarmLevel.NOTICE))
+    if (!state.caseRemoved) Banner(Icons.Rounded.WarningAmber, stringResource(R.string.rw_case_on_warning), levelColor(AlarmLevel.NOTICE))
 }
 
 /** A big, rounded, whole-row toggle (easier with gloves than a small checkbox). */

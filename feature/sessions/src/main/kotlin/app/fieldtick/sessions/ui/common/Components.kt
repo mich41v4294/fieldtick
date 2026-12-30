@@ -1,8 +1,5 @@
 package app.fieldtick.sessions.ui.common
 
-import app.fieldtick.designsystem.LevelColors
-import app.fieldtick.designsystem.levelColor
-import app.fieldtick.designsystem.levelInk
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,8 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Dangerous
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Warning
@@ -52,6 +49,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.levelColor
+import app.fieldtick.designsystem.levelInk
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.sessions.R
 import java.util.Locale

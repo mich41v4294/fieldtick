@@ -1,6 +1,5 @@
 package app.fieldtick.ui.checksource
 
-import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
@@ -21,7 +21,6 @@ import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -61,20 +60,24 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.data.db.CheckSourceRecord
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtSnackbarHost
+import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.settings.components.ContentRow
 import app.fieldtick.settings.components.NavRow
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.NumberInputDialog
-import app.fieldtick.settings.components.ContentRow
 import app.fieldtick.settings.components.RowIcon
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.SwitchRow
@@ -85,6 +88,7 @@ import app.fieldtick.signal.CheckPhase
 import app.fieldtick.signal.CheckStopReason
 import app.fieldtick.signal.DriftState
 import app.fieldtick.signal.RunEvaluation
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -93,10 +97,6 @@ import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
-import kotlinx.coroutines.launch
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
-import app.fieldtick.designsystem.FtTonalButton
 
 // ---- formatting helpers --------------------------------------------------------------------------------------------
 
@@ -337,7 +337,7 @@ private fun SourceDialog(initial: CheckSourceRecord?, onDismiss: () -> Unit, onC
     var half by rememberSaveable { mutableStateOf(initial?.halfLifeDays?.let { trimYears(it / DAYS_PER_YEAR, l) }.orEmpty()) }
     val years = half.trim().replace(',', '.').toDoubleOrNull()
     val halfInvalid = half.isNotBlank() && (years == null || years <= 0.0 || !years.isFinite())
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (initial == null) R.string.ft_cs_new_title else R.string.ft_cs_edit_title)) },
         text = {
@@ -470,7 +470,7 @@ internal fun CheckSourceDetailScreen(detail: DetailUi, state: CheckSourceUiState
     }
 
     if (editing) SourceDialog(source, onDismiss = { editing = false }) { name, note, half -> vm.updateSource(source.id, name, note, half) }
-    if (deleting) AlertDialog(
+    if (deleting) FtAlertDialog(
         onDismissRequest = { deleting = false },
         title = { Text(stringResource(R.string.ft_cs_delete_source_title, source.name)) },
         text = { Text(stringResource(R.string.ft_cs_delete_source_text)) },
@@ -478,7 +478,7 @@ internal fun CheckSourceDetailScreen(detail: DetailUi, state: CheckSourceUiState
         dismissButton = { FtDialogDismissButton(onClick = { deleting = false }) { Text(stringResource(R.string.ft_cs_cancel)) } },
     )
     deletingRun?.let { id ->
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { deletingRun = null },
             title = { Text(stringResource(R.string.ft_cs_delete_run_title)) },
             text = { Text(stringResource(R.string.ft_cs_delete_run_text)) },
@@ -587,7 +587,7 @@ fun CheckRunRoute(sourceId: Long, onBack: () -> Unit, onOpenHistory: (Long) -> U
 
     CheckRunScreen(state, vm, onBack = { if (active || state.step == RunStep.RESULT) confirmCancel = true else onBack() }, onOpenHistory = { onOpenHistory(sourceId) })
 
-    if (confirmCancel) AlertDialog(
+    if (confirmCancel) FtAlertDialog(
         onDismissRequest = { confirmCancel = false },
         title = { Text(stringResource(R.string.ft_cs_run_cancel_title)) },
         text = { Text(stringResource(R.string.ft_cs_run_cancel_text)) },

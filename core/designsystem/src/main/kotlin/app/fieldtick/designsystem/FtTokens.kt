@@ -53,6 +53,21 @@ object FtSize {
     val illustration: Dp = 112.dp
     val loading: Dp = 48.dp
     val loadingContained: Dp = 56.dp
+    /** Drag handle of a bottom sheet (modal or over the map): bar width, bar height and the tappable strip around it. */
+    val sheetHandleWidth: Dp = 36.dp
+    val sheetHandleHeight: Dp = 4.dp
+}
+
+/**
+ * Elevation steps. The app prefers tonal surfaces; a shadow is for things that float over the map or content.
+ * [chip] a small pill over the map, [floating] a card or list floating over the map, [sheet] a non-modal bottom sheet.
+ * [tonal] is the tonal elevation of a sheet or floating card.
+ */
+object FtElevation {
+    val tonal: Dp = 2.dp
+    val chip: Dp = 2.dp
+    val floating: Dp = 6.dp
+    val sheet: Dp = 8.dp
 }
 
 /** Named alpha steps; use these instead of literals. Material state layers are [disabledContainer] / [disabled]. */

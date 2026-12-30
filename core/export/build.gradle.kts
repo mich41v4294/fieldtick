@@ -15,6 +15,7 @@ kotlin {
 
 dependencies {
     api(project(":core:model"))
+    implementation(project(":core:codec"))
     // XmlPull API: Android provides org.xmlpull in the framework, so it must NOT be packaged
     // (implementation would duplicate framework classes in the APK). Tests need a real parser.
     compileOnly(libs.kxml2)

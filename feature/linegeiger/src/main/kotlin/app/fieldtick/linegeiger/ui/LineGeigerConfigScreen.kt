@@ -20,13 +20,12 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Usb
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -53,8 +52,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.StaticChip
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.LocalGloveMode
+import app.fieldtick.designsystem.StaticChip
 import app.fieldtick.detector.linegeiger.GeigerTube
 import app.fieldtick.detector.linegeiger.LineGeigerConfig
 import app.fieldtick.detector.linegeiger.LineGeigerConfigIssue
@@ -72,9 +75,6 @@ import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
 import java.text.NumberFormat
 import java.util.Locale
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
-import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * Material 3 Expressive configuration screen for generic text-line Geiger counters over Classic BT
@@ -472,7 +472,7 @@ fun LineGeigerConfigScreen(
         if (name == null) {
             pendingDeleteId = null
         } else {
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { pendingDeleteId = null },
                 title = { Text(stringResource(R.string.lg_delete_title)) },
                 text = { Text(stringResource(R.string.lg_delete_body, name)) },

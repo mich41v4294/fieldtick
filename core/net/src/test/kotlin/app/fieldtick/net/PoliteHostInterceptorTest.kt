@@ -1,4 +1,4 @@
-package app.fieldtick.map.pack
+package app.fieldtick.net
 
 import com.google.common.truth.Truth.assertThat
 import okhttp3.OkHttpClient
@@ -65,7 +65,7 @@ class PoliteHostInterceptorTest {
 
     @Test
     fun `concurrency to one host is capped`() {
-        val i = PoliteHostInterceptor(HostPolicy(minIntervalMs = 0, maxConcurrent = 3), isActive = { true })
+        val i = PoliteHostInterceptor(hostPolicy(minIntervalMs = 0, maxConcurrent = 3), isActive = { true })
         fetchAll(client(i), 24)
         assertThat(maxInFlight.get()).isAtMost(3)
         assertThat(served.get()).isEqualTo(24)
@@ -74,7 +74,7 @@ class PoliteHostInterceptorTest {
 
     @Test
     fun `request starts are spaced by the minimum interval`() {
-        val i = PoliteHostInterceptor(HostPolicy(minIntervalMs = 50, maxConcurrent = 8), isActive = { true })
+        val i = PoliteHostInterceptor(hostPolicy(minIntervalMs = 50, maxConcurrent = 8), isActive = { true })
         fetchAll(client(i), 10)
         val sorted = starts.sorted()
         // Ten starts at 50 ms spacing need at least ~450 ms (allow scheduler jitter).
@@ -85,7 +85,7 @@ class PoliteHostInterceptorTest {
     fun `retry after delays the next requests and is not retried inside`() {
         refuseFirst = 1
         retryAfter = "1"
-        val i = PoliteHostInterceptor(HostPolicy(minIntervalMs = 0, maxConcurrent = 1), isActive = { true })
+        val i = PoliteHostInterceptor(hostPolicy(minIntervalMs = 0, maxConcurrent = 1), isActive = { true })
         val c = client(i)
         val t0 = System.nanoTime()
         val r1 = c.newCall(Request.Builder().url(server.url("/a")).build()).execute().use { it.code }
@@ -102,7 +102,7 @@ class PoliteHostInterceptorTest {
         refuseFirst = 99
         val slept = mutableListOf<Long>()
         var t = 0L
-        val i = PoliteHostInterceptor(HostPolicy(minIntervalMs = 0, maxConcurrent = 1, baseBackoffMs = 1_000, maxBackoffMs = 3_000), isActive = { true }, clock = { t }, sleeper = { slept += it; t += it })
+        val i = PoliteHostInterceptor(hostPolicy(minIntervalMs = 0, maxConcurrent = 1, baseBackoffMs = 1_000, maxBackoffMs = 3_000), isActive = { true }, clock = { t }, sleeper = { slept += it; t += it })
         val c = client(i)
         repeat(4) { c.newCall(Request.Builder().url(server.url("/x$it")).build()).execute().close() }
         // waits before requests 2, 3, 4: 1000, 2000, then capped at 3000
@@ -111,7 +111,7 @@ class PoliteHostInterceptorTest {
 
     @Test
     fun `inactive interceptor does not pace`() {
-        val i = PoliteHostInterceptor(HostPolicy(minIntervalMs = 500, maxConcurrent = 1), isActive = { false })
+        val i = PoliteHostInterceptor(hostPolicy(minIntervalMs = 500, maxConcurrent = 1), isActive = { false })
         val t0 = System.nanoTime()
         fetchAll(client(i), 6)
         assertThat((System.nanoTime() - t0) / 1_000_000).isLessThan(1_500L)
@@ -119,12 +119,12 @@ class PoliteHostInterceptorTest {
 
     @Test
     fun `retry after parses seconds and http dates`() {
-        assertThat(PoliteHostInterceptor.parseRetryAfterMs("7", 0)).isEqualTo(7_000L)
-        assertThat(PoliteHostInterceptor.parseRetryAfterMs(null, 0)).isNull()
-        assertThat(PoliteHostInterceptor.parseRetryAfterMs("soon", 0)).isNull()
+        assertThat(RequestPacer.parseRetryAfter("7", 0)).isEqualTo(7_000L)
+        assertThat(RequestPacer.parseRetryAfter(null, 0)).isNull()
+        assertThat(RequestPacer.parseRetryAfter("soon", 0)).isNull()
         val now = 1_000_000_000_000L
         val date = java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", java.util.Locale.US)
             .apply { timeZone = java.util.TimeZone.getTimeZone("GMT") }.format(java.util.Date(now + 30_000))
-        assertThat(PoliteHostInterceptor.parseRetryAfterMs(date, now)).isIn(29_000L..30_000L)
+        assertThat(RequestPacer.parseRetryAfter(date, now)).isIn(29_000L..30_000L)
     }
 }

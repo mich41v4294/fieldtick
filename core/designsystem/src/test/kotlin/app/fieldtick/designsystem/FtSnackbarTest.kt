@@ -2,6 +2,8 @@ package app.fieldtick.designsystem
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,7 +42,9 @@ class FtSnackbarTest {
                 CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale)) {
                     val host = remember { SnackbarHostState() }
                     LaunchedEffect(Unit) { host.showSnackbar(message, "Stop survey", duration = SnackbarDuration.Indefinite) }
-                    Box(Modifier.fillMaxSize()) { FtSnackbarHost(host, Modifier.align(Alignment.BottomCenter)) }
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        Box(Modifier.fillMaxSize()) { FtSnackbarHost(host, Modifier.align(Alignment.BottomCenter)) }
+                    }
                 }
             }
         }

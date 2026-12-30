@@ -1,19 +1,17 @@
 package app.fieldtick.ui.live
 
+import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -59,12 +57,11 @@ fun VoiceNoteSheet(findId: Long, onDismiss: () -> Unit) {
     val actions = capture.actions
     // Closing the sheet mid-take keeps what was said (the find has its notes list for the rest).
     val dismiss = { capture.stopIfRecording(); onDismiss() }
-    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    FtModalSheet(onDismissRequest = dismiss, title = stringResource(app.fieldtick.sessions.R.string.st_voice_title)) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 16.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(app.fieldtick.sessions.R.string.st_voice_title), style = MaterialTheme.typography.headlineSmall)
             VoiceRecorderPanel(ui, actions)
             if (saved > 0) {
                 Text(

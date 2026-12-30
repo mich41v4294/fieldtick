@@ -1,6 +1,5 @@
 package app.fieldtick.live
 
-import app.fieldtick.designsystem.levelColor
 import android.content.Context
 import android.provider.Settings
 import androidx.compose.material3.ColorScheme
@@ -17,10 +16,11 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DisplayConfig
 

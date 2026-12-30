@@ -2,7 +2,6 @@ package app.fieldtick.map
 
 import app.fieldtick.geo.Geo
 import app.fieldtick.geo.GeoPoint
-import app.fieldtick.geo.LocalProjection
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.atan

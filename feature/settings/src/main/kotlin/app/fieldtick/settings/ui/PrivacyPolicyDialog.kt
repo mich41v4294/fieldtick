@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.settings.R
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
@@ -75,7 +75,7 @@ internal fun PrivacyPolicyDialog(onOpenUrl: (String) -> Unit, onDismiss: () -> U
         text?.let(::parsePrivacyMarkdown).orEmpty()
     }
     val url = stringResource(R.string.privacy_policy_url)
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.about_privacy_title)) },
         text = {

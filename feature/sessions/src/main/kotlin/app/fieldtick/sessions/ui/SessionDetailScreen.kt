@@ -1,5 +1,6 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.export.ShareTrim
 import app.fieldtick.export.TrimSpec
 import app.fieldtick.model.UnitFormat
@@ -76,7 +77,6 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WbTwilight
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -442,7 +442,7 @@ fun SessionDetailScreen(
         }
         if (deleting) {
             var alsoFinds by rememberSaveable { mutableStateOf(false) }
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { deleting = false },
                 icon = { Icon(Icons.Rounded.Delete, null) },
                 title = { Text(stringResource(R.string.st_delete_session_title)) },

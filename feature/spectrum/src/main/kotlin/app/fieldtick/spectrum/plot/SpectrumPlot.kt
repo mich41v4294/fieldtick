@@ -7,7 +7,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -213,8 +215,11 @@ internal fun SpectrumPlot(
     colors: SpectrumColors,
     modifier: Modifier = Modifier,
     description: String = stringResource(R.string.sp_plot_cd_default),
+    onNuclideTap: ((String) -> Unit)? = null,
 ) {
     val strings = rememberPlotStrings()
+    val currentContent by rememberUpdatedState(content)
+    val currentTap by rememberUpdatedState(onNuclideTap)
     val measurer = rememberTextMeasurer(cacheSize = 96)
     val typo = MaterialTheme.typography
     val tickStyle = remember(typo, colors) {
@@ -258,7 +263,13 @@ internal fun SpectrumPlot(
             .semantics { contentDescription = description }
             .pointerInput(state) {
                 detectTapGestures(
-                    onTap = { pos -> painter.keVAt(pos.x)?.let { state.cursorKeV = it } },
+                    onTap = { pos ->
+                        painter.keVAt(pos.x)?.let { state.cursorKeV = it }
+                        // A tap on an identified peak or an isotope marker opens its info sheet.
+                        val open = currentTap
+                        val tol = painter.keVPerPixel() * NUCLIDE_TAP_RADIUS.toPx()
+                        if (open != null) painter.keVAt(pos.x)?.let { keV -> nuclideNear(currentContent, keV, tol)?.let(open) }
+                    },
                     onDoubleTap = {
                         state.resetZoom()
                         state.cursorKeV = null
@@ -325,6 +336,29 @@ internal fun SpectrumPlot(
             draw(content, state, colors, measurer, tickStyle, markerLayouts, peakLayouts, roiLayouts, this@Canvas, strings)
         }
     }
+}
+
+/** Touch radius around a peak or marker line that counts as a tap on it. */
+private val NUCLIDE_TAP_RADIUS = 18.dp
+
+/**
+ * The nuclide of the identified peak or isotope marker closest to [keV] within [tolKeV] (peaks win ties: they are
+ * what the measurement found, markers only what the library expects), or null. Peaks without an attributed line
+ * (unknown energies) and hidden peaks never match.
+ */
+internal fun nuclideNear(content: PlotContent, keV: Double, tolKeV: Double): String? {
+    if (!(tolKeV > 0)) return null
+    var best: String? = null
+    var bestDist = Double.MAX_VALUE
+    fun consider(energyKeV: Double, nuclide: String) {
+        val d = abs(energyKeV - keV)
+        if (d <= tolKeV && d < bestDist) { best = nuclide; bestDist = d }
+    }
+    if (content.showPeaks) {
+        for ((i, p) in content.peaks.withIndex()) content.match.peakLine[i]?.let { consider(p.energyKeV, it.nuclide) }
+    }
+    for (mk in content.markers) consider(mk.line.energyKeV, mk.line.nuclide)
+    return best
 }
 
 /** Holds re-used drawing objects and the last frame's geometry (for gesture → energy mapping). */

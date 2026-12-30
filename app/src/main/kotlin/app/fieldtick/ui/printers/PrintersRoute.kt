@@ -39,15 +39,12 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +69,7 @@ import app.fieldtick.ble.BondedSppDevice
 import app.fieldtick.brother.BrotherMedias
 import app.fieldtick.brother.BrotherModel
 import app.fieldtick.brother.LinkKind
+import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.printing.BrotherCandidate
 import app.fieldtick.printing.BrotherDiscovery
 import app.fieldtick.qr.label.LabelFields
@@ -190,7 +188,7 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
     // ---- Wi-Fi discovery ----
     if (sheet == Sheet.WIFI) {
-        ModalBottomSheet(onDismissRequest = { vm.stopDiscovery(); sheet = Sheet.NONE }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        FtModalSheet(onDismissRequest = { vm.stopDiscovery(); sheet = Sheet.NONE }, scrollContent = false, padContent = false) {
             Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.pr_wifi_title), style = MaterialTheme.typography.titleLarge)
@@ -229,7 +227,7 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
     // ---- Bluetooth ----
     if (sheet == Sheet.BLUETOOTH) {
-        ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        FtModalSheet(onDismissRequest = { sheet = Sheet.NONE }, scrollContent = false, padContent = false) {
             Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.pr_bt_title), style = MaterialTheme.typography.titleLarge)

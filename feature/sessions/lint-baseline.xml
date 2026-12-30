@@ -12,203 +12,23 @@
             column="29"/>
     </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="            AlertDialog("
-        errorLine2="            ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/sessions/ui/FindDetailScreen.kt"
-            line="324"
-            column="13"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="            AlertDialog("
-        errorLine2="            ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/sessions/ui/FindDetailScreen.kt"
-            line="334"
-            column="13"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `ModalBottomSheet`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="        ModalBottomSheet(onDismissRequest = { showComparison = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {"
-        errorLine2="        ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/sessions/ui/FindsScreen.kt"
-            line="315"
-            column="9"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="    AlertDialog("
-        errorLine2="    ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/sessions/ui/FindsScreen.kt"
-            line="491"
-            column="5"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `ModalBottomSheet`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {"
-        errorLine2="    ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/sessions/ui/LabelSheet.kt"
-            line="294"
-            column="5"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `ModalBottomSheet`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {"
-        errorLine2="    ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/sessions/ui/MineralSheetSheet.kt"
-            line="90"
-            column="5"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="            AlertDialog("
-        errorLine2="            ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/sessions/ui/SessionDetailScreen.kt"
-            line="439"
-            column="13"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="        AlertDialog("
-        errorLine2="        ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/sessions/ui/SessionsScreen.kt"
-            line="318"
-            column="9"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="    AlertDialog("
-        errorLine2="    ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/sessions/ui/SessionsScreen.kt"
-            line="638"
-            column="5"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `ModalBottomSheet`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {"
-        errorLine2="    ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/sessions/ui/ShareCardSheet.kt"
-            line="285"
-            column="5"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `ModalBottomSheet`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {"
-        errorLine2="    ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/sessions/ui/SharingSheets.kt"
-            line="221"
-            column="5"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="        AlertDialog("
-        errorLine2="        ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/sessions/ui/SharingSheets.kt"
-            line="246"
-            column="9"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="    AlertDialog("
-        errorLine2="    ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/sessions/ui/SharingSheets.kt"
-            line="265"
-            column="5"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `ModalBottomSheet`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {"
-        errorLine2="    ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/sessions/ui/SharingSheets.kt"
-            line="410"
-            column="5"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `ModalBottomSheet`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {"
-        errorLine2="    ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/sessions/spectra/StretchSheet.kt"
-            line="55"
-            column="5"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `ModalBottomSheet`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {"
-        errorLine2="    ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/sessions/ui/TripShareSheet.kt"
-            line="74"
-            column="5"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="        AlertDialog("
-        errorLine2="        ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/sessions/ui/VoiceNotes.kt"
-            line="273"
-            column="9"/>
-    </issue>
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="    AlertDialog("
-        errorLine2="    ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/sessions/ui/VoiceNotes.kt"
-            line="312"
-            column="5"/>
-    </issue>
 
     <issue
         id="MissingNbspBeforeUnit"

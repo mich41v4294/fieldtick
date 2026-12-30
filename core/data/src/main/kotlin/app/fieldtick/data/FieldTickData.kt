@@ -15,10 +15,12 @@ import app.fieldtick.data.settings.SettingsRepository
 import app.fieldtick.data.storage.FileStore
 import app.fieldtick.detector.DetectorConfigStore
 import app.fieldtick.model.coroutines.runCatchingCancellable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -33,7 +35,7 @@ class FieldTickData internal constructor(
     context: Context,
     /** Long-lived scope for recorders and DataStore; never cancelled in production. */
     val appScope: CoroutineScope,
-    io: CoroutineDispatcher,
+    private val io: CoroutineDispatcher,
     database: FieldTickDatabase?,
     settingsFileName: String,
     nowWallMs: () -> Long,
@@ -83,6 +85,16 @@ class FieldTickData internal constructor(
     suspend fun onAppStart(): List<Long> = withContext(Dispatchers.IO) {
         val recovered = runCatchingCancellable { sessions.recoverUnfinished() }
             .onFailure { Log.e(TAG, "Session recovery failed", it) }.getOrDefault(emptyList())
+        // Off the critical path: a long recompute must not delay the caller; it is cancellable via appScope.
+        appScope.launch(io) {
+            try {
+                SessionStatsMigration(sessions, settings).runIfNeeded()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Stats recompute failed", e)
+            }
+        }
         runCatching { files.cleanupTransient() }
         runCatchingCancellable { finds.cleanupOrphanPhotos() }
         runCatchingCancellable { mapLayers.deleteOrphanFiles() }

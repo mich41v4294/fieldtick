@@ -9,4 +9,6 @@
     <string name="ft_ds_info_close">Zavřít</string>
     <!-- Overrides androidx.compose.ui's "close_sheet" (the bottom-sheet scrim label): its Czech text reads "Close notebook". -->
     <string name="close_sheet">Zavřít panel</string>
+    <string name="ft_ds_sheet_close">Zavřít</string>
+    <string name="ft_ds_sheet_pull_down">Stáhnout pro zavření</string>
 </resources>

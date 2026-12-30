@@ -1,5 +1,6 @@
 package app.fieldtick.ui.map
 
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,7 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.FiberManualRecord
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
@@ -391,6 +391,14 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
     val heatScope = androidx.compose.runtime.rememberCoroutineScope()
     // Coverage layer, area tools, sweep helper and voice guidance (lives in the activity, not in this screen).
     val coverage = coverageController()
+    LaunchedEffect(coverage) {
+        coverage.simplified.collect { n ->
+            snackbar.showSnackbar(
+                res.getString(R.string.ft_cov_area_simplified, app.fieldtick.model.DoseFormat.grouped(n.before.toDouble()), app.fieldtick.model.DoseFormat.grouped(n.after.toDouble())),
+                withDismissAction = true,
+            )
+        }
+    }
     // A layer's intro sheet waits while an area tool or the sweep planner is open: it used to pop up over the circle editor
     // (QA pass 1). The layer keeps showIntro, so the sheet appears once the tool is closed.
     val toolActive = coverage.ui.mode != CoverageMode.Idle || coverage.ui.plan != null
@@ -1401,7 +1409,7 @@ internal fun MapContent(
                         onRetry = { geologyId.retry() },
                         onOpenLink = openPointLink,
                         maxHeight = sheetMax,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     customPoint != null -> CustomPointCallout(
                         info = customPoint!!,
@@ -1418,7 +1426,7 @@ internal fun MapContent(
                         onOpenLink = openPointLink,
                         photoLoader = importedPhotos,
                         maxHeight = sheetMax,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     selectedFind != null -> FindCallout(
                         find = selectedFind,
@@ -1434,7 +1442,7 @@ internal fun MapContent(
                             shareLocation(app.fieldtick.ui.location.ShareLocationRequest(selectedFind.lat, selectedFind.lon, selectedFind.title, app.fieldtick.ui.location.LocationPrivacy.FIND_PRIVATE))
                         },
                         onClose = { selectedFindId = null },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     // A friend's callout sits in the bottom stack like a find's, so the control column rides above it (it used to
                     // float on its own and run under the zoom and track buttons, e2e round 2).
@@ -1480,7 +1488,7 @@ internal fun MapContent(
                         voiceGuidance = coverage?.ui?.navVoice,
                         onVoiceGuidance = { on -> coverage?.setNavVoice(on) },
                         onClose = onCloseFocus,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -1750,7 +1758,7 @@ internal fun LiveValuePill(state: MapUiState) {
 @Composable
 private fun AddFindDialog(at: LatLon, onConfirm: (String) -> Unit, onDismiss: () -> Unit, onNavigate: () -> Unit = {}, onShare: (() -> Unit)? = null) {
     var note by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.ft_map_add_find_title)) },
         text = {

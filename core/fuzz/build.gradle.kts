@@ -73,6 +73,7 @@ val externalParserSources = listOf(
     "feature/map/src/main/kotlin/app/fieldtick/map/MapModels.kt",
     "feature/map/src/main/kotlin/app/fieldtick/map/GeoMath.kt",
     "feature/community/src/main/kotlin/app/fieldtick/community/data/CommunityModels.kt",
+    "feature/community/src/main/kotlin/app/fieldtick/community/data/CommunityNames.kt",
     "feature/community/src/main/kotlin/app/fieldtick/community/data/DoseUnits.kt",
     "feature/community/src/main/kotlin/app/fieldtick/community/data/AreaGrid.kt",
     "feature/safecast/src/main/kotlin/app/fieldtick/safecast/data/SafecastJson.kt",

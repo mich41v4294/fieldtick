@@ -1,5 +1,8 @@
 package app.fieldtick
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
+import app.fieldtick.prefs.KeyValueStore
 import android.content.Context
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.DetectorCommand
@@ -68,13 +71,13 @@ interface HandOffStore {
 }
 
 class PrefsHandOffStore(private val context: Context) : HandOffStore {
-    private val prefs get() = context.getSharedPreferences("handoff", Context.MODE_PRIVATE)
+    private val prefs: KeyValueStore get() = SharedPreferencesKeyValueStore.open(context, PrefsFiles.HANDOFF)
     override fun pendingFile(): File? = prefs.getString("file", null)?.let(::File)?.takeIf { it.isFile }
     override fun setPending(file: File?) {
         // Recording a pending hand-off must be durable before the vendor app opens (commit, called
         // off the main thread by begin()); clearing it from dismiss() on the main thread can be async.
-        if (file == null) prefs.edit().remove("file").apply()
-        else prefs.edit().putString("file", file.absolutePath).commit()
+        if (file == null) prefs.edit { remove("file") }
+        else prefs.edit(commit = true) { putString("file", file.absolutePath) }
     }
     // The folder core:data backs up and restores.
     override val snapshotsDir: File get() = File(context.filesDir, app.fieldtick.data.storage.FileStore.DEVICE_SNAPSHOTS)

@@ -20,13 +20,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +36,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.model.ExportTarget
 import app.fieldtick.sessions.model.GroupShareLines
@@ -71,7 +70,7 @@ fun TripShareSheet(
     /** The app's map preview for the trim control (null = a plain sketch). */
     trimMap: TrimMapSlot? = null,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    FtModalSheet(onDismissRequest = onDismiss, scrollContent = false, padContent = false) {
         TripShareContent(
             sessionCount, defaultTitle, initialAuthor, onConfirm, Modifier.navigationBarsPadding().imePadding(), groupPeople, groupPublicLines,
             defaultBlurMeters, trimDefault, trimWalks, trimMap,

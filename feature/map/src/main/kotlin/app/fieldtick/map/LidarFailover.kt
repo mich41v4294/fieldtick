@@ -1,5 +1,7 @@
 package app.fieldtick.map
 
+import app.fieldtick.net.PacerPolicy
+import app.fieldtick.net.RequestPacer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,15 +24,17 @@ data class LidarFallback(
 class UpstreamBreaker(
     private val clock: () -> Long = System::currentTimeMillis,
     private val failureThreshold: Int = 3,
-    private val baseCooldownMs: Long = 10 * 60_000L,
-    private val maxCooldownMs: Long = 60 * 60_000L,
+    baseCooldownMs: Long = 10 * 60_000L,
+    maxCooldownMs: Long = 60 * 60_000L,
 ) {
     enum class Decision { PRIMARY, PROBE, FALLBACK }
 
     private var open = false
     private var consecutive = 0
-    private var cooldownMs = baseCooldownMs
-    private var openUntil = 0L
+    // The cooldown arithmetic (doubling per failed probe, longer `Retry-After` honoured, both capped) is the shared pacer's.
+    private val cooldown = RequestPacer(
+        PacerPolicy(minIntervalMs = 0, baseBackoffMs = baseCooldownMs, maxBackoffMs = maxCooldownMs, retryAfterCapMs = maxCooldownMs),
+    )
     private var probing = false
 
     val isOpen: Boolean @Synchronized get() = open
@@ -38,7 +42,7 @@ class UpstreamBreaker(
     @Synchronized
     fun acquire(): Decision {
         if (!open) return Decision.PRIMARY
-        if (clock() < openUntil || probing) return Decision.FALLBACK
+        if (clock() < cooldown.backoffUntilMs || probing) return Decision.FALLBACK
         probing = true
         return Decision.PROBE
     }
@@ -58,15 +62,13 @@ class UpstreamBreaker(
         when (decision) {
             Decision.PROBE -> {
                 probing = false
-                cooldownMs = minOf(cooldownMs * 2, maxCooldownMs)
-                openUntil = clock() + maxOf(cooldownMs, minOf(retryAfterMs ?: 0L, maxCooldownMs))
+                cooldown.onFailure(retryAfterMs, clock())
             }
             Decision.PRIMARY -> if (!open) {
                 consecutive++
                 if (consecutive >= failureThreshold) {
                     open = true
-                    cooldownMs = baseCooldownMs
-                    openUntil = clock() + maxOf(cooldownMs, minOf(retryAfterMs ?: 0L, maxCooldownMs))
+                    cooldown.onFailure(retryAfterMs, clock())
                 }
             }
             Decision.FALLBACK -> Unit
@@ -83,8 +85,7 @@ class UpstreamBreaker(
         open = false
         probing = false
         consecutive = 0
-        cooldownMs = baseCooldownMs
-        openUntil = 0L
+        cooldown.onSuccess()
     }
 }
 

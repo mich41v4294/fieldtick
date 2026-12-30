@@ -16,13 +16,17 @@ graph LR
   core_model --> core_codec
   core_model --> core_geo
   core_model --> core_lang
+  core_appinfo[":core:appinfo"]
+  core_net[":core:net"]
   core_terrain[":core:terrain"]
   core_terrain --> core_codec
   core_terrain --> core_model
+  core_terrain --> core_net
   core_geosearch[":core:geosearch"]
   core_geosearch --> core_codec
   core_geosearch --> core_geo
   core_geosearch --> core_model
+  core_geosearch --> core_net
   core_protocol[":core:protocol"]
   core_protocol --> core_codec
   core_detector[":core:detector"]
@@ -57,6 +61,7 @@ graph LR
   core_detector_linegeiger --> core_detector
   core_detector_lan[":core:detector-lan"]
   core_detector_lan --> core_detector
+  core_detector_lan --> core_net
   core_detector_opengamma[":core:detector-opengamma"]
   core_detector_opengamma --> core_detector
   core_detector_shproto[":core:detector-shproto"]
@@ -79,6 +84,7 @@ graph LR
   core_audiopulse_android --> core_detector
   core_audio[":core:audio"]
   core_audio --> core_audiologic
+  core_prefs[":core:prefs"]
   core_data[":core:data"]
   core_data --> core_codec
   core_data --> core_detector
@@ -94,6 +100,8 @@ graph LR
   feature_map --> core_export
   feature_map --> core_json
   feature_map --> core_model
+  feature_map --> core_net
+  feature_map --> core_prefs
   feature_live[":feature:live"]
   feature_live --> core_designsystem
   feature_live --> core_model
@@ -116,6 +124,8 @@ graph LR
   feature_community --> core_designsystem
   feature_community --> core_location
   feature_community --> core_model
+  feature_community --> core_net
+  feature_community --> core_prefs
   feature_community --> feature_map
   feature_community --> feature_sessions
   feature_community_testkit[":feature:community-testkit"]
@@ -144,7 +154,6 @@ graph LR
   feature_importer --> core_designsystem
   feature_importer --> core_detector
   feature_importer --> core_export
-  feature_importer --> core_json
   feature_importer --> core_model
   feature_linegeiger[":feature:linegeiger"]
   feature_linegeiger --> core_designsystem
@@ -155,10 +164,13 @@ graph LR
   feature_group --> core_model
   feature_group --> core_qr
   core_drive[":core:drive"]
+  core_drive --> core_appinfo
   core_drive --> core_codec
   core_drive --> core_data
   core_drive --> core_drive_api
   core_drive --> core_json
+  core_drive --> core_net
+  core_drive --> core_prefs
   core_drive_api[":core:drive-api"]
   core_drive_api --> core_data
   core_integration_schema[":core:integration-schema"]
@@ -194,6 +206,7 @@ graph LR
   app[":app"]
   app --> core_adb
   app --> core_alarms
+  app --> core_appinfo
   app --> core_audio
   app --> core_audiopulse
   app --> core_audiopulse_android
@@ -227,6 +240,8 @@ graph LR
   app --> core_integration_schema
   app --> core_location
   app --> core_model
+  app --> core_net
+  app --> core_prefs
   app --> core_qr
   app --> core_signal
   app --> core_terrain
@@ -245,7 +260,9 @@ graph LR
   app --> feature_spectrum
   app --> feature_zhava
   wear[":wear"]
+  wear --> core_appinfo
   wear --> core_audiologic
+  wear --> core_prefs
   wear --> core_wearbridge
   wear_watchface[":wear-watchface"]
 ```
@@ -257,8 +274,10 @@ graph LR
 | `:core:json` | none |
 | `:core:geo` | none |
 | `:core:model` | `:core:codec`, `:core:geo`, `:core:lang` |
-| `:core:terrain` | `:core:codec`, `:core:model` |
-| `:core:geosearch` | `:core:codec`, `:core:geo`, `:core:model` |
+| `:core:appinfo` | none |
+| `:core:net` | none |
+| `:core:terrain` | `:core:codec`, `:core:model`, `:core:net` |
+| `:core:geosearch` | `:core:codec`, `:core:geo`, `:core:model`, `:core:net` |
 | `:core:protocol` | `:core:codec` |
 | `:core:detector` | `:core:codec`, `:core:model` |
 | `:core:detector-testkit` | `:core:detector` |
@@ -273,7 +292,7 @@ graph LR
 | `:core:detector-radpro` | `:core:detector` |
 | `:core:detector-gqgmc` | `:core:detector` |
 | `:core:detector-linegeiger` | `:core:detector` |
-| `:core:detector-lan` | `:core:detector` |
+| `:core:detector-lan` | `:core:detector`, `:core:net` |
 | `:core:detector-opengamma` | `:core:detector` |
 | `:core:detector-shproto` | `:core:detector` |
 | `:core:signal` | `:core:model` |
@@ -284,23 +303,24 @@ graph LR
 | `:core:audiopulse` | `:core:lang` |
 | `:core:audiopulse-android` | `:core:audiopulse`, `:core:detector` |
 | `:core:audio` | `:core:audiologic` |
+| `:core:prefs` | none |
 | `:core:data` | `:core:codec`, `:core:detector`, `:core:group`, `:core:location`, `:core:model` |
 | `:core:location` | `:core:geo`, `:core:model` |
-| `:feature:map` | `:core:codec`, `:core:designsystem`, `:core:export`, `:core:json`, `:core:model` |
+| `:feature:map` | `:core:codec`, `:core:designsystem`, `:core:export`, `:core:json`, `:core:model`, `:core:net`, `:core:prefs` |
 | `:feature:live` | `:core:designsystem`, `:core:model` |
 | `:feature:spectrum` | `:core:designsystem`, `:core:model`, `:core:signal` |
 | `:feature:sessions` | `:core:data`, `:core:designsystem`, `:core:export`, `:core:model`, `:core:qr`, `:core:signal` |
 | `:feature:settings` | `:core:designsystem`, `:core:model` |
-| `:feature:community` | `:core:codec`, `:core:designsystem`, `:core:location`, `:core:model`, `:feature:map`, `:feature:sessions` |
+| `:feature:community` | `:core:codec`, `:core:designsystem`, `:core:location`, `:core:model`, `:core:net`, `:core:prefs`, `:feature:map`, `:feature:sessions` |
 | `:feature:community-testkit` | `:feature:community`, `:feature:map` |
 | `:feature:zhava` | `:core:designsystem`, `:core:json`, `:core:location`, `:core:model`, `:feature:community`, `:feature:map` |
 | `:feature:safecast` | `:core:json`, `:feature:community`, `:feature:map` |
 | `:feature:detectorinfo` | `:core:designsystem`, `:core:detector` |
 | `:feature:audiopulse` | `:core:audiopulse`, `:core:designsystem`, `:feature:settings` |
-| `:feature:importer` | `:core:data`, `:core:designsystem`, `:core:detector`, `:core:export`, `:core:json`, `:core:model` |
+| `:feature:importer` | `:core:data`, `:core:designsystem`, `:core:detector`, `:core:export`, `:core:model` |
 | `:feature:linegeiger` | `:core:designsystem`, `:core:detector-linegeiger`, `:feature:settings` |
 | `:feature:group` | `:core:designsystem`, `:core:model`, `:core:qr` |
-| `:core:drive` | `:core:codec`, `:core:data`, `:core:drive-api`, `:core:json` |
+| `:core:drive` | `:core:appinfo`, `:core:codec`, `:core:data`, `:core:drive-api`, `:core:json`, `:core:net`, `:core:prefs` |
 | `:core:drive-api` | `:core:data` |
 | `:core:integration-schema` | `:core:codec`, `:core:geo` |
 | `:core:integration-mqtt` | `:core:codec`, `:core:integration-schema`, `:core:lang` |
@@ -314,7 +334,7 @@ graph LR
 | `:core:group-transport-lan` | `:core:group` |
 | `:core:adb` | `:core:spake2` |
 | `:core:fuzz` | none |
-| `:app` | `:core:adb`, `:core:alarms`, `:core:audio`, `:core:audiopulse`, `:core:audiopulse-android`, `:core:capture`, `:core:car`, `:core:codec`, `:core:data`, `:core:designsystem`, `:core:detector`, `:core:detector-atom`, `:core:detector-bgeigie`, `:core:detector-gqgmc`, `:core:detector-kc761`, `:core:detector-lan`, `:core:detector-linegeiger`, `:core:detector-multigeiger`, `:core:detector-opengamma`, `:core:detector-radiacode`, `:core:detector-radpro`, `:core:detector-raysid`, `:core:detector-scinticore`, `:core:detector-shproto`, `:core:drive`, `:core:drive-api`, `:core:export`, `:core:geosearch`, `:core:group`, `:core:group-transport-lan`, `:core:group-transport-nearby`, `:core:integration-mqtt`, `:core:integration-schema`, `:core:location`, `:core:model`, `:core:qr`, `:core:signal`, `:core:terrain`, `:core:wearbridge`, `:feature:audiopulse`, `:feature:community`, `:feature:detectorinfo`, `:feature:group`, `:feature:importer`, `:feature:linegeiger`, `:feature:live`, `:feature:map`, `:feature:safecast`, `:feature:sessions`, `:feature:settings`, `:feature:spectrum`, `:feature:zhava` |
-| `:wear` | `:core:audiologic`, `:core:wearbridge` |
+| `:app` | `:core:adb`, `:core:alarms`, `:core:appinfo`, `:core:audio`, `:core:audiopulse`, `:core:audiopulse-android`, `:core:capture`, `:core:car`, `:core:codec`, `:core:data`, `:core:designsystem`, `:core:detector`, `:core:detector-atom`, `:core:detector-bgeigie`, `:core:detector-gqgmc`, `:core:detector-kc761`, `:core:detector-lan`, `:core:detector-linegeiger`, `:core:detector-multigeiger`, `:core:detector-opengamma`, `:core:detector-radiacode`, `:core:detector-radpro`, `:core:detector-raysid`, `:core:detector-scinticore`, `:core:detector-shproto`, `:core:drive`, `:core:drive-api`, `:core:export`, `:core:geosearch`, `:core:group`, `:core:group-transport-lan`, `:core:group-transport-nearby`, `:core:integration-mqtt`, `:core:integration-schema`, `:core:location`, `:core:model`, `:core:net`, `:core:prefs`, `:core:qr`, `:core:signal`, `:core:terrain`, `:core:wearbridge`, `:feature:audiopulse`, `:feature:community`, `:feature:detectorinfo`, `:feature:group`, `:feature:importer`, `:feature:linegeiger`, `:feature:live`, `:feature:map`, `:feature:safecast`, `:feature:sessions`, `:feature:settings`, `:feature:spectrum`, `:feature:zhava` |
+| `:wear` | `:core:appinfo`, `:core:audiologic`, `:core:prefs`, `:core:wearbridge` |
 | `:wear-watchface` | none |
 <!-- END GENERATED: module-graph -->

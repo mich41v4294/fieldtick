@@ -22,6 +22,7 @@ dependencies {
     api(project(":core:model"))
     implementation(project(":core:codec"))
     implementation(libs.okhttp)
+    implementation(project(":core:net"))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.okhttp.mockwebserver)

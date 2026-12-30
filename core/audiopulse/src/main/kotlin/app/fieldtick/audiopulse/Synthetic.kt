@@ -45,14 +45,6 @@ class ShapedPulse(val tauS: Double) : PulseShape {
     override fun value(t: Double): Double = if (t <= 0) 0.0 else t / tauS * exp(1 - t / tauS)
 }
 
-/** Fast rise, exponential decay: a Geiger tube's anode pulse through an RC network. */
-class ExpPulse(private val riseS: Double, private val decayS: Double) : PulseShape {
-    private val tPeak = riseS * decayS / (decayS - riseS) * ln(decayS / riseS)
-    private val norm = exp(-tPeak / decayS) - exp(-tPeak / riseS)
-    override val durationS = 8 * decayS
-    override fun value(t: Double): Double = if (t <= 0) 0.0 else (exp(-t / decayS) - exp(-t / riseS)) / norm
-}
-
 /** A small speaker's click: a damped resonance. */
 class RingingClick(private val freqHz: Double, private val decayS: Double) : PulseShape {
     override val durationS = 7 * decayS

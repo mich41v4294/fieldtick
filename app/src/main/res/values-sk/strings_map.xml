@@ -22,6 +22,7 @@
     <string name="ft_map_point_links_open">Odkazy sa otvoria v prehliadači: %1$s</string>
     <string name="ft_map_load_problem">Mapa sa nenačíta (ste offline?)</string>
     <string name="ft_map_load_problem_offline">Mapu tu nejde načítať z offline balíkov</string>
+    <string name="ft_map_load_problem_no_packs">Chýba pripojenie a pre toto miesto nie je stiahnutá žiadna offline mapa</string>
     <string name="ft_map_load_use_pack">Použiť offline balík</string>
     <string name="ft_map_load_retry">Skúsiť znova</string>
     <string name="ft_map_load_report">Nahlásiť</string>

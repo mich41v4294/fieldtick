@@ -6,8 +6,8 @@ import app.fieldtick.model.terrain.DemGrid
 import app.fieldtick.model.terrain.ElevationSample
 import app.fieldtick.model.terrain.TerrainInfo
 import app.fieldtick.model.terrain.TerrainKind
+import app.fieldtick.net.FieldTickHttp
 import com.google.common.truth.Truth.assertThat
-import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -45,7 +45,7 @@ class FetchAndCacheTest {
         DemSource(id, id, 2.0, protocol, server.url("/svc/$id").toString().trimEnd('/'), layer, cover, "credit $id", "CC", maxKm2, null)
 
     private fun fetcher(vararg sources: DemSource) =
-        DemFetcher(OkHttpClient(), "FieldTick/test", sources.toList(), server.url("/terrarium").toString().trimEnd('/'))
+        DemFetcher(FieldTickHttp.client().also { FieldTickHttp.userAgent = "FieldTick/test" }, sources.toList(), server.url("/terrarium").toString().trimEnd('/'))
 
     private fun tiffResponse(w: Int, h: Int, valueOf: (Int, Int) -> Float): MockResponse {
         val z = FloatArray(w * h) { valueOf(it % w, it / w) }

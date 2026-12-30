@@ -1,7 +1,9 @@
 package app.fieldtick.ui.records
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
+import app.fieldtick.prefs.KeyValueStore
 import android.content.Context
-import android.content.SharedPreferences
 import androidx.annotation.StringRes
 import app.fieldtick.engine.SurveyCommands
 import app.fieldtick.engine.SurveyState
@@ -26,17 +28,6 @@ interface SpectrumDevice {
     suspend fun reset(): Result<Unit>
     /** Reads the since-reset (or [accumulated]) spectrum from the detector and stores it (engine command). */
     suspend fun saveSnapshot(name: String, isBackground: Boolean, accumulated: Boolean): Result<Long>
-}
-
-/** [SpectrumDevice] over the survey engine. */
-class EngineSpectrumDevice(
-    override val state: StateFlow<SurveyState>,
-    private val commands: SurveyCommands,
-) : SpectrumDevice {
-    override suspend fun read(accumulated: Boolean) = commands.readSpectrum(accumulated)
-    override suspend fun reset() = commands.resetSpectrum()
-    override suspend fun saveSnapshot(name: String, isBackground: Boolean, accumulated: Boolean) =
-        commands.saveSpectrumSnapshot(name, isBackground, accumulated)
 }
 
 /** One-shot things a records ViewModel asks its route to do (needs an Activity / UI). */
@@ -116,8 +107,8 @@ open class MemoryRecordsPrefs(initial: SpectrumPrefs = SpectrumPrefs()) : Record
 }
 
 /** [RecordsPrefs] in a small SharedPreferences file (`records_ui`). */
-class SharedRecordsPrefs(context: Context) : MemoryRecordsPrefs() {
-    private val sp: SharedPreferences = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+class SharedRecordsPrefs(private val sp: KeyValueStore) : MemoryRecordsPrefs() {
+    constructor(context: Context) : this(SharedPreferencesKeyValueStore.open(context, PrefsFiles.RECORDS_UI))
 
     init {
         val d = SpectrumViewOptions()
@@ -128,9 +119,11 @@ class SharedRecordsPrefs(context: Context) : MemoryRecordsPrefs() {
             showBackground = sp.getBoolean("sp.showBackground", d.showBackground),
             subtractBackground = sp.getBoolean("sp.subtract", d.subtractBackground),
             showCompare = sp.getBoolean("sp.showCompare", d.showCompare),
-            markers = sp.getStringSet("sp.markers", null)
-                ?.mapNotNullTo(LinkedHashSet()) { n -> Series.entries.firstOrNull { it.name == n } }
-                ?: d.markers,
+            markers = if (sp.contains("sp.markers")) {
+                sp.getStringSet("sp.markers").mapNotNullTo(LinkedHashSet()) { n -> Series.entries.firstOrNull { it.name == n } }
+            } else {
+                d.markers
+            },
             showPeaks = sp.getBoolean("sp.showPeaks", d.showPeaks),
             showRois = sp.getBoolean("sp.showRois", d.showRois),
         )
@@ -151,31 +144,30 @@ class SharedRecordsPrefs(context: Context) : MemoryRecordsPrefs() {
     }
 
     override fun persistSpectrum(p: SpectrumPrefs) {
-        sp.edit()
-            .putString("sp.yScale", p.view.yScale.name)
-            .putString("sp.yUnit", p.view.yUnit.name)
-            .putBoolean("sp.smooth", p.view.smooth)
-            .putBoolean("sp.showBackground", p.view.showBackground)
-            .putBoolean("sp.subtract", p.view.subtractBackground)
-            .putBoolean("sp.showCompare", p.view.showCompare)
-            .putStringSet("sp.markers", p.view.markers.mapTo(HashSet()) { it.name })
-            .putBoolean("sp.showPeaks", p.view.showPeaks)
-            .putBoolean("sp.showRois", p.view.showRois)
-            .putString("sp.source", p.source.name)
-            .putInt("sp.autoRefresh", p.autoRefreshS)
-            .putLong("sp.compare", p.compareId ?: -1L)
-            .putString("sp.kuthRefs", p.kuthReferences)
-            .putString("sp.kuthGeo", p.kuthGeometry.name)
-            .apply()
+        sp.edit {
+            putString("sp.yScale", p.view.yScale.name)
+            putString("sp.yUnit", p.view.yUnit.name)
+            putBoolean("sp.smooth", p.view.smooth)
+            putBoolean("sp.showBackground", p.view.showBackground)
+            putBoolean("sp.subtract", p.view.subtractBackground)
+            putBoolean("sp.showCompare", p.view.showCompare)
+            putStringSet("sp.markers", p.view.markers.mapTo(HashSet()) { it.name })
+            putBoolean("sp.showPeaks", p.view.showPeaks)
+            putBoolean("sp.showRois", p.view.showRois)
+            putString("sp.source", p.source.name)
+            putInt("sp.autoRefresh", p.autoRefreshS)
+            putLong("sp.compare", p.compareId ?: -1L)
+            putString("sp.kuthRefs", p.kuthReferences)
+            putString("sp.kuthGeo", p.kuthGeometry.name)
+        }
     }
 
-    override fun persistFindOrder(o: FindOrder) { sp.edit().putString("finds.order", o.name).apply() }
+    override fun persistFindOrder(o: FindOrder) { sp.edit { putString("finds.order", o.name) } }
     override fun persistRockOrder(o: RockOrder, onlySettled: Boolean) {
-        sp.edit().putString("rocks.order", o.name).putBoolean("rocks.onlySettled", onlySettled).apply()
-    }
-
-    internal companion object {
-        const val FILE = "records_ui"
+        sp.edit {
+            putString("rocks.order", o.name)
+            putBoolean("rocks.onlySettled", onlySettled)
+        }
     }
 }
 

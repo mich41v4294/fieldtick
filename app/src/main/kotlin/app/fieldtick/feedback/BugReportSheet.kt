@@ -26,10 +26,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -39,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.app
+import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.model.feedback.FeedbackLink
 import app.fieldtick.ui.connect.startActivitySafely
 import app.fieldtick.ui.share.ShareChooser
@@ -56,7 +55,7 @@ fun BugReportSheet(onDismiss: () -> Unit, onNoBrowser: () -> Unit = {}) {
         val survey = runCatching { context.app.graph.state.value }.getOrNull()
         BugReportText.build(issueFacts(context, survey), language)
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    FtModalSheet(onDismissRequest = onDismiss, scrollContent = false, padContent = false) {
         val copied = stringResource(R.string.bugrep_copied)
         val shareTitle = stringResource(R.string.bugrep_share_subject)
         BugReportContent(

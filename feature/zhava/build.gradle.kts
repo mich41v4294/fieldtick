@@ -49,5 +49,4 @@ dependencies {
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.roborazzi.junit.rule)
     testImplementation(platform(libs.compose.bom))
-    testImplementation(libs.compose.ui.test.junit4)
 }

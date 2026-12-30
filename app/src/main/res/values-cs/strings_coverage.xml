@@ -169,6 +169,7 @@
     <string name="ft_cov_plan_covered">%1$d z %2$d linií je už pokryto dřívějšími měřeními.</string>
     <string name="ft_cov_count_earlier">Započítat už pokryté</string>
     <string name="ft_cov_count_earlier_hint">Linie, které jste vy nebo vaše skupina už pokryli, se hned zobrazí jako hotové.</string>
+    <string name="ft_cov_dir_off_hint">Směr určuje terén při tomto stylu čar.</string>
     <string name="ft_cov_dir_drag_hint">Kulatým úchytem na mapě otočíte linie.</string>
     <string name="ft_cov_dir_handle_desc">Směr linií: %1$d stupňů</string>
     <string name="ft_cov_start_group">Zahájit pro skupinu</string>
@@ -210,4 +211,5 @@
     <string name="ft_cov_prop_declined_item">%1$s: „%2$s“ (%3$s), odmítnuto v\u00A0%4$s</string>
     <string name="ft_cov_prop_replaced">Nahrazen novějším plánem. Už ho nelze přijmout.</string>
     <string name="ft_cov_prop_accepted_by">Půjdou ji: %1$s</string>
+    <string name="ft_cov_area_simplified">Plocha zjednodušena z %1$s na %2$s bodů</string>
 </resources>

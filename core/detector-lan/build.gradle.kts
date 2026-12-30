@@ -17,6 +17,7 @@ kotlin {
 dependencies {
     api(project(":core:detector"))
     api(libs.okhttp)
+    implementation(project(":core:net"))
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(project(":core:detector-testkit"))

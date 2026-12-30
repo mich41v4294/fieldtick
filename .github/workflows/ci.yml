@@ -4,81 +4,64 @@ on:
   push:
     branches: [main]
   pull_request:
+    # ready_for_review: marking a draft ready starts the heavy jobs. A pull request retargeted to main is handled by
+    # ci-retarget.yml (an `edited` trigger here would also run, and cancel, CI on every title edit).
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A new push to a pull request cancels the run it supersedes. Runs of main, of the release branch (workflow_dispatch) and
+# by hand are never cancelled: each has its own group (the run id).
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # `./gradlew build` (minus the unit tests, which run in the `unit-tests` shards) used to run in one job of 25+ minutes,
 # followed by the configuration and documentation checks, one after the other. It is split into parallel jobs that
 # together run the same tasks and checks:
-#   lint            `assembleDebug` + `check` of every module (lint, licensee, the other check tasks), sharded like the tests
+#   changes         decides in seconds whether the change can affect the app (.github/scripts/ci-changes.sh)
+#   unit-tests      sharded: `assembleDebug` + `check` (lint, licensee, the other check tasks) and the unit tests of the shard
 #   release-build   `assembleRelease` of every module (release compile, R8, lintVital)
 #   build-variants  the Google Play, Android Auto and Drive sync configurations
 #   docs            generated documentation, permissions table and licence inventories
 #   readme-screenshots  the generated README screenshots
-# The job named "Build, unit and Robolectric tests, lint" (the required check, docs/GITHUB_SETUP.md) waits for all of
-# them and for the unit test shards, and fails unless every one succeeded.
+# release-build, build-variants and readme-screenshots run only when `changes` says the app can be affected (always on
+# main) AND the pull request is heavy: ready for review (not a draft) and targeting the default branch. Drafts and
+# stacked pull requests (base is not the default branch) get the fast checks only, so `changes` reports app=false for
+# them. The `screenshots` comparison has the same gate. The job named "Build, unit and Robolectric tests, lint" (the required check, docs/GITHUB_SETUP.md) waits for all
+# of them and fails unless every one succeeded; a job skipped because nothing relevant changed counts as success there.
+# The shards ("Unit tests (core|feature|apps)", required) always run, so they always report.
 # Every job restores the Gradle state its own job saved on main (pull requests only read it), so a pull request reuses
 # the build cache of the modules it does not change.
 jobs:
-  # `build` = `assemble` + `check`. Here: `assembleDebug` + `check` of the Android modules and `build` of the plain
-  # JVM/Kotlin modules (all without `test`); the release half of `assemble` runs in `release-build`. Shards: :core:*,
-  # :feature:*, everything else (app, wear, wear-watchface, tools).
-  lint:
-    name: Lint and debug build (${{ matrix.shard }})
+  # One tiny job that decides which heavy jobs a pull request needs (no Gradle, a few seconds).
+  changes:
+    name: Which parts changed
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [core, feature, apps]
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.filter.outputs.app }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2   # the merge commit of a pull request and its base parent
 
-      - uses: ./.github/actions/setup-build
-        with:
-          # Only main writes the Gradle cache; pull requests read it.
-          gradle-cache-read-only: ${{ github.ref != 'refs/heads/main' }}
-
-      - name: Assemble (debug) and lint the modules of the shard
-        run: |
-          tasks=""
-          # Android modules: assembleDebug + check; plain JVM/Kotlin modules: build. Same detection as the unit test shards.
-          is_android() { grep -qE 'com\.android\.(library|application)|android\.(library|application)|fieldtick\.android' "$1/build.gradle.kts" 2>/dev/null; }
-          for p in $(grep -oE '^include\("[^"]+"\)' settings.gradle.kts | sed -E 's/^include\("(.*)"\)$/\1/'); do
-            case "$p" in
-              :core:*)    shard=core ;;
-              :feature:*) shard=feature ;;
-              *)          shard=apps ;;
-            esac
-            [ "$shard" = "${{ matrix.shard }}" ] || continue
-            dir="${p#:}"; dir="${dir//://}"
-            if is_android "$dir"; then tasks="$tasks $p:assembleDebug $p:check"; else tasks="$tasks $p:build"; fi
-          done
-          echo "Tasks:$tasks"
-          ./gradlew $tasks -x test --stacktrace
-
-      - name: Upload test and lint reports
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: reports-lint-${{ matrix.shard }}
-          path: |
-            **/build/reports/
-            **/build/test-results/
-          retention-days: 14
-          if-no-files-found: ignore
+      - name: Does the change affect the app?
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          # Heavy jobs: not on a draft pull request nor on one that targets another branch than the default one.
+          HEAVY_PR: ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.pull_request.base.ref == github.event.repository.default_branch) }}
+        run: .github/scripts/ci-changes.sh
 
   # The release half of `build`: release compile of every module, R8 (app, wear, watch faces) and lintVital.
   release-build:
     name: Release build (R8, lintVital)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -111,6 +94,8 @@ jobs:
   # The other build configurations. Each check greps the output of the Gradle invocation just before it in the same step.
   build-variants:
     name: Build configurations (Google Play, Android Auto, Drive sync)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -202,11 +187,11 @@ jobs:
         with:
           gradle-cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
-      # Generated documentation (detectors, import caps, DB schema, versions, module graph, driver index): the generator
-      # tests, then a check that no generated region is stale. Fix with `./gradlew generateDocs` or the
+      # Generated documentation (detectors, import caps, DB schema, versions, module graph, driver index): a check that no
+      # generated region is stale (the generator tests run in the `apps` unit test shard). Fix with `./gradlew generateDocs` or the
       # `update-screenshots` label (see CONTRIBUTING.md). The manifest-based permissions table is checked below.
       - name: Generated docs
-        run: ./gradlew :tools:readme-detectors:test checkDocs --stacktrace
+        run: ./gradlew checkDocs --stacktrace
 
       # The permissions table of docs/PERMISSIONS.md comes from the merged release manifests of both build
       # configurations; they are exported one after the other (the Play switch is a global Gradle property).
@@ -233,6 +218,8 @@ jobs:
 
   readme-screenshots:
     name: README screenshots
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
@@ -298,6 +285,8 @@ jobs:
       actions: write
     env:
       GH_TOKEN: ${{ github.token }}
+      # No checkout in this job: `gh workflow run` needs the repository named, it cannot read it from a .git directory.
+      GH_REPO: ${{ github.repository }}
       HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
       HEAD_REF: ${{ github.event.pull_request.head.ref }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -315,6 +304,10 @@ jobs:
             release-please--*)
               summary "Stale README screenshots on a release pull request: not regenerated automatically. $manual"
               exit 0 ;;
+            dependabot/*)
+              # Dependabot runs get a read-only GITHUB_TOKEN: it cannot dispatch a workflow.
+              summary "Stale README screenshots on a Dependabot pull request: not regenerated automatically. $manual"
+              exit 0 ;;
           esac
           # Loop guard: if the head commit is already the bot's regeneration, it did not converge (rendering is not
           # deterministic); do not start another round.
@@ -328,12 +321,15 @@ jobs:
           runs="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/update-screenshots.yml"
           summary "Stale README screenshots: regeneration started automatically ([run list]($runs)). It commits the images to \`$HEAD_REF\` and starts CI again; this run stays red for the stale commit."
 
-  # The unit and Robolectric tests, sharded by module group so one job stays short and a runner problem costs one shard.
-  # (`build` ran the debug and the release variants of every test; the debug variant is enough, the code is identical.)
+  # Lint, debug build and unit/Robolectric tests, sharded by module group so one job stays short and a runner problem
+  # costs one shard. One job per shard does both (the debug classes are compiled once, in the same warm Gradle daemon);
+  # `build` = `assemble` + `check`: here `assembleDebug` + `check` (without `test`) of the Android modules and `build` of
+  # the plain JVM/Kotlin modules, then the tests (the debug variant is enough, the code is identical; the release half
+  # of `assemble` runs in `release-build`). Shards: :core:*, :feature:*, everything else (app, wear, wear-watchface, tools).
   unit-tests:
     name: Unit tests (${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -347,43 +343,133 @@ jobs:
         with:
           gradle-cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
-      - name: Run the unit tests of the shard
+      - name: Select the tasks of the shard
+        id: tasks
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
-          case "${{ matrix.shard }}" in
-            core)    dirs="core" ;;
-            feature) dirs="feature" ;;
-            apps)    dirs="app wear wear-watchface" ;;
-          esac
-          tasks=""
-          # Android modules run testDebugUnitTest, plain JVM/Kotlin modules run test.
-          task_for() { if grep -qE 'com\.android\.(library|application)|android\.(library|application)|fieldtick\.android' "$1/build.gradle.kts" 2>/dev/null; then echo testDebugUnitTest; else echo test; fi; }
-          for d in $dirs; do
-            if [ -d "$d/src/test" ]; then tasks="$tasks :$d:$(task_for "$d")"; continue; fi
-            for m in "$d"/*/; do
-              m="${m%/}"
-              [ -d "$m/src/test" ] && tasks="$tasks :$d:$(basename "$m"):$(task_for "$m")"
-            done
+          # Android modules: assembleDebug + check + testDebugUnitTest; plain JVM/Kotlin modules: build (lint half) + test.
+          is_android() { grep -qE 'com\.android\.(library|application)|android\.(library|application)|fieldtick\.android' "$1/build.gradle.kts" 2>/dev/null; }
+          lint=""; tests=""
+          for p in $(grep -oE '^include\("[^"]+"\)' settings.gradle.kts | sed -E 's/^include\("(.*)"\)$/\1/'); do
+            case "$p" in
+              :core:*)    shard=core ;;
+              :feature:*) shard=feature ;;
+              *)          shard=apps ;;
+            esac
+            [ "$shard" = "$SHARD" ] || continue
+            dir="${p#:}"; dir="${dir//://}"
+            if is_android "$dir"; then
+              lint="$lint $p:assembleDebug $p:check"; test_task=testDebugUnitTest
+            else
+              lint="$lint $p:build"; test_task=test
+            fi
+            [ -d "$dir/src/test" ] && tests="$tests $p:$test_task"
           done
-          echo "Tasks:$tasks"
-          ./gradlew $tasks --continue --stacktrace
+          echo "Lint tasks:$lint"; echo "Test tasks:$tests"
+          echo "lint=$lint" >> "$GITHUB_OUTPUT"
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
 
-      - name: Upload test reports
+      - name: Assemble (debug) and lint the modules of the shard
+        env:
+          TASKS: ${{ steps.tasks.outputs.lint }}
+        run: ./gradlew $TASKS -x test --continue --stacktrace
+
+      # Also when the lint step failed: both results are wanted in one run.
+      - name: Run the unit tests of the shard
+        if: ${{ !cancelled() }}
+        env:
+          TASKS: ${{ steps.tasks.outputs.tests }}
+        run: ./gradlew $TASKS --continue --stacktrace
+
+      - name: Upload test and lint reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reports-${{ matrix.shard }}
           path: |
-            **/build/reports/tests/
+            **/build/reports/
             **/build/test-results/
           retention-days: 14
           if-no-files-found: ignore
 
+  # Informational coverage report (Kotlinx Kover): all debug unit tests of all modules in one run, because Kover's binary
+  # data needs the compiled classes of the same build and cannot be merged across the shard jobs. It therefore runs on
+  # main and on pull requests labelled `coverage` only, never as a required check (not in `build`'s needs).
+  coverage:
+    name: Coverage (informational)
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'coverage'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-build
+        with:
+          gradle-cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Unit tests with Kover and the aggregated report
+        continue-on-error: true
+        run: ./gradlew koverHtmlReportUnit koverXmlReportUnit -Pfieldtick.coverage=true --continue --stacktrace
+
+      - name: Per-module coverage table
+        run: python3 .github/scripts/kover-summary.py build/reports/kover/reportUnit.xml >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the HTML and XML report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: |
+            build/reports/kover/
+          retention-days: 14
+          if-no-files-found: warn
+
+  # Informational dependency health (dependency-analysis-gradle-plugin): unused, misdeclared and undeclared dependencies.
+  dependency-health:
+    name: Dependency health (informational)
+    # About 8 runner minutes: only on main or when a pull request carries the `coverage` label.
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'coverage'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-build
+        with:
+          gradle-cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: buildHealth
+        continue-on-error: true
+        run: ./gradlew buildHealth -Pfieldtick.dependencyAnalysis=true --continue --stacktrace
+
+      - name: Summary
+        run: |
+          {
+            echo "## Dependency health (informational)"
+            echo '```'
+            head -c 60000 build/reports/dependency-analysis/build-health-report.txt 2>/dev/null || echo "No report was produced."
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-health
+          path: build/reports/dependency-analysis/
+          retention-days: 14
+          if-no-files-found: ignore
+
   # The required check (branch protection, docs/GITHUB_SETUP.md). `if: always()`: a job skipped because one it needs
-  # failed would otherwise count as passed; here every needed job has to end with `success`.
+  # failed would otherwise count as passed; here every needed job has to end with `success`. The only accepted `skipped`
+  # are the jobs `changes` switched off (release-build, build-variants, readme-screenshots when nothing relevant changed).
   build:
     name: Build, unit and Robolectric tests, lint
     if: always()
-    needs: [lint, release-build, build-variants, docs, readme-screenshots, unit-tests]
+    needs: [changes, release-build, build-variants, docs, readme-screenshots, unit-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -392,20 +478,33 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          failed="$(echo "$NEEDS" | jq -r '[to_entries[] | select(.value.result != "success") | .key] | join(", ")')"
+          app="$(echo "$NEEDS" | jq -r '.changes.outputs.app // "true"')"
+          failed="$(echo "$NEEDS" | jq -r --arg app "$app" '
+            [to_entries[]
+             | select(.value.result != "success")
+             | select((.value.result == "skipped"
+                       and $app == "false"
+                       and (.key | IN("release-build", "build-variants", "readme-screenshots"))) | not)
+             | .key] | join(", ")')"
           if [ -n "$failed" ]; then
             echo "::error::Not successful: $failed"
             exit 1
           fi
 
   # Screenshot regression goldens are not stored in git: main records them and publishes the `roborazzi-baseline`
-  # artifact; pull requests compare against the newest one. Recording and comparing both happen only here, on the
+  # artifact; a pull request compares against the one recorded for the tip of main it is merged onto (HEAD^1 of the
+  # merge commit), never another commit's. Recording and comparing both happen only here, on the
   # pinned runner image and JDK, never on a developer machine. One job for both, so a pull request restores the
   # Gradle state (compiled classes) that the recording on main saved. The screenshot tests themselves always run
   # (root build.gradle.kts: never restored from the build cache when a Roborazzi task is requested).
   screenshots:
     name: ${{ github.event_name == 'pull_request' && 'Compare screenshots with the main baseline' || 'Record screenshot baseline (main)' }}
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    # On a pull request only when it is ready for review and targets the default branch (drafts and stacked pull requests
+    # get the fast checks only); on main it records the baseline. Not a required check.
+    if: >-
+      github.ref == 'refs/heads/main' ||
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft &&
+       github.event.pull_request.base.ref == github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -425,7 +524,7 @@ jobs:
         id: paths
         if: github.event_name == 'pull_request'
         run: |
-          if ! changed="$(git diff --name-only HEAD^1 HEAD)"; then
+          if ! changed="$(git diff --no-renames --name-only HEAD^1 HEAD)"; then
             echo "relevant=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           ignored='^(docs/|fastlane/|tools/(smoke|fgs-videos)/|\.githooks/|\.github/)|^(README|CHANGELOG|CONTRIBUTING|CODE_OF_CONDUCT|SECURITY|PLAN)\.md$|^(renovate\.json5|release-please-config\.json)$'
@@ -437,6 +536,10 @@ jobs:
             echo "relevant=false" >> "$GITHUB_OUTPUT"
             echo "::notice::No rendered inputs changed; the screenshot comparison is skipped."
           fi
+
+      - name: Self-test the screenshot report script
+        if: github.event_name == 'pull_request'
+        run: python3 -I .github/scripts/roborazzi-report.py --self-test
 
       - uses: ./.github/actions/setup-build
         if: github.event_name != 'pull_request' || steps.paths.outputs.relevant == 'true'
@@ -462,24 +565,27 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
-      # ---- pull request: compare with the baseline of main ----
-      - name: Download the baseline recorded on main
+      # ---- pull request: compare with the baseline of main at the commit the pull request is merged onto ----
+      # HEAD is the merge commit, HEAD^1 the base branch tip: the diff is then exactly what this pull request changes on
+      # top of that main. Waits (up to 15 min) for the recording job of that main commit if it is still running.
+      - name: Download the baseline recorded on main for the base commit
         id: baseline
         if: github.event_name == 'pull_request' && steps.paths.outputs.relevant == 'true'
         continue-on-error: true
-        run: .github/scripts/roborazzi-fetch-baseline.sh
+        run: .github/scripts/roborazzi-fetch-baseline.sh "$(git rev-parse HEAD^1)"
 
-      # The artifact expires after 90 days (or main has not recorded one yet): record it from the merge-base.
-      # --no-build-cache: the merge-base may predate the build logic that keeps screenshot tests out of the build cache.
+      # No artifact for that commit (its main run failed or was cancelled, expired after 90 days): record it from that
+      # same commit. Never an unrelated newer or older baseline.
+      # --no-build-cache: the commit may predate the build logic that keeps screenshot tests out of the build cache.
       - name: Record a baseline from the merge-base
         if: steps.baseline.outcome == 'failure'
         id: mergebase
         continue-on-error: true
         run: |
-          base="$(git merge-base origin/main HEAD)"
+          base="$(git rev-parse HEAD^1)"
           git worktree add "$RUNNER_TEMP/base" "$base"
           (cd "$RUNNER_TEMP/base" && ./gradlew recordRoborazziDebug --continue --no-build-cache --stacktrace             && "$GITHUB_WORKSPACE/.github/scripts/roborazzi-stage.sh" baseline-stage             && cp -R baseline-stage/. "$GITHUB_WORKSPACE/")
-          echo "baseline_run=merge-base $base" >> "$GITHUB_OUTPUT"
+          echo "baseline_run=recorded here from commit ${base:0:7}" >> "$GITHUB_OUTPUT"
 
       # Compare, do not verify: the baseline lives on main, so a pull request can never "accept" an intended UI
       # change and a hard failure would block every UI change. The result is a summary plus the diff images.
@@ -497,7 +603,7 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BASELINE: the baseline of main (${{ steps.baseline.outputs.baseline_run || steps.mergebase.outputs.baseline_run }})
+          BASELINE: the screenshots of the commit this pull request is merged onto (${{ steps.baseline.outputs.baseline_run || steps.mergebase.outputs.baseline_run }})
         run: .github/scripts/roborazzi-summary.sh screenshot-report "$BASELINE"
 
       - name: No baseline available

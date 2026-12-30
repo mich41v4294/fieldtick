@@ -26,6 +26,7 @@ dependencies {
     implementation(project(":core:codec"))
     implementation(project(":core:geo"))
     implementation(libs.okhttp)
+    implementation(project(":core:net"))
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)

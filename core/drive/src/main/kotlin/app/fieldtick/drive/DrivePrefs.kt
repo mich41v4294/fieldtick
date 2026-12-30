@@ -1,12 +1,13 @@
 package app.fieldtick.drive
 
 import android.content.Context
-import android.content.SharedPreferences
-import androidx.core.content.edit
+import app.fieldtick.prefs.KeyValueStore
+import app.fieldtick.prefs.PrefsFiles
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
 
 /** Non-secret Drive backup bookkeeping (schedule, last backup, account e-mail). Tokens live in AuthStateStore. */
-internal class DrivePrefs(private val sp: SharedPreferences) {
-    constructor(context: Context) : this(context.getSharedPreferences(FILE, Context.MODE_PRIVATE))
+internal class DrivePrefs(private val sp: KeyValueStore) {
+    constructor(context: Context) : this(SharedPreferencesKeyValueStore.open(context, PrefsFiles.DRIVE))
 
     var schedule: DriveSchedule
         get() = DriveSchedule(
@@ -32,11 +33,11 @@ internal class DrivePrefs(private val sp: SharedPreferences) {
     fun recordBackup(atMs: Long, size: Long) = sp.edit { putLong(K_LAST_AT, atMs); putLong(K_LAST_SIZE, size) }
 
     var accountEmail: String?
-        get() = sp.getString(K_EMAIL, null)
+        get() = sp.getString(K_EMAIL)
         set(v) = sp.edit { if (v == null) remove(K_EMAIL) else putString(K_EMAIL, v) }
 
     var folderId: String?
-        get() = sp.getString(K_FOLDER, null)
+        get() = sp.getString(K_FOLDER)
         set(v) = sp.edit { if (v == null) remove(K_FOLDER) else putString(K_FOLDER, v) }
 
     /** An interrupted upload that the next run resumes instead of building a new archive. */
@@ -53,12 +54,12 @@ internal class DrivePrefs(private val sp: SharedPreferences) {
 
     var pendingUpload: PendingUpload?
         get() {
-            val path = sp.getString(K_PENDING_PATH, null) ?: return null
+            val path = sp.getString(K_PENDING_PATH) ?: return null
             return PendingUpload(
-                path, sp.getString(K_PENDING_URL, null), sp.getLong(K_PENDING_SIZE, -1),
-                sp.getString(K_PENDING_MD5, null) ?: return null, sp.getLong(K_PENDING_AT, 0),
+                path, sp.getString(K_PENDING_URL), sp.getLong(K_PENDING_SIZE, -1),
+                sp.getString(K_PENDING_MD5) ?: return null, sp.getLong(K_PENDING_AT, 0),
                 sp.getString(K_PENDING_PROPS, null) ?: "{}",
-                sp.getString(K_PENDING_FOLDER, null),
+                sp.getString(K_PENDING_FOLDER),
             )
         }
         set(v) = sp.edit {
@@ -82,7 +83,6 @@ internal class DrivePrefs(private val sp: SharedPreferences) {
     }
 
     companion object {
-        const val FILE = "fieldtick_drive"
         private val DEFAULT = DriveSchedule()
         private const val K_PERIODIC = "periodic"
         private const val K_INTERVAL = "interval_h"

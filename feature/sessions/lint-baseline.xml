@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.5.3" type="baseline" client="gradle" dependencies="false" name="AGP (9.5.3)" variant="all" version="9.5.3">
+
+    <issue
+        id="RunCatchingSuspend"
+        message="`runCatching` around suspend call `spectrumCurve` also swallows `CancellationException`: rethrow it (`catch (e: CancellationException) { throw e }`) or use `runCatchingCancellable` once it exists"
+        errorLine1="        value = items.map { runCatching { actions.spectrumCurve(it) }.getOrNull() }"
+        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/sessions/ui/RockCompareScreen.kt"
+            line="514"
+            column="29"/>
+    </issue>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… m&quot;"
+        errorLine1="                        f.altitudeM?.let { &quot;▲ ${it.toInt()} m&quot; },"
+        errorLine2="                                           ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/sessions/ui/FindDetailScreen.kt"
+            line="737"
+            column="44"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;0 keV&quot;"
+        errorLine1="                        for (e in listOf(&quot;0&quot;, &quot;1000&quot;, &quot;2000&quot;, &quot;3000 keV&quot;)) Text(e, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)"
+        errorLine2="                                                              ~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/sessions/ui/RockCompareScreen.kt"
+            line="554"
+            column="63"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;2 cps&quot;"
+        errorLine1="        secondary = &quot;182 cps&quot;, device = &quot;RadiaCode-110 · fw 4.15&quot;, date = &quot;19. 12. 2026 11:57&quot;,"
+        errorLine2="                    ~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/sessions/ui/ShareCardSheet.kt"
+            line="295"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="MissingNbspBeforeUnit"
+        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;6 μSv/h&quot;"
+        errorLine1="    FindCardImage(null, card, FindCardStyle(levelLabel = &quot;Vysoké&quot;, rockLine = &quot;Kámen 1,84 ± 0,06 μSv/h netto · ustáleno&quot;), FindCardFormat.PORTRAIT)"
+        errorLine2="                                                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/kotlin/app/fieldtick/sessions/ui/ShareCardSheet.kt"
+            line="298"
+            column="79"/>
+    </issue>
+
+</issues>

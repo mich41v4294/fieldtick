@@ -319,7 +319,7 @@ class RadiacodeService : LifecycleService() {
             )
             b.addAction(0, getString(R.string.ft_notif_enable_audio), enable)
         }
-        if (Build.VERSION.SDK_INT >= 36) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
             // Android 16+ Live Update: status-bar chip, kept even (especially) when the link is in trouble.
             b.setRequestPromotedOngoing(true)
             b.setShortCriticalText(chip)
@@ -424,9 +424,3 @@ internal fun notificationReading(
 
 /** A dose-rate number (µSv/h, no unit) for the developer screens: the shared three-significant-digit rule. */
 fun formatDose(uSvH: Double): String = app.fieldtick.model.DoseFormat.significant(uSvH, Locale.ROOT)
-
-fun formatRatio(r: Double): String = when {
-    !r.isFinite() -> "–"
-    r < 10 -> String.format(Locale.ROOT, "%.1f", r)
-    else -> String.format(Locale.ROOT, "%.0f", r)
-}

@@ -171,7 +171,7 @@ class ZhavaMistaTest {
         val s = ZhavaMista.findSummary(
             ExportFind("", 0, 50.0, 14.0, 0.15), 0, ZoneId.of("UTC"), includeMapLink = false, exactConfirmed = true,
         )
-        assertThat(s).isEqualTo("Find: —\n0.15 µSv/h\nMeasured: 1970-01-01 00:00 UTC\nLocation: 50.000000, 14.000000")
+        assertThat(s).isEqualTo("Find: –\n0.15 µSv/h\nMeasured: 1970-01-01 00:00 UTC\nLocation: 50.000000, 14.000000")
     }
 }
 
@@ -271,8 +271,8 @@ class FindCardTest {
     fun findValues() {
         assertThat(FindValues.doseRate(0.0834)).isEqualTo("0.083")
         assertThat(FindValues.doseRate(123.4)).isEqualTo("123")
-        assertThat(FindValues.doseRate(Double.NaN)).isEqualTo("—")
-        assertThat(FindValues.ratio(3.04)).isEqualTo("3")
+        assertThat(FindValues.doseRate(Double.NaN)).isEqualTo("–")
+        assertThat(FindValues.ratio(3.04)).isEqualTo("3.0")
         assertThat(FindValues.ratio(3.35)).isEqualTo("3.4")
         assertThat(FindValues.cps(3.214)).isEqualTo("3.21")
         assertThat(FindValues.cps(1234.5)).isEqualTo("1235")

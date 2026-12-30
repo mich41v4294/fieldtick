@@ -488,7 +488,9 @@ class LanTransport(
         }
         // Forget the links at once: the readers remove them only when their coroutines unwind, and a send()
         // racing that window would still queue a frame on a dead link and report success.
-        links.values.toList().also { links.clear() }.forEach { it.closedByUs = true; it.closeSocket() }
+        // ArrayList(values), not values.toList(): toList() on a one-element concurrent collection does size() then iterator().next(), and a
+        // reader unwinding in between (it removes its own link) made stop() throw NoSuchElementException.
+        ArrayList(links.values).also { links.clear() }.forEach { it.closedByUs = true; it.closeSocket() }
         s?.cancel()
         dialing.clear(); dialProgress.clear(); manualPeers.clear(); discoveredAt.clear(); discoveredHint.clear(); announcedAt.clear(); isolationTimeouts.clear()
         everLinked = false

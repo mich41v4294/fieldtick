@@ -3,7 +3,6 @@
     <string name="rw_title">Štandardné meranie</string>
     <string name="rw_protocol">FieldTick Rock Protocol v1</string>
     <string name="rw_help">Ako merať</string>
-    <string name="rw_back">Späť</string>
     <string name="rw_step_of">Krok %1$d z %2$d</string>
     <string name="rw_step_prepare">Príprava</string>
     <string name="rw_step_background">Pozadie</string>

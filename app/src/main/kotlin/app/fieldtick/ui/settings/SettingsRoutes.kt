@@ -47,6 +47,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.feedback.openFeedbackLink
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.model.feedback.FeedbackLink
 import app.fieldtick.data.settings.AppSettingsJson
 import app.fieldtick.importer.IncomingImportUri
@@ -140,7 +141,7 @@ fun SettingsRoute(
     val exportAppSettingsDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             scope.launch {
-                val ok = runCatching {
+                val ok = runCatchingCancellable {
                     val data = context.app.graph.dataAsync()
                     val cur = data.settings.current()
                     val json = AppSettingsJson.encode(
@@ -276,7 +277,7 @@ fun SettingsRoute(
             }
 
             override fun onDismissFeedbackTip() {
-                scope.launch { runCatching { app.graph.uiPrefs.update { it.copy(feedbackTipDismissed = true) } } }
+                scope.launch { runCatchingCancellable { app.graph.uiPrefs.update { it.copy(feedbackTipDismissed = true) } } }
             }
 
             override fun onAddQuickTile(tile: QuickTile) =

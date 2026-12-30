@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.fieldtick.FieldTickApp
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.model.crash.CrashPrompt
 import app.fieldtick.ui.diagnostics.AppDiagnosticsFiles
 import app.fieldtick.ui.diagnostics.BugReport
@@ -90,7 +91,7 @@ class CrashPromptViewModel(
     fun reportOnGitHub() {
         val flow = github ?: return
         _state.value = CrashPromptState()
-        viewModelScope.launch { runCatching { reports.markSeen() } }
+        viewModelScope.launch { runCatchingCancellable { reports.markSeen() } }
         flow.start()
     }
 

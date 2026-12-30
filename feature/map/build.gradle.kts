@@ -26,6 +26,8 @@ kotlin {
 
 dependencies {
     api(project(":core:model"))
+    // MapCameraStore takes a KeyValueStore in its public constructor.
+    api(project(":core:prefs"))
     // Spatial index of big custom layers (pure JVM); the map only needs its read side.
     api(project(":core:export"))
     implementation(project(":core:designsystem"))

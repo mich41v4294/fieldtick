@@ -2538,6 +2538,7 @@ class SurveyEngine(
         doseRateMicroSvH = doseRateMicroSvH, smoothedCps = smoothedCps, smoothedDoseRateMicroSvH = smoothedDoseRateMicroSvH,
         ratio = ratio, smoothedRatio = smoothedRatio, sigma = sigma, trend = trend, intensity = intensity,
         hotspotActive = hotspot.active, hotspotPeak = hotspot.peak,
+        doseRateErrPct = doseRateErrPct, smoothedCpsErrPct = smoothedCpsErrPct, smoothedDoseRateErrPct = smoothedDoseRateErrPct,
     )
 
     private fun describe(t: Target) = when (t) {

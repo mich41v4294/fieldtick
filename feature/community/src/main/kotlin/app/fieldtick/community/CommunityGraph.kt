@@ -7,6 +7,8 @@ import app.fieldtick.community.data.CommunitySource
 import app.fieldtick.community.data.PoliteHttpClient
 import app.fieldtick.community.ui.CommunityPrefs
 import app.fieldtick.community.ui.CommunityViewModel
+import app.fieldtick.prefs.PrefsFiles
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
 import java.io.File
 
 /** Process-wide plumbing shared by every community source (photo loader, layer prefs). */
@@ -46,9 +48,9 @@ object CommunityGraph {
 
 /** One preferences file per source ("zhava_layer" is the file the Žhavá layer has always used). */
 private class SharedCommunityPrefs(private val context: Context) : CommunityPrefs {
-    private fun sp(id: String) = context.getSharedPreferences("${id}_layer", Context.MODE_PRIVATE)
+    private fun sp(id: String) = SharedPreferencesKeyValueStore.open(context, PrefsFiles.communityLayer(id))
     override fun enabled(sourceId: String, default: Boolean) = sp(sourceId).getBoolean("enabled", default)
-    override fun setEnabled(sourceId: String, on: Boolean) { sp(sourceId).edit().putBoolean("enabled", on).apply() }
+    override fun setEnabled(sourceId: String, on: Boolean) = sp(sourceId).edit { putBoolean("enabled", on) }
     override fun introSeen(sourceId: String) = sp(sourceId).getBoolean("intro_seen", false)
-    override fun setIntroSeen(sourceId: String) { sp(sourceId).edit().putBoolean("intro_seen", true).apply() }
+    override fun setIntroSeen(sourceId: String) = sp(sourceId).edit { putBoolean("intro_seen", true) }
 }

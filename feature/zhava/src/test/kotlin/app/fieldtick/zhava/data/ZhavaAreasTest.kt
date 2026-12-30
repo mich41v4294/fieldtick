@@ -1,5 +1,7 @@
 package app.fieldtick.zhava.data
 
+import app.fieldtick.community.testkit.communityClock
+import app.fieldtick.community.testkit.gate
 import app.fieldtick.community.data.*
 import app.fieldtick.map.LatLon
 import app.fieldtick.zhava.data.Fixtures.text
@@ -80,7 +82,7 @@ class ZhavaAreasTest {
     // ---- cache policy -----------------------------------------------------------------------------
 
     private val server = MockWebServer()
-    private val clock = FakeClock()
+    private val clock = communityClock()
 
     @Before
     fun setUp() {
@@ -94,9 +96,9 @@ class ZhavaAreasTest {
     }
 
     private fun repo() = ZhavaRepository(
-        api = ZhavaApi(server.url("/").toString(), gate = clock.gate(minIntervalMs = 0), now = clock::now),
-        cache = ResponseCache(tmp.root.resolve("cache").also { it.mkdirs() }, now = clock::now),
-        now = clock::now,
+        api = ZhavaApi(server.url("/").toString(), gate = clock.gate(minIntervalMs = 0), now = clock::nowMs),
+        cache = ResponseCache(tmp.root.resolve("cache").also { it.mkdirs() }, now = clock::nowMs),
+        now = clock::nowMs,
     )
 
     private fun ok(body: String) = MockResponse().setHeader("Content-Type", "application/json").setHeader("ETag", "\"a1\"").setBody(body)

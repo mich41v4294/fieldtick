@@ -3,8 +3,6 @@ package app.fieldtick.data.settings
 import android.content.Context
 import android.util.Log
 import androidx.datastore.core.DataStore
-import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
@@ -14,8 +12,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStoreFile
 import app.fieldtick.model.AppSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -142,9 +140,6 @@ class SettingsRepository internal constructor(
         }
     }
 
-    /** Resets settings to defaults (device memory kept). */
-    suspend fun resetSettings() = update { AppSettings() }
-
     /**
      * Portable JSON snapshot of every stored key (including unknown ones), for backups:
      * `{"format":1,"entries":{"key":{"t":"b|i|l|f|d|s|ss","v":…}}}`. Doubles/floats are stored as strings
@@ -207,6 +202,8 @@ class SettingsRepository internal constructor(
                 try {
                     importSnapshot(f.readText())
                     Log.i(TAG, "Restored settings from backup")
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "Could not import restored settings; keeping current", e)
                 }

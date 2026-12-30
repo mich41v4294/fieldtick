@@ -169,6 +169,7 @@
     <string name="ft_cov_plan_covered">%1$d of %2$d lines are already covered by earlier surveys.</string>
     <string name="ft_cov_count_earlier">Count what is already covered</string>
     <string name="ft_cov_count_earlier_hint">Lines that you or your group already covered show as done at once.</string>
+    <string name="ft_cov_dir_off_hint">Direction follows the terrain in this line style.</string>
     <string name="ft_cov_dir_drag_hint">Drag the round handle on the map to turn the lines.</string>
     <string name="ft_cov_dir_handle_desc">Direction of the lines: %1$d degrees</string>
     <string name="ft_cov_start_group">Start for the group</string>

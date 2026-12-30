@@ -77,7 +77,9 @@ private fun modeHint(m: SweepMode): String = stringResource(
 @Composable
 internal fun PlanCard(c: CoverageSweepController, p: PlanUi, modifier: Modifier) {
     val locale = LocalConfiguration.current.locales[0]
-    val maxH = (LocalConfiguration.current.screenHeightDp * 0.55f).dp
+    // The expanded options scroll inside this height (QA pass 1: at 55 % plus the action row they covered the map, so the
+    // direction handle the hint tells to drag was out of reach); 40 % leaves a band of map above the card.
+    val maxH = (LocalConfiguration.current.screenHeightDp * 0.40f).dp
     val comp = p.computation
     val preview = comp?.preview
     val opts = p.options

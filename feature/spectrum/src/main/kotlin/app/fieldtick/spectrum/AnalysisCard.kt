@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +26,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.ftTouchTarget
 import app.fieldtick.signal.spectrum.Chain
 import app.fieldtick.signal.spectrum.ChainEvidence
 import app.fieldtick.signal.spectrum.HintConfidence
@@ -38,10 +42,6 @@ import app.fieldtick.signal.spectrum.LineEvidence
 import app.fieldtick.signal.spectrum.NuclideCatalog
 import java.util.Locale
 import kotlin.math.abs
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
-import app.fieldtick.designsystem.FtTonalButton
-import app.fieldtick.designsystem.ftTouchTarget
 
 @Composable
 internal fun chainName(c: Chain): String = stringResource(
@@ -215,7 +215,7 @@ internal fun KuthReferenceDialog(
                     Triple(u, { s: String -> u = s }, R.string.sp_an_field_u),
                     Triple(th, { s: String -> th = s }, R.string.sp_an_field_th),
                 )) {
-                    OutlinedTextField(
+                    FtTextField(
                         value = value, onValueChange = set, label = { Text(stringResource(label)) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         isError = parse(value) == null, modifier = Modifier.fillMaxWidth(),
@@ -224,7 +224,7 @@ internal fun KuthReferenceDialog(
                 Text(stringResource(R.string.sp_an_calibrate_geometry), style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (g in KuthGeometry.entries) {
-                        FilterChip(
+                        FtFilterChip(
                             selected = g == geometry, onClick = { onGeometry(g) },
                             label = {
                                 Text(

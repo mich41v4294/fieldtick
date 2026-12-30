@@ -17,7 +17,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -38,26 +37,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.Terrain
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.Sensors
-import androidx.compose.material.icons.rounded.VerticalAlignBottom
-import androidx.compose.material.icons.rounded.VerticalAlignTop
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import app.fieldtick.model.profile.ElevationSource
-import app.fieldtick.sessions.chart.ProfileAxis
-import app.fieldtick.sessions.ui.chart.ElevationProfileChart
-import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BluetoothDisabled
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.Diamond
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Functions
@@ -67,30 +59,28 @@ import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
-import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Place
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.StickyNote2
+import androidx.compose.material.icons.rounded.Terrain
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VerticalAlignBottom
+import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -113,30 +103,38 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtCheckbox
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtDoseComparison
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtSpacing
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.connectedToggleButtonShapes
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.profile.ElevationSource
 import app.fieldtick.sessions.R
-import app.fieldtick.sessions.spectra.LocalSessionTrackColouring
-import app.fieldtick.sessions.spectra.SessionTrackColouring
-import app.fieldtick.sessions.spectra.SpectrogramBlock
-import app.fieldtick.sessions.spectra.TrackColour
-import app.fieldtick.sessions.spectra.rememberChain
+import app.fieldtick.sessions.chart.ProfileAxis
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.format.ShareText
 import app.fieldtick.sessions.model.ExportTarget
 import app.fieldtick.sessions.model.FindItem
 import app.fieldtick.sessions.model.SessionDetailUiState
 import app.fieldtick.sessions.model.SessionExportFormat
-import app.fieldtick.sessions.model.TripShareOptions
 import app.fieldtick.sessions.model.SessionHeader
 import app.fieldtick.sessions.model.SessionsDisplay
 import app.fieldtick.sessions.model.TimelineEvent
 import app.fieldtick.sessions.model.TimelineKind
+import app.fieldtick.sessions.model.TripShareOptions
 import app.fieldtick.sessions.photo.PhotoImage
 import app.fieldtick.sessions.playback.LocalSessionPlayback
 import app.fieldtick.sessions.playback.PlaybackControls
@@ -147,7 +145,13 @@ import app.fieldtick.sessions.playback.PlaybackScrubber
 import app.fieldtick.sessions.playback.PlaybackTicks
 import app.fieldtick.sessions.playback.SessionPlayback
 import app.fieldtick.sessions.playback.rememberSessionPlayback
+import app.fieldtick.sessions.spectra.LocalSessionTrackColouring
+import app.fieldtick.sessions.spectra.SessionTrackColouring
+import app.fieldtick.sessions.spectra.SpectrogramBlock
+import app.fieldtick.sessions.spectra.TrackColour
+import app.fieldtick.sessions.spectra.rememberChain
 import app.fieldtick.sessions.ui.chart.DoseRateChart
+import app.fieldtick.sessions.ui.chart.ElevationProfileChart
 import app.fieldtick.sessions.ui.common.LevelBadge
 import app.fieldtick.sessions.ui.common.LevelShape
 import app.fieldtick.sessions.ui.common.OriginBadge
@@ -158,11 +162,6 @@ import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.levelContentColor
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
-import app.fieldtick.designsystem.FtDoseComparison
-import app.fieldtick.designsystem.FtSpacing
-import app.fieldtick.designsystem.FtTonalButton
 
 /** Callbacks of [SessionDetailScreen]; all default to no-ops. */
 @Stable
@@ -273,33 +272,33 @@ fun SessionDetailScreen(
                 navigationIcon = { FtBackButton(actions::onBack) },
                 actions = {
                     if (h != null) {
-                        IconButton(onClick = { showExport = true }) { Icon(Icons.Rounded.IosShare, stringResource(R.string.st_export)) }
+                        FtIconButton(Icons.Rounded.IosShare, stringResource(R.string.st_export), onClick = { showExport = true })
                         Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.st_more)) }
-                            DropdownMenu(menu, { menu = false }) {
-                                DropdownMenuItem(
+                            FtIconButton(Icons.Rounded.MoreVert, stringResource(R.string.st_more), onClick = { menu = true })
+                            FtMenu(menu, { menu = false }) {
+                                FtMenuItem(
                                     text = { Text(stringResource(R.string.st_rename)) },
                                     leadingIcon = { Icon(Icons.Rounded.Edit, null) },
                                     onClick = { menu = false; renaming = true },
                                 )
-                                DropdownMenuItem(
+                                FtMenuItem(
                                     text = { Text(stringResource(if (h.isPrivate) R.string.st_make_public else R.string.st_make_private)) },
                                     leadingIcon = { Icon(if (h.isPrivate) Icons.Rounded.Public else Icons.Rounded.Lock, null) },
                                     onClick = { menu = false; actions.onSetPrivate(!h.isPrivate) },
                                 )
                                 if (state.spectra != null) {
-                                    DropdownMenuItem(
+                                    FtMenuItem(
                                         text = { Text(stringResource(R.string.swalk_export)) },
                                         leadingIcon = { Icon(Icons.Rounded.GraphicEq, null) },
                                         onClick = { menu = false; actions.onExportSpectrogram() },
                                     )
                                 }
-                                DropdownMenuItem(
+                                FtMenuItem(
                                     text = { Text(stringResource(R.string.st_share_zhava)) },
                                     leadingIcon = { Icon(Icons.Rounded.Radar, null) },
                                     onClick = { menu = false; showZhava = true },
                                 )
-                                DropdownMenuItem(
+                                FtMenuItem(
                                     text = { Text(stringResource(R.string.st_delete)) },
                                     leadingIcon = { Icon(Icons.Rounded.Delete, null) },
                                     enabled = !h.isActive,
@@ -455,7 +454,7 @@ fun SessionDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(top = 12.dp).toggleable(alsoFinds, role = Role.Checkbox, onValueChange = { alsoFinds = it }),
                             ) {
-                                Checkbox(alsoFinds, null, modifier = Modifier.padding(end = 12.dp))
+                                FtCheckbox(alsoFinds, null, modifier = Modifier.padding(end = 12.dp))
                                 Text(stringResource(R.string.st_delete_session_finds))
                             }
                         }
@@ -972,11 +971,11 @@ private fun NoteAndActions(h: SessionHeader, onExport: () -> Unit, onZhava: () -
     }
     Spacer(Modifier.height(20.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-        FilledTonalButton(onClick = onExport, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+        FtTonalButton(onClick = onExport, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
             Icon(Icons.Rounded.IosShare, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.st_export), maxLines = 1)
         }
-        OutlinedButton(onClick = onZhava, modifier = Modifier.weight(1.4f).heightIn(min = 52.dp)) {
+        FtSecondaryButton(onClick = onZhava, modifier = Modifier.weight(1.4f).heightIn(min = 52.dp)) {
             Icon(Icons.Rounded.Radar, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.st_share_zhava), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }

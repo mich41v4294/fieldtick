@@ -2,8 +2,8 @@ package app.fieldtick.sessions.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -16,14 +16,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.IosShare
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,13 +31,18 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtFilterChip
 import app.fieldtick.designsystem.FtModalSheet
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtSwitch
+import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.export.TrimSpec
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.model.ExportTarget
 import app.fieldtick.sessions.model.GroupShareLines
-import app.fieldtick.sessions.model.TripShareOptions
 import app.fieldtick.sessions.model.TrimWalkSource
-import app.fieldtick.export.TrimSpec
+import app.fieldtick.sessions.model.TripShareOptions
 
 /**
  * "Share trip…": one `.fieldtick` file with the selected walks, their finds and optionally photos and spectra,
@@ -135,11 +135,11 @@ fun TripShareContent(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        OutlinedTextField(
+        FtTextField(
             title, { title = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.st_trip_name)) },
         )
-        OutlinedTextField(
+        FtTextField(
             author, { author = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.st_trip_author)) },
             supportingText = { Text(stringResource(R.string.st_trip_author_hint)) },
@@ -167,7 +167,7 @@ fun TripShareContent(
         // The same levels as Settings > Sharing; the sheet starts on the Settings value.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (m in TripShareOptions.BLUR_CHOICES) {
-                FilterChip(selected = blur == m, onClick = { setBlur(m) }, label = { Text(blurLabel(m), maxLines = 1) })
+                FtFilterChip(selected = blur == m, onClick = { setBlur(m) }, label = { Text(blurLabel(m), maxLines = 1) })
             }
         }
         Text(
@@ -183,11 +183,11 @@ fun TripShareContent(
         )
     }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
-            OutlinedButton(onClick = { onConfirm(options(ExportTarget.SAVE)) }, enabled = !trimBlocked, modifier = Modifier.weight(1f)) {
+            FtSecondaryButton(onClick = { onConfirm(options(ExportTarget.SAVE)) }, enabled = !trimBlocked, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Rounded.Download, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
                 Text(stringResource(R.string.st_export_save), maxLines = 1)
             }
-            Button(onClick = { onConfirm(options(ExportTarget.SHARE)) }, enabled = !trimBlocked, modifier = Modifier.weight(1f)) {
+            FtPrimaryButton(onClick = { onConfirm(options(ExportTarget.SHARE)) }, enabled = !trimBlocked, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Rounded.IosShare, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp))
                 Text(stringResource(R.string.st_export_share), maxLines = 1)
             }
@@ -210,6 +210,6 @@ private fun SwitchRow(label: String, hint: String?, checked: Boolean, enabled: B
             if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.size(12.dp))
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        FtSwitch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }

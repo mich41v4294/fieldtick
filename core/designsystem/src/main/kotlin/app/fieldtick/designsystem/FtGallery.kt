@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package app.fieldtick.designsystem
 
@@ -12,13 +12,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -46,8 +50,8 @@ import androidx.compose.material3.IconButton
 import app.fieldtick.model.AlarmLevel
 
 /** A scrolling page showing every shared component; drives previews and screenshot tests.
- * Pages: 0 rows and status, 1 feedback, 2 buttons, 3 labels and misc, 4 tokens, 5 sheets, 6 cards and states, 7 charts
- * ([GALLERY_PAGES]).
+ * Pages: 0 rows and status, 1 feedback, 2 buttons, 3 labels and misc, 4 tokens, 5 sheets, 6 cards and states,
+ * 7 controls: inputs, choices, actions, 8 charts ([GALLERY_PAGES]).
  * Every new design-system component gets an entry here; GalleryCoverageTest fails otherwise. */
 @Composable
 internal fun FtGallery(page: Int = 0) {
@@ -78,7 +82,12 @@ internal fun FtGallery(page: Int = 0) {
                 3 -> item { GalleryLabelsAndMisc() }
                 5 -> item { GallerySheets() }
                 6 -> item { GalleryCardsAndStates() }
-                7 -> item { GalleryCharts() }
+                7 -> {
+                    item { GalleryInputs() }
+                    item { GalleryChoices() }
+                    item { GalleryActions() }
+                }
+                8 -> item { GalleryCharts() }
                 else -> item { GalleryTokens() }
             }
         }
@@ -106,7 +115,7 @@ private fun GalleryRows() {
         row { FtSwitchRow("Phone alarms", checked, { checked = it }, shapes = it, summary = "Sound and vibration on this phone", leading = { FtRowIcon(Icons.Rounded.Bolt) }) }
         row {
             FtSliderRow(
-                "Alarm volume", 0.6f, 0f..1f, {}, { "${(it * 100).toInt()} %" }, shapes = it,
+                "Alarm volume", 0.6f, 0f..1f, {}, { "${(it * 100).toInt()}\u00A0%" }, shapes = it,
                 summary = "Follows the system alarm stream", leading = { FtRowIcon(Icons.Rounded.Settings) },
             )
         }
@@ -117,6 +126,12 @@ private fun GalleryRows() {
         row { FtRadioRow("Microsievert per hour", radio == 0, { radio = 0 }, shapes = it) }
         row { FtRadioRow("Counts per second", radio == 1, { radio = 1 }, shapes = it, summary = "Raw detector counts") }
         row { FtRadioRow("Disabled option", false, {}, shapes = it, enabled = false) }
+    }
+    var withFinds by remember { mutableStateOf(true) }
+    FtRowGroup(header = "Export") {
+        row { FtCheckboxRow("Include finds", withFinds, { withFinds = it }, shapes = it, summary = "Photos stay on this phone") }
+        row { FtCheckboxRow("Include notes", false, {}, shapes = it) }
+        row { FtCheckboxRow("Disabled option", false, {}, shapes = it, enabled = false) }
     }
 }
 
@@ -237,6 +252,103 @@ private fun GalleryFeedback() {
 }
 
 @Composable
+private fun GalleryInputs() {
+    var name by remember { mutableStateOf("Granite quarry") }
+    var amount by remember { mutableStateOf("12x") }
+    var query by remember { mutableStateOf("") }
+    FtSection(header = "Text fields", supporting = "One field style: label above the text, errors in the supporting line.") {
+        FtTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Session name") }, singleLine = true, supportingText = { Text("Shown in the list and in exports") })
+        FtTextField(
+            amount, { amount = it }, Modifier.fillMaxWidth(), label = { Text("Threshold (μSv/h)") }, singleLine = true, isError = true,
+            supportingText = { Text("Enter a number, for example 1.5") },
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+        )
+        FtSearchField(query, { query = it }, placeholder = "Search sessions", clearLabel = "Clear search")
+    }
+}
+
+@Composable
+private fun GalleryChoices() {
+    var on by remember { mutableStateOf(true) }
+    var box by remember { mutableStateOf(true) }
+    var radio by remember { mutableIntStateOf(0) }
+    var value by remember { mutableStateOf(0.4f) }
+    var unit by remember { mutableStateOf("uSv") }
+    var tab by remember { mutableIntStateOf(0) }
+    var chip by remember { mutableStateOf(true) }
+    FtSection(header = "Selection controls", supporting = "Stand-alone controls fire the toggle haptic; rows use FtSwitchRow and friends.") {
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.l), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            FtSwitch(on, { on = it })
+            FtCheckbox(box, { box = it })
+            FtRadioButton(radio == 0, { radio = 0 })
+            FtRadioButton(radio == 1, { radio = 1 })
+            FtSwitch(false, null, enabled = false)
+        }
+        FtSlider(value, { value = it }, description = "Volume", valueDescription = "${(value * 100).toInt()}\u00A0%")
+        FtSegmented(listOf("uSv", "cps", "nSv"), unit, { unit = it }, { it })
+        FtTabRow(listOf(FtTab("Sessions"), FtTab("Rocks"), FtTab("Finds")), tab, { tab = it })
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+            FtFilterChip(chip, { chip = !chip }, { Text("With finds") })
+            FtFilterChip(!chip, { chip = !chip }, { Text("Elevated") })
+            FtFilterChip(false, {}, { Text("Shared") }, enabled = false)
+        }
+    }
+    var menuOpen by remember { mutableStateOf(false) }
+    var dateOpen by remember { mutableStateOf(false) }
+    FtSection(header = "Menu and date picker", supporting = "Both open over the page from a button.") {
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+            androidx.compose.foundation.layout.Box {
+                FtTonalButton({ menuOpen = true }) { Text("Open menu") }
+                FtMenu(menuOpen, { menuOpen = false }) {
+                    FtMenuItem({ Text("Rename") }, { menuOpen = false })
+                    FtMenuItem({ Text("Delete") }, { menuOpen = false }, destructive = true)
+                }
+            }
+            FtTonalButton({ dateOpen = true }) { Text("Pick date") }
+        }
+        if (dateOpen) {
+            val dateState = rememberDatePickerState()
+            FtDatePickerDialog(
+                onDismissRequest = { dateOpen = false },
+                confirmButton = { FtDialogConfirmButton({ dateOpen = false }) { Text("OK") } },
+                dismissButton = { FtDialogDismissButton({ dateOpen = false }) { Text("Cancel") } },
+            ) { DatePicker(state = dateState) }
+        }
+    }
+    FtSection(header = "Menu items", supporting = "The popup renders over the page; its items are shown here in place.") {
+        FtMenuItem({ Text("Rename") }, {}, leadingIcon = { Icon(Icons.Rounded.Settings, null) })
+        FtMenuItem({ Text("Export") }, {}, leadingIcon = { Icon(Icons.Rounded.Share, null) })
+        FtMenuItem({ Text("Delete") }, {}, leadingIcon = { Icon(Icons.Rounded.Close, null) }, destructive = true)
+    }
+}
+
+@Composable
+private fun GalleryActions() {
+    FtSection(header = "Buttons and floating actions") {
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+            FtPrimaryButton({}) { Text("Start") }
+            FtTonalButton({}) { Text("Share") }
+            FtSecondaryButton({}) { Text("Cancel") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            FtIconButton(Icons.Rounded.Share, "Share", {})
+            FtIconButton(Icons.Rounded.Download, "Download", {}, tooltip = true)
+            FtFab(Icons.Rounded.Bolt, "Measure", {})
+            FtFab(Icons.Rounded.Bolt, "Measure", {}, extended = false)
+        }
+        FtDestructiveButton({}) { Text("Delete session") }
+        FtFloatingToolbar(
+            vertical = false,
+            fab = { FtFab(Icons.Rounded.Bolt, "Measure", {}, extended = false) },
+        ) {
+            FtIconButton(Icons.Rounded.Share, "Share", {})
+            FtIconButton(Icons.Rounded.Download, "Download", {})
+            FtIconButton(Icons.Rounded.Settings, "Settings", {})
+        }
+    }
+}
+
+@Composable
 private fun GalleryCharts() {
     val style = rememberFtChartStyle()
     val samples = remember { listOf(0.2f, 0.35f, 0.3f, 0.55f, 0.5f, 0.8f, 0.65f, 0.7f, 0.45f, 0.5f) }
@@ -288,4 +400,4 @@ private fun FtGalleryRowsPreview() = FieldTickTheme(colorScheme = FieldTickPalet
 private fun FtGalleryFeedbackDarkPreview() = FieldTickTheme(colorScheme = FieldTickPalettes.dark, darkTheme = true) { FtGallery(1) }
 
 /** Number of gallery pages. */
-internal const val GALLERY_PAGES = 8
+internal const val GALLERY_PAGES = 9

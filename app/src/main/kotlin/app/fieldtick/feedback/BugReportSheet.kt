@@ -11,19 +11,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,10 +36,11 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.designsystem.FtModalSheet
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.model.feedback.FeedbackLink
 import app.fieldtick.ui.connect.startActivitySafely
 import app.fieldtick.ui.share.ShareChooser
-import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * The short step between "Report a problem" and the browser: says what will be included, that GitHub needs an
@@ -95,13 +94,13 @@ internal fun BugReportContent(report: String, onOpenGitHub: () -> Unit, onCopy: 
         )
     }
         // The encouraged path is the big filled pill; the alternatives wrap below it instead of hiding in an overflow menu.
-        Button(onClick = onOpenGitHub, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        FtPrimaryButton(onClick = onOpenGitHub, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
             Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
             Text(stringResource(R.string.bugrep_open))
         }
         FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            FilledTonalButton(onClick = onCopy) {
+            FtTonalButton(onClick = onCopy) {
                 Icon(Icons.Rounded.ContentCopy, null, Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(stringResource(R.string.bugrep_copy))

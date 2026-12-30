@@ -58,13 +58,20 @@ class FtComponentsScreenshotTest {
     @Test fun cards_sunlight() = shoot("cards_sunlight", 6, DisplayConfig(dynamicColor = false, sunlightMode = true))
     @Test fun cards_largefont() = shoot("cards_largefont", 6, fontScale = 2f)
 
+    @Test fun controls_light() = shoot("controls_light", 7)
+    @Test fun controls_dark() = shoot("controls_dark", 7, dark)
+    @Test fun controls_largefont() = shoot("controls_largefont", 7, fontScale = 1.6f)
+    @Test fun controls_glove() = shoot("controls_glove", 7, DisplayConfig(dynamicColor = false, gloveMode = true))
+    @Test fun controls_sunlight() = shoot("controls_sunlight", 7, DisplayConfig(dynamicColor = false, sunlightMode = true))
+
+
     @Config(qualifiers = "cs-$TALL")
     @Test fun rows_cs() = shoot("rows_cs", 0)
 
     @Test fun sheets_light() = shoot("sheets_light", 5)
     @Test fun sheets_dark() = shoot("sheets_dark", 5, dark)
-    @Test fun charts_light() = shoot("charts_light", 7)
-    @Test fun charts_dark() = shoot("charts_dark", 7, dark)
+    @Test fun charts_light() = shoot("charts_light", 8)
+    @Test fun charts_dark() = shoot("charts_dark", 8, dark)
 
     @Config(qualifiers = "cs-w360dp-h700dp-xxhdpi")
     @Test fun dialog_destructive_cs() {

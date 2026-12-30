@@ -17,7 +17,6 @@ import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -76,7 +75,7 @@ internal fun LazyListScope.feedbackTip(key: String, onReport: () -> Unit, onDism
                 Text(stringResource(R.string.feedback_tip_body), style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     FtTonalButton(onClick = onDismiss) { Text(stringResource(R.string.feedback_tip_dismiss)) }
-                    FilledTonalButton(onClick = onReport) { Text(stringResource(R.string.diag_github)) }
+                    FtTonalButton(onClick = onReport) { Text(stringResource(R.string.diag_github)) }
                 }
             }
         }

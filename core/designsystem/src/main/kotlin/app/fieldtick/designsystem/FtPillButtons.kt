@@ -1,6 +1,7 @@
 package app.fieldtick.designsystem
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
@@ -12,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
 /**
@@ -26,16 +28,70 @@ fun FtTonalButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    shape: Shape = ButtonDefaults.shape,
     colors: ButtonColors = ButtonDefaults.filledTonalButtonColors(),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     FilledTonalButton(
         onClick = onClick,
         modifier = modifier.ftTouchTarget(),
         enabled = enabled,
+        shape = shape,
         colors = colors,
         contentPadding = contentPadding,
+        interactionSource = interactionSource,
+        content = content,
+    )
+}
+
+/** The primary action of a screen or card: a filled pill with the 48 dp (56 dp in glove mode) touch target. */
+@Composable
+fun FtPrimaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = ButtonDefaults.shape,
+    colors: ButtonColors = ButtonDefaults.buttonColors(),
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    interactionSource: MutableInteractionSource? = null,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.ftTouchTarget(),
+        enabled = enabled,
+        shape = shape,
+        colors = colors,
+        contentPadding = contentPadding,
+        interactionSource = interactionSource,
+        content = content,
+    )
+}
+
+/** The secondary action next to a primary one: an outlined pill (sunlight mode outlines it in black). */
+@Composable
+fun FtSecondaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = ButtonDefaults.shape,
+    colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
+    border: BorderStroke? = null,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    interactionSource: MutableInteractionSource? = null,
+    content: @Composable RowScope.() -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.ftTouchTarget(),
+        enabled = enabled,
+        shape = shape,
+        colors = colors,
+        border = border ?: ftSunlightBorder() ?: ButtonDefaults.outlinedButtonBorder(enabled),
+        contentPadding = contentPadding,
+        interactionSource = interactionSource,
         content = content,
     )
 }
@@ -50,9 +106,9 @@ fun FtDialogConfirmButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Button(
+    FtPrimaryButton(
         onClick = onClick,
-        modifier = modifier.ftTouchTarget(),
+        modifier = modifier,
         enabled = enabled,
         colors = if (destructive) ButtonDefaults.buttonColors(containerColor = scheme.error, contentColor = scheme.onError) else ButtonDefaults.buttonColors(),
         content = content,
@@ -67,12 +123,7 @@ fun FtDialogDismissButton(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
-    OutlinedButton(
-        onClick = onClick,
-        modifier = modifier.ftTouchTarget(),
-        enabled = enabled,
-        content = content,
-    )
+    FtSecondaryButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
 }
 
 /** Outlined destructive pill (leave group, dissolve, clear data) shown inline, not in a dialog. */

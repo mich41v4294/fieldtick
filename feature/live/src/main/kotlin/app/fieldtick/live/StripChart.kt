@@ -2,7 +2,6 @@ package app.fieldtick.live
 
 import androidx.compose.ui.graphics.luminance
 import app.fieldtick.designsystem.LevelColors
-import app.fieldtick.designsystem.levelColor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -68,6 +67,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.HeroValue

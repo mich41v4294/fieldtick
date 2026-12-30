@@ -1,12 +1,12 @@
 package app.fieldtick.sessions.ui
 
-import app.fieldtick.designsystem.levelColor
-import app.fieldtick.model.AlarmLevel
 import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import app.fieldtick.designsystem.levelColor
+import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.UnitFormat
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.MainChain

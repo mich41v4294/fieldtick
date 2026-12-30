@@ -1,7 +1,5 @@
 package app.fieldtick.live.rock
 
-import app.fieldtick.designsystem.levelColor
-import app.fieldtick.model.AlarmLevel
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +18,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import app.fieldtick.designsystem.levelColor
+import app.fieldtick.model.AlarmLevel
 
 /*
  * Simple vector illustrations of the two protocol geometries (no bitmap assets). Colours come from the theme, so

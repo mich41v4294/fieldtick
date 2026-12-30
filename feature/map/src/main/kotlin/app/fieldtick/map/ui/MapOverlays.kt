@@ -1,7 +1,5 @@
 package app.fieldtick.map.ui
 
-import app.fieldtick.designsystem.levelColor
-import app.fieldtick.model.AlarmLevel
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -9,10 +7,13 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import androidx.core.graphics.createBitmap
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.map.FindShape
 import app.fieldtick.map.FindStyle
 import app.fieldtick.map.GeoJsonBuilder
 import app.fieldtick.map.OverlayGeoJson
+import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LevelPalette
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.expressions.Expression.get
@@ -295,8 +296,8 @@ internal class MapOverlays {
         private const val POSITION_COLOR = "#1a73e8"
         private const val STALE_COLOR = "#80868b"
         private const val GUIDE_COLOR = "#1a73e8"
-        /** = levelColor(AlarmLevel.CONNECTION_LOST) (connection lost → where the detector was last heard). */
-        private const val DETECTOR_COLOR = "#6a1b9a"
+        /** The connection-lost level colour (where the detector was last heard), LIGHT variant: the map styles are light. */
+        private val DETECTOR_COLOR = "#%06x".format(LevelPalette.color(AlarmLevel.CONNECTION_LOST, LevelPalette.Variant.LIGHT) and 0xFFFFFF)
 
         /** A soft "beam" cone pointing up from the bitmap centre (the position dot sits on top). */
         private fun headingBitmap(density: Float): Bitmap {

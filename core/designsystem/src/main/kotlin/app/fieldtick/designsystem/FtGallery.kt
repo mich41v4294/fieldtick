@@ -2,7 +2,6 @@
 
 package app.fieldtick.designsystem
 
-import app.fieldtick.model.AlarmLevel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.material3.IconButton
+import app.fieldtick.model.AlarmLevel
 
 /** A scrolling page showing every shared component; drives previews and screenshot tests.
  * Pages: 0 rows and status, 1 feedback, 2 buttons, 3 labels and misc, 4 tokens, 5 sheets ([GALLERY_PAGES]).
@@ -114,8 +114,8 @@ private fun GalleryStatus() {
             FtStatusChip("Simulator", FtTone.Neutral)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            FtAvatar("MK", Color(0xFF2E7D5B))
-            FtAvatar("AB", Color(0xFFFFB74D), shapeSeed = 1)
+            FtAvatar("MK", levelColor(AlarmLevel.NONE))
+            FtAvatar("AB", levelColor(AlarmLevel.NOTICE), shapeSeed = 1)
             FtAvatar("JN", Color(0xFF7E57C2), shapeSeed = 2)
             FtAvatar("Z", Color(0xFF00ACC1), shapeSeed = 3)
             FtAvatar("PQ", Color(0xFFE53935), shapeSeed = 4, size = 56.dp)

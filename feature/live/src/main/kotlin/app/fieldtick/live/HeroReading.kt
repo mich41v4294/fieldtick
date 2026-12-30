@@ -1,6 +1,5 @@
 package app.fieldtick.live
 
-import app.fieldtick.designsystem.levelColor
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
@@ -76,6 +75,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.live.LiveVisuals.HeroMode
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit

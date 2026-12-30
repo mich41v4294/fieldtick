@@ -1,6 +1,5 @@
 package app.fieldtick.ui.debug
 
-import app.fieldtick.designsystem.levelColor
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -58,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.fieldtick.R
 import app.fieldtick.ble.FoundDevice
+import app.fieldtick.designsystem.levelColor
+import app.fieldtick.designsystem.levelInk
 import app.fieldtick.service.formatDose
 import app.fieldtick.engine.HistoryPoint
 import app.fieldtick.engine.SurveyState
@@ -262,7 +263,7 @@ private fun Hero(state: SurveyState) {
                 .background(if (live || level == AlarmLevel.CONNECTION_LOST) color else MaterialTheme.colorScheme.surfaceContainerHighest),
         )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            val onColor = if (live || level == AlarmLevel.CONNECTION_LOST) Color.White else MaterialTheme.colorScheme.onSurface
+            val onColor = if (live || level == AlarmLevel.CONNECTION_LOST) levelInk(level) else MaterialTheme.colorScheme.onSurface
             Text(
                 if (r != null) formatDose(r.doseRateMicroSvH) else UnitFormat.DASH,
                 fontSize = 64.sp, fontWeight = FontWeight.Black, color = onColor,

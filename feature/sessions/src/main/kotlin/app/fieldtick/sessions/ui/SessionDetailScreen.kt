@@ -1,7 +1,7 @@
 package app.fieldtick.sessions.ui
 
-import app.fieldtick.designsystem.levelColor
 import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.export.ShareTrim
 import app.fieldtick.export.TrimSpec
 import app.fieldtick.model.UnitFormat

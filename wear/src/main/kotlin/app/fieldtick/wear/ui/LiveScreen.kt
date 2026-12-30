@@ -55,6 +55,7 @@ import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LevelPalette
 import app.fieldtick.model.Trend
 import app.fieldtick.wear.LiveStore
 import app.fieldtick.wear.R
@@ -410,7 +411,7 @@ private fun StatusRow(f: LiveFrame, freshness: Freshness, reachable: Boolean?, a
         }
         if (f.recording) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_record), contentDescription = stringResource(R.string.cd_recording), modifier = Modifier.size(10.dp), tint = if (ambient) Color.LightGray else Color(0xFFFF4040))
+                Icon(painterResource(R.drawable.ic_record), contentDescription = stringResource(R.string.cd_recording), modifier = Modifier.size(10.dp), tint = if (ambient) Color.LightGray else Color(LevelPalette.color(AlarmLevel.DANGER, LevelPalette.Variant.ON_BLACK)))
                 // Small watches: the red dot alone (the label would touch the rock ring).
                 if (!isCompactScreen()) Text(stringResource(R.string.rec), style = MaterialTheme.typography.labelSmall)
             }

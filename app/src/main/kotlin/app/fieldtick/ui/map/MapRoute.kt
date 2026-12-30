@@ -1,7 +1,5 @@
 package app.fieldtick.ui.map
 
-import app.fieldtick.designsystem.levelColor
-import app.fieldtick.model.AlarmLevel
 import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.activity.ComponentActivity
@@ -68,6 +66,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.text.style.TextOverflow
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.importer.IncomingImportUri
 import app.fieldtick.map.HeatDetectorChoice
 import app.fieldtick.map.HeatHistoryPrefs
@@ -76,6 +75,7 @@ import app.fieldtick.map.HistoryHeatSource
 import app.fieldtick.map.CustomPointInfo
 import app.fieldtick.map.CustomPointLookup
 import androidx.core.net.toUri
+import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.ui.settings.startSafely
 import app.fieldtick.map.ui.CustomMapPlugin

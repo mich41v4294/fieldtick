@@ -2,7 +2,6 @@ package app.fieldtick.sessions.playback
 
 import androidx.compose.ui.graphics.luminance
 import app.fieldtick.designsystem.LevelColors
-import app.fieldtick.designsystem.levelColor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -68,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.connectedToggleButtonShapes
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.sessions.R

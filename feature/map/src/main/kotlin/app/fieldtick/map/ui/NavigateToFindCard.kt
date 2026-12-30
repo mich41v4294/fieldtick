@@ -1,6 +1,5 @@
 package app.fieldtick.map.ui
 
-import app.fieldtick.designsystem.levelColor
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +36,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.map.GeoMath
 import app.fieldtick.map.Guidance
 import app.fieldtick.map.R

@@ -1,7 +1,5 @@
 package app.fieldtick.live.rock
 
-import app.fieldtick.designsystem.levelColor
-import app.fieldtick.model.AlarmLevel
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -75,10 +73,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtBackButton
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.live.LiveFormat
 import app.fieldtick.live.LiveTheme
 import app.fieldtick.live.LocalLiveTokens
 import app.fieldtick.live.R
+import app.fieldtick.model.AlarmLevel
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import app.fieldtick.designsystem.FtTonalButton

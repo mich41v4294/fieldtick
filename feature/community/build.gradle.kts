@@ -25,6 +25,7 @@ kotlin {
 dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:model"))
+    implementation(project(":core:codec"))
     implementation(project(":core:prefs"))
     implementation(project(":core:location"))
     implementation(project(":feature:map"))

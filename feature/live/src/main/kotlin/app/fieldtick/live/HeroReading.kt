@@ -75,7 +75,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.live.LiveVisuals.HeroMode
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
@@ -168,7 +168,7 @@ internal fun HeroReading(
     val haloColor = palette.strong
 
     val path = remember { Path() }
-    val hatch = bestContent(LevelColors.lost).copy(alpha = 0.10f)
+    val hatch = bestContent(levelColor(AlarmLevel.CONNECTION_LOST)).copy(alpha = 0.10f)
     val outline = if (tokens.sunlight) MaterialTheme.colorScheme.onSurface else Color.Transparent
 
     // The hero is a polite live region, but it must not chatter at 2 Hz: the spoken description
@@ -278,7 +278,7 @@ internal fun HeroReading(
                     if (!tokens.reduceMotion) {
                         LinearWavyProgressIndicator(
                             Modifier.padding(top = 12.dp).fillMaxWidth(0.8f),
-                            color = LevelColors.lost,
+                            color = levelColor(AlarmLevel.CONNECTION_LOST),
                         )
                     }
                 }

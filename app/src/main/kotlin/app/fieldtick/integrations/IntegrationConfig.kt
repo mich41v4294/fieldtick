@@ -1,5 +1,6 @@
 package app.fieldtick.integrations
 
+import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.engine.AlarmItem
 import app.fieldtick.engine.DeviceInfo
 import app.fieldtick.engine.FindSummary
@@ -16,7 +17,7 @@ import app.fieldtick.integration.schema.LocationPayload
 import app.fieldtick.integration.schema.LocationSource
 import app.fieldtick.integration.schema.PrivacyOptions
 import app.fieldtick.integration.schema.ReadingEvent
-import app.fieldtick.integration.schema.SensorKindClassifier
+import app.fieldtick.integration.schema.SensorKind
 import app.fieldtick.integration.schema.SessionEvent
 import app.fieldtick.integration.schema.SessionEventKind
 import app.fieldtick.integration.schema.WireAlarmLevel
@@ -124,25 +125,25 @@ object IntegrationEventMapper {
                 driver = "unknown",
                 vendor = "",
                 model = "unknown",
-                sensorKind = app.fieldtick.integration.schema.SensorKind.UNKNOWN,
+                sensorKind = SensorKind.UNKNOWN,
             )
         }
         return DetectorPayload(
             driver = d.driverId,
             vendor = d.vendor,
             model = d.model.ifBlank { "unknown" },
-            sensorKind = SensorKindClassifier.classify(d.driverId, sensorHint(d)),
+            sensorKind = d.sensorKind.toWire(),
             firmware = d.firmware.takeIf { it.isNotBlank() },
             serial = d.serial.takeIf { it.isNotBlank() },
             simulated = d.simulated,
         )
     }
 
-    private fun sensorHint(d: DeviceInfo): String? = when (d.driverId) {
-        "radiacode" -> if (d.model.startsWith("RC-103G")) "GAGG(Ce)" else "CsI(Tl)"
-        "raysid" -> "CsI(Tl)"
-        "bgeigie", "multigeiger" -> "GM tube"
-        else -> null
+    private fun DetectorSensorKind.toWire(): SensorKind = when (this) {
+        DetectorSensorKind.GEIGER -> SensorKind.GEIGER
+        DetectorSensorKind.SCINTILLATOR -> SensorKind.SCINTILLATOR
+        DetectorSensorKind.SEMICONDUCTOR -> SensorKind.SEMICONDUCTOR
+        DetectorSensorKind.UNKNOWN -> SensorKind.UNKNOWN
     }
 
     fun toLocation(fix: GeoFix?, fromDetector: Boolean): LocationPayload? {

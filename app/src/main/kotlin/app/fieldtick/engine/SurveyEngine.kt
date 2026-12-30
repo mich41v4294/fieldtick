@@ -28,12 +28,14 @@ import app.fieldtick.data.doselog.DoseMath
 import app.fieldtick.data.settings.DeviceBackground
 import app.fieldtick.detector.AlertSource
 import app.fieldtick.detector.Capability
+import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DetectorStateException
 import app.fieldtick.detector.DeviceAlarmSettings
 import app.fieldtick.detector.HandshakeResult
+import app.fieldtick.detector.InstalledDrivers
 import app.fieldtick.detector.UnsupportedCapabilityException
 import app.fieldtick.location.Geo
 import app.fieldtick.model.AlarmConfig
@@ -1352,7 +1354,7 @@ class SurveyEngine(
                     cpsPerMicroSvH = hs.profile.cpsPerMicroSvH, batteryPct = s.batteryPct.takeIf { b -> b >= 0 }, charging = s.charging,
                     temperatureC = s.temperatureC, deviceDoseMicroSv = s.deviceDoseMicroSv, configSource = id.extra["layouts"],
                     recordCounts = s.recordCounts, incompleteBuffers = s.incompleteBuffers, alarmRegisters = alarmRegisters,
-                    driverId = id.driverId, vendor = id.vendor, storageKey = id.storageKey, capabilities = hs.capabilities,
+                    driverId = id.driverId, vendor = id.vendor, sensorKind = InstalledDrivers.sensorKindOf(id), storageKey = id.storageKey, capabilities = hs.capabilities,
                     doseRateDerived = Capability.DOSE_RATE !in hs.capabilities, simulated = id.simulated,
                     bootloader = id.firmware.firstOrNull { f -> f.id == DetectorIdentity.FW_BOOTLOADER }?.version,
                 ),
@@ -2037,7 +2039,7 @@ class SurveyEngine(
                     peakCps = finite(final.peakCps),
                     deviceSerial = identity?.takeIf { it.storageKey == final.detectorSerial }?.serial ?: final.detectorSerial,
                     deviceModel = final.detectorModel,
-                    deviceDriver = identity?.takeIf { it.storageKey == final.detectorSerial }?.driverId ?: Target.DEFAULT_DRIVER,
+                    deviceDriver = identity?.takeIf { it.storageKey == final.detectorSerial }?.driverId ?: DEFAULT_DRIVER,
                     deviceKey = final.detectorSerial,
                     cpsPerMicroSvH = finite(final.cpsPerMicroSvH),
                     settled = final.settled,
@@ -2192,7 +2194,7 @@ class SurveyEngine(
                     startWallMs = now - sp.durationS * 1000, endWallMs = now, realTimeS = sp.durationS.toDouble(),
                     a0 = sp.a0, a1 = sp.a1, a2 = sp.a2, counts = sp.counts,
                     deviceSerial = id?.serial ?: r.detectorSerial, deviceModel = id?.model ?: r.detectorModel,
-                    deviceDriver = id?.driverId ?: Target.DEFAULT_DRIVER, deviceKey = id?.storageKey ?: r.detectorSerial,
+                    deviceDriver = id?.driverId ?: DEFAULT_DRIVER, deviceKey = id?.storageKey ?: r.detectorSerial,
                     name = texts.rockSpectrumName(rockOnly),
                 ).copy(a3 = sp.a3, calibration = sp.provenance),
             )

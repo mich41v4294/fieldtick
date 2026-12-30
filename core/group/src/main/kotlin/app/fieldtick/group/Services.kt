@@ -9,9 +9,7 @@ import kotlinx.coroutines.flow.flowOf
 
 /** Public keys of this install and the self-certifying member id. */
 class Identity(val signPub: ByteArray, val agreePub: ByteArray) {
-    val memberId: MemberId = MemberId.of(
-        java.security.MessageDigest.getInstance("SHA-256").digest(signPub + agreePub).copyOf(16),
-    )
+    val memberId: MemberId = MemberId.derive(signPub, agreePub)
 }
 
 /** A one-shot ECDH key pair (never stored). */

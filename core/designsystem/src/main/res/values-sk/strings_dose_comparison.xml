@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ft_ds_dc_header">Pre predstavu</string>
+    <string name="ft_ds_dc_info_title">O týchto porovnaniach</string>
+    <string name="ft_ds_dc_info_body">Referenčné hodnoty sú typické efektívne dávky z verejných zdrojov (UNSCEAR, ICRP, RadiologyInfo.org, CDC) a sú približné. Váš detektor meria ekvivalent okolitej dávky H*(10), čo nie je rovnaká veličina ako efektívna dávka pri röntgene, vyšetrení alebo lete. Berte to ako predstavu o veľkosti, nie ako zdravotné posúdenie.</string>
+    <string name="ft_ds_dc_times">≈\u00A0%1$s×\u00A0%2$s</string>
+    <string name="ft_ds_dc_less">Menej ako jeden banán</string>
+    <string name="ft_ds_dc_footnote">Približne: typické hodnoty, nie zdravotné posúdenie.</string>
+    <string name="ft_ds_dc_show_all">Zobraziť všetky referenčné body</string>
+    <string name="ft_ds_dc_hide_all">Skryť referenčné body</string>
+    <string name="ft_ds_dc_you">Vaša dávka</string>
+    <string name="ft_ds_dc_ladder_desc">Referenčné body na logaritmickej stupnici; vaša dávka je medzi nimi vyznačená.</string>
+    <string name="ft_ds_dc_ref_banana">banán</string>
+    <string name="ft_ds_dc_ref_flight_hour">hodina letu</string>
+    <string name="ft_ds_dc_ref_dental">zubný röntgen</string>
+    <string name="ft_ds_dc_ref_natural_day">deň prírodného pozadia</string>
+    <string name="ft_ds_dc_ref_transatlantic">let cez Atlantik, jedna cesta</string>
+    <string name="ft_ds_dc_ref_chest_xray">röntgen hrudníka</string>
+    <string name="ft_ds_dc_ref_mammogram">mamografia</string>
+    <string name="ft_ds_dc_ref_head_ct">CT hlavy</string>
+    <string name="ft_ds_dc_ref_natural_year">rok prírodného pozadia</string>
+    <string name="ft_ds_dc_ref_chest_ct">CT hrudníka</string>
+    <string name="ft_ds_dc_ref_abdomen_ct">CT brucha a panvy</string>
+    <string name="ft_ds_dc_ref_limit">ročný limit pre radiačných pracovníkov</string>
+</resources>

@@ -17,6 +17,7 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 | Read-only state (connected, low battery) | `FtStatusChip` (not a button) |
 | Person | `FtAvatar` |
 | Number with unit | `FtHeroValue`; grids of live values `FtMetricTile` |
+| A dose in everyday terms (X-rays, flights, background) | `FtDoseComparison` (see docs/design/DOSE_COMPARISONS.md); one shared component, do not rebuild it per screen |
 | Colour key | `FtLegend` |
 | Message that needs attention, with an action | `FtBanner` (actions are pill buttons, right-aligned, wrapping, 48 dp min height: one filled primary plus optional outlined `FtBannerAction` secondaries); transient confirmation: snackbar |
 | Nothing here yet (whole screen) | `FtEmptyState` (one primary action at most) |

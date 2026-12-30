@@ -14,6 +14,7 @@ import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.fieldtick.MainActivity
+import app.fieldtick.notify.FieldTickNotification
 import app.fieldtick.R
 import app.fieldtick.group.GroupFind
 import app.fieldtick.group.GroupRepository
@@ -194,8 +195,7 @@ class FriendFindNotifier(
         notifySafe(SUMMARY_TAG, b.build())
     }
 
-    private fun base(mirror: Boolean) = NotificationCompat.Builder(context, NotificationChannels.GROUP_FINDS)
-        .setSmallIcon(R.drawable.ic_stat_radiation)
+    private fun base(mirror: Boolean) = FieldTickNotification.base(context, NotificationChannels.GROUP_FINDS)
         .setCategory(NotificationCompat.CATEGORY_SOCIAL)
         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         .setAutoCancel(true)
@@ -205,8 +205,7 @@ class FriendFindNotifier(
 
     /** Lock screen: no names, no places, no picture. */
     private fun publicVersion(mirror: Boolean): Notification =
-        NotificationCompat.Builder(context, NotificationChannels.GROUP_FINDS)
-            .setSmallIcon(R.drawable.ic_stat_radiation)
+        FieldTickNotification.base(context, NotificationChannels.GROUP_FINDS)
             .setContentTitle(context.getString(R.string.ft_gnotif_public_title))
             .setLocalOnly(!mirror)
             .build()

@@ -76,7 +76,16 @@ data class DoseBand(val minMicroSvH: Double, val rgb: Int, val label: String) {
     val garminColor: String get() = TrackColors.garmin(rgb)
 }
 
-/** An ordered set of [DoseBand]s. The first band should start at 0. */
+/**
+ * An ordered set of [DoseBand]s. The first band should start at 0.
+ *
+ * Colour decision (design pass, owner decision pending): the export bands are deliberately NOT the `LevelPalette` levels. They
+ * are a five-step green, yellow, orange, red, purple scale for foreign viewers (Google Earth, GIS) on arbitrary and satellite
+ * base maps, where the app's darker "notice" amber and its purple top step (which means "connection lost" in the app, not
+ * "above danger") would read differently. Proposal if the owner wants one vocabulary: top band becomes `LevelPalette` DANGER
+ * (LIGHT) and the purple step is dropped, the rest map to NONE/NOTICE/WARNING; that changes every exported KML/GPX style, so it
+ * is not done here.
+ */
 class DoseBands(bands: List<DoseBand>) {
     val bands: List<DoseBand> = bands.sortedBy { it.minMicroSvH }
 

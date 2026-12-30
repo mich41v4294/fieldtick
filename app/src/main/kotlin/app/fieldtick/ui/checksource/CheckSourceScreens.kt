@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
@@ -27,6 +28,8 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Button
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -61,15 +64,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.data.db.CheckSourceRecord
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.settings.components.ContentRow
 import app.fieldtick.model.UnitFormat
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.settings.components.NavRow
@@ -87,6 +93,7 @@ import app.fieldtick.signal.CheckPhase
 import app.fieldtick.signal.CheckStopReason
 import app.fieldtick.signal.DriftState
 import app.fieldtick.signal.RunEvaluation
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -95,10 +102,6 @@ import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
-import kotlinx.coroutines.launch
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
-import app.fieldtick.designsystem.FtTonalButton
 
 // ---- formatting helpers --------------------------------------------------------------------------------------------
 
@@ -226,7 +229,7 @@ internal fun CheckSourceListScreen(state: CheckSourceUiState, vm: CheckSourceVie
                     NavRow(
                         it, c.source.name, onClick = { onOpenSource(c.source.id) },
                         summary = if (c.flagged) summary + "\n" + stringResource(R.string.ft_cs_card_flagged) else summary,
-                        leading = { FtRowIcon(if (c.flagged) Icons.Rounded.WarningAmber else Icons.Rounded.FactCheck, if (c.flagged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
+                        leading = { FtRowIcon(if (c.flagged) Icons.Rounded.Warning else Icons.Rounded.FactCheck, if (c.flagged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
                     )
                 }
             }

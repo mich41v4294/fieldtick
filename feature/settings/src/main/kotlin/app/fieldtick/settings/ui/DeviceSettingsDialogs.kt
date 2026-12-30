@@ -15,7 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.SettingsBackupRestore
-import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -35,9 +35,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAlertDialog
-import app.fieldtick.designsystem.FtCheckbox
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtCheckbox
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.settings.DeviceActions
 import app.fieldtick.settings.DeviceRestorePreviewUi
@@ -132,7 +132,7 @@ private fun RegisterWriteDialog(onWrite: (Long, Long) -> Unit, onDismiss: () -> 
     val invalid = stringResource(R.string.error_not_a_number)
     FtAlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Rounded.WarningAmber, null) },
+        icon = { Icon(Icons.Rounded.Warning, null) },
         title = { Text(stringResource(R.string.device_register_write)) },
         text = {
             Column {

@@ -17,6 +17,7 @@ import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import app.fieldtick.FieldTickApp
 import app.fieldtick.MainActivity
+import app.fieldtick.notify.FieldTickNotification
 import app.fieldtick.R
 import app.fieldtick.notify.NotificationChannels
 import app.fieldtick.app
@@ -170,8 +171,7 @@ class RadiacodeService : LifecycleService() {
                 val tap = AndroidAlarmNotifier.openApp(this)
                 AndroidAlarmNotifier.notifySafely(
                     this, AndroidAlarmNotifier.ALARM_NOTIF_ID,
-                    NotificationCompat.Builder(this, NotificationChannels.CONNECTION)
-                        .setSmallIcon(R.drawable.ic_stat_radiation)
+                    FieldTickNotification.base(this, NotificationChannels.CONNECTION)
                         .setContentTitle(getString(R.string.ft_notif_stopped))
                         .setCategory(NotificationCompat.CATEGORY_ERROR)
                         .setAutoCancel(true)
@@ -296,8 +296,7 @@ class RadiacodeService : LifecycleService() {
         val find = PendingIntent.getService(
             this, 5, Intent(this, RadiacodeService::class.java).setAction(ACTION_MARK_FIND), PendingIntent.FLAG_IMMUTABLE,
         )
-        val b = NotificationCompat.Builder(this, FieldTickApp.CHANNEL_LIVE)
-            .setSmallIcon(R.drawable.ic_stat_radiation)
+        val b = FieldTickNotification.base(this, FieldTickApp.CHANNEL_LIVE)
             .setContentTitle(title)
             .setContentText(sub.ifBlank { getString(R.string.app_name) })
             // Group mode: calm sync line under the reading while an outing runs ("Group X: 3 of 4 nearby").
@@ -306,9 +305,9 @@ class RadiacodeService : LifecycleService() {
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(AndroidAlarmNotifier.openApp(this))
-            .addAction(0, getString(R.string.ft_notif_stop), stop)
-            .addAction(0, getString(if (s.audio.muted) R.string.ft_notif_unmute else R.string.ft_notif_mute), mute)
-            .addAction(0, getString(R.string.ft_notif_mark_find), find)
+            .addAction(R.drawable.ic_widget_stop, getString(R.string.ft_notif_stop), stop)
+            .addAction(if (s.audio.muted) R.drawable.ic_pip_volume_up else R.drawable.ic_pip_volume_off, getString(if (s.audio.muted) R.string.ft_notif_unmute else R.string.ft_notif_mute), mute)
+            .addAction(R.drawable.ic_widget_flag, getString(R.string.ft_notif_mark_find), find)
         if (s.audio.backgroundAudioBlocked || s.health.audio == AudioProblem.OUTPUT_DEAD) {
             // Via the activity: audio (and the location FGS type) may only start from a visible context. Also
             // restarts an output that died.

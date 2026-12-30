@@ -47,7 +47,7 @@ import androidx.compose.material.icons.rounded.SignalCellularAlt2Bar
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.UsbOff
-import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Card
@@ -502,7 +502,7 @@ internal fun ConnectSheetContent(
         state.noticeMessage?.let { msg ->
             Spacer(Modifier.size(12.dp))
             InfoNoticeCard(
-                icon = Icons.Rounded.WarningAmber,
+                icon = Icons.Rounded.Warning,
                 title = msg,
                 body = null,
                 container = cs.secondaryContainer,
@@ -1194,7 +1194,7 @@ internal fun LinkProblemBanner(
     val text = remember(context) { TextResolver.of(context.resources) }
     val icon = when (problem) {
         is LinkProblem.MtuTooSmall -> Icons.Rounded.Bluetooth
-        is LinkProblem.PermissionDenied -> Icons.Rounded.WarningAmber
+        is LinkProblem.PermissionDenied -> Icons.Rounded.Warning
         is LinkProblem.UnlockRequired -> Icons.Rounded.Lock
         is LinkProblem.Detached -> Icons.Rounded.UsbOff
         LinkProblem.NetworkUnavailable -> Icons.Rounded.WifiOff

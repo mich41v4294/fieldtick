@@ -77,6 +77,12 @@ kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
+// WatchFaceColoursTest reads the watch-face generator and the generated faces: a change there must re-run it (no cached pass).
+tasks.withType<Test>().configureEach {
+    inputs.files(rootProject.file("wear-watchface/tools/gen_watchface.py"), rootProject.fileTree("wear-watchface/src"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 // Google Play build (-Pfieldtick.playBuild=true, see the root build file): the watch app cannot receive
 // an APK from the phone — no receiver/installer code, no REQUEST_INSTALL_PACKAGES, no receiver
 // declaration, no install strings. Sideload (default) builds add src/sideload; Play adds the no-op hook.

@@ -164,11 +164,7 @@ object CarTemplates {
     private fun time(alert: CarAlert): String =
         DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(alert.atWallMs))
 
-    private fun levelColor(level: AlarmLevel): CarColor? = when (level) {
-        AlarmLevel.NONE -> null
-        AlarmLevel.NOTICE, AlarmLevel.WARNING -> CarColor.YELLOW
-        AlarmLevel.DANGER, AlarmLevel.CONNECTION_LOST -> CarColor.RED
-    }
+    private fun levelColor(level: AlarmLevel): CarColor? = CarLevelColors.carColorOf(level)
 
     private const val DEFAULT_LIST_LIMIT = 6
 }

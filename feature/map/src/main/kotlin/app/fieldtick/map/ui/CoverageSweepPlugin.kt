@@ -1,5 +1,6 @@
 package app.fieldtick.map.ui
 
+import app.fieldtick.map.MapPalette
 import app.fieldtick.map.CoverageGeoJson
 import app.fieldtick.map.GeoJsonBuilder
 import android.graphics.PointF
@@ -132,10 +133,10 @@ class CoverageSweepPlugin : GeoJsonOverlayPlugin() {
             PropertyFactory.fillColor(color), PropertyFactory.fillOpacity(coverageOpacity), PropertyFactory.fillAntialias(false),
         ))
         place(st, FillLayer(L_AREA, SRC_AREA).withProperties(
-            PropertyFactory.fillColor("#1565C0"), PropertyFactory.fillOpacity(0.07f),
+            PropertyFactory.fillColor(MapPalette.hex(MapPalette.COVERAGE)), PropertyFactory.fillOpacity(0.07f),
         ))
         place(st, LineLayer(L_AREA_LINE, SRC_AREA_LINE).withProperties(
-            PropertyFactory.lineColor("#1565C0"), PropertyFactory.lineWidth(2f), PropertyFactory.lineDasharray(arrayOf(4f, 3f)),
+            PropertyFactory.lineColor(MapPalette.hex(MapPalette.COVERAGE)), PropertyFactory.lineWidth(2f), PropertyFactory.lineDasharray(arrayOf(4f, 3f)),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         ))
         fun lines(id: String, which: String, width: Float, opacity: Float, dash: Array<Float>?): LineLayer =

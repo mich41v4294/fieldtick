@@ -226,7 +226,7 @@ class SessionsMapperTest {
         assertThat(placed.hasReading).isFalse()
         assertThat(FakeData.findQuarry.hasReading).isTrue()
         val text = ShareText.findSummary(placed.copy(lat = 50.1, lon = 14.1), 500, FakeData.zone)
-        assertThat(text).contains("— µSv/h")
+        assertThat(text).contains("– µSv/h")
         assertThat(text).doesNotContain("0 µSv/h")
     }
 

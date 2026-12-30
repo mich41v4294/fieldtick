@@ -274,7 +274,7 @@ private fun HeroPane(ui: CarScreenUi, actions: CarScreenActions, wide: Boolean, 
                 stringResource(R.string.car_no_reading)
             }
             Text(
-                text = value ?: "\u2014",
+                text = value ?: UnitFormat.DASH,
                 style = MaterialTheme.typography.displayLargeEmphasized.copy(fontSize = maxSize),
                 color = if (value != null) carLevelColor(s.level, dark) else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

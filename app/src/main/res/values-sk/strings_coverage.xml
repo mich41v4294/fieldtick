@@ -211,4 +211,5 @@
     <string name="ft_cov_prop_declined_item">%1$s: „%2$s“ (%3$s), odmietnuté o\u00A0%4$s</string>
     <string name="ft_cov_prop_replaced">Nahradený novším plánom. Už ho nemožno prijať.</string>
     <string name="ft_cov_prop_accepted_by">Pôjdu ju: %1$s</string>
+    <string name="ft_cov_area_simplified">Plocha zjednodušená z %1$s na %2$s bodov</string>
 </resources>

@@ -1,6 +1,7 @@
 package app.fieldtick.community.ui
 
 import app.fieldtick.community.data.Reading
+import app.fieldtick.model.UnitFormat
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -15,7 +16,7 @@ object CommunityFormat {
 
     /** μSv/h with sensible precision: 0.085, 0.42, 2.4, 37, 120. */
     fun dose(v: Double, locale: Locale = Locale.getDefault()): String {
-        if (!v.isFinite()) return "–"
+        if (!v.isFinite()) return UnitFormat.DASH
         val a = abs(v)
         val decimals = when {
             a == 0.0 -> 2
@@ -33,7 +34,7 @@ object CommunityFormat {
 
     /** A count rate as published: whole numbers from 100 up, one decimal below. */
     fun count(v: Double, locale: Locale = Locale.getDefault()): String = when {
-        !v.isFinite() -> "–"
+        !v.isFinite() -> UnitFormat.DASH
         abs(v) >= 100 || v == v.roundToInt().toDouble() -> v.roundToInt().toString()
         else -> String.format(locale, "%.1f", v)
     }
@@ -43,8 +44,7 @@ object CommunityFormat {
         r.microSvH?.let { dose(it, locale) to "μSv/h" } ?: (raw(r.value, locale) to r.unit)
 
     /** "× 12" with one decimal below 10. */
-    fun ratio(r: Double, locale: Locale = Locale.getDefault()): String =
-        if (r < 10) String.format(locale, "%.1f", r) else r.roundToInt().toString()
+    fun ratio(r: Double, locale: Locale = Locale.getDefault()): String = app.fieldtick.model.UnitFormat.ratioValue(r, locale)
 
     fun distance(m: Double, locale: Locale = Locale.getDefault()): String = app.fieldtick.model.UnitFormat.distance(m, locale)
 

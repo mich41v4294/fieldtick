@@ -244,17 +244,32 @@ object BoundaryWalk {
      * the copy is dropped. When more than [maxPoints] remain the tolerance grows by half until it fits.
      */
     fun simplifyClosed(points: List<GeoPoint>, toleranceM: Double, maxPoints: Int = BoundaryRecorder.MAX_POINTS): List<GeoPoint> {
-        val open = if (points.size >= 2 && points.first() == points.last()) points.dropLast(1) else points
+        val open = openRing(points)
         if (open.size <= 3) return open
-        val proj = LocalProjection.around(open)
-        val path = open.map(proj::toPoint) + proj.toPoint(open.first())
+        val ring = ClosedRing(open, LocalProjection.around(open))
         var tol = toleranceM.coerceAtLeast(0.0)
-        var kept: List<Int>
+        var kept: List<GeoPoint>
         do {
-            kept = douglasPeucker(path, tol)
+            kept = ring.simplified(tol)
             tol = if (tol <= 0.0) 0.5 else tol * 1.5
-        } while (kept.size - 1 > maxPoints)
-        return kept.dropLast(1).map { open[it] }
+        } while (kept.size > maxPoints)
+        return kept
+    }
+
+    /** The ring without a repeated closing vertex. */
+    fun openRing(points: List<GeoPoint>): List<GeoPoint> =
+        if (points.size >= 2 && points.first() == points.last()) points.dropLast(1) else points
+
+    /**
+     * A ring projected once on [proj]'s plane (first point repeated at the end so the closing edge is respected); the one
+     * close/project/Douglas-Peucker step shared by [simplifyClosed] and [PolygonSimplifier].
+     */
+    class ClosedRing(private val open: List<GeoPoint>, proj: LocalProjection) {
+        private val path = open.map(proj::toPoint) + proj.toPoint(open.first())
+
+        /** The vertices that stay at [toleranceM], in ring order, without the closing copy. */
+        fun simplified(toleranceM: Double): List<GeoPoint> =
+            douglasPeucker(path, toleranceM).dropLast(1).map { open[it] }
     }
 
     /** Indices (ascending, including both ends) of the points that stay. Iterative, so long walks cannot overflow the stack. */

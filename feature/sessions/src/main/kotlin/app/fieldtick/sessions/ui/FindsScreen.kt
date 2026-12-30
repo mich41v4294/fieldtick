@@ -87,6 +87,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.model.DoseRateUnit
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.model.FindComparator
@@ -446,7 +447,7 @@ fun FindCardRow(
                 Row(verticalAlignment = Alignment.Bottom) {
                     val headline = SessionFormat.doseRateMeasure(find.headlineDoseRate, locale, display.doseUnit)
                     Text(
-                        if (find.hasReading) headline.value else "—",
+                        if (find.hasReading) headline.value else UnitFormat.DASH,
                         style = MaterialTheme.typography.headlineSmall.tabular().copy(fontWeight = FontWeight.Bold),
                         color = levelContentColor(find.level),
                     )

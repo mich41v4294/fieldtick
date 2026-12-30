@@ -424,9 +424,3 @@ internal fun notificationReading(
 
 /** A dose-rate number (µSv/h, no unit) for the developer screens: the shared three-significant-digit rule. */
 fun formatDose(uSvH: Double): String = app.fieldtick.model.DoseFormat.significant(uSvH, Locale.ROOT)
-
-fun formatRatio(r: Double): String = when {
-    !r.isFinite() -> "–"
-    r < 10 -> String.format(Locale.ROOT, "%.1f", r)
-    else -> String.format(Locale.ROOT, "%.0f", r)
-}

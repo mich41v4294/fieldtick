@@ -89,4 +89,21 @@ class RequestPacerTest {
         p.onSuccess()
         assertThat(p.delayUntilStart(2_000)).isAtMost(0)
     }
+
+    @Test
+    fun `backoffAfter doubles from the base and stops at the cap`() {
+        val policy = PacerPolicy(baseBackoffMs = 1_000, maxBackoffMs = 32_000)
+        assertThat((1..8).map { policy.backoffAfter(it) })
+            .containsExactly(1_000L, 2_000L, 4_000L, 8_000L, 16_000L, 32_000L, 32_000L, 32_000L).inOrder()
+        assertThat(policy.backoffAfter(0)).isEqualTo(1_000L)
+    }
+
+    @Test
+    fun `a Retry-After is capped by retryAfterCapMs and wins over a shorter back-off`() {
+        val p = RequestPacer(PacerPolicy(minIntervalMs = 0, baseBackoffMs = 10_000, maxBackoffMs = 60_000, retryAfterCapMs = 60_000))
+        assertThat(p.onFailure(retryAfterMs = 3_600_000, now = 0)).isEqualTo(60_000)
+        val q = RequestPacer(PacerPolicy(minIntervalMs = 0, baseBackoffMs = 10_000, maxBackoffMs = 60_000, retryAfterCapMs = 60_000))
+        assertThat(q.onFailure(retryAfterMs = 30_000, now = 0)).isEqualTo(30_000)
+        assertThat(q.backoffUntilMs).isEqualTo(30_000)
+    }
 }

@@ -242,6 +242,8 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:codec"))
     implementation(project(":core:terrain"))
+    implementation(project(":core:net"))
+    implementation(project(":core:appinfo"))
     implementation(project(":core:geosearch"))
     // RadiaCode byte protocol: only the driver uses it; tests drive its simulator directly.
     testImplementation(project(":core:protocol"))

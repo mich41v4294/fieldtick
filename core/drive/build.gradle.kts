@@ -61,6 +61,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
+    implementation(project(":core:net"))
+    implementation(project(":core:appinfo"))
     implementation(libs.kotlinx.serialization.json)
     api(libs.appauth)
     api(libs.androidx.work.runtime.ktx)

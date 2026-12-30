@@ -156,6 +156,7 @@ import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtDoseComparison
 import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtTonalButton
 
@@ -575,6 +576,8 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
         }
     }
     }
+    // Nothing is drawn for a session without a usable dose.
+    FtDoseComparison(h.sessionDoseMicroSv, Modifier.padding(top = FtSpacing.s))
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

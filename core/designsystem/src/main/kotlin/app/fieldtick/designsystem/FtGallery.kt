@@ -137,6 +137,8 @@ private fun GalleryStatus() {
             FtMetricTile("Members", "4", Modifier.weight(1f), tone = FtTone.Ok)
         }
     }
+    FtDoseComparison(microSv = 250.0)
+    FtDoseComparison(microSv = 250.0, initiallyExpanded = true)
 }
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)

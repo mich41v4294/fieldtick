@@ -76,7 +76,8 @@ fun FtModalSheet(
         dragHandle = if (!showHandle) null else ({
             FtSheetHandle(
                 label = stringResource(R.string.ft_ds_sheet_pull_down),
-                onClick = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismissRequest() } },
+                onClick = null,
+                onTap = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismissRequest() } },
             )
         }),
     ) {

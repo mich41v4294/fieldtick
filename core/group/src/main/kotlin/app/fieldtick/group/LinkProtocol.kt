@@ -1,5 +1,7 @@
 package app.fieldtick.group
 
+import app.fieldtick.codec.Hex
+
 /** Link frame types. Frames: `[u8 type][8B tag][varint len][body]`; after authentication the body is `nonce12 || AES-GCM`. */
 object FrameType {
     const val HELLO = 1

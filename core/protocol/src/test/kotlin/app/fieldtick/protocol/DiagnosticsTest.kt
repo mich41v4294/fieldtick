@@ -1,12 +1,13 @@
 package app.fieldtick.protocol
 
+import app.fieldtick.codec.toHex
 import app.fieldtick.protocol.sim.Scenarios
 import app.fieldtick.protocol.sim.SimulatedRadiacode
 import com.google.common.truth.Truth.assertThat
+import kotlin.random.Random
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertThrows
 import org.junit.Test
-import kotlin.random.Random
 
 class DiagnosticsTest {
 

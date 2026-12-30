@@ -66,6 +66,7 @@ import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.model.TrimCut
 import app.fieldtick.sessions.model.TrimMapWalk
+import app.fieldtick.sessions.model.trackHasExtent
 import app.fieldtick.sessions.model.TrimWalk
 import app.fieldtick.sessions.model.TrimWalkSource
 import app.fieldtick.sessions.ui.common.currentLocale
@@ -160,7 +161,10 @@ fun TrimStartEndSection(state: ShareTrimState, mapSlot: TrimMapSlot? = null, mod
             return@Column
         }
         val parts = shown.map { state.mapPart(it) }
-        if (parts.any { it.all.isNotEmpty() }) {
+        val drawn = parts.flatMap { w -> w.all.map { it.lat to it.lon } }
+        if (drawn.isNotEmpty() && !trackHasExtent(drawn)) {
+            app.fieldtick.designsystem.FtEmptyState(title = stringResource(R.string.st_no_track), message = stringResource(R.string.st_trim_no_track_hint))
+        } else if (drawn.isNotEmpty()) {
             val mapCd = stringResource(R.string.st_trim_map_cd)
             val mapModifier = Modifier.fillMaxWidth().height(200.dp).clip(MaterialTheme.shapes.large).clearAndSetSemantics { contentDescription = mapCd }
             if (mapSlot != null) mapSlot(parts, mapModifier) else TrimTrackSketch(parts, mapModifier)

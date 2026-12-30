@@ -1,5 +1,6 @@
 package app.fieldtick.export
 
+import app.fieldtick.codec.Checksums
 import java.io.BufferedReader
 import java.io.Reader
 import java.time.OffsetDateTime
@@ -92,11 +93,7 @@ object BgeigieLogReader {
     }
 
     /** NMEA checksum of [body] (text between `$` and `*`). */
-    fun checksum(body: String): Int {
-        var x = 0
-        for (c in body) x = x xor (c.code and 0xFF)
-        return x
-    }
+    fun checksum(body: String): Int = Checksums.nmeaXor(body)
 
     /** Appends `*HH` to [body] (without `$`), producing a complete record line. For tests and tools. */
     fun withChecksum(body: String): String = "$" + body + "*" + "%02X".format(Locale.ROOT, checksum(body))

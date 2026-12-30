@@ -15,6 +15,8 @@ kotlin {
 
 dependencies {
     api(project(":core:model"))
+    // Public: drivers build on the shared codec (Checksums, Le/Be, Hex, ByteReader/ByteWriter).
+    api(project(":core:codec"))
     api(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)

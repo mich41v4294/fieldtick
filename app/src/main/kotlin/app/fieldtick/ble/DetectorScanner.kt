@@ -8,7 +8,7 @@ import android.bluetooth.le.ScanSettings
 import android.content.Context
 import app.fieldtick.capture.CandidateMapper
 import app.fieldtick.capture.DiscoveredCandidate
-import app.fieldtick.capture.toHex
+import app.fieldtick.codec.toHex
 import app.fieldtick.detector.Advertisement
 import app.fieldtick.detector.DiscoveredEndpoint
 import app.fieldtick.detector.DriverRegistry

@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.codec.JsonText
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
@@ -134,19 +135,7 @@ class GeoJsonBuilder(capacity: Int = 4096) {
     }
 
     private fun string(s: String) {
-        sb.append('"')
-        for (c in s) {
-            when {
-                c == '"' -> sb.append("\\\"")
-                c == '\\' -> sb.append("\\\\")
-                c == '\n' -> sb.append("\\n")
-                c == '\r' -> sb.append("\\r")
-                c == '\t' -> sb.append("\\t")
-                c < ' ' -> sb.append("\\u").append(String.format(java.util.Locale.ROOT, "%04x", c.code))
-                else -> sb.append(c)
-            }
-        }
-        sb.append('"')
+        sb.append(JsonText.quote(s))
     }
 
     companion object {

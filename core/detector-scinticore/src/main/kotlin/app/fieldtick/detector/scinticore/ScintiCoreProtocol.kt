@@ -1,6 +1,8 @@
 package app.fieldtick.detector.scinticore
 
-import app.fieldtick.detector.framing.Checksums
+import app.fieldtick.codec.Checksums
+import app.fieldtick.codec.Le
+
 
 /**
  * ScintiCore DPU serial wire protocol — pure encode/parse, no I/O.
@@ -235,13 +237,9 @@ object ScintiCoreProtocol {
 
     // ---- parsing -----------------------------------------------------------------------------------------
 
-    private fun u16(b: ByteArray, at: Int): Int = (b[at].toInt() and 0xFF) or ((b[at + 1].toInt() and 0xFF) shl 8)
-    private fun u32(b: ByteArray, at: Int): Long =
-        (b[at].toLong() and 0xFF) or ((b[at + 1].toLong() and 0xFF) shl 8) or
-            ((b[at + 2].toLong() and 0xFF) shl 16) or ((b[at + 3].toLong() and 0xFF) shl 24)
-
-    private fun f32(b: ByteArray, at: Int): Double =
-        java.nio.ByteBuffer.wrap(b, at, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).float.toDouble()
+    private fun u16(b: ByteArray, at: Int): Int = Le.u16(b, at)
+    private fun u32(b: ByteArray, at: Int): Long = Le.u32(b, at)
+    private fun f32(b: ByteArray, at: Int): Double = Le.f32(b, at).toDouble()
 
     /**
      * Parses one validated frame (header + terminator already checked by [headerOf]) into a typed

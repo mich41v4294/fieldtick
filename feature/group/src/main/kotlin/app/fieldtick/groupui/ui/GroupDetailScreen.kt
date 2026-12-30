@@ -572,14 +572,14 @@ private fun StartOutingDialog(suggested: String, sessionRunning: Boolean, onStar
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = name, onValueChange = { name = it.take(GroupFormat.NAME_MAX) }, singleLine = true,
+                    value = name, onValueChange = { name = it.take(GroupFormat.OUTING_NAME_MAX) }, singleLine = true,
                     label = { Text(stringResource(R.string.ft_grp_outing_name)) }, modifier = Modifier.fillMaxWidth(),
                 )
                 StartOutingInfo(sessionRunning)
             }
         },
         confirmButton = {
-            FtDialogConfirmButton(onClick = { onStart(name, true) }, enabled = GroupFormat.cleanName(name).isNotEmpty()) { Text(stringResource(R.string.ft_grp_start_action)) }
+            FtDialogConfirmButton(onClick = { onStart(name, true) }, enabled = GroupFormat.cleanOutingName(name).isNotEmpty()) { Text(stringResource(R.string.ft_grp_start_action)) }
         },
         dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.ft_grp_cancel)) } },
     )

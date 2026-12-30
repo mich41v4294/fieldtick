@@ -104,7 +104,7 @@ class Welcome(
                 Member(RosterFold.memberIdOf(sp, ap), sp, ap, NameSanitizer.clean(r.str(Limits.MAX_NAME), 24, "?"), r.i32(), Role.entries[r.u8()], MemberState.entries[r.u8()])
             }
             val no = r.varintInt(Limits.MAX_WELCOME_OUTINGS)
-            val os0 = List(no) { WelcomeOuting(OutingId.of(r.raw(16)), NameSanitizer.clean(r.str(Limits.MAX_NAME), 24, "Outing"), r.svarint(), r.u32().toInt(), r.raw(32)) }
+            val os0 = List(no) { WelcomeOuting(OutingId.of(r.raw(16)), NameSanitizer.cleanOuting(r.str(Limits.MAX_NAME)), r.svarint(), r.u32().toInt(), r.raw(32)) }
             val os = os0.map { o -> WelcomeOuting(o.outingId, o.name, o.startMs, o.gen, o.key, MemberId.of(r.raw(16))) }
             if (r.u8() != WELCOME_VERSION) return null
             val seen = LinkedHashMap<MemberId, Long>(); repeat(r.varintInt(Limits.MAX_SEEN)) { seen[MemberId.of(r.raw(16))] = r.varint() }

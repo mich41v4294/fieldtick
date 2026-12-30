@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.Public
@@ -111,6 +112,7 @@ private fun info(f: SessionExportFormat) = when (f) {
     SessionExportFormat.GPX -> FormatInfo(Icons.Rounded.TravelExplore, R.string.st_fmt_gpx, R.string.st_fmt_gpx_desc)
     SessionExportFormat.KML -> FormatInfo(Icons.Rounded.Public, R.string.st_fmt_kml, R.string.st_fmt_kml_desc)
     SessionExportFormat.GEOJSON -> FormatInfo(Icons.Rounded.Map, R.string.st_fmt_geojson, R.string.st_fmt_geojson_desc)
+    SessionExportFormat.LOG -> FormatInfo(Icons.Rounded.Sensors, R.string.st_fmt_log, R.string.st_fmt_log_desc)
 }
 
 /** Formats that need GPS points to be meaningful. */

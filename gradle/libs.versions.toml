@@ -192,6 +192,9 @@ security-floors = [
 ]
 
 [plugins]
+# Build-time reports only (-Pfieldtick.coverage / -Pfieldtick.dependencyAnalysis); never on a runtime classpath.
+kover = { id = "org.jetbrains.kotlinx.kover", version = "0.9.11" }
+dependency-analysis = { id = "com.autonomousapps.dependency-analysis", version = "3.21.0" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

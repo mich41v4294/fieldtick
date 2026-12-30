@@ -4,6 +4,8 @@ package app.fieldtick.designsystem
 
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ContainedLoadingIndicator
@@ -18,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 /**
@@ -38,6 +41,21 @@ fun FtLoadingIndicator(
         contained -> ContainedLoadingIndicator(modifier = m)
         reduce -> LoadingIndicator(progress = { 0.5f }, modifier = m)
         else -> LoadingIndicator(modifier = m)
+    }
+}
+
+/** A centred loading indicator with an optional line of text under it, filling the available space. */
+@Composable
+fun FtLoadingBox(modifier: Modifier = Modifier, message: String? = null) {
+    Column(
+        modifier.fillMaxWidth().padding(FtSpacing.xl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(FtSpacing.l, Alignment.CenterVertically),
+    ) {
+        FtLoadingIndicator(contained = true, size = FtSize.loadingContained)
+        if (message != null) {
+            Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        }
     }
 }
 

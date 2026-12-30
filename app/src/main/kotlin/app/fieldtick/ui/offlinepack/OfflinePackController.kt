@@ -7,7 +7,6 @@ import app.fieldtick.community.data.AreaQuery
 import app.fieldtick.community.data.Capability
 import app.fieldtick.community.data.Coverage
 import app.fieldtick.community.data.valueOrNull
-import app.fieldtick.map.FieldTickMaps
 import app.fieldtick.net.FieldTickHttp
 import app.fieldtick.net.PoliteHostInterceptor
 import app.fieldtick.net.hostPolicy
@@ -92,7 +91,7 @@ class OfflinePackController(private val app: Context) {
         val client = FieldTickHttp.client {
             addInterceptor(PoliteHostInterceptor(hostPolicy(minIntervalMs = 300, maxConcurrent = 1), isActive = { PackActivity.active }))
         }
-        TerrainRepository(demCache, DemFetcher(client, FieldTickMaps.defaultUserAgent(app)))
+        TerrainRepository(demCache, DemFetcher(client))
     }
 
     init {

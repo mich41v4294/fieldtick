@@ -10,7 +10,7 @@ import app.fieldtick.map.GeoBounds
 /** Žhavá místa against the shared [CommunitySource] contract (fixtures: src/test/resources/zhava). */
 class ZhavaSourceContractTest : CommunitySourceContract() {
     override fun newSource(baseUrl: String, cache: ResponseCache, now: () -> Long, gate: RequestGate): CommunitySource =
-        ZhavaRepository(ZhavaApi(baseUrl, ZhavaApi.userAgent("1.0"), gate = gate, now = now), cache, now)
+        ZhavaRepository(ZhavaApi(baseUrl, gate = gate, now = now), cache, now)
 
     override fun pointsBody(): String = Fixtures.text("points_array.json")
     override val minPoints = 1

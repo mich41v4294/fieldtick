@@ -1,6 +1,6 @@
 package app.fieldtick.importer.handlers
 
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.detector.DEFAULT_DRIVER
 import app.fieldtick.export.BgeigieLogReader

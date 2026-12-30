@@ -1,7 +1,7 @@
 package app.fieldtick.data
 
 import app.fieldtick.data.db.Find
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SpectrumSnapshot
 import com.google.common.truth.Truth.assertThat

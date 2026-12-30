@@ -1,7 +1,7 @@
 package app.fieldtick.sessions.fixtures
 
 import android.graphics.Bitmap
-import app.fieldtick.data.db.ChartPoint
+import app.fieldtick.model.ChartPoint
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.sessions.model.FindItem
 import app.fieldtick.sessions.model.PhotoRef

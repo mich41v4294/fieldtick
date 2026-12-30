@@ -81,7 +81,7 @@ class ElevationProfileShotTest {
         val bucketMs = (n * 1_000L / 600) + 1
         val chart = (0 until n).groupBy { it * 1_000L / bucketMs }.toSortedMap().entries.map { (b, idx) ->
             val v = idx.map { dose[it] }
-            app.fieldtick.data.db.ChartPoint(b, 5_000_000L + idx.first() * 1_000L, 0.0, 0.0, 0.0, v.average(), v.min(), v.max(), v.size)
+            app.fieldtick.model.ChartPoint(b, 5_000_000L + idx.first() * 1_000L, 0.0, 0.0, 0.0, v.average(), v.min(), v.max(), v.size)
         }
         rule.snap("compare_dose") { Box(Modifier.fillMaxWidth().height(240.dp)) { app.fieldtick.sessions.ui.chart.DoseRateChart(chart, height = 240.dp) } }
     }

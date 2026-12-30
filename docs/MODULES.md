@@ -113,6 +113,7 @@ graph LR
   feature_sessions --> core_data
   feature_sessions --> core_designsystem
   feature_sessions --> core_export
+  feature_sessions --> core_location
   feature_sessions --> core_model
   feature_sessions --> core_qr
   feature_sessions --> core_signal
@@ -312,7 +313,7 @@ graph LR
 | `:feature:map` | `:core:codec`, `:core:designsystem`, `:core:export`, `:core:json`, `:core:model`, `:core:net`, `:core:prefs` |
 | `:feature:live` | `:core:designsystem`, `:core:model` |
 | `:feature:spectrum` | `:core:designsystem`, `:core:model`, `:core:signal` |
-| `:feature:sessions` | `:core:data`, `:core:designsystem`, `:core:export`, `:core:model`, `:core:qr`, `:core:signal` |
+| `:feature:sessions` | `:core:data`, `:core:designsystem`, `:core:export`, `:core:location`, `:core:model`, `:core:qr`, `:core:signal` |
 | `:feature:settings` | `:core:designsystem`, `:core:model` |
 | `:feature:community` | `:core:codec`, `:core:designsystem`, `:core:location`, `:core:model`, `:core:net`, `:core:prefs`, `:feature:map`, `:feature:sessions` |
 | `:feature:community-testkit` | `:feature:community`, `:feature:map` |

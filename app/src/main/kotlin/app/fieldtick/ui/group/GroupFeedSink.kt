@@ -3,7 +3,7 @@ package app.fieldtick.ui.group
 import app.fieldtick.alarms.AlarmEventType
 import app.fieldtick.alarms.AlarmKind
 import app.fieldtick.data.FieldTickData
-import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.model.FindVisibility
 import app.fieldtick.data.db.visibility
 import app.fieldtick.engine.FindSummary
 import app.fieldtick.engine.IntegrationSink

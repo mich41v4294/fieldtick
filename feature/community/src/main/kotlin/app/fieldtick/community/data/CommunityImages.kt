@@ -26,7 +26,6 @@ fun interface CommunityImageLoader {
  */
 class CachingImageLoader(
     private val dir: File,
-    userAgent: String,
     client: OkHttpClient? = null,
     private val maxDiskBytes: Long = 48L * 1024 * 1024,
     private val gate: RequestGate = RequestGate(maxConcurrent = 2, minIntervalMs = 250),
@@ -36,7 +35,6 @@ class CachingImageLoader(
     private val anyHttpsHost: Boolean = false,
     private val maxDownloadBytes: Long = 15L * 1024 * 1024,
 ) : CommunityImageLoader {
-    private val ua = userAgent
     private val http = FieldTickHttp.client(FieldTickHttp.Profile.COMMUNITY_IMAGES, client ?: FieldTickHttp.base)
     private val memory = object : LruCache<String, Bitmap>(12 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
@@ -64,7 +62,7 @@ class CachingImageLoader(
     private fun backoffActive() = gate.backoffUntilMs > System.currentTimeMillis()
 
     private fun download(url: String, file: File): Boolean = try {
-        val req = Request.Builder().url(url).header("User-Agent", ua).header("Accept", "image/*").get().build()
+        val req = Request.Builder().url(url).header("Accept", "image/*").get().build()
         http.newCall(req).execute().use { resp ->
             when {
                 resp.isSuccessful -> {

@@ -1,5 +1,7 @@
 package app.fieldtick.detector.lan
 
+import app.fieldtick.net.FieldTickHttp
+import app.fieldtick.net.UserAgentInterceptor
 import okhttp3.ConnectionSpec
 import okhttp3.OkHttpClient
 import java.io.IOException
@@ -74,19 +76,21 @@ object LanTransportSupport {
      */
     fun newLanOkHttpClient(
         socketFactory: SocketFactory? = null,
-        connectTimeoutMs: Long = 5_000L,
-        readTimeoutMs: Long = 10_000L,
-        callTimeoutMs: Long = 15_000L,
-    ): OkHttpClient = OkHttpClient.Builder()
-        .apply {
-            if (socketFactory != null) socketFactory(permissionSafeSocketFactory(socketFactory))
-        }
-        .connectionSpecs(listOf(ConnectionSpec.CLEARTEXT, ConnectionSpec.MODERN_TLS))
-        .connectTimeout(connectTimeoutMs, TimeUnit.MILLISECONDS)
-        .readTimeout(readTimeoutMs, TimeUnit.MILLISECONDS)
-        .callTimeout(callTimeoutMs, TimeUnit.MILLISECONDS)
-        .retryOnConnectionFailure(false)
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .build()
+        connectTimeoutMs: Long = LAN_PROFILE.connect * 1_000,
+        readTimeoutMs: Long = LAN_PROFILE.read * 1_000,
+        callTimeoutMs: Long = LAN_PROFILE.call * 1_000,
+    ): OkHttpClient = FieldTickHttp.client(LAN_PROFILE) {
+        // The app's User-Agent is for third-party servers; the user's own detector does not get it.
+        interceptors().removeAll { it is UserAgentInterceptor }
+        if (socketFactory != null) socketFactory(permissionSafeSocketFactory(socketFactory))
+        connectionSpecs(listOf(ConnectionSpec.CLEARTEXT, ConnectionSpec.MODERN_TLS))
+        connectTimeout(connectTimeoutMs, TimeUnit.MILLISECONDS)
+        readTimeout(readTimeoutMs, TimeUnit.MILLISECONDS)
+        callTimeout(callTimeoutMs, TimeUnit.MILLISECONDS)
+        retryOnConnectionFailure(false)
+        followRedirects(false)
+        followSslRedirects(false)
+    }
+
+    private val LAN_PROFILE = FieldTickHttp.Profile.LAN
 }

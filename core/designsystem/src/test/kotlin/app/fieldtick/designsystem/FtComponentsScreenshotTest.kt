@@ -16,7 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-private const val TALL = "w412dp-h1700dp-xhdpi"
+private const val TALL = "w412dp-h3400dp-xhdpi"
 
 /**
  * Renders the shared component gallery in the variants that matter (light, dark, Czech, large font,
@@ -55,9 +55,45 @@ class FtComponentsScreenshotTest {
     @Config(qualifiers = "cs-$TALL")
     @Test fun rows_cs() = shoot("rows_cs", 0)
 
+    @Test fun sheets_light() = shoot("sheets_light", 5)
+    @Test fun sheets_dark() = shoot("sheets_dark", 5, dark)
+
+    @Config(qualifiers = "cs-w360dp-h700dp-xxhdpi")
+    @Test fun dialog_destructive_cs() {
+        rule.setContent {
+            FieldTickTheme(display = DisplayConfig(dynamicColor = false)) {
+                FtAlertDialog(
+                    onDismissRequest = {}, title = "Smazat nález?", message = "Nález se smaže i ze skupiny. Tuto akci nelze vrátit zpět.",
+                    confirmLabel = "Smazat", onConfirm = {}, dismissLabel = "Zrušit", destructive = true,
+                )
+            }
+        }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/outputs/roborazzi/ft_dialog_destructive_cs.png")
+    }
+
     @Test fun rows_largefont() = shoot("rows_largefont", 0, fontScale = 1.6f)
     @Test fun feedback_largefont() = shoot("feedback_largefont", 1, fontScale = 1.6f)
     @Test fun rows_glove() = shoot("rows_glove", 0, DisplayConfig(dynamicColor = false, gloveMode = true))
     @Test fun rows_sunlight() = shoot("rows_sunlight", 0, DisplayConfig(dynamicColor = false, sunlightMode = true))
+    // Pages 2 buttons, 3 labels and misc, 4 tokens: light, dark, sunlight, glove, large font.
+    @Test fun buttons_light() = shoot("buttons_light", 2)
+    @Test fun buttons_dark() = shoot("buttons_dark", 2, dark)
+    @Test fun buttons_sunlight() = shoot("buttons_sunlight", 2, DisplayConfig(dynamicColor = false, sunlightMode = true))
+    @Test fun buttons_glove() = shoot("buttons_glove", 2, DisplayConfig(dynamicColor = false, gloveMode = true))
+    @Test fun buttons_largefont() = shoot("buttons_largefont", 2, fontScale = 1.6f)
+    @Test fun misc_light() = shoot("misc_light", 3)
+    @Test fun misc_dark() = shoot("misc_dark", 3, dark)
+    @Test fun misc_sunlight() = shoot("misc_sunlight", 3, DisplayConfig(dynamicColor = false, sunlightMode = true))
+    @Test fun misc_glove() = shoot("misc_glove", 3, DisplayConfig(dynamicColor = false, gloveMode = true))
+    @Test fun misc_largefont() = shoot("misc_largefont", 3, fontScale = 1.6f)
+    @Test fun tokens_light() = shoot("tokens_light", 4)
+    @Test fun tokens_dark() = shoot("tokens_dark", 4, dark)
+    @Test fun tokens_sunlight() = shoot("tokens_sunlight", 4, DisplayConfig(dynamicColor = false, sunlightMode = true))
+    @Test fun tokens_largefont() = shoot("tokens_largefont", 4, fontScale = 1.6f)
+
+    @Config(qualifiers = "cs-$TALL")
+    @Test fun misc_cs() = shoot("misc_cs", 3)
+
     @Test fun feedback_sunlight() = shoot("feedback_sunlight", 1, DisplayConfig(dynamicColor = false, sunlightMode = true))
 }

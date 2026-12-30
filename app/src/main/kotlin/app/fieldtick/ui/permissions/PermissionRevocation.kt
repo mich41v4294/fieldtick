@@ -1,5 +1,7 @@
 package app.fieldtick.ui.permissions
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
 import android.content.Context
 import android.os.Build
 import androidx.compose.material.icons.Icons
@@ -56,7 +58,6 @@ object PermissionRevocation {
 
 /** The persisted snapshot and the state the Live tab reads. */
 object PermissionWatch {
-    private const val PREFS = "jit_permissions"
     private const val KEY_GRANTED = "revocation_granted"
     private const val KEY_REVOKED = "revocation_revoked"
 
@@ -66,14 +67,14 @@ object PermissionWatch {
     val revoked: StateFlow<Set<JitFeature>> = _revoked.asStateFlow()
 
     private fun read(context: Context, key: String): Set<JitFeature> =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet(key, emptySet()).orEmpty()
+        SharedPreferencesKeyValueStore.open(context, PrefsFiles.JIT_PERMISSIONS).getStringSet(key)
             .mapNotNull { n -> JitFeature.entries.firstOrNull { it.name == n } }.toSet()
 
     private fun write(context: Context, snapshot: PermissionRevocation.Snapshot) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putStringSet(KEY_GRANTED, snapshot.granted.map { it.name }.toSet())
-            .putStringSet(KEY_REVOKED, snapshot.revoked.map { it.name }.toSet())
-            .apply()
+        SharedPreferencesKeyValueStore.open(context, PrefsFiles.JIT_PERMISSIONS).edit {
+            putStringSet(KEY_GRANTED, snapshot.granted.map { it.name }.toSet())
+            putStringSet(KEY_REVOKED, snapshot.revoked.map { it.name }.toSet())
+        }
     }
 
     /** Looks at the system's permission state now (call whenever the app comes to the front) and publishes what was revoked. */

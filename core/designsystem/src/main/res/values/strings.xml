@@ -9,4 +9,6 @@
     <string name="ft_ds_info_close">Close</string>
     <!-- Overrides androidx.compose.ui's "close_sheet" (the bottom-sheet scrim label): its Czech text reads "Close notebook". -->
     <string name="close_sheet">Close sheet</string>
+    <string name="ft_ds_sheet_close">Close</string>
+    <string name="ft_ds_sheet_pull_down">Pull down to close</string>
 </resources>

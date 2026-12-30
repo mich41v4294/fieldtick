@@ -62,8 +62,16 @@ class PoliteHostInterceptor(
     }
 }
 
-/** Sets the app's User-Agent on every request (OpenFreeMap, OSMF, Nominatim and the other services require one). */
-class UserAgentInterceptor(private val userAgent: String) : Interceptor {
-    override fun intercept(chain: Interceptor.Chain): Response =
-        chain.proceed(chain.request().newBuilder().header("User-Agent", userAgent).build())
+/**
+ * Sets the app's User-Agent on every request (OpenFreeMap, OSMF, Nominatim and the other services require one). It sits on
+ * [FieldTickHttp.base], so every derived client sends it; a request that names its own User-Agent keeps it.
+ */
+class UserAgentInterceptor(private val userAgent: () -> String) : Interceptor {
+    constructor(userAgent: String) : this({ userAgent })
+
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        if (request.header("User-Agent") != null) return chain.proceed(request)
+        return chain.proceed(request.newBuilder().header("User-Agent", userAgent()).build())
+    }
 }

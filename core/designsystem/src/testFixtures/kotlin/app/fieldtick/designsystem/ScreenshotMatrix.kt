@@ -1,6 +1,8 @@
 package app.fieldtick.designsystem
 
 import android.content.res.Configuration
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -75,7 +77,10 @@ object ScreenshotMatrix {
                 LocalDensity provides Density(density.density, v.fontScale),
             ) {
                 val d = display.copy(appearance = if (v.dark) AppearanceMode.DARK else AppearanceMode.LIGHT)
-                FieldTickTheme(display = d, darkTheme = v.dark, content = content)
+                FieldTickTheme(display = d, darkTheme = v.dark) {
+                    // The app draws every screen on the theme surface; without it a dark fixture would sit on the white test window.
+                    Surface(color = MaterialTheme.colorScheme.background, content = content)
+                }
             }
         }
         variants.forEach { v ->

@@ -1,8 +1,9 @@
 package app.fieldtick.wear
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
 import android.content.Context
 import android.util.Base64
-import androidx.core.content.edit
 import app.fieldtick.adb.AdbCrypto
 import app.fieldtick.adb.AdbKeyRing
 
@@ -15,13 +16,13 @@ import app.fieldtick.adb.AdbKeyRing
  * (`allowBackup=false`), so the key never leaves the device through them.
  */
 internal class WatchAdbKeys(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val prefs = SharedPreferencesKeyValueStore.open(context, PrefsFiles.WATCH_ADB_IDENTITY)
 
     /** Blocking on first use (RSA-2048 generation takes a moment): call off the main thread. */
     @Synchronized
     fun keyRing(): AdbKeyRing {
-        val key = prefs.getString(KEY_PKCS8, null)
-        val cert = prefs.getString(KEY_CERT, null)
+        val key = prefs.getString(KEY_PKCS8)
+        val cert = prefs.getString(KEY_CERT)
         if (key != null && cert != null) {
             runCatching {
                 return AdbKeyRing.fromPkcs8AndDer(Base64.decode(key, Base64.NO_WRAP), Base64.decode(cert, Base64.NO_WRAP))
@@ -37,7 +38,6 @@ internal class WatchAdbKeys(context: Context) {
     }
 
     private companion object {
-        const val PREFS = "watch_adb_identity"
         const val KEY_PKCS8 = "pkcs8"
         const val KEY_CERT = "cert_der"
     }

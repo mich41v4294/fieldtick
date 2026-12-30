@@ -8,9 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -21,12 +18,10 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.data.db.Find
+import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.designsystem.FtNavRow
 import app.fieldtick.designsystem.FtRowGroup
 import app.fieldtick.designsystem.FtRowIcon
@@ -88,12 +84,11 @@ fun ShareLocationSheet(request: ShareLocationRequest, onDismiss: () -> Unit) {
     val copied = stringResource(R.string.geo_copied)
     fun done(ok: Boolean) { if (ok) onDismiss() else Toast.makeText(context, noApp, Toast.LENGTH_SHORT).show() }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    FtModalSheet(onDismissRequest = onDismiss, title = stringResource(R.string.geo_share_title)) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp),
+            Modifier.navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.geo_share_title), style = MaterialTheme.typography.titleLarge)
             Column {
                 if (!label.isNullOrBlank()) Text(label, style = MaterialTheme.typography.titleMedium)
                 Text(LocationLinks.decimal(point.lat, point.lon, point.decimals.coerceIn(2, 6)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -257,12 +252,11 @@ private fun ReceivedLocationSheet(loc: ReceivedLocation, h: IncomingLocationHand
     val from = sourceTitle(loc.source)
     val findName = loc.label ?: stringResource(R.string.ft_map_find_placed)
     val note = from
-    ModalBottomSheet(onDismissRequest = h.onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    FtModalSheet(onDismissRequest = h.onClose, title = from) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp),
+            Modifier.navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(from, style = MaterialTheme.typography.titleLarge)
             Column {
                 loc.label?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
                 Text(LocationLinks.decimal(loc.lat, loc.lon, 5), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

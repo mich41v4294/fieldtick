@@ -17,7 +17,6 @@
     <string name="ft_map_tile_satellite_hint">Národní ortofoto, kde je k dispozici, jinde Sentinel-2</string>
     <string name="ft_map_section_terrain">Terén</string>
     <string name="ft_map_lidar_row">Terén z LiDARu</string>
-    <string name="ft_map_lidar_info">O zdrojích LiDARu</string>
     <string name="ft_map_lidar_provider">Používá se %1$s</string>
     <string name="ft_map_lidar_available">Zde je k dispozici: %1$s</string>
     <string name="ft_map_lidar_opacity">Neprůhlednost LiDARu: %1$d&#160;%%</string>

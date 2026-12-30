@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -28,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.signal.spectrum.Chain
 import app.fieldtick.signal.spectrum.ChainEvidence
 import app.fieldtick.signal.spectrum.HintConfidence
@@ -204,7 +204,7 @@ internal fun KuthReferenceDialog(
     val pu = parse(u)
     val pt = parse(th)
     val valid = pk != null && pu != null && pt != null && (pk > 0 || pu > 0 || pt > 0)
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.sp_an_calibrate_title)) },
         text = {

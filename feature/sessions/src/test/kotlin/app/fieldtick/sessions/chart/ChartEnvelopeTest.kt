@@ -1,6 +1,6 @@
 package app.fieldtick.sessions.chart
 
-import app.fieldtick.data.db.ChartPoint
+import app.fieldtick.model.ChartPoint
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 

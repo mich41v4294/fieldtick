@@ -22,7 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fieldtick.R
-import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.model.FindVisibility
 import app.fieldtick.live.LiveUiState
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.ui.common.currentLocale

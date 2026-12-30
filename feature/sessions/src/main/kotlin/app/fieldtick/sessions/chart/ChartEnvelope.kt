@@ -1,6 +1,6 @@
 package app.fieldtick.sessions.chart
 
-import app.fieldtick.data.db.ChartPoint
+import app.fieldtick.model.ChartPoint
 import app.fieldtick.model.chart.Axis
 import app.fieldtick.model.chart.BucketStats
 import app.fieldtick.model.chart.Series

@@ -18,7 +18,7 @@ import app.fieldtick.audio.speech.RockPrompt
 import app.fieldtick.data.SessionStats
 import app.fieldtick.data.db.EventKinds
 import app.fieldtick.data.db.Find
-import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.model.FindVisibility
 import app.fieldtick.data.db.RockMeasurement
 import app.fieldtick.data.db.SessionSpectrumRow
 import app.fieldtick.data.db.SpectrumSnapshot

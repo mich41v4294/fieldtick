@@ -54,9 +54,9 @@ class FindRepository internal constructor(
         // Keeps the group level when the find stays not-public; a find made Public is shared with the group anyway.
         it.copy(isPrivate = isPrivate, shareWithGroup = isPrivate && it.shareWithGroup)
     }
-    suspend fun setVisibility(id: Long, visibility: app.fieldtick.data.db.FindVisibility) =
+    suspend fun setVisibility(id: Long, visibility: app.fieldtick.model.FindVisibility) =
         modify(id) { it.withVisibility(visibility) }
-    suspend fun setVisibility(ids: Collection<Long>, visibility: app.fieldtick.data.db.FindVisibility) {
+    suspend fun setVisibility(ids: Collection<Long>, visibility: app.fieldtick.model.FindVisibility) {
         ids.forEach { setVisibility(it, visibility) }
     }
     suspend fun markShared(id: Long, at: Long = nowWallMs()) = modify(id) { it.copy(sharedAt = at) }

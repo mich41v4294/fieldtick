@@ -3,11 +3,11 @@ package app.fieldtick.ui.records
 import app.fieldtick.data.FieldTickData
 import app.fieldtick.data.FindSort
 import app.fieldtick.data.RockSort
-import app.fieldtick.data.db.ChartPoint
+import app.fieldtick.model.ChartPoint
 import app.fieldtick.data.db.FieldTickDatabase
 import app.fieldtick.data.db.FindWithRock
 import app.fieldtick.data.db.RockMeasurement
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.model.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SessionEvent
 import app.fieldtick.data.db.SessionSummary
@@ -85,13 +85,13 @@ interface RecordsStore {
     suspend fun renameFind(id: Long, name: String, note: String)
     suspend fun setFindPrivate(id: Long, isPrivate: Boolean)
     /** Sets Private / Group / Public on every find in [ids]. */
-    suspend fun setFindVisibility(ids: Collection<Long>, visibility: app.fieldtick.data.db.FindVisibility)
+    suspend fun setFindVisibility(ids: Collection<Long>, visibility: app.fieldtick.model.FindVisibility)
 
     /**
      * Sets the level on every find in [ids], but only [shareIds] count as the user's explicit choice for group mode (the others
      * change here, and in the group only where they were shared already). "Only new" of the bulk-share confirmation.
      */
-    suspend fun setFindVisibility(ids: Collection<Long>, visibility: app.fieldtick.data.db.FindVisibility, shareIds: Collection<Long>) =
+    suspend fun setFindVisibility(ids: Collection<Long>, visibility: app.fieldtick.model.FindVisibility, shareIds: Collection<Long>) =
         setFindVisibility(ids, visibility)
 
     /** Of [ids], the finds from before the running group outing that a Group / Public choice would newly send to it. */
@@ -163,12 +163,12 @@ class FieldTickRecordsStore(
     override suspend fun findIdForUuid(uuid: String) = data.finds.idForUuid(uuid)
     override suspend fun renameFind(id: Long, name: String, note: String) { data.finds.rename(id, name, note); groupSync?.changed(id) }
     override suspend fun setFindPrivate(id: Long, isPrivate: Boolean) { data.finds.setPrivate(id, isPrivate); groupSync?.changed(id, visibilityChosen = true) }
-    override suspend fun setFindVisibility(ids: Collection<Long>, visibility: app.fieldtick.data.db.FindVisibility) {
+    override suspend fun setFindVisibility(ids: Collection<Long>, visibility: app.fieldtick.model.FindVisibility) {
         data.finds.setVisibility(ids, visibility)
         // An explicit level: Group / Public share the find with the outing even when automatic sharing is off (section 15).
         groupSync?.changed(ids, visibilityChosen = true)
     }
-    override suspend fun setFindVisibility(ids: Collection<Long>, visibility: app.fieldtick.data.db.FindVisibility, shareIds: Collection<Long>) {
+    override suspend fun setFindVisibility(ids: Collection<Long>, visibility: app.fieldtick.model.FindVisibility, shareIds: Collection<Long>) {
         data.finds.setVisibility(ids, visibility)
         val chosen = shareIds.toSet()
         groupSync?.changed(ids.filter { it in chosen }, visibilityChosen = true)

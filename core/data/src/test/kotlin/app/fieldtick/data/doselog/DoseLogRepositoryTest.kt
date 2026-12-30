@@ -2,7 +2,7 @@ package app.fieldtick.data.doselog
 
 import app.fieldtick.data.TestGraph
 import app.fieldtick.data.db.EventKinds
-import app.fieldtick.data.db.SamplePoint
+import app.fieldtick.data.db.SampleRow
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SessionEvent
 import com.google.common.truth.Truth.assertThat
@@ -90,7 +90,7 @@ class DoseLogRepositoryTest {
         // 1 s samples: 10.8 µSv/h in the first hour (0.003 µSv/s... dose only counted before midnight), nothing after
         g.db.sampleDao().insertAll(
             (0..7200 step 10).map { s ->
-                SamplePoint(sessionId = id, wallMs = start + s * 1000L, elapsedMs = 1_000L + s * 1000L, cps = 1.0, cpsErrPct = 1.0, doseRateMicroSvH = if (s <= 3600) 3.0 else 0.0)
+                SampleRow(sessionId = id, wallMs = start + s * 1000L, elapsedMs = 1_000L + s * 1000L, cps = 1.0, cpsErrPct = 1.0, doseRateMicroSvH = if (s <= 3600) 3.0 else 0.0)
             },
         )
         val inputs = repo().inputs(zone)

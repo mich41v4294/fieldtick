@@ -84,7 +84,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.fieldtick.data.db.FindVisibility
 import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtDialogConfirmButton
@@ -118,6 +117,7 @@ import app.fieldtick.sessions.ui.common.levelContentColor
 import app.fieldtick.sessions.ui.common.readableColor
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.common.visibilityLabel
+import app.fieldtick.model.FindVisibility
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.MainChain

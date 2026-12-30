@@ -25,7 +25,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
-import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.model.FindVisibility
 import app.fieldtick.designsystem.FieldTickTheme
 import app.fieldtick.live.LiveActions
 import app.fieldtick.live.LiveSamples

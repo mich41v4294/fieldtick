@@ -88,6 +88,6 @@ class AppCarEnginePort(
     }
 }
 
-internal fun app.fieldtick.data.db.SamplePoint.toDriveSample() = DriveSample(
+internal fun app.fieldtick.model.SamplePoint.toDriveSample() = DriveSample(
     wallMs = wallMs, cps = cps, doseRateMicroSvH = doseRateMicroSvH, lat = lat, lon = lon, accuracyM = accuracyM, altitudeM = altitudeM,
 )

@@ -85,7 +85,7 @@ import java.util.UUID
  *   Purely additive auto-migration (one new table): existing sessions simply have no slices.
  */
 @Database(
-    entities = [Session::class, SamplePoint::class, SessionEvent::class, Find::class, RockMeasurement::class, SpectrumSnapshot::class, CustomMapLayerRecord::class, HeatCellRow::class, HeatState::class, VoiceNote::class, CheckSourceRecord::class, CheckRunRecord::class, CoverageCellRow::class, CoverageState::class, CoverageRemoteRow::class, SurveyArea::class, GroupRow::class, GroupMemberRow::class, GroupOutingRow::class, GroupEventRow::class, GroupSeqRow::class, GroupEquivocationRow::class, GroupTrackPointRow::class, GroupFindRow::class, GroupCoverageRow::class, GroupSweepRow::class, GroupBlobRow::class, GroupKvRow::class, GroupMetaRow::class, GroupSeedRow::class, OutingArchiveRow::class, SessionSpectrumRow::class],
+    entities = [Session::class, SampleRow::class, SessionEvent::class, Find::class, RockMeasurement::class, SpectrumSnapshot::class, CustomMapLayerRecord::class, HeatCellRow::class, HeatState::class, VoiceNote::class, CheckSourceRecord::class, CheckRunRecord::class, CoverageCellRow::class, CoverageState::class, CoverageRemoteRow::class, SurveyArea::class, GroupRow::class, GroupMemberRow::class, GroupOutingRow::class, GroupEventRow::class, GroupSeqRow::class, GroupEquivocationRow::class, GroupTrackPointRow::class, GroupFindRow::class, GroupCoverageRow::class, GroupSweepRow::class, GroupBlobRow::class, GroupKvRow::class, GroupMetaRow::class, GroupSeedRow::class, OutingArchiveRow::class, SessionSpectrumRow::class],
     version = FieldTickDatabase.VERSION,
     exportSchema = true,
     autoMigrations = [

@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import app.fieldtick.model.ChartPoint
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -108,17 +109,17 @@ internal const val DOWNSAMPLE_SQL =
 
 @Dao
 interface SampleDao {
-    @Insert suspend fun insertAll(samples: List<SamplePoint>)
+    @Insert suspend fun insertAll(samples: List<SampleRow>)
 
     @Query("SELECT * FROM samples WHERE sessionId = :sessionId ORDER BY wallMs, rowId")
-    suspend fun all(sessionId: Long): List<SamplePoint>
+    suspend fun all(sessionId: Long): List<SampleRow>
 
     /** Keyset pagination for streaming exports: rows with rowId > [afterRowId], in insertion order. */
     @Query("SELECT * FROM samples WHERE sessionId = :sessionId AND rowId > :afterRowId ORDER BY rowId LIMIT :limit")
-    suspend fun page(sessionId: Long, afterRowId: Long, limit: Int): List<SamplePoint>
+    suspend fun page(sessionId: Long, afterRowId: Long, limit: Int): List<SampleRow>
 
     @Query("SELECT * FROM samples WHERE sessionId = :sessionId AND wallMs BETWEEN :fromMs AND :toMs ORDER BY wallMs, rowId")
-    fun observeRange(sessionId: Long, fromMs: Long, toMs: Long): Flow<List<SamplePoint>>
+    fun observeRange(sessionId: Long, fromMs: Long, toMs: Long): Flow<List<SampleRow>>
 
     @Query(DOWNSAMPLE_SQL)
     fun observeDownsampled(sessionId: Long, fromMs: Long, toMs: Long, bucketMs: Long): Flow<List<ChartPoint>>

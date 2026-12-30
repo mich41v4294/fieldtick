@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -30,6 +29,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.data.coverage.LineAction
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.map.GeoMath
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
@@ -55,7 +55,7 @@ internal fun ProposalCard(c: CoverageSweepController, p: ProposalUi, modifier: M
         }
     }
     p.replacing?.let { running ->
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = c::cancelReplace,
             title = { Text(stringResource(R.string.ft_cov_prop_replace_title)) },
             text = { Text(stringResource(R.string.ft_cov_prop_replace_body, running)) },
@@ -69,8 +69,10 @@ internal fun ProposalCard(c: CoverageSweepController, p: ProposalUi, modifier: M
 @Composable
 internal fun LineCard(c: CoverageSweepController, l: LineUi, modifier: Modifier) {
     val locale = LocalConfiguration.current.locales[0]
-    ToolCard(modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-        Text(stringResource(R.string.ft_cov_sweep_next, l.index + 1, l.total), style = MaterialTheme.typography.titleMedium)
+    ToolCard(
+        modifier.semantics { liveRegion = LiveRegionMode.Polite }, onClose = c::closeLine,
+        title = stringResource(R.string.ft_cov_sweep_next, l.index + 1, l.total),
+    ) {
         Text(
             when {
                 l.done -> stringResource(R.string.ft_cov_line_done)
@@ -82,7 +84,6 @@ internal fun LineCard(c: CoverageSweepController, l: LineUi, modifier: Modifier)
             style = MaterialTheme.typography.bodyMedium,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalButton(onClick = c::closeLine, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.ft_cov_close)) }
             Spacer(Modifier.weight(1f))
             when (l.action) {
                 LineAction.CLAIM -> Button(onClick = { c.claimSelectedLine(true) }, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.ft_cov_line_claim)) }

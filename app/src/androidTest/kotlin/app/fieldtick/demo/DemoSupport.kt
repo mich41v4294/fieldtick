@@ -10,6 +10,7 @@ import android.widget.Toast
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -117,14 +118,23 @@ internal class Demo {
 
     /** Taps the first object matching [sel]; returns false (and logs) when it never shows up. */
     fun tap(sel: BySelector, timeoutMs: Long = 8_000): Boolean {
-        val o = find(sel, timeoutMs)
-        if (o == null) {
-            Log.w(TAG, "not found: $sel")
-            return false
+        // Compose may recompose the node between find() and click() (StaleObjectException): find it again and retry.
+        repeat(STALE_RETRIES) { attempt ->
+            val o = find(sel, timeoutMs)
+            if (o == null) {
+                Log.w(TAG, "not found: $sel")
+                return false
+            }
+            try {
+                o.click()
+                device.waitForIdle()
+                return true
+            } catch (e: StaleObjectException) {
+                Log.w(TAG, "stale on click (attempt ${attempt + 1}): $sel", e)
+                device.waitForIdle()
+            }
         }
-        o.click()
-        device.waitForIdle()
-        return true
+        return false
     }
 
     fun tapRes(name: String, timeoutMs: Long = 8_000): Boolean = tap(text(str(name)), timeoutMs)
@@ -179,5 +189,6 @@ internal class Demo {
 
     companion object {
         const val TAG = "FieldTickDemo"
+        private const val STALE_RETRIES = 3
     }
 }

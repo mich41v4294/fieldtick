@@ -1,5 +1,6 @@
 package app.fieldtick.model.board
 
+import app.fieldtick.codec.toHex
 import java.security.MessageDigest
 
 /*
@@ -18,7 +19,7 @@ object ArchiveKeys {
 
     private fun digest(kind: String, a: String, b: String, bytes: Int): String {
         val d = MessageDigest.getInstance("SHA-256").digest("ft-archive:$kind:$a:$b".toByteArray(Charsets.UTF_8))
-        return buildString { for (i in 0 until bytes) append("%02x".format(d[i].toInt() and 0xFF)) }
+        return d.copyOf(bytes).toHex()
     }
 }
 

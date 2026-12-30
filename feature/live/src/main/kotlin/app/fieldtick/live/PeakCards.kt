@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -35,7 +34,6 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -57,6 +55,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.fieldtick.designsystem.FtMapSheet
+import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtTonalButton
 
 private fun sideText(side: PeakSideUi?): Int = when (side) {
@@ -93,56 +93,53 @@ internal fun PeakCard(peak: PeakUiState, actions: LiveActions, modifier: Modifie
     val u = peak.unavailable
     if (!peak.enabled || (e == null && u == null)) return
     val tokens = LocalLiveTokens.current
-    LiveCard(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.tertiaryContainer) {
-        Column(Modifier.padding(tokens.pad), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Rounded.MyLocation, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer)
-                val headline = if (e != null) peakHeadline(e) else stringResource(R.string.live_peak_na_title)
-                val detail = if (e != null) {
-                    val within = stringResource(R.string.live_peak_estimated, LiveFormat.distance(e.radiusM.coerceAtLeast(1.0)))
-                    if (e.inside) within + " " + stringResource(R.string.live_peak_inside) else within
-                } else unavailableText(u!!)
-                Column(
-                    Modifier.weight(1f).semantics(mergeDescendants = true) {
-                        liveRegion = LiveRegionMode.Polite
-                        contentDescription = "$headline. $detail"
-                    },
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(headline, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.semantics { heading() })
-                    Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
-                }
-                IconButton(onClick = actions.onPeakDismiss, modifier = Modifier.size(tokens.touch)) {
-                    Icon(Icons.Rounded.Close, stringResource(R.string.live_peak_dismiss), tint = MaterialTheme.colorScheme.onTertiaryContainer)
-                }
+    val headline = if (e != null) peakHeadline(e) else stringResource(R.string.live_peak_na_title)
+    val detail = if (e != null) {
+        val within = stringResource(R.string.live_peak_estimated, LiveFormat.distance(e.radiusM.coerceAtLeast(1.0)))
+        if (e.inside) within + " " + stringResource(R.string.live_peak_inside) else within
+    } else unavailableText(u!!)
+    // The shared map window: handle, close button and pull-down-to-close all dismiss the estimate like the old close icon.
+    FtMapSheet(
+        onClose = actions.onPeakDismiss,
+        modifier = modifier,
+        closeLabel = stringResource(R.string.live_peak_dismiss),
+        header = {
+            Icon(Icons.Rounded.MyLocation, null, Modifier.padding(top = FtSpacing.xs, end = FtSpacing.m).size(32.dp), tint = MaterialTheme.colorScheme.tertiary)
+            Column(
+                Modifier.weight(1f).padding(top = FtSpacing.xs + FtSpacing.xxs).semantics(mergeDescendants = true) {
+                    liveRegion = LiveRegionMode.Polite
+                    contentDescription = "$headline. $detail"
+                },
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(headline, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        },
+        actions = {
             if (e != null) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = actions.onPeakNavigate, modifier = Modifier.heightIn(min = tokens.touch)) {
-                        Icon(Icons.Rounded.Navigation, null, Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.live_peak_navigate))
-                    }
-                    FilledTonalButton(onClick = actions.onPinpointStart, modifier = Modifier.heightIn(min = tokens.touch)) {
-                        Icon(Icons.Rounded.MyLocation, null, Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.live_peak_pinpoint))
-                    }
-                    FtTonalButton(onClick = actions.onPeakMarkFind, modifier = Modifier.heightIn(min = tokens.touch)) {
-                        Icon(Icons.Rounded.AddLocationAlt, null, Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.live_peak_mark))
-                    }
+                Button(onClick = actions.onPeakNavigate, modifier = Modifier.heightIn(min = tokens.touch)) {
+                    Icon(Icons.Rounded.Navigation, null, Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.live_peak_navigate))
+                }
+                FilledTonalButton(onClick = actions.onPinpointStart, modifier = Modifier.heightIn(min = tokens.touch)) {
+                    Icon(Icons.Rounded.MyLocation, null, Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.live_peak_pinpoint))
+                }
+                FtTonalButton(onClick = actions.onPeakMarkFind, modifier = Modifier.heightIn(min = tokens.touch)) {
+                    Icon(Icons.Rounded.AddLocationAlt, null, Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.live_peak_mark))
                 }
             } else {
-                Row(Modifier.align(Alignment.End)) {
-                    FtTonalButton(onClick = actions.onPeakLocate, modifier = Modifier.heightIn(min = tokens.touch)) {
-                        Text(stringResource(R.string.live_peak_retry))
-                    }
+                FtTonalButton(onClick = actions.onPeakLocate, modifier = Modifier.heightIn(min = tokens.touch)) {
+                    Text(stringResource(R.string.live_peak_retry))
                 }
             }
-        }
-    }
+        },
+    ) {}
 }
 
 /**

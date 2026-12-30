@@ -56,9 +56,6 @@ data class PlanParams(
     }
 }
 
-/** A proposal waiting for this member's decision. */
-data class SweepProposal(val plan: GroupSweepPlan, val proposerName: String)
-
 /** What the controller has to do after the tracker looked at the outing's plan. */
 sealed interface ProposalEffect {
     data object Nothing : ProposalEffect

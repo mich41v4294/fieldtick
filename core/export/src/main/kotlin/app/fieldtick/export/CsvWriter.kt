@@ -1,5 +1,6 @@
 package app.fieldtick.export
 
+import app.fieldtick.codec.Csv
 import java.io.OutputStream
 import java.io.Writer
 
@@ -68,17 +69,12 @@ object CsvWriter {
         java.io.StringWriter().also { write(samples, it, delimiter) }.toString()
 
     /** RFC 4180 quoting of one field. */
-    fun quote(field: String, delimiter: Char = ','): String =
-        if (field.any { it == delimiter || it == '"' || it == '\r' || it == '\n' }) {
-            "\"" + field.replace("\"", "\"\"") + "\""
-        } else {
-            field
-        }
+    fun quote(field: String, delimiter: Char = ','): String = Csv.quote(field, delimiter)
 
     private fun num(v: Double?, decimals: Int) = if (v == null || !v.isFinite()) "" else ExportFormat.decimal(v, decimals)
 
     private fun text(v: String?, guard: Boolean): String {
         if (v.isNullOrEmpty()) return ""
-        return if (guard && v[0] in "=+-@\t\r") "'$v" else v
+        return if (guard) Csv.guard(v) else v
     }
 }

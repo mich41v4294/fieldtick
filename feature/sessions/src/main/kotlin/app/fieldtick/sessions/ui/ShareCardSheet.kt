@@ -29,14 +29,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,6 +53,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.export.FindCard
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.SharingConfig
@@ -282,7 +281,7 @@ fun ShareCardSheet(
     onDismiss: () -> Unit,
     blockedMessage: String? = null,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    FtModalSheet(onDismissRequest = onDismiss, scrollContent = false, padContent = false) {
         ShareCardContent(find, display, blurMeters, placeName, { onShare(it); onDismiss() }, Modifier.navigationBarsPadding(), blockedMessage)
     }
 }

@@ -3,7 +3,6 @@ package app.fieldtick.audio
 import android.os.SystemClock
 import app.fieldtick.audio.synth.Earcon
 import app.fieldtick.audio.synth.IntensityMap
-import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.SoundMode
 import app.fieldtick.model.Trend
 import kotlinx.coroutines.CoroutineScope
@@ -105,21 +104,6 @@ class AudioDemo(
     /** Plays one earcon. */
     fun playEarcon(e: Earcon, alsoOnSpeaker: Boolean = false) = outputs.engine.playEarcon(e, alsoOnSpeaker)
 
-    /** Plays all earcons in sequence with a pause, so they can be compared. */
-    fun playAllEarcons(gapMs: Long = 900): Job {
-        job?.cancel()
-        gate.resume()
-        outputs.start()
-        return scope.launch {
-            for (e in Earcon.entries) {
-                gate.await()
-                if (!isActive) break
-                outputs.engine.playEarcon(e)
-                delay(outputs.engine.earconDurationMs(e) + gapMs)
-            }
-        }.also { job = it }
-    }
-
     /** Speaks a sample reading in the current language. */
     fun speakSampleReading() {
         outputs.start()
@@ -130,35 +114,6 @@ class AudioDemo(
             ),
         )
         outputs.announceNow()
-    }
-
-    /** Plays a representative alert of each kind (earcon + phrase), spaced out. */
-    fun playAllAlerts(gapMs: Long = 4_500): Job {
-        job?.cancel()
-        gate.resume()
-        outputs.start()
-        val alerts = listOf(
-            AudioAlert(AlertKind.DOSE_RATE, AlarmLevel.NOTICE, doseRateMicroSvH = 1.2),
-            AudioAlert(AlertKind.DOSE_RATE, AlarmLevel.WARNING, doseRateMicroSvH = 12.0),
-            AudioAlert(AlertKind.DOSE_RATE, AlarmLevel.DANGER, doseRateMicroSvH = 130.0),
-            AudioAlert(AlertKind.RELATIVE, AlarmLevel.NOTICE, backgroundRatio = 3.4),
-            AudioAlert(AlertKind.RELATIVE, AlarmLevel.WARNING, backgroundRatio = 11.0),
-            AudioAlert(AlertKind.HOTSPOT, AlarmLevel.NOTICE, sigma = 5.0),
-            AudioAlert(AlertKind.NO_DATA, AlarmLevel.WARNING),
-            AudioAlert(AlertKind.CONNECTION_LOST, AlarmLevel.CONNECTION_LOST),
-            AudioAlert(AlertKind.CONNECTION_RESTORED, AlarmLevel.NONE),
-            AudioAlert(AlertKind.DETECTOR_BATTERY, AlarmLevel.WARNING, percent = 20),
-            AudioAlert(AlertKind.SESSION_DOSE, AlarmLevel.NOTICE, doseMicroSv = 10.0),
-            AudioAlert(AlertKind.BACK_TO_NORMAL, AlarmLevel.NONE, doseRateMicroSvH = 0.15),
-        )
-        return scope.launch {
-            for (a in alerts) {
-                gate.await()
-                if (!isActive) break
-                outputs.onAlert(a, force = true)
-                delay(gapMs)
-            }
-        }.also { job = it }
     }
 
     /** Stops whatever demo is running. */

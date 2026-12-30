@@ -45,5 +45,4 @@ dependencies {
     testImplementation(libs.truth)
     testImplementation(libs.robolectric)
     testImplementation(platform(libs.compose.bom))
-    testImplementation(libs.compose.ui.test.junit4)
 }

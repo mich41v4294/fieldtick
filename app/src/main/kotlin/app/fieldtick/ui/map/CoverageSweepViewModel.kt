@@ -78,15 +78,17 @@ internal class PrefsProposalMemory(
     context: android.content.Context,
     private val detailsFile: java.io.File = java.io.File(context.applicationContext.noBackupFilesDir, DETAILS_FILE),
     private val writer: java.util.concurrent.Executor = WRITER,
-    /** The preferences file of the plan ids; tests use their own so the app's start-up purge of group preferences cannot race them. */
-    prefsName: String = PREFS,
+    /** The store of the plan ids; tests use their own so the app's start-up purge of group preferences cannot race them. */
+    private val prefs: app.fieldtick.prefs.KeyValueStore =
+        app.fieldtick.prefs.SharedPreferencesKeyValueStore.open(context, app.fieldtick.prefs.PrefsFiles.SWEEP_PROPOSALS),
 ) : app.fieldtick.data.coverage.ProposalMemory {
-    private val prefs = context.applicationContext.getSharedPreferences(prefsName, android.content.Context.MODE_PRIVATE)
-
     override fun load(): Pair<List<String>, List<String>> = split(prefs.getString(DECLINED, null)) to split(prefs.getString(STOPPED, null))
 
     override fun save(declined: List<String>, stopped: List<String>) {
-        prefs.edit().putString(DECLINED, declined.joinToString(",")).putString(STOPPED, stopped.joinToString(",")).apply()
+        prefs.edit {
+            putString(DECLINED, declined.joinToString(","))
+            putString(STOPPED, stopped.joinToString(","))
+        }
     }
 
     override fun loadDeclinedDetails(): List<app.fieldtick.data.coverage.DeclinedRecord> =
@@ -110,8 +112,7 @@ internal class PrefsProposalMemory(
     private fun split(s: String?) = s?.split(',')?.filter { it.isNotBlank() } ?: emptyList()
 
     companion object {
-        /** Purged with the other group preferences ([app.fieldtick.ui.group.GroupRuntime] GROUP_PREFS). */
-        const val PREFS = "sweep_proposals"
+        // The ids live in `PrefsFiles.SWEEP_PROPOSALS`, purged with the other group preferences ([app.fieldtick.ui.group.GroupRuntime] GROUP_PREFS).
         private const val DECLINED = "declined"
         private const val STOPPED = "stopped"
         /** The same file the restore and identity wipe delete ([app.fieldtick.data.group.GroupDirs.declinedProposalsFile]). */

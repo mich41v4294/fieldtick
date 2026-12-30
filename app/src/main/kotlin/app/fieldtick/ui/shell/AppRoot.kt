@@ -157,6 +157,7 @@ fun FieldTickAppRoot(
     val inPictureInPicture = app.fieldtick.ui.pip.rememberInPictureInPicture()
     FieldTickTheme(display = state.display) {
         SystemBarsFollowTheme()
+        app.fieldtick.designsystem.SyncWindowBackground()
         ProvideTickingNow {
             Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.surface) {
                 when {

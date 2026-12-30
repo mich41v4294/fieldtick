@@ -3,16 +3,12 @@ package app.fieldtick.ui.map
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.unit.Dp
 import app.fieldtick.community.data.CommunityImageLoader
 import app.fieldtick.community.ui.GalleryPhoto
@@ -33,7 +29,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -43,7 +38,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -55,7 +49,9 @@ import app.fieldtick.R
 import app.fieldtick.map.CustomPointInfo
 import app.fieldtick.map.IndexingLayer
 import java.util.Locale
+import app.fieldtick.designsystem.FtMapDetailSheet
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.ftMinTouchTarget
 
 /**
  * Details of a tapped imported-layer waypoint, like a place card: title, layer and position, the photos the file links
@@ -83,82 +79,55 @@ internal fun CustomPointCallout(
         info.layerName.isBlank() -> where
         else -> info.layerName + " · " + where
     }
-    Card(
-        modifier = modifier.heightIn(max = maxHeight),
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    FtMapDetailSheet(
+        title = title,
+        subtitle = subtitle,
+        onClose = onClose,
+        closeLabel = stringResource(R.string.ft_map_find_callout_close),
+        maxHeight = maxHeight,
+        modifier = modifier,
+        actions = if (onNavigate == null && onShare == null) null else ({
+            if (onNavigate != null) FtTonalButton(onClick = onNavigate) { Text(stringResource(R.string.ft_nav_to)) }
+            if (onShare != null) IconButton(onClick = onShare, modifier = Modifier.size(ftMinTouchTarget())) { Icon(Icons.Rounded.Share, stringResource(R.string.geo_share_cd)) }
+        }),
     ) {
-        Column(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (subtitle.isNotBlank()) {
-                        Text(
-                            subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.ft_map_find_callout_close)) }
-            }
-            val scroll = rememberScrollState()
-            Column(
-                Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(end = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                val photos = d.photos
-                if (photos.isNotEmpty()) {
-                    val hosts = photos.map { it.host }.filter { it.isNotEmpty() }.distinct()
-                    PhotoGallery(
-                        photos = photos.map { GalleryPhoto(it.url, it.url, it.label) },
-                        title = title,
-                        loader = photoLoader,
-                        caption = hosts.takeIf { it.isNotEmpty() }?.let {
-                            stringResource(R.string.ft_map_point_photos_from, it.take(2).joinToString(", "))
-                        },
-                        credit = hosts.firstOrNull(),
-                        onOpenExternal = onOpenLink,
-                        height = 128.dp,
-                    )
-                }
-                if (d.text.isNotBlank()) {
-                    SelectionContainer { Text(d.text, style = MaterialTheme.typography.bodyMedium) }
-                }
-                if (d.fields.isNotEmpty()) PointFields(d.fields)
-                val links = d.otherLinks
-                if (links.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        for (l in links) {
-                            AssistChip(
-                                onClick = { onOpenLink?.invoke(l.url) },
-                                enabled = onOpenLink != null,
-                                label = { Text(l.label.ifBlank { l.host }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(AssistChipDefaults.IconSize)) },
-                                modifier = Modifier.semantics { contentDescription = "${l.label.ifBlank { l.host }}, ${l.host}" },
-                            )
-                        }
-                    }
-                    Text(
-                        stringResource(R.string.ft_map_point_links_open, links.map { it.host }.filter { it.isNotEmpty() }.distinct().take(2).joinToString(", ")),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        val photos = d.photos
+        if (photos.isNotEmpty()) {
+            val hosts = photos.map { it.host }.filter { it.isNotEmpty() }.distinct()
+            PhotoGallery(
+                photos = photos.map { GalleryPhoto(it.url, it.url, it.label) },
+                title = title,
+                loader = photoLoader,
+                caption = hosts.takeIf { it.isNotEmpty() }?.let {
+                    stringResource(R.string.ft_map_point_photos_from, it.take(2).joinToString(", "))
+                },
+                credit = hosts.firstOrNull(),
+                onOpenExternal = onOpenLink,
+                height = 128.dp,
+            )
+        }
+        if (d.text.isNotBlank()) {
+            SelectionContainer { Text(d.text, style = MaterialTheme.typography.bodyMedium) }
+        }
+        if (d.fields.isNotEmpty()) PointFields(d.fields)
+        val links = d.otherLinks
+        if (links.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (l in links) {
+                    AssistChip(
+                        onClick = { onOpenLink?.invoke(l.url) },
+                        enabled = onOpenLink != null,
+                        label = { Text(l.label.ifBlank { l.host }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(AssistChipDefaults.IconSize)) },
+                        modifier = Modifier.semantics { contentDescription = "${l.label.ifBlank { l.host }}, ${l.host}" },
                     )
                 }
             }
-            if (onNavigate != null || onShare != null) {
-                FlowRow(
-                    Modifier.padding(end = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (onNavigate != null) FtTonalButton(onClick = onNavigate) { Text(stringResource(R.string.ft_nav_to)) }
-                    if (onShare != null) IconButton(onClick = onShare) { Icon(Icons.Rounded.Share, stringResource(R.string.geo_share_cd)) }
-                }
-            }
+            Text(
+                stringResource(R.string.ft_map_point_links_open, links.map { it.host }.filter { it.isNotEmpty() }.distinct().take(2).joinToString(", ")),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

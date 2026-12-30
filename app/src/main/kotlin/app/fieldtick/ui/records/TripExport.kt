@@ -1,5 +1,8 @@
 package app.fieldtick.ui.records
 
+import app.fieldtick.appinfo.AppInfo
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
 import app.fieldtick.data.db.FindVisibility
 import app.fieldtick.data.db.visibility
 import android.content.Context
@@ -132,19 +135,18 @@ internal class TripExportJob(
 
 /** The author name last typed in the "Share trip" sheet, remembered on this device only. */
 internal object TripSharePrefs {
-    private const val FILE = "trip_share"
     private const val AUTHOR = "author"
 
+    private fun store(context: Context) = SharedPreferencesKeyValueStore.open(context, PrefsFiles.TRIP_SHARE)
+
     fun author(context: Context): String =
-        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(AUTHOR, "").orEmpty()
+        store(context).getString(AUTHOR, "").orEmpty()
 
     fun saveAuthor(context: Context, author: String) {
-        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(AUTHOR, author.trim().take(80)).apply()
+        store(context).edit { putString(AUTHOR, author.trim().take(80)) }
     }
 
-    fun appVersion(context: Context): String = runCatching {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
-    }.getOrDefault("")
+    fun appVersion(context: Context): String = AppInfo.of(context).versionName
 }
 
 /**

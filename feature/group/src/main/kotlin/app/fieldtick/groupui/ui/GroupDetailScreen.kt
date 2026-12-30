@@ -2,6 +2,7 @@
 
 package app.fieldtick.groupui.ui
 
+import app.fieldtick.designsystem.FtAlertDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,6 @@ import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -333,7 +333,7 @@ private fun DetailList(
         val target = d.otherOutings.firstOrNull { it.id == id }
         val current = d.outing
         if (target == null || current == null) switchTo = null
-        else AlertDialog(
+        else FtAlertDialog(
             onDismissRequest = { switchTo = null },
             title = { Text(stringResource(R.string.ft_grp_switch_title, target.name)) },
             text = { Text(stringResource(R.string.ft_grp_switch_body, current.name)) },
@@ -554,7 +554,7 @@ internal fun MemberRow(m: MemberUi, now: Long, canRemove: Boolean, onClick: (() 
 
 @Composable
 internal fun ConfirmDialog(title: String, body: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(body) },
@@ -566,20 +566,20 @@ internal fun ConfirmDialog(title: String, body: String, confirm: String, onConfi
 @Composable
 private fun StartOutingDialog(suggested: String, sessionRunning: Boolean, onStart: (String, Boolean) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(suggested) }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.ft_grp_start_outing)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = name, onValueChange = { name = it.take(GroupFormat.NAME_MAX) }, singleLine = true,
+                    value = name, onValueChange = { name = it.take(GroupFormat.OUTING_NAME_MAX) }, singleLine = true,
                     label = { Text(stringResource(R.string.ft_grp_outing_name)) }, modifier = Modifier.fillMaxWidth(),
                 )
                 StartOutingInfo(sessionRunning)
             }
         },
         confirmButton = {
-            FtDialogConfirmButton(onClick = { onStart(name, true) }, enabled = GroupFormat.cleanName(name).isNotEmpty()) { Text(stringResource(R.string.ft_grp_start_action)) }
+            FtDialogConfirmButton(onClick = { onStart(name, true) }, enabled = GroupFormat.cleanOutingName(name).isNotEmpty()) { Text(stringResource(R.string.ft_grp_start_action)) }
         },
         dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.ft_grp_cancel)) } },
     )

@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -69,6 +68,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.SourceHint
 import app.fieldtick.designsystem.FtBackButton
@@ -146,7 +147,7 @@ fun SpectrumListScreen(state: SpectrumListUiState, actions: SpectrumListActions,
     }
     deleteId?.let { id ->
         val item = state.items.firstOrNull { it.id == id }
-        if (item == null) deleteId = null else AlertDialog(
+        if (item == null) deleteId = null else FtAlertDialog(
             onDismissRequest = { deleteId = null },
             icon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
             title = { Text(stringResource(R.string.sp_delete_title, item.name)) },
@@ -243,7 +244,7 @@ private fun HintBadge(hint: SourceHint?, confidence: HintConfidence?, dark: Bool
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            if (hint == null || hint == SourceHint.NONE || confidence == HintConfidence.INSUFFICIENT) "—" else Fmt.hintShort(hint),
+            if (hint == null || hint == SourceHint.NONE || confidence == HintConfidence.INSUFFICIENT) UnitFormat.DASH else Fmt.hintShort(hint),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
             color = if (weak) c.copy(alpha = 0.7f) else c,
@@ -296,7 +297,7 @@ private fun Overflow(
 @Composable
 private fun RenameDialog(current: String, onDismiss: () -> Unit, onRename: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf(current) }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.DriveFileRenameOutline, contentDescription = null) },
         title = { Text(stringResource(R.string.sp_rename_title)) },

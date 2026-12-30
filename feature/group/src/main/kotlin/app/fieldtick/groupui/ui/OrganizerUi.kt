@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -30,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.HistoryChoice
 import app.fieldtick.groupui.model.MemberUi
@@ -64,7 +64,7 @@ internal fun OrganizerConfirm(action: OrganizerAction, m: MemberUi, onConfirm: (
         OrganizerAction.STEP_DOWN -> Triple(stringResource(R.string.ft_grp_step_down_title), stringResource(R.string.ft_grp_step_down_body), stringResource(R.string.ft_grp_step_down))
         OrganizerAction.HAND_OVER -> Triple(stringResource(R.string.ft_grp_hand_over_title, m.name), stringResource(R.string.ft_grp_hand_over_body, m.name), stringResource(R.string.ft_grp_hand_over_confirm))
     }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(body) },

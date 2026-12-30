@@ -194,7 +194,7 @@ fun RockCompareScreen(
     }
 }
 
-private const val DASH = "–"
+private const val DASH = app.fieldtick.model.UnitFormat.DASH
 
 /** "Rock score · net at contact" is jargon: the info icon explains it in a sentence or two. */
 @Composable

@@ -1,5 +1,6 @@
 package app.fieldtick.integration.mqtt
 
+import app.fieldtick.codec.toHex
 import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
@@ -80,7 +81,7 @@ object TlsSupport {
 
     /** Computes lowercase hex SHA-256 fingerprint of [cert]'s DER encoding. */
     fun sha256Hex(cert: X509Certificate): String =
-        MessageDigest.getInstance("SHA-256").digest(cert.encoded).joinToString("") { "%02x".format(it) }
+        MessageDigest.getInstance("SHA-256").digest(cert.encoded).toHex()
 
     /** Strips colons, spaces, and `sha256/` prefix and lowercases the hex string. */
     fun normalizeFingerprint(raw: String?): String = raw.orEmpty()

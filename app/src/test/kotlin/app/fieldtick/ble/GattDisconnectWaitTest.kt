@@ -91,6 +91,53 @@ class GattDisconnectWaitTest {
         advanceTimeBy(2); runCurrent()
         assertThat(rig.gattIsOpen()).isFalse()
         assertThat(rig.logs.any { "no disconnect confirmation" in it }).isTrue()
+        // Then the (short) radio-link wait runs out too.
+        advanceTimeBy(1_001); runCurrent()
+        assertThat(closing.isCompleted).isTrue()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun Rig.aclReceivers() = shadowOf(ctx as Application).registeredReceivers
+        .count { it.intentFilter.hasAction(BluetoothDevice.ACTION_ACL_DISCONNECTED) }
+
+    @Test fun theAclReceiverIsUnregisteredAfterSuccessAndAfterTimeout() = runTest {
+        val ok = Rig().also { it.markConnected() }
+        val closing = async { ok.transport.closeAndAwaitDisconnect(3_000, aclTimeoutMs = 8_000) }
+        runCurrent(); ok.stackReportsDown(status = 0); runCurrent()
+        assertThat(ok.aclReceivers()).isEqualTo(1)
+        ok.aclDown(); runCurrent()
+        assertThat(closing.isCompleted).isTrue()
+        assertThat(ok.aclReceivers()).isEqualTo(0)
+
+        val slow = Rig().also { it.markConnected() }
+        val closing2 = async { slow.transport.closeAndAwaitDisconnect(3_000, aclTimeoutMs = 1_000) }
+        runCurrent(); slow.stackReportsDown(status = 0); runCurrent()
+        advanceTimeBy(1_001); runCurrent()
+        assertThat(closing2.isCompleted).isTrue()
+        assertThat(slow.aclReceivers()).isEqualTo(0)
+    }
+
+    /** A stop / restart / switch cancels the session job: the radio-link wait must not hold it up. */
+    @Test fun theRadioLinkWaitEndsAtOnceWhenTheSessionIsStopped() = runTest {
+        val rig = Rig().also { it.markConnected() }
+        val closing = async { rig.transport.closeAndAwaitDisconnect(3_000, aclTimeoutMs = 8_000) }
+        runCurrent(); rig.stackReportsDown(status = 0); runCurrent()
+        advanceTimeBy(500); runCurrent()
+        assertThat(closing.isCompleted).isFalse()
+        closing.cancel(); runCurrent()
+        assertThat(closing.isCompleted).isTrue() // no 8 s wait
+        assertThat(rig.gattIsOpen()).isFalse()
+        assertThat(rig.aclReceivers()).isEqualTo(0)
+    }
+
+    @Test fun aCancelDuringTheGattWaitStillReleasesTheClient() = runTest {
+        val rig = Rig().also { it.markConnected() }
+        val closing = async { rig.transport.closeAndAwaitDisconnect(3_000, aclTimeoutMs = 8_000) }
+        runCurrent()
+        closing.cancel(); runCurrent(); advanceTimeBy(3_001); runCurrent()
+        assertThat(closing.isCompleted).isTrue()
+        assertThat(rig.gattIsOpen()).isFalse()
+        assertThat(rig.aclReceivers()).isEqualTo(0)
     }
 
     /** The owner's dropouts: the client reports "down" in ~20 ms, the radio link only seconds later. */

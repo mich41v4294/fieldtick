@@ -55,6 +55,23 @@ class FtComponentsScreenshotTest {
     @Config(qualifiers = "cs-$TALL")
     @Test fun rows_cs() = shoot("rows_cs", 0)
 
+    @Test fun sheets_light() = shoot("sheets_light", 2)
+    @Test fun sheets_dark() = shoot("sheets_dark", 2, dark)
+
+    @Config(qualifiers = "cs-w360dp-h700dp-xxhdpi")
+    @Test fun dialog_destructive_cs() {
+        rule.setContent {
+            FieldTickTheme(display = DisplayConfig(dynamicColor = false)) {
+                FtAlertDialog(
+                    onDismissRequest = {}, title = "Smazat nález?", message = "Nález se smaže i ze skupiny. Tuto akci nelze vrátit zpět.",
+                    confirmLabel = "Smazat", onConfirm = {}, dismissLabel = "Zrušit", destructive = true,
+                )
+            }
+        }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/outputs/roborazzi/ft_dialog_destructive_cs.png")
+    }
+
     @Test fun rows_largefont() = shoot("rows_largefont", 0, fontScale = 1.6f)
     @Test fun feedback_largefont() = shoot("feedback_largefont", 1, fontScale = 1.6f)
     @Test fun rows_glove() = shoot("rows_glove", 0, DisplayConfig(dynamicColor = false, gloveMode = true))

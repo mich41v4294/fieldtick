@@ -8,10 +8,12 @@ import app.fieldtick.community.data.Capability
 import app.fieldtick.community.data.Coverage
 import app.fieldtick.community.data.valueOrNull
 import app.fieldtick.map.FieldTickMaps
+import app.fieldtick.net.FieldTickHttp
+import app.fieldtick.net.PoliteHostInterceptor
+import app.fieldtick.net.hostPolicy
 import app.fieldtick.map.OfflineMapManager
 import app.fieldtick.map.OfflineRequest
 import app.fieldtick.map.RegionState
-import app.fieldtick.map.pack.HostPolicy
 import app.fieldtick.map.pack.OfflinePack
 import app.fieldtick.map.pack.PackActivity
 import app.fieldtick.map.pack.PackItemKind
@@ -21,7 +23,6 @@ import app.fieldtick.map.pack.PackPorts
 import app.fieldtick.map.pack.PackRequest
 import app.fieldtick.map.pack.PackRunner
 import app.fieldtick.map.pack.PackStore
-import app.fieldtick.map.pack.PoliteHostInterceptor
 import app.fieldtick.map.pack.SkipReason
 import app.fieldtick.map.pack.StepResult
 import app.fieldtick.map.pack.StepState
@@ -49,7 +50,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import okhttp3.OkHttpClient
 import java.io.File
 import java.util.UUID
 
@@ -89,9 +89,9 @@ class OfflinePackController(private val app: Context) {
 
     private val demCache by lazy { DemCache(File(app.filesDir, "terrain")) }
     private val demRepo by lazy {
-        val client = OkHttpClient.Builder()
-            .addInterceptor(PoliteHostInterceptor(HostPolicy(minIntervalMs = 300, maxConcurrent = 1), isActive = { PackActivity.active }))
-            .build()
+        val client = FieldTickHttp.client {
+            addInterceptor(PoliteHostInterceptor(hostPolicy(minIntervalMs = 300, maxConcurrent = 1), isActive = { PackActivity.active }))
+        }
         TerrainRepository(demCache, DemFetcher(client, FieldTickMaps.defaultUserAgent(app)))
     }
 

@@ -164,6 +164,19 @@ sealed interface Target {
     }
 }
 
+/**
+ * Whether the detector may be mute on a radio link the phone still holds after a session attempt ended with [e]
+ * (null = clean end): this app gave up on it (stall, timeout, driver errors). Not when the link dropped, the firmware or
+ * MTU is unusable, or the coroutine was cancelled (user stop / switch). See `GattTransport.closeAndAwaitDisconnect`.
+ */
+internal fun linkMaybeMute(e: Throwable?): Boolean = when (e) {
+    null -> false
+    is DetectorLinkLostException, is UnsupportedFirmwareException, is MtuTooSmallException -> false
+    is kotlinx.coroutines.TimeoutCancellationException -> true
+    is CancellationException -> false
+    else -> true
+}
+
 /** True for any simulated target. */
 val Target.isSimulated: Boolean get() = this is Target.Simulator || this is Target.DriverSimulator
 
@@ -1159,7 +1172,7 @@ class DeviceSession(
                 } else {
                     unsupportedFirmware = e is UnsupportedFirmwareException
                     mtuTooSmall = e is MtuTooSmallException
-                    linkMaybeMute = e !is DetectorLinkLostException && !unsupportedFirmware && !mtuTooSmall
+                    linkMaybeMute = linkMaybeMute(e)
                     if (linkMaybeMute) gatt?.logContextBeforeStall()
                     val msg = if (unsupportedFirmware) "unsupported firmware: ${e.message} — update the detector with its vendor's app" else e.message
                     if (e !is BluetoothOffException) log("link error: ${e.javaClass.simpleName}: $msg")
@@ -1206,7 +1219,9 @@ class DeviceSession(
                 c?.let { conn -> withContext(NonCancellable) { runCatching { conn.close() } } }
                 runCatching { openable?.close() }
                 // Wait for the link to be really down before the next attempt connects (see closeAndAwaitDisconnect).
-                gatt?.let { g -> withContext(NonCancellable) { g.closeAndAwaitDisconnect(awaitRadioLink = linkMaybeMute) } }
+                // Only its GATT close is uninterruptible; the radio-link wait aborts at once when the session is stopped,
+                // restarted or switched (the job is cancelled), so a quick restart is not held up by it.
+                gatt?.let { g -> g.closeAndAwaitDisconnect(awaitRadioLink = linkMaybeMute) }
                 spp?.close()
                 managed?.close()
             }

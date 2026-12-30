@@ -165,7 +165,6 @@
     <string name="imp_msg_gpx_oom">Na import GPX není dost paměti. Zkuste menší soubor.</string>
     <string name="imp_msg_gpx_failed">Soubor GPX se nepodařilo importovat</string>
     <string name="imp_msg_gpx_invalid">Neplatný soubor GPX: XML je poškozené nebo neúplné.</string>
-    <string name="imp_msg_gpx_oom_mib">Toto zařízení nemá dost paměti na import souboru GPX o velikosti %1$d MiB. Zkuste menší soubor.</string>
     <string name="imp_msg_gpx_too_large">Soubor GPX překračuje limit %1$d MiB (%2$d bajtů); tento soubor má %3$d MiB.</string>
     <string name="imp_msg_gpx_empty">GPX neobsahuje žádné importovatelné geografické položky</string>
     <string name="imp_msg_img_find_missing">Vybraný nález už neexistuje.</string>

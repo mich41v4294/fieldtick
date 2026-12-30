@@ -1,5 +1,6 @@
 package app.fieldtick.ui.records
 
+import app.fieldtick.appinfo.AppInfo
 import app.fieldtick.data.db.FindVisibility
 import app.fieldtick.data.db.visibility
 import android.content.Context
@@ -142,9 +143,7 @@ internal object TripSharePrefs {
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(AUTHOR, author.trim().take(80)).apply()
     }
 
-    fun appVersion(context: Context): String = runCatching {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
-    }.getOrDefault("")
+    fun appVersion(context: Context): String = AppInfo.of(context).versionName
 }
 
 /**

@@ -30,7 +30,11 @@ After installing the prerequisites, run the normal build and test suite from the
 
 Generated documentation and screenshots have their own checks; see [Generated documentation](#generated-documentation) below.
 
-CI runs the heavy jobs (release build with R8, build configurations, README screenshots) only for pull requests that can
+Draft pull requests and pull requests whose base is not `main` (stacked pull requests) get the fast checks only (unit test
+shards, debug build and lint, generated docs, CodeQL, dependency review). The heavy jobs (emulator smoke tests, screenshot
+comparison, release build with R8, build configurations, README screenshots) run when the pull request is ready for review
+and targets `main`, and on `main`: mark it ready before you ask for a merge, and expect those results then.
+Of those, CI runs the release build, build configurations and README screenshots only for pull requests that can
 affect the app, so a documentation-only pull request is checked in a few minutes; a new push cancels the previous run of the
 same pull request, and `main` always runs everything. The tests of every module (including `tools/*`) run in the
 `Unit tests (core|feature|apps)` jobs, which also do the debug build and lint. Details: [CI speed and job slots](docs/RELEASING.md#ci-speed-and-job-slots).

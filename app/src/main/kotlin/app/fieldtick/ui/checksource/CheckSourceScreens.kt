@@ -1,6 +1,9 @@
 package app.fieldtick.ui.checksource
 
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtSnackbarHost
+import app.fieldtick.designsystem.FtEmptyState
+import app.fieldtick.designsystem.FtProgressBar
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,7 +24,6 @@ import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -30,7 +32,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -219,10 +220,7 @@ internal fun CheckSourceListScreen(state: CheckSourceUiState, vm: CheckSourceVie
         }
         if (state.loaded && state.sources.isEmpty()) {
             block("empty") {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(R.string.ft_cs_empty_title), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.ft_cs_empty_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                FtEmptyState(stringResource(R.string.ft_cs_empty_title), message = stringResource(R.string.ft_cs_empty_body))
             }
         } else {
             group("sources") {
@@ -337,7 +335,7 @@ private fun SourceDialog(initial: CheckSourceRecord?, onDismiss: () -> Unit, onC
     var half by rememberSaveable { mutableStateOf(initial?.halfLifeDays?.let { trimYears(it / DAYS_PER_YEAR, l) }.orEmpty()) }
     val years = half.trim().replace(',', '.').toDoubleOrNull()
     val halfInvalid = half.isNotBlank() && (years == null || years <= 0.0 || !years.isFinite())
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (initial == null) R.string.ft_cs_new_title else R.string.ft_cs_edit_title)) },
         text = {
@@ -470,7 +468,7 @@ internal fun CheckSourceDetailScreen(detail: DetailUi, state: CheckSourceUiState
     }
 
     if (editing) SourceDialog(source, onDismiss = { editing = false }) { name, note, half -> vm.updateSource(source.id, name, note, half) }
-    if (deleting) AlertDialog(
+    if (deleting) FtAlertDialog(
         onDismissRequest = { deleting = false },
         title = { Text(stringResource(R.string.ft_cs_delete_source_title, source.name)) },
         text = { Text(stringResource(R.string.ft_cs_delete_source_text)) },
@@ -478,7 +476,7 @@ internal fun CheckSourceDetailScreen(detail: DetailUi, state: CheckSourceUiState
         dismissButton = { FtDialogDismissButton(onClick = { deleting = false }) { Text(stringResource(R.string.ft_cs_cancel)) } },
     )
     deletingRun?.let { id ->
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { deletingRun = null },
             title = { Text(stringResource(R.string.ft_cs_delete_run_title)) },
             text = { Text(stringResource(R.string.ft_cs_delete_run_text)) },
@@ -587,7 +585,7 @@ fun CheckRunRoute(sourceId: Long, onBack: () -> Unit, onOpenHistory: (Long) -> U
 
     CheckRunScreen(state, vm, onBack = { if (active || state.step == RunStep.RESULT) confirmCancel = true else onBack() }, onOpenHistory = { onOpenHistory(sourceId) })
 
-    if (confirmCancel) AlertDialog(
+    if (confirmCancel) FtAlertDialog(
         onDismissRequest = { confirmCancel = false },
         title = { Text(stringResource(R.string.ft_cs_run_cancel_title)) },
         text = { Text(stringResource(R.string.ft_cs_run_cancel_text)) },
@@ -663,7 +661,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.counting(state: Check
                 body = stringResource(if (bgPhase) R.string.ft_cs_run_bg_body else R.string.ft_cs_run_src_body),
                 icon = Icons.Rounded.FactCheck,
             )
-            LinearProgressIndicator(progress = { state.progress?.fraction ?: 0f }, modifier = Modifier.fillMaxWidth())
+            FtProgressBar(progress = { state.progress?.fraction ?: 0f }, modifier = Modifier.fillMaxWidth())
             if (state.waitingForDetector) {
                 NoticeCard(NoticeKind.WARNING, title = stringResource(R.string.ft_cs_run_waiting_title), body = stringResource(R.string.ft_cs_run_waiting_body))
             }

@@ -1,5 +1,6 @@
 package app.fieldtick.group
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -72,7 +73,7 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
     private suspend fun dispatch(tr: GroupTransport, ev: TransportEvent) {
         try {
             if (ev is TransportEvent.Frame) frame(tr, ev) else e.lock.withLock { if (!stopped) handleEvent(tr, ev) }
-        } catch (ce: kotlinx.coroutines.CancellationException) {
+        } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {
             if (e.config.failFast) throw t
@@ -114,13 +115,23 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         e.lock.withLock { if (!stopped) s.finishBatch(pb.batch.id, applied, acks) }
     }
 
+    /** A transport call whose failure is ignored; cancellation is not a failure and keeps propagating. */
+    private suspend inline fun attempt(block: () -> Unit) {
+        try { block() } catch (ce: CancellationException) { throw ce } catch (_: Exception) {}
+    }
+
+    /** Closing or stopping a transport must finish even when the scope is being cancelled, or the other transports would stay up. */
+    private suspend inline fun teardown(crossinline block: suspend () -> Unit) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { try { block() } catch (_: Exception) {} }
+    }
+
     suspend fun stop() {
         stopped = true
         for (c in conns.values.toList()) closeConn(c, "stopped", notify = false)
         for (i in invites.toList()) i.closeInternal()
         for (j in joins.toList()) j.closeInternal()
         jobs.forEach { it.cancel() }; jobs.clear()
-        for (tr in transports) try { tr.stop() } catch (_: Exception) {}
+        for (tr in transports) teardown { tr.stop() }
     }
 
     private suspend fun handleEvent(tr: GroupTransport, ev: TransportEvent) {
@@ -244,14 +255,14 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         if (mode == DutyMode.IDLE) {
             if (flushing > 0) return // a leaving member's last frames are still on their way: stop the radios when they are out
             val sig = "idle"
-            if (force || sig != advertSignature) { advertSignature = sig; for (tr in transports) { e.power.mode(tr.id, DutyMode.IDLE, e.now(), restart = false); try { tr.stop() } catch (_: Exception) {} } }
+            if (force || sig != advertSignature) { advertSignature = sig; for (tr in transports) { e.power.mode(tr.id, DutyMode.IDLE, e.now(), restart = false); teardown { tr.stop() } } }
             return
         }
         if (advertHint == null) advertHint = GroupHint(crypto.random(GroupHint.SIZE))
         val sig = "$mode:$advertHint:${hints.map { it.toString() }.sorted().joinToString(",")}"
         if (!force && sig == advertSignature) return
         advertSignature = sig
-        for (tr in transports) { e.power.mode(tr.id, mode, t, restart = true); try { tr.start(LocalAdvert(advertHint, memberHint), hints, mode) } catch (_: Exception) {} }
+        for (tr in transports) { e.power.mode(tr.id, mode, t, restart = true); attempt { tr.start(LocalAdvert(advertHint, memberHint), hints, mode) } }
     }
 
     suspend fun onGroupsChanged() { if (!stopped) { dropLeftSessions(); refreshTransports() } }
@@ -339,7 +350,7 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
             return
         }
         // join attempts dial the inviter by its join hint
-        for (j in joins) if (!j.finished && !j.dialed && ev.hint in j.hints(b)) { j.dialed = true; j.peerKey = pk; try { tr.connect(ev.peer) } catch (_: Exception) {}; return }
+        for (j in joins) if (!j.finished && !j.dialed && ev.hint in j.hints(b)) { j.dialed = true; j.peerKey = pk; attempt { tr.connect(ev.peer) }; return }
         val ref = hintIndex[ev.hint] ?: return
         val gid = ref.group
         val rt = e.rts[gid] ?: return
@@ -391,7 +402,7 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         dialing.remove(pk)
         peerHints[pk] = ev.hint
         redial[pk] = m + cfg.redialMinMs
-        try { tr.connect(ev.peer) } catch (_: Exception) {}
+        attempt { tr.connect(ev.peer) }
     }
 
     private suspend fun onLinkUp(tr: GroupTransport, ev: TransportEvent.LinkUp) {
@@ -402,13 +413,13 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
             for (f in c.outbox) {
                 // a frame the transport can never carry must not be retried by dropping and redialling the link forever
                 if (f.size > tr.capabilities.maxFrameBytes) { e.linkLog.add("${e.now()} dropped oversized frame ${f.size}"); continue }
-                val ok = try { tr.send(ev.link, f) } catch (_: Exception) { false }
+                val ok = try { tr.send(ev.link, f) } catch (ce: CancellationException) { throw ce } catch (_: Exception) { false }
                 if (ok) e.power.tx(tr.id, f.size)
                 if (!ok) { e.lock.withLock { closeConn(c, "send failed", notify = false) }; break }
             }
             // frames still in the air (or in the transport's own buffers) get a moment before the link goes
             if (c.flushClose) {
-                kotlinx.coroutines.delay(LINGER_MS); try { tr.close(ev.link) } catch (_: Exception) {}
+                kotlinx.coroutines.delay(LINGER_MS); teardown { tr.close(ev.link) }
                 e.lock.withLock { flushing--; if (!stopped) refreshTransports() }
             }
         }
@@ -457,7 +468,7 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
         if (hadLive) lastLinkDropMs = e.mono()
         c.join?.onLinkDown()
         c.joinInviter?.onLinkDown()
-        if (!c.flushClose) scope.launch { try { if (notify) c.tr.close(c.link) } catch (_: Exception) {} }
+        if (!c.flushClose) scope.launch { if (notify) teardown { c.tr.close(c.link) } }
         val pk = "${c.tr.id}:${c.peer.id}"
         redial[pk] = e.mono() + cfg.redialMinMs
         scope.launch { e.lock.withLock { if (!stopped) { e.refreshState(); refreshTransports() } } }
@@ -495,7 +506,7 @@ internal class LinkManager(private val e: GroupEngine, private val transports: L
                 val tpk = "${r.w.tr.id}:${r.w.ev.peer.id}"
                 if (m >= (redial[tpk] ?: Long.MIN_VALUE)) {
                     dialing.remove(tpk); peerHints[tpk] = r.w.ev.hint; redial[tpk] = m + cfg.redialMinMs
-                    try { r.w.tr.connect(r.w.ev.peer) } catch (_: Exception) {}
+                    attempt { r.w.tr.connect(r.w.ev.peer) }
                 }
             }
         }

@@ -57,14 +57,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.fieldtick.R
 import app.fieldtick.ble.FoundDevice
-import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.levelColor
+import app.fieldtick.designsystem.levelInk
 import app.fieldtick.service.formatDose
 import app.fieldtick.engine.HistoryPoint
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.engine.WatchInfo
-import app.fieldtick.service.formatRatio
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.LinkState
+import app.fieldtick.model.UnitFormat
 import kotlin.math.max
 
 data class DebugActions(
@@ -173,10 +174,10 @@ private fun RockCard(state: SurveyState) {
     val r = state.rock.result ?: return
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.dbg_rock_title, state.rock.phase?.toString() ?: "–"), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.dbg_rock_title, state.rock.phase?.toString() ?: UnitFormat.DASH), style = MaterialTheme.typography.titleSmall)
             Text(stringResource(R.string.dbg_rock_dose, formatDose(r.grossMicroSvH), formatDose(r.netMicroSvH), formatDose(r.netMicroSvHSigma)), style = MaterialTheme.typography.bodyMedium)
-            r.ratio?.let { Text(stringResource(R.string.dbg_rock_ratio, formatRatio(it)), style = MaterialTheme.typography.bodyMedium) }
-            state.rock.savedRockId?.let { Text(stringResource(R.string.dbg_rock_saved, it.toString(), state.rock.savedFindId?.toString() ?: "–"), style = MaterialTheme.typography.bodySmall) }
+            r.ratio?.let { Text(stringResource(R.string.dbg_rock_ratio, UnitFormat.ratioValue(it, java.util.Locale.ROOT)), style = MaterialTheme.typography.bodyMedium) }
+            state.rock.savedRockId?.let { Text(stringResource(R.string.dbg_rock_saved, it.toString(), state.rock.savedFindId?.toString() ?: UnitFormat.DASH), style = MaterialTheme.typography.bodySmall) }
             state.rock.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         }
     }
@@ -239,7 +240,7 @@ private fun targetName(s: SurveyState): String = when (val t = s.target) {
 @Composable
 private fun Hero(state: SurveyState) {
     val level = state.alarms.level
-    val color by animateColorAsState(LevelColors.of(level), label = "level")
+    val color by animateColorAsState(levelColor(level), label = "level")
     val shape = when (level) {
         AlarmLevel.NONE -> MaterialShapes.Cookie12Sided
         AlarmLevel.NOTICE -> MaterialShapes.SoftBurst
@@ -262,9 +263,9 @@ private fun Hero(state: SurveyState) {
                 .background(if (live || level == AlarmLevel.CONNECTION_LOST) color else MaterialTheme.colorScheme.surfaceContainerHighest),
         )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            val onColor = if (live || level == AlarmLevel.CONNECTION_LOST) Color.White else MaterialTheme.colorScheme.onSurface
+            val onColor = if (live || level == AlarmLevel.CONNECTION_LOST) levelInk(level) else MaterialTheme.colorScheme.onSurface
             Text(
-                if (r != null) formatDose(r.doseRateMicroSvH) else "–",
+                if (r != null) formatDose(r.doseRateMicroSvH) else UnitFormat.DASH,
                 fontSize = 64.sp, fontWeight = FontWeight.Black, color = onColor,
                 fontFamily = FontFamily.Default, textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
@@ -281,14 +282,14 @@ private fun SecondaryRow(state: SurveyState) {
     val f = { v: Double, p: String -> String.format(java.util.Locale.ROOT, p, v) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Metric("cps", r?.let { f(it.cps, "%.1f") } ?: "–", r?.let { "±${it.cpsErrPct.toInt()}%" }, Modifier.weight(1f))
-            Metric(stringResource(R.string.dbg_metric_bg), r?.smoothedRatio?.let { formatRatio(it) } ?: "–", state.background.source.name.lowercase(), Modifier.weight(1f))
-            Metric("σ", r?.sigma?.let { f(it, "%.1f") } ?: "–", r?.trend?.name?.lowercase(), Modifier.weight(1f))
+            Metric("cps", r?.let { f(it.cps, "%.1f") } ?: UnitFormat.DASH, r?.let { "±${it.cpsErrPct.toInt()}%" }, Modifier.weight(1f))
+            Metric(stringResource(R.string.dbg_metric_bg), r?.smoothedRatio?.let { UnitFormat.ratioValue(it, java.util.Locale.ROOT) } ?: UnitFormat.DASH, state.background.source.name.lowercase(), Modifier.weight(1f))
+            Metric("σ", r?.sigma?.let { f(it, "%.1f") } ?: UnitFormat.DASH, r?.trend?.name?.lowercase(), Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Metric(stringResource(R.string.dbg_metric_dose), f(state.sessionDoseMicroSv, "%.3f"), stringResource(R.string.dbg_metric_session), Modifier.weight(1f))
-            Metric(stringResource(R.string.dbg_metric_battery), state.device?.batteryPct?.toString() ?: "–", "%", Modifier.weight(1f))
-            Metric(stringResource(R.string.dbg_metric_temp), state.device?.temperatureC?.let { f(it, "%.0f") } ?: "–", "°C", Modifier.weight(1f))
+            Metric(stringResource(R.string.dbg_metric_battery), state.device?.batteryPct?.toString() ?: UnitFormat.DASH, "%", Modifier.weight(1f))
+            Metric(stringResource(R.string.dbg_metric_temp), state.device?.temperatureC?.let { f(it, "%.0f") } ?: UnitFormat.DASH, "°C", Modifier.weight(1f))
         }
     }
 }
@@ -306,7 +307,7 @@ private fun Metric(label: String, value: String, unit: String?, modifier: Modifi
 
 @Composable
 private fun HistoryCard(history: List<HistoryPoint>, level: AlarmLevel) {
-    val line = LevelColors.of(level)
+    val line = levelColor(level)
     val band = line.copy(alpha = 0.18f)
     val grid = MaterialTheme.colorScheme.outlineVariant
     Card(Modifier.fillMaxWidth()) {
@@ -356,7 +357,7 @@ private fun DiagnosticsCard(s: SurveyState) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.dbg_diagnostics), style = MaterialTheme.typography.titleSmall)
             Text(
-                stringResource(R.string.dbg_layouts_line, s.device?.configSource?.toString() ?: "–", s.link.reconnects, s.device?.incompleteBuffers ?: 0),
+                stringResource(R.string.dbg_layouts_line, s.device?.configSource?.toString() ?: UnitFormat.DASH, s.link.reconnects, s.device?.incompleteBuffers ?: 0),
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(

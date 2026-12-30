@@ -43,6 +43,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyListScope
+import app.fieldtick.model.UnitFormat
+import app.fieldtick.model.ValueDisplay
 import app.fieldtick.settings.DeviceActions
 import app.fieldtick.settings.DeviceAlarmQuantity
 import app.fieldtick.settings.DeviceCommand
@@ -306,6 +308,20 @@ internal fun LazyListScope.deviceUnitsSection(state: DeviceUiState, actions: Dev
     }
 }
 
+/** Live reading: the smoothed value (default) or the detector's own per-record value. App-side, so it needs no connection. */
+internal fun LazyListScope.deviceValueDisplaySection(state: DeviceUiState, actions: DeviceActions) {
+    group("device_value_display", header = { stringResource(R.string.device_value_header) }) {
+        row {
+            ChoiceRow(
+                it, stringResource(R.string.device_value_display), ValueDisplay.entries, state.valueDisplay,
+                actions::onValueDisplayChange,
+                label = { v -> stringResource(if (v == ValueDisplay.SMOOTHED) R.string.device_value_smoothed else R.string.device_value_detector) },
+                summary = stringResource(R.string.device_value_display_summary), leading = { RowIcon(Icons.Rounded.FilterAlt) },
+            )
+        }
+    }
+}
+
 /** Measurement registers whose meaning isn't documented: shown, never written. */
 internal fun LazyListScope.deviceMeasurementSection(state: DeviceUiState) {
     val v = state.controls.vendorValues
@@ -436,7 +452,7 @@ internal fun LazyListScope.deviceDeveloperSection(state: DeviceUiState, open: (D
                         Text(
                             stringResource(
                                 R.string.device_register_result,
-                                w.before?.let { b -> "0x%X".format(b) } ?: "—", "0x%X".format(w.written), w.readBack?.let { b -> "0x%X".format(b) } ?: "—",
+                                w.before?.let { b -> "0x%X".format(b) } ?: UnitFormat.DASH, "0x%X".format(w.written), w.readBack?.let { b -> "0x%X".format(b) } ?: UnitFormat.DASH,
                             ),
                         )
                     },
@@ -573,7 +589,7 @@ internal fun settingLabel(key: String): String {
 /** Human form of a canonical snapshot value. */
 @Composable
 internal fun settingValue(key: String, value: String?): String {
-    if (value == null) return "—"
+    if (value == null) return UnitFormat.DASH
     val locale = currentLocale()
     return when {
         value == "true" -> stringResource(R.string.value_on)

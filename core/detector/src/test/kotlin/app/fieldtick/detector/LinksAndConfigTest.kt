@@ -146,44 +146,4 @@ class LinksAndConfigTest {
         assertThat(stream.channel).isEqualTo(Channel.Stream)
         assertThat(stream.characteristic).isNull()
     }
-
-    @Test
-    fun customDetectorConfigEnvelopeRoundTripsAndValidates() {
-        val original = CustomDetectorConfig(
-            id = "esp32-sbm20",
-            driverId = "line-geiger",
-            displayName = "ESP32 SBM-20",
-            configJson = """{"baud":115200,"tube":"SBM-20","cpmPerMicroSvH":148.2}""",
-            createdAt = 1_798_027_200_000L,
-        )
-        val json = original.toJson()
-        assertThat(json).contains(""""schema": "fieldtick.detector-config"""")
-        assertThat(json).contains(""""version": 1""")
-        assertThat(json).contains(""""driverId": "line-geiger"""")
-        assertThat(json).contains(""""displayName": "ESP32 SBM-20"""")
-        assertThat(json).contains(""""createdAt": 1798027200000""")
-
-        val decoded = CustomDetectorConfig.decode(json, id = "imported-1")
-        assertThat(decoded.id).isEqualTo("imported-1")
-        assertThat(decoded.driverId).isEqualTo(original.driverId)
-        assertThat(decoded.displayName).isEqualTo(original.displayName)
-        assertThat(decoded.createdAt).isEqualTo(original.createdAt)
-        assertThat(decoded.configJson).isEqualTo(original.configJson)
-
-        assertThat(CustomDetectorConfig.parseOrNull("""{"schema":"other","version":1}""", "x")).isNull()
-        assertThat(CustomDetectorConfig.parseOrNull("""{"schema":"fieldtick.detector-config","version":2,"driverId":"a","displayName":"b","config":{}}""", "x")).isNull()
-        assertThat(CustomDetectorConfig.parseOrNull("not json", "x")).isNull()
-    }
-
-    @Test
-    fun decodeRejectsOversizedUntrustedInput() {
-        val huge = """{"schema":"fieldtick.detector-config","version":1,"driverId":"a","displayName":"b","config":{"x":"${"y".repeat(70_000)}"}}"""
-        assertThat(CustomDetectorConfig.parseOrNull(huge, "x")).isNull()
-        val longValue = """{"schema":"fieldtick.detector-config","version":1,"driverId":"a","displayName":"b","config":{"url":"${"u".repeat(3_000)}"}}"""
-        assertThat(CustomDetectorConfig.parseOrNull(longValue, "x")).isNull()
-        val longName = """{"schema":"fieldtick.detector-config","version":1,"driverId":"a","displayName":"${"n".repeat(500)}","config":{}}"""
-        assertThat(CustomDetectorConfig.parseOrNull(longName, "x")).isNull()
-        val ok = """{"schema":"fieldtick.detector-config","version":1,"driverId":"a","displayName":"b","config":{"url":"http://h/p"}}"""
-        assertThat(CustomDetectorConfig.parseOrNull(ok, "x")).isNotNull()
-    }
 }

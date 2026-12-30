@@ -1,7 +1,7 @@
 package app.fieldtick.community.data
 
+import app.fieldtick.codec.Digests
 import java.io.File
-import java.security.MessageDigest
 
 /** A cached response body with its fetch time and HTTP validators. */
 data class CacheEntry(val body: String, val fetchedAtMs: Long, val validators: Validators) {
@@ -78,6 +78,6 @@ class ResponseCache(
 
     private companion object {
         fun sha1(s: String): String =
-            MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+            Digests.sha1Hex(s)
     }
 }

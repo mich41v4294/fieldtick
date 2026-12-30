@@ -31,3 +31,32 @@ class LineGeigerConfigStateTest {
         assertThat(state.testResult).isInstanceOf(ParsedLine.Invalid::class.java)
     }
 }
+
+class LineGeigerConfigStateEdgeTest {
+    @Test
+    fun blankDisplayNameBlocksSaveEvenWithAValidConfig() {
+        val state = LineGeigerConfigUiState(displayName = "  ")
+        assertThat(state.validationErrors).isEmpty()
+        assertThat(state.canSave).isFalse()
+    }
+
+    @Test
+    fun regexErrorIsOnlyShownForTheCustomPreset() {
+        val broken = LineGeigerConfig.DEFAULT.copy(customRegex = "[unclosed")
+        assertThat(LineGeigerConfigUiState(config = broken).regexError).isNull()
+        assertThat(LineGeigerConfigUiState(config = broken.copy(preset = LineGeigerPreset.CUSTOM)).regexError).isNotNull()
+    }
+
+    @Test
+    fun blankSampleLineIsIgnoredAndMismatchIsInvalid() {
+        assertThat(LineGeigerConfigUiState(sampleLine = "").testResult).isInstanceOf(ParsedLine.Ignored::class.java)
+        assertThat(LineGeigerConfigUiState(sampleLine = "hello").testResult).isInstanceOf(ParsedLine.Invalid::class.java)
+    }
+
+    @Test
+    fun configProblemsBlockSaveAndAreListed() {
+        val state = LineGeigerConfigUiState(config = LineGeigerConfig.DEFAULT.copy(baudRate = 0))
+        assertThat(state.validationErrors).containsExactly("Baud rate must be > 0")
+        assertThat(state.canSave).isFalse()
+    }
+}

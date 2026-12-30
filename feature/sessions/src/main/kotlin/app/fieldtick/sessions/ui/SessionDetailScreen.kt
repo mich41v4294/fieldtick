@@ -1,10 +1,14 @@
 package app.fieldtick.sessions.ui
 
-import androidx.compose.runtime.mutableIntStateOf
+import app.fieldtick.designsystem.FtCard
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.export.ShareTrim
 import app.fieldtick.export.TrimSpec
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.sessions.model.TrimWalk
 import app.fieldtick.sessions.model.TrimWalkSource
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
@@ -72,7 +76,6 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WbTwilight
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -84,7 +87,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -113,7 +115,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.LevelColors
 import app.fieldtick.designsystem.connectedToggleButtonShapes
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.sessions.R
@@ -156,6 +157,7 @@ import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtDoseComparison
 import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtTonalButton
 
@@ -265,7 +267,7 @@ fun SessionDetailScreen(
                         )
                     }
                 },
-                navigationIcon = { BackButton(actions::onBack) },
+                navigationIcon = { FtBackButton(actions::onBack) },
                 actions = {
                     if (h != null) {
                         IconButton(onClick = { showExport = true }) { Icon(Icons.Rounded.IosShare, stringResource(R.string.st_export)) }
@@ -438,7 +440,7 @@ fun SessionDetailScreen(
         }
         if (deleting) {
             var alsoFinds by rememberSaveable { mutableStateOf(false) }
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { deleting = false },
                 icon = { Icon(Icons.Rounded.Delete, null) },
                 title = { Text(stringResource(R.string.st_delete_session_title)) },
@@ -559,7 +561,7 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
         { m -> StatTile(Icons.Rounded.Bolt, stringResource(R.string.st_max_cps), SessionFormat.cps(h.maxCps, locale), m, unit = "cps") },
         { m ->
             StatTile(
-                Icons.Rounded.Tune, stringResource(R.string.st_device), h.deviceModel.ifBlank { "—" }, m,
+                Icons.Rounded.Tune, stringResource(R.string.st_device), h.deviceModel.ifBlank { UnitFormat.DASH }, m,
                 supporting = listOfNotNull(h.deviceSerial.ifBlank { null }, h.firmware.ifBlank { null }?.let { "fw $it" }).joinToString(" · ").ifBlank { null },
             )
         },
@@ -575,6 +577,8 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
         }
     }
     }
+    // Nothing is drawn for a session without a usable dose.
+    FtDoseComparison(h.sessionDoseMicroSv, Modifier.padding(top = FtSpacing.s))
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -598,7 +602,7 @@ private fun ChartBlock(state: SessionDetailUiState, playback: SessionPlayback) {
             ) { Text(stringResource(R.string.st_chart_log), style = MaterialTheme.typography.labelLarge) }
         }
     })
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column {
             DoseRateChart(
                 points = state.chart,
@@ -692,11 +696,11 @@ private fun ProfileBlock(state: SessionDetailUiState, playback: SessionPlayback)
             ) { Text(stringResource(R.string.st_profile_axis_time), style = MaterialTheme.typography.labelLarge) }
         }
     })
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 8.dp, end = 12.dp, top = 12.dp, bottom = 10.dp)) {
             Row(Modifier.padding(start = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 LegendSwatch(listOf(MaterialTheme.colorScheme.secondary), line = false, stringResource(R.string.st_profile_elevation) + " (m)")
-                LegendSwatch(listOf(LevelColors.of(AlarmLevel.NONE), LevelColors.of(AlarmLevel.NOTICE), LevelColors.of(AlarmLevel.WARNING)), line = true, stringResource(R.string.st_chart_title) + " (" + unit.label + ")")
+                LegendSwatch(listOf(levelColor(AlarmLevel.NONE), levelColor(AlarmLevel.NOTICE), levelColor(AlarmLevel.WARNING)), line = true, stringResource(R.string.st_chart_title) + " (" + unit.label + ")")
             }
             ElevationProfileChart(
                 ui = ui,
@@ -756,7 +760,7 @@ private fun ProfileBlock(state: SessionDetailUiState, playback: SessionPlayback)
 @Composable
 private fun ProfileEmptyBlock() {
     SectionTitle(stringResource(R.string.st_profile_title))
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Terrain, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Column {
@@ -832,7 +836,7 @@ private fun MiniFindCard(f: FindItem, display: SessionsDisplay, onClick: () -> U
         Column {
             Box {
                 PhotoImage(f.coverPhoto, null, Modifier.fillMaxWidth().height(96.dp), maxSidePx = 400)
-                Box(Modifier.padding(6.dp).size(10.dp).background(LevelColors.of(f.level), CircleShape))
+                Box(Modifier.padding(6.dp).size(10.dp).background(levelColor(f.level), CircleShape))
             }
             Column(Modifier.padding(10.dp)) {
                 Text(findTitle(f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -913,10 +917,10 @@ private fun TimelineBlock(events: List<TimelineEvent>, display: SessionsDisplay,
     val shown = if (expanded || events.size <= COLLAPSED_EVENTS) events else events.take(COLLAPSED_EVENTS)
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 8.dp).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
             shown.forEachIndexed { i, e ->
-                val accent = if (e.level >= AlarmLevel.NOTICE) LevelColors.of(e.level) else MaterialTheme.colorScheme.secondary
+                val accent = if (e.level >= AlarmLevel.NOTICE) levelColor(e.level) else MaterialTheme.colorScheme.secondary
                 val row = Modifier.fillMaxWidth().height(IntrinsicSize.Min)
                 Surface(
                     onClick = { e.findId?.let(onOpenFind) },

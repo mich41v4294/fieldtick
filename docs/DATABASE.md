@@ -16,6 +16,15 @@ rebuilds everything. Measured on a synthetic 1 000 000-sample database
 (JVM, in-memory): full build 0.75 s, 1 000 new samples 3.4 ms, any viewport query under 2 ms
 (`HeatHistoryRepositoryTest.benchmarkSyntheticSurveys`, `FIELDTICK_HEAT_BENCH_SAMPLES=1000000`).
 
+## Stored session statistics
+
+`sessions.distanceM`, `sessionDoseMicroSv`, `maxDoseRate`, `maxCps` and `sampleCount` are derived from the samples by
+`SessionRepository.recomputeStats` (the list tile reads them; the detail view uses the same algorithm). When the algorithm
+changes, `SessionStatsMigration` recomputes all finished sessions once: it runs in the background after app start
+(`FieldTickData.onAppStart`), skips the active recording, logs and skips a session that fails, and stores the done version in
+the settings store under `session_stats_version`. Raise `SessionStatsMigration.CURRENT_VERSION` to trigger another run;
+no schema change is needed. Version 1 is the GPS jitter filter (`DistanceAccumulator`).
+
 ## The spectrum along the walk
 
 `session_spectra` (schema v21) holds one row per slice (default 20 s) of a recording while the detector reads spectra: the counts gathered in the slice (the

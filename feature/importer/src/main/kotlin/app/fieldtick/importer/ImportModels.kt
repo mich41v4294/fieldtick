@@ -2,6 +2,7 @@ package app.fieldtick.importer
 
 import app.fieldtick.data.backup.BackupManifest
 import app.fieldtick.data.settings.SettingsDiffEntry
+import app.fieldtick.detector.CustomDetectorConfig
 import app.fieldtick.detector.DeviceSettingsSnapshot
 import app.fieldtick.model.CustomMapLayer
 import java.io.File
@@ -278,7 +279,7 @@ sealed interface ImportPreview {
         override val title: String,
         override val fileName: String,
         override val sizeBytes: Long,
-        val envelope: DetectorConfigEnvelope,
+        val config: CustomDetectorConfig,
         val pluginRegistered: Boolean,
         val validation: DetectorConfigValidation,
         val configKeyCount: Int,

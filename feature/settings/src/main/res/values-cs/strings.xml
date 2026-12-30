@@ -1,21 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Common actions -->
-    <string name="action_back">Zpět</string>
     <string name="action_cancel">Zrušit</string>
     <string name="action_save">Uložit</string>
     <string name="action_more">Další možnosti</string>
     <string name="action_restore">Obnovit</string>
-    <string name="action_retry">Zkusit znovu</string>
-    <string name="action_open">Otevřít</string>
-    <string name="action_fix">Opravit</string>
     <string name="action_done">Hotovo</string>
-    <string name="action_continue">Pokračovat</string>
-    <string name="action_share">Sdílet</string>
-    <string name="action_export">Exportovat</string>
     <string name="action_delete">Smazat</string>
     <string name="action_copy">Kopírovat</string>
-    <string name="action_play">Přehrát</string>
 
     <string name="error_not_a_number">Zadejte číslo</string>
     <string name="value_unknown">—</string>

@@ -1,0 +1,42 @@
+name: CI on retarget
+
+# Drafts and stacked pull requests (base is not the default branch) get the fast checks only; ci.yml and smoke.yml run
+# the heavy jobs when a pull request is ready for review AND targets the default branch. This covers the remaining case:
+# a ready pull request whose base is CHANGED to the default branch (a stacked pull request after its parent merged), which
+# starts no `opened`/`synchronize`/`ready_for_review` run. Then CI and the smoke tests are started by hand
+# (workflow_dispatch, the same way update-screenshots.yml starts CI) for the branch: they run everything, as on main.
+# Only for branches of this repository; for others a maintainer starts them (Actions > Run workflow) or the next push does.
+# Triggers only on a base change, never on a title or description edit. Runs no pull request code: pull_request_target
+# runs the default branch's workflow and this one only calls the API with event data passed through env.
+
+on:
+  pull_request_target:
+    types: [edited]
+
+permissions: {}
+
+concurrency:
+  group: ci-retarget-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  start:
+    name: Start CI for a pull request retargeted to the default branch
+    if: >-
+      github.event.changes.base != null &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.base.ref == github.event.repository.default_branch &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write   # workflow_dispatch is allowed with GITHUB_TOKEN
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
+    steps:
+      - name: Start CI and the smoke tests for the branch
+        run: |
+          gh workflow run ci.yml --ref "$HEAD_REF"
+          gh workflow run smoke.yml --ref "$HEAD_REF"

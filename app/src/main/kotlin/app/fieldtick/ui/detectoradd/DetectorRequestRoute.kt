@@ -2,6 +2,8 @@
 
 package app.fieldtick.ui.detectoradd
 
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -10,12 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -215,9 +212,7 @@ fun DetectorRequestRoute(
             TopAppBar(
                 title = { Text(stringResource(R.string.dreq_title)) },
                 navigationIcon = {
-                    IconButton(onClick = ::requestBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.ft_setup_back))
-                    }
+                    FtBackButton(::requestBack)
                 },
             )
         },
@@ -241,7 +236,7 @@ fun DetectorRequestRoute(
     )
 
     if (showLeave) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { showLeave = false },
             title = { Text(stringResource(R.string.dreq_leave_title)) },
             text = { Text(stringResource(R.string.dreq_leave_body)) },

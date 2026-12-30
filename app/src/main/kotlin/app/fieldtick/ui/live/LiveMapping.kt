@@ -40,6 +40,7 @@ import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.LinkState
+import app.fieldtick.model.ValueDisplay
 import app.fieldtick.session.Target
 import app.fieldtick.session.isSimulated
 import app.fieldtick.signal.RockPhase as SignalRockPhase
@@ -100,16 +101,19 @@ object LiveMapping {
             !running -> LinkState.DISCONNECTED
             else -> s.link.state
         }
+        val raw = settings.display.valueDisplay == ValueDisplay.DETECTOR
         val readingUi = reading?.let { r ->
             ReadingUiState(
                 // Age from the monotonic clock: a wall-clock jump (network/GPS time fix) must not make a frozen
                 // reading look fresh. Expressed on the wall timeline the screen measures against.
                 wallMs = x.nowWallMs - (x.nowElapsedMs - r.elapsedMs).coerceAtLeast(0),
-                cps = r.smoothedCps.finiteOr(r.cps),
-                cpsErrPct = r.cpsErrPct,
-                doseRateMicroSvH = r.smoothedDoseRateMicroSvH.finiteOr(r.doseRateMicroSvH),
-                doseRateErrPct = r.cpsErrPct,
-                ratio = (r.smoothedRatio ?: r.ratio)?.takeIf { it.isFinite() },
+                // A value and its ± always come from the same source and the same metric: the cps hero gets the
+                // count-rate error, the dose hero the dose-rate error (they differ for a RadiaCode: 4 % vs 15 %).
+                cps = if (raw) r.cps else r.smoothedCps.finiteOr(r.cps),
+                cpsErrPct = if (raw) r.cpsErrPct else r.smoothedCpsErrPct,
+                doseRateMicroSvH = if (raw) r.doseRateMicroSvH else r.smoothedDoseRateMicroSvH.finiteOr(r.doseRateMicroSvH),
+                doseRateErrPct = if (raw) r.doseRateErrPct else r.smoothedDoseRateErrPct,
+                ratio = (if (raw) r.ratio else r.smoothedRatio ?: r.ratio)?.takeIf { it.isFinite() },
                 sigma = r.sigma?.takeIf { it.isFinite() },
                 trend = r.trend,
                 intensity = r.intensity.takeIf { it.isFinite() }?.coerceIn(0f, 1f),

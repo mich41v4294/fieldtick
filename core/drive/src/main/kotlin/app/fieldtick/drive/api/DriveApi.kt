@@ -1,8 +1,10 @@
 package app.fieldtick.drive.api
 
+import app.fieldtick.json.str
 import app.fieldtick.drive.DriveConfig
 import app.fieldtick.drive.auth.AccessTokenSource
 import app.fieldtick.drive.auth.DriveAuthException
+import app.fieldtick.net.PacerPolicy
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -78,6 +80,9 @@ class DriveApi(
     /** All network and file I/O runs here, whatever dispatcher the caller uses (e.g. Main from a ViewModel). */
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
+    /** Exponential back-off 1x..32x [backoffBaseMs]; the shared policy type, one formula for every cooldown. */
+    private val backoffPolicy = PacerPolicy(minIntervalMs = 0, baseBackoffMs = backoffBaseMs, maxBackoffMs = backoffBaseMs * 32)
+
     init {
         require(chunkSize > 0 && chunkSize % CHUNK_GRANULARITY == 0L) { "chunkSize must be a multiple of 256 KiB" }
     }
@@ -430,7 +435,7 @@ class DriveApi(
     }
 
     private suspend fun backoff(failures: Int) {
-        val exp = backoffBaseMs * (1L shl (failures - 1).coerceIn(0, 5))
+        val exp = backoffPolicy.backoffAfter(failures)
         sleeper(exp + Random.nextLong(0, exp / 4 + 1))
     }
 
@@ -521,7 +526,5 @@ class DriveApi(
             is IOException -> networkError(e)
             else -> DriveApiException(e.message ?: "Drive error", 0, retryable = true, cause = e)
         }
-
-        private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
     }
 }

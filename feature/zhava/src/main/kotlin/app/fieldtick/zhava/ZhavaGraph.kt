@@ -10,9 +10,9 @@ import java.io.File
 object ZhavaGraph {
     @Volatile private var repo: ZhavaRepository? = null
 
-    fun repository(context: Context, userAgent: String): ZhavaRepository = repo ?: synchronized(this) {
+    fun repository(context: Context): ZhavaRepository = repo ?: synchronized(this) {
         repo ?: ZhavaRepository(
-            ZhavaApi(userAgent = userAgent),
+            ZhavaApi(),
             // Same directory as before the community refactor, so existing caches stay valid.
             ResponseCache(File(context.applicationContext.cacheDir, "zhava/api")),
         ).also { repo = it }

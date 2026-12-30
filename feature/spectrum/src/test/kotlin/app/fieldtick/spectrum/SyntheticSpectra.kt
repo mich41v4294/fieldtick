@@ -1,5 +1,6 @@
 package app.fieldtick.spectrum
 
+import app.fieldtick.lang.Erf
 import app.fieldtick.signal.spectrum.EnergyCalibration
 import app.fieldtick.signal.spectrum.EnergyResolution
 import app.fieldtick.signal.spectrum.IsotopeLibrary
@@ -33,13 +34,6 @@ object SyntheticSpectra {
     /** Peak-to-total of a 14 mm CsI cube (≈ 0.3 at 662 keV, falling with energy). */
     private fun peakToTotal(e: Double) = min(0.85, 0.30 * (e / 662.0).pow(-0.55))
 
-    private fun erfc(x: Double): Double {
-        // Abramowitz–Stegun 7.1.26
-        val t = 1.0 / (1.0 + 0.3275911 * kotlin.math.abs(x))
-        val y = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * exp(-x * x)
-        return if (x >= 0) y else 2 - y
-    }
-
     /** Noise-free expected-count *shape* for a mix (arbitrary normalisation). */
     fun shape(mix: Mix): DoubleArray {
         val out = DoubleArray(CHANNELS)
@@ -62,7 +56,7 @@ object SyntheticSpectra {
                 val z = (en - energy) / sigma
                 var d = if (kotlin.math.abs(z) < 6) pp * exp(-0.5 * z * z) / (sigma * 2.5066) else 0.0
                 val ramp = 0.6 + 0.4 * (en / edge).coerceIn(0.0, 1.0)
-                d += 0.88 * compton * ramp / shelfNorm * 0.5 * erfc((en - edge) / (edgeSigma * 1.4142))
+                d += 0.88 * compton * ramp / shelfNorm * 0.5 * Erf.erfc((en - edge) / (edgeSigma * 1.4142))
                 val zb = (en - bs) / 28.0
                 d += 0.12 * compton * exp(-0.5 * zb * zb) / (28.0 * 2.5066)
                 out[ch] += d * w[ch]

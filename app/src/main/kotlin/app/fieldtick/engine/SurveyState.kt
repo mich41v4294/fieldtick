@@ -216,6 +216,11 @@ data class LiveReading(
     val intensity: Float,
     val hotspotActive: Boolean,
     val hotspotPeak: HotspotPeak?,
+    /** Relative 1σ error of [doseRateMicroSvH] (device's own, else Poisson), % (NaN = unknown). */
+    val doseRateErrPct: Double = Double.NaN,
+    /** Errors of the smoothed values, matched to the smoothing window (see `SignalSnapshot.smoothedCpsErrPct`), %. */
+    val smoothedCpsErrPct: Double = Double.NaN,
+    val smoothedDoseRateErrPct: Double = Double.NaN,
 )
 
 data class BackgroundInfo(

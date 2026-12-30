@@ -1,8 +1,9 @@
 package app.fieldtick.wear
 
 import android.content.Context
-import android.content.SharedPreferences
-import androidx.core.content.edit
+import app.fieldtick.prefs.KeyValueStore
+import app.fieldtick.prefs.PrefsFiles
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AlarmSounds
 import app.fieldtick.model.AnnounceItem
@@ -17,7 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** Small watch-local preferences (the phone owns the real settings). */
-class WatchPrefs private constructor(private val sp: SharedPreferences) {
+class WatchPrefs private constructor(private val sp: KeyValueStore) {
     private val _heroCps = MutableStateFlow(sp.getBoolean(KEY_HERO_CPS, false))
     /** LIVE hero shows cps instead of µSv/h (PLAN §15.1: µSv/h first, switchable). */
     val heroCps: StateFlow<Boolean> = _heroCps.asStateFlow()
@@ -62,7 +63,7 @@ class WatchPrefs private constructor(private val sp: SharedPreferences) {
         private set
     @Volatile var voiceAllowed: Boolean = sp.getBoolean(KEY_ALLOW_VOICE, true)
         private set
-    @Volatile var alarmSounds: AlarmSounds = AlarmSounds.fromCode(sp.getString(KEY_ALLOW_ALARMS, null)?.firstOrNull())
+    @Volatile var alarmSounds: AlarmSounds = AlarmSounds.fromCode(sp.getString(KEY_ALLOW_ALARMS)?.firstOrNull())
         private set
 
     /** Whether an alarm of [level] may sound or buzz on the watch under the phone's profile / mute. */
@@ -92,7 +93,7 @@ class WatchPrefs private constructor(private val sp: SharedPreferences) {
         set(v) = sp.edit { putLong(KEY_NOTIF_RATIONALE_UNTIL, v) }
 
     var alarmHistory: String?
-        get() = sp.getString(KEY_ALARM_HISTORY, null)
+        get() = sp.getString(KEY_ALARM_HISTORY)
         set(v) = sp.edit { putString(KEY_ALARM_HISTORY, v) }
 
     companion object {
@@ -114,9 +115,7 @@ class WatchPrefs private constructor(private val sp: SharedPreferences) {
         @Volatile private var instance: WatchPrefs? = null
 
         fun get(context: Context): WatchPrefs = instance ?: synchronized(this) {
-            instance ?: WatchPrefs(
-                context.applicationContext.getSharedPreferences("watch_prefs", Context.MODE_PRIVATE),
-            ).also { instance = it }
+            instance ?: WatchPrefs(SharedPreferencesKeyValueStore.open(context, PrefsFiles.WATCH_PREFS)).also { instance = it }
         }
     }
 }

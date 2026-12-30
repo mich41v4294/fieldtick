@@ -16,8 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.SettingsBackupRestore
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -37,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.settings.DeviceActions
 import app.fieldtick.settings.DeviceRestorePreviewUi
 import app.fieldtick.settings.DeviceUiState
@@ -130,7 +129,7 @@ private fun RegisterWriteDialog(onWrite: (Long, Long) -> Unit, onDismiss: () -> 
     val a = parseRegisterNumber(address)
     val v = parseRegisterNumber(value)
     val invalid = stringResource(R.string.error_not_a_number)
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.WarningAmber, null) },
         title = { Text(stringResource(R.string.device_register_write)) },
@@ -187,7 +186,7 @@ private fun CheckRow(checked: Boolean, onChange: (Boolean) -> Unit, text: String
 internal fun RestorePreviewDialog(preview: DeviceRestorePreviewUi, onRestore: (includeCalibration: Boolean) -> Unit, onDismiss: () -> Unit) {
     var calibration by rememberSaveable { mutableStateOf(false) }
     val changes = preview.changes + if (calibration) preview.calibrationRows.count { it.action == RestoreRowAction.WRITE } else 0
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.SettingsBackupRestore, null) },
         title = { Text(stringResource(R.string.device_restore_q)) },

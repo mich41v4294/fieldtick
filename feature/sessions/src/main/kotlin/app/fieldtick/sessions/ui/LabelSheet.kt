@@ -1,6 +1,8 @@
 package app.fieldtick.sessions.ui
 
+import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.model.SharingConfig
+import app.fieldtick.designsystem.FtProgressBar
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -41,9 +43,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -52,7 +52,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -291,7 +290,7 @@ fun LabelSheet(
         if (printer != null && media != null) port.print(printer.id, media.id, labels, BrotherBatchOptions(chain, cutAtEndOnly, halfCut))
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    FtModalSheet(onDismissRequest = onDismiss, scrollContent = false, padContent = false) {
         // Print / Save / Share stay pinned below the scrolling options and preview.
         Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -640,7 +639,7 @@ private fun JobPanel(job: BrotherJobUi, link: LinkKind?, port: LabelPrintPort, o
             is BrotherJobUi.Running -> {
                 Text(stringResource(R.string.st_br_job_progress, (job.done + 1).coerceAtMost(job.total), job.total), style = MaterialTheme.typography.titleSmall)
                 Text(job.currentName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                LinearProgressIndicator(progress = { job.done.toFloat() / job.total.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth())
+                FtProgressBar(progress = { job.done.toFloat() / job.total.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth())
                 OutlinedButton(onClick = port::cancel, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.st_br_cancel)) }
             }
             is BrotherJobUi.Failed -> {

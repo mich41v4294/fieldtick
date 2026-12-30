@@ -24,6 +24,15 @@ An *area* (`survey_areas`) is a polygon the user drew (tap the corners) or picke
 
 **Cues** (`SweepCueTracker`, spoken through the existing announcer with `GuidancePhrases`, en/cs/sk, off by default): "Line 4 of 12" when the next line changes, "Off the line, 6 metres. The line is on your left." after 4 s beyond max(spacing/2, 3 m) (repeated at most every 20 s), "Back on the line", "All lines done". Cues keep working with the screen off because the controller lives in an activity-scoped view model.
 
+## Area size limit
+
+An area is one text row (`PolygonCodec`, about 22 characters per vertex) and Android reads a row through a 2 MB cursor window.
+`CoverageRepository` therefore thins every polygon it saves (draw, walk, circle, import, shared trip, shape edit) with
+`PolygonSimplifier`: up to 5 000 vertices are stored unchanged; more go through Douglas-Peucker in metres (1 m start, tolerance
+x1.5 per round until it fits), far finer than the sweep line spacing. Rows saved by older versions that are over 1 000 000
+characters are skipped by the list queries (no `SQLiteBlobTooBigException`) and re-simplified once, read in `substr` pieces,
+by `repairOversizedAreas()`. Self-intersection is not re-checked after thinning.
+
 ## Plan model (interface between the planner and the area/sweep UI)
 
 Two owners: the planner and elevation data (modes, polylines, DEM), and the UI (area editor, saved areas, preview, group proposals, claims). The UI only needs the following, so either side can change internals freely.

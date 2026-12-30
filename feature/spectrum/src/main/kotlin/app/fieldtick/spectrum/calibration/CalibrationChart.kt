@@ -1,6 +1,7 @@
 package app.fieldtick.spectrum.calibration
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -12,20 +13,16 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.gestures.detectTapGestures
-import kotlin.math.ceil
-import kotlin.math.floor
-import kotlin.math.log10
-import kotlin.math.max
-import kotlin.math.pow
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import app.fieldtick.model.chart.Axis
 import app.fieldtick.signal.spectrum.EnergyCalibration
 import app.fieldtick.spectrum.R
+import kotlin.math.max
 import kotlin.math.sqrt
 
 /** A vertical marker at a channel; [dashed] markers show where the *current* calibration expects a line. */
@@ -67,9 +64,11 @@ fun CalibrationChart(
         }
     } else Modifier
     val axisRows = if (calibration != null) 2 else 1
-    Canvas(modifier.fillMaxWidth().height(200.dp + 18.dp * axisRows).semantics { contentDescription = description }.then(tap)) {
+    // The axis rows grow with the text (large font scales), so the keV and the channel rows never print over each other.
+    val rowHeight = with(androidx.compose.ui.platform.LocalDensity.current) { max(18.dp.toPx(), measurer.measure("0", axisStyle).size.height + 4.dp.toPx()).toDp() }
+    Canvas(modifier.fillMaxWidth().height(200.dp + rowHeight * axisRows).semantics { contentDescription = description }.then(tap)) {
         val w = size.width
-        val axisH = 18.dp.toPx() * axisRows
+        val axisH = rowHeight.toPx() * axisRows
         val h = size.height - axisH
         val n = counts.size
         if (n < 2) return@Canvas
@@ -103,7 +102,7 @@ fun CalibrationChart(
         }
         // Axes: energy row (when a calibration is known) and channel row, ticks at round numbers.
         fun row(index: Int, unit: String, ticks: List<Pair<Double, String>>) {
-            val y = h + 18.dp.toPx() * index + 2.dp.toPx()
+            val y = h + rowHeight.toPx() * index + 2.dp.toPx()
             val unitLayout = measurer.measure(unit, axisStyle)
             val unitX = w - unitLayout.size.width
             drawText(unitLayout, topLeft = Offset(unitX, y))
@@ -129,17 +128,7 @@ fun CalibrationChart(
 }
 
 /** About four to six round-number ticks in [lo, hi]. */
-internal fun niceTicks(lo: Double, hi: Double): List<Double> {
-    val span = hi - lo
-    if (span <= 0) return emptyList()
-    val raw = span / 7
-    val mag = 10.0.pow(floor(log10(raw)))
-    val step = listOf(1.0, 2.0, 5.0, 10.0).map { it * mag }.first { it >= raw }
-    val out = ArrayList<Double>()
-    var t = ceil(lo / step) * step
-    while (t <= hi + 1e-9) { out += t; t += step }
-    return out
-}
+internal fun niceTicks(lo: Double, hi: Double): List<Double> = Axis.niceTicks(lo, hi, 7)
 
 /** Labels with at most three significant digits: 250, 1.5k. */
 internal fun tickLabel(v: Double): String = when {

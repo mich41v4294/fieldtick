@@ -347,6 +347,11 @@ internal class CoverageSweepController(
     private var viewport: MapViewport? = null
     private var position: MapPosition? = null
     private val kick = Channel<Unit>(Channel.CONFLATED)
+
+    private val simplifiedNotes = Channel<app.fieldtick.data.AreaSimplification>(Channel.BUFFERED)
+
+    /** One event per saved area whose outline was thinned to fit the size limit ("Area simplified from N to M points"); the map shows it in its snackbar. */
+    val simplified: kotlinx.coroutines.flow.Flow<app.fieldtick.data.AreaSimplification> = simplifiedNotes.receiveAsFlow()
     private var areas: List<SurveyArea> = emptyList()
 
     /** Cells reported by other members (grid = the local grid only), per member. */
@@ -396,6 +401,7 @@ internal class CoverageSweepController(
             },
             // A group was deleted or left: its declined proposals go from the list (and the disk).
             scope.launch { proposalMemory.wiped.collect { proposals.forgetDeclinedDetails(); refreshDeclined() } },
+            scope.launch { repo().simplifications.collect { simplifiedNotes.trySend(it) } },
             scope.launch {
                 repo().observeAreas().collect { list ->
                     areas = list

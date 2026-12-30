@@ -25,7 +25,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
@@ -42,7 +41,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.LevelColors
+import app.fieldtick.designsystem.FtModalSheet
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.AlarmLevel
 import kotlin.math.roundToInt
 import app.fieldtick.designsystem.FtTonalButton
@@ -62,10 +62,11 @@ internal fun RockMeasurementSheet(rock: RockUiState, state: LiveUiState, actions
         setOf(SheetValue.Hidden, SheetValue.Expanded),
         { it != SheetValue.Hidden || !protected.value },
     )
-    ModalBottomSheet(
+    FtModalSheet(
         onDismissRequest = { if (!protected.value) actions.onCancelRockMeasurement() },
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        scrollContent = false,
+        padContent = false,
     ) {
         RockMeasurementContent(rock, state, actions, Modifier.navigationBarsPadding())
     }
@@ -144,7 +145,7 @@ internal fun RockMeasurementContent(rock: RockUiState, state: LiveUiState, actio
                 LinearWavyProgressIndicator(
                     progress = { rock.progress.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth().height(14.dp),
-                    color = if (settled) LevelColors.calm else MaterialTheme.colorScheme.primary,
+                    color = if (settled) levelColor(AlarmLevel.NONE) else MaterialTheme.colorScheme.primary,
                 )
                 Row {
                     Text(
@@ -208,7 +209,7 @@ internal fun RockMeasurementContent(rock: RockUiState, state: LiveUiState, actio
 private fun PhaseChip(phase: RockPhase) {
     val (label, color) = when (phase) {
         RockPhase.MEASURING -> R.string.live_rock_measuring to MaterialTheme.colorScheme.secondaryContainer
-        RockPhase.SETTLED -> R.string.live_rock_settled to LevelColors.calm
+        RockPhase.SETTLED -> R.string.live_rock_settled to levelColor(AlarmLevel.NONE)
         RockPhase.RESULT -> R.string.live_rock_result to MaterialTheme.colorScheme.primary
     }
     // The phase is the polite live region: it changes rarely (Counting → Settled → Result).

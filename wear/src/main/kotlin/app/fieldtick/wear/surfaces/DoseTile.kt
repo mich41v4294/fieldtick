@@ -55,6 +55,7 @@ import androidx.wear.tiles.tile
 import androidx.wear.tiles.timeline
 import androidx.wear.tiles.timelineEntry
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LevelPalette
 import app.fieldtick.model.Trend
 import app.fieldtick.wear.R
 import app.fieldtick.wear.WatchActivity
@@ -253,7 +254,8 @@ object DoseTile {
             .concat(DynamicString.constant(":"))
             .concat(now.getMinute(zone).format(two))
         // Same h:mm / HH:mm as the dynamic text (no AM/PM), for renderers without dynamic time.
-        val fallback = java.text.SimpleDateFormat(if (is24) "HH:mm" else "h:mm", java.util.Locale.getDefault()).format(Date(nowWallMs))
+        val fallback = java.time.format.DateTimeFormatter.ofPattern(if (is24) "HH:mm" else "h:mm", java.util.Locale.getDefault())
+            .format(java.time.Instant.ofEpochMilli(nowWallMs).atZone(zone))
         return text(
             LayoutString(fallback, dynamic, StringLayoutConstraint.Builder("00:00").build()),
             typography = Typography.TITLE_SMALL,
@@ -618,5 +620,5 @@ object DoseTile {
     private const val WHITE = 0xFFFFFFFF.toInt()
     private const val GREY = 0xFF888888.toInt()
     private const val TICK = 0xBFFFFFFF.toInt()
-    private const val REC_RED = 0xFFFF4040.toInt()
+    private val REC_RED = LevelPalette.color(AlarmLevel.DANGER, LevelPalette.Variant.ON_BLACK)
 }

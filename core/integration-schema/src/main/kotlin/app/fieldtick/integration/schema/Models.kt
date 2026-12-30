@@ -1,10 +1,10 @@
 package app.fieldtick.integration.schema
 
+import app.fieldtick.codec.Digests
 import app.fieldtick.codec.toHex
 import app.fieldtick.geo.Geo
 import app.fieldtick.geo.GridSnap
 import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -322,16 +322,14 @@ object IntegrationIds {
      * Combine with a per-install salt so identifiers cannot be correlated across installs.
      */
     fun detectorId(driver: String, model: String, storageKey: String, installSalt: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest("$installSalt|$driver|$storageKey".toByteArray(StandardCharsets.UTF_8))
+        val digest = Digests.sha256("$installSalt|$driver|$storageKey".toByteArray(StandardCharsets.UTF_8))
         val shortHash = digest.copyOf(4).toHex()
         return "${slug(driver, 12)}_${slug(model, 12)}_$shortHash"
     }
 
     /** Generates a short stable device-id for the phone instance itself (`fieldtick/<device-id>`). */
     fun phoneDeviceId(installSalt: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest("phone|$installSalt".toByteArray(StandardCharsets.UTF_8))
+        val digest = Digests.sha256("phone|$installSalt".toByteArray(StandardCharsets.UTF_8))
         return "ft_" + digest.copyOf(6).toHex()
     }
 }

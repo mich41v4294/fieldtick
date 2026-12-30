@@ -36,6 +36,7 @@ import app.fieldtick.detector.SimulatedDetectorDriver
 import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.UnsupportedCapabilityException
 import app.fieldtick.detector.UnsupportedFirmwareException
+import app.fieldtick.detector.hasUsbLink
 import app.fieldtick.detector.lan.GenericJsonHttpConfig
 import app.fieldtick.detector.lan.GenericJsonHttpDriver
 import app.fieldtick.detector.linegeiger.LineGeigerConfig
@@ -153,6 +154,19 @@ sealed interface Target {
         /** The simulator target for a simulator driver id. */
         fun simulatorFor(driverId: String): Target = if (driverId == SIMULATOR_DRIVER) Simulator else DriverSimulator(driverId)
     }
+}
+
+/**
+ * Whether the detector may be mute on a radio link the phone still holds after a session attempt ended with [e]
+ * (null = clean end): this app gave up on it (stall, timeout, driver errors). Not when the link dropped, the firmware or
+ * MTU is unusable, or the coroutine was cancelled (user stop / switch). See `GattTransport.closeAndAwaitDisconnect`.
+ */
+internal fun linkMaybeMute(e: Throwable?): Boolean = when (e) {
+    null -> false
+    is DetectorLinkLostException, is UnsupportedFirmwareException, is MtuTooSmallException -> false
+    is kotlinx.coroutines.TimeoutCancellationException -> true
+    is CancellationException -> false
+    else -> true
 }
 
 /** True for any simulated target. */
@@ -822,6 +836,9 @@ class DeviceSession(
             var unsupportedFirmware = false
             var mtuTooSmall = false
             var poweredOff = false
+            // The detector may be mute on a link the radio still holds: this app gave up on it, the stack did not report
+            // a drop (see GattTransport.closeAndAwaitDisconnect). Not for a session the user stops or switches.
+            var linkMaybeMute = false
             var terminalEvent: TransportEvent? = null
             var activeLink: LinkProfile? = null
             var usbPermissionDenied = false
@@ -979,6 +996,8 @@ class DeviceSession(
                 } else {
                     unsupportedFirmware = e is UnsupportedFirmwareException
                     mtuTooSmall = e is MtuTooSmallException
+                    linkMaybeMute = linkMaybeMute(e)
+                    if (linkMaybeMute) gatt?.logContextBeforeStall()
                     val msg = if (unsupportedFirmware) "unsupported firmware: ${e.message} — update the detector with its vendor's app" else e.message
                     if (e !is BluetoothOffException) log("link error: ${e.javaClass.simpleName}: $msg")
                     val problem = when (val ev = terminalEvent) {
@@ -1024,7 +1043,9 @@ class DeviceSession(
                 c?.let { conn -> withContext(NonCancellable) { runCatching { conn.close() } } }
                 runCatching { openable?.close() }
                 // Wait for the link to be really down before the next attempt connects (see closeAndAwaitDisconnect).
-                gatt?.let { g -> withContext(NonCancellable) { g.closeAndAwaitDisconnect() } }
+                // Only its GATT close is uninterruptible; the radio-link wait aborts at once when the session is stopped,
+                // restarted or switched (the job is cancelled), so a quick restart is not held up by it.
+                gatt?.let { g -> g.closeAndAwaitDisconnect(awaitRadioLink = linkMaybeMute) }
                 spp?.close()
                 managed?.close()
             }

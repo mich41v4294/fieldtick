@@ -1,8 +1,9 @@
 package app.fieldtick.group.transport.lan
 
 import app.fieldtick.codec.toHex
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
@@ -20,7 +21,7 @@ class LanDiagnostics(private val capacity: Int = 200, private val nowMs: () -> L
 
     @Synchronized
     fun log(message: String) {
-        val line = "${TIME.get()!!.format(Date(nowMs()))} $message"
+        val line = "${TIME.format(Instant.ofEpochMilli(nowMs()).atZone(ZoneId.systemDefault()))} $message"
         if (lines.size >= capacity) lines.removeFirst()
         lines.addLast(line)
         runCatching { android.util.Log.i(TAG, message) }
@@ -42,7 +43,7 @@ class LanDiagnostics(private val capacity: Int = 200, private val nowMs: () -> L
 
     companion object {
         const val TAG = "FtGroupLan"
-        private val TIME = ThreadLocal.withInitial { SimpleDateFormat("HH:mm:ss", Locale.ROOT) }
+        private val TIME = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT)
 
         /** The first 4 hex digits of a hint: enough to tell two groups apart in a report, nothing more. */
         fun shortHint(bytes: ByteArray): String = bytes.copyOf(minOf(2, bytes.size)).toHex()

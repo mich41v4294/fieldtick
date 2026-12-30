@@ -1,21 +1,20 @@
 package app.fieldtick.ui.diagnostics
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BluetoothSearching
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.fieldtick.R
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.engine.LinkInfo
@@ -40,13 +39,12 @@ object BluetoothDebugPrompt {
     fun hintOnLive(running: Boolean, link: LinkInfo, dismissed: Boolean): Boolean =
         running && !dismissed && link.transport == TransportKind.BLE && link.reconnects >= LIVE_RECONNECTS && !link.unneededPairing
 
-    private const val PREFS = "jit_permissions"
     private const val KEY_DISMISSED = "bt_debug_card_dismissed"
 
-    fun dismissed(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_DISMISSED, false)
+    fun dismissed(context: Context): Boolean = SharedPreferencesKeyValueStore.open(context, PrefsFiles.JIT_PERMISSIONS).getBoolean(KEY_DISMISSED, false)
 
     fun dismiss(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_DISMISSED, true).apply()
+        SharedPreferencesKeyValueStore.open(context, PrefsFiles.JIT_PERMISSIONS).edit { putBoolean(KEY_DISMISSED, true) }
     }
 
     /** Developer options (where "Enable Bluetooth HCI snoop log" and "Take bug report" live); Settings as fallback. */
@@ -65,12 +63,12 @@ object BluetoothDebugPrompt {
 @Composable
 fun BluetoothDebugDialog(onDismiss: () -> Unit, onContinue: (() -> Unit)? = null) {
     val context = LocalContext.current
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.BluetoothSearching, contentDescription = null) },
         title = { Text(stringResource(R.string.ft_bt_debug_title)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column {
                 Text(stringResource(R.string.ft_bt_debug_body))
             }
         },

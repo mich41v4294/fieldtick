@@ -1,6 +1,7 @@
 package app.fieldtick.ui.settings
 
 import android.content.ActivityNotFoundException
+import app.fieldtick.designsystem.FtProgressBar
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,11 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -39,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fieldtick.R
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.settings.WatchLinkStatus
 import app.fieldtick.wear.WatchAdbIssue
 import app.fieldtick.wear.WatchAdbStep
@@ -96,10 +94,10 @@ fun rememberWatchInstall(onMessage: (Int) -> Unit): WatchInstallController {
                 val adbUi by adb.state.collectAsStateWithLifecycle()
                 val uri = pendingUri
                 if (uri != null) {
-                    AlertDialog(
+                    FtAlertDialog(
                         onDismissRequest = { pendingUri = null },
                         title = { Text(stringResource(R.string.ft_settings_watch_install_title)) },
-                        text = { Text(stringResource(R.string.ft_adbinstall_method_body), Modifier.verticalScroll(rememberScrollState())) },
+                        text = { Text(stringResource(R.string.ft_adbinstall_method_body)) },
                         confirmButton = {
                             FtDialogConfirmButton(onClick = { pendingUri = null; datalayer.start(uri) }) {
                                 Text(stringResource(R.string.ft_adbinstall_method_watch))
@@ -122,24 +120,24 @@ fun rememberWatchInstall(onMessage: (Int) -> Unit): WatchInstallController {
 
 @Composable
 private fun DataLayerDialog(ui: app.fieldtick.wear.WatchApkInstallUi, installer: app.fieldtick.wear.WatchApkInstaller) {
-    AlertDialog(
+    FtAlertDialog(
         // While a transfer runs the dialog is only closed through Cancel (a tap-out would silently kill it).
         onDismissRequest = { if (!ui.active) installer.dismiss() },
         title = { Text(stringResource(R.string.ft_settings_watch_install_title)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column {
                 val result = ui.result
                 when {
                     result != null -> Text(stringResource(watchApkResultString(result)))
                     ui.confirming -> {
                         Text(stringResource(R.string.ft_settings_watch_install_confirming))
                         Spacer(Modifier.height(12.dp))
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        FtProgressBar(Modifier.fillMaxWidth())
                     }
                     else -> {
                         Text(stringResource(R.string.ft_settings_watch_install_sending, ui.sentChunks, ui.totalChunks))
                         Spacer(Modifier.height(12.dp))
-                        LinearProgressIndicator(
+                        FtProgressBar(
                             progress = { if (ui.totalChunks > 0) ui.sentChunks.toFloat() / ui.totalChunks else 0f },
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -231,18 +229,18 @@ private fun AdbWizardDialog(ui: app.fieldtick.wear.WatchAdbUi, installer: app.fi
         if (address.isBlank()) endpoints.firstOrNull()?.let { address = "${it.host}:${it.port}" }
     }
 
-    AlertDialog(
+    FtAlertDialog(
         // Mid-install (or mid-pairing) the dialog is closed through Cancel only.
         onDismissRequest = { if (!ui.busy && ui.step != WatchAdbStep.INSTALLING) installer.dismiss() },
         title = { Text(titleText) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (ui.step) {
                     WatchAdbStep.PREPARE -> {
                         Text(stringResource(R.string.ft_adbinstall_prepare_body))
                         if (!ui.apkReady) {
                             Text(stringResource(R.string.ft_adbinstall_preparing), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                            FtProgressBar(Modifier.fillMaxWidth())
                         }
                         FtTonalButton(onClick = { installer.goTo(WatchAdbStep.CONNECT) }, enabled = ui.apkReady) {
                             Text(stringResource(R.string.ft_adbinstall_already_paired))
@@ -263,7 +261,7 @@ private fun AdbWizardDialog(ui: app.fieldtick.wear.WatchAdbUi, installer: app.fi
                         )
                         if (ui.busy) {
                             Text(stringResource(R.string.ft_adbinstall_pairing), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                            FtProgressBar(Modifier.fillMaxWidth())
                         }
                         IssueText(ui.issue)
                     }
@@ -286,9 +284,9 @@ private fun AdbWizardDialog(ui: app.fieldtick.wear.WatchAdbUi, installer: app.fi
                             },
                         )
                         if (ui.sentBytes == 0) {
-                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                            FtProgressBar(Modifier.fillMaxWidth())
                         } else {
-                            LinearProgressIndicator(progress = { ui.sentBytes.toFloat() / ui.totalBytes }, modifier = Modifier.fillMaxWidth())
+                            FtProgressBar(progress = { ui.sentBytes.toFloat() / ui.totalBytes }, modifier = Modifier.fillMaxWidth())
                         }
                         Text(
                             stringResource(R.string.ft_adbinstall_installing_hint),

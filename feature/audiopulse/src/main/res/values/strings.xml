@@ -27,7 +27,6 @@
     <string name="ap_kind_usb_interface">USB audio interface</string>
     <string name="ap_kind_wired">Headset jack</string>
     <string name="ap_kind_line">Line input</string>
-    <string name="ap_rates">%1$s</string>
 
     <string name="ap_mode_header">What is connected</string>
     <string name="ap_mode">Mode</string>

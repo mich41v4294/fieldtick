@@ -70,7 +70,7 @@ class AndroidSetupProbe(private val app: FieldTickApp) : SetupProbe {
             sdkInt = sdk,
             bluetoothGranted = SurveyPermissions.bluetoothGranted(app),
             bluetoothOn = app.bluetoothEnabled(),
-            notificationPermission = sdk < 33 || SurveyPermissions.granted(app, Manifest.permission.POST_NOTIFICATIONS),
+            notificationPermission = sdk < Build.VERSION_CODES.TIRAMISU || SurveyPermissions.granted(app, Manifest.permission.POST_NOTIFICATIONS),
             notificationsEnabled = NotificationManagerCompat.from(app).areNotificationsEnabled(),
             alarmChannelEnabled = runCatching {
                 nm.getNotificationChannel(FieldTickApp.CHANNEL_ALARM)?.importance != NotificationManager.IMPORTANCE_NONE
@@ -79,7 +79,7 @@ class AndroidSetupProbe(private val app: FieldTickApp) : SetupProbe {
             coarseLocation = SurveyPermissions.granted(app, Manifest.permission.ACCESS_COARSE_LOCATION),
             locationEnabled = runCatching { app.getSystemService(LocationManager::class.java).isLocationEnabled }.getOrDefault(true),
             ignoringBatteryOptimisations = BatteryExemption.isExempt(app),
-            canPostPromoted = if (Build.VERSION.SDK_INT >= 36) runCatching { nm.canPostPromotedNotifications() }.getOrNull() else null,
+            canPostPromoted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) runCatching { nm.canPostPromotedNotifications() }.getOrNull() else null,
         )
     }
 

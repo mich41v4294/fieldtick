@@ -1,6 +1,9 @@
 package app.fieldtick.ui.printers
 
+import app.fieldtick.designsystem.FtAlertDialog
 import android.content.Intent
+import app.fieldtick.designsystem.FtEmptyHint
+import app.fieldtick.designsystem.FtLoadingRow
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,12 +29,10 @@ import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,15 +40,12 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +70,7 @@ import app.fieldtick.ble.BondedSppDevice
 import app.fieldtick.brother.BrotherMedias
 import app.fieldtick.brother.BrotherModel
 import app.fieldtick.brother.LinkKind
+import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.printing.BrotherCandidate
 import app.fieldtick.printing.BrotherDiscovery
 import app.fieldtick.qr.label.LabelFields
@@ -127,7 +126,7 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
         if (printers.isEmpty()) {
             item(key = "empty") {
-                Text(stringResource(R.string.pr_empty), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                FtEmptyHint(stringResource(R.string.pr_empty), icon = Icons.Rounded.Print)
             }
         }
         for (p in printers) {
@@ -179,7 +178,7 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
     // ---- remove confirmation ----
     removeId?.let { id ->
         val name = printers.firstOrNull { it.id == id }?.name.orEmpty()
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { removeId = null },
             title = { Text(stringResource(R.string.pr_remove_title, name)) },
             text = { Text(stringResource(R.string.pr_remove_body)) },
@@ -190,16 +189,13 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
     // ---- Wi-Fi discovery ----
     if (sheet == Sheet.WIFI) {
-        ModalBottomSheet(onDismissRequest = { vm.stopDiscovery(); sheet = Sheet.NONE }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        FtModalSheet(onDismissRequest = { vm.stopDiscovery(); sheet = Sheet.NONE }, scrollContent = false, padContent = false) {
             Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.pr_wifi_title), style = MaterialTheme.typography.titleLarge)
                 if (BrotherDiscovery.needsPicker()) Text(stringResource(R.string.pr_wifi_picker_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (scanning) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    Text(stringResource(R.string.pr_wifi_searching), style = MaterialTheme.typography.bodyMedium)
-                }
-                if (found.isEmpty()) Text(stringResource(R.string.pr_wifi_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (scanning) FtLoadingRow(stringResource(R.string.pr_wifi_searching))
+                if (found.isEmpty()) FtEmptyHint(stringResource(R.string.pr_wifi_none), icon = Icons.Rounded.Wifi)
                 for (c in found) CandidateRow(c, onAdd = { model -> vm.addDiscovered(c, model); vm.stopDiscovery(); sheet = Sheet.NONE })
             }
             // Pinned: the way out when the printer is not listed.
@@ -229,7 +225,7 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
     // ---- Bluetooth ----
     if (sheet == Sheet.BLUETOOTH) {
-        ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        FtModalSheet(onDismissRequest = { sheet = Sheet.NONE }, scrollContent = false, padContent = false) {
             Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.pr_bt_title), style = MaterialTheme.typography.titleLarge)
@@ -410,7 +406,7 @@ private fun ManualDialog(onDismiss: () -> Unit, onAdd: (String, BrotherModel, St
     var touched by rememberSaveable { mutableStateOf(false) }
     val model = modelName?.let { runCatching { BrotherModel.valueOf(it) }.getOrNull() }
     val valid = validate(address)
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.pr_add_manual)) },
         text = {

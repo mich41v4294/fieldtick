@@ -96,7 +96,7 @@ object RosterFold {
         for (m in seed) valid[m.id] = m.copy(state = MemberState.ACTIVE)
         val endorsedBy = HashMap<MemberId, MemberId>()
         val endorsements = events.filterIsInstance<GroupEvent.Endorsed>()
-            .filter { MemberId.of(java.security.MessageDigest.getInstance("SHA-256").digest(it.signPub + it.agreePub).copyOf(16)) == it.subject }
+            .filter { MemberId.derive(it.signPub, it.agreePub) == it.subject }
             .sortedWith(compareBy({ it.hlcMs }, { it.writer.hex }, { it.seq }))
         val candidates = endorsements.toMutableList()
         // A seed member marked LEFT whose own `MemberLeft` is not here: its leave stands until an endorsement above my own admission (the
@@ -195,9 +195,6 @@ object RosterFold {
         if (a == null) return b
         return a.keys.intersect(b.keys).associateWith { minOf(a.getValue(it), b.getValue(it)) }
     }
-
-    fun memberIdOf(signPub: ByteArray, agreePub: ByteArray): MemberId =
-        MemberId.of(java.security.MessageDigest.getInstance("SHA-256").digest(signPub + agreePub).copyOf(16))
 }
 
 

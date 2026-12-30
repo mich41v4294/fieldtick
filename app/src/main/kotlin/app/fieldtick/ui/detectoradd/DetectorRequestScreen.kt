@@ -2,7 +2,10 @@
 
 package app.fieldtick.ui.detectoradd
 
+import app.fieldtick.designsystem.FtAlertDialog
 import android.text.format.Formatter
+import app.fieldtick.designsystem.FtLoadingRow
+import app.fieldtick.designsystem.FtProgressBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -23,7 +26,6 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -33,7 +35,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -175,7 +176,7 @@ private fun StepHeader(step: RequestStep) {
     ) {
         Text(of, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         Text(title, style = MaterialTheme.typography.headlineSmall)
-        LinearProgressIndicator(progress = { step.number / RequestStep.COUNT.toFloat() }, modifier = Modifier.fillMaxWidth())
+        FtProgressBar(progress = { step.number / RequestStep.COUNT.toFloat() }, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -423,7 +424,7 @@ private fun DiscoverStep(state: DetectorRequestState, actions: DetectorRequestAc
     if (state.discovering || state.candidates.isNotEmpty()) Text(stringResource(R.string.dreq_not_listed), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
     state.knownPicked?.let { c ->
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = actions::onDismissKnown,
             title = { Text(stringResource(R.string.dreq_known_title)) },
             text = { Text(stringResource(R.string.dreq_known_body, c.driverName ?: c.title)) },
@@ -456,7 +457,7 @@ private fun NothingFoundCard(actions: DetectorRequestActions) {
         }
     }
     if (help) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { help = false },
             title = { Text(stringResource(R.string.dreq_help_title)) },
             text = { Text(stringResource(R.string.dreq_help_body)) },
@@ -476,7 +477,7 @@ private fun CaptureStep(state: DetectorRequestState, actions: DetectorRequestAct
             val total = DetectorRequestLogic.LISTEN_SECONDS
             val elapsed = state.elapsedSeconds.coerceAtMost(total)
             val progressText = stringResource(R.string.dreq_elapsed, elapsed, total)
-            LinearProgressIndicator(
+            FtProgressBar(
                 progress = { elapsed / total.toFloat() },
                 modifier = Modifier.fillMaxWidth().semantics { stateDescription = progressText }.testTag("dreq_progress"),
             )
@@ -612,9 +613,7 @@ private fun ReviewStep(state: DetectorRequestState, actions: DetectorRequestActi
         }
     }
     if (state.reviewLoading) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LoadingIndicator(Modifier.size(32.dp)); Text(stringResource(R.string.dreq_report_preparing))
-        }
+        FtLoadingRow(stringResource(R.string.dreq_report_preparing))
     } else if (state.review.isEmpty()) {
         Text(stringResource(R.string.dreq_review_empty), color = MaterialTheme.colorScheme.error)
     }

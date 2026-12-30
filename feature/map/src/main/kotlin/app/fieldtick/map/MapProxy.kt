@@ -482,8 +482,8 @@ class MapProxy(
 
         /** WMS 1.3.0 GetMap for slippy tile z/x/y in EPSG:3857 (axis order x,y for projected CRS). */
         fun skWmsUrl(z: Int, x: Int, y: Int): String {
-            val size = 2 * Math.PI * 6_378_137.0 / (1 shl z)
-            val origin = Math.PI * 6_378_137.0
+            val size = 2 * Math.PI * app.fieldtick.geo.Geo.WEB_MERCATOR_RADIUS_M / (1 shl z)
+            val origin = Math.PI * app.fieldtick.geo.Geo.WEB_MERCATOR_RADIUS_M
             val minX = -origin + x * size
             val maxX = minX + size
             val maxY = origin - y * size

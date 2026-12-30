@@ -12,6 +12,7 @@ import app.fieldtick.community.data.CommunitySearchHit
 import app.fieldtick.community.data.LenientTime
 import app.fieldtick.community.data.RecordKind
 import app.fieldtick.community.data.RouteSample
+import app.fieldtick.geo.Coordinates
 import app.fieldtick.map.GeoBounds
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -64,7 +65,7 @@ object SafecastJson {
         val id = o.truncatedLong("id") ?: return null
         val lat = o.double("latitude") ?: return null
         val lon = o.double("longitude") ?: return null
-        if (!lat.isFinite() || !lon.isFinite() || lat !in -90.0..90.0 || lon !in -180.0..180.0 || (lat == 0.0 && lon == 0.0)) return null
+        if (!Coordinates.isUsable(lat, lon)) return null
         val value = o.double("value")?.takeIf { it.isFinite() && it >= 0 } ?: return null
         val deviceId = o.truncatedLong("device_id")
         val reading = SafecastUnits.reading(value, o.str("unit"), deviceId) ?: return null

@@ -2,6 +2,7 @@ package app.fieldtick.integration.schema
 
 import app.fieldtick.codec.Digests
 import app.fieldtick.codec.toHex
+import app.fieldtick.geo.Coordinates
 import app.fieldtick.geo.Geo
 import app.fieldtick.geo.GridSnap
 import java.nio.charset.StandardCharsets
@@ -268,7 +269,7 @@ object LocationCoarsener {
 
     fun coarsen(location: LocationPayload, meters: Int): LocationPayload? {
         if (!location.lat.isFinite() || !location.lon.isFinite()) return null
-        if (location.lat !in -90.0..90.0 || location.lon !in -180.0..180.0) return null
+        if (!Coordinates.isUsable(location.lat, location.lon)) return null
         val acc = location.accuracy_m?.takeIf { it.isFinite() && it >= 0.0 }
         val alt = location.alt_m?.takeIf { it.isFinite() }
         if (meters <= 0) {

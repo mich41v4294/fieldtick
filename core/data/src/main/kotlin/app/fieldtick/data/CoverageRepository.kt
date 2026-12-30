@@ -497,9 +497,9 @@ class CoverageRepository(
         fun boxOf(polygon: GeoPolygon): CoverageBox {
             val lats = polygon.outer.map { it.lat }
             val lon0 = polygon.outer.first().lon
-            val deltas = polygon.outer.map { app.fieldtick.model.coverage.LocalProjection.wrapLonDelta(it.lon - lon0) }
-            val west = app.fieldtick.model.coverage.LocalProjection.wrapLon(lon0 + deltas.min())
-            val east = app.fieldtick.model.coverage.LocalProjection.wrapLon(lon0 + deltas.max())
+            val deltas = polygon.outer.map { app.fieldtick.geo.Geo.wrapLonDelta(it.lon - lon0) }
+            val west = app.fieldtick.geo.Geo.wrapLon(lon0 + deltas.min())
+            val east = app.fieldtick.geo.Geo.wrapLon(lon0 + deltas.max())
             return CoverageBox(lats.min(), west, lats.max(), east)
         }
 

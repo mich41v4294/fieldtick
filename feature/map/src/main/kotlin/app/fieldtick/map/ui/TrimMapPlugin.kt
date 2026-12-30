@@ -1,6 +1,7 @@
 package app.fieldtick.map.ui
 
 import app.fieldtick.designsystem.TrimColors
+import app.fieldtick.map.GeoJsonBuilder
 import app.fieldtick.map.LatLon
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
@@ -9,7 +10,6 @@ import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
-import java.util.Locale
 
 /**
  * What "Trim start and end" cuts off a walk, drawn over its kept track: the cut start and end as grey dashed lines, the real start
@@ -86,17 +86,17 @@ class TrimMapPlugin : GeoJsonOverlayPlugin() {
         const val START_COLOR = TrimColors.START_ARGB
         const val END_COLOR = TrimColors.END_ARGB
 
-        private fun coord(p: LatLon) = String.format(Locale.ROOT, "[%.7f,%.7f]", p.lon, p.lat)
-
-        fun linesJson(s: State): String = s.cut.filter { it.size >= 2 }.joinToString(
-            prefix = "{\"type\":\"FeatureCollection\",\"features\":[", postfix = "]}", separator = ",",
-        ) { line -> "{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[" + line.joinToString(",", transform = ::coord) + "]}}" }
+        fun linesJson(s: State): String {
+            val b = GeoJsonBuilder()
+            for (line in s.cut) b.lineString(line) // fewer than two points draw nothing
+            return b.build()
+        }
 
         fun pointsJson(s: State): String {
             val pts = s.realEnds.map { KIND_REAL to it } + s.newStarts.map { KIND_START to it } + s.newEnds.map { KIND_END to it }
-            return pts.joinToString(prefix = "{\"type\":\"FeatureCollection\",\"features\":[", postfix = "]}", separator = ",") { (k, p) ->
-                "{\"type\":\"Feature\",\"properties\":{\"$P_KIND\":\"$k\"},\"geometry\":{\"type\":\"Point\",\"coordinates\":${coord(p)}}}"
-            }
+            val b = GeoJsonBuilder()
+            for ((k, p) in pts) b.point(p.lat, p.lon, mapOf(P_KIND to k))
+            return b.build()
         }
     }
 }

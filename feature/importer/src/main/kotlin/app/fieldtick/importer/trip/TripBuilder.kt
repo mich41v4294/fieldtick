@@ -19,6 +19,7 @@ import app.fieldtick.export.TripTrack
 import app.fieldtick.export.TripVoiceNote
 import app.fieldtick.export.TripVoiceRef
 import java.util.UUID
+import app.fieldtick.geo.Coordinates
 
 /** One session to share, with everything that belongs to it. */
 class TripSource(
@@ -210,7 +211,7 @@ object TripBuilder {
         for (i in 0 until n) {
             val la = sorted[i].lat
             val lo = sorted[i].lon
-            if (la != null && lo != null && la.isFinite() && lo.isFinite() && la in -90.0..90.0 && lo in -180.0..180.0 && !(la == 0.0 && lo == 0.0)) {
+            if (la != null && lo != null && Coordinates.isUsable(la, lo)) {
                 lat[i] = la; lon[i] = lo
             }
         }

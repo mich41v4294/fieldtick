@@ -1,5 +1,6 @@
 package app.fieldtick.map.ui
 
+import app.fieldtick.map.GeoJsonBuilder
 import app.fieldtick.map.LatLon
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
@@ -55,15 +56,12 @@ class ChainTrackPlugin : GeoJsonOverlayPlugin() {
         const val LAYER = "ft-chain-track-line"
         private const val P_COLOR = "c"
 
-        private fun coord(p: LatLon) = String.format(Locale.ROOT, "[%.7f,%.7f]", p.lon, p.lat)
-
         fun hex(argb: Int): String = String.format(Locale.ROOT, "#%06X", argb and 0xFFFFFF)
 
-        fun json(segments: List<Segment>): String = segments.filter { it.points.size >= 2 }.joinToString(
-            prefix = "{\"type\":\"FeatureCollection\",\"features\":[", postfix = "]}", separator = ",",
-        ) { s ->
-            "{\"type\":\"Feature\",\"properties\":{\"$P_COLOR\":\"${hex(s.argb)}\"},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[" +
-                s.points.joinToString(",", transform = ::coord) + "]}}"
+        fun json(segments: List<Segment>): String {
+            val b = GeoJsonBuilder()
+            for (s in segments) b.lineString(s.points, mapOf(P_COLOR to hex(s.argb))) // fewer than two points draw nothing
+            return b.build()
         }
     }
 }

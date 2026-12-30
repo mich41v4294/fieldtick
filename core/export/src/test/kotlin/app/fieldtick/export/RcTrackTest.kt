@@ -174,6 +174,29 @@ class RcTrackTest {
     }
 
     @Test
+    fun reader_nullIslandRowsAreSkipped() {
+        val text = "Track: x\tUnknown Device\t \tEC\r\n" +
+            "Comment\tDoseRate\tLongitude\tLatitude\tTime\tCountRate\r\n" +
+            " \t12\t0\t0\t2025-12-23 08:56:55\t9\r\n" +
+            " \t13\t14.5\t0\t2025-12-23 08:56:56\t9\r\n" +
+            " \t14\t14.6\t50.2\t2025-12-23 08:56:58\t10\r\n"
+        val r = RcTrackReader.read(text)
+        assertThat(r.skippedRows).isEqualTo(1)
+        assertThat(r.track.points.map { it.lat }).containsExactly(0.0, 50.2).inOrder()
+    }
+
+    @Test
+    fun reader_iosJson_nullIslandPointsAreSkipped() {
+        val json = """{"markers":[
+            {"lat":0,"lon":0,"date":1766480215,"doseRate":0.1},
+            {"lat":50.1,"lon":14.5,"date":1766480216,"doseRate":0.1}]}"""
+        val r = RcTrackReader.read(json)
+        assertThat(r.format).isEqualTo(RcTrackReader.Format.IOS_JSON)
+        assertThat(r.skippedRows).isEqualTo(1)
+        assertThat(r.track.points.map { it.lat }).containsExactly(50.1)
+    }
+
+    @Test
     fun reader_iosJson_svFalseIsMicroRoentgen_markersSorted() {
         val r = RcTrackReader.read(TestSupport.fixture("synthetic_ios_sv_false.rctrk"))
         assertThat(r.format).isEqualTo(RcTrackReader.Format.IOS_JSON)

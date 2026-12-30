@@ -3,6 +3,7 @@ package app.fieldtick.sessions.format
 import app.fieldtick.export.CoordinateBlur
 import app.fieldtick.export.ExportFind
 import app.fieldtick.export.RadiaCodeNames
+import app.fieldtick.geo.Coordinates
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.SharingConfig
 import app.fieldtick.export.ExportFormat
@@ -38,7 +39,7 @@ object ShareText {
     /** Blurred (publish-clamped) point, or null when unknown/invalid. */
     fun blurredPoint(lat: Double?, lon: Double?, blurMeters: Int, exactConfirmed: Boolean = false): CoordinateBlur.Shared? {
         if (lat == null || lon == null || !lat.isFinite() || !lon.isFinite()) return null
-        if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return null
+        if (!Coordinates.isUsable(lat, lon)) return null
         return CoordinateBlur.blur(lat, lon, SharingConfig.publishBlur(blurMeters, exactConfirmed))
     }
 

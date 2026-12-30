@@ -1,5 +1,7 @@
 package app.fieldtick.model.coverage
 
+import app.fieldtick.geo.Geo
+import app.fieldtick.geo.LocalProjection
 import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.sqrt
@@ -11,9 +13,9 @@ object Polyline {
         if (points.size < 2) return 0.0
         val proj = LocalProjection(points[0].lat, points[0].lon)
         var sum = 0.0
-        var prev = proj.toPoint(points[0])
+        var prev = proj.toXY(points[0])
         for (i in 1 until points.size) {
-            val c = proj.toPoint(points[i])
+            val c = proj.toXY(points[i])
             sum += hypot(c.x - prev.x, c.y - prev.y)
             prev = c
         }
@@ -28,7 +30,7 @@ object Polyline {
         require(n >= 1)
         if (points.size == 1) return List(n + 1) { points[0] }
         val proj = LocalProjection(points[0].lat, points[0].lon)
-        val xy = points.map(proj::toPoint)
+        val xy = points.map(proj::toXY)
         val cum = DoubleArray(xy.size)
         for (i in 1 until xy.size) cum[i] = cum[i - 1] + hypot(xy[i].x - xy[i - 1].x, xy[i].y - xy[i - 1].y)
         val total = cum.last()
@@ -59,8 +61,8 @@ object Polyline {
     fun nearest(p: GeoPoint, points: List<GeoPoint>): Fix {
         if (points.size == 1) return Fix(Geo.distanceM(p, points[0]), 0.0, 0.0)
         val proj = LocalProjection(points[0].lat, points[0].lon)
-        val xy = points.map(proj::toPoint)
-        val pp = proj.toPoint(p)
+        val xy = points.map(proj::toXY)
+        val pp = proj.toXY(p)
         var total = 0.0
         var bestD = Double.MAX_VALUE
         var bestAlong = 0.0

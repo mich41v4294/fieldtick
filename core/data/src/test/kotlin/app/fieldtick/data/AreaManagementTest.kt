@@ -21,7 +21,7 @@ import app.fieldtick.model.coverage.AreaEditor
 import app.fieldtick.model.coverage.CircleArea
 import app.fieldtick.model.coverage.GeoPoint
 import app.fieldtick.model.coverage.GeoPolygon
-import app.fieldtick.model.coverage.LocalProjection
+import app.fieldtick.geo.LocalProjection
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

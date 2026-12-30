@@ -67,6 +67,19 @@ class GpxReaderTest {
         assertThat(result.errors.joinToString("\n")).contains("trkseg[1]/trkpt[2]")
     }
 
+    @Test
+    fun nullIslandPositionsAreRejectedButEquatorAndMeridianPointsStay() {
+        val xml = "<gpx version=\"1.1\" creator=\"probe\" xmlns=\"http://www.topografix.com/GPX/1/1\">" +
+            "<wpt lat=\"0\" lon=\"0\"><name>NoFix</name></wpt>" +
+            "<wpt lat=\"0.0\" lon=\"14.5\"><name>Equator</name></wpt>" +
+            "<wpt lat=\"49.5\" lon=\"0.0\"><name>Meridian</name></wpt>" +
+            "<trk><trkseg><trkpt lat=\"0\" lon=\"0\"/><trkpt lat=\"49\" lon=\"14\"/></trkseg></trk></gpx>"
+        val result = GpxReader.read(xml.byteInputStream())
+        assertThat(result.layer.waypoints.map { it.name }).containsExactly("Equator", "Meridian").inOrder()
+        assertThat(result.errors.joinToString("\n")).contains("invalid coordinates")
+        assertThat(result.layer.totalPointCount).isEqualTo(3)
+    }
+
     /**
      * A pathological file with far more invalid items than the retention window must stay cheap:
      * the retained message list is capped while [GpxReader.Result.errorCount] stays exact, so the

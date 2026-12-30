@@ -1,7 +1,9 @@
 package app.fieldtick.export
 
+import app.fieldtick.geo.Coordinates
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.levelWithBackground
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.HeroValue
 import app.fieldtick.model.SharingConfig
@@ -102,9 +104,7 @@ data class FindCard(
             val date = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
                 .withLocale(locale).withZone(zone).format(Instant.ofEpochMilli(find.wallMs))
             val name = placeName?.trim()?.takeIf { it.isNotEmpty() }
-            val coords = if (name == null && blurMeters != null && find.lat.isFinite() && find.lon.isFinite() &&
-                find.lat in -90.0..90.0 && find.lon in -180.0..180.0
-            ) {
+            val coords = if (name == null && blurMeters != null && Coordinates.isUsable(find.lat, find.lon)) {
                 val m = maxOf(blurMeters, SharingConfig.MIN_PUBLISH_BLUR_M)
                 CoordinateBlur.blur(find.lat, find.lon, m).let { it.copy(decimals = CoordinateBlur.coarseDecimalsFor(m)) }.format()
             } else {
@@ -130,24 +130,7 @@ data class FindCard(
          * Severity of a find: the higher of the absolute ladder (notice/warning/danger µSv/h)
          * and the relative ladder (interesting → NOTICE, hot → WARNING) when enabled.
          */
-        fun levelFor(doseRateMicroSvH: Double, ratio: Double?, alarms: AlarmConfig = AlarmConfig()): AlarmLevel {
-            val abs = when {
-                !doseRateMicroSvH.isFinite() -> AlarmLevel.NONE
-                doseRateMicroSvH >= alarms.doseRateDanger -> AlarmLevel.DANGER
-                doseRateMicroSvH >= alarms.doseRateWarning -> AlarmLevel.WARNING
-                doseRateMicroSvH >= alarms.doseRateNotice -> AlarmLevel.NOTICE
-                else -> AlarmLevel.NONE
-            }
-            val rel = if (!alarms.relativeEnabled || ratio == null || !ratio.isFinite()) {
-                AlarmLevel.NONE
-            } else {
-                when {
-                    ratio >= alarms.relativeHot -> AlarmLevel.WARNING
-                    ratio >= alarms.relativeInteresting -> AlarmLevel.NOTICE
-                    else -> AlarmLevel.NONE
-                }
-            }
-            return maxOf(abs, rel)
-        }
+        fun levelFor(doseRateMicroSvH: Double, ratio: Double?, alarms: AlarmConfig = AlarmConfig()): AlarmLevel =
+            alarms.levelWithBackground(doseRateMicroSvH, ratio)
     }
 }

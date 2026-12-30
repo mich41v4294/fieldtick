@@ -1,8 +1,9 @@
 package app.fieldtick.export
 
+import app.fieldtick.geo.Coordinates
 import app.fieldtick.geo.DistanceAccumulator
 import app.fieldtick.geo.DistanceFilterConfig
-import app.fieldtick.model.coverage.Geo
+import app.fieldtick.geo.Geo
 
 /**
  * How much of each end of a walk a share leaves out (Settings › Sharing › "Hide the start and end of shared tracks", and the
@@ -103,10 +104,10 @@ object SessionTrim {
     private const val MAX_SPEED_MPS = 40.0
 
     /** Fixes less accurate than this do not add distance. */
-    private const val DISTANCE_ACCURACY_M = 50.0
+    private const val DISTANCE_ACCURACY_M = app.fieldtick.geo.FixQuality.DISTANCE_M
 
     fun validPosition(lat: Double?, lon: Double?): Boolean =
-        lat != null && lon != null && lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0 && !(lat == 0.0 && lon == 0.0)
+        lat != null && lon != null && Coordinates.isUsable(lat, lon)
 
     /**
      * The kept window of one walk whose readings are [items] (any order; duplicate times are fine). Readings without a valid

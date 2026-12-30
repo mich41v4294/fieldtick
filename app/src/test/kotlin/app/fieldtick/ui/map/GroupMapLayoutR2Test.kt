@@ -41,7 +41,7 @@ import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DisplayConfig
 import app.fieldtick.model.coverage.GeoPoint
 import app.fieldtick.model.coverage.GeoPolygon
-import app.fieldtick.model.coverage.LocalProjection
+import app.fieldtick.geo.LocalProjection
 import app.fieldtick.prefs.UiPrefs
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage

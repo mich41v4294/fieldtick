@@ -6,6 +6,7 @@ import java.io.Reader
 import java.io.Writer
 import java.time.ZoneId
 import java.time.ZoneOffset
+import app.fieldtick.geo.Coordinates
 
 /**
  * Windows FILETIME helpers: 100-ns ticks since 1601-01-01T00:00:00Z.
@@ -214,7 +215,7 @@ object RcTrackReader {
             val lon = dbl(cLon)
             val dose = dbl(cDose)
             if (wall == null || lat == null || lon == null || dose == null ||
-                lat !in -90.0..90.0 || lon !in -180.0..180.0
+                !Coordinates.isUsable(lat, lon)
             ) {
                 skipped++
                 continue
@@ -270,7 +271,7 @@ object RcTrackReader {
             val date = (o["date"] as? Double)
             val dose = (o["doseRate"] as? Double)
             if (lat == null || lon == null || date == null || dose == null ||
-                lat !in -90.0..90.0 || lon !in -180.0..180.0
+                !Coordinates.isUsable(lat, lon)
             ) {
                 skipped++
                 continue

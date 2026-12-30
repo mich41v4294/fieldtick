@@ -427,7 +427,7 @@ internal fun boundsOf(track: List<MapTrackPoint>, finds: List<MapFind>, friendTr
     var b: GeoBounds? = null
     for (p in pts) {
         if (!p.isValid) continue
-        b = b?.include(p) ?: GeoBounds(p.lat, p.lon, p.lat, p.lon)
+        b = b?.including(p) ?: GeoBounds(p.lat, p.lon, p.lat, p.lon)
     }
     // A single spot (or a tiny walk) still gets a sensible frame.
     return b?.let { if (it.widthMeters < 80 && it.heightMeters < 80) it.expandedBy(60.0) else it }

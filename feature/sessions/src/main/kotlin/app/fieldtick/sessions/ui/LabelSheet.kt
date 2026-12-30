@@ -85,6 +85,7 @@ import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.export.CoordinateBlur
+import app.fieldtick.geo.Coordinates
 import app.fieldtick.qr.label.BrotherLabelRenderer
 import app.fieldtick.qr.label.LabelContent
 import app.fieldtick.qr.label.LabelFields
@@ -175,6 +176,7 @@ internal fun labelsRoundedForPublish(labels: List<LabelContent>, finds: List<Fin
 private fun locationText(f: FindItem, blurMeters: Int): String {
     var lat = f.lat ?: return ""
     var lon = f.lon ?: return ""
+    if (!Coordinates.isUsable(lat, lon)) return ""
     var decimals = 5
     if (blurMeters > 0) {
         val b = CoordinateBlur.blur(lat, lon, blurMeters)

@@ -12,6 +12,7 @@ import java.io.StringWriter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToLong
+import app.fieldtick.geo.Coordinates
 
 /** Wording of the waypoints in the files (the app passes localised text). */
 data class DriveExportLabels(
@@ -151,7 +152,7 @@ object DriveExport {
             total += dose * BGEIGIE_NANO_CPM_PER_USVH / 60.0 * dt
             val lat = s.lat
             val lon = s.lon
-            val located = lat != null && lon != null && abs(lat) <= 90.0 && abs(lon) <= 180.0
+            val located = lat != null && lon != null && Coordinates.isUsable(lat, lon)
             val body = listOf(
                 "BNRDD",
                 deviceId,

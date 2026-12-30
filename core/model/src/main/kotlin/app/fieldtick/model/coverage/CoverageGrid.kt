@@ -7,6 +7,7 @@ import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.sinh
 import kotlin.math.tan
+import app.fieldtick.geo.Geo
 
 /**
  * The coverage grid: Web-Mercator tiles at zoom [Z] (the group-mode contract's cell encoding with a dedicated grid
@@ -25,7 +26,7 @@ object CoverageGrid {
     const val Z = 23
     const val GRID_ID = "wm-z23"
     private const val N = 1 shl Z
-    private const val MAX_LAT = 85.0511287798
+    private const val MAX_LAT = app.fieldtick.geo.Geo.MAX_MERCATOR_LAT
     private const val EARTH_CIRC_M = 40_075_016.686
 
     /** Cells a single stamp may touch; longer segments are refused (a gap, not a walk). */
@@ -36,7 +37,7 @@ object CoverageGrid {
     fun cellX(cell: Long): Int = ((cell shr 28) and 0xFFFFFFFL).toInt()
     fun cellY(cell: Long): Int = (cell and 0xFFFFFFFL).toInt()
 
-    fun tileX(lon: Double): Double = (LocalProjection.wrapLon(lon) + 180.0) / 360.0 * N
+    fun tileX(lon: Double): Double = (Geo.wrapLon(lon) + 180.0) / 360.0 * N
     fun tileY(lat: Double): Double {
         val l = lat.coerceIn(-MAX_LAT, MAX_LAT)
         val r = Math.toRadians(l)

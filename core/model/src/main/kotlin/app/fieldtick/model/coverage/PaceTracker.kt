@@ -1,5 +1,7 @@
 package app.fieldtick.model.coverage
 
+import app.fieldtick.geo.Geo
+
 /** How fast the walker moves relative to the coverage rules ([CoverageParams.speedFactor]). */
 enum class Pace {
     /** Unknown (no recent movement data) or at walking pace: the full footprint counts. */
@@ -33,7 +35,7 @@ class PaceTracker(
 
     fun add(tMs: Long, lat: Double, lon: Double) {
         val p = GeoPoint(lat, lon)
-        if (!p.isValid) return
+        if (!p.isUsable) return
         if (recent.isNotEmpty() && (tMs <= lastMs || tMs - lastMs > maxAgeMs)) recent.clear()
         recent.addLast(Fix(tMs, p))
         lastMs = tMs

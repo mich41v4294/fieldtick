@@ -93,4 +93,13 @@ class DoseColorScaleTest {
         assertThat(DoseColorScale.hex(0xFF2E7D5B.toInt())).isEqualTo("#2e7d5b")
         assertThat(DoseColorScale.lerpArgb(0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0.5)).isEqualTo(0xFF7F7F7F.toInt())
     }
+
+    @Test
+    fun `a disabled rung (zero threshold) does not colour everything`() {
+        val s = DoseColorScale(alarm = AlarmConfig(doseRateDanger = 0.0, relativeHot = 0.0), backgroundMicroSvH = 0.08)
+        assertThat(s.band(500.0)).isEqualTo(MapBand.WARNING)
+        assertThat(s.band(0.1)).isEqualTo(MapBand.CALM)
+        // x10 background is only NOTICE now that the hot rung is off.
+        assertThat(s.band(0.9)).isEqualTo(MapBand.NOTICE)
+    }
 }

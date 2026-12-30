@@ -3,6 +3,7 @@ package app.fieldtick.map.ui
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import app.fieldtick.map.GeoJsonBuilder
 import app.fieldtick.map.MapPalette
 import app.fieldtick.map.LatLon
 import org.maplibre.android.geometry.LatLng
@@ -14,7 +15,6 @@ import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
-import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -90,7 +90,6 @@ class PeakMapPlugin : GeoJsonOverlayPlugin() {
         const val L_PIN = "ft-peak-pin-symbol"
         const val IMAGE = "ftpk:pin"
         const val COLOR = MapPalette.PEAK
-        private const val EMPTY = "{\"type\":\"FeatureCollection\",\"features\":[]}"
 
         /** The circle as lon/lat pairs (closed ring), 48 points, flat-earth metres. */
         fun circle(lat: Double, lon: Double, radiusM: Double): List<Pair<Double, Double>> {
@@ -103,20 +102,17 @@ class PeakMapPlugin : GeoJsonOverlayPlugin() {
         }
 
         fun areaJson(pins: List<PeakPin>): String {
-            if (pins.isEmpty()) return EMPTY
-            val features = pins.joinToString(",") { p ->
-                val ring = circle(p.lat, p.lon, p.radiusM).joinToString(",") { String.format(Locale.ROOT, "[%.7f,%.7f]", it.first, it.second) }
-                "{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[$ring]]}}"
-            }
-            return "{\"type\":\"FeatureCollection\",\"features\":[$features]}"
+            if (pins.isEmpty()) return GeoJsonBuilder.EMPTY
+            val b = GeoJsonBuilder(capacity = 256 * pins.size)
+            for (p in pins) b.polygon(circle(p.lat, p.lon, p.radiusM).map { LatLon(it.second, it.first) })
+            return b.build()
         }
 
         fun pinJson(pins: List<PeakPin>): String {
-            if (pins.isEmpty()) return EMPTY
-            val features = pins.joinToString(",") { p ->
-                String.format(Locale.ROOT, "{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Point\",\"coordinates\":[%.7f,%.7f]}}", p.lon, p.lat)
-            }
-            return "{\"type\":\"FeatureCollection\",\"features\":[$features]}"
+            if (pins.isEmpty()) return GeoJsonBuilder.EMPTY
+            val b = GeoJsonBuilder(capacity = 128 * pins.size)
+            for (p in pins) b.point(p.lat, p.lon)
+            return b.build()
         }
 
         /** A white-outlined ring with a dot: distinct from the filled markers of finds. */

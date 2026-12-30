@@ -52,8 +52,8 @@ class PeakLocatorTest {
         val (r, _) = run(WalkSpec(straight, source = 40.0 to 1.0, gpsSigmaM = 2.0, seed = 5))
         val e = found(r)
         // The user keeps walking east; 10 m beyond the source the peak is behind (west).
-        val proj = app.fieldtick.model.coverage.LocalProjection(50.0, 14.0)
-        val me = proj.toGeo(app.fieldtick.model.coverage.LocalProjection.Pt(52.0, 0.0))
+        val proj = app.fieldtick.geo.LocalProjection(50.0, 14.0)
+        val me = proj.toGeo(app.fieldtick.geo.LocalProjection.Pt(52.0, 0.0))
         val g = PeakGuidance.from(e, me.lat, me.lon, headingDeg = 90.0)
         assertThat(g.side).isEqualTo(PeakSide.BEHIND)
         assertThat(g.distanceM).isWithin(7.0).of(12.0)

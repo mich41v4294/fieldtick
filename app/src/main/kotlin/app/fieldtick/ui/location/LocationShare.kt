@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import app.fieldtick.export.CoordinateBlur
+import app.fieldtick.geo.Coordinates
 import app.fieldtick.geosearch.CoordinateStyle
 import app.fieldtick.geosearch.LocationLinks
 import app.fieldtick.model.SharingConfig
@@ -53,7 +54,8 @@ object LocationSharePolicy {
 
     /** [exact] is only honoured for a request that asks (an OPEN place is always exact). */
     fun resolve(request: ShareLocationRequest, exact: Boolean, settingBlurM: Int): SharedPoint {
-        if (!asksPrecision(request.privacy) || exact) return SharedPoint(request.lat, request.lon, 0, 6)
+        // No real position (NaN, out of range, the 0,0 "no fix" value): nothing to blur, and CoordinateBlur rejects it.
+        if (!asksPrecision(request.privacy) || exact || !Coordinates.isUsable(request.lat, request.lon)) return SharedPoint(request.lat, request.lon, 0, 6)
         val b = CoordinateBlur.blur(request.lat, request.lon, approximateMeters(settingBlurM))
         return SharedPoint(b.lat, b.lon, b.radiusM, b.decimals)
     }

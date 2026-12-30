@@ -1,5 +1,6 @@
 package app.fieldtick.export
 
+import app.fieldtick.geo.Coordinates
 import app.fieldtick.geo.Geo
 import app.fieldtick.geo.GridSnap
 import app.fieldtick.model.DoseRateUnit
@@ -38,7 +39,7 @@ object CoordinateBlur {
      */
     fun blur(lat: Double, lon: Double, meters: Int): Shared {
         require(lat.isFinite() && lon.isFinite()) { "Non-finite coordinate" }
-        require(lat in -90.0..90.0 && lon in -180.0..180.0) { "Coordinate out of range: $lat, $lon" }
+        require(Coordinates.isUsable(lat, lon)) { "Coordinate out of range: $lat, $lon" }
         if (meters <= 0) return Shared(lat, lon, 0, 6)
         val snapped = GridSnap.snap(lat, lon, meters)
         return Shared(snapped.lat, snapped.lon, meters, decimalsFor(meters))
@@ -72,7 +73,7 @@ object ZhavaMista {
      * Coordinates use 6 decimals and a dot (Locale.ROOT); [zoom] is clamped to 1..20.
      */
     fun mapUrl(lat: Double, lng: Double, zoom: Int = 16): String {
-        require(lat.isFinite() && lng.isFinite() && lat in -90.0..90.0 && lng in -180.0..180.0) {
+        require(Coordinates.isUsable(lat, lng)) {
             "Invalid coordinate $lat, $lng"
         }
         return MAP_BASE_URL + "?lat=" + ExportFormat.fixed(lat, 6) + "&lng=" + ExportFormat.fixed(lng, 6) +
@@ -142,7 +143,7 @@ object ZhavaMista {
         append('\n')
         RadiaCodeNames.publicDevice(find.device)?.let { append(labels.device).append(": ").append(it.singleLineCell()).append('\n') }
         append(labels.measured).append(": ").append(FindValues.dateTime(find.wallMs, zone)).append('\n')
-        if (find.lat.isFinite() && find.lon.isFinite()) {
+        if (Coordinates.isUsable(find.lat, find.lon)) {
             val shared = CoordinateBlur.blur(find.lat, find.lon, blur)
             append(labels.location).append(": ").append(shared.format())
             if (shared.radiusM > 0) append(" (").append(labels.approx.replace("%s", shared.radiusM.toString())).append(')')

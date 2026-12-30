@@ -2,8 +2,8 @@ package app.fieldtick.car
 
 import app.fieldtick.geo.DistanceAccumulator
 import app.fieldtick.geo.DistanceFilterConfig
+import app.fieldtick.geo.Geo
 import app.fieldtick.model.chart.Series
-import app.fieldtick.model.coverage.Geo
 import app.fieldtick.model.coverage.GeoPoint
 import kotlin.math.max
 import kotlin.math.sqrt
@@ -117,7 +117,7 @@ class DriveTracker(val params: CarParams = CarParams()) {
         val lon = s.lon
         val p = if (lat != null && lon != null) GeoPoint(lat, lon) else null
         val accuracy = s.accuracyM
-        val usable = p != null && p.isValid && (accuracy == null || !accuracy.isFinite() || accuracy <= params.maxAccuracyM)
+        val usable = p != null && p.isUsable && (accuracy == null || !accuracy.isFinite() || accuracy <= params.maxAccuracyM)
         if (!usable) {
             droppedNoFix++
             // A long stretch without a position ends the open bin: nothing is carried across it.

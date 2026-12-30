@@ -1,6 +1,7 @@
 package app.fieldtick.export
 
 import app.fieldtick.codec.XmlText
+import app.fieldtick.geo.Coordinates
 import app.fieldtick.model.CustomMapArea
 import app.fieldtick.model.CustomMapBounds
 import app.fieldtick.model.CustomMapLayer
@@ -605,7 +606,7 @@ object GpxReader {
                     XmlPullParser.END_TAG -> if (reader.name == start) break
                 }
             }
-            if (lat !in -90.0..90.0 || lon !in -180.0..180.0 || !lat.isFinite() || !lon.isFinite()) {
+            if (!Coordinates.isUsable(lat, lon)) {
                 error(pointPath(parent, tag, index), "invalid coordinates lat='$lat', lon='$lon'")
                 return null
             }
@@ -949,7 +950,7 @@ object GpxReader {
                 fun child(name: String): String? = node.children.firstOrNull { it.name.equals(name, true) }?.text
                 val lat = node.attributes["lat"]?.toDoubleOrNull() ?: child("lat")?.toDoubleOrNull() ?: return null
                 val lon = node.attributes["lon"]?.toDoubleOrNull() ?: child("lon")?.toDoubleOrNull() ?: return null
-                if (lat !in -90.0..90.0 || lon !in -180.0..180.0 || !lat.isFinite() || !lon.isFinite()) return null
+                if (!Coordinates.isUsable(lat, lon)) return null
                 return CustomMapPoint(lat, lon)
             }
 

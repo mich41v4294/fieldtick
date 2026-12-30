@@ -1,7 +1,8 @@
 package app.fieldtick.model.terrain
 
+import app.fieldtick.geo.Geo
 import app.fieldtick.model.coverage.GeoPoint
-import app.fieldtick.model.coverage.LocalProjection
+import app.fieldtick.geo.LocalProjection
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.min
@@ -60,16 +61,16 @@ class DemGrid(
     val cellSizeM: Double
         get() {
             val lat = (south + north) / 2
-            return min(dLat * LocalProjection.METERS_PER_DEG, dLon * LocalProjection.METERS_PER_DEG * cos(Math.toRadians(lat)))
+            return min(dLat * Geo.METERS_PER_DEG_LAT, dLon * Geo.METERS_PER_DEG_LAT * cos(Math.toRadians(lat)))
         }
 
     val validCount: Int get() = z.count { !it.isNaN() }
 
-    fun contains(lat: Double, lon: Double): Boolean = lat in south..north && LocalProjection.wrapLonDelta(lon - west) in 0.0..(cols * dLon)
+    fun contains(lat: Double, lon: Double): Boolean = lat in south..north && Geo.wrapLonDelta(lon - west) in 0.0..(cols * dLon)
 
     /** Bilinear height at a position, NaN outside the grid or where a neighbour has no data. */
     fun sample(lat: Double, lon: Double): Double {
-        val fx = LocalProjection.wrapLonDelta(lon - west) / dLon - 0.5
+        val fx = Geo.wrapLonDelta(lon - west) / dLon - 0.5
         val fy = (north - lat) / dLat - 0.5
         if (fx < -0.5 || fy < -0.5 || fx > cols - 0.5 || fy > rows - 0.5) return Double.NaN
         val x0 = floor(fx).toInt().coerceIn(0, cols - 2)

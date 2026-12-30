@@ -1,5 +1,7 @@
 package app.fieldtick.map
 
+import app.fieldtick.geo.LocalProjection
+
 /**
  * Builds the GeoJSON payloads for every overlay source. Property names here are the contract with
  * the layer definitions in `MapOverlays` (MapLibre side).

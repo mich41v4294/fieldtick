@@ -7,6 +7,7 @@ import app.fieldtick.json.string
 import app.fieldtick.json.wholeNumber
 import app.fieldtick.community.data.*
 import app.fieldtick.export.HtmlEntities
+import app.fieldtick.geo.Coordinates
 import app.fieldtick.map.LatLon
 
 import kotlinx.serialization.json.Json
@@ -479,7 +480,7 @@ object ZhavaJson {
     }
 
     private fun validLatLon(lat: Double, lon: Double) =
-        lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0 && !(lat == 0.0 && lon == 0.0)
+        Coordinates.isUsable(lat, lon)
 
     private fun JsonObject.isError(): Boolean {
         val r = (string("result") ?: string("status") ?: string("state"))?.lowercase()

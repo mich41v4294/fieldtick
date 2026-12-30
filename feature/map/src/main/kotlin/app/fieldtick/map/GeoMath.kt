@@ -68,7 +68,7 @@ object GeoMath {
 
     // --- Web Mercator / slippy-tile maths ----------------------------------------------------
 
-    const val MAX_MERCATOR_LAT = 85.0511287798066
+    const val MAX_MERCATOR_LAT = Geo.MAX_MERCATOR_LAT
 
     /** Fractional tile X at zoom [z]. */
     fun lonToTileX(lon: Double, z: Int): Double = (lon + 180.0) / 360.0 * (1 shl z)
@@ -92,7 +92,7 @@ object GeoMath {
 
     /** EPSG:3857 metres for a WGS84 point. */
     fun toWebMercator(lat: Double, lon: Double): Pair<Double, Double> {
-        val r = 6_378_137.0
+        val r = Geo.WEB_MERCATOR_RADIUS_M
         val x = r * lon * DEG
         val y = r * ln(tan(PI / 4 + lat.coerceIn(-MAX_MERCATOR_LAT, MAX_MERCATOR_LAT) * DEG / 2))
         return x to y
@@ -100,32 +100,6 @@ object GeoMath {
 
     /** Approximate ground resolution (m/px) for a 512-px-tile renderer (MapLibre) at [zoom]. */
     fun metersPerPixel(latDeg: Double, zoom: Double): Double =
-        cos(latDeg * DEG) * 2 * PI * 6_378_137.0 / (512.0 * Math.pow(2.0, zoom))
+        cos(latDeg * DEG) * 2 * PI * Geo.WEB_MERCATOR_RADIUS_M / (512.0 * Math.pow(2.0, zoom))
 
-}
-
-/**
- * Local equirectangular projection to metres around an origin. Exact enough (< 0.1 %) over a few
- * kilometres, which is all track simplification and accuracy circles need.
- */
-class LocalProjection(val originLat: Double, val originLon: Double) {
-    private val mPerLon = GeoMath.metersPerDegLon(originLat)
-
-    fun x(lon: Double): Double = (lon - originLon) * mPerLon
-    fun y(lat: Double): Double = (lat - originLat) * GeoMath.METERS_PER_DEG_LAT
-    fun lon(x: Double): Double = originLon + x / mPerLon
-    fun lat(y: Double): Double = originLat + y / GeoMath.METERS_PER_DEG_LAT
-
-    /** Closed polygon ring approximating a circle of [radiusM] around ([lat],[lon]). */
-    fun circle(lat: Double, lon: Double, radiusM: Double, segments: Int = 48): List<LatLon> {
-        val cx = x(lon)
-        val cy = y(lat)
-        val ring = ArrayList<LatLon>(segments + 1)
-        for (i in 0 until segments) {
-            val a = 2 * PI * i / segments
-            ring += LatLon(lat(cy + radiusM * cos(a)), lon(cx + radiusM * sin(a)))
-        }
-        ring += ring.first()
-        return ring
-    }
 }

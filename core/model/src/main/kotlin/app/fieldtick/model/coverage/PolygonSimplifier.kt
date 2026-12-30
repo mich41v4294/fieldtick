@@ -1,5 +1,7 @@
 package app.fieldtick.model.coverage
 
+import app.fieldtick.geo.LocalProjection
+
 /**
  * Keeps a stored area small. An area is one text row of about 22 characters per vertex and Android reads a database row
  * through a 2 MB window, so a huge imported outline (a country border, a raw GPS track) must be thinned before it is saved;

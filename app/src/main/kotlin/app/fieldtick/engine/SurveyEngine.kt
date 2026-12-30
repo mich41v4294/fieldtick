@@ -1,5 +1,6 @@
 package app.fieldtick.engine
 
+import app.fieldtick.location.distanceTo
 import app.fieldtick.alarms.AlarmEngine
 import app.fieldtick.alarms.AlarmEventType
 import app.fieldtick.alarms.AlarmInputs
@@ -37,7 +38,6 @@ import app.fieldtick.detector.DeviceAlarmSettings
 import app.fieldtick.detector.HandshakeResult
 import app.fieldtick.detector.InstalledDrivers
 import app.fieldtick.detector.UnsupportedCapabilityException
-import app.fieldtick.location.Geo
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
@@ -2144,7 +2144,7 @@ class SurveyEngine(
         val lf = lastFind
         if (lf != null && now - lf.elapsedMs <= tuning.rockFindLinkMs) {
             val a = lf.fix
-            val near = a == null || fix == null || Geo.distanceM(a, fix) <= tuning.rockFindLinkM
+            val near = a == null || fix == null || a.distanceTo(fix) <= tuning.rockFindLinkM
             if (near) return lf.id to false
         }
         val find = Find(

@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import app.fieldtick.map.MapPalette
 import app.fieldtick.audio.speech.GuidanceSpeech
 import app.fieldtick.audio.speech.GuideTurn
+import app.fieldtick.geo.Geo
 import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.model.coverage.NavAudioGuide
 import app.fieldtick.model.coverage.NavSpeech
@@ -51,7 +52,6 @@ import app.fieldtick.model.coverage.AreaCoverageResult
 import app.fieldtick.model.coverage.CoverageGrid
 import app.fieldtick.model.coverage.CoverageLookup
 import app.fieldtick.model.coverage.CoverageParams
-import app.fieldtick.model.coverage.Geo
 import app.fieldtick.model.coverage.GeoPoint
 import app.fieldtick.model.coverage.GeoPolygon
 import app.fieldtick.model.coverage.PolygonCodec

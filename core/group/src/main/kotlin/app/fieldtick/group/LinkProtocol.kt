@@ -1,6 +1,7 @@
 package app.fieldtick.group
 
 import app.fieldtick.codec.Hex
+import app.fieldtick.geo.Coordinates
 
 /** Link frame types. Frames: `[u8 type][8B tag][varint len][body]`; after authentication the body is `nonce12 || AES-GCM`. */
 object FrameType {
@@ -186,7 +187,7 @@ object PresenceCodec {
         val t = r.svarint(); val la = r.i32() / 1e7; val lo = r.i32() / 1e7; val acc = r.varintInt(65_535) / 10f
         val sp = r.optI()?.let { it / 100f }; val hd = r.optI()?.toFloat(); val ds = r.optI()?.let { it / 1000.0 }; val bat = r.optI()?.toInt()
         val flags = r.u8()
-        if (!r.atEnd || la !in -90.0..90.0 || lo !in -180.0..180.0) null
+        if (!r.atEnd || !Coordinates.isUsable(la, lo)) null
         else Presence(member, pSeq, t, la, lo, acc, sp, hd, ds, bat, heardMs, flags and 1 != 0, if (flags and 2 != 0) SharingState.GHOST else SharingState.ON)
     } catch (e: WireException) { null }
 

@@ -7,7 +7,7 @@ import app.fieldtick.model.GeoFix
 /** Tuning for [TrackBuilder]. Defaults suit walking prospecting with a phone in a pocket. */
 data class TrackConfig(
     /** Fixes with a worse (larger) horizontal accuracy than this are ignored entirely. A NaN accuracy means "unknown" and is kept. */
-    val maxAccuracyM: Float = 25f,
+    val maxAccuracyM: Float = app.fieldtick.geo.FixQuality.TRACK_RECORDING_AND_HEAT_M,
     /** Minimum displacement from the last anchor before distance is added (jitter floor, see [DistanceFilterConfig]). */
     val minStepM: Double = DistanceFilterConfig.WALK.minStepM,
     /** Displacement must also exceed `factor × sqrt(anchorAccuracy² + fixAccuracy²)` before it counts. */
@@ -98,7 +98,7 @@ class TrackBuilder(private val config: TrackConfig = TrackConfig()) {
             val first = window.firstOrNull() ?: return null
             val dt = (last.elapsedMs - first.elapsedMs) / 1000.0
             if (dt < 1.0) return null
-            return Geo.distanceM(first, last) / dt
+            return first.distanceTo(last) / dt
         }
 
     /** Feeds one fix and reports what happened to it. */
@@ -114,7 +114,7 @@ class TrackBuilder(private val config: TrackConfig = TrackConfig()) {
         val prev = lastGood
         if (prev != null) {
             val dt = (fix.elapsedMs - prev.elapsedMs) / 1000.0
-            val d = Geo.distanceM(prev, fix)
+            val d = prev.distanceTo(fix)
             val excess = d - (prev.accuracyM.takeIf { it.isFinite() } ?: 0f) - (fix.accuracyM.takeIf { it.isFinite() } ?: 0f)
             if (dt > 0 && excess > 0 && excess / dt > config.maxSpeedMps) {
                 outlierStreak++

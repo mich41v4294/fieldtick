@@ -19,6 +19,19 @@ class LocalProjection(val originLat: Double, val originLon: Double) {
     fun toXY(p: GeoPoint): Pt = Pt(x(p.lon), y(p.lat))
     fun toGeo(p: Pt): GeoPoint = GeoPoint(lat(p.y), lon(p.x))
 
+    /** Closed polygon ring (first point repeated last) approximating a circle of [radiusM] around ([lat], [lon]). */
+    fun circle(lat: Double, lon: Double, radiusM: Double, segments: Int = 48): List<GeoPoint> {
+        val cx = x(lon)
+        val cy = y(lat)
+        val ring = ArrayList<GeoPoint>(segments + 1)
+        for (i in 0 until segments) {
+            val a = 2 * Math.PI * i / segments
+            ring += GeoPoint(lat(cy + radiusM * cos(a)), lon(cx + radiusM * kotlin.math.sin(a)))
+        }
+        ring += ring.first()
+        return ring
+    }
+
     data class Pt(val x: Double, val y: Double)
 
     companion object {

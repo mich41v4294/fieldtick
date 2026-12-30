@@ -1,6 +1,6 @@
 package app.fieldtick.signal.peak
 
-import app.fieldtick.model.coverage.LocalProjection
+import app.fieldtick.geo.LocalProjection
 import java.util.Random
 import kotlin.math.exp
 import kotlin.math.hypot

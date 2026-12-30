@@ -68,8 +68,8 @@ class PeakSession(private val params: PeakParams = PeakParams()) {
         val from = fixes.lastOrNull { last.wallMs - it.wallMs >= HEADING_SPAN_MS } ?: fixes.firstOrNull() ?: return null
         val a = app.fieldtick.model.coverage.GeoPoint(from.lat, from.lon)
         val b = app.fieldtick.model.coverage.GeoPoint(last.lat, last.lon)
-        if (app.fieldtick.model.coverage.Geo.distanceM(a, b) < HEADING_MIN_M) return null
-        return app.fieldtick.model.coverage.Geo.bearingDeg(a, b)
+        if (app.fieldtick.geo.Geo.distanceM(a, b) < HEADING_MIN_M) return null
+        return app.fieldtick.geo.Geo.bearingDeg(a, b)
     }
 
     fun lastFix(): PeakFix? = fixes.lastOrNull()

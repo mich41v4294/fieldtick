@@ -12,6 +12,7 @@ import java.util.zip.ZipException
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import kotlin.math.min
+import app.fieldtick.geo.Coordinates
 
 /*
  * FieldTick trip file (`*.fieldtick`, MIME `application/vnd.fieldtick.trip+zip`): server-less sharing of one or
@@ -322,7 +323,7 @@ class TripContent(
 /** Snaps positions to a grid (same deterministic grid as [CoordinateBlur]) and drops altitude and accuracy detail. */
 object TripPrivacy {
     private fun valid(lat: Double, lon: Double) =
-        lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0
+        Coordinates.isUsable(lat, lon)
 
     /** [meters] `<= 0` returns the track unchanged. Samples without a valid position keep none. */
     fun round(t: TripTrack, meters: Int): TripTrack {
@@ -901,7 +902,7 @@ class TripArchive private constructor(
             val lat = doubles(samples, "lat", n)
             val lon = doubles(samples, "lon", n)
             for (i in 0 until n) {
-                if (!(lat[i] in -90.0..90.0 && lon[i] in -180.0..180.0)) { lat[i] = Double.NaN; lon[i] = Double.NaN }
+                if (!Coordinates.isUsable(lat[i], lon[i])) { lat[i] = Double.NaN; lon[i] = Double.NaN }
             }
             val start = plausibleMs(o["startMs"] as? Double) ?: wallMs.minOrNull() ?: throw TripException(TripError.CORRUPT, "Session without a start time")
             val end = plausibleMs(o["endMs"] as? Double) ?: wallMs.maxOrNull() ?: start
@@ -974,7 +975,7 @@ class TripArchive private constructor(
                 val xy = c as? List<*> ?: return null
                 val lon = xy.getOrNull(0) as? Double ?: return null
                 val lat = xy.getOrNull(1) as? Double ?: return null
-                if (!(lon.isFinite() && lat.isFinite() && lon in -180.0..180.0 && lat in -90.0..90.0)) return null
+                if (!Coordinates.isValid(lat, lon)) return null
                 pts += TripPoint(lat, lon)
             }
             if (pts.size > 1 && pts.first() == pts.last()) pts.removeAt(pts.lastIndex)
@@ -1006,7 +1007,7 @@ class TripArchive private constructor(
             if (coords != null && coords.size >= 2) {
                 val x = coords[0] as? Double
                 val y = coords[1] as? Double
-                if (x != null && y != null && x.isFinite() && y.isFinite() && x in -180.0..180.0 && y in -90.0..90.0) {
+                if (x != null && y != null && Coordinates.isUsable(y, x)) {
                     lon = x; lat = y
                 }
             }

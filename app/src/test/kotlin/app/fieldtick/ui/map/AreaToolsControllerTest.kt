@@ -16,7 +16,7 @@ import app.fieldtick.group.MemberId
 import app.fieldtick.map.LatLon
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.coverage.GeoPolygon
-import app.fieldtick.model.coverage.LocalProjection
+import app.fieldtick.geo.LocalProjection
 import app.fieldtick.prefs.UiPrefs
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope

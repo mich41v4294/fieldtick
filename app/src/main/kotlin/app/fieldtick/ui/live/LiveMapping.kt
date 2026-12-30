@@ -1,5 +1,6 @@
 package app.fieldtick.ui.live
 
+import app.fieldtick.location.distanceTo
 import app.fieldtick.alarms.AlarmKind
 import app.fieldtick.engine.AlarmItem
 import app.fieldtick.engine.GpsStatus as EngineGps
@@ -35,8 +36,9 @@ import app.fieldtick.live.RockPhase
 import app.fieldtick.live.RockUiState
 import app.fieldtick.live.Threshold
 import app.fieldtick.live.WatchLinkUi
-import app.fieldtick.location.Geo
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.ladder
+import app.fieldtick.model.relativeLadder
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.LinkState
@@ -198,19 +200,8 @@ object LiveMapping {
                 history = chartHistory,
                 range = x.chartRange,
                 logScale = x.chartLog,
-                doseRateThresholds = listOf(
-                    Threshold(settings.alarm.doseRateNotice, AlarmLevel.NOTICE),
-                    Threshold(settings.alarm.doseRateWarning, AlarmLevel.WARNING),
-                    Threshold(settings.alarm.doseRateDanger, AlarmLevel.DANGER),
-                ),
-                ratioThresholds = if (settings.alarm.relativeEnabled) {
-                    listOf(
-                        Threshold(settings.alarm.relativeInteresting, AlarmLevel.NOTICE),
-                        Threshold(settings.alarm.relativeHot, AlarmLevel.WARNING),
-                    )
-                } else {
-                    emptyList()
-                },
+                doseRateThresholds = settings.alarm.ladder().map { (value, level) -> Threshold(value, level) },
+                ratioThresholds = settings.alarm.relativeLadder().map { (value, level) -> Threshold(value, level) },
             ),
             display = settings.display,
             reduceMotion = x.reduceMotion,
@@ -365,7 +356,7 @@ object LiveMapping {
             lastLat = last?.lat,
             lastLon = last?.lon,
             lastAccuracyM = last?.accuracyM,
-            distanceM = if (last != null && here != null) Geo.distanceM(last, here) else null,
+            distanceM = if (last != null && here != null) last.distanceTo(here) else null,
             locatorAvailable = link == LinkState.CONNECTED || link == LinkState.NO_DATA,
         )
     }

@@ -1,5 +1,6 @@
 package app.fieldtick.map
 
+import app.fieldtick.geo.LocalProjection
 import kotlin.math.hypot
 
 /** Track thinning: distance gating and Douglas–Peucker, on a local metric projection. */

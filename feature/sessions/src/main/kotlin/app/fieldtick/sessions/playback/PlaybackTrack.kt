@@ -1,6 +1,7 @@
 package app.fieldtick.sessions.playback
 
 import androidx.compose.runtime.Immutable
+import app.fieldtick.geo.Coordinates
 import app.fieldtick.model.ChartPoint
 import app.fieldtick.model.SamplePoint
 import app.fieldtick.model.profile.TrackProfile
@@ -120,7 +121,7 @@ class PlaybackTrack private constructor(
         }
 
         private fun validFix(lat: Double?, lon: Double?): Boolean =
-            lat != null && lon != null && lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0
+            lat != null && lon != null && Coordinates.isUsable(lat, lon)
 
         /** Linear interpolation of the profile elevation at [t]; clamps to the first/last point. */
         private fun interpolateElevation(p: TrackProfile, t: Long): Double {

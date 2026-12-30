@@ -27,6 +27,7 @@ import app.fieldtick.map.MapViewport
 import app.fieldtick.map.toMapPosition
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.doseLevel
 import app.fieldtick.model.AppSettings
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.coroutines.runCatchingCancellable
@@ -399,19 +400,14 @@ class MapViewModel(
             }
         }
 
-        internal fun levelOf(doseRateMicroSvH: Double, alarm: AlarmConfig): AlarmLevel = when {
-            doseRateMicroSvH >= alarm.doseRateDanger -> AlarmLevel.DANGER
-            doseRateMicroSvH >= alarm.doseRateWarning -> AlarmLevel.WARNING
-            doseRateMicroSvH >= alarm.doseRateNotice -> AlarmLevel.NOTICE
-            else -> AlarmLevel.NONE
-        }
+        internal fun levelOf(doseRateMicroSvH: Double, alarm: AlarmConfig): AlarmLevel = alarm.doseLevel(doseRateMicroSvH)
 
         private fun SamplePoint.toTrackPoint(alarm: AlarmConfig): MapTrackPoint? {
             val la = lat ?: return null
             val lo = lon ?: return null
             if (!la.isFinite() || !lo.isFinite()) return null
             // Poor fixes smear the track and the heat grid.
-            if ((accuracyM ?: 0f) > MAX_TRACK_ACCURACY_M) return null
+            if ((accuracyM ?: 0f) > app.fieldtick.geo.FixQuality.TRACK_DISPLAY_M) return null
             // An unknown dose rate (NaN from the detector) has no colour: drawing it as "calm" would look all clear.
             if (!doseRateMicroSvH.isFinite() || doseRateMicroSvH < 0) return null
             return MapTrackPoint(la, lo, doseRateMicroSvH, levelOf(doseRateMicroSvH, alarm), elapsedMs)
@@ -430,7 +426,5 @@ class MapViewModel(
                 wallMs = wallMs,
             )
         }
-
-        private const val MAX_TRACK_ACCURACY_M = 30f
     }
 }

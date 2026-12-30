@@ -3,6 +3,7 @@ package app.fieldtick.sessions.sheet
 import android.content.res.Resources
 import android.graphics.Bitmap
 import app.fieldtick.export.CoordinateBlur
+import app.fieldtick.geo.Coordinates
 import app.fieldtick.model.DoseFormat
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.qr.FindLink
@@ -65,6 +66,7 @@ object MineralCards {
         if (options.coordinates && item.coordinatesAllowed) {
             var lat = item.find.lat ?: return parts.joinToString(" · ")
             var lon = item.find.lon ?: return parts.joinToString(" · ")
+            if (!Coordinates.isUsable(lat, lon)) return parts.joinToString(" · ")
             var decimals = 5
             if (blurMeters > 0) {
                 val b = CoordinateBlur.blur(lat, lon, blurMeters)

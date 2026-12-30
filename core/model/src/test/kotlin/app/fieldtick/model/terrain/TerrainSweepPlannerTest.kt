@@ -1,6 +1,6 @@
 package app.fieldtick.model.terrain
 
-import app.fieldtick.model.coverage.Geo
+import app.fieldtick.geo.Geo
 import app.fieldtick.model.coverage.SweepLine
 import app.fieldtick.model.coverage.SweepMode
 import app.fieldtick.model.coverage.SweepPlan

@@ -46,7 +46,9 @@ import app.fieldtick.model.ChartPoint
 import app.fieldtick.designsystem.FtChartStroke
 import app.fieldtick.designsystem.rememberFtChartStyle
 import app.fieldtick.model.AlarmConfig
+import app.fieldtick.model.AlarmLadder
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.ladder
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.chart.Axis
 import app.fieldtick.sessions.R
@@ -126,11 +128,7 @@ fun DoseRateChart(
 
     // Guides within reach of the data (thresholds far above the data would squash it).
     val dataMax = peak.max
-    val guides = listOf(
-        alarms.doseRateNotice to AlarmLevel.NOTICE,
-        alarms.doseRateWarning to AlarmLevel.WARNING,
-        alarms.doseRateDanger to AlarmLevel.DANGER,
-    ).filter { (v, _) -> v > 0 && v <= dataMax * 1.6 }
+    val guides = alarms.ladder().filter { (v, _) -> v <= dataMax * 1.6 }
     val includes = (guides.map { it.first } + listOfNotNull(backgroundMicroSvH)).toTypedArray()
     val (yLo, yHi) = if (log) ChartEnvelope.logRange(env, *includes) else ChartEnvelope.linearRange(env, *includes)
     val ticks = if (log) Axis.logTicks(yLo, yHi) else Axis.linearTicks(0.0, yHi, Axis.niceCeil(yHi / 4))
@@ -276,7 +274,7 @@ fun DoseRateChart(
             val px = x(peak.tMs)
             val py = y(peak.max)
             drawCircle(chart.halo, 4.5.dp.toPx(), Offset(px, py))
-            drawCircle(LevelColors.of(levelFor(peak.max, guides), dark).takeIf { guides.isNotEmpty() && peak.max >= guides.first().first } ?: colors.primary, 3.dp.toPx(), Offset(px, py))
+            drawCircle(LevelColors.of(AlarmLadder.levelOn(peak.max, guides), dark).takeIf { guides.isNotEmpty() && peak.max >= guides.first().first } ?: colors.primary, 3.dp.toPx(), Offset(px, py))
             val pm = measurer.measure(
                 SessionFormat.doseRate(peak.max, locale, doseUnit),
                 labelStyle.copy(color = colors.onSurface, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
@@ -298,9 +296,6 @@ fun DoseRateChart(
         }
     }
 }
-
-private fun levelFor(v: Double, guides: List<Pair<Double, AlarmLevel>>): AlarmLevel =
-    guides.lastOrNull { v >= it.first }?.second ?: AlarmLevel.NONE
 
 /** Vertical brush: primary below the first threshold, then hard stops to each level colour above it. */
 private fun levelBrush(

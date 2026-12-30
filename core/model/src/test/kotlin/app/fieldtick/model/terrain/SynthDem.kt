@@ -1,8 +1,9 @@
 package app.fieldtick.model.terrain
 
+import app.fieldtick.geo.Geo
 import app.fieldtick.model.coverage.GeoPoint
 import app.fieldtick.model.coverage.GeoPolygon
-import app.fieldtick.model.coverage.LocalProjection
+import app.fieldtick.geo.LocalProjection
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -15,8 +16,8 @@ object SynthDem {
     fun grid(halfX: Double, halfY: Double, cellM: Double = 1.0, z: (Double, Double) -> Double): DemGrid {
         val cols = (2 * halfX / cellM).toInt()
         val rows = (2 * halfY / cellM).toInt()
-        val dLat = cellM / LocalProjection.METERS_PER_DEG
-        val dLon = cellM / (LocalProjection.METERS_PER_DEG * cos(Math.toRadians(LAT0)))
+        val dLat = cellM / Geo.METERS_PER_DEG_LAT
+        val dLon = cellM / (Geo.METERS_PER_DEG_LAT * cos(Math.toRadians(LAT0)))
         val south = proj.lat(-halfY)
         val west = proj.lon(-halfX)
         val g = FloatArray(rows * cols)

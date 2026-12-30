@@ -3,7 +3,7 @@ package app.fieldtick.map
 import app.fieldtick.model.coverage.CoverageGrid
 import app.fieldtick.model.coverage.GeoPoint
 import app.fieldtick.model.coverage.GeoPolygon
-import app.fieldtick.model.coverage.LocalProjection
+import app.fieldtick.geo.LocalProjection
 import app.fieldtick.model.coverage.SweepPlanner
 import app.fieldtick.model.coverage.SweepResult
 import com.google.common.truth.Truth.assertThat

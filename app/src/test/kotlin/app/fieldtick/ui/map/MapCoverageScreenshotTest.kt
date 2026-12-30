@@ -27,11 +27,12 @@ import app.fieldtick.data.db.AreaKind
 import app.fieldtick.data.db.FieldTickDatabase
 import app.fieldtick.designsystem.FieldTickPalettes
 import app.fieldtick.designsystem.FieldTickTheme
+import app.fieldtick.geo.Geo
 import app.fieldtick.map.LatLon
 import app.fieldtick.model.DisplayConfig
 import app.fieldtick.model.coverage.GeoPoint
 import app.fieldtick.model.coverage.GeoPolygon
-import app.fieldtick.model.coverage.LocalProjection
+import app.fieldtick.geo.LocalProjection
 import app.fieldtick.model.terrain.DemGrid
 import app.fieldtick.R
 import androidx.compose.ui.test.assertIsEnabled
@@ -82,8 +83,8 @@ class MapCoverageScreenshotTest {
         private val proj = LocalProjection(50.0, 14.0)
         private fun load(): TerrainLoad {
             val cell = 2.0; val rows = 120; val cols = 120
-            val dLat = cell / LocalProjection.METERS_PER_DEG
-            val dLon = cell / (LocalProjection.METERS_PER_DEG * cos(Math.toRadians(50.0)))
+            val dLat = cell / Geo.METERS_PER_DEG_LAT
+            val dLon = cell / (Geo.METERS_PER_DEG_LAT * cos(Math.toRadians(50.0)))
             val rise = Math.tan(Math.toRadians(14.0))
             val z = FloatArray(rows * cols) { i -> val r = i / cols; (300 + (rows - r - 0.5) * cell * rise).toFloat() }
             return TerrainLoad(DemGrid(proj.lat(-rows * cell / 2), proj.lon(-cols * cell / 2), dLat, dLon, rows, cols, z), TerrainInfo("test", "Test DEM", 2.0, TerrainKind.NATIONAL, "credit"), savedOnDevice = true)

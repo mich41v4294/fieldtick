@@ -136,7 +136,7 @@ object TileMasker {
     }
 
     private fun mercY(lat: Double): Double {
-        val l = lat.coerceIn(-85.05112878, 85.05112878)
+        val l = lat.coerceIn(-app.fieldtick.geo.Geo.MAX_MERCATOR_LAT, app.fieldtick.geo.Geo.MAX_MERCATOR_LAT)
         return 0.5 - ln(tan(PI / 4.0 + Math.toRadians(l) / 2.0)) / (2.0 * PI)
     }
 

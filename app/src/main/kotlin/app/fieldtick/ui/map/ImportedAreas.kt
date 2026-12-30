@@ -1,8 +1,8 @@
 package app.fieldtick.ui.map
 
+import app.fieldtick.geo.Geo
 import app.fieldtick.map.IndexedCustomLayer
 import app.fieldtick.model.CustomMapLayer
-import app.fieldtick.model.coverage.Geo
 import app.fieldtick.model.coverage.GeoPoint
 import app.fieldtick.model.coverage.GeoPolygon
 

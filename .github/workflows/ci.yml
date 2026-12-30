@@ -285,6 +285,8 @@ jobs:
       actions: write
     env:
       GH_TOKEN: ${{ github.token }}
+      # No checkout in this job: `gh workflow run` needs the repository named, it cannot read it from a .git directory.
+      GH_REPO: ${{ github.repository }}
       HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
       HEAD_REF: ${{ github.event.pull_request.head.ref }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}

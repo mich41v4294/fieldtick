@@ -23,7 +23,7 @@ import app.fieldtick.model.SearchEntry
 import app.fieldtick.settings.R
 import app.fieldtick.settings.SettingsDestination
 import app.fieldtick.settings.components.NavRow
-import app.fieldtick.settings.components.RowIcon
+import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SettingsSearchFocus
 import app.fieldtick.settings.components.group
 
@@ -117,7 +117,7 @@ internal fun LazyListScope.searchResults(query: String, hits: List<SearchEntry>,
                 title = e.title,
                 summary = resultSummary(e),
                 onClick = { onOpen(e) },
-                leading = { RowIcon(Icons.Rounded.Search) },
+                leading = { FtRowIcon(Icons.Rounded.Search) },
             )
         }
     }

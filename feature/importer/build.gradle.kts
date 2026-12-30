@@ -51,6 +51,7 @@ dependencies {
 
     // Plain-JVM tests (e.g. SpectrumImportTest) need a real XmlPull parser; android.jar only has stubs.
     testImplementation(libs.kxml2)
+    testImplementation(testFixtures(project(":core:designsystem")))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinx.coroutines.test)

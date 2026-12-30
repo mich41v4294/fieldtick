@@ -5,20 +5,26 @@ package app.fieldtick.designsystem
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -91,6 +97,42 @@ fun <T> FtSegmented(
             }
         }
     }
+}
+
+/**
+ * Settings row with a title (and optional summary) above an [FtSegmented] group: the single-choice counterpart of
+ * the other list rows. Use [FtSegmented] directly outside lists.
+ */
+@Composable
+fun <T> FtChoiceRow(
+    title: String,
+    options: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    label: @Composable (T) -> String,
+    modifier: Modifier = Modifier,
+    shapes: ListItemShapes = ftStandaloneShapes(),
+    summary: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+) {
+    SegmentedListItem(
+        shapes = shapes,
+        modifier = modifier.gloveRow(shapes),
+        enabled = enabled,
+        leadingContent = leading,
+        verticalAlignment = Alignment.Top,
+        content = {
+            Column(Modifier.fillMaxWidth()) {
+                Text(title)
+                if (summary != null) {
+                    Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.size(FtSpacing.s))
+                FtSegmented(options, selected, onSelect, label, enabled = enabled)
+            }
+        },
+    )
 }
 
 private fun ftMinTouchTargetOf(glove: Boolean) = if (glove) FtSize.touchGlove else FtSize.touch

@@ -112,6 +112,7 @@ private fun GalleryCardsAndStates() {
 private fun GalleryRows() {
     var checked by remember { mutableStateOf(true) }
     var radio by remember { mutableIntStateOf(1) }
+    var choice by remember { mutableStateOf("μSv/h") }
     FtRowGroup(header = stringResource(R.string.ft_gal_alarms), supporting = stringResource(R.string.ft_gal_alarms_note)) {
         row { FtSwitchRow(stringResource(R.string.ft_gal_phone_alarms), checked, { checked = it }, shapes = it, summary = stringResource(R.string.ft_gal_phone_alarms_sum), leading = { FtRowIcon(Icons.Rounded.Bolt) }) }
         row {
@@ -122,11 +123,18 @@ private fun GalleryRows() {
         }
         row { FtValueRow(stringResource(R.string.ft_gal_threshold), stringResource(R.string.ft_gal_threshold_value), {}, shapes = it, summary = stringResource(R.string.ft_gal_threshold_sum)) }
         row { FtNavRow(stringResource(R.string.ft_gal_layers), {}, shapes = it, summary = stringResource(R.string.ft_gal_layers_sum), leading = { FtRowIcon(Icons.Rounded.Map) }) }
+        row {
+            FtNavRow(
+                "Hub entry", {}, shapes = it, summary = "Expressive shape badge",
+                leading = { FtShapeIcon(Icons.Rounded.Share, MaterialShapes.Cookie9Sided.toShape(), MaterialTheme.colorScheme.primaryContainer) },
+            )
+        }
     }
     FtRowGroup(header = stringResource(R.string.ft_gal_units)) {
         row { FtRadioRow(stringResource(R.string.ft_gal_unit_usv), radio == 0, { radio = 0 }, shapes = it) }
         row { FtRadioRow(stringResource(R.string.ft_gal_unit_cps), radio == 1, { radio = 1 }, shapes = it, summary = stringResource(R.string.ft_gal_unit_cps_sum)) }
         row { FtRadioRow(stringResource(R.string.ft_gal_unit_disabled), false, {}, shapes = it, enabled = false) }
+        row { FtChoiceRow("Dose unit", listOf("μSv/h", "cps", "nSv/h"), choice, { choice = it }, { it }, shapes = it, summary = "One of a few options") }
     }
     var withFinds by remember { mutableStateOf(true) }
     FtRowGroup(header = "Export") {

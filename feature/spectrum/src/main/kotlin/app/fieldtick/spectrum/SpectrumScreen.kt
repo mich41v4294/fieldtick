@@ -62,13 +62,10 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -114,6 +111,8 @@ import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtInfoButton
 import app.fieldtick.model.DoseFormat
 import app.fieldtick.signal.spectrum.SpectrumEnergy
+import app.fieldtick.designsystem.FtScreenScaffold
+import app.fieldtick.designsystem.FtBarBehavior
 
 /**
  * Spectrum screen: plot with isotope markers / peaks / ROIs, view toggles, isotope-hint card, statistics and
@@ -136,42 +135,18 @@ fun SpectrumScreen(
     var showSave by rememberSaveable { mutableStateOf(false) }
     var infoNuclide by rememberSaveable { mutableStateOf<String?>(null) }
     CompositionLocalProvider(LocalHighContrast provides state.highContrast) {
-    Scaffold(
+    FtScreenScaffold(
+        title = state.snapshotName?.takeIf { state.isSnapshot && it.isNotBlank() } ?: stringResource(R.string.sp_title),
         modifier = modifier,
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    if (onBack != null) {
-                        FtBackButton(onBack)
-                    }
-                },
-                title = {
-                    Column {
-                        Text(
-                            state.snapshotName?.takeIf { state.isSnapshot && it.isNotBlank() } ?: stringResource(R.string.sp_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            subtitle(state),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                },
-                actions = {
-                    if (!state.isSnapshot) {
-                        FtIconButton(Icons.Rounded.Tune, stringResource(R.string.ec_open), onClick = actions::onOpenCalibration)
-                    }
-                    FtIconButton(Icons.Rounded.FolderOpen, stringResource(R.string.sp_saved_spectra), onClick = actions::onOpenSnapshots)
-                    FtIconButton(Icons.Rounded.Share, stringResource(R.string.sp_share), onClick = actions::onShare, enabled = state.spectrum != null && !state.busy)
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-            )
+        onBack = onBack,
+        subtitle = subtitle(state),
+        barBehavior = FtBarBehavior.Pinned, // the plot owns the gestures: a bar that stays put
+        actions = {
+            if (!state.isSnapshot) {
+                FtIconButton(Icons.Rounded.Tune, stringResource(R.string.ec_open), onClick = actions::onOpenCalibration)
+            }
+            FtIconButton(Icons.Rounded.FolderOpen, stringResource(R.string.sp_saved_spectra), onClick = actions::onOpenSnapshots)
+            FtIconButton(Icons.Rounded.Share, stringResource(R.string.sp_share), onClick = actions::onShare, enabled = state.spectrum != null && !state.busy)
         },
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {

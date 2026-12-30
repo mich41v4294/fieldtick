@@ -2,7 +2,6 @@ package app.fieldtick.detector.bgeigie
 
 import app.fieldtick.detector.Advertisement
 import app.fieldtick.detector.Capability
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorTimeoutException
@@ -14,6 +13,7 @@ import app.fieldtick.detector.MatchConfidence
 import app.fieldtick.detector.framing.FramerOutput
 import app.fieldtick.detector.testkit.DetectorConformanceSuite
 import app.fieldtick.detector.testkit.SimulatedDetector
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -37,7 +37,7 @@ class BGeigieSimulatedDetector(scope: CoroutineScope, cps: Double = 10.0, warmUp
 
 class BGeigieConformanceTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = BGeigieDriver()
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = BGeigieSimulatedDetector(scope)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = BGeigieSimulatedDetector(scope)
 }
 
 class BGeigieProtocolTest {
@@ -143,9 +143,9 @@ class BGeigieProtocolTest {
 }
 
 class BGeigieConnectionTest {
-    private fun TestScope.clock() = object : DetectorClock {
+    private fun TestScope.clock() = object : Clock {
         override fun elapsedMs() = testScheduler.currentTime
-        override fun wallMs() = testScheduler.currentTime
+        override fun nowMs() = testScheduler.currentTime
     }
 
     @Test

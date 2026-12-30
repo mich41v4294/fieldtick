@@ -289,7 +289,7 @@ class GqGmcConnection(
                 frameBuf[filled++] = b
                 if (filled < width) continue
                 val now = env.clock.elapsedMs()
-                val wall = env.clock.wallMs()
+                val wall = env.clock.nowMs()
                 val cpsCount = GqGmcProtocol.decodeCount(frameBuf, 0, width)
                 if (cpsCount == null || cpsCount !in 0L..GqGmcProtocol.MAX_PLAUSIBLE_CPS) {
                     discardedFrames++
@@ -384,7 +384,7 @@ class GqGmcConnection(
             firmware = readFirmwareInfo(),
             registers = null,
             configurationText = null,
-            collectedAtWallMs = env.clock.wallMs(),
+            collectedAtWallMs = env.clock.nowMs(),
         )
     }
 }

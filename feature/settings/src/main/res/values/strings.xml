@@ -14,7 +14,6 @@
     <string name="value_on">On</string>
     <string name="value_off">Off</string>
 
-    <string name="time_just_now">just now</string>
 
     <string name="level_none">Normal</string>
     <string name="level_connection_lost">Connection lost</string>

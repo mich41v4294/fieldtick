@@ -296,13 +296,13 @@ class ShprotoConnection(
     override fun events(): Flow<DetectorEvent> = flow {
         // Emit initial temperature from -inf if present.
         info.primaryTemperatureC?.let { temp ->
-            emit(DetectorEvent.Status(env.clock.elapsedMs(), env.clock.wallMs(), temperatureC = temp))
+            emit(DetectorEvent.Status(env.clock.elapsedMs(), env.clock.nowMs(), temperatureC = temp))
         }
         while (true) {
             checkUsable()
             val item = receiveOrLinkLost { data.receiveWithin(NOMINAL_INTERVAL_MS) } ?: continue
             val now = env.clock.elapsedMs()
-            val wall = env.clock.wallMs()
+            val wall = env.clock.nowMs()
             when (item) {
                 is InboundItem.Bad -> emit(
                     DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, "shproto: ${item.reason}")
@@ -392,7 +392,7 @@ class ShprotoConnection(
             firmware = readFirmwareInfo(),
             registers = null,
             configurationText = info.rawText.ifEmpty { null },
-            collectedAtWallMs = env.clock.wallMs(),
+            collectedAtWallMs = env.clock.nowMs(),
         )
     }
 

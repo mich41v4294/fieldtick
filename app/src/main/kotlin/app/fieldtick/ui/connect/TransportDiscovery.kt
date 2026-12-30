@@ -25,8 +25,8 @@ import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.UsbId
 import app.fieldtick.detector.hasUsbLink
 import app.fieldtick.engine.SurveyCommands
-import app.fieldtick.engine.android.registerBroadcast
-import app.fieldtick.engine.android.BroadcastSource
+import app.fieldtick.android.registerBroadcast
+import app.fieldtick.android.BroadcastSource
 import app.fieldtick.lan.LocalNetworkPermission
 import app.fieldtick.lan.NsdDiscoveryHelper
 import app.fieldtick.detector.lan.GenericJsonHttpConfig

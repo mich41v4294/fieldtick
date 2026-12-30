@@ -14,7 +14,6 @@ import app.fieldtick.data.group.GroupIdentityWiper
 import app.fieldtick.data.group.createIdentityKeyHolder
 import app.fieldtick.data.group.createGroupCrypto
 import app.fieldtick.data.group.createGroupStore
-import app.fieldtick.group.GroupClock
 import app.fieldtick.group.GroupEngine
 import app.fieldtick.group.GroupSettings
 import app.fieldtick.group.GroupTransport
@@ -32,10 +31,11 @@ import app.fieldtick.group.transport.nearby.NearbyPermissions
 import app.fieldtick.groupui.model.TransportKind
 import app.fieldtick.groupui.model.TransportProblem
 import app.fieldtick.groupui.model.TransportStatusUi
-import app.fieldtick.model.coroutines.runCatchingCancellable
+import app.fieldtick.model.SystemClock
 import app.fieldtick.prefs.UiPrefs
 import app.fieldtick.prefs.UiPrefsStore
-import app.fieldtick.ui.permissions.isGranted
+import app.fieldtick.android.isGranted
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -340,7 +340,7 @@ class GroupRuntime(
             val transports = buildList<GroupTransport> { if (p.lan) add(lan); if (p.nearby) add(nearby) }
             val s = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             try {
-                engine.attach(s, transports, GroupClock { System.currentTimeMillis() })
+                engine.attach(s, transports, SystemClock)
                 attachedTick.value = p.tick
                 attached.value = true
                 kotlinx.coroutines.awaitCancellation()

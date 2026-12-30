@@ -260,7 +260,7 @@ class LineGeigerConnection(
                     checkUsable()
                     val item = receiveOrLinkLost { items.receive() }
                     val now = env.clock.elapsedMs()
-                    val wall = env.clock.wallMs()
+                    val wall = env.clock.nowMs()
                     when (item) {
                         is Item.Bad -> emit(
                             DetectorEvent.LinkDiagnostic(
@@ -359,7 +359,7 @@ class LineGeigerConnection(
             firmware = null,
             registers = null,
             configurationText = config.encodeConfigJson(),
-            collectedAtWallMs = env.clock.wallMs(),
+            collectedAtWallMs = env.clock.nowMs(),
         )
     }
 }

@@ -28,6 +28,7 @@ import androidx.wear.watchface.complications.datasource.TimeInterval
 import androidx.wear.watchface.complications.datasource.TimelineEntry
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.LinkState
+import app.fieldtick.model.chart.Axis
 import app.fieldtick.wear.R
 import app.fieldtick.wear.WatchNotifications
 import app.fieldtick.wear.ui.WatchPalette
@@ -41,9 +42,6 @@ import java.time.Duration
 import java.time.Instant
 import java.util.Locale
 import java.util.concurrent.TimeUnit
-import kotlin.math.ceil
-import kotlin.math.log10
-import kotlin.math.pow
 
 /** Which of our complications. */
 enum class ComplicationKind { DOSE_RATE, CUMULATIVE_DOSE, STATUS }
@@ -406,7 +404,7 @@ class ComplicationFactory(
         /** 1, 10, 100 … µSv: the smallest power of ten ≥ [v] (at least 1). */
         fun decadeCeiling(v: Float): Float {
             if (!v.isFinite() || v <= 1f) return 1f
-            return 10.0.pow(ceil(log10(v.toDouble()))).toFloat().coerceAtLeast(v)
+            return Axis.decadeCeil(v.toDouble()).toFloat().coerceAtLeast(v)
         }
     }
 }

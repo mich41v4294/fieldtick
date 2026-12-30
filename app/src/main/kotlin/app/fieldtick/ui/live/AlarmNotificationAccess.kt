@@ -8,7 +8,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import app.fieldtick.FieldTickApp
-import app.fieldtick.ui.permissions.isGranted
+import app.fieldtick.android.isGranted
 
 /** Whether alarm notifications can reach the shade (and, through bridging, the watch). */
 object AlarmNotificationAccess {

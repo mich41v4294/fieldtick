@@ -34,7 +34,7 @@ import app.fieldtick.ui.permissions.JitFeature
 import app.fieldtick.ui.permissions.PermissionGateState
 import app.fieldtick.ui.permissions.PermissionLogic
 import app.fieldtick.ui.permissions.PermissionStatus
-import app.fieldtick.ui.permissions.isGranted
+import app.fieldtick.android.isGranted
 import app.fieldtick.ui.permissions.rememberPermissionGate
 import java.util.concurrent.atomic.AtomicBoolean
 

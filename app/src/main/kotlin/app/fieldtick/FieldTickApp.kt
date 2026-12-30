@@ -1,8 +1,8 @@
 package app.fieldtick
 
 import app.fieldtick.detector.DEFAULT_DRIVER
-import app.fieldtick.engine.android.registerBroadcast
-import app.fieldtick.engine.android.BroadcastSource
+import app.fieldtick.android.registerBroadcast
+import app.fieldtick.android.BroadcastSource
 import android.app.Application
 import android.app.NotificationManager
 import android.bluetooth.BluetoothAdapter

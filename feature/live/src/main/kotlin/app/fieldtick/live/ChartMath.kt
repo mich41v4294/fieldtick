@@ -90,7 +90,7 @@ object ChartMath {
     }
 
     /** Smallest positive value worth showing on a log axis for this metric. */
-    fun logFloor(minPositive: Double): Double = if (minPositive > 0) 10.0.pow(floor(log10(minPositive))) else 0.01
+    fun logFloor(minPositive: Double): Double = if (minPositive > 0) Axis.decadeFloor(minPositive) else 0.01
 
     /**
      * Vertical scale. Linear starts at 0 (counts are never negative, and a zero baseline keeps
@@ -117,7 +117,7 @@ object ChartMath {
         return if (log) {
             val positiveMin = (listOf(dataMin) + extra).filter { it > 0 && it.isFinite() }.minOrNull() ?: 0.01
             val lo = logFloor(positiveMin)
-            var hi = 10.0.pow(ceil(log10(hiRaw.coerceAtLeast(lo * 10))))
+            var hi = Axis.decadeCeil(hiRaw.coerceAtLeast(lo * 10))
             if (hi <= lo) hi = lo * 10
             Scale(lo, hi, true)
         } else {

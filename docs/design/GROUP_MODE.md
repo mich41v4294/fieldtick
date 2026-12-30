@@ -636,7 +636,7 @@ interface GroupFeed {
     fun onCoverage(gridId: String, cells: LongArray)                     // from the coverage helper
 }
 interface GroupHost {                         // attached to RadiacodeService
-    fun attach(scope: CoroutineScope, transports: List<GroupTransport>, clock: GroupClock)
+    fun attach(scope: CoroutineScope, transports: List<GroupTransport>, clock: Clock)
     suspend fun detach()
     val needsLocation: Boolean                // true while an outing is active and sharing
 }
@@ -687,7 +687,7 @@ class SimNode(val repo: GroupRepository, val store: InMemoryGroupStore, val feed
     fun walk(path: List<GeoFix>, everyMs: Long); fun markFind(name: String); fun crash(); fun restart()
 }
 ```
-All transports and the clock are injected; the engine takes `GroupClock` and a `CoroutineScope` on a `TestDispatcher`, so a 4-node 8-hour outing simulates in under 2 s. `JdkGroupCrypto` uses JDK EC/AES.
+All transports and the clock are injected; the engine takes `Clock` and a `CoroutineScope` on a `TestDispatcher`, so a 4-node 8-hour outing simulates in under 2 s. `JdkGroupCrypto` uses JDK EC/AES.
 
 ## 9. Test and verification plan
 

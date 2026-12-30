@@ -1,7 +1,6 @@
 package app.fieldtick.detector.scinticore
 
 import app.fieldtick.detector.Capability
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorIdentity
@@ -14,6 +13,7 @@ import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.LinkDiagnosticKind
 import app.fieldtick.detector.RestoreStatus
 import app.fieldtick.detector.testkit.LoopbackStreamTransport
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -31,9 +31,9 @@ class ScintiCoreSerialConnectionTest {
     private class Rig(val scope: TestScope, cps: Double = 40.0) {
         val fake = FakeScintiCoreDpu(cps, Random(3))
         val transport = LoopbackStreamTransport(ScintiCoreDriver.DPU_SERIAL_PROFILE, fake, peerAddress = "/dev/ttyUSB-ScintiCore")
-        val clock = object : DetectorClock {
+        val clock = object : Clock {
             override fun elapsedMs() = scope.testScheduler.currentTime
-            override fun wallMs() = 1_798_027_200_000L + scope.testScheduler.currentTime
+            override fun nowMs() = 1_798_027_200_000L + scope.testScheduler.currentTime
         }
         val connection = ScintiCoreDriver().create(transport, DriverEnvironment(clock))
         val events = mutableListOf<DetectorEvent>()

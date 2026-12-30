@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package app.fieldtick.designsystem
 
@@ -19,7 +19,10 @@ import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -92,6 +95,12 @@ private fun GalleryRows() {
         row { FtRadioRow("Microsievert per hour", radio == 0, { radio = 0 }, shapes = it) }
         row { FtRadioRow("Counts per second", radio == 1, { radio = 1 }, shapes = it, summary = "Raw detector counts") }
         row { FtRadioRow("Disabled option", false, {}, shapes = it, enabled = false) }
+    }
+    var withFinds by remember { mutableStateOf(true) }
+    FtRowGroup(header = "Export") {
+        row { FtCheckboxRow("Include finds", withFinds, { withFinds = it }, shapes = it, summary = "Photos stay on this phone") }
+        row { FtCheckboxRow("Include notes", false, {}, shapes = it) }
+        row { FtCheckboxRow("Disabled option", false, {}, shapes = it, enabled = false) }
     }
 }
 
@@ -208,7 +217,29 @@ private fun GalleryChoices() {
             FtFilterChip(false, {}, { Text("Shared") }, enabled = false)
         }
     }
-    FtSection(header = "Menu", supporting = "The popup renders over the page; its items are shown here in place.") {
+    var menuOpen by remember { mutableStateOf(false) }
+    var dateOpen by remember { mutableStateOf(false) }
+    FtSection(header = "Menu and date picker", supporting = "Both open over the page from a button.") {
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+            androidx.compose.foundation.layout.Box {
+                FtTonalButton({ menuOpen = true }) { Text("Open menu") }
+                FtMenu(menuOpen, { menuOpen = false }) {
+                    FtMenuItem({ Text("Rename") }, { menuOpen = false })
+                    FtMenuItem({ Text("Delete") }, { menuOpen = false }, destructive = true)
+                }
+            }
+            FtTonalButton({ dateOpen = true }) { Text("Pick date") }
+        }
+        if (dateOpen) {
+            val dateState = rememberDatePickerState()
+            FtDatePickerDialog(
+                onDismissRequest = { dateOpen = false },
+                confirmButton = { FtDialogConfirmButton({ dateOpen = false }) { Text("OK") } },
+                dismissButton = { FtDialogDismissButton({ dateOpen = false }) { Text("Cancel") } },
+            ) { DatePicker(state = dateState) }
+        }
+    }
+    FtSection(header = "Menu items", supporting = "The popup renders over the page; its items are shown here in place.") {
         FtMenuItem({ Text("Rename") }, {}, leadingIcon = { Icon(Icons.Rounded.Settings, null) })
         FtMenuItem({ Text("Export") }, {}, leadingIcon = { Icon(Icons.Rounded.Share, null) })
         FtMenuItem({ Text("Delete") }, {}, leadingIcon = { Icon(Icons.Rounded.Close, null) }, destructive = true)
@@ -228,6 +259,15 @@ private fun GalleryActions() {
             FtIconButton(Icons.Rounded.Download, "Download", {}, tooltip = true)
             FtFab(Icons.Rounded.Bolt, "Measure", {})
             FtFab(Icons.Rounded.Bolt, "Measure", {}, extended = false)
+        }
+        FtDestructiveButton({}) { Text("Delete session") }
+        FtFloatingToolbar(
+            vertical = false,
+            fab = { FtFab(Icons.Rounded.Bolt, "Measure", {}, extended = false) },
+        ) {
+            FtIconButton(Icons.Rounded.Share, "Share", {})
+            FtIconButton(Icons.Rounded.Download, "Download", {})
+            FtIconButton(Icons.Rounded.Settings, "Settings", {})
         }
     }
 }

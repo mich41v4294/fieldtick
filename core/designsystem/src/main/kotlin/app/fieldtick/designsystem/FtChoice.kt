@@ -49,10 +49,9 @@ fun <T> FtSegmented(
     enabled: Boolean = true,
 ) {
     val glove = LocalGloveMode.current
-    val sunlight = LocalSunlightMode.current
     val haptics = rememberFtHaptics()
     val selectedIndex = options.indexOf(selected)
-    val outline = if (sunlight) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null
+    val outline = ftSunlightBorder()
     if (LocalDensity.current.fontScale > SEGMENTED_WRAP_FONT_SCALE) {
         FlowRow(
             modifier.fillMaxWidth(),
@@ -125,7 +124,7 @@ fun FtFilterChip(
         trailingIcon = trailingIcon,
         shape = shape,
         colors = colors,
-        border = if (LocalSunlightMode.current) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else border ?: FilterChipDefaults.filterChipBorder(enabled, selected),
+        border = ftSunlightBorder() ?: border ?: FilterChipDefaults.filterChipBorder(enabled, selected),
         interactionSource = interactionSource,
     )
 }

@@ -2,7 +2,6 @@
 
 package app.fieldtick.designsystem
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Arrangement
@@ -76,7 +75,7 @@ fun FtTabRow(
             Tab(
                 selected = selected,
                 onClick = { onSelect(index) },
-                modifier = tab.modifier.let { if (scrollable) it.heightIn(min = if (glove) 64.dp else 56.dp) else it },
+                modifier = tab.modifier.let { if (scrollable) it.heightIn(min = if (glove) 64.dp else 56.dp) else if (glove) it.heightIn(min = 64.dp) else it },
                 text = {
                     val label: @Composable () -> Unit = {
                         Text(
@@ -210,7 +209,8 @@ fun FtFloatingToolbar(
         vibrant -> FloatingToolbarDefaults.vibrantFloatingToolbarColors()
         else -> FloatingToolbarDefaults.standardFloatingToolbarColors()
     }
-    val framed = modifier.let { if (sunlight) it.border(BorderStroke(2.dp, scheme.outline), FloatingToolbarDefaults.ContainerShape) else it }
+    val sunlightBorder = ftSunlightBorder()
+    val framed = modifier.let { if (sunlightBorder != null) it.border(sunlightBorder, FloatingToolbarDefaults.ContainerShape) else it }
     if (vertical) {
         if (fab != null) VerticalFloatingToolbar(expanded = true, floatingActionButton = fab, modifier = framed, colors = colors) { content() }
         else VerticalFloatingToolbar(expanded = true, modifier = framed, colors = colors) { content() }

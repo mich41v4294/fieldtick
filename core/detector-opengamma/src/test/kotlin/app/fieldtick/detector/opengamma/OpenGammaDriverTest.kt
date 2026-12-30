@@ -2,7 +2,6 @@ package app.fieldtick.detector.opengamma
 
 import app.fieldtick.detector.Advertisement
 import app.fieldtick.detector.Capability
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorEvent
@@ -17,6 +16,7 @@ import app.fieldtick.detector.UsbMatcher
 import app.fieldtick.detector.testkit.DetectorConformanceSuite
 import app.fieldtick.detector.testkit.LoopbackStreamTransport
 import app.fieldtick.detector.testkit.SimulatedDetector
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -65,7 +65,7 @@ class OpenGammaSimulatedDetector(
 class OpenGammaConformanceTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = OpenGammaDriver()
     override val discoveredByBleScan: Boolean = false
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = OpenGammaSimulatedDetector(scope)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = OpenGammaSimulatedDetector(scope)
 }
 
 class OpenGammaProtocolTest {
@@ -182,9 +182,9 @@ class OpenGammaProtocolTest {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class OpenGammaConnectionTest {
-    private fun TestScope.clock() = object : DetectorClock {
+    private fun TestScope.clock() = object : Clock {
         override fun elapsedMs() = testScheduler.currentTime
-        override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
+        override fun nowMs() = 1_798_027_200_000L + testScheduler.currentTime
     }
 
     @Test

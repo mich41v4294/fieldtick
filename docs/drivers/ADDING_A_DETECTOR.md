@@ -111,7 +111,7 @@ class MyDetector(scope: CoroutineScope) : SimulatedDetector { … }   // transpo
 
 class MyDriverConformanceTest : DetectorConformanceSuite() {
     override val driver = MyDriver()
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = MyDetector(scope)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = MyDetector(scope)
 }
 ```
 

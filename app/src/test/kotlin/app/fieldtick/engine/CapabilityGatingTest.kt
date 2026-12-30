@@ -9,6 +9,7 @@ import app.fieldtick.detector.UnsupportedCapabilityException
 import app.fieldtick.detector.radiacode.RadiacodeDriver
 import app.fieldtick.detector.radiacode.SimulatorDriver
 import app.fieldtick.detector.scinticore.ScintiCoreDriver
+import app.fieldtick.model.Clock
 import app.fieldtick.model.LinkState
 import app.fieldtick.protocol.sim.SimulatedRadiacode
 import app.fieldtick.session.DeviceSession
@@ -42,13 +43,13 @@ import org.robolectric.annotation.Config
 class CapabilityGatingTest {
 
     private inner class H(val ts: TestScope) {
-        val clock = object : SurveyClock {
+        val clock = object : Clock {
             override fun elapsedMs() = 5_000_000L + ts.testScheduler.currentTime
-            override fun wallMs() = 1_766_000_000_000L + ts.testScheduler.currentTime
+            override fun nowMs() = 1_766_000_000_000L + ts.testScheduler.currentTime
         }
         val drivers = DriverRegistry(listOf(
             RadiacodeDriver(), ScintiCoreDriver(),
-            SimulatorDriver { SimulatedRadiacode(clockMs = { clock.wallMs() }) }, CountOnlyTestDriver(),
+            SimulatorDriver { SimulatedRadiacode(clockMs = { clock.nowMs() }) }, CountOnlyTestDriver(),
         ))
         val session = DeviceSession(ApplicationProvider.getApplicationContext(), ts.backgroundScope, clock, drivers = drivers, captureDir = { null })
         val store = FakeStore()

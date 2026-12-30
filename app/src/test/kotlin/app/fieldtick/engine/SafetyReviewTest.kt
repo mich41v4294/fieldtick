@@ -6,6 +6,7 @@ import app.fieldtick.alarms.AlarmKind
 import app.fieldtick.audio.AlertKind
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.AppSettings
+import app.fieldtick.model.Clock
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.Sample
 import app.fieldtick.protocol.sim.SimulatedRadiacode
@@ -44,12 +45,12 @@ class SafetyReviewTest {
         texts: EngineTexts = EnglishEngineTexts,
         tuning: EngineTuning = EngineTuning(),
     ) {
-        val clock = object : SurveyClock {
+        val clock = object : Clock {
             override fun elapsedMs() = 5_000_000L + ts.testScheduler.currentTime
-            override fun wallMs() = 1_766_000_000_000L + ts.testScheduler.currentTime
+            override fun nowMs() = 1_766_000_000_000L + ts.testScheduler.currentTime
         }
         val field = Field()
-        val sim = SimulatedRadiacode(field, clockMs = { clock.wallMs() }, random = Random(7))
+        val sim = SimulatedRadiacode(field, clockMs = { clock.nowMs() }, random = Random(7))
         val transport = PausableTransport(sim)
         val session = DeviceSession(
             ApplicationProvider.getApplicationContext(), ts.backgroundScope, clock,

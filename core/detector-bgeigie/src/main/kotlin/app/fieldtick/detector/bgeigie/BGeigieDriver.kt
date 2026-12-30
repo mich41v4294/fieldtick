@@ -174,7 +174,7 @@ class BGeigieConnection(
             checkUsable()
             val item = receiveOrLinkLost { data.receive() }
             val now = env.clock.elapsedMs()
-            val wall = env.clock.wallMs()
+            val wall = env.clock.nowMs()
             when (item) {
                 is Item.Bad -> emit(DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, "bGeigie: ${item.reason}"))
                 is Item.Ok -> {
@@ -237,7 +237,7 @@ class BGeigieConnection(
                     DiagnosticEntry("link.discarded", "Discarded bytes", "$discardedBytes"),
                 )),
             ),
-            firmware = readFirmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.wallMs(),
+            firmware = readFirmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.nowMs(),
         )
     }
 }

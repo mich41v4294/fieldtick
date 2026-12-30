@@ -205,7 +205,7 @@ class AudioInputConnection(
     }
 
     private fun diag(kind: LinkDiagnosticKind, message: String) {
-        data.trySend(DetectorEvent.LinkDiagnostic(env.clock.elapsedMs(), env.clock.wallMs(), kind, message))
+        data.trySend(DetectorEvent.LinkDiagnostic(env.clock.elapsedMs(), env.clock.nowMs(), kind, message))
     }
 
     private fun onInterval(r: IntervalResult) {
@@ -226,7 +226,7 @@ class AudioInputConnection(
             diag(LinkDiagnosticKind.INCOMPLETE_BUFFER, "too little live time in this interval (input gap or noise)")
             return
         }
-        val stamp = stamper.stamp(1, env.clock.elapsedMs(), env.clock.wallMs()).single()
+        val stamp = stamper.stamp(1, env.clock.elapsedMs(), env.clock.nowMs()).single()
         val cps: Double
         val errPct: Double
         if (corrected == null || r.saturated) {
@@ -296,7 +296,7 @@ class AudioInputConnection(
         DetectorCommand.ResetSpectrum -> processor?.resetSpectrum() as R
         DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
         is DetectorCommand.ReadDiagnostics -> diagnosticsNow() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(ident, env.clock.wallMs(), settingsValues()) as R
+        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(ident, env.clock.nowMs(), settingsValues()) as R
         else -> throw app.fieldtick.detector.UnsupportedCapabilityException(command.name, command.requires)
     }
 
@@ -385,7 +385,7 @@ class AudioInputConnection(
                 e(DiagnosticKeys.AUDIO_LOST_FRAMES, "Lost frames", "$lostFrames"),
             ) + source.details.map { (k, v) -> e(sourceKey(k), k, v) }),
         )
-        return DetectorDiagnostics(id, sections, firmwareInfo(), null, null, env.clock.wallMs())
+        return DetectorDiagnostics(id, sections, firmwareInfo(), null, null, env.clock.nowMs())
     }
 
     // ---- extras for the setup screen and the app (outside the command API) ---------------------

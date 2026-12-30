@@ -203,7 +203,7 @@ class MultiGeigerConnection(
             checkUsable()
             val item = receiveOrLinkLost { data.receive() }
             val now = env.clock.elapsedMs()
-            val wall = env.clock.wallMs()
+            val wall = env.clock.nowMs()
             when (item) {
                 is Item.Bad -> emit(DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, "MultiGeiger: ${item.reason}"))
                 is Item.Ok -> {
@@ -249,7 +249,7 @@ class MultiGeigerConnection(
                     DiagnosticEntry("link.bad", "Malformed updates", "$bad"),
                 )),
             ),
-            firmware = readFirmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.wallMs(),
+            firmware = readFirmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.nowMs(),
         )
     }
 }

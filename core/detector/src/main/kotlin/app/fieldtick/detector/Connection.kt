@@ -1,29 +1,15 @@
 package app.fieldtick.detector
 
+import app.fieldtick.model.Clock
+import app.fieldtick.model.SystemClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.Flow
-import java.time.LocalDateTime
-
-/** Time source of a driver. Production: SystemClock.elapsedRealtime / currentTimeMillis. Tests: virtual. */
-interface DetectorClock {
-    fun elapsedMs(): Long
-    fun wallMs(): Long
-    fun localNow(): LocalDateTime = LocalDateTime.now()
-
-    companion object {
-        val SYSTEM: DetectorClock = object : DetectorClock {
-            private val origin = System.nanoTime()
-            override fun elapsedMs() = (System.nanoTime() - origin) / 1_000_000
-            override fun wallMs() = System.currentTimeMillis()
-        }
-    }
-}
 
 /** What a driver gets from the app. */
 class DriverEnvironment(
-    val clock: DetectorClock = DetectorClock.SYSTEM,
+    val clock: Clock = SystemClock,
     /**
      * The user has experimental detectors enabled (Settings → Diagnostics, on by default). Drivers advertise
      * capabilities backed by a single, unconfirmed protocol source only when this is true, and list
@@ -137,7 +123,7 @@ abstract class BaseDetectorConnection(
     protected open suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
         DetectorCommand.ReadFirmwareInfo -> readFirmwareInfo() as R
         is DetectorCommand.ReadDiagnostics -> readDiagnostics(command.experimental) as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(ident, env.clock.wallMs(), settingsValues()) as R
+        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(ident, env.clock.nowMs(), settingsValues()) as R
         else -> throw IllegalStateException("${command.name} reached perform() without capability")
     }
 

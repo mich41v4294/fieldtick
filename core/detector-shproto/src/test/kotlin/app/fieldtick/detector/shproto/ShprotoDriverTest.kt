@@ -2,7 +2,6 @@ package app.fieldtick.detector.shproto
 
 import app.fieldtick.detector.Advertisement
 import app.fieldtick.detector.Capability
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorEvent
@@ -18,6 +17,7 @@ import app.fieldtick.detector.framing.FramerOutput
 import app.fieldtick.detector.testkit.DetectorConformanceSuite
 import app.fieldtick.detector.testkit.LoopbackStreamTransport
 import app.fieldtick.detector.testkit.SimulatedDetector
+import app.fieldtick.model.Clock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -67,7 +67,7 @@ class ShprotoSimulatedDetector(
 class ShprotoConformanceTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = ShprotoDriver()
     override val discoveredByBleScan: Boolean = false
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = ShprotoSimulatedDetector(scope)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = ShprotoSimulatedDetector(scope)
 }
 
 class ShprotoProtocolTest {
@@ -236,9 +236,9 @@ class ShprotoProtocolTest {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ShprotoConnectionTest {
-    private fun TestScope.clock() = object : DetectorClock {
+    private fun TestScope.clock() = object : Clock {
         override fun elapsedMs() = testScheduler.currentTime
-        override fun wallMs() = 1_798_027_200_000L + testScheduler.currentTime
+        override fun nowMs() = 1_798_027_200_000L + testScheduler.currentTime
     }
 
     @Test

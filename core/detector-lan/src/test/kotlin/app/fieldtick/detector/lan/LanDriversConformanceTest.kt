@@ -1,7 +1,6 @@
 package app.fieldtick.detector.lan
 
 import app.fieldtick.detector.Advertisement
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DiscoveredEndpoint
 import app.fieldtick.detector.testkit.DetectorConformanceSuite
@@ -9,6 +8,7 @@ import app.fieldtick.detector.testkit.LoopbackStreamTransport
 import app.fieldtick.detector.testkit.SimulatedDetector
 import app.fieldtick.detector.testkit.SimulatedStreamPeer
 import app.fieldtick.detector.testkit.StreamPeerLink
+import app.fieldtick.model.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -59,7 +59,7 @@ class URadMonitorSimulatedDetector(
 class URadMonitorConformanceTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = URadMonitorDriver()
     override val streamMs: Long = 80_000L
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = URadMonitorSimulatedDetector(scope)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = URadMonitorSimulatedDetector(scope)
 }
 
 class GenericJsonHttpSimulatedDetector(
@@ -111,5 +111,5 @@ class GenericJsonHttpConformanceTest : DetectorConformanceSuite() {
     )
     override val driver: DetectorDriver = GenericJsonHttpDriver(cfg, "ESP32 Lab")
     override val discoveredByBleScan: Boolean = false
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = GenericJsonHttpSimulatedDetector(scope, cfg)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = GenericJsonHttpSimulatedDetector(scope, cfg)
 }

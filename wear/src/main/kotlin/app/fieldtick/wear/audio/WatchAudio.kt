@@ -6,12 +6,12 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
-import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import app.fieldtick.android.monoFloatTrack
 import app.fieldtick.audio.SpokenReading
 import app.fieldtick.audio.speech.AnnouncementScheduler
 import app.fieldtick.audio.speech.PhraseBuilder
@@ -286,23 +286,7 @@ object WatchAudio {
         val pcm = EarconLibrary.render(WatchPhrases.earcon(level, local), rate)
         for (i in pcm.indices) pcm[i] *= EARCON_GAIN
         try {
-            val t = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build(),
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                        .setSampleRate(rate)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build(),
-                )
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .setBufferSizeInBytes(pcm.size * 4)
-                .build()
+            val t = monoFloatTrack(rate, AudioAttributes.USAGE_ALARM, AudioTrack.MODE_STATIC, pcm.size * 4)
             if (t.state == AudioTrack.STATE_NO_STATIC_DATA || t.state == AudioTrack.STATE_INITIALIZED) {
                 t.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
                 // Released by the next earcon or stop; a finished static track holds no audio resources worth a timer.

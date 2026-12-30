@@ -3,7 +3,7 @@ package app.fieldtick.lan
 import android.Manifest
 import android.content.Context
 import android.os.Build
-import app.fieldtick.ui.permissions.isGranted
+import app.fieldtick.android.isGranted
 
 /**
  * Android 17 (`targetSdk 37`) `ACCESS_LOCAL_NETWORK` permission helper.

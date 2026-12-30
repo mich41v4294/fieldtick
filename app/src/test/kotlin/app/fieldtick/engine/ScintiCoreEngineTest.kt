@@ -9,6 +9,7 @@ import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.scinticore.ScintiCoreCommon
 import app.fieldtick.detector.scinticore.ScintiCoreSimulatorDriver
 import app.fieldtick.detector.scinticore.ScintiCoreWimSimulator
+import app.fieldtick.model.Clock
 import app.fieldtick.model.LinkState
 import app.fieldtick.session.DeviceSession
 import app.fieldtick.session.Target
@@ -39,9 +40,9 @@ import kotlin.random.Random
 class ScintiCoreEngineTest {
 
     private inner class H(val ts: TestScope, cps: Double = 40.0, temp: Double = 22.4) {
-        val clock = object : SurveyClock {
+        val clock = object : Clock {
             override fun elapsedMs() = 5_000_000L + ts.testScheduler.currentTime
-            override fun wallMs() = 1_766_000_000_000L + ts.testScheduler.currentTime
+            override fun nowMs() = 1_766_000_000_000L + ts.testScheduler.currentTime
         }
 
         /** The simulated WIM handed out by the transport factory (set on the first connect). */

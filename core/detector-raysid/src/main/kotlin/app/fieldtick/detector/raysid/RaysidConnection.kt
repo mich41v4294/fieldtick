@@ -146,7 +146,7 @@ class RaysidConnection(
     }
 
     private suspend fun ping(tab: Int = activeTab) {
-        send(RaysidProtocol.ping(tab, env.clock.wallMs() / 1000))
+        send(RaysidProtocol.ping(tab, env.clock.nowMs() / 1000))
         lastPingMs = env.clock.elapsedMs()
     }
 
@@ -277,7 +277,7 @@ class RaysidConnection(
 
     private fun map(item: Any): DetectorEvent? {
         val now = env.clock.elapsedMs()
-        val wall = env.clock.wallMs()
+        val wall = env.clock.nowMs()
         if (item is Discard) return DetectorEvent.LinkDiagnostic(now, wall, LinkDiagnosticKind.FRAME_DISCARDED, "${item.bytes} B dropped: ${item.reason}")
         val f = item as ByteArray
         return when (val type = RaysidProtocol.u8(f, 1)) {
@@ -588,7 +588,7 @@ class RaysidConnection(
         return DetectorDiagnostics(
             identity = id,
             sections = sections,
-            firmware = firmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.wallMs(),
+            firmware = firmwareInfo(), registers = null, configurationText = null, collectedAtWallMs = env.clock.nowMs(),
         )
     }
 
@@ -599,7 +599,7 @@ class RaysidConnection(
         val s = readSettingsOrNull()
         return DeviceSettingsSnapshot(
             identity = ident,
-            takenAtWallMs = env.clock.wallMs(),
+            takenAtWallMs = env.clock.nowMs(),
             values = buildMap {
                 s?.let {
                     put("input_range", "${it.energyRangeCode}")

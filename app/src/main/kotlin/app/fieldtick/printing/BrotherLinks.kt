@@ -16,7 +16,7 @@ import app.fieldtick.brother.StreamPrinterLink
 import app.fieldtick.brother.TcpPrinterLink
 import app.fieldtick.detector.lan.LanTransportSupport
 import app.fieldtick.lan.LocalNetworkPermission
-import app.fieldtick.ui.permissions.isGranted
+import app.fieldtick.android.isGranted
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.util.UUID

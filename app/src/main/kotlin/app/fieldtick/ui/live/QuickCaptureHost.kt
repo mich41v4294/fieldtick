@@ -29,11 +29,10 @@ import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import app.fieldtick.ui.permissions.JitFeature
 import app.fieldtick.ui.permissions.rememberPermissionGate
+import app.fieldtick.ui.records.launchPhotoCapture
 import app.fieldtick.ui.records.rememberRecordsDeps
 import java.io.File
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * The quick-capture layer of the Live tab: the panel docked over the toolbar, with the photo (camera or gallery, the
@@ -98,20 +97,8 @@ internal fun BoxScope.QuickCaptureLayer(
     val cameraGate = rememberPermissionGate()
     val launchCapture: (Long) -> Unit = { id ->
         scope.launch {
-            val (file, uri) = withContext(Dispatchers.IO) {
-                runCatching { deps.files.newPhotoFile("find").let { it to deps.files.uriFor(it) } }.getOrNull()
-            } ?: return@launch
-            pendingPhoto = "$id|${file.absolutePath}"
-            try {
-                takePicture.launch(uri)
-            } catch (e: ActivityNotFoundException) {
-                withContext(Dispatchers.IO) { file.delete() }
-                pendingPhoto = null
-                snackbar.showSnackbar(noCamera)
-            } catch (e: SecurityException) {
-                withContext(Dispatchers.IO) { file.delete() }
-                pendingPhoto = null
-                snackbar.showSnackbar(cameraOff)
+            launchPhotoCapture(deps.files, takePicture, snackbar, noCamera, cameraOff) { file ->
+                pendingPhoto = file?.let { "$id|${it.absolutePath}" }
             }
         }
     }

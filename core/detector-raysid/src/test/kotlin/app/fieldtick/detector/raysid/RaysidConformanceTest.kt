@@ -1,12 +1,12 @@
 package app.fieldtick.detector.raysid
 
 import app.fieldtick.detector.Advertisement
-import app.fieldtick.detector.DetectorClock
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.LoopbackGattTransport
 import app.fieldtick.detector.testkit.DetectorConformanceSuite
 import app.fieldtick.detector.testkit.SimulatedDetector
+import app.fieldtick.model.Clock
 import kotlinx.coroutines.CoroutineScope
 import java.util.UUID
 import kotlin.random.Random
@@ -38,26 +38,26 @@ class RaysidSimulatedDetector(
 /** MTU 23: every frame spans several notifications (the real link, per raysid-app's log); delimiter 0x10. */
 class RaysidConformanceTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = RaysidDriver()
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = RaysidSimulatedDetector(scope)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = RaysidSimulatedDetector(scope)
 }
 
 /** A larger negotiated MTU: notifications carry several frames; firmware without a delimiter. */
 class RaysidConformanceMtu185Test : DetectorConformanceSuite() {
     override val driver: DetectorDriver = RaysidDriver()
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) = RaysidSimulatedDetector(scope, cps = 400.0, mtu = 185, seed = 7, delimiter = null)
+    override fun newDetector(clock: Clock, scope: CoroutineScope) = RaysidSimulatedDetector(scope, cps = 400.0, mtu = 185, seed = 7, delimiter = null)
 }
 
 /** The user opted in to experimental features: accumulated dose, version frame, raw reads. */
 class RaysidConformanceExperimentalTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = RaysidDriver()
     override val experimentalFeatures = true
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) =
+    override fun newDetector(clock: Clock, scope: CoroutineScope) =
         RaysidSimulatedDetector(scope, cps = 90.0, seed = 5, delimiter = 0x84, range = RaysidProtocol.EnergyRange.HIGH)
 }
 
 /** No Device Information and no readable GAP name: identity falls back to "unknown". */
 class RaysidConformanceNoDisTest : DetectorConformanceSuite() {
     override val driver: DetectorDriver = RaysidDriver()
-    override fun newDetector(clock: DetectorClock, scope: CoroutineScope) =
+    override fun newDetector(clock: Clock, scope: CoroutineScope) =
         RaysidSimulatedDetector(scope, cps = 15.0, deviceInformation = emptyMap(), gapName = null, seed = 11)
 }

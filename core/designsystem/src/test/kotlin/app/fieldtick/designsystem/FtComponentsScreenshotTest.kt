@@ -53,6 +53,11 @@ class FtComponentsScreenshotTest {
     @Test fun feedback_light() = shoot("feedback_light", 1)
     @Test fun feedback_dark() = shoot("feedback_dark", 1, dark)
 
+    @Test fun cards_light() = shoot("cards_light", 6)
+    @Test fun cards_dark() = shoot("cards_dark", 6, dark)
+    @Test fun cards_sunlight() = shoot("cards_sunlight", 6, DisplayConfig(dynamicColor = false, sunlightMode = true))
+    @Test fun cards_largefont() = shoot("cards_largefont", 6, fontScale = 2f)
+
     @Config(qualifiers = "cs-$TALL")
     @Test fun rows_cs() = shoot("rows_cs", 0)
 

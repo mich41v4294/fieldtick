@@ -2,6 +2,7 @@ package app.fieldtick.sessions.ui
 
 import app.fieldtick.designsystem.FtAlertDialog
 import android.os.SystemClock
+import app.fieldtick.designsystem.FtCard
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,7 +93,7 @@ interface VoiceNoteActions {
 fun VoiceNotesBlock(voice: VoiceUiState, actions: VoiceNoteActions, modifier: Modifier = Modifier) {
     Column(modifier) {
         SectionTitle(stringResource(R.string.st_voice_title))
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+        FtCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 VoiceRecorderPanel(voice, actions)
                 if (voice.notes.isEmpty()) {

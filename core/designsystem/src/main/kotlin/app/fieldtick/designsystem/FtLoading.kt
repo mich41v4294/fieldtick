@@ -2,10 +2,11 @@
 
 package app.fieldtick.designsystem
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -66,4 +67,18 @@ fun FtProgressBar(modifier: Modifier = Modifier, progress: (() -> Float)? = null
     val amplitude: (Float) -> Float = { if (reduce) 0f else 1f }
     if (progress != null) LinearWavyProgressIndicator(progress = progress, modifier = m, amplitude = amplitude)
     else LinearWavyProgressIndicator(modifier = m, amplitude = if (reduce) 0f else 1f)
+}
+
+/** An inline "busy" line for sheets and cards: a small loading indicator and the [message] beside it. */
+@Composable
+fun FtLoadingRow(message: String, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.layout.Row(
+        // One node for TalkBack: the indicator's description and the text say the same thing.
+        modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = message },
+        horizontalArrangement = Arrangement.spacedBy(FtSpacing.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FtLoadingIndicator(size = FtSize.icon + FtSpacing.s, description = message)
+        Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+    }
 }

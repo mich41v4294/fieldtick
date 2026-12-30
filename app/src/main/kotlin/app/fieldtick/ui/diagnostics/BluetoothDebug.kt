@@ -1,5 +1,7 @@
 package app.fieldtick.ui.diagnostics
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
@@ -40,13 +42,12 @@ object BluetoothDebugPrompt {
     fun hintOnLive(running: Boolean, link: LinkInfo, dismissed: Boolean): Boolean =
         running && !dismissed && link.transport == TransportKind.BLE && link.reconnects >= LIVE_RECONNECTS && !link.unneededPairing
 
-    private const val PREFS = "jit_permissions"
     private const val KEY_DISMISSED = "bt_debug_card_dismissed"
 
-    fun dismissed(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_DISMISSED, false)
+    fun dismissed(context: Context): Boolean = SharedPreferencesKeyValueStore.open(context, PrefsFiles.JIT_PERMISSIONS).getBoolean(KEY_DISMISSED, false)
 
     fun dismiss(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_DISMISSED, true).apply()
+        SharedPreferencesKeyValueStore.open(context, PrefsFiles.JIT_PERMISSIONS).edit { putBoolean(KEY_DISMISSED, true) }
     }
 
     /** Developer options (where "Enable Bluetooth HCI snoop log" and "Take bug report" live); Settings as fallback. */

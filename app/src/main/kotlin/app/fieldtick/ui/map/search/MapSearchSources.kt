@@ -1,5 +1,7 @@
 package app.fieldtick.ui.map.search
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -113,17 +115,17 @@ internal object MapSearchSources {
 
 /** Last searches, kept on the device only (never sent anywhere). */
 internal class RecentSearches(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("map_search", Context.MODE_PRIVATE)
+    private val prefs = SharedPreferencesKeyValueStore.open(context, PrefsFiles.MAP_SEARCH)
 
-    fun load(): List<String> = prefs.getString("recent", "")!!.split('\n').filter { it.isNotBlank() }
+    fun load(): List<String> = prefs.getString("recent", "").orEmpty().split('\n').filter { it.isNotBlank() }
 
     fun add(query: String): List<String> {
         val q = query.trim()
         if (q.length < 2) return load()
         val next = (listOf(q) + load().filterNot { Fold.fold(it) == Fold.fold(q) }).take(8)
-        prefs.edit().putString("recent", next.joinToString("\n")).apply()
+        prefs.edit { putString("recent", next.joinToString("\n")) }
         return next
     }
 
-    fun clear() { prefs.edit().remove("recent").apply() }
+    fun clear() { prefs.remove("recent") }
 }

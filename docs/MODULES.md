@@ -215,6 +215,7 @@ graph LR
   app --> core_location
   app --> core_model
   app --> core_net
+  app --> core_prefs
   app --> core_qr
   app --> core_signal
   app --> core_terrain
@@ -304,7 +305,7 @@ graph LR
 | `:core:group-transport-lan` | `:core:group` |
 | `:core:adb` | `:core:spake2` |
 | `:core:fuzz` | none |
-| `:app` | `:core:adb`, `:core:alarms`, `:core:appinfo`, `:core:audio`, `:core:audiopulse`, `:core:audiopulse-android`, `:core:capture`, `:core:car`, `:core:data`, `:core:designsystem`, `:core:detector`, `:core:detector-atom`, `:core:detector-bgeigie`, `:core:detector-gqgmc`, `:core:detector-kc761`, `:core:detector-lan`, `:core:detector-linegeiger`, `:core:detector-multigeiger`, `:core:detector-opengamma`, `:core:detector-radiacode`, `:core:detector-radpro`, `:core:detector-raysid`, `:core:detector-scinticore`, `:core:detector-shproto`, `:core:drive`, `:core:drive-api`, `:core:export`, `:core:geosearch`, `:core:group`, `:core:group-transport-lan`, `:core:group-transport-nearby`, `:core:integration-mqtt`, `:core:integration-schema`, `:core:location`, `:core:model`, `:core:net`, `:core:qr`, `:core:signal`, `:core:terrain`, `:core:wearbridge`, `:feature:audiopulse`, `:feature:community`, `:feature:detectorinfo`, `:feature:group`, `:feature:importer`, `:feature:linegeiger`, `:feature:live`, `:feature:map`, `:feature:safecast`, `:feature:sessions`, `:feature:settings`, `:feature:spectrum`, `:feature:zhava` |
+| `:app` | `:core:adb`, `:core:alarms`, `:core:appinfo`, `:core:audio`, `:core:audiopulse`, `:core:audiopulse-android`, `:core:capture`, `:core:car`, `:core:data`, `:core:designsystem`, `:core:detector`, `:core:detector-atom`, `:core:detector-bgeigie`, `:core:detector-gqgmc`, `:core:detector-kc761`, `:core:detector-lan`, `:core:detector-linegeiger`, `:core:detector-multigeiger`, `:core:detector-opengamma`, `:core:detector-radiacode`, `:core:detector-radpro`, `:core:detector-raysid`, `:core:detector-scinticore`, `:core:detector-shproto`, `:core:drive`, `:core:drive-api`, `:core:export`, `:core:geosearch`, `:core:group`, `:core:group-transport-lan`, `:core:group-transport-nearby`, `:core:integration-mqtt`, `:core:integration-schema`, `:core:location`, `:core:model`, `:core:net`, `:core:prefs`, `:core:qr`, `:core:signal`, `:core:terrain`, `:core:wearbridge`, `:feature:audiopulse`, `:feature:community`, `:feature:detectorinfo`, `:feature:group`, `:feature:importer`, `:feature:linegeiger`, `:feature:live`, `:feature:map`, `:feature:safecast`, `:feature:sessions`, `:feature:settings`, `:feature:spectrum`, `:feature:zhava` |
 | `:wear` | `:core:appinfo`, `:core:audiologic`, `:core:prefs`, `:core:wearbridge` |
 | `:wear-watchface` | none |
 <!-- END GENERATED: module-graph -->

@@ -76,6 +76,7 @@ import app.fieldtick.detector.FirmwareTexts
 import app.fieldtick.detector.NoteKeys
 import app.fieldtick.detector.FirmwareUpdatePath
 import app.fieldtick.detector.RegisterRow
+import app.fieldtick.model.UnitFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -486,7 +487,7 @@ private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, la
                     Text(stringResource(R.string.dinfo_return_changes, changes.size), style = MaterialTheme.typography.bodyMedium)
                     changes.take(16).forEach { c ->
                         Text(
-                            "${labels(c.key, c.key.removePrefix("reg."))}: ${c.before ?: "—"} → ${c.after ?: "—"}",
+                            "${labels(c.key, c.key.removePrefix("reg."))}: ${c.before ?: UnitFormat.DASH} → ${c.after ?: UnitFormat.DASH}",
                             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                         )
                     }

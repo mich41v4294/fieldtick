@@ -28,6 +28,10 @@ After installing the prerequisites, run the normal build and test suite from the
 ./gradlew build
 ```
 
+Optional reports (never part of `build`): `./gradlew koverHtmlReportUnit -Pfieldtick.coverage=true` runs all unit tests with coverage
+(report in `build/reports/kover/htmlUnit`), and `./gradlew buildHealth -Pfieldtick.dependencyAnalysis=true` lists unused or
+misdeclared dependencies (`build/reports/dependency-analysis/build-health-report.txt`). See [Releasing](docs/RELEASING.md).
+
 Generated documentation and screenshots have their own checks; see [Generated documentation](#generated-documentation) below.
 
 Draft pull requests and pull requests whose base is not `main` (stacked pull requests) get the fast checks only (unit test

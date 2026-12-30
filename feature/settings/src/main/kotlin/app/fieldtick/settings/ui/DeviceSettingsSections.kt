@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyListScope
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.model.ValueDisplay
 import app.fieldtick.settings.DeviceActions
 import app.fieldtick.settings.DeviceAlarmQuantity
@@ -451,7 +452,7 @@ internal fun LazyListScope.deviceDeveloperSection(state: DeviceUiState, open: (D
                         Text(
                             stringResource(
                                 R.string.device_register_result,
-                                w.before?.let { b -> "0x%X".format(b) } ?: "—", "0x%X".format(w.written), w.readBack?.let { b -> "0x%X".format(b) } ?: "—",
+                                w.before?.let { b -> "0x%X".format(b) } ?: UnitFormat.DASH, "0x%X".format(w.written), w.readBack?.let { b -> "0x%X".format(b) } ?: UnitFormat.DASH,
                             ),
                         )
                     },
@@ -588,7 +589,7 @@ internal fun settingLabel(key: String): String {
 /** Human form of a canonical snapshot value. */
 @Composable
 internal fun settingValue(key: String, value: String?): String {
-    if (value == null) return "—"
+    if (value == null) return UnitFormat.DASH
     val locale = currentLocale()
     return when {
         value == "true" -> stringResource(R.string.value_on)

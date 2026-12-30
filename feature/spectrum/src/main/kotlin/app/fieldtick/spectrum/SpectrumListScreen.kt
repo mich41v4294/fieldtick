@@ -69,6 +69,7 @@ import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.SourceHint
 import app.fieldtick.designsystem.FtBackButton
@@ -241,7 +242,7 @@ private fun HintBadge(hint: SourceHint?, confidence: HintConfidence?, dark: Bool
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            if (hint == null || hint == SourceHint.NONE || confidence == HintConfidence.INSUFFICIENT) "—" else Fmt.hintShort(hint),
+            if (hint == null || hint == SourceHint.NONE || confidence == HintConfidence.INSUFFICIENT) UnitFormat.DASH else Fmt.hintShort(hint),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
             color = if (weak) c.copy(alpha = 0.7f) else c,

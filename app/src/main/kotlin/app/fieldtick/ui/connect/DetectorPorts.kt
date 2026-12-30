@@ -1,5 +1,7 @@
 package app.fieldtick.ui.connect
 
+import app.fieldtick.prefs.SharedPreferencesKeyValueStore
+import app.fieldtick.prefs.PrefsFiles
 import android.content.Context
 import app.fieldtick.FieldTickApp
 import app.fieldtick.R
@@ -35,7 +37,7 @@ interface CompanionPort {
 }
 
 class AppDetectorMemory(private val app: FieldTickApp) : DetectorMemory {
-    private val displayPrefs get() = app.getSharedPreferences("device_display", Context.MODE_PRIVATE)
+    private val displayPrefs get() = SharedPreferencesKeyValueStore.open(app, PrefsFiles.DEVICE_DISPLAY)
 
     override suspend fun savedTarget(): Target? = withContext(Dispatchers.IO) { app.savedTarget() }
 
@@ -63,10 +65,10 @@ class AppDetectorMemory(private val app: FieldTickApp) : DetectorMemory {
     }
 
     override suspend fun saveDisplay(serial: String, memory: DisplayMemory) = withContext(Dispatchers.IO) {
-        displayPrefs.edit().apply {
+        displayPrefs.edit(commit = true) {
             memory.brightness?.let { putInt("brt:$serial", it) }
             memory.autoOffS?.let { putInt("off:$serial", it) }
-        }.commit()
+        }
         Unit
     }
 }

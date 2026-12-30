@@ -1,5 +1,6 @@
 package app.fieldtick.model.coverage
 
+import app.fieldtick.model.chart.Series
 import app.fieldtick.model.terrain.ElevationSample
 import kotlin.math.PI
 import kotlin.math.acos
@@ -207,12 +208,12 @@ class BoundaryRecorder(private val maxAccuracyM: Float = MAX_ACCURACY_M, private
         val ring = BoundaryWalk.simplifyClosed(raw, toleranceM, maxPoints)
         val polygon = GeoPolygon(ring)
         if (!polygon.isUsable || Geo.areaM2(polygon) < AreaEditor.MIN_AREA_M2) return BoundaryOutcome.Failed(BoundaryFailure.TOO_SMALL)
-        val acc = kept.map { it.accuracyM.toDouble() }.sorted()
+        val medianAccuracyM = Series.upperMedian(DoubleArray(kept.size) { kept[it].accuracyM.toDouble() })
         return BoundaryOutcome.Ok(
             BoundaryResult(
                 polygon = polygon,
                 closingGapM = Geo.distanceM(raw.first(), raw.last()),
-                medianAccuracyM = acc[acc.size / 2],
+                medianAccuracyM = medianAccuracyM,
                 walkedM = walked,
                 rawPoints = raw.size,
                 elevations = thin(kept.mapNotNull { f -> f.altitudeM?.takeIf { it.isFinite() }?.let { ElevationSample(f.lat, f.lon, it) } }),

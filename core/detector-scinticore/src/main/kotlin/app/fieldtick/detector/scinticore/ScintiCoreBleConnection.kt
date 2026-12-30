@@ -42,7 +42,6 @@ import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -172,9 +171,7 @@ class ScintiCoreBleConnection(
     }
 
     override fun onAbort(reason: String) {
-        val e = DetectorLinkLostException(reason)
-        data.close(e)
-        clicks.close(e)
+        val e = failChannels(reason, data, clicks)
         pending?.done?.completeExceptionally(e)
     }
 
@@ -301,15 +298,12 @@ class ScintiCoreBleConnection(
     private suspend fun kotlinx.coroutines.flow.FlowCollector<DetectorEvent>.streamLoop() {
         while (true) {
             checkStreamUsable()
-            val item = try {
-                // Telemetry / control first (select prefers the earlier clause), so a click flood cannot starve them.
+            // Telemetry / control first (select prefers the earlier clause), so a click flood cannot starve them.
+            val item = receiveOrLinkLost(usable = ::checkStreamUsable) {
                 select<Inbound> {
                     data.onReceive { it }
                     clicks.onReceive { it }
                 }
-            } catch (e: ClosedReceiveChannelException) {
-                checkStreamUsable()
-                throw DetectorLinkLostException("closed")
             }
             val now = env.clock.elapsedMs()
             val wall = env.clock.wallMs()

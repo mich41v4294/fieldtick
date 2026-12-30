@@ -30,7 +30,6 @@ import app.fieldtick.detector.NsdMatcher
 import app.fieldtick.detector.ReadingStamper
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeoutOrNull
@@ -190,8 +189,7 @@ class URadMonitorConnection(
     }
 
     override fun onAbort(reason: String) {
-        incoming.close(DetectorLinkLostException(reason))
-        firstSnap.completeExceptionally(DetectorLinkLostException(reason))
+        firstSnap.completeExceptionally(failChannels(reason, incoming))
     }
 
     override suspend fun onClose() {
@@ -235,12 +233,7 @@ class URadMonitorConnection(
     override fun events(): Flow<DetectorEvent> = flow {
         while (true) {
             checkUsable()
-            val item = try {
-                incoming.receive()
-            } catch (e: ClosedReceiveChannelException) {
-                checkUsable()
-                throw DetectorLinkLostException("stream closed")
-            }
+            val item = receiveOrLinkLost("stream closed") { incoming.receive() }
             val now = env.clock.elapsedMs()
             val wall = env.clock.wallMs()
             when (item) {
@@ -264,15 +257,7 @@ class URadMonitorConnection(
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
-    override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(
-            ident,
-            env.clock.wallMs(),
-            mapOf("poll_period_ms" to "$effectivePeriodMs"),
-        ) as R
-        else -> super.perform(command)
-    }
+    override suspend fun settingsValues(): Map<String, String> = mapOf("poll_period_ms" to "$effectivePeriodMs")
 
     override suspend fun readFirmwareInfo(): FirmwareInfo = FirmwareInfo(
         components = listOf(FirmwareComponent(DetectorIdentity.FW_APPLICATION, lastSnap?.swVersion ?: "unknown")),
@@ -288,14 +273,11 @@ class URadMonitorConnection(
         return DetectorDiagnostics(
             identity = ident,
             sections = listOf(
-                DiagnosticSection(
-                    DiagnosticSectionId.IDENTITY,
-                    listOfNotNull(
-                        DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", URadMonitorDriver.VENDOR),
-                        DiagnosticEntry(DiagnosticKeys.MODEL, "Model", s?.type?.let { "uRADMonitor $it" } ?: "uRADMonitor"),
-                        DiagnosticEntry(DiagnosticKeys.SERIAL, "ID", s?.id ?: ident.serial, sensitive = true),
-                        DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
-                    ),
+                identitySection(
+                    "ID",
+                    vendor = URadMonitorDriver.VENDOR,
+                    model = s?.type?.let { "uRADMonitor $it" } ?: "uRADMonitor",
+                    serial = s?.id,
                 ),
                 DiagnosticSection(
                     DiagnosticSectionId.LIVE,

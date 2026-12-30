@@ -184,7 +184,7 @@ class SpectrumScreenshotTest {
     @Test
     @Config(qualifiers = "w412dp-h915dp-xhdpi")
     fun p_save_dialog_light() {
-        shot("p_save_dialog_light", TestTheme.LIGHT) { SaveSnapshotDialog("Spectrum 23 Dec 14:05", {}, { _, _ -> }) }
+        shot("p_save_dialog_light", TestTheme.LIGHT) { SaveSnapshotDialog(fixtureSnapshotName(), {}, { _, _ -> }) }
     }
 
     // ---- Saved snapshot (read-only: back icon, "saved …" subtitle, export only) ----------------------

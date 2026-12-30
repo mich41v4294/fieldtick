@@ -62,6 +62,7 @@ import app.fieldtick.designsystem.FtSupportingText
 import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtTone
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.signal.calibration.FitDegree
 import app.fieldtick.signal.calibration.FitKept
 import app.fieldtick.signal.calibration.FitWarning
@@ -82,6 +83,10 @@ private fun num(v: Double, digits: Int): String {
 }
 
 /** a0 / a1 / a2 as shown in tables and dialogs. */
+/** Medium date + short time; the spaces inside "24. 12. 2025" are no-break so a date never splits across lines. */
+private fun stamp(ms: Long): String =
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ms)).replace(Regex("(?<=\\d\\.) (?=\\d)"), "\u00A0")
+
 internal fun coefText(c: List<Double>): String =
     // Trailing zero terms (a linear calibration has no a2, a3) are left out; a0 and a1 always show.
     c.withIndex().filter { (i, v) -> i < 2 || c.drop(i).any { it != 0.0 } }.joinToString(", ") { (i, v) -> "a$i = " + if (i >= 2) String.format(Locale.getDefault(), "%.3e", v) else num(v, if (i == 0) 3 else 5) }
@@ -135,6 +140,8 @@ fun CalibrationWizardScreen(
         title = if (page == CalibrationPage.HISTORY) stringResource(R.string.ec_history_title) else stringResource(R.string.ec_title),
         subtitle = subtitle ?: state.deviceLabel,
         onBack = actions::onBack,
+        titleMaxLines = 2, // "Energetická kalibrace" no longer ends in "…" on a narrow phone
+        contentMaxWidth = 720.dp, // tablets: a centred column instead of rows 600 px apart
         snackbarHost = { FtSnackbarHost(snackbar) },
         actions = {
             if (page == CalibrationPage.SOURCES) {
@@ -201,7 +208,7 @@ private fun LinkBanners(state: CalibrationUiState, actions: CalibrationActions) 
         // No "Start over" while a write is unconfirmed: that is settled first, when the detector is back.
         val canStartOver = state.device.result != WriteResult.UNCONFIRMED
         FtBanner(
-            stringResource(R.string.ec_resumed_body, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(resumed))),
+            stringResource(R.string.ec_resumed_body, stamp(resumed)),
             actionLabel = if (canStartOver) stringResource(R.string.ec_start_over) else null,
             onAction = if (canStartOver) actions::onStartOver else null, onDismiss = actions::onDismissResumed,
         )
@@ -326,7 +333,7 @@ private fun MeasurePage(state: CalibrationUiState, actions: CalibrationActions) 
         FtProgressBar(progress = { c.fraction })
         // Wraps instead of running the three values together at large font scales.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FtSpacing.l), verticalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
-            Stat(stringResource(R.string.ec_measure_time), formatDuration(c.elapsedS))
+            Stat(stringResource(R.string.ec_measure_time), UnitFormat.clock((c.elapsedS * 1000).toLong()))
             Stat(stringResource(R.string.ec_measure_counts), countsText(c.totalCounts.toDouble()))
             Stat(stringResource(R.string.ec_measure_window, num(c.source.anchorKeV, 1)).replace("\u00A0", " "), countsText(c.windowCounts.toDouble()))
         }
@@ -352,12 +359,6 @@ private fun Stat(label: String, value: String) {
         Text(value, style = MaterialTheme.typography.titleMedium)
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-}
-
-private fun formatDuration(s: Double): String {
-    val t = s.toLong()
-    return if (t >= 3600) String.format(Locale.getDefault(), "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60)
-    else String.format(Locale.getDefault(), "%d:%02d", t / 60, t % 60)
 }
 
 // ---- peaks -----------------------------------------------------------------------------------------------
@@ -497,22 +498,22 @@ private fun FitPage(state: CalibrationUiState, actions: CalibrationActions) {
     FtSection {
         val names = listOf(R.string.ec_coef_a0, R.string.ec_coef_a1, R.string.ec_coef_a2, R.string.ec_coef_a3)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
-            Text("", Modifier.weight(1.3f))
-            Text(stringResource(R.string.ec_col_current), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End)
-            Text(stringResource(R.string.ec_col_new), Modifier.weight(1.2f), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End)
+            Text("", Modifier.weight(0.8f))
+            Text(stringResource(R.string.ec_col_current), Modifier.weight(1.1f), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End)
+            Text(stringResource(R.string.ec_col_new), Modifier.weight(1.3f), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End)
         }
         val cubicOld = state.oldCoefficients.getOrElse(3) { 0.0 } != 0.0
         val count = if (cubicOld) 4 else if (fit.degree == FitDegree.QUADRATIC || state.oldCoefficients.getOrElse(2) { 0.0 } != 0.0) 3 else 2
         for (i in 0 until count) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FtSpacing.s), verticalAlignment = Alignment.Top) {
-                Text(stringResource(names[i]), Modifier.weight(1.3f), style = MaterialTheme.typography.bodySmall)
-                Text(coefValue(i, state.oldCoefficients.getOrElse(i) { 0.0 }), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
-                Column(Modifier.weight(1.2f), horizontalAlignment = Alignment.End) {
-                    Text(coefValue(i, fit.coefficients.getOrElse(i) { 0.0 }), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                Text(stringResource(names[i]), Modifier.weight(0.8f), style = MaterialTheme.typography.bodySmall)
+                Text(coefValue(i, state.oldCoefficients.getOrElse(i) { 0.0 }), Modifier.weight(1.1f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End, softWrap = false)
+                Column(Modifier.weight(1.3f), horizontalAlignment = Alignment.End) {
+                    Text(coefValue(i, fit.coefficients.getOrElse(i) { 0.0 }), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, softWrap = false)
                     // A kept (not fitted) term has no uncertainty: "± 0" would suggest a measured, perfect value.
                     val sigma = fit.sigma.getOrElse(i) { 0.0 }
                     if (sigma > 0.0) Text(
-                        "± " + coefValue(i, sigma), style = MaterialTheme.typography.labelSmall,
+                        "± " + coefValue(i, sigma), style = MaterialTheme.typography.labelSmall, softWrap = false,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -684,7 +685,7 @@ private fun HistoryPage(state: CalibrationUiState, actions: CalibrationActions) 
                         Column {
                             Text(
                                 stringResource(
-                                    R.string.ec_history_detail, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(h.wallMs)),
+                                    R.string.ec_history_detail, stamp(h.wallMs),
                                     stringResource(
                                         when (h.origin) {
                                             HistoryOrigin.APP -> R.string.ec_origin_app
@@ -696,11 +697,10 @@ private fun HistoryPage(state: CalibrationUiState, actions: CalibrationActions) 
                             )
                             if (h.peaks > 0) Text(stringResource(R.string.ec_history_peaks, h.peaks, num(h.rmsKeV, 2)))
                             Text(coefText(h.coefficients), style = MaterialTheme.typography.bodySmall)
+                            // Below the text, not beside it: next to the badge the date wrapped one word per line.
+                            if (h.active) FtStatusChip(stringResource(R.string.ec_history_active), FtTone.Ok, Modifier.padding(top = FtSpacing.s))
+                            else if (h.origin == HistoryOrigin.APP) FtTonalButton({ actions.onReactivate(h.id) }, Modifier.padding(top = FtSpacing.s)) { Text(stringResource(R.string.ec_history_use)) }
                         }
-                    },
-                    trailing = {
-                        if (h.active) FtStatusChip(stringResource(R.string.ec_history_active), FtTone.Ok)
-                        else if (h.origin == HistoryOrigin.APP) FtTonalButton({ actions.onReactivate(h.id) }) { Text(stringResource(R.string.ec_history_use)) }
                     },
                     title = { Text(stringResource(R.string.ec_history_row, h.version)) },
                 )

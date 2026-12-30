@@ -2,10 +2,11 @@ package app.fieldtick.sessions.spectra
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import app.fieldtick.model.chart.Series
+import app.fieldtick.sessions.playback.PlaybackTrack
 import app.fieldtick.signal.spectrum.ChainPoint
 import app.fieldtick.signal.spectrum.ChainShares
 import app.fieldtick.signal.spectrum.SpectrumSlice
-import app.fieldtick.sessions.playback.PlaybackTrack
 
 /**
  * The spectrum along one walk (`session_spectra`, docs/design/SPECTRUM_ANALYSIS.md): the ~20 s slices in time order, each
@@ -17,7 +18,7 @@ class SessionSpectraUi(val slices: List<SpectrumSlice>) {
 
     /** The typical length of a slice, s (median of the live times). */
     val typicalSliceS: Int
-        get() = slices.map { it.liveTimeS }.sorted().let { if (it.isEmpty()) 0 else Math.round(it[it.size / 2]).toInt() }
+        get() = if (slices.isEmpty()) 0 else Math.round(Series.upperMedian(DoubleArray(slices.size) { slices[it].liveTimeS })).toInt()
 
     val startMs: Long get() = slices.minOfOrNull { it.startMs } ?: 0L
     val endMs: Long get() = slices.maxOfOrNull { it.endMs } ?: 0L

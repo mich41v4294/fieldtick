@@ -8,7 +8,6 @@
     <string name="cm_near_anchor">Near this place</string>
     <string name="cm_close">Close</string>
     <string name="cm_by">by %1$s</string>
-    <string name="cm_ago_now">just now</string>
     <string name="cm_search_hint">Search places, routes, spectra…</string>
     <string name="cm_search_close">Close search</string>
     <string name="cm_search_online">Search on %1$s</string>
@@ -114,18 +113,6 @@
     <string name="cm_stat_min">Min</string>
     <string name="cm_stat_avg">Average</string>
     <string name="cm_stat_max">Max</string>
-    <plurals name="cm_ago_min">
-        <item quantity="one">%1$d\u00A0min ago</item>
-        <item quantity="other">%1$d\u00A0min ago</item>
-    </plurals>
-    <plurals name="cm_ago_h">
-        <item quantity="one">%1$d\u00A0h ago</item>
-        <item quantity="other">%1$d\u00A0h ago</item>
-    </plurals>
-    <plurals name="cm_ago_d">
-        <item quantity="one">%1$d day ago</item>
-        <item quantity="other">%1$d days ago</item>
-    </plurals>
     <plurals name="cm_places_count">
         <item quantity="one">%1$d place</item>
         <item quantity="other">%1$d places</item>

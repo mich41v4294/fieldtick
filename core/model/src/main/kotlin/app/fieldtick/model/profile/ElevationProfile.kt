@@ -1,5 +1,6 @@
 package app.fieldtick.model.profile
 
+import app.fieldtick.model.chart.BucketStats
 import app.fieldtick.model.chart.Series
 import kotlin.math.abs
 import kotlin.math.max
@@ -130,7 +131,12 @@ object ElevationProfiles {
         44_330.0 * (1.0 - (hPa / seaLevelHpa).pow(0.1903))
 
     fun smooth(values: DoubleArray, smoothing: ElevationSmoothing): DoubleArray =
-        Series.movingAverageWindow(Series.medianFilter(values, smoothing.medianWindow), smoothing.averageWindow)
+        Series.movingAverage(
+            Series.medianFilter(values, smoothing.medianWindow),
+            // An even window rounds up to the next odd one; the window is cut off at the ends.
+            (smoothing.averageWindow.coerceAtLeast(1) or 1) / 2,
+            Series.Edge.CLAMP,
+        )
 
     /**
      * Total ascent and descent of [series] with hysteresis: the reference level only moves once the series has
@@ -242,17 +248,17 @@ object ElevationProfiles {
         val points = ArrayList<ProfilePoint>(min(n, maxPoints))
         var maxIdx = 0
         var maxDose = Double.NEGATIVE_INFINITY
+        val bucket = BucketStats()
         var i = 0
         var prevEnd = -1
         while (i < n) {
             val end = min(n, i + perBucket)
-            var hot = i
-            var sum = 0.0
-            for (k in i until end) { sum += dose(inputs[k]); if (dose(inputs[k]) > dose(inputs[hot])) hot = k }
+            bucket.clear()
+            for (k in i until end) bucket.add(dose(inputs[k]), tag = k)
+            val hot = bucket.peakTag
             val s = inputs[hot]
-            val mean = sum / (end - i)
             val gap = prevEnd >= 0 && inputs[i].wallMs - inputs[prevEnd].wallMs > GAP_MS
-            points += ProfilePoint(s.wallMs, s.distanceM, smooth[hot], mean, s.lat, s.lon, gapBefore = gap, doseMaxMicroSvH = dose(s))
+            points += ProfilePoint(s.wallMs, s.distanceM, smooth[hot], bucket.mean, s.lat, s.lon, gapBefore = gap, doseMaxMicroSvH = dose(s))
             if (dose(s) > maxDose) { maxDose = dose(s); maxIdx = points.lastIndex }
             prevEnd = end - 1
             i = end

@@ -2,6 +2,8 @@ package app.fieldtick.group
 
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.GeoFix
+import app.fieldtick.model.chart.Series
+import java.security.MessageDigest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -21,7 +23,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.security.MessageDigest
 
 /**
  * The group-mode engine: replicated append-only logs, anti-entropy over any [GroupTransport], per-find/per-scope
@@ -1539,7 +1540,7 @@ class GroupEngine(
 
     private val trigger = MutableStateFlow(0L)
 
-    private fun offsetOf(rt: GroupRuntime, id: MemberId): Long = rt.clockSamples[id]?.takeIf { it.isNotEmpty() }?.sorted()?.let { it[it.size / 2] } ?: 0L
+    private fun offsetOf(rt: GroupRuntime, id: MemberId): Long = rt.clockSamples[id]?.let { Series.upperMedian(it.toLongArray()) } ?: 0L
 
     internal suspend fun refreshState() {
         val summaries = rts.values.map { rt ->

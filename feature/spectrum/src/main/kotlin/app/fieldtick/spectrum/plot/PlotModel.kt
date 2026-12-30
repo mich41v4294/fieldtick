@@ -1,5 +1,6 @@
 package app.fieldtick.spectrum.plot
 
+import app.fieldtick.model.chart.Series
 import app.fieldtick.signal.spectrum.EnergyCalibration
 import app.fieldtick.signal.spectrum.EnergyResolution
 import app.fieldtick.signal.spectrum.SpectrumData
@@ -137,7 +138,7 @@ class PlotModel(
                     val kpc = cal.keVPerChannel(ch.toDouble())
                     if (kpc > 0) resolution.fwhmKeV(cal.energyKeV(ch)) / kpc else 1.0
                 }
-                PlotMath.adaptiveMovingAverage(s.counts, hw)
+                Series.adaptiveMovingAverage(s.counts, hw, Series.Edge.SHRINK)
             } else s.counts
             // Keep only bins on the increasing branch of the calibration, so energies are strictly increasing.
             var n = 0

@@ -133,6 +133,7 @@ graph LR
   feature_community_testkit --> feature_map
   feature_zhava[":feature:zhava"]
   feature_zhava --> core_designsystem
+  feature_zhava --> core_export
   feature_zhava --> core_json
   feature_zhava --> core_location
   feature_zhava --> core_model
@@ -198,8 +199,10 @@ graph LR
   core_group --> core_spake2
   core_group_transport_nearby[":core:group-transport-nearby"]
   core_group_transport_nearby --> core_group
+  core_group_transport_nearby --> core_lang
   core_group_transport_lan[":core:group-transport-lan"]
   core_group_transport_lan --> core_group
+  core_group_transport_lan --> core_lang
   core_adb[":core:adb"]
   core_adb --> core_spake2
   core_fuzz[":core:fuzz"]
@@ -313,7 +316,7 @@ graph LR
 | `:feature:settings` | `:core:designsystem`, `:core:model` |
 | `:feature:community` | `:core:codec`, `:core:designsystem`, `:core:location`, `:core:model`, `:core:net`, `:core:prefs`, `:feature:map`, `:feature:sessions` |
 | `:feature:community-testkit` | `:feature:community`, `:feature:map` |
-| `:feature:zhava` | `:core:designsystem`, `:core:json`, `:core:location`, `:core:model`, `:feature:community`, `:feature:map` |
+| `:feature:zhava` | `:core:designsystem`, `:core:export`, `:core:json`, `:core:location`, `:core:model`, `:feature:community`, `:feature:map` |
 | `:feature:safecast` | `:core:json`, `:feature:community`, `:feature:map` |
 | `:feature:detectorinfo` | `:core:designsystem`, `:core:detector` |
 | `:feature:audiopulse` | `:core:audiopulse`, `:core:designsystem`, `:feature:settings` |
@@ -330,8 +333,8 @@ graph LR
 | `:core:qr` | `:core:brother`, `:core:codec` |
 | `:core:spake2` | none |
 | `:core:group` | `:core:codec`, `:core:geo`, `:core:model`, `:core:spake2` |
-| `:core:group-transport-nearby` | `:core:group` |
-| `:core:group-transport-lan` | `:core:group` |
+| `:core:group-transport-nearby` | `:core:group`, `:core:lang` |
+| `:core:group-transport-lan` | `:core:group`, `:core:lang` |
 | `:core:adb` | `:core:spake2` |
 | `:core:fuzz` | none |
 | `:app` | `:core:adb`, `:core:alarms`, `:core:appinfo`, `:core:audio`, `:core:audiopulse`, `:core:audiopulse-android`, `:core:capture`, `:core:car`, `:core:codec`, `:core:data`, `:core:designsystem`, `:core:detector`, `:core:detector-atom`, `:core:detector-bgeigie`, `:core:detector-gqgmc`, `:core:detector-kc761`, `:core:detector-lan`, `:core:detector-linegeiger`, `:core:detector-multigeiger`, `:core:detector-opengamma`, `:core:detector-radiacode`, `:core:detector-radpro`, `:core:detector-raysid`, `:core:detector-scinticore`, `:core:detector-shproto`, `:core:drive`, `:core:drive-api`, `:core:export`, `:core:geosearch`, `:core:group`, `:core:group-transport-lan`, `:core:group-transport-nearby`, `:core:integration-mqtt`, `:core:integration-schema`, `:core:location`, `:core:model`, `:core:net`, `:core:prefs`, `:core:qr`, `:core:signal`, `:core:terrain`, `:core:wearbridge`, `:feature:audiopulse`, `:feature:community`, `:feature:detectorinfo`, `:feature:group`, `:feature:importer`, `:feature:linegeiger`, `:feature:live`, `:feature:map`, `:feature:safecast`, `:feature:sessions`, `:feature:settings`, `:feature:spectrum`, `:feature:zhava` |

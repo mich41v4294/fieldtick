@@ -42,8 +42,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.fieldtick.data.db.ChartPoint
-import app.fieldtick.designsystem.LocalSunlightMode
-import app.fieldtick.designsystem.levelColor
+import app.fieldtick.designsystem.FtChartStroke
+import app.fieldtick.designsystem.rememberFtChartStyle
 import app.fieldtick.model.AlarmConfig
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
@@ -54,7 +54,6 @@ import app.fieldtick.sessions.chart.EnvelopePoint
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.ui.SessionChartSelection
 import app.fieldtick.sessions.ui.common.currentLocale
-import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import kotlin.math.max
 
@@ -87,11 +86,11 @@ fun DoseRateChart(
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
     val env = remember(points) { ChartEnvelope.fromChartPoints(points) }
-    val sunlight = LocalSunlightMode.current
     val colors = MaterialTheme.colorScheme
     val dark = colors.surface.luminance() < 0.5f
     val measurer = rememberTextMeasurer()
-    val labelStyle = MaterialTheme.typography.labelSmall.tabular().copy(color = colors.onSurfaceVariant)
+    val chart = rememberFtChartStyle()
+    val labelStyle = chart.axisText
     val density = LocalDensity.current
     var localCursor by remember { mutableStateOf<Long?>(null) }
     val controlled = onCursorChange != null
@@ -133,7 +132,7 @@ fun DoseRateChart(
     ).filter { (v, _) -> v > 0 && v <= dataMax * 1.6 }
     val includes = (guides.map { it.first } + listOfNotNull(backgroundMicroSvH)).toTypedArray()
     val (yLo, yHi) = if (log) ChartEnvelope.logRange(env, *includes) else ChartEnvelope.linearRange(env, *includes)
-    val ticks = if (log) ChartEnvelope.logTicks(yLo, yHi) else ChartEnvelope.linearTicks(yHi)
+    val ticks = if (log) Axis.logTicks(yLo, yHi) else Axis.linearTicks(0.0, yHi, Axis.niceCeil(yHi / 4))
 
     val leftPad = with(density) { 40.dp.toPx() }
     val bottomPad = with(density) { 20.dp.toPx() }
@@ -200,22 +199,24 @@ fun DoseRateChart(
                 }
                 return topPad + plotH - (f.coerceIn(0.0, 1.0) * plotH).toFloat()
             }
-            val stroke = with(density) { (if (sunlight) 3.dp else 2.dp).toPx() }
-            val hair = with(density) { 1.dp.toPx() }
+            val stroke = chart.lineWidth.toPx()
+            val hair = FtChartStroke.hairline.toPx()
 
             // Grid + Y labels.
             for (v in ticks) {
                 val yy = y(v)
-                drawLine(colors.outlineVariant.copy(alpha = 0.6f), Offset(leftPad, yy), Offset(leftPad + plotW, yy), hair)
+                drawLine(chart.grid, Offset(leftPad, yy), Offset(leftPad + plotW, yy), hair)
                 val label = SessionFormat.doseRate(v, locale, doseUnit)
                 val m = measurer.measure(label, labelStyle)
                 drawText(m, topLeft = Offset((leftPad - m.size.width - 6.dp.toPx()).coerceAtLeast(0f), yy - m.size.height / 2f))
             }
             // Time labels.
             val offset = zone.rules.getOffset(java.time.Instant.ofEpochMilli(t0)).totalSeconds * 1000L
-            for (t in ChartEnvelope.timeTicks(t0, t1, count = (plotW / 90.dp.toPx()).toInt().coerceAtLeast(2), zoneOffsetMs = offset)) {
+            val timeTicks = Axis.timeTicks(t0.toDouble(), t1.toDouble(), (plotW / 90.dp.toPx()).toInt().coerceAtLeast(2), offset.toDouble(), wholeSteps = true)
+            for (tick in timeTicks) {
+                val t = tick.toLong()
                 val xx = x(t)
-                drawLine(colors.outlineVariant.copy(alpha = 0.35f), Offset(xx, topPad), Offset(xx, topPad + plotH), hair)
+                drawLine(chart.gridMinor, Offset(xx, topPad), Offset(xx, topPad + plotH), hair)
                 val m = measurer.measure(SessionFormat.time(t, locale, zone), labelStyle)
                 val lx = (xx - m.size.width / 2f).coerceIn(leftPad, max(leftPad, size.width - m.size.width))
                 drawText(m, topLeft = Offset(lx, topPad + plotH + 4.dp.toPx()))
@@ -225,7 +226,7 @@ fun DoseRateChart(
             val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
             for ((v, level) in guides) {
                 val yy = y(v)
-                drawLine(LevelColors.of(level, dark).copy(alpha = 0.8f), Offset(leftPad, yy), Offset(leftPad + plotW, yy), hair * 1.5f, pathEffect = dash)
+                drawLine(LevelColors.of(level, dark).copy(alpha = 0.8f), Offset(leftPad, yy), Offset(leftPad + plotW, yy), FtChartStroke.guide.toPx(), pathEffect = dash)
             }
             backgroundMicroSvH?.takeIf { it > 0 }?.let { bg ->
                 val yy = y(bg)
@@ -236,7 +237,7 @@ fun DoseRateChart(
 
             // Envelope + average line per continuous segment.
             val lineBrush = levelBrush(guides, ::y, topPad, plotH, colors.primary, dark)
-            val bandColor = colors.primary.copy(alpha = if (sunlight) 0.30f else 0.20f)
+            val bandColor = chart.band(colors.primary)
             for (seg in segments) {
                 if (seg.size == 1) {
                     val p = seg[0]
@@ -273,7 +274,7 @@ fun DoseRateChart(
             // Peak label.
             val px = x(peak.tMs)
             val py = y(peak.max)
-            drawCircle(colors.surface, 4.5.dp.toPx(), Offset(px, py))
+            drawCircle(chart.halo, 4.5.dp.toPx(), Offset(px, py))
             drawCircle(LevelColors.of(levelFor(peak.max, guides), dark).takeIf { guides.isNotEmpty() && peak.max >= guides.first().first } ?: colors.primary, 3.dp.toPx(), Offset(px, py))
             val pm = measurer.measure(
                 SessionFormat.doseRate(peak.max, locale, doseUnit),
@@ -286,7 +287,7 @@ fun DoseRateChart(
             scrubPoint?.let { p ->
                 val label = scrubLabel ?: return@let
                 val xx = x(cursor ?: p.tMs)
-                drawLine(colors.onSurface.copy(alpha = 0.7f), Offset(xx, topPad), Offset(xx, topPad + plotH), hair * 1.5f)
+                drawLine(chart.cursor, Offset(xx, topPad), Offset(xx, topPad + plotH), FtChartStroke.guide.toPx())
                 drawCircle(colors.onSurface, 4.dp.toPx(), Offset(xx, y(p.avg)))
                 drawTooltip(
                     measurer.measure(label, labelStyle.copy(color = colors.inverseOnSurface)),

@@ -55,6 +55,7 @@ import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtSlider
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.LocalGloveMode
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.model.VoiceNoteUi
@@ -124,7 +125,7 @@ fun VoiceRecorderPanel(voice: VoiceUiState, actions: VoiceNoteActions, modifier:
             when {
                 rec is VoiceRecorderUi.Recording -> {
                     Text(
-                        stringResource(R.string.st_voice_timer, mmss(rec.elapsedMs), mmss(rec.maxMs)),
+                        stringResource(R.string.st_voice_timer, UnitFormat.clock(rec.elapsedMs), UnitFormat.clock(rec.maxMs)),
                         style = MaterialTheme.typography.titleMedium.tabular(),
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -154,7 +155,7 @@ fun VoiceRecorderPanel(voice: VoiceUiState, actions: VoiceNoteActions, modifier:
                 else -> {
                     Text(stringResource(R.string.st_voice_record), style = MaterialTheme.typography.titleSmall)
                     Text(
-                        stringResource(R.string.st_voice_idle_hint, mmss(MAX_VOICE_MS)),
+                        stringResource(R.string.st_voice_idle_hint, UnitFormat.clock(MAX_VOICE_MS)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -236,7 +237,7 @@ private fun VoiceNoteRow(note: VoiceNoteUi, voice: VoiceUiState, actions: VoiceN
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    if (transcribing) stringResource(R.string.st_voice_transcribing) else mmss(note.durationMs),
+                    if (transcribing) stringResource(R.string.st_voice_transcribing) else UnitFormat.clock(note.durationMs),
                     style = MaterialTheme.typography.bodySmall.tabular(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -288,7 +289,7 @@ private fun PlaybackBar(p: VoicePlaybackUi, actions: VoiceNoteActions) {
     val value = dragging ?: (p.positionMs.toFloat() / duration).coerceIn(0f, 1f)
     val label = stringResource(R.string.st_voice_seek_cd)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(mmss(dragging?.let { (it * duration).toLong() } ?: p.positionMs), style = MaterialTheme.typography.labelSmall.tabular())
+        Text(UnitFormat.clock(dragging?.let { (it * duration).toLong() } ?: p.positionMs), style = MaterialTheme.typography.labelSmall.tabular())
         FtSlider(
             value = value,
             onValueChange = { dragging = it },
@@ -298,10 +299,10 @@ private fun PlaybackBar(p: VoicePlaybackUi, actions: VoiceNoteActions) {
             },
             modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics {
                 contentDescription = label
-                stateDescription = mmss((value * duration).toLong()) + " / " + mmss(p.durationMs)
+                stateDescription = UnitFormat.clock((value * duration).toLong()) + " / " + UnitFormat.clock(p.durationMs)
             },
         )
-        Text(mmss(p.durationMs), style = MaterialTheme.typography.labelSmall.tabular())
+        Text(UnitFormat.clock(p.durationMs), style = MaterialTheme.typography.labelSmall.tabular())
     }
 }
 
@@ -320,12 +321,6 @@ private fun VoiceRenameDialog(initial: String, onDismiss: () -> Unit, onSave: (S
         confirmButton = { FtDialogConfirmButton(onClick = { onSave(text.trim()) }) { Text(stringResource(R.string.st_save)) } },
         dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.st_cancel)) } },
     )
-}
-
-/** `m:ss` for timers and durations. */
-internal fun mmss(ms: Long): String {
-    val s = (ms.coerceAtLeast(0) + 500) / 1000
-    return "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
 }
 
 /** A press this long (ms) counts as push-to-talk: letting go stops the recording. */

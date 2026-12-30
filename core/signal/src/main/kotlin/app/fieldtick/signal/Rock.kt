@@ -2,6 +2,7 @@ package app.fieldtick.signal
 
 import app.fieldtick.model.DetectorProfile
 import app.fieldtick.model.Sample
+import app.fieldtick.model.chart.Series
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sqrt
@@ -282,7 +283,7 @@ class RockMeasurement(
     private fun result(elapsed: Long, settled: Boolean): RockResult {
         val gross = sumCps / n
         val grossDose = sumDose / n
-        val teff = Stats.median(teffs.toDoubleArray())
+        val teff = Series.median(teffs.toDoubleArray())
         val spanS = creditedMs / 1000.0
         // Only counts collected since the start can be credited.
         val sinceStartS = (first - startElapsedMs + creditedMs) / 1000.0

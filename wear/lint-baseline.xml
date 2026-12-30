@@ -45,37 +45,7 @@
             column="9"/>
     </issue>
 
-    <issue
-        id="MissingNbspBeforeUnit"
-        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… s&quot;"
-        errorLine1="            s &lt; 120 -> &quot;$s s&quot;"
-        errorLine2="                       ~~~~~~">
-        <location
-            file="src/main/kotlin/app/fieldtick/wear/logic/Formatting.kt"
-            line="87"
-            column="24"/>
-    </issue>
 
-    <issue
-        id="MissingNbspBeforeUnit"
-        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… min&quot;"
-        errorLine1="            s &lt; 7200 -> &quot;${s / 60} min&quot;"
-        errorLine2="                        ~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/app/fieldtick/wear/logic/Formatting.kt"
-            line="88"
-            column="25"/>
-    </issue>
 
-    <issue
-        id="MissingNbspBeforeUnit"
-        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… h&quot;"
-        errorLine1="            else -> &quot;${s / 3600} h&quot;"
-        errorLine2="                    ~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/app/fieldtick/wear/logic/Formatting.kt"
-            line="89"
-            column="21"/>
-    </issue>
 
 </issues>

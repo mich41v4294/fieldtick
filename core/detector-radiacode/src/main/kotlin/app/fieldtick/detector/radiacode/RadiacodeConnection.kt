@@ -487,11 +487,10 @@ class RadiacodeConnection(
             value?.let { DiagnosticEntry(key, label, it, raw, unit, note, sensitive, noteKey) }
 
         val sections = listOf(
-            DiagnosticSection(DiagnosticSectionId.IDENTITY, listOfNotNull(
-                e(K.VENDOR, "Vendor", id.vendor), e(K.MODEL, "Model", id.model), e(K.SERIAL, "Serial number", id.serial, sensitive = true),
-                e(K.HARDWARE_SERIAL, "Hardware serial", hwSerial?.display, sensitive = true),
-                e(K.DRIVER, "Driver", driverId), e(K.SIMULATED, "Simulated", if (simulated) "yes" else null),
-            )),
+            identitySection(
+                beforeDriver = listOfNotNull(e(K.HARDWARE_SERIAL, "Hardware serial", hwSerial?.display, sensitive = true)),
+                extras = listOfNotNull(e(K.SIMULATED, "Simulated", if (simulated) "yes" else null)),
+            ),
             DiagnosticSection(DiagnosticSectionId.FIRMWARE, listOfNotNull(
                 fw.components.firstOrNull { it.id == DetectorIdentity.FW_APPLICATION }?.let { e(K.FW_APPLICATION, "Firmware", it.version, note = it.build) },
                 fw.components.firstOrNull { it.id == DetectorIdentity.FW_BOOTLOADER }?.let { e(K.FW_BOOTLOADER, "Boot loader", it.version, note = it.build) },

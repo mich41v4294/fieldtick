@@ -168,6 +168,23 @@ class ChartMathTest {
         assertThat(runs.single().last().wallMs).isEqualTo(100_000)
     }
 
+    @Test fun bucketsHoldMeanTimeMeanValueBandAndPeak() {
+        // Ten one-second points over two buckets of 5 s: the point at exactly 5 s starts the second bucket.
+        val h = (0L..9L).map { pt(it * 1000, (it + 1).toDouble()) }
+        val pts = ChartMath.prepare(h, 0, 10_000, 2, { it.cps }, { 10.0 }).single()
+        assertThat(pts).hasSize(2)
+        assertThat(pts[0].wallMs).isEqualTo(2_000)
+        assertThat(pts[0].value).isWithin(1e-9).of(3.0)
+        assertThat(pts[0].lo).isWithin(1e-9).of(0.9)
+        assertThat(pts[0].hi).isWithin(1e-9).of(5.5)
+        assertThat(pts[0].peak).isEqualTo(5.0)
+        assertThat(pts[1].wallMs).isEqualTo(7_000)
+        assertThat(pts[1].value).isWithin(1e-9).of(8.0)
+        assertThat(pts[1].lo).isWithin(1e-9).of(5.4)
+        assertThat(pts[1].hi).isWithin(1e-9).of(11.0)
+        assertThat(pts[1].peak).isEqualTo(10.0)
+    }
+
     @Test fun emptyInputs() {
         assertThat(ChartMath.prepare(emptyList(), 0, 1000, 10, { it.cps }, { 0.0 })).isEmpty()
         assertThat(ChartMath.prepare(listOf(pt(0, 1.0)), 10, 5, 10, { it.cps }, { 0.0 })).isEmpty()
@@ -212,14 +229,6 @@ class ChartMathTest {
         assertThat(ChartMath.ticks(s)).hasSize(5)
         assertThat(ChartMath.tickLabel(0.01, s)).isEqualTo("0.01")
         assertThat(ChartMath.tickLabel(10.0, s)).isEqualTo("10")
-    }
-
-    @Test fun niceStep() {
-        assertThat(ChartMath.niceStep(0.13)).isWithin(1e-12).of(0.2)
-        assertThat(ChartMath.niceStep(0.21)).isWithin(1e-12).of(0.25)
-        assertThat(ChartMath.niceStep(3.0)).isEqualTo(5.0)
-        assertThat(ChartMath.niceStep(7.0)).isEqualTo(10.0)
-        assertThat(ChartMath.niceStep(-1.0)).isEqualTo(1.0)
     }
 
     @Test fun linearFractionClamps() {

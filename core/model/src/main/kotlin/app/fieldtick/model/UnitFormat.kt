@@ -91,6 +91,19 @@ object UnitFormat {
         }
     }
 
+    /**
+     * Exact words-and-units duration for a measurement time: "45 s", "12 min 30 s", "10 min", "1 h 05 min". Whole seconds
+     * (rounded) below an hour, from an hour on hours and whole minutes (the seconds are dropped). Negative counts as zero.
+     */
+    fun durationExact(ms: Long): String {
+        val s = (ms.coerceAtLeast(0) / 1000.0).roundToLong()
+        return when {
+            s < 60 -> unit("$s", "s")
+            s < 3600 -> if (s % 60 == 0L) unit("${s / 60}", "min") else "${unit("${s / 60}", "min")}$NBSP${s % 60}${NBSP}s"
+            else -> "${unit("${s / 3600}", "h")}$NBSP${((s % 3600) / 60).toString().padStart(2, '0')}${NBSP}min"
+        }
+    }
+
     /** Age for an "… ago" template: "0 s", "12 s", "4 min", "2 h". Negative counts as zero. */
     fun age(ms: Long): String {
         val s = ms.coerceAtLeast(0) / 1000

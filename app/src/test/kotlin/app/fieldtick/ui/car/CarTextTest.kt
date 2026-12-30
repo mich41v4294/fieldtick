@@ -34,12 +34,4 @@ class CarTextTest {
         assertThat(hero(Double.NaN).value).isEqualTo("\u2013")
         assertThat(hero(Double.POSITIVE_INFINITY).value).isEqualTo("\u2013")
     }
-
-    @Test fun durationIsMinutesAndSecondsUnderAnHour() {
-        assertThat(durationText(0)).isEqualTo("0:00")
-        assertThat(durationText(65_000)).isEqualTo("1:05")
-        assertThat(durationText(3_599_000)).isEqualTo("59:59")
-        assertThat(durationText(3_725_000)).isEqualTo("1:02:05")
-        assertThat(durationText(-5)).isEqualTo("0:00")
-    }
 }

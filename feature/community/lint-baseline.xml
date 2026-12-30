@@ -45,27 +45,7 @@
             column="85"/>
     </issue>
 
-    <issue
-        id="MissingNbspBeforeUnit"
-        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… min&quot;"
-        errorLine1="    return if (m >= 60) &quot;${m / 60} h ${m % 60} min&quot; else &quot;$m min&quot;"
-        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/app/fieldtick/community/ui/CommunityDetail.kt"
-            line="513"
-            column="25"/>
-    </issue>
 
-    <issue
-        id="MissingNbspBeforeUnit"
-        message="Use a no-break space (`\u00A0`) between the number and its unit: &quot;… min&quot;"
-        errorLine1="    return if (m >= 60) &quot;${m / 60} h ${m % 60} min&quot; else &quot;$m min&quot;"
-        errorLine2="                                                         ~~~~~~~~">
-        <location
-            file="src/main/kotlin/app/fieldtick/community/ui/CommunityDetail.kt"
-            line="513"
-            column="58"/>
-    </issue>
 
     <issue
         id="MissingNbspBeforeUnit"

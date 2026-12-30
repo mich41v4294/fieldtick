@@ -7,13 +7,13 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.content.Context
-import android.content.pm.PackageManager
 import app.fieldtick.detector.Channel
 import app.fieldtick.detector.DetectorException
 import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.StreamTransportBase
 import app.fieldtick.detector.TransportEvent
+import app.fieldtick.ui.permissions.isGranted
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -84,7 +84,7 @@ data class BondedSppDevice(
 /** Helpers for listing already-paired Classic Bluetooth SPP devices. */
 object SppDiscovery {
     fun hasConnectPermission(context: Context): Boolean =
-        context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+        context.isGranted(Manifest.permission.BLUETOOTH_CONNECT)
 
     /** Returns bonded Bluetooth devices, or an empty list when permission is missing or BT is unavailable. */
     @SuppressLint("MissingPermission")

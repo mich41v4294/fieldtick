@@ -8,7 +8,6 @@
     <string name="cm_near_anchor">V okolí tohoto místa</string>
     <string name="cm_close">Zavřít</string>
     <string name="cm_by">Autor: %1$s</string>
-    <string name="cm_ago_now">právě teď</string>
     <string name="cm_search_hint">Hledat místa, trasy, spektra…</string>
     <string name="cm_search_close">Zavřít hledání</string>
     <string name="cm_search_online">Hledat na webu %1$s</string>
@@ -114,24 +113,6 @@
     <string name="cm_stat_min">Min</string>
     <string name="cm_stat_avg">Průměr</string>
     <string name="cm_stat_max">Max</string>
-    <plurals name="cm_ago_min">
-        <item quantity="one">před %1$d\u00A0min</item>
-        <item quantity="few">před %1$d\u00A0min</item>
-        <item quantity="many">před %1$d\u00A0min</item>
-        <item quantity="other">před %1$d\u00A0min</item>
-    </plurals>
-    <plurals name="cm_ago_h">
-        <item quantity="one">před %1$d\u00A0h</item>
-        <item quantity="few">před %1$d\u00A0h</item>
-        <item quantity="many">před %1$d\u00A0h</item>
-        <item quantity="other">před %1$d\u00A0h</item>
-    </plurals>
-    <plurals name="cm_ago_d">
-        <item quantity="one">před %1$d dnem</item>
-        <item quantity="few">před %1$d dny</item>
-        <item quantity="many">před %1$d dny</item>
-        <item quantity="other">před %1$d dny</item>
-    </plurals>
     <plurals name="cm_places_count">
         <item quantity="one">%1$d místo</item>
         <item quantity="few">%1$d místa</item>

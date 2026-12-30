@@ -9,6 +9,9 @@ import app.fieldtick.model.UnitFormat
 import app.fieldtick.sessions.model.TrimWalk
 import app.fieldtick.sessions.model.TrimWalkSource
 import app.fieldtick.designsystem.FtBackButton
+import app.fieldtick.designsystem.FtChartLegendItem
+import app.fieldtick.designsystem.FtLegendDot
+import app.fieldtick.designsystem.FtLegendLine
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
@@ -501,7 +504,7 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
                         color = levelContentColor(h.level),
                     )
                     Spacer(Modifier.size(6.dp))
-                    Text(headline.unit, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+                    Text(headline.unit, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp), softWrap = false, maxLines = 1)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     LevelBadge(h.level)
@@ -698,8 +701,11 @@ private fun ProfileBlock(state: SessionDetailUiState, playback: SessionPlayback)
     FtCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 8.dp, end = 12.dp, top = 12.dp, bottom = 10.dp)) {
             Row(Modifier.padding(start = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                LegendSwatch(listOf(MaterialTheme.colorScheme.secondary), line = false, stringResource(R.string.st_profile_elevation) + " (m)")
-                LegendSwatch(listOf(levelColor(AlarmLevel.NONE), levelColor(AlarmLevel.NOTICE), levelColor(AlarmLevel.WARNING)), line = true, stringResource(R.string.st_chart_title) + " (" + unit.label + ")")
+                FtChartLegendItem(stringResource(R.string.st_profile_elevation) + " (m)") { FtLegendDot(MaterialTheme.colorScheme.secondary) }
+                // The dose line takes the map's band colours, so its swatch is a short ramp.
+                FtChartLegendItem(stringResource(R.string.st_chart_title) + " (" + unit.label + ")") {
+                    FtLegendLine(listOf(levelColor(AlarmLevel.NONE), levelColor(AlarmLevel.NOTICE), levelColor(AlarmLevel.WARNING)))
+                }
             }
             ElevationProfileChart(
                 ui = ui,
@@ -769,17 +775,6 @@ private fun ProfileEmptyBlock() {
         }
     }
     Spacer(Modifier.height(8.dp))
-}
-
-@Composable
-private fun LegendSwatch(colors: List<Color>, line: Boolean, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        // The dose line takes the map's band colours, so its swatch is a short ramp; elevation is one colour.
-        val brush = if (colors.size > 1) androidx.compose.ui.graphics.Brush.horizontalGradient(colors) else androidx.compose.ui.graphics.SolidColor(colors.first())
-        Box(Modifier.size(if (line) 20.dp else 10.dp, if (line) 4.dp else 10.dp).clip(if (line) MaterialTheme.shapes.extraSmall else CircleShape).background(brush))
-        Spacer(Modifier.size(6.dp))
-        Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
 }
 
 @Composable

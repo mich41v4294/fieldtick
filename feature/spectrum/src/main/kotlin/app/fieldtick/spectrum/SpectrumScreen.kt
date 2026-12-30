@@ -14,6 +14,7 @@ import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.FtBackButton
+import app.fieldtick.designsystem.FtChartLegendItem
 import app.fieldtick.designsystem.ftHorizontalEdgeFade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -93,6 +95,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.connectedToggleButtonShapes
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.signal.spectrum.NuclideCatalog
 import app.fieldtick.signal.spectrum.EnergyResolution
 import app.fieldtick.signal.spectrum.Series
@@ -190,13 +193,17 @@ fun SpectrumScreen(
                     }
                 }
             } else {
-                val plotH = (maxWidth * 0.9f).coerceIn(260.dp, 420.dp)
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    PlotCard(state, actions, plotState, colors, plotHeight = plotH, onNuclide = { infoNuclide = it }, modifier = Modifier.fillMaxWidth())
-                    SidePanel(state, actions, colors, onReset = { showReset = true }, onSave = { showSave = true }, onNuclide = { infoNuclide = it })
+                // Portrait tablets: a centred column of readable width instead of a phone layout stretched across the window.
+                val columnW = maxWidth.coerceAtMost(640.dp)
+                val plotH = (columnW * 0.9f).coerceIn(260.dp, 420.dp)
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    Column(
+                        Modifier.widthIn(max = 640.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        PlotCard(state, actions, plotState, colors, plotHeight = plotH, onNuclide = { infoNuclide = it }, modifier = Modifier.fillMaxWidth())
+                        SidePanel(state, actions, colors, onReset = { showReset = true }, onSave = { showSave = true }, onNuclide = { infoNuclide = it })
+                    }
                 }
             }
         }
@@ -415,7 +422,7 @@ private fun plotDescription(s: SpectrumUiState): String {
     val hint = s.analysis?.hint?.let {
         stringResource(R.string.sp_plot_cd_hint, stringResource(hintTitleRes(it.hint)), stringResource(confidenceRes(it.confidence)))
     } ?: ""
-    return stringResource(R.string.sp_plot_cd, countsText(sp.data.totalCounts), Fmt.duration(sp.data.liveTimeS), hint)
+    return stringResource(R.string.sp_plot_cd, countsText(sp.data.totalCounts), UnitFormat.durationExact((sp.data.liveTimeS * 1000).toLong()), hint)
 }
 
 /** The UI locale, for decimal separators ([Fmt.decimal]). */
@@ -475,7 +482,7 @@ private fun ZoomChip(plotState: SpectrumPlotState) {
 
 @Composable
 private fun LegendItem(color: Color, solid: Boolean, text: String, thin: Boolean = false) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FtChartLegendItem(text) {
         if (solid && !thin) {
             Box(Modifier.size(width = 14.dp, height = 10.dp).background(color.copy(alpha = 0.35f), RoundedCornerShape(3.dp))) {
                 Box(Modifier.fillMaxWidth().height(2.dp).background(color))
@@ -486,7 +493,6 @@ private fun LegendItem(color: Color, solid: Boolean, text: String, thin: Boolean
                 else repeat(3) { Box(Modifier.size(width = 3.dp, height = 2.dp).background(color)) }
             }
         }
-        Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
@@ -595,8 +601,8 @@ private fun StatsRow(sp: SpectrumSeries, showEnergy: Boolean, gross: Boolean) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
             maxItemsInEachRow = perRow,
         ) {
-            StatTile(stringResource(R.string.sp_stat_time), Fmt.clock(real), Modifier.weight(1f))
-            StatTile(stringResource(R.string.sp_stat_live), Fmt.clock(d.liveTimeS), Modifier.weight(1f))
+            StatTile(stringResource(R.string.sp_stat_time), UnitFormat.clock((real * 1000).toLong()), Modifier.weight(1f))
+            StatTile(stringResource(R.string.sp_stat_live), UnitFormat.clock((d.liveTimeS * 1000).toLong()), Modifier.weight(1f))
             StatTile(stringResource(R.string.sp_stat_counts), countsText(d.totalCounts), Modifier.weight(1f))
             StatTile("cps", Fmt.decimal(Fmt.rate(cps), uiLocale()), Modifier.weight(1f))
             if (showEnergy) EnergyTile(sp, gross, Modifier.fillMaxWidth())

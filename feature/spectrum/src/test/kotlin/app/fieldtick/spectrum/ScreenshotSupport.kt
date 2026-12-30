@@ -104,6 +104,8 @@ fun TestThemed(theme: TestTheme, fontScale: Float? = null, content: @Composable 
 private fun ThemeSurface(content: @Composable () -> Unit) = Surface(color = MaterialTheme.colorScheme.background, content = content)
 
 fun shot(name: String, theme: TestTheme = TestTheme.LIGHT, fontScale: Float? = null, content: @Composable () -> Unit) {
+    // Dialogs and sheets are their own windows and ignore a LocalDensity override: scale the real configuration too.
+    if (fontScale != null) org.robolectric.RuntimeEnvironment.setFontScale(fontScale)
     captureRoboImage("build/outputs/roborazzi/$name.png") {
         TestThemed(theme, fontScale, content)
     }
@@ -131,5 +133,11 @@ fun stateFor(
     live = true,
     deviceLabel = "RC-110",
     highContrast = highContrast,
-    defaultSnapshotName = "Spectrum 23 Dec 14:05",
+    defaultSnapshotName = fixtureSnapshotName(),
 )
+
+/** Default snapshot name as the app builds it ("Spectrum 23 Dec 14:05" / "Spektrum 23. 12. 14:05"), in the scene's locale. */
+fun fixtureSnapshotName(): String = when (java.util.Locale.getDefault().language) {
+    "cs", "sk" -> "Spektrum 23. 12. 14:05"
+    else -> "Spectrum 23 Dec 14:05"
+}

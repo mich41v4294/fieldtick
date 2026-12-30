@@ -95,6 +95,7 @@ import app.fieldtick.map.Attribution
 import kotlin.math.cos
 import kotlin.math.sin
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.ftAgoText
 
 /** Callbacks of the community layers' UI (sheets, status row, search results) hosted by the Map tab. */
 class CommunityActions(
@@ -187,7 +188,7 @@ fun CommunityStatusRow(state: CommunityUiState, actions: CommunityActions, nowMs
                     }
                     val n = l.points.size
                     val count = if (l.isViewport) pluralStringResource(R.plurals.cm_readings_count, n, n) else pluralStringResource(R.plurals.cm_places_count, n, n)
-                    val ageText = st.fetchedAtMs?.let { ago(it, nowMs) }
+                    val ageText = st.fetchedAtMs?.let { ftAgoText(it, nowMs) }
                     val text = when {
                         // With several sources the badge already names it: keep chips short so all fit.
                         l.isViewport && l.needZoom && l.allPoints.isEmpty() ->

@@ -1,15 +1,19 @@
 package app.fieldtick.session
 
 import android.Manifest
-import android.bluetooth.BluetoothManager
 import android.content.Context
-import android.content.pm.PackageManager
 import android.hardware.usb.UsbDevice
-import android.hardware.usb.UsbManager
 import app.fieldtick.audiopulse.android.AudioInputInfo
 import app.fieldtick.audiopulse.android.AudioInputTransport
 import app.fieldtick.ble.BtSppTransport
 import app.fieldtick.ble.GattTransport
+import app.fieldtick.ui.permissions.isGranted
+import app.fieldtick.model.coroutines.runCatchingCancellable
+import app.fieldtick.usb.OpenableTransport
+import app.fieldtick.usb.UsbBulkTransport
+import app.fieldtick.usb.UsbDeviceMonitor
+import app.fieldtick.usb.UsbProbeTables
+import app.fieldtick.usb.UsbSerialTransport
 import app.fieldtick.codec.toHex
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.Channel as LinkChannel
@@ -41,8 +45,6 @@ import app.fieldtick.detector.UnsupportedFirmwareException
 import app.fieldtick.detector.hasUsbLink
 import app.fieldtick.detector.lan.GenericJsonHttpConfig
 import app.fieldtick.detector.lan.GenericJsonHttpDriver
-import app.fieldtick.detector.lan.HttpPollTransport
-import app.fieldtick.detector.lan.TcpTransport
 import app.fieldtick.detector.linegeiger.LineGeigerConfig
 import app.fieldtick.detector.linegeiger.LineGeigerDriver
 import app.fieldtick.engine.PositionChoice
@@ -54,12 +56,6 @@ import app.fieldtick.model.GeoFix
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.Sample
 import app.fieldtick.model.TransportKind
-import app.fieldtick.model.coroutines.runCatchingCancellable
-import app.fieldtick.usb.OpenableTransport
-import app.fieldtick.usb.UsbBulkTransport
-import app.fieldtick.usb.UsbDeviceMonitor
-import app.fieldtick.usb.UsbProbeTables
-import app.fieldtick.usb.UsbSerialTransport
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -429,6 +425,23 @@ class DeviceSession(
     @Volatile private var capturedLines = 0
     private val detectorClock = SessionDetectorClock(clock)
 
+    private val transportFactory = TransportFactory(
+        context = context,
+        scope = scope,
+        detectorClock = detectorClock,
+        log = { msg -> log(msg) },
+        simulatorTransport = simulatorTransport,
+        usbMonitor = usbMonitor,
+        usbTransportFactory = usbTransportFactory,
+        lanSocketFactory = lanSocketFactory,
+        lanPermissionCheck = lanPermissionCheck,
+        audioTransportFactory = audioTransportFactory,
+        wifiStreamLock = { wifiStreamLock },
+        onSimulator = { simulatorDriver = it },
+        onBluetoothState = { gen, on -> updateIf(gen) { it.copy(bluetoothOn = on) } },
+        onUsbAttached = { gen, attached -> updateIf(gen) { it.copy(usbAttached = attached) } },
+    )
+
     private val bulkLock = Any()
     /** Start times of bulk commands in progress. */
     private val activeBulk = ArrayList<Long>()
@@ -730,20 +743,6 @@ class DeviceSession(
         withTimeoutOrNull(ms) { wake.receive() }
     }
 
-    /** Lifecycle handle for an active transport (GATT, TCP, HTTP poll, SPP, USB, or audio). */
-    private class ManagedLink(
-        val open: suspend (scope: CoroutineScope, useAuto: Boolean) -> Unit,
-        val close: () -> Unit,
-        val isGatt: Boolean = false,
-    )
-
-    private data class TransportHandle(
-        val transport: DetectorTransport,
-        val gatt: GattTransport? = null,
-        val spp: BtSppTransport? = null,
-        val managed: ManagedLink? = null,
-    )
-
     /** The simulator driver behind the current simulated link (null for real detectors). */
     @Volatile private var simulatorDriver: SimulatedDetectorDriver? = null
 
@@ -761,173 +760,6 @@ class DeviceSession(
     /** Developer tool: the simulated detector reports [factor] times its count rate for [durationS] seconds (alarm test). */
     fun injectSimulatorSpike(factor: Double, durationS: Double): Boolean =
         _state.value.target?.isSimulated == true && simulatorDriver?.injectSimulatorSpike(factor, durationS) == true
-
-    private suspend fun transportFor(target: Target, driver: app.fieldtick.detector.DetectorDriver, useAuto: Boolean, attempt: Int, gen: Int): TransportHandle =
-        when (target) {
-            is Target.Simulator, is Target.DriverSimulator -> {
-                val sim = driver as? SimulatedDetectorDriver ?: throw DetectorStateException("${driver.id} has no simulator")
-                simulatorDriver = sim
-                TransportHandle(simulatorTransport?.invoke(sim) ?: sim.newSimulatorTransport(scope))
-            }
-            is Target.Audio -> {
-                if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                    throw DetectorStateException("Microphone permission missing")
-                }
-                val factory = audioTransportFactory
-                    ?: throw DetectorStateException("Audio input transport is not configured")
-                log("starting audio input ${target.inputName} (${target.inputKey}), attempt $attempt")
-                TransportHandle(factory(target))
-            }
-            is Target.Ble -> {
-                if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-                    throw DetectorStateException("Bluetooth permission missing")
-                }
-                val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
-                    ?: throw DetectorStateException("no Bluetooth adapter")
-                if (!adapter.isEnabled) {
-                    updateIf(gen) { it.copy(bluetoothOn = false) }
-                    throw BluetoothOffException()
-                }
-                updateIf(gen) { it.copy(bluetoothOn = true) }
-                val bleProfiles = driver.links.filterIsInstance<LinkProfile.BleGatt>()
-                val requestedProfile = target.bleProfileName?.let { name ->
-                    bleProfiles.firstOrNull { it.name == name || it.gatt.name == name }
-                        ?: throw DetectorStateException("${driver.id} has no BLE profile '$name'")
-                }
-                val bleProfile = (requestedProfile ?: bleProfiles.firstOrNull())?.gatt
-                    ?: throw DetectorStateException("${driver.id} has no BleGatt link profile")
-                log("connecting to ${target.name} (${target.address}, ${driver.displayName}), attempt $attempt${if (useAuto) " (background connect)" else ""}")
-                val g = GattTransport(context, adapter.getRemoteDevice(target.address), bleProfile, target.name) { log(it) }
-                TransportHandle(g, gatt = g)
-            }
-            is Target.Spp -> {
-                if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-                    throw DetectorStateException("Bluetooth permission missing")
-                }
-                val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
-                    ?: throw DetectorStateException("no Bluetooth adapter")
-                if (!adapter.isEnabled) {
-                    updateIf(gen) { it.copy(bluetoothOn = false) }
-                    throw BluetoothOffException()
-                }
-                updateIf(gen) { it.copy(bluetoothOn = true) }
-                val sppProfile = driver.links.filterIsInstance<LinkProfile.BtSpp>().firstOrNull()
-                    ?: throw DetectorStateException("${driver.id} has no Bluetooth SPP link profile")
-                log("connecting to ${target.name} (${target.address}, ${driver.displayName}) over SPP, attempt $attempt")
-                val spp = BtSppTransport.fromAndroidDevice(
-                    context = context,
-                    device = adapter.getRemoteDevice(target.address),
-                    sppProfile = sppProfile,
-                    advertisedName = target.name,
-                    log = { log(it) },
-                )
-                TransportHandle(spp, spp = spp)
-            }
-            is Target.Usb -> {
-                // Fail fast for a misrouted target: a driver without any USB link (e.g. a BLE-only
-                // driver id on a persisted Target.Usb) must never claim a USB transport, even with
-                // an injected transport factory (tests).
-                if (!driver.hasUsbLink) throw DetectorStateException("${driver.id} has no USB link profile")
-                usbTransportFactory?.let { return@transportFor TransportHandle(it(target, driver)) }
-                val usbManager = context.getSystemService(UsbManager::class.java)
-                    ?: throw UsbDetachedException("USB host not available on this device")
-                val monitor = usbMonitor
-                val device = monitor?.findDevice(target.deviceId, target.vendorId, target.productId)
-                    ?: usbManager.deviceList.values.firstOrNull {
-                        it.deviceName == target.deviceId || (it.vendorId == target.vendorId && it.productId == target.productId)
-                    }
-                    ?: if (UsbProbeTables.isDeviceLocked(context)) {
-                        updateIf(gen) { it.copy(usbAttached = false) }
-                        throw UsbBlockedWhileLockedException("Unlock phone to reconnect USB")
-                    } else {
-                        updateIf(gen) { it.copy(usbAttached = false) }
-                        throw UsbDetachedException("USB device not attached")
-                    }
-                if (UsbProbeTables.isDeviceLocked(context) && !usbManager.hasPermission(device)) {
-                    updateIf(gen) { it.copy(usbAttached = false) }
-                    throw UsbBlockedWhileLockedException("Unlock phone to reconnect USB")
-                }
-                if (!usbManager.hasPermission(device)) {
-                    val granted = monitor?.requestPermission(device) ?: false
-                    if (!granted) {
-                        if (UsbProbeTables.isDeviceLocked(context)) {
-                            throw UsbBlockedWhileLockedException("Unlock phone to reconnect USB")
-                        }
-                        throw UsbPermissionDeniedException("USB permission denied for ${target.name}")
-                    }
-                }
-                updateIf(gen) { it.copy(usbAttached = true) }
-                val bulkProfile = driver.links.filterIsInstance<LinkProfile.UsbBulk>().firstOrNull { profile ->
-                    profile.ids.any { UsbProbeTables.matchesVendorBulk(device, it) }
-                }
-                val serialProfile = driver.links.filterIsInstance<LinkProfile.UsbSerial>().firstOrNull()
-                val transport: DetectorTransport = when {
-                    bulkProfile != null -> {
-                        log("connecting USB bulk to ${target.name} (${"%04X:%04X".format(device.vendorId, device.productId)}, ${driver.displayName}), attempt $attempt")
-                        UsbBulkTransport(context, usbManager, device, bulkProfile, scope) { log(it) }
-                    }
-                    serialProfile != null -> {
-                        log("connecting USB serial to ${target.name} (${"%04X:%04X".format(device.vendorId, device.productId)}, ${driver.displayName}), attempt $attempt")
-                        UsbSerialTransport(context, usbManager, device, serialProfile, scope) { log(it) }
-                    }
-                    else -> throw DetectorStateException("${driver.id} has no matching USB link profile")
-                }
-                TransportHandle(transport)
-            }
-            is Target.Lan -> {
-                val tcp = driver.links.filterIsInstance<LinkProfile.Tcp>().firstOrNull()
-                val http = driver.links.filterIsInstance<LinkProfile.HttpPoll>().firstOrNull()
-                val sf = lanSocketFactory() ?: SocketFactory.getDefault()
-                val onStreaming: (Boolean) -> Unit = { active -> wifiStreamLock.setStreaming(active) }
-                when {
-                    tcp != null -> {
-                        val port = if (target.port in 1..65535) target.port else (tcp.defaultPort ?: throw DetectorStateException("${driver.id} has no TCP port"))
-                        log("connecting TCP to ${target.name} (${target.host}:$port, ${driver.displayName}), attempt $attempt")
-                        val t = TcpTransport(
-                            host = target.host,
-                            port = port,
-                            link = tcp,
-                            socketFactory = sf,
-                            permissionCheck = lanPermissionCheck,
-                            peerName = target.name,
-                            onStreamingChanged = onStreaming,
-                            log = { log(it) },
-                        )
-                        TransportHandle(
-                            t,
-                            managed = ManagedLink(
-                                open = { linkScope, _ -> t.open(linkScope) },
-                                close = { t.close() },
-                            ),
-                        )
-                    }
-                    http != null -> {
-                        val url = target.url ?: "http://${target.host}:${target.port}${http.path}"
-                        val minPeriod = driver.minPollPeriodMs ?: HttpPollTransport.DEFAULT_MIN_POLL_PERIOD_MS
-                        log("connecting HTTP poll to ${target.name} ($url, ${driver.displayName}), attempt $attempt")
-                        val t = HttpPollTransport(
-                            url = url,
-                            link = http,
-                            socketFactory = sf,
-                            minPollPeriodMs = minPeriod,
-                            clock = detectorClock,
-                            permissionCheck = lanPermissionCheck,
-                            peerName = target.name,
-                            onStreamingChanged = onStreaming,
-                            log = { log(it) },
-                        )
-                        TransportHandle(
-                            t,
-                            managed = ManagedLink(
-                                open = { linkScope, _ -> t.open(linkScope) },
-                                close = { t.close() },
-                            ),
-                        )
-                    }
-                    else -> throw DetectorStateException("${driver.id} has no LAN (Tcp or HttpPoll) link profile")
-                }
-            }
-        }
 
     /** Wraps [inner] so session observes link-level events without replacing the driver's listener. */
     private open class ObservingTransport(
@@ -1040,7 +872,7 @@ class DeviceSession(
                     } else registeredDriver
                     else -> registeredDriver
                 }
-                val handle = transportFor(target, driver, useAuto, attempt, gen)
+                val handle = transportFactory.create(target, driver, useAuto, attempt, gen)
                 val rawTransport = handle.transport
                 gatt = handle.gatt
                 spp = handle.spp
@@ -1180,7 +1012,7 @@ class DeviceSession(
                             e is UsbBlockedWhileLockedException -> LinkProblem.UnlockRequired(e.message ?: "Unlock phone to reconnect USB")
                             e is UsbPermissionDeniedException -> LinkProblem.PermissionDenied(LinkKind.USB, e.message ?: "USB permission denied")
                             e is UsbDetachedException -> LinkProblem.Detached(e.message ?: "USB device detached")
-                            target is Target.Audio && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ->
+                            target is Target.Audio && !context.isGranted(Manifest.permission.RECORD_AUDIO) ->
                                 LinkProblem.PermissionDenied(LinkKind.AUDIO, e.message ?: "Microphone permission required")
                             activePolicy is LinkReconnectPolicy.LanPauseOnLoss && !_state.value.networkAvailable -> LinkProblem.NetworkUnavailable
                             else -> null
@@ -1454,11 +1286,6 @@ class DeviceSession(
             runCatching { dir.mkdirs(); File(dir, "${frame.stream}-${LocalDate.now()}.log").appendText(line) }
         }
     }
-
-    private class BluetoothOffException : DetectorException("Bluetooth is off")
-    private class UsbBlockedWhileLockedException(message: String) : DetectorException(message)
-    private class UsbPermissionDeniedException(message: String) : DetectorException(message)
-    private class UsbDetachedException(message: String) : DetectorException(message)
 
     companion object {
         private const val TAG = "FieldTick"

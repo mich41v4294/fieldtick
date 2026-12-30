@@ -147,13 +147,13 @@ abstract class WatchScreenshotTest(private val sizeName: String) {
 
     @Test fun alarmDanger() {
         feed(frame.copy(doseRateMicroSvH = 142f, cps = 24_000f, backgroundRatio = 950f, alarm = AlarmLevel.DANGER))
-        shot("12_alarm_danger") { AlarmScreen(ActiveAlarm(AlarmLevel.DANGER, "Dose rate 142 µSv/h", 0L, local = false)) {} }
+        shot("12_alarm_danger") { AlarmScreen(ActiveAlarm(AlarmLevel.DANGER, "142 µSv/h", 0L, local = false)) {} }
     }
 
     @Test fun alarmPhoneLost() {
         feed(frame, ageMs = 40_000)
         shot("13_alarm_phone_lost") {
-            AlarmScreen(ActiveAlarm(AlarmLevel.CONNECTION_LOST, "No data from phone", 0L, local = true)) {}
+            AlarmScreen(ActiveAlarm(AlarmLevel.CONNECTION_LOST, context.getString(app.fieldtick.wear.R.string.alarm_phone_silent), 0L, local = true)) {}
         }
     }
 }

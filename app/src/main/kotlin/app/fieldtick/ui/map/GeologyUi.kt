@@ -39,7 +39,6 @@ import app.fieldtick.R
 import app.fieldtick.designsystem.FtMapDetailSheet
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.LocalGloveMode
-import app.fieldtick.map.FieldTickMaps
 import app.fieldtick.map.geology.GeologyAge
 import app.fieldtick.map.geology.GeologyAnswerCache
 import app.fieldtick.map.geology.GeologyIdentifier
@@ -49,10 +48,11 @@ import app.fieldtick.map.geology.OkHttpGeologyFetcher
 import app.fieldtick.ui.map.layers.MapLayerPrefs
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import app.fieldtick.net.FieldTickHttp
-import app.fieldtick.net.UserAgentInterceptor
 import kotlin.math.roundToInt
 
 /** What the identify card shows: nothing, a running lookup, or the answer for a tapped point. */
@@ -66,7 +66,9 @@ sealed interface GeologyCardState {
  * Runs the point lookups of the geology overlay. A new tap cancels the previous lookup. The request goes out only for a tap
  * made while the layer is on, and only to the geology service; answers are cached per place on disk.
  */
-class GeologyIdentifyController(private val scope: CoroutineScope, private val identifier: GeologyIdentifier) {
+class GeologyIdentifyController(private val scope: CoroutineScope, private val identifier: Lazy<GeologyIdentifier>) {
+    constructor(scope: CoroutineScope, identifier: GeologyIdentifier) : this(scope, lazyOf(identifier))
+
     var state by mutableStateOf<GeologyCardState>(GeologyCardState.Hidden)
         private set
     private var job: Job? = null
@@ -74,7 +76,11 @@ class GeologyIdentifyController(private val scope: CoroutineScope, private val i
     fun identify(lat: Double, lon: Double, zoom: Int) {
         job?.cancel()
         state = GeologyCardState.Loading(lat, lon, zoom)
-        job = scope.launch { state = GeologyCardState.Done(lat, lon, zoom, identifier.identify(lat, lon, zoom)) }
+        job = scope.launch {
+            // The identifier opens its cache directory the first time: off the main thread (StrictMode, QA pass 1)
+            val id = withContext(Dispatchers.IO) { identifier.value }
+            state = GeologyCardState.Done(lat, lon, zoom, id.identify(lat, lon, zoom))
+        }
     }
 
     fun retry() {
@@ -95,9 +101,13 @@ class GeologyIdentifyController(private val scope: CoroutineScope, private val i
     companion object {
         fun create(context: Context, scope: CoroutineScope): GeologyIdentifyController {
             val app = context.applicationContext
-            val ua = FieldTickMaps.defaultUserAgent(app)
-            val client = FieldTickHttp.client(FieldTickHttp.Profile.GEOLOGY) { addInterceptor(UserAgentInterceptor(ua)) }
-            return GeologyIdentifyController(scope, GeologyIdentifier(OkHttpGeologyFetcher(client), GeologyAnswerCache(File(app.cacheDir, "geology"))))
+            return GeologyIdentifyController(
+                scope,
+                lazy {
+                    val client = FieldTickHttp.client(FieldTickHttp.Profile.GEOLOGY)
+                    GeologyIdentifier(OkHttpGeologyFetcher(client), GeologyAnswerCache(File(app.cacheDir, "geology")))
+                },
+            )
         }
     }
 }

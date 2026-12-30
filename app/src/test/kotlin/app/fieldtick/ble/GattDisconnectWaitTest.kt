@@ -197,7 +197,7 @@ class GattDisconnectWaitTest {
                 .putExtra("android.bluetooth.device.extra.TRANSPORT", 1),
         )
         rig.aclDown()
-        assertThat(rig.logs).contains("Bluetooth: another device connected (classic link)")
+        assertThat(rig.logs).contains("Bluetooth: another device #1 connected (classic link, unbonded, type unknown, class unknown)")
         assertThat(rig.logs).contains("Bluetooth: the detector disconnected (? link)")
         assertThat(rig.logs.none { "02:00:5E" in it }).isTrue()
         rig.transport.close()

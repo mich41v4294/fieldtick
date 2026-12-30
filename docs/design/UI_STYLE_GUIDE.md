@@ -17,6 +17,7 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 | Read-only state (connected, low battery) | `FtStatusChip` (not a button) |
 | Person | `FtAvatar` |
 | Number with unit | `FtHeroValue`; grids of live values `FtMetricTile` |
+| A dose in everyday terms (X-rays, flights, background) | `FtDoseComparison` (see docs/design/DOSE_COMPARISONS.md); one shared component, do not rebuild it per screen |
 | Colour key | `FtLegend` |
 | Message that needs attention, with an action | `FtBanner` (actions are pill buttons, right-aligned, wrapping, 48 dp min height: one filled primary plus optional outlined `FtBannerAction` secondaries); transient confirmation: snackbar |
 | Nothing here yet | `FtEmptyState` (one primary action at most) |
@@ -32,8 +33,10 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 | Floating actions | `FtFab` (collapses to icon-only at large fonts when asked), `FtFloatingToolbar` (`vibrant` is the Live toolbar look, the map toolbar uses the standard scheme) |
 | Icon-only button | `FtIconButton(icon, label, ...)`: the label is mandatory (content description, optional tooltip) |
 | Button in a screen or card | `FtPrimaryButton` (one per area), `FtTonalButton`, `FtSecondaryButton`, `FtDestructiveButton`; in dialogs `FtDialogConfirmButton` / `FtDialogDismissButton`. No raw Material buttons: they miss the 48 / 56 dp target and the sunlight outline |
-| Detail window on the map (find, imported GPX point, community point or area, geology unit, peak estimate, group member, revisit spot; the coverage/sweep panels move to it in a follow-up) `FtMapDetailSheet` (title, subtitle, leading glyph, content, pill-button actions); custom header: `FtMapSheet`. Non-modal, so the map stays pannable; drag handle, pull down and close button come built in (`draggable = false` for a card that must not be pulled away, e.g. the live navigation card: no handle, close button only). Panels without a title (community intro, near me, legend) use `FtMapSheet` directly |
-| Picker, form or settings panel over a screen | `FtModalSheet` (modal; same container, handle and header as the map sheets via `FtSheetChrome`) |
+| Detail window on the map (find, imported GPX point, community point or area, geology unit, peak estimate, group member, revisit spot, coverage/sweep info) `FtMapDetailSheet` (title, subtitle, leading glyph, content, pill-button actions); custom header: `FtMapSheet`. Non-modal, so the map stays pannable; drag handle, pull down and close button come built in (`draggable = false` for a card that must not be pulled away, e.g. the live navigation card: no handle, close button only). Panels without a title (community intro, near me, legend) use `FtMapSheet` directly |
+| Picker, form or settings panel over a screen | `FtModalSheet` (modal; same container, handle and header as the map sheets via `FtSheetChrome`). Content that scrolls itself or pins actions below a scrolling body sets `scrollContent = false`; shared content composables that pad themselves set `padContent = false`; `showHandle = false` only for landscape phones |
+| Question, confirmation or short form that interrupts | `FtAlertDialog` (slot form, or the title / message / labels form with `destructive`). Never `AlertDialog` directly (lint `RawMaterialDialog`). Sanctioned exceptions: the Material `DatePickerDialog` (a picker, already M3 Expressive; `DoseLogScreen`, `LeaderboardScreen`) and the `Dialog` of full-screen viewers (`PhotoGallery`, the track-point pager in `RecordsMaps`), which own their whole window |
+| Tool panel over the map (coverage / sweep cards, saved areas, area panel) and the Live peak estimate | `FtMapSheet`; a panel that may be put away passes `onClose` (handle, close button, pull down to close), a running tool leaves it null so the card stays until the tool's own buttons end it (`ToolCard` in `CoverageSweepUi.kt` applies this) |
 
 Metric tile labels: at most two short words ("Count rate", "Battery"); the tile reserves two lines so a row of tiles stays level. Stack banners with `FtBannerStack` (8 dp gap).
 

@@ -7,14 +7,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import app.fieldtick.designsystem.FtFilterChip
-import app.fieldtick.designsystem.FtIconButton
-import app.fieldtick.designsystem.FtMenu
-import app.fieldtick.designsystem.FtMenuItem
-import app.fieldtick.designsystem.FtPrimaryButton
-import app.fieldtick.designsystem.onSecondaryClick
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -24,23 +17,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
-import app.fieldtick.designsystem.ftHorizontalEdgeFade
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Diamond
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Person
@@ -48,22 +41,18 @@ import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -86,6 +75,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.data.db.FindVisibility
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtModalSheet
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.ftHorizontalEdgeFade
+import app.fieldtick.designsystem.onSecondaryClick
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.UnitFormat
 import app.fieldtick.sessions.R
@@ -101,15 +101,13 @@ import app.fieldtick.sessions.model.SessionsDisplay
 import app.fieldtick.sessions.photo.PhotoImage
 import app.fieldtick.sessions.ui.common.EmptyState
 import app.fieldtick.sessions.ui.common.LevelShape
-import app.fieldtick.data.db.FindVisibility
 import app.fieldtick.sessions.ui.common.VisibilityIcon
-import app.fieldtick.sessions.ui.common.visibilityIcon
-import app.fieldtick.sessions.ui.common.visibilityLabel
 import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.levelContentColor
 import app.fieldtick.sessions.ui.common.tabular
+import app.fieldtick.sessions.ui.common.visibilityIcon
+import app.fieldtick.sessions.ui.common.visibilityLabel
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
-import app.fieldtick.designsystem.FtTonalButton
 
 /** Callbacks of [FindsScreen]. */
 @Stable
@@ -305,7 +303,7 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
     val a = state.finds.firstOrNull { it.id == selected.getOrNull(0) }
     val b = state.finds.firstOrNull { it.id == selected.getOrNull(1) }
     if (showComparison && a != null && b != null) {
-        ModalBottomSheet(onDismissRequest = { showComparison = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        FtModalSheet(onDismissRequest = { showComparison = false }, scrollContent = false, padContent = false) {
             ComparisonContent(FindComparator.compare(a, b), state.display, Modifier.navigationBarsPadding())
         }
     }
@@ -481,7 +479,7 @@ fun FindCardRow(
 @Composable
 internal fun BulkShareDialog(prompt: app.fieldtick.sessions.model.BulkSharePrompt, onChoice: (app.fieldtick.sessions.model.BulkShareChoice) -> Unit) {
     val cancel = { onChoice(app.fieldtick.sessions.model.BulkShareChoice.CANCEL) }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = cancel,
         icon = { Icon(Icons.Rounded.Visibility, null) },
         title = { Text(stringResource(R.string.st_bulk_share_title)) },

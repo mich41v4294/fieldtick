@@ -2,8 +2,6 @@
 
 package app.fieldtick.ui.onboarding
 
-import app.fieldtick.designsystem.FtPrimaryButton
-import app.fieldtick.designsystem.FtSnackbarHost
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -34,7 +32,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Science
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
@@ -66,6 +63,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.fieldtick.FieldTickApp
 import app.fieldtick.R
 import app.fieldtick.app
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSnackbarHost
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.settings.PermissionsActions
 import app.fieldtick.settings.SetupItem
 import app.fieldtick.settings.TtsInstallOptionUi
@@ -80,8 +82,6 @@ import app.fieldtick.ui.connect.startActivitySafely
 import app.fieldtick.ui.device.showGateMessage
 import app.fieldtick.ui.settings.TtsLinks
 import kotlinx.coroutines.launch
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtTonalButton
 
 private enum class Step { WELCOME, SAFETY, SETUP, READY }
 
@@ -319,7 +319,7 @@ internal class SetupFixer(
     @Composable
     fun Dialogs() {
         if (showWatchHelp) {
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { showWatchHelp = false },
                 title = { Text(stringResource(R.string.ft_setup_watch_fs_title)) },
                 text = { Text(stringResource(R.string.ft_setup_watch_fs_body)) },

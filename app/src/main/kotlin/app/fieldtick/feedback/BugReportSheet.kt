@@ -11,10 +11,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -24,10 +24,8 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -37,11 +35,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.app
+import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.model.feedback.FeedbackLink
 import app.fieldtick.ui.connect.startActivitySafely
 import app.fieldtick.ui.share.ShareChooser
-import app.fieldtick.designsystem.FtTonalButton
 
 /**
  * The short step between "Report a problem" and the browser: says what will be included, that GitHub needs an
@@ -55,7 +54,7 @@ fun BugReportSheet(onDismiss: () -> Unit, onNoBrowser: () -> Unit = {}) {
         val survey = runCatching { context.app.graph.state.value }.getOrNull()
         BugReportText.build(issueFacts(context, survey), language)
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    FtModalSheet(onDismissRequest = onDismiss, scrollContent = false, padContent = false) {
         val copied = stringResource(R.string.bugrep_copied)
         val shareTitle = stringResource(R.string.bugrep_share_subject)
         BugReportContent(

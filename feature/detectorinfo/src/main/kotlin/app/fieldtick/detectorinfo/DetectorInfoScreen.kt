@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -60,11 +59,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtBackButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtTextField
-import app.fieldtick.designsystem.FtBackButton
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.StaticChip
 import app.fieldtick.detector.DetectorDiagnostics
 import app.fieldtick.detector.DetectorIdentity
@@ -73,16 +75,14 @@ import app.fieldtick.detector.DiagnosticKeys
 import app.fieldtick.detector.DiagnosticSection
 import app.fieldtick.detector.DiagnosticSectionId
 import app.fieldtick.detector.FirmwareTexts
-import app.fieldtick.detector.NoteKeys
 import app.fieldtick.detector.FirmwareUpdatePath
+import app.fieldtick.detector.NoteKeys
 import app.fieldtick.detector.RegisterRow
 import app.fieldtick.model.UnitFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import app.fieldtick.designsystem.FtDialogDismissButton
-import app.fieldtick.designsystem.FtTonalButton
 
 /** Rows shown before asking the user to refine the register search. */
 private const val REGISTER_PAGE = 120
@@ -516,7 +516,7 @@ private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, la
         }
     }
     if (confirmCalibration) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { confirmCalibration = false },
             icon = { Icon(Icons.Rounded.WarningAmber, null) },
             title = { Text(stringResource(R.string.dinfo_return_calibration_q)) },
@@ -533,7 +533,7 @@ private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, la
 
 @Composable
 private fun HandOffDialog(path: FirmwareUpdatePath.VendorApp, installed: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.SystemUpdate, null) },
         title = { Text(stringResource(R.string.dinfo_handoff_title)) },

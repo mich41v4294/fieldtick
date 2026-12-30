@@ -2,7 +2,6 @@
 
 package app.fieldtick.groupui.ui
 
-import app.fieldtick.designsystem.FtAlertDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
@@ -56,20 +54,23 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtBanner
+import app.fieldtick.designsystem.FtDestructiveButton
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtNavRow
 import app.fieldtick.designsystem.FtOnContainerButton
 import app.fieldtick.designsystem.FtOnContainerOutlinedButton
-import app.fieldtick.designsystem.FtNavRow
 import app.fieldtick.designsystem.FtRowGroup
 import app.fieldtick.designsystem.FtStatusChip
 import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtTone
-import androidx.compose.material3.ButtonDefaults
 import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.Freshness
 import app.fieldtick.groupui.model.GroupDetailUi
@@ -82,9 +83,6 @@ import app.fieldtick.groupui.model.TransportStatusUi
 import app.fieldtick.groupui.vm.GroupDetailScreenState
 import app.fieldtick.groupui.vm.GroupMessage
 import kotlinx.coroutines.flow.Flow
-import app.fieldtick.designsystem.FtDestructiveButton
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
 
 data class GroupDetailActions(
     val onBack: () -> Unit = {},
@@ -571,14 +569,14 @@ private fun StartOutingDialog(suggested: String, sessionRunning: Boolean, onStar
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FtTextField(
-                    value = name, onValueChange = { name = it.take(GroupFormat.NAME_MAX) }, singleLine = true,
+                    value = name, onValueChange = { name = it.take(GroupFormat.OUTING_NAME_MAX) }, singleLine = true,
                     label = { Text(stringResource(R.string.ft_grp_outing_name)) }, modifier = Modifier.fillMaxWidth(),
                 )
                 StartOutingInfo(sessionRunning)
             }
         },
         confirmButton = {
-            FtDialogConfirmButton(onClick = { onStart(name, true) }, enabled = GroupFormat.cleanName(name).isNotEmpty()) { Text(stringResource(R.string.ft_grp_start_action)) }
+            FtDialogConfirmButton(onClick = { onStart(name, true) }, enabled = GroupFormat.cleanOutingName(name).isNotEmpty()) { Text(stringResource(R.string.ft_grp_start_action)) }
         },
         dismissButton = { FtDialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.ft_grp_cancel)) } },
     )

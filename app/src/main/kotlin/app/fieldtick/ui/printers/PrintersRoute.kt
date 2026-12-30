@@ -1,6 +1,5 @@
 package app.fieldtick.ui.printers
 
-import app.fieldtick.designsystem.FtAlertDialog
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -22,11 +21,11 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -34,12 +33,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,13 +61,18 @@ import app.fieldtick.ble.BondedSppDevice
 import app.fieldtick.brother.BrotherMedias
 import app.fieldtick.brother.BrotherModel
 import app.fieldtick.brother.LinkKind
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.printing.BrotherCandidate
 import app.fieldtick.printing.BrotherDiscovery
 import app.fieldtick.qr.label.LabelFields
@@ -81,9 +83,6 @@ import app.fieldtick.sessions.ui.LabelFieldsPicker
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.SettingsScaffold
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
-import app.fieldtick.designsystem.FtTonalButton
 
 /** Settings › Printers: set up Brother printers (Wi-Fi or Bluetooth), check what is loaded, test print. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -189,7 +188,7 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
     // ---- Wi-Fi discovery ----
     if (sheet == Sheet.WIFI) {
-        ModalBottomSheet(onDismissRequest = { vm.stopDiscovery(); sheet = Sheet.NONE }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        FtModalSheet(onDismissRequest = { vm.stopDiscovery(); sheet = Sheet.NONE }, scrollContent = false, padContent = false) {
             Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.pr_wifi_title), style = MaterialTheme.typography.titleLarge)
@@ -228,7 +227,7 @@ fun PrintersRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
     // ---- Bluetooth ----
     if (sheet == Sheet.BLUETOOTH) {
-        ModalBottomSheet(onDismissRequest = { sheet = Sheet.NONE }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        FtModalSheet(onDismissRequest = { sheet = Sheet.NONE }, scrollContent = false, padContent = false) {
             Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.pr_bt_title), style = MaterialTheme.typography.titleLarge)

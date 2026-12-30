@@ -17,6 +17,18 @@ class Round2Test {
 
     // ------------------------------------------------------------------------------------------------ names
 
+    @Test fun outingNamesKeepTheOfferedDefaultWholeAndStayWithinTheWireLimit() {
+        val en = "Outing \u00B7 Dec 29, 10:13 PM"
+        val sk = "Vych\u00E1dzka \u00B7 29. dec 10:13 PM"
+        assertThat(NameSanitizer.cleanOuting(en)).isEqualTo(en)
+        assertThat(NameSanitizer.cleanOuting(sk)).isEqualTo(sk)
+        assertThat(NameSanitizer.cleanOuting("\u202E ")).isEqualTo("Outing")
+        assertThat(NameSanitizer.cleanOuting("x".repeat(100))).hasLength(NameSanitizer.MAX_OUTING_NAME)
+        val wide = NameSanitizer.cleanOuting("\uD83D\uDE00".repeat(60))
+        assertThat(wide.toByteArray(Charsets.UTF_8).size).isAtMost(Limits.MAX_NAME)
+        assertThat(wide).isNotEmpty()
+    }
+
     @Test fun namesAreCleanedAtTheModelBoundary() {
         assertThat(NameSanitizer.clean("Jana\u202Ethis is reversed\u202C")).isEqualTo("Janathis is reversed".take(24))
         assertThat(NameSanitizer.clean("  A \u200B\u0007 B\n\t C ")).isEqualTo("A B C")

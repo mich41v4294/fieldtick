@@ -1,14 +1,5 @@
 package app.fieldtick.sessions.ui
 
-import app.fieldtick.designsystem.FtFilterChip
-import app.fieldtick.designsystem.FtIconButton
-import app.fieldtick.designsystem.FtMenu
-import app.fieldtick.designsystem.FtMenuItem
-import app.fieldtick.designsystem.FtPrimaryButton
-import app.fieldtick.designsystem.FtSecondaryButton
-import app.fieldtick.designsystem.FtSwitch
-import app.fieldtick.designsystem.FtTextField
-import app.fieldtick.model.SharingConfig
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,38 +19,37 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.produceState
-import app.fieldtick.signal.spectrum.MainChain
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -72,29 +62,38 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
-import app.fieldtick.qr.label.PaperSize
-import app.fieldtick.sessions.model.BrotherBatchOptions
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.fieldtick.brother.BrotherMedia
 import app.fieldtick.brother.BrotherMedias
 import app.fieldtick.brother.LinkKind
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtModalSheet
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtSwitch
+import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.export.CoordinateBlur
+import app.fieldtick.model.SharingConfig
 import app.fieldtick.qr.label.BrotherLabelRenderer
 import app.fieldtick.qr.label.LabelContent
 import app.fieldtick.qr.label.LabelFields
 import app.fieldtick.qr.label.LabelFormat
 import app.fieldtick.qr.label.LabelLayout
 import app.fieldtick.qr.label.LabelOutput
+import app.fieldtick.qr.label.PaperSize
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
+import app.fieldtick.sessions.model.BrotherBatchOptions
 import app.fieldtick.sessions.model.BrotherJobUi
 import app.fieldtick.sessions.model.BrotherPrinterUi
 import app.fieldtick.sessions.model.FindItem
@@ -106,9 +105,9 @@ import app.fieldtick.sessions.model.PrinterReadiness
 import app.fieldtick.sessions.model.SessionsDisplay
 import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
+import app.fieldtick.signal.spectrum.MainChain
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import app.fieldtick.designsystem.FtTonalButton
 
 /** Longest note a label carries; a label has room for a short remark, not a story. */
 private const val MAX_NOTE_CHARS = 140
@@ -290,7 +289,7 @@ fun LabelSheet(
         if (printer != null && media != null) port.print(printer.id, media.id, labels, BrotherBatchOptions(chain, cutAtEndOnly, halfCut))
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    FtModalSheet(onDismissRequest = onDismiss, scrollContent = false, padContent = false) {
         // Print / Save / Share stay pinned below the scrolling options and preview.
         Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {

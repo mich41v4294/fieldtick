@@ -1,24 +1,19 @@
 package app.fieldtick.spectrum.calibration
 
-import app.fieldtick.designsystem.FtCheckbox
-import app.fieldtick.designsystem.FtFilterChip
-import app.fieldtick.designsystem.FtIconButton
-import app.fieldtick.designsystem.FtSecondaryButton
-import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -38,18 +33,29 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAction
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtBanner
 import app.fieldtick.designsystem.FtBannerStack
 import app.fieldtick.designsystem.FtButtonKind
 import app.fieldtick.designsystem.FtButtonRow
+import app.fieldtick.designsystem.FtCheckbox
 import app.fieldtick.designsystem.FtContentRow
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtEmptyState
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtInfoButton
+import app.fieldtick.designsystem.FtLegend
+import app.fieldtick.designsystem.FtLegendItem
 import app.fieldtick.designsystem.FtProgressBar
 import app.fieldtick.designsystem.FtRowGroup
 import app.fieldtick.designsystem.FtScreenScaffold
-import app.fieldtick.designsystem.FtInfoButton
+import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtSection
+import app.fieldtick.designsystem.FtSnackbarHost
 import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtStatusChip
 import app.fieldtick.designsystem.FtSupportingText
@@ -62,17 +68,11 @@ import app.fieldtick.signal.calibration.FitWarning
 import app.fieldtick.signal.calibration.PeakNote
 import app.fieldtick.signal.calibration.ReferenceSource
 import app.fieldtick.signal.spectrum.EnergyCalibration
-import app.fieldtick.designsystem.FtLegend
-import app.fieldtick.designsystem.FtLegendItem
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.unit.dp
 import app.fieldtick.spectrum.R
 import app.fieldtick.spectrum.countsText
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
 
 private fun num(v: Double, digits: Int): String {
     // A residual that rounds to zero must not read "-0.00" (the fit passes exactly through two peaks).
@@ -171,7 +171,7 @@ fun CalibrationWizardScreen(
         }
     }
     if (state.confirmPoorApply) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = actions::onDismissPoorApply,
             title = { Text(stringResource(R.string.ec_poor_title)) },
             text = { Text(stringResource(R.string.ec_poor_body)) },
@@ -636,11 +636,11 @@ private fun WriteDialogs(state: CalibrationUiState, actions: CalibrationActions)
         WriteDialog.WRITE -> {
             var understood by rememberSaveable { mutableStateOf(false) }
             LaunchedEffect(Unit) { understood = false }
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = actions::onDismissWriteDialog,
                 title = { Text(stringResource(R.string.ec_write_title)) },
                 text = {
-                    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(FtSpacing.m)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(FtSpacing.m)) {
                         Text(stringResource(R.string.ec_write_body, coefText(d.deviceCoefficients ?: state.oldCoefficients), coefText(state.fit?.coefficients.orEmpty())))
                         Row(Modifier.clickable(role = Role.Checkbox) { understood = !understood }, verticalAlignment = Alignment.CenterVertically) {
                             FtCheckbox(checked = understood, onCheckedChange = null)
@@ -652,7 +652,7 @@ private fun WriteDialogs(state: CalibrationUiState, actions: CalibrationActions)
                 dismissButton = { FtDialogDismissButton(actions::onDismissWriteDialog) { Text(stringResource(R.string.sp_cancel)) } },
             )
         }
-        WriteDialog.RESTORE -> AlertDialog(
+        WriteDialog.RESTORE -> FtAlertDialog(
             onDismissRequest = actions::onDismissWriteDialog,
             title = { Text(stringResource(R.string.ec_restore_title)) },
             text = { Text(stringResource(R.string.ec_restore_body, coefText(d.original.orEmpty()))) },

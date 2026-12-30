@@ -1,5 +1,6 @@
 package app.fieldtick.group
 
+import app.fieldtick.codec.Hex
 import java.security.MessageDigest
 
 /** Where a photo blob stands on this phone (see GROUP_MODE.md 14.2). */

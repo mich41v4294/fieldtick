@@ -14,7 +14,6 @@ import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.TooltipAnchorPosition
@@ -48,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.model.LinkState
 import app.fieldtick.designsystem.FtFloatingToolbar
 import app.fieldtick.designsystem.FtDialogConfirmButton
@@ -126,7 +126,7 @@ internal fun LiveToolbar(
         }
     }
     if (confirmStop && state.surveying) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { confirmStop = false },
             title = { Text(stringResource(R.string.live_stop_survey_confirm_title)) },
             text = { Text(stringResource(R.string.live_stop_survey_confirm_body)) },

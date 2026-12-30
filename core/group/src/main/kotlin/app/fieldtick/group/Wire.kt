@@ -1,6 +1,8 @@
 package app.fieldtick.group
 
-import java.io.ByteArrayOutputStream
+import app.fieldtick.codec.Endian
+import app.fieldtick.codec.ByteReader as CodecReader
+import app.fieldtick.codec.ByteWriter as CodecWriter
 
 class WireException(message: String) : Exception(message)
 
@@ -54,68 +56,50 @@ object Limits {
     const val BLOB_CHUNK = 24_000
 }
 
+/**
+ * Big-endian writer of the group wire format: the shared codec writer plus the format's own bool, length-prefixed bytes,
+ * string and optional values.
+ */
 class ByteWriter(initial: Int = 64) {
-    private val out = ByteArrayOutputStream(initial)
+    private val w = CodecWriter(initial, Endian.BIG)
 
-    fun u8(v: Int): ByteWriter { out.write(v and 0xFF); return this }
-    fun u16(v: Int): ByteWriter { u8(v ushr 8); u8(v); return this }
-    fun u32(v: Long): ByteWriter { u8((v ushr 24).toInt()); u8((v ushr 16).toInt()); u8((v ushr 8).toInt()); u8(v.toInt()); return this }
+    fun u8(v: Int): ByteWriter { w.u8(v); return this }
+    fun u16(v: Int): ByteWriter { w.u16(v); return this }
+    fun u32(v: Long): ByteWriter { w.u32(v); return this }
     fun u32(v: Int): ByteWriter = u32(v.toLong() and 0xFFFFFFFFL)
-    fun u64(v: Long): ByteWriter { for (s in 56 downTo 0 step 8) u8((v ushr s).toInt()); return this }
+    fun u64(v: Long): ByteWriter { w.i64(v); return this }
     fun i32(v: Int): ByteWriter = u32(v)
     fun bool(v: Boolean): ByteWriter = u8(if (v) 1 else 0)
 
     /** Unsigned LEB128, at most 10 bytes. */
-    fun varint(v: Long): ByteWriter {
-        var x = v
-        while ((x and 0x7FL.inv()) != 0L) { u8(((x and 0x7F) or 0x80).toInt()); x = x ushr 7 }
-        u8(x.toInt())
-        return this
-    }
+    fun varint(v: Long): ByteWriter { w.varint(v); return this }
     fun varint(v: Int): ByteWriter = varint(v.toLong() and 0xFFFFFFFFL)
 
     /** Zig-zag signed varint. */
-    fun svarint(v: Long): ByteWriter = varint((v shl 1) xor (v shr 63))
+    fun svarint(v: Long): ByteWriter { w.svarint(v); return this }
 
-    fun raw(b: ByteArray): ByteWriter { out.write(b, 0, b.size); return this }
-    fun raw(b: ByteArray, off: Int, len: Int): ByteWriter { out.write(b, off, len); return this }
+    fun raw(b: ByteArray): ByteWriter { w.raw(b); return this }
+    fun raw(b: ByteArray, off: Int, len: Int): ByteWriter { w.raw(b, off, len); return this }
     fun bytes(b: ByteArray): ByteWriter { varint(b.size); return raw(b) }
     fun str(s: String): ByteWriter = bytes(s.toByteArray(Charsets.UTF_8))
     fun optI(v: Long?): ByteWriter { if (v == null) u8(0) else { u8(1); svarint(v) }; return this }
 
-    val size: Int get() = out.size()
-    fun toByteArray(): ByteArray = out.toByteArray()
+    val size: Int get() = w.size
+    fun toByteArray(): ByteArray = w.toByteArray()
 }
 
-class ByteReader(private val b: ByteArray, private var pos: Int = 0, private val end: Int = b.size) {
-    val remaining: Int get() = end - pos
-    val position: Int get() = pos
-    val atEnd: Boolean get() = pos >= end
+/** Big-endian reader of the group wire format; every malformed input is a [WireException]. */
+class ByteReader(b: ByteArray, pos: Int = 0, end: Int = b.size) : CodecReader(b, pos, end, Endian.BIG) {
+    override fun truncated(needed: Int): Nothing = throw WireException("truncated")
 
-    private fun need(n: Int) { if (n < 0 || n > end - pos) throw WireException("truncated") }
+    override fun malformed(message: String): Nothing = throw WireException(message)
 
-    fun u8(): Int { need(1); return b[pos++].toInt() and 0xFF }
-    fun u16(): Int = (u8() shl 8) or u8()
-    fun u32(): Long = (u8().toLong() shl 24) or (u8().toLong() shl 16) or (u8().toLong() shl 8) or u8().toLong()
-    fun u64(): Long { var v = 0L; repeat(8) { v = (v shl 8) or u8().toLong() }; return v }
-    fun i32(): Int = u32().toInt()
+    fun u64(): Long = i64()
     fun bool(): Boolean = when (u8()) { 0 -> false; 1 -> true; else -> throw WireException("bad bool") }
 
-    fun varint(): Long {
-        var shift = 0; var v = 0L
-        while (true) {
-            val x = u8()
-            if (shift == 63 && x > 1) throw WireException("varint overflow")
-            v = v or ((x and 0x7F).toLong() shl shift)
-            if (x and 0x80 == 0) return v
-            shift += 7
-            if (shift > 63) throw WireException("varint too long")
-        }
-    }
     fun varintInt(max: Int = Int.MAX_VALUE): Int { val v = varint(); if (v < 0 || v > max) throw WireException("value out of range"); return v.toInt() }
-    fun svarint(): Long { val v = varint(); return (v ushr 1) xor -(v and 1) }
 
-    fun raw(n: Int): ByteArray { need(n); val r = b.copyOfRange(pos, pos + n); pos += n; return r }
+    fun raw(n: Int): ByteArray = take(n)
     fun bytes(max: Int = Limits.MAX_STR): ByteArray { val n = varintInt(max); return raw(n) }
     fun str(maxBytes: Int = Limits.MAX_STR): String {
         val raw = bytes(maxBytes)
@@ -123,6 +107,4 @@ class ByteReader(private val b: ByteArray, private var pos: Int = 0, private val
         return try { dec.decode(java.nio.ByteBuffer.wrap(raw)).toString() } catch (e: java.nio.charset.CharacterCodingException) { throw WireException("bad utf-8") }
     }
     fun optI(): Long? = when (u8()) { 0 -> null; 1 -> svarint(); else -> throw WireException("bad optional") }
-    fun rest(): ByteArray = raw(remaining)
-    fun skip(n: Int) { need(n); pos += n }
 }

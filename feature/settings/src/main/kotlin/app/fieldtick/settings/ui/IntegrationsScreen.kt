@@ -30,7 +30,6 @@ import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.WifiFind
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -46,16 +45,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtCheckbox
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.settings.BroadcastModeUi
-import app.fieldtick.settings.BroadcastSettingsUi
 import app.fieldtick.settings.IntegrationsActions
 import app.fieldtick.settings.IntegrationsUiState
 import app.fieldtick.settings.MqttProtoUi
-import app.fieldtick.settings.MqttSettingsUi
 import app.fieldtick.settings.MqttStatusUi
 import app.fieldtick.settings.MqttTlsModeUi
 import app.fieldtick.settings.R
@@ -76,8 +76,6 @@ import app.fieldtick.settings.components.TextInputDialog
 import app.fieldtick.settings.components.ValueRow
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
 
 private val RateChoicesMs = listOf(1_000L, 2_000L, 5_000L, 10_000L, 30_000L)
 private val CoarsenChoicesM = listOf(0, 100, 500, 1_000, 5_000)
@@ -734,7 +732,7 @@ private fun PackageAllowListDialog(
     val allEntries = (available + draft.filter { p -> available.none { it.packageName == p } }.map { ReceiverAppOption(it, it) })
         .distinctBy { it.packageName }
 
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.integrations_bc_packages)) },
         text = {
@@ -804,7 +802,7 @@ private fun SecretInputDialog(
     onDismiss: () -> Unit,
 ) {
     var text by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {

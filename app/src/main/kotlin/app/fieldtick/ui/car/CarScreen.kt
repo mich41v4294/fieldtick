@@ -12,13 +12,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import app.fieldtick.designsystem.FtFilterChip
-import app.fieldtick.designsystem.FtPrimaryButton
-import app.fieldtick.designsystem.FtSecondaryButton
-import app.fieldtick.designsystem.FtTonalButton
-import app.fieldtick.model.UnitFormat
-import app.fieldtick.sessions.ui.TrimStartEndSection
-import app.fieldtick.sessions.ui.rememberShareTrimState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,11 +42,11 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -91,24 +84,31 @@ import app.fieldtick.car.CarPhase
 import app.fieldtick.car.CarStartBlock
 import app.fieldtick.car.CarSurveyState
 import app.fieldtick.car.RevisitPin
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtBanner
-import app.fieldtick.designsystem.FtBannerAction
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtSection
 import app.fieldtick.designsystem.FtStatusChip
 import app.fieldtick.designsystem.FtSupportingText
 import app.fieldtick.designsystem.FtSwitchRow
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtTone
 import app.fieldtick.designsystem.LevelColors
-import app.fieldtick.model.AlarmLevel
 import app.fieldtick.live.LiveFormat
+import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.prefs.CarTheme
-import kotlinx.coroutines.launch
+import app.fieldtick.sessions.ui.TrimStartEndSection
+import app.fieldtick.sessions.ui.rememberShareTrimState
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
+import kotlinx.coroutines.launch
 
 /** What the stateless car screen can ask for. */
 class CarScreenActions(
@@ -197,7 +197,7 @@ fun CarScreen(ui: CarScreenUi, actions: CarScreenActions, modifier: Modifier = M
         }
     }
     if (ui.confirmReplace) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = actions.onDismissReplace,
             title = { Text(stringResource(R.string.car_replace_title)) },
             text = { Text(stringResource(R.string.car_replace_body)) },

@@ -1,13 +1,13 @@
 package app.fieldtick.detector.scinticore
 
-import app.fieldtick.detector.framing.Checksums
+import app.fieldtick.codec.Checksums
 import app.fieldtick.detector.testkit.SimulatedStreamPeer
 import app.fieldtick.detector.testkit.StreamPeerLink
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlinx.coroutines.delay
 import kotlin.math.exp
 import kotlin.random.Random
+import kotlinx.coroutines.delay
 
 /**
  * Simulated ScintiCore DPU (RP2040) at the far end of a [app.fieldtick.detector.testkit.LoopbackStreamTransport],

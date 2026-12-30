@@ -92,6 +92,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.connectedToggleButtonShapes
+import app.fieldtick.signal.spectrum.NuclideCatalog
 import app.fieldtick.signal.spectrum.EnergyResolution
 import app.fieldtick.signal.spectrum.Series
 import app.fieldtick.spectrum.plot.CursorSteps
@@ -129,6 +130,7 @@ fun SpectrumScreen(
     val colors = rememberSpectrumColors(state.highContrast)
     var showReset by rememberSaveable { mutableStateOf(false) }
     var showSave by rememberSaveable { mutableStateOf(false) }
+    var infoNuclide by rememberSaveable { mutableStateOf<String?>(null) }
     CompositionLocalProvider(LocalHighContrast provides state.highContrast) {
     Scaffold(
         modifier = modifier,
@@ -175,7 +177,7 @@ fun SpectrumScreen(
                 EmptySpectrum(state, actions, Modifier.fillMaxSize())
             } else if (landscape) {
                 Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PlotCard(state, actions, plotState, colors, plotHeight = null, showChips = false, modifier = Modifier.weight(1f).fillMaxHeight())
+                    PlotCard(state, actions, plotState, colors, plotHeight = null, showChips = false, onNuclide = { infoNuclide = it }, modifier = Modifier.weight(1f).fillMaxHeight())
                     Column(
                         Modifier.width(sideWidth).fillMaxHeight().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -183,7 +185,7 @@ fun SpectrumScreen(
                         Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = cardBorder()) {
                             Column(Modifier.padding(vertical = 8.dp)) { PlotOptions(state, actions, colors) }
                         }
-                        SidePanel(state, actions, colors, onReset = { showReset = true }, onSave = { showSave = true })
+                        SidePanel(state, actions, colors, onReset = { showReset = true }, onSave = { showSave = true }, onNuclide = { infoNuclide = it })
                     }
                 }
             } else {
@@ -192,13 +194,14 @@ fun SpectrumScreen(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    PlotCard(state, actions, plotState, colors, plotHeight = plotH, modifier = Modifier.fillMaxWidth())
-                    SidePanel(state, actions, colors, onReset = { showReset = true }, onSave = { showSave = true })
+                    PlotCard(state, actions, plotState, colors, plotHeight = plotH, onNuclide = { infoNuclide = it }, modifier = Modifier.fillMaxWidth())
+                    SidePanel(state, actions, colors, onReset = { showReset = true }, onSave = { showSave = true }, onNuclide = { infoNuclide = it })
                 }
             }
         }
     }
     }
+    infoNuclide?.let { id -> NuclideCatalog.facts(id) }?.let { facts -> IsotopeInfoSheet(facts, onDismiss = { infoNuclide = null }) }
     if (showReset && !state.isSnapshot) ResetDialog(onDismiss = { showReset = false }, onConfirm = { showReset = false; actions.onResetSpectrum() })
     if (showSave && !state.isSnapshot) SaveSnapshotDialog(
         defaultName = state.defaultSnapshotName,
@@ -224,7 +227,7 @@ private fun subtitle(s: SpectrumUiState): String {
 }
 
 @Composable
-private fun SidePanel(state: SpectrumUiState, actions: SpectrumActions, colors: SpectrumColors, onReset: () -> Unit, onSave: () -> Unit) {
+private fun SidePanel(state: SpectrumUiState, actions: SpectrumActions, colors: SpectrumColors, onReset: () -> Unit, onSave: () -> Unit, onNuclide: (String) -> Unit) {
     val sp = state.spectrum ?: return
     StatsRow(sp, showEnergy = !state.uncalibrated, gross = state.view.subtractBackground && state.subtractionAvailable)
     // Channel numbers are not energies: no isotope hint or K/U/Th card until the energy calibration is done.
@@ -244,6 +247,7 @@ private fun SidePanel(state: SpectrumUiState, actions: SpectrumActions, colors: 
         referenceCount = state.kuthReferences,
         geometry = state.kuthGeometry,
         actions = actions,
+        onNuclide = onNuclide,
     )
     ControlsCard(state, actions, onReset, onSave)
 }
@@ -259,6 +263,7 @@ private fun PlotCard(
     plotState: SpectrumPlotState,
     colors: SpectrumColors,
     plotHeight: Dp?,
+    onNuclide: (String) -> Unit,
     modifier: Modifier = Modifier,
     showChips: Boolean = true,
 ) {
@@ -315,6 +320,7 @@ private fun PlotCard(
                 colors = colors,
                 modifier = plotMod.padding(horizontal = 8.dp),
                 description = plotDescription(state),
+                onNuclideTap = onNuclide,
             )
             PlotControls(plotState, model, peaks, Modifier.padding(horizontal = 8.dp))
             if (showChips) {

@@ -59,6 +59,7 @@ import app.fieldtick.data.doselog.DoseLogCsv
 import app.fieldtick.data.doselog.DoseReport
 import app.fieldtick.data.doselog.DoseSource
 import app.fieldtick.designsystem.FtBanner
+import app.fieldtick.designsystem.FtDoseComparison
 import app.fieldtick.designsystem.FtEmptyState
 import app.fieldtick.designsystem.FtHeroValue
 import app.fieldtick.designsystem.FtMetricTile
@@ -187,6 +188,7 @@ internal fun DoseLogContent(state: DoseLogUiState, vm: DoseLogViewModel, onOpenS
         } else {
             item("totals") { Totals(report, locale) }
             item("compare") { Comparison(report, c.backgroundMicroSvH, locale, usvh) }
+            item("everyday") { FtDoseComparison(report.sinceStart) }
             item("chart") { MonthChart(report, state.today, locale) }
             item("top") { TopSessions(report, locale, onOpenSession) }
             item("sources") { Sources(report) }
@@ -411,6 +413,8 @@ private fun TopSessions(report: DoseReport, locale: Locale, onOpenSession: (Long
 private fun Sources(report: DoseReport) {
     Column(verticalArrangement = Arrangement.spacedBy(FtSpacing.xs)) {
         FtSupportingText(stringResource(R.string.ft_dl_sources, report.deviceCounterSessions, report.integratedSessions))
+        // QA pass 1: one session read 0.012 µSv in Records and 0.010 here; both are right, the counter just starts at its first reading
+        if (report.deviceCounterSessions > 0) FtSupportingText(stringResource(R.string.ft_dl_sources_note))
         if (report.excludedImported > 0) {
             FtSupportingText(stringResource(R.string.ft_dl_excluded, report.excludedImported))
         }

@@ -31,6 +31,7 @@
     <string name="ft_dl_source_integrated">Integrated from readings</string>
     <string name="ft_dl_source_reset">counter was reset</string>
     <string name="ft_dl_sources">Dose source: the detector’s own counter in %1$d sessions, integrated from readings in %2$d.</string>
+    <string name="ft_dl_sources_note">The detector’s counter can read slightly differently from the sum shown in Records, which is integrated from the readings of the session.</string>
     <string name="ft_dl_excluded">Imported sessions not counted: %1$d.</string>
     <string name="ft_dl_set_header_counting">Counting</string>
     <string name="ft_dl_set_start">Start date</string>

@@ -21,7 +21,9 @@ import app.fieldtick.app
 import app.fieldtick.designsystem.FtBanner
 import app.fieldtick.designsystem.FtTone
 import app.fieldtick.ui.connect.BatteryExemption
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * Battery optimisation is only ever a recommendation (Play policy flags apps that request the exemption
@@ -51,7 +53,9 @@ fun rememberBatteryRecommendation(): (@Composable () -> Unit)? {
     val context = LocalContext.current
     val survey by context.app.graph.state.collectAsStateWithLifecycle()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var dismissed by remember { mutableStateOf(BatteryRecommendation.dismissed(context)) }
+    // Starts hidden and reads the stored choice off the main thread (the first SharedPreferences read is disk I/O).
+    var dismissed by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { dismissed = withContext(Dispatchers.IO) { BatteryRecommendation.dismissed(context) } }
     var exempt by remember { mutableStateOf(BatteryExemption.isExempt(context)) }
     LaunchedEffect(survey.isRunning) {
         while (survey.isRunning) {

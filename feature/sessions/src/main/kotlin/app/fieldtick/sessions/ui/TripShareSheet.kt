@@ -2,8 +2,8 @@ package app.fieldtick.sessions.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -17,11 +17,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,16 +32,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.export.TrimSpec
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.model.ExportTarget
 import app.fieldtick.sessions.model.GroupShareLines
-import app.fieldtick.sessions.model.TripShareOptions
 import app.fieldtick.sessions.model.TrimWalkSource
-import app.fieldtick.export.TrimSpec
+import app.fieldtick.sessions.model.TripShareOptions
 
 /**
  * "Share trip…": one `.fieldtick` file with the selected walks, their finds and optionally photos and spectra,
@@ -71,7 +70,7 @@ fun TripShareSheet(
     /** The app's map preview for the trim control (null = a plain sketch). */
     trimMap: TrimMapSlot? = null,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    FtModalSheet(onDismissRequest = onDismiss, scrollContent = false, padContent = false) {
         TripShareContent(
             sessionCount, defaultTitle, initialAuthor, onConfirm, Modifier.navigationBarsPadding().imePadding(), groupPeople, groupPublicLines,
             defaultBlurMeters, trimDefault, trimWalks, trimMap,

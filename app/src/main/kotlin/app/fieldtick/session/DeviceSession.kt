@@ -10,12 +10,7 @@ import app.fieldtick.audiopulse.android.AudioInputInfo
 import app.fieldtick.audiopulse.android.AudioInputTransport
 import app.fieldtick.ble.BtSppTransport
 import app.fieldtick.ble.GattTransport
-import app.fieldtick.model.coroutines.runCatchingCancellable
-import app.fieldtick.usb.OpenableTransport
-import app.fieldtick.usb.UsbBulkTransport
-import app.fieldtick.usb.UsbDeviceMonitor
-import app.fieldtick.usb.UsbProbeTables
-import app.fieldtick.usb.UsbSerialTransport
+import app.fieldtick.codec.toHex
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.Channel as LinkChannel
 import app.fieldtick.detector.DetectorClock
@@ -35,37 +30,50 @@ import app.fieldtick.detector.InboundPacket
 import app.fieldtick.detector.LinkDiagnosticKind
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.MtuTooSmallException
+import app.fieldtick.detector.Parity
 import app.fieldtick.detector.RawFrame
 import app.fieldtick.detector.SerialPortConfigurable
-import app.fieldtick.detector.Parity
 import app.fieldtick.detector.SimulatedDetectorDriver
 import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.UnsupportedCapabilityException
-import app.fieldtick.detector.hasUsbLink
-import app.fieldtick.detector.linegeiger.LineGeigerConfig
-import app.fieldtick.detector.linegeiger.LineGeigerDriver
 import app.fieldtick.detector.UnsupportedFirmwareException
+import app.fieldtick.detector.hasUsbLink
 import app.fieldtick.detector.lan.GenericJsonHttpConfig
 import app.fieldtick.detector.lan.GenericJsonHttpDriver
 import app.fieldtick.detector.lan.HttpPollTransport
 import app.fieldtick.detector.lan.TcpTransport
 import app.fieldtick.detector.lan.URadMonitorDriver
 import app.fieldtick.detector.lan.URadMonitorProtocol
-import app.fieldtick.lan.LocalNetworkPermission
-import app.fieldtick.lan.WifiStreamLock
+import app.fieldtick.detector.linegeiger.LineGeigerConfig
+import app.fieldtick.detector.linegeiger.LineGeigerDriver
 import app.fieldtick.engine.PositionChoice
 import app.fieldtick.engine.SurveyClock
 import app.fieldtick.engine.SystemSurveyClock
+import app.fieldtick.lan.LocalNetworkPermission
+import app.fieldtick.lan.WifiStreamLock
 import app.fieldtick.model.GeoFix
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.Sample
 import app.fieldtick.model.TransportKind
+import app.fieldtick.model.coroutines.runCatchingCancellable
+import app.fieldtick.usb.OpenableTransport
+import app.fieldtick.usb.UsbBulkTransport
+import app.fieldtick.usb.UsbDeviceMonitor
+import app.fieldtick.usb.UsbProbeTables
+import app.fieldtick.usb.UsbSerialTransport
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.CopyOnWriteArrayList
+import javax.net.SocketFactory
+import kotlin.math.sqrt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -77,15 +85,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import java.util.concurrent.CopyOnWriteArrayList
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import javax.net.SocketFactory
-import kotlin.math.sqrt
 
 /** What the session connects to. [driverId] picks the driver in the [DriverRegistry]. */
 sealed interface Target {
@@ -1173,6 +1174,7 @@ class DeviceSession(
                     unsupportedFirmware = e is UnsupportedFirmwareException
                     mtuTooSmall = e is MtuTooSmallException
                     linkMaybeMute = linkMaybeMute(e)
+                    if (linkMaybeMute) gatt?.logContextBeforeStall()
                     val msg = if (unsupportedFirmware) "unsupported firmware: ${e.message} — update the detector with its vendor's app" else e.message
                     if (e !is BluetoothOffException) log("link error: ${e.javaClass.simpleName}: $msg")
                     val problem = when (val ev = terminalEvent) {
@@ -1499,8 +1501,6 @@ class DeviceSession(
         private fun secs(ms: Long): String = "%.1f".format(java.util.Locale.ROOT, ms / 1000.0)
 
         private fun Map<String, Int>.inc(key: String): Map<String, Int> = toMutableMap().also { it[key] = (it[key] ?: 0) + 1 }
-
-        private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
 
         /**
          * A driver reading as a [Sample], or null when it has no usable count rate. Fields the detector doesn't

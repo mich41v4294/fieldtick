@@ -7,7 +7,9 @@ import android.hardware.usb.UsbManager
 import android.os.SystemClock
 import app.fieldtick.FieldTickApp
 import app.fieldtick.R
+import app.fieldtick.codec.toHex
 import app.fieldtick.detector.DiscoveredEndpoint
+import app.fieldtick.model.FileStamp
 import app.fieldtick.ui.connect.SurveyPermissions
 import app.fieldtick.ui.detectoradd.CaptureFacts
 import app.fieldtick.ui.detectoradd.CaptureGroup
@@ -19,6 +21,8 @@ import app.fieldtick.ui.detectoradd.RequestCandidate
 import app.fieldtick.ui.detectoradd.ReviewGroup
 import app.fieldtick.ui.detectoradd.WrittenCapture
 import app.fieldtick.ui.diagnostics.AppDiagnosticsFiles
+import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,9 +35,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.withContext
-import app.fieldtick.model.FileStamp
-import java.time.ZoneId
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Real capture engine behind the detector request flow (see docs/design/DETECTOR_REQUEST_FLOW.md section 6.1).

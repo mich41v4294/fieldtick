@@ -3,7 +3,6 @@ package app.fieldtick.settings.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtIconButton
@@ -49,7 +49,7 @@ fun RestoreDefaultsMenu(page: SettingsDestination, actions: SettingsActions, det
     if (confirm) {
         val name = stringResource(RestoreDefaults.titleRes(page))
         val body = stringResource(R.string.restore_defaults_body)
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text(stringResource(R.string.restore_defaults_title, name)) },
             text = { Text(if (detail.isNullOrBlank()) body else "$detail\n\n$body") },

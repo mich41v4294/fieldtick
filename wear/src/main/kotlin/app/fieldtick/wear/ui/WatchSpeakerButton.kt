@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,7 +30,7 @@ import app.fieldtick.wear.logic.WatchSpeakerRules
 @Composable
 fun WatchSpeakerButton(scope: TransformingLazyColumnItemScope, spec: TransformationSpec, prefs: WatchPrefs) {
     val context = LocalContext.current
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberWearHaptics()
     val mode by prefs.speaker.collectAsStateWithLifecycle()
     val status by WatchAudio.status.collectAsStateWithLifecycle()
     val modeText = stringResource(speakerModeName(mode))
@@ -45,7 +43,7 @@ fun WatchSpeakerButton(scope: TransformingLazyColumnItemScope, spec: Transformat
         onClick = {
             val next = WatchSpeakerRules.next(mode)
             WatchAudio.setMode(context, next)
-            haptics.performHapticFeedback(if (next == WatchSpeakerMode.OFF) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+            haptics.toggle(next != WatchSpeakerMode.OFF)
         },
         modifier = Modifier.fillMaxWidth().transformedHeight(scope, spec),
         transformation = with(scope) { SurfaceTransformation(spec) },

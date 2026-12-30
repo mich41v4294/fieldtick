@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import app.fieldtick.designsystem.FtAlertDialog
-import app.fieldtick.model.LevelPalette
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.UnitFormat
 import app.fieldtick.sessions.ui.TrimStartEndSection
 import app.fieldtick.sessions.ui.rememberShareTrimState
@@ -102,6 +102,7 @@ import app.fieldtick.designsystem.FtSwitchRow
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtTone
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.LevelPalette
 import app.fieldtick.live.LiveFormat
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.prefs.CarTheme

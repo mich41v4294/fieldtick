@@ -67,7 +67,6 @@ import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSlider
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.connectedToggleButtonShapes
-import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.sessions.R

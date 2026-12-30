@@ -1,18 +1,9 @@
 package app.fieldtick.sessions.ui
 
 import app.fieldtick.designsystem.FtCard
-import app.fieldtick.designsystem.FtAlertDialog
-import app.fieldtick.designsystem.levelColor
-import app.fieldtick.export.ShareTrim
-import app.fieldtick.export.TrimSpec
-import app.fieldtick.model.UnitFormat
-import app.fieldtick.sessions.model.TrimWalk
-import app.fieldtick.sessions.model.TrimWalkSource
-import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtChartLegendItem
 import app.fieldtick.designsystem.FtLegendDot
 import app.fieldtick.designsystem.FtLegendLine
-import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -106,10 +97,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.FtCheckbox
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtDoseComparison
+import app.fieldtick.designsystem.FtSnackbarHost
+import app.fieldtick.designsystem.FtCheckbox
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
@@ -117,7 +111,11 @@ import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.connectedToggleButtonShapes
+import app.fieldtick.designsystem.levelColor
+import app.fieldtick.export.ShareTrim
+import app.fieldtick.export.TrimSpec
 import app.fieldtick.model.AlarmLevel
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.model.profile.ElevationSource
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.chart.ProfileAxis
@@ -131,6 +129,8 @@ import app.fieldtick.sessions.model.SessionHeader
 import app.fieldtick.sessions.model.SessionsDisplay
 import app.fieldtick.sessions.model.TimelineEvent
 import app.fieldtick.sessions.model.TimelineKind
+import app.fieldtick.sessions.model.TrimWalk
+import app.fieldtick.sessions.model.TrimWalkSource
 import app.fieldtick.sessions.model.TripShareOptions
 import app.fieldtick.sessions.photo.PhotoImage
 import app.fieldtick.sessions.playback.LocalSessionPlayback

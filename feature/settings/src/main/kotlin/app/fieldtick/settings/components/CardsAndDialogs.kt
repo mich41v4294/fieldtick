@@ -2,7 +2,6 @@
 
 package app.fieldtick.settings.components
 
-import app.fieldtick.designsystem.FtAlertDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -19,9 +18,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -49,6 +48,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtOnContainerButton
@@ -71,8 +71,8 @@ fun NoticeCard(
     icon: ImageVector = when (kind) {
         NoticeKind.INFO -> Icons.Rounded.Info
         NoticeKind.SUCCESS -> Icons.Rounded.CheckCircle
-        NoticeKind.WARNING -> Icons.Rounded.WarningAmber
-        NoticeKind.ERROR -> Icons.Rounded.ErrorOutline
+        NoticeKind.WARNING -> Icons.Rounded.Warning
+        NoticeKind.ERROR -> Icons.Rounded.Error
     },
     actions: (@Composable () -> Unit)? = null,
 ) {
@@ -136,7 +136,7 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     destructive: Boolean = true,
-    icon: ImageVector? = Icons.Rounded.WarningAmber,
+    icon: ImageVector? = Icons.Rounded.Warning,
 ) {
     FtAlertDialog(
         onDismissRequest = onDismiss,

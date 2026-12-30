@@ -18,11 +18,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
@@ -70,6 +71,8 @@ import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtBackButton
+import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.levelColor
 import app.fieldtick.live.LiveFormat
 import app.fieldtick.live.LiveTheme
@@ -78,7 +81,6 @@ import app.fieldtick.live.R
 import app.fieldtick.model.AlarmLevel
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtScreenScaffold
 import app.fieldtick.designsystem.FtBarBehavior
 
@@ -342,7 +344,7 @@ private fun ColumnScope.BackgroundStep(state: RockWizardUiState) {
                     when {
                         capture != null -> Icons.Rounded.PlayArrow
                         state.background == WizardBackground.OK -> Icons.Rounded.Verified
-                        else -> Icons.Rounded.WarningAmber
+                        else -> Icons.Rounded.Warning
                     },
                     null,
                     tint = color,
@@ -519,7 +521,7 @@ private fun ColumnScope.ResultStep(state: RockWizardUiState, actions: RockWizard
     }
     Surface(shape = CircleShape, color = badgeColor.copy(alpha = 0.2f), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(if (compliant == false) Icons.Rounded.WarningAmber else Icons.Rounded.Verified, null, tint = badgeColor, modifier = Modifier.size(20.dp))
+            Icon(if (compliant == false) Icons.Rounded.Warning else Icons.Rounded.Verified, null, tint = badgeColor, modifier = Modifier.size(20.dp))
             Text(
                 when (compliant) {
                     true -> stringResource(R.string.rw_result_standard) + " · " + stringResource(R.string.rw_protocol)
@@ -566,7 +568,7 @@ private fun ColumnScope.ResultStep(state: RockWizardUiState, actions: RockWizard
     r.repeat?.let { rep ->
         val pct = (if (rep.differencePct >= 0) "+" else "−") + abs(rep.differencePct).roundToInt() + "\u00A0%"
         Banner(
-            if (rep.reproducible) Icons.Rounded.Verified else Icons.Rounded.WarningAmber,
+            if (rep.reproducible) Icons.Rounded.Verified else Icons.Rounded.Warning,
             if (rep.reproducible) stringResource(R.string.rw_result_repeat_ok, pct) else stringResource(R.string.rw_result_repeat_bad, pct),
             if (rep.reproducible) levelColor(AlarmLevel.NONE) else levelColor(AlarmLevel.NOTICE),
         )
@@ -605,7 +607,7 @@ private fun FlagChip(f: WizardFlag) {
     val color = if (f.blocking) levelColor(AlarmLevel.WARNING) else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(shape = CircleShape, color = color.copy(alpha = 0.14f)) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (f.blocking) Icon(Icons.Rounded.WarningAmber, null, Modifier.size(16.dp), tint = color)
+            if (f.blocking) Icon(Icons.Rounded.Warning, null, Modifier.size(16.dp), tint = color)
             Text(stringResource(flagText(f)), style = MaterialTheme.typography.labelLarge)
         }
     }

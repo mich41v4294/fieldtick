@@ -7,6 +7,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.fieldtick.FieldTickApp
 import app.fieldtick.MainActivity
+import app.fieldtick.notify.FieldTickNotification
 import app.fieldtick.R
 import app.fieldtick.engine.AlarmNotifier
 import app.fieldtick.model.AlarmLevel
@@ -62,8 +63,7 @@ class AndroidAlarmNotifier(private val context: Context) : AlarmNotifier {
             context, 2, Intent(context, RadiacodeService::class.java).setAction(RadiacodeService.ACTION_ACK),
             PendingIntent.FLAG_IMMUTABLE,
         )
-        val n = NotificationCompat.Builder(context, FieldTickApp.CHANNEL_ALARM)
-            .setSmallIcon(R.drawable.ic_stat_radiation)
+        val n = FieldTickNotification.base(context, FieldTickApp.CHANNEL_ALARM, level)
             .setContentTitle(title) // already localised (EngineTexts)
             .setContentText(text)
             .setCategory(NotificationCompat.CATEGORY_ALARM)

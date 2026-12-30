@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.TimerOff
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -419,7 +420,7 @@ internal fun LazyListScope.deviceUnsupportedSection(state: DeviceUiState) {
         row {
             ContentRow(
                 it,
-                leading = { FtRowIcon(Icons.Rounded.WarningAmber, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                leading = { FtRowIcon(Icons.Rounded.Warning, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             ) {
                 Text(
                     stringResource(R.string.device_unsupported_body, missing.map { id -> stringResource(id) }.joinToString(", ")),
@@ -447,7 +448,7 @@ internal fun LazyListScope.deviceDeveloperSection(state: DeviceUiState, open: (D
             row {
                 ContentRow(
                     it,
-                    leading = { FtRowIcon(if (w.verified) Icons.Rounded.Code else Icons.Rounded.WarningAmber, tint = if (w.verified) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error) },
+                    leading = { FtRowIcon(if (w.verified) Icons.Rounded.Code else Icons.Rounded.Warning, tint = if (w.verified) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error) },
                     supporting = {
                         Text(
                             stringResource(

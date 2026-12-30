@@ -7,6 +7,7 @@ import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.fieldtick.MainActivity
+import app.fieldtick.notify.FieldTickNotification
 import app.fieldtick.R
 import app.fieldtick.engine.WatchPort
 import app.fieldtick.group.GroupRepository
@@ -158,14 +159,13 @@ class GroupNotifier(
     ) {
         if (!NotificationChannels.canPost(context, channel)) return
         val open = PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val b = NotificationCompat.Builder(context, channel)
-            .setSmallIcon(R.drawable.ic_stat_radiation)
+        val b = FieldTickNotification.base(context, channel)
             .setContentTitle(title).setContentText(text)
             .setCategory(NotificationCompat.CATEGORY_SOCIAL)
             // Names and places stay off the lock screen; the watch only gets what the group mirroring sends explicitly.
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(
-                NotificationCompat.Builder(context, channel).setSmallIcon(R.drawable.ic_stat_radiation)
+                FieldTickNotification.base(context, channel)
                     .setContentTitle(context.getString(R.string.ft_gnotif_public_activity)).setLocalOnly(true).build(),
             )
             .setLocalOnly(true)

@@ -7,6 +7,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import app.fieldtick.notify.FieldTickNotification
 import app.fieldtick.R
 import app.fieldtick.notify.NotificationChannels
 import app.fieldtick.engine.android.AndroidAlarmNotifier
@@ -32,8 +33,7 @@ class SavedRequestWorker(context: Context, params: WorkerParameters) : Coroutine
 
     private fun post(context: Context, count: Int, days: Int) {
         val text = context.resources.getQuantityString(R.plurals.dreq_notif_text, count, count, days)
-        val n = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_radiation)
+        val n = FieldTickNotification.base(context, CHANNEL)
             .setContentTitle(context.getString(R.string.dreq_notif_title))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))

@@ -5,16 +5,7 @@ import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
-import app.fieldtick.designsystem.FtAlertDialog
-import app.fieldtick.designsystem.FtSnackbarHost
 import app.fieldtick.designsystem.FtCard
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import app.fieldtick.designsystem.levelColor
-import app.fieldtick.model.AlarmLevel
-import app.fieldtick.model.UnitFormat
-import app.fieldtick.signal.spectrum.HintConfidence
-import app.fieldtick.signal.spectrum.MainChain
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -80,6 +71,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -88,8 +82,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtBackButton
+import app.fieldtick.designsystem.FtDialogConfirmButton
+import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtSnackbarHost
+import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.levelColor
 import app.fieldtick.export.ZhavaMista
+import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.DoseRateUnit
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.card.FindCardRequest
 import app.fieldtick.sessions.format.SessionFormat
@@ -114,10 +117,9 @@ import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.common.visibilityLabel
 import app.fieldtick.model.FindVisibility
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
+import app.fieldtick.signal.spectrum.HintConfidence
+import app.fieldtick.signal.spectrum.MainChain
 import kotlinx.coroutines.launch
-import app.fieldtick.designsystem.FtDialogConfirmButton
-import app.fieldtick.designsystem.FtDialogDismissButton
-import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtScreenScaffold
 
 /** Callbacks of [FindDetailScreen]; all default to no-ops. */

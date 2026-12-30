@@ -16,9 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -40,6 +38,7 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SuccessConfirmationDialog
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.SwitchButton
+import app.fieldtick.wear.ui.components.WearActionButton
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.confirmationDialogCurvedText
 import androidx.wear.compose.material3.lazy.TransformationSpec
@@ -89,7 +88,7 @@ object WatchActions {
 @Composable
 fun ActionsScreen(prefs: WatchPrefs, inFront: Boolean = true) {
     val context = LocalContext.current
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberWearHaptics()
     // Only the few frame fields the buttons show: a new frame (1 Hz) recomposes the list only when one changes.
     val latestState = LiveStore.latest.collectAsStateWithLifecycle()
     val f by remember { derivedStateOf { ActionsFrameUi.of(latestState.value) } }
@@ -105,14 +104,14 @@ fun ActionsScreen(prefs: WatchPrefs, inFront: Boolean = true) {
     var shownFailure by remember { mutableIntStateOf(R.string.confirm_failed) }
     LaunchedEffect(outcome) {
         when (outcome) {
-            SendResult.SENT -> haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            SendResult.SENT -> haptics.confirm()
             SendResult.NO_PHONE -> {
                 shownFailure = R.string.confirm_no_phone
-                haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                haptics.reject()
             }
             SendResult.FAILED -> {
                 shownFailure = R.string.confirm_failed
-                haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                haptics.reject()
             }
             null -> Unit
         }
@@ -231,7 +230,7 @@ fun ActionsScreen(prefs: WatchPrefs, inFront: Boolean = true) {
                     checked = geiger,
                     onCheckedChange = {
                         prefs.setHapticGeiger(it)
-                        haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                        haptics.toggle(it)
                     },
                     modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
                     transformation = SurfaceTransformation(spec),
@@ -324,14 +323,8 @@ private fun ActionButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth().transformedHeight(scope, spec),
-        transformation = with(scope) { SurfaceTransformation(spec) },
-        colors = ButtonDefaults.filledTonalButtonColors(),
-        icon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize)) },
-        secondaryLabel = secondary?.let { { Text(stringResource(it)) } },
-        label = { Text(stringResource(label)) },
+    WearActionButton(
+        scope, spec, icon, stringResource(label), onClick,
+        secondary = secondary?.let { stringResource(it) }, enabled = enabled,
     )
 }

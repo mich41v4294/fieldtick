@@ -149,16 +149,16 @@ private fun CompactBody(p: WidgetPresentation, t: WidgetTexts) {
             if (narrow) {
                 // Two cells (about 94 dp inside) have no room for the unit beside the value: it sits under it, smaller. The unit is always shown.
                 Column {
-                    ValueText(p, 18.sp)
-                    Text(p.unit.orEmpty(), style = secondary(9.sp), maxLines = 1)
+                    ValueText(p, WidgetType.valueNarrow)
+                    Text(p.unit.orEmpty(), style = secondary(WidgetType.unitNarrow), maxLines = 1)
                 }
             } else {
-                ValueText(p, 26.sp)
+                ValueText(p, WidgetType.valueCompact)
                 Spacer(GlanceModifier.width(4.dp))
-                Text(p.unit.orEmpty(), style = secondary(12.sp), maxLines = 1)
+                Text(p.unit.orEmpty(), style = secondary(WidgetType.label), maxLines = 1)
             }
         } else {
-            Text(t.status, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = if (narrow) 13.sp else 16.sp, fontWeight = FontWeight.Medium), maxLines = 2)
+            Text(t.status, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = if (narrow) WidgetType.statusNarrow else WidgetType.status, fontWeight = FontWeight.Medium), maxLines = 2)
         }
     }
 }
@@ -175,17 +175,17 @@ private fun FullBody(p: WidgetPresentation, t: WidgetTexts, wide: Boolean, short
         if (p.freshness != WidgetFreshness.IDLE) Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             LevelShape(p, 16.dp)
             Spacer(GlanceModifier.width(6.dp))
-            Text(t.level, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+            Text(t.level, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = WidgetType.label, fontWeight = FontWeight.Medium), maxLines = 1)
             if (short && p.value != null && wide) {
                 Spacer(GlanceModifier.width(8.dp))
-                Text(t.status, style = secondary(12.sp), maxLines = 1)
+                Text(t.status, style = secondary(WidgetType.label), maxLines = 1)
             }
         }
         Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
             if (p.value != null) {
-                ValueText(p, if (short) 26.sp else 34.sp)
+                ValueText(p, if (short) WidgetType.valueCompact else WidgetType.valueFull)
                 Spacer(GlanceModifier.width(4.dp))
-                Text(p.unit.orEmpty(), style = secondary(if (short) 12.sp else 13.sp), maxLines = 1)
+                Text(p.unit.orEmpty(), style = secondary(if (short) WidgetType.label else WidgetType.unitFull), maxLines = 1)
                 p.trend?.takeIf { it != Trend.STEADY }?.let { trend ->
                     Spacer(GlanceModifier.width(4.dp))
                     Image(
@@ -196,10 +196,10 @@ private fun FullBody(p: WidgetPresentation, t: WidgetTexts, wide: Boolean, short
                     )
                 }
             } else {
-                Text(t.status, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = if (short) 16.sp else 18.sp, fontWeight = FontWeight.Medium), maxLines = 2)
+                Text(t.status, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = if (short) WidgetType.status else WidgetType.statusFull, fontWeight = FontWeight.Medium), maxLines = 2)
             }
         }
-        if (p.value != null && !short) Text(t.status, style = secondary(12.sp), maxLines = 1)
+        if (p.value != null && !short) Text(t.status, style = secondary(WidgetType.label), maxLines = 1)
         Spacer(GlanceModifier.height(if (short) 2.dp else 6.dp))
         Buttons(p, wide, startNeedsApp)
     }
@@ -334,4 +334,33 @@ internal object WidgetInsets {
         (radius.value * 0.29f).coerceIn(4f, 10f).dp
 
     fun cornerInset(context: android.content.Context): androidx.compose.ui.unit.Dp = inset(cornerRadius(context))
+}
+
+/**
+ * The widget's text sizes, named once (Glance has no Material typography to read from; the launcher scales sp itself). The
+ * values are the ones the 2x1 to 4x2 layouts were fitted with, so change them together with the widget screenshots.
+ */
+private object WidgetType {
+    /** The reading in a two-cell widget, where the unit sits under it. */
+    val valueNarrow = 18.sp
+
+    /** The reading beside its unit (compact widgets, and short full-size ones). */
+    val valueCompact = 26.sp
+
+    /** The reading in a full-height widget. */
+    val valueFull = 34.sp
+
+    /** The unit under the reading in a two-cell widget. */
+    val unitNarrow = 9.sp
+
+    /** The unit in a full-height widget. */
+    val unitFull = 13.sp
+
+    /** Level name, status line and the unit beside the reading. */
+    val label = 12.sp
+
+    /** The status as the only text (no reading yet): narrow compact, regular compact or short, and full height. */
+    val statusNarrow = 13.sp
+    val status = 16.sp
+    val statusFull = 18.sp
 }

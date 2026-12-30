@@ -41,11 +41,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -59,13 +59,13 @@ import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.levelColor
 import app.fieldtick.designsystem.levelInk
-import app.fieldtick.service.formatDose
 import app.fieldtick.engine.HistoryPoint
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.engine.WatchInfo
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.LinkState
 import app.fieldtick.model.UnitFormat
+import app.fieldtick.service.formatDose
 import kotlin.math.max
 
 data class DebugActions(

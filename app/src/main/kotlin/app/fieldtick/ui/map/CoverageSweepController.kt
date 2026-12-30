@@ -3,6 +3,7 @@ package app.fieldtick.ui.map
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.fieldtick.map.MapPalette
 import app.fieldtick.audio.speech.GuidanceSpeech
 import app.fieldtick.audio.speech.GuideTurn
 import app.fieldtick.model.coroutines.runCatchingCancellable
@@ -342,7 +343,7 @@ internal class CoverageSweepController(
     /** Name of an area made from the outing's shared plan (localized by the screen). */
     var groupAreaName: String = "Group area"
 
-    var colors: CoverageColors = CoverageColors(0xFF1565C0.toInt(), 0xFF9E9E9E.toInt(), 0xFF1565C0.toInt(), listOf(0xFFE65100.toInt(), 0xFF6A1B9A.toInt(), 0xFF2E7D32.toInt(), 0xFFAD1457.toInt()))
+    var colors: CoverageColors = CoverageColors(MapPalette.COVERAGE, 0xFF9E9E9E.toInt(), MapPalette.COVERAGE, listOf(0xFFE65100.toInt(), 0xFF6A1B9A.toInt(), 0xFF2E7D32.toInt(), 0xFFAD1457.toInt()))
 
     private var viewport: MapViewport? = null
     private var position: MapPosition? = null

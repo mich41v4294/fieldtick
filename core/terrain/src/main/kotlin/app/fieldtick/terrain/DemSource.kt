@@ -14,7 +14,7 @@ data class Bbox(val south: Double, val west: Double, val north: Double, val east
 
     /** Area in square kilometres (flat approximation). */
     val areaKm2: Double
-        get() = latSpan * 111.195 * lonSpan * 111.195 * Math.cos(Math.toRadians((south + north) / 2))
+        get() = latSpan * app.fieldtick.geo.Geo.METERS_PER_DEG_LAT / 1000.0 * lonSpan * app.fieldtick.geo.Geo.metersPerDegLon((south + north) / 2) / 1000.0
 }
 
 enum class DemProtocol {

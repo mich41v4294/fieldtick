@@ -82,7 +82,7 @@ class GeoMathTest {
     @Test
     fun `local projection is metric and circle has the right radius`() {
         val proj = LocalProjection(50.0, 14.0)
-        assertThat(proj.y(50.0 + 1.0 / 111_320.0)).isWithin(1e-6).of(1.0)
+        assertThat(proj.y(50.0 + 1.0 / app.fieldtick.geo.Geo.METERS_PER_DEG_LAT)).isWithin(1e-6).of(1.0)
         assertThat(proj.lat(proj.y(50.123))).isWithin(1e-12).of(50.123)
         assertThat(proj.lon(proj.x(14.456))).isWithin(1e-12).of(14.456)
         val ring = proj.circle(50.0, 14.0, 20.0, 36)

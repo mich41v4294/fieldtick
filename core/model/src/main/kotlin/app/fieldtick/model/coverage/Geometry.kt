@@ -23,18 +23,17 @@ data class GeoPolygon(val outer: List<GeoPoint>, val holes: List<List<GeoPoint>>
 }
 
 /**
- * Local flat-earth metre plane around an origin (x east, y north). Longitude differences are wrapped into
- * [-180, 180) so a polygon or a walk across the antimeridian stays contiguous. Accurate to well under a metre per
- * kilometre, which is what a prospecting area needs; it is not a general-purpose projection.
+ * Local flat-earth metre plane around an origin (x east, y north); the maths lives in `:core:geo`
+ * ([app.fieldtick.geo.LocalProjection]). This wrapper keeps the coverage API (`toPoint`, [Pt], the companion helpers).
  */
 class LocalProjection(val originLat: Double, val originLon: Double) {
-    private val mPerLon = METERS_PER_DEG * cos(Math.toRadians(originLat)).coerceAtLeast(1e-6)
+    private val g = app.fieldtick.geo.LocalProjection(originLat, originLon)
 
-    fun x(lon: Double): Double = wrapLonDelta(lon - originLon) * mPerLon
-    fun y(lat: Double): Double = (lat - originLat) * METERS_PER_DEG
+    fun x(lon: Double): Double = g.x(lon)
+    fun y(lat: Double): Double = g.y(lat)
 
-    fun lon(x: Double): Double = wrapLon(originLon + x / mPerLon)
-    fun lat(y: Double): Double = (originLat + y / METERS_PER_DEG).coerceIn(-90.0, 90.0)
+    fun lon(x: Double): Double = g.lon(x)
+    fun lat(y: Double): Double = g.lat(y)
 
     fun toPoint(p: GeoPoint) = Pt(x(p.lon), y(p.lat))
     fun toGeo(p: Pt) = GeoPoint(lat(p.y), lon(p.x))
@@ -43,61 +42,29 @@ class LocalProjection(val originLat: Double, val originLon: Double) {
 
     companion object {
         /** Metres per degree of latitude on the mean-radius sphere (6 371 008.8 m). */
-        const val METERS_PER_DEG = 111_195.0
+        const val METERS_PER_DEG = app.fieldtick.geo.Geo.METERS_PER_DEG_LAT
 
-        fun wrapLonDelta(d: Double): Double {
-            var v = d % 360.0
-            if (v >= 180.0) v -= 360.0
-            if (v < -180.0) v += 360.0
-            return v
-        }
+        fun wrapLonDelta(d: Double): Double = app.fieldtick.geo.Geo.wrapLonDelta(d)
 
-        fun wrapLon(lon: Double): Double = wrapLonDelta(lon)
+        fun wrapLon(lon: Double): Double = app.fieldtick.geo.Geo.wrapLon(lon)
 
         /** Local projection centred on the bounding box of [points] (longitudes taken relative to the first point). */
         fun around(points: List<GeoPoint>): LocalProjection {
-            require(points.isNotEmpty())
-            val lon0 = points.first().lon
-            var minLat = Double.MAX_VALUE
-            var maxLat = -Double.MAX_VALUE
-            var minD = Double.MAX_VALUE
-            var maxD = -Double.MAX_VALUE
-            for (p in points) {
-                minLat = minOf(minLat, p.lat)
-                maxLat = maxOf(maxLat, p.lat)
-                val d = wrapLonDelta(p.lon - lon0)
-                minD = minOf(minD, d)
-                maxD = maxOf(maxD, d)
-            }
-            return LocalProjection((minLat + maxLat) / 2, wrapLon(lon0 + (minD + maxD) / 2))
+            val c = app.fieldtick.geo.LocalProjection.around(points)
+            return LocalProjection(c.originLat, c.originLon)
         }
     }
 }
 
 /** Distances and bearings on the sphere (haversine); independent of the map module. */
 object Geo {
-    private const val R = 6_371_008.8
+    fun distanceM(a: GeoPoint, b: GeoPoint): Double = app.fieldtick.geo.Geo.distanceM(a, b)
 
-    fun distanceM(a: GeoPoint, b: GeoPoint): Double = distanceM(a.lat, a.lon, b.lat, b.lon)
-
-    fun distanceM(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        val p1 = Math.toRadians(lat1)
-        val p2 = Math.toRadians(lat2)
-        val dp = p2 - p1
-        val dl = Math.toRadians(LocalProjection.wrapLonDelta(lon2 - lon1))
-        val h = sin(dp / 2) * sin(dp / 2) + cos(p1) * cos(p2) * sin(dl / 2) * sin(dl / 2)
-        return 2 * R * atan2(sqrt(h), sqrt(1 - h))
-    }
+    fun distanceM(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double =
+        app.fieldtick.geo.Geo.distanceM(lat1, lon1, lat2, lon2)
 
     /** Initial great-circle bearing from [a] to [b], degrees clockwise from true north in [0, 360). */
-    fun bearingDeg(a: GeoPoint, b: GeoPoint): Double {
-        val p1 = Math.toRadians(a.lat)
-        val p2 = Math.toRadians(b.lat)
-        val dl = Math.toRadians(LocalProjection.wrapLonDelta(b.lon - a.lon))
-        val y = sin(dl) * cos(p2)
-        val x = cos(p1) * sin(p2) - sin(p1) * cos(p2) * cos(dl)
-        return (Math.toDegrees(atan2(y, x)) + 360.0) % 360.0
-    }
+    fun bearingDeg(a: GeoPoint, b: GeoPoint): Double = app.fieldtick.geo.Geo.bearingDeg(a, b)
 
     /** Signed smallest angle from [reference] to [target], (-180, 180], positive = clockwise (to the right). */
     fun relativeDeg(target: Double, reference: Double): Double {
@@ -107,15 +74,8 @@ object Geo {
         return d
     }
 
-    fun destination(from: GeoPoint, bearingDeg: Double, distanceM: Double): GeoPoint {
-        val br = Math.toRadians(bearingDeg)
-        val d = distanceM / R
-        val p1 = Math.toRadians(from.lat)
-        val l1 = Math.toRadians(from.lon)
-        val p2 = kotlin.math.asin(sin(p1) * cos(d) + cos(p1) * sin(d) * cos(br))
-        val l2 = l1 + atan2(sin(br) * sin(d) * cos(p1), cos(d) - sin(p1) * sin(p2))
-        return GeoPoint(Math.toDegrees(p2), LocalProjection.wrapLon(Math.toDegrees(l2)))
-    }
+    fun destination(from: GeoPoint, bearingDeg: Double, distanceM: Double): GeoPoint =
+        app.fieldtick.geo.Geo.destination(from, bearingDeg, distanceM)
 
     /** Whether [p] lies inside [polygon] (even-odd across the outer ring and the holes), in a local metre plane. */
     fun contains(polygon: GeoPolygon, p: GeoPoint): Boolean {

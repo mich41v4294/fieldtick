@@ -1,5 +1,6 @@
 package app.fieldtick.terrain
 
+import app.fieldtick.geo.Geo
 import app.fieldtick.model.coverage.GeoPolygon
 import app.fieldtick.model.terrain.DemGrid
 import app.fieldtick.model.terrain.TerrainInfo
@@ -48,8 +49,8 @@ class DemFetcher(
         val lons = polygon.outer.map { it.lon }
         if (lons.max() - lons.min() > 1.0) return null
         val midLat = (lats.min() + lats.max()) / 2
-        val dLat = MARGIN_M / 111_195.0
-        val dLon = MARGIN_M / (111_195.0 * cos(Math.toRadians(midLat)).coerceAtLeast(1e-3))
+        val dLat = MARGIN_M / Geo.METERS_PER_DEG_LAT
+        val dLon = MARGIN_M / (Geo.METERS_PER_DEG_LAT * cos(Math.toRadians(midLat)).coerceAtLeast(1e-3))
         return Bbox((lats.min() - dLat).coerceAtLeast(-90.0), lons.min() - dLon, (lats.max() + dLat).coerceAtMost(90.0), lons.max() + dLon)
     }
 
@@ -134,8 +135,8 @@ class DemFetcher(
         // Resample to a lat/lon grid at the pixel size of the tiles.
         val midLat = (box.south + box.north) / 2
         val pxM = 156_543.03392 * cos(Math.toRadians(midLat)) / (1 shl z)
-        val rows = ceil(box.latSpan * 111_195.0 / pxM).toInt().coerceIn(2, DemGrid.MAX_CELLS_PER_SIDE)
-        val cols = ceil(box.lonSpan * 111_195.0 * cos(Math.toRadians(midLat)) / pxM).toInt().coerceIn(2, DemGrid.MAX_CELLS_PER_SIDE)
+        val rows = ceil(box.latSpan * Geo.METERS_PER_DEG_LAT / pxM).toInt().coerceIn(2, DemGrid.MAX_CELLS_PER_SIDE)
+        val cols = ceil(box.lonSpan * Geo.METERS_PER_DEG_LAT * cos(Math.toRadians(midLat)) / pxM).toInt().coerceIn(2, DemGrid.MAX_CELLS_PER_SIDE)
         val dLat = box.latSpan / rows
         val dLon = box.lonSpan / cols
         val zOut = FloatArray(rows * cols)
@@ -195,8 +196,8 @@ class DemFetcher(
         /** Columns, rows and the ground cell size: native resolution, coarser when the 2000-cell cap requires it. */
         fun gridSize(box: Bbox, resM: Double): Triple<Int, Int, Double> {
             val midLat = (box.south + box.north) / 2
-            val heightM = box.latSpan * 111_195.0
-            val widthM = box.lonSpan * 111_195.0 * cos(Math.toRadians(midLat))
+            val heightM = box.latSpan * Geo.METERS_PER_DEG_LAT
+            val widthM = box.lonSpan * Geo.METERS_PER_DEG_LAT * cos(Math.toRadians(midLat))
             // Square pixels in degrees (what ArcGIS expects for the aspect of the box): the finer axis sets the count.
             var cell = resM
             while (true) {

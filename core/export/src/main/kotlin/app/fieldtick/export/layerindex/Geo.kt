@@ -42,9 +42,9 @@ internal object Geo {
     fun morton(lat: Double, lon: Double): Int = morton(tileX(lon), tileY(lat))
 
     /** Planar metres around [lat0Deg] (equirectangular), accurate enough for sub-pixel simplification. */
-    fun kxMetersPerDegLon(lat0Deg: Double): Double = cos(Math.toRadians(lat0Deg)) * 111_320.0
+    fun kxMetersPerDegLon(lat0Deg: Double): Double = app.fieldtick.geo.Geo.metersPerDegLon(lat0Deg)
 
-    const val KY_METERS_PER_DEG_LAT = 110_540.0
+    const val KY_METERS_PER_DEG_LAT = app.fieldtick.geo.Geo.METERS_PER_DEG_LAT
 
     /** Metres covered by one screen pixel at [zoom] (512 px tiles, as MapLibre) at latitude [latDeg]. */
     fun metersPerPixel(latDeg: Double, zoom: Double): Double =

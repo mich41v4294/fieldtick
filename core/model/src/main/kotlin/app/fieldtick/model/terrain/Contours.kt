@@ -131,26 +131,7 @@ internal object Contours {
     }
 
     private fun dp(pts: List<V2>, tol: Double): List<V2> {
-        val keep = BooleanArray(pts.size)
-        keep[0] = true
-        keep[pts.size - 1] = true
-        val stack = ArrayDeque<IntArray>()
-        stack.addLast(intArrayOf(0, pts.size - 1))
-        while (stack.isNotEmpty()) {
-            val (s, e) = stack.removeLast()
-            if (e <= s + 1) continue
-            var maxD = -1.0
-            var idx = -1
-            for (i in s + 1 until e) {
-                val dist = pointSegDist(pts[i], pts[s], pts[e])
-                if (dist > maxD) { maxD = dist; idx = i }
-            }
-            if (maxD > tol) {
-                keep[idx] = true
-                stack.addLast(intArrayOf(s, idx))
-                stack.addLast(intArrayOf(idx, e))
-            }
-        }
+        val keep = app.fieldtick.geo.Simplify.mask(DoubleArray(pts.size) { pts[it].x }, DoubleArray(pts.size) { pts[it].y }, tol)
         return pts.filterIndexed { i, _ -> keep[i] }
     }
 

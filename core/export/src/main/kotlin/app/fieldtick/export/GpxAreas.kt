@@ -1,12 +1,12 @@
 package app.fieldtick.export
 
+import app.fieldtick.geo.Geo
 import app.fieldtick.model.CustomMapArea
 import app.fieldtick.model.CustomMapLayer
 import app.fieldtick.model.CustomMapPathKind
 import app.fieldtick.model.CustomMapPoint
 import app.fieldtick.model.CustomMapSegment
 import java.io.InputStream
-import kotlin.math.cos
 import kotlin.math.hypot
 
 /**
@@ -28,8 +28,8 @@ object GpxAreas {
     /** Closure class of a segment of [count] points from (lat0, lon0) to (lat1, lon1). */
     fun closure(count: Int, lat0: Double, lon0: Double, lat1: Double, lon1: Double): Int {
         if (count < MIN_POINTS) return NOT_CLOSED
-        val dy = (lat1 - lat0) * 110_540.0
-        val dx = (lon1 - lon0) * 111_320.0 * cos(Math.toRadians((lat0 + lat1) / 2))
+        val dy = (lat1 - lat0) * Geo.METERS_PER_DEG_LAT
+        val dx = (lon1 - lon0) * Geo.metersPerDegLon((lat0 + lat1) / 2)
         val d = hypot(dx, dy)
         return when {
             d <= EXACT_M -> EXACT

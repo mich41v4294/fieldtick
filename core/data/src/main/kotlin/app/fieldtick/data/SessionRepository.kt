@@ -357,6 +357,6 @@ class SessionRepository internal constructor(
 
     internal companion object {
         const val PAGE = 2_000
-        const val METERS_PER_DEG_LAT = 111_195.08
+        const val METERS_PER_DEG_LAT = app.fieldtick.geo.Geo.METERS_PER_DEG_LAT
     }
 }

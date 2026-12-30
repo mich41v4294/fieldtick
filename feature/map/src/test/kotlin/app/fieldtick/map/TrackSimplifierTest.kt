@@ -39,7 +39,7 @@ class TrackSimplifierTest {
         for (w in kept.zipWithNext()) {
             val (a, b) = w
             for (i in a + 1 until b) {
-                val d2 = TrackSimplifier.segDist2(proj.x(lons[i]), proj.y(lats[i]), proj.x(lons[a]), proj.y(lats[a]), proj.x(lons[b]), proj.y(lats[b]))
+                val d2 = app.fieldtick.geo.Simplify.segmentDistance2(proj.x(lons[i]), proj.y(lats[i]), proj.x(lons[a]), proj.y(lats[a]), proj.x(lons[b]), proj.y(lats[b]))
                 assertThat(Math.sqrt(d2)).isAtMost(eps + 1e-9)
             }
         }

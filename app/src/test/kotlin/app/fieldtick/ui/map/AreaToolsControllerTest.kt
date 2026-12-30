@@ -161,6 +161,8 @@ class AreaToolsControllerTest {
         c.setCircleRadius(60.0)
         c.saveCircle("Pond")
         waitFor("saved") { c.ui.areas.any { it.name == "Pond" } }
+        // The save coroutine opens the panel after the list updates; editing before that would be overwritten by it.
+        waitFor("panel") { c.ui.mode is CoverageMode.AreaPanel }
         val id = c.ui.areas.single().id
         assertThat(c.ui.areas.single().kind).isEqualTo(AreaKind.CIRCLE)
         c.startEditing(id)

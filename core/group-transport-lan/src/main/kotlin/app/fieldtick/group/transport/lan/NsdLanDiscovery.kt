@@ -3,8 +3,8 @@ package app.fieldtick.group.transport.lan
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
+import app.fieldtick.codec.Hex
 import app.fieldtick.group.GroupHint
-import app.fieldtick.group.Hex
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

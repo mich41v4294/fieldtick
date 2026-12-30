@@ -1,5 +1,6 @@
 package app.fieldtick.group
 
+import app.fieldtick.codec.Hex
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 

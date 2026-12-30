@@ -1,5 +1,6 @@
 package app.fieldtick.model.board
 
+import app.fieldtick.codec.Csv
 import java.util.Locale
 
 /** CSV of a leaderboard set for sharing (Drive, e-mail, a spreadsheet). Numbers use a dot and no locale grouping. */
@@ -37,10 +38,6 @@ object LeaderboardCsv {
         BoardKind.HOTTEST -> String.format(Locale.ROOT, "%.3f", v)
     }
 
-    /** RFC 4180 quoting, plus a leading apostrophe against spreadsheet formula injection (`=`, `+`, `-`, `@`). */
-    internal fun cell(raw: String): String {
-        var s = raw.replace('\n', ' ').replace('\r', ' ')
-        if (s.isNotEmpty() && s[0] in "=+-@\t") s = "'$s"
-        return if (s.any { it == ',' || it == '"' }) "\"" + s.replace("\"", "\"\"") + "\"" else s
-    }
+    /** Line breaks become spaces (one row per entry), then the shared CSV rule: RFC 4180 quoting plus the formula guard. */
+    internal fun cell(raw: String): String = Csv.field(raw.replace('\n', ' ').replace('\r', ' '))
 }

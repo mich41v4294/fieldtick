@@ -1,5 +1,7 @@
 package app.fieldtick.group
 
+import app.fieldtick.codec.Hex
+
 /** Event type numbers on the wire (section 4.3). */
 object EventType {
     const val PROFILE = 1

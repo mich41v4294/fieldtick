@@ -32,7 +32,6 @@ import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.NoticeKind
 import app.fieldtick.detector.ReadingStamper
 import app.fieldtick.detector.SpectrumInfo
-import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.UsbId
 import app.fieldtick.detector.UsbMatcher
 import app.fieldtick.detector.framing.FramerOutput
@@ -145,15 +144,7 @@ class OpenGammaConnection(
                 }
             }
         }
-        transport.setLinkListener { event ->
-            when (event) {
-                is TransportEvent.Disconnected -> abort("link lost: ${event.reason}")
-                is TransportEvent.Detached -> abort("device detached: ${event.reason}")
-                is TransportEvent.PermissionLost -> abort("permission lost: ${event.reason}")
-                is TransportEvent.BlockedWhileLocked -> abort(event.reason)
-                is TransportEvent.MtuChanged -> Unit
-            }
-        }
+        abortOnLinkEvents(transport)
     }
 
     private fun handleLine(raw: String) {
@@ -400,14 +391,13 @@ class OpenGammaConnection(
         }
     }
 
+    override suspend fun settingsValues(): Map<String, String> = settings
+
     @Suppress("UNCHECKED_CAST")
     override suspend fun <R> perform(command: DetectorCommand<R>): R = when (command) {
         is DetectorCommand.ReadSpectrum -> readSpectrum() as R
         DetectorCommand.ResetSpectrum -> resetSpectrum() as R
-        DetectorCommand.ReadFirmwareInfo -> firmwareInfo() as R
-        is DetectorCommand.ReadDiagnostics -> diagnostics() as R
-        DetectorCommand.ReadSettingsSnapshot -> DeviceSettingsSnapshot(identity!!, env.clock.wallMs(), settings) as R
-        else -> throw IllegalStateException("${command.name} reached perform() without capability")
+        else -> super.perform(command)
     }
 
     private suspend fun readSpectrum(): DetectorSpectrum {
@@ -436,23 +426,18 @@ class OpenGammaConnection(
         }
     }
 
-    private fun firmwareInfo() = FirmwareInfo(
-        components = identity!!.firmware,
+    override suspend fun readFirmwareInfo() = FirmwareInfo(
+        components = ident.firmware,
         details = info.fields.map { (k, v) -> DiagnosticEntry("info.$k", k, v) },
         updatePath = FirmwareUpdatePath.Unknown,
     )
 
-    private fun diagnostics(): DetectorDiagnostics {
-        val id = identity!!
+    override suspend fun readDiagnostics(experimental: Boolean): DetectorDiagnostics {
+        val id = ident
         return DetectorDiagnostics(
             identity = id,
             sections = listOf(
-                DiagnosticSection(DiagnosticSectionId.IDENTITY, listOf(
-                    DiagnosticEntry(DiagnosticKeys.VENDOR, "Vendor", id.vendor),
-                    DiagnosticEntry(DiagnosticKeys.MODEL, "Model", id.model),
-                    DiagnosticEntry(DiagnosticKeys.SERIAL, "Serial", id.serial, sensitive = true),
-                    DiagnosticEntry(DiagnosticKeys.DRIVER, "Driver", driverId),
-                )),
+                identitySection("Serial"),
                 DiagnosticSection(DiagnosticSectionId.FIRMWARE, listOf(
                     DiagnosticEntry(DiagnosticKeys.FW_APPLICATION, "Firmware", id.applicationFirmware?.version ?: "unknown"),
                 )),
@@ -470,7 +455,7 @@ class OpenGammaConnection(
                     DiagnosticEntry("link.polls", "Spectrum polls", "$polls"),
                 )),
             ),
-            firmware = firmwareInfo(),
+            firmware = readFirmwareInfo(),
             registers = null,
             configurationText = if (settings.isEmpty()) null else settings.entries.joinToString("\n") { "${it.key}: ${it.value}" },
             collectedAtWallMs = env.clock.wallMs(),

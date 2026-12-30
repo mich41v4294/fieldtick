@@ -1,5 +1,6 @@
 package app.fieldtick.printing
 
+import app.fieldtick.prefs.InMemoryKeyValueStore
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.brother.BrotherModel
@@ -34,8 +35,7 @@ class BrotherPrinterStoreTest {
     }
 
     @Test fun storeKeepsPrintersAndTheDefault() {
-        val ctx = ApplicationProvider.getApplicationContext<Context>()
-        val prefs = ctx.getSharedPreferences("test_printers_${System.nanoTime()}", Context.MODE_PRIVATE)
+        val prefs = InMemoryKeyValueStore()
         val store = BrotherPrinterStore(prefs)
         assertThat(store.printers.value).isEmpty()
         val first = store.add(wifi.copy(id = ""))

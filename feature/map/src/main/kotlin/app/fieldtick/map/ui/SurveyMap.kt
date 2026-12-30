@@ -280,7 +280,15 @@ private fun MapLibreSurface(
                     .bearing(if (start != null) initialBearing else 0.0)
                     .build(),
             )
-        MapView(context, options).apply { onCreate(null) }
+        // A MapView can only be created on the main thread and its native engine opens its cache database there: unavoidable, once per
+        // map, so StrictMode must not flag it (same as FieldTickMaps.init; QA pass 1 counted 15 reports at this line).
+        val policy = android.os.StrictMode.getThreadPolicy()
+        android.os.StrictMode.setThreadPolicy(android.os.StrictMode.ThreadPolicy.Builder(policy).permitDiskReads().permitDiskWrites().build())
+        try {
+            MapView(context, options).apply { onCreate(null) }
+        } finally {
+            android.os.StrictMode.setThreadPolicy(policy)
+        }
     }
     MapViewLifecycle(mapView, lifecycleOwner.lifecycle, context)
     // Everything below is per-MapView: a new MapView starts with fresh overlays and builders.

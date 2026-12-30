@@ -1,5 +1,6 @@
 package app.fieldtick.feedback
 
+import app.fieldtick.appinfo.AppInfo
 import android.content.Context
 import android.os.Build
 import app.fieldtick.engine.SurveyState
@@ -12,7 +13,7 @@ import app.fieldtick.model.feedback.IssueFacts
  * a Bluetooth address, a position or a name; [GitHubIssues] sanitises every value again.
  */
 fun issueFacts(context: Context, survey: SurveyState? = null, summary: String = "", zipAttached: Boolean? = null): IssueFacts {
-    val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
+    val version = AppInfo.of(context).versionName
     val device = survey?.device
     val phone = listOf(Build.MANUFACTURER, Build.MODEL).filter { !it.isNullOrBlank() }.joinToString(" ")
     return IssueFacts(

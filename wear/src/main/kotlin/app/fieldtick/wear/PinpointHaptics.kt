@@ -15,7 +15,7 @@ object PinpointHaptics {
     }
 
     fun play(context: Context, cue: PinpointCue) {
-        val vib: Vibrator? = if (Build.VERSION.SDK_INT >= 31) {
+        val vib: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             context.getSystemService(VibratorManager::class.java)?.defaultVibrator
         } else {
             @Suppress("DEPRECATION")

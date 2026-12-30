@@ -2,6 +2,7 @@
 
 package app.fieldtick.settings.components
 
+import app.fieldtick.designsystem.FtAlertDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -21,7 +22,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -138,7 +138,7 @@ fun ConfirmDialog(
     destructive: Boolean = true,
     icon: ImageVector? = Icons.Rounded.WarningAmber,
 ) {
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         icon = icon?.let { { Icon(it, contentDescription = null) } },
         title = { Text(title) },
@@ -175,7 +175,7 @@ fun NumberInputDialog(
         parsed == null -> stringResource(R.string.error_not_a_number)
         else -> validate(parsed)
     }
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -237,7 +237,7 @@ fun TextInputDialog(
 ) {
     var text by rememberSaveable { mutableStateOf(initial) }
     val error = validate(text.trim())
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -276,7 +276,7 @@ fun <T> ChoiceDialog(
     supporting: (@Composable (T) -> String?)? = null,
     enabled: (T) -> Boolean = { true },
 ) {
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {

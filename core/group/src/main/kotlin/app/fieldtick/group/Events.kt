@@ -427,7 +427,7 @@ object EventCodec {
                     val id = OutingId.of(r.raw(16)); val kc = r.raw(8); val ws = readWraps(r); val meta = r.bytes(MAX_SEALED_META)
                     if (meta.size < 12 + 16) return null
                     GroupEvent.OutingStarted(writer, seq, hlc, id, "", 0L, kc, ws, meta)
-                } else GroupEvent.OutingStarted(writer, seq, hlc, OutingId.of(r.raw(16)), NameSanitizer.clean(r.str(Limits.MAX_NAME), 24, "Outing"), r.svarint(), r.raw(8), readWraps(r))
+                } else GroupEvent.OutingStarted(writer, seq, hlc, OutingId.of(r.raw(16)), NameSanitizer.cleanOuting(r.str(Limits.MAX_NAME)), r.svarint(), r.raw(8), readWraps(r))
                 EventType.OUTING_LEAVE -> GroupEvent.OutingLeft(writer, seq, hlc, r.u8())
                 EventType.OUTING_JOIN -> GroupEvent.OutingJoined(writer, seq, hlc)
                 EventType.MEMBERSHIP -> when (r.u8()) {
@@ -481,7 +481,7 @@ object EventCodec {
     /** (name, start) of opened outing metadata; null when it does not parse. */
     fun decodeOutingMeta(plain: ByteArray): Pair<String, Long>? = try {
         val r = ByteReader(plain)
-        val name = NameSanitizer.clean(r.str(Limits.MAX_NAME), 24, "Outing"); val start = r.svarint()
+        val name = NameSanitizer.cleanOuting(r.str(Limits.MAX_NAME)); val start = r.svarint()
         if (r.atEnd) name to start else null
     } catch (_: WireException) { null } catch (_: IllegalArgumentException) { null }
 

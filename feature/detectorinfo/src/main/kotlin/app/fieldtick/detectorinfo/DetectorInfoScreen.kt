@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Refresh
@@ -30,7 +29,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -66,6 +64,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.StaticChip
 import app.fieldtick.detector.DetectorDiagnostics
 import app.fieldtick.detector.DetectorIdentity
@@ -77,6 +77,7 @@ import app.fieldtick.detector.FirmwareTexts
 import app.fieldtick.detector.NoteKeys
 import app.fieldtick.detector.FirmwareUpdatePath
 import app.fieldtick.detector.RegisterRow
+import app.fieldtick.model.UnitFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -106,7 +107,7 @@ fun DetectorInfoScreen(state: DetectorInfoUiState, actions: DetectorInfoActions,
                 title = { Text(stringResource(R.string.dinfo_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 subtitle = d?.let { { Text(listOf(it.identity.vendor, it.identity.model).distinct().joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                 navigationIcon = {
-                    IconButton(onClick = actions::onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.dinfo_back)) }
+                    FtBackButton(actions::onBack)
                 },
                 actions = {
                     IconButton(onClick = actions::onRefresh, enabled = state.connected && !state.loading) {
@@ -491,7 +492,7 @@ private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, la
                     Text(stringResource(R.string.dinfo_return_changes, changes.size), style = MaterialTheme.typography.bodyMedium)
                     changes.take(16).forEach { c ->
                         Text(
-                            "${labels(c.key, c.key.removePrefix("reg."))}: ${c.before ?: "—"} → ${c.after ?: "—"}",
+                            "${labels(c.key, c.key.removePrefix("reg."))}: ${c.before ?: UnitFormat.DASH} → ${c.after ?: UnitFormat.DASH}",
                             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                         )
                     }
@@ -520,7 +521,7 @@ private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, la
         }
     }
     if (confirmCalibration) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { confirmCalibration = false },
             icon = { Icon(Icons.Rounded.WarningAmber, null) },
             title = { Text(stringResource(R.string.dinfo_return_calibration_q)) },
@@ -537,7 +538,7 @@ private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, la
 
 @Composable
 private fun HandOffDialog(path: FirmwareUpdatePath.VendorApp, installed: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.SystemUpdate, null) },
         title = { Text(stringResource(R.string.dinfo_handoff_title)) },

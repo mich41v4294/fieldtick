@@ -18,7 +18,7 @@ object QuickAccess {
      * on the main thread; Android 12 cannot be asked, so the user is pointed to the Quick Settings editor.
      */
     fun requestTile(context: Context, tile: QuickTile, onResult: (Int) -> Unit) {
-        if (Build.VERSION.SDK_INT < 33) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             onResult(R.string.widget_tile_old_android)
             return
         }

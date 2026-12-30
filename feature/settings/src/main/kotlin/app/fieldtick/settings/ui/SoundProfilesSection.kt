@@ -8,15 +8,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -41,11 +38,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.alarmsLabel
 import app.fieldtick.designsystem.displayName
-import app.fieldtick.designsystem.soundProfileIcon
 import app.fieldtick.designsystem.summary
 import app.fieldtick.model.AlarmSounds
 import app.fieldtick.model.AudioConfig
@@ -120,12 +117,12 @@ internal fun SoundProfileDialog(au: AudioConfig, id: String, onSave: (SoundProfi
     var move by rememberSaveable(id) { mutableIntStateOf(0) }
     val position = index + move
     val builtIn = original.copy(name = "").displayName()
-    AlertDialog(
+    FtAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.sound_profile_dialog_title)) },
         text = {
-            // Scrolls: at large font sizes the editor is taller than a phone in landscape.
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // The dialog body scrolls: at large font sizes the editor is taller than a phone in landscape.
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { if (it.length <= SoundProfiles.MAX_NAME) name = it.filter { c -> c != '|' && c != '\n' && c != '\t' } },

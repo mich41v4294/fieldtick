@@ -45,11 +45,7 @@ object LiveFormat {
     fun cps(cps: Double, locale: Locale = Locale.getDefault()): String = DoseFormat.cps(cps, locale).value
 
     /** "×1.4", "×12", "×240". */
-    fun ratio(ratio: Double, locale: Locale = Locale.getDefault()): String = when {
-        !ratio.isFinite() -> DASH
-        ratio < 9.95 -> "×" + fixed(ratio, 1, locale)
-        else -> "×" + grouped(ratio)
-    }
+    fun ratio(ratio: Double, locale: Locale = Locale.getDefault()): String = UnitFormat.ratio(ratio, locale)
 
     /**
      * Short device label for the status row when the full name doesn't fit: the model and the last
@@ -78,13 +74,7 @@ object LiveFormat {
     }
 
     /** Significance: "+4.2σ", "−0.8σ", "+38σ". */
-    fun sigma(sigma: Double, locale: Locale = Locale.getDefault()): String {
-        if (!sigma.isFinite()) return DASH
-        val sign = if (sigma < 0) "−" else "+"
-        val a = abs(sigma)
-        val body = if (a < 9.95) fixed(a, 1, locale) else grouped(a)
-        return "$sign${body}σ"
-    }
+    fun sigma(sigma: Double, locale: Locale = Locale.getDefault()): String = UnitFormat.sigma(sigma, locale, signed = true)
 
     /** Relative error "±4%" (integer percent, 1..999; unknown → "±?"). */
     fun relErr(pct: Double): String =

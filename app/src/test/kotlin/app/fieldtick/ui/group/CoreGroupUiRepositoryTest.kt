@@ -98,7 +98,7 @@ class CoreGroupUiRepositoryTest {
         return Fake(listOf(GroupSummary(group, members, outing, active = true)), members, sync, presence, outing)
     }
 
-    private fun repo(f: Fake, scope: TestScope) = CoreGroupUiRepository(f, scope.backgroundScope, flowOf(emptyList()), nowMs = { 20_000 })
+    private fun repo(f: Fake, scope: TestScope) = CoreGroupUiRepository(f, scope.backgroundScope, flowOf(emptyList()), nowMs = { 20_000 }, actionDispatcher = kotlinx.coroutines.Dispatchers.Unconfined)
 
     @Test fun `detail maps roster sync outing and ghost`() = runTest {
         val d = repo(fake(queued = 3), this).group(gid.hex).first()!!
@@ -120,7 +120,7 @@ class CoreGroupUiRepositoryTest {
     @Test fun `the outing card links my survey record of that outing`() = runTest {
         val none = repo(fake(), this).group(gid.hex).first()!!
         assertThat(none.outing!!.localSessionId).isNull()
-        val r = CoreGroupUiRepository(fake(), backgroundScope, flowOf(emptyList()), nowMs = { 20_000 }, outingSessions = flowOf(mapOf(outing.id.hex to 42L, id(99) to 7L)))
+        val r = CoreGroupUiRepository(fake(), backgroundScope, flowOf(emptyList()), nowMs = { 20_000 }, actionDispatcher = kotlinx.coroutines.Dispatchers.Unconfined, outingSessions = flowOf(mapOf(outing.id.hex to 42L, id(99) to 7L)))
         assertThat(r.group(gid.hex).first()!!.outing!!.localSessionId).isEqualTo(42L)
     }
 
@@ -136,7 +136,7 @@ class CoreGroupUiRepositoryTest {
 
     @Test fun `leaving or dissolving a group wipes the group data kept elsewhere, a refused action does not`() = runTest {
         var wiped = 0
-        val r = CoreGroupUiRepository(fake(), backgroundScope, flowOf(emptyList()), nowMs = { 20_000 }, onGroupGone = { wiped++ })
+        val r = CoreGroupUiRepository(fake(), backgroundScope, flowOf(emptyList()), nowMs = { 20_000 }, actionDispatcher = kotlinx.coroutines.Dispatchers.Unconfined, onGroupGone = { wiped++ })
         assertThat(r.leaveGroup(gid.hex)).isInstanceOf(GroupActionResult.Done::class.java)
         assertThat(wiped).isEqualTo(1)
         assertThat(r.dissolveGroup(gid.hex)).isInstanceOf(GroupActionResult.Done::class.java)
@@ -170,7 +170,7 @@ class CoreGroupUiRepositoryTest {
         val records = InMemoryPastGroupRecords()
         val key = app.fieldtick.model.board.ArchiveKeys.group(gid.hex)
         val r = CoreGroupUiRepository(
-            f, backgroundScope, flowOf(emptyList()), nowMs = { 20_000 }, onGroupGone = { gone++ }, past = records,
+            f, backgroundScope, flowOf(emptyList()), nowMs = { 20_000 }, actionDispatcher = kotlinx.coroutines.Dispatchers.Unconfined, onGroupGone = { gone++ }, past = records,
             deleteGroupData = { deleted += it; (f.groups as MutableStateFlow).value = emptyList() },
             stored = { g -> f.groups.value.any { it.group.id == g } }, archivedGroups = flowOf(mapOf(key to "Sunday walkers")), pendingPollMs = 1_000,
         )
@@ -193,7 +193,7 @@ class CoreGroupUiRepositoryTest {
     @Test fun `keep records the answer and a working group is never deleted`() = runTest {
         val deleted = mutableListOf<GroupId>()
         val records = InMemoryPastGroupRecords()
-        val r = CoreGroupUiRepository(fake(), backgroundScope, flowOf(emptyList()), nowMs = { 20_000 }, past = records, deleteGroupData = { deleted += it }, pendingPollMs = 1_000)
+        val r = CoreGroupUiRepository(fake(), backgroundScope, flowOf(emptyList()), nowMs = { 20_000 }, actionDispatcher = kotlinx.coroutines.Dispatchers.Unconfined, past = records, deleteGroupData = { deleted += it }, pendingPollMs = 1_000)
         r.keepFriendsData(gid.hex)
         assertThat(records.records.value.values.single().decision).isEqualTo(PastDecision.KEEP)
         r.deleteFriendsData(gid.hex) // still a member (e.g. the leave failed): nothing happens
@@ -204,7 +204,7 @@ class CoreGroupUiRepositoryTest {
     @Test fun `a group dissolved elsewhere or a removal wipes the group data kept outside the store`() = runTest {
         val f = fake()
         var gone = 0
-        CoreGroupUiRepository(f, backgroundScope, flowOf(emptyList()), nowMs = { 20_000 }, onGroupGone = { gone++ })
+        CoreGroupUiRepository(f, backgroundScope, flowOf(emptyList()), nowMs = { 20_000 }, actionDispatcher = kotlinx.coroutines.Dispatchers.Unconfined, onGroupGone = { gone++ })
         testScheduler.runCurrent()
         assertThat(gone).isEqualTo(0)
         (f.groups as MutableStateFlow).value = listOf(GroupSummary(group.copy(dissolved = true), members, null))
@@ -214,7 +214,7 @@ class CoreGroupUiRepositoryTest {
         // drop the declined proposals of a group I am still in)
         val f2 = Fake(listOf(GroupSummary(group, withMe(MemberState.REVOKED), null)), members, SyncStatus(), emptyMap(), null)
         var gone2 = 0
-        CoreGroupUiRepository(f2, backgroundScope, flowOf(emptyList()), nowMs = { 20_000 }, onGroupGone = { gone2++ })
+        CoreGroupUiRepository(f2, backgroundScope, flowOf(emptyList()), nowMs = { 20_000 }, actionDispatcher = kotlinx.coroutines.Dispatchers.Unconfined, onGroupGone = { gone2++ })
         testScheduler.runCurrent()
         assertThat(gone2).isEqualTo(0)
     }

@@ -19,6 +19,8 @@ internal object AlarmDetails {
         ratio: Double?,
         sigma: Double?,
         a: app.fieldtick.model.AlarmConfig,
+        /** The detector still flags an anomaly (the hero's badge): a hotspot alarm has not cleared whatever the σ now reads. */
+        hotspotActive: Boolean = false,
     ): Boolean = when (kind) {
         AlarmKind.DOSE_RATE -> doseRateMicroSvH?.takeIf { it.isFinite() }?.let {
             it < when (level) {
@@ -29,7 +31,7 @@ internal object AlarmDetails {
         } ?: false
         AlarmKind.RELATIVE -> ratio?.takeIf { it.isFinite() }
             ?.let { it < if (level >= AlarmLevel.WARNING) a.relativeHot else a.relativeInteresting } ?: false
-        AlarmKind.HOTSPOT -> sigma?.takeIf { it.isFinite() }?.let { it < a.hotspotSigma } ?: false
+        AlarmKind.HOTSPOT -> !hotspotActive && sigma?.takeIf { it.isFinite() }?.let { it < a.hotspotSigma } ?: false
         else -> false
     } && doseRateMicroSvH?.isFinite() == true
 }
@@ -66,7 +68,7 @@ class ResourceLiveStrings(private val context: Context) : LiveStrings {
         val a = settings.alarm
         // A latched alarm whose cause has gone says so instead of quoting numbers below its own threshold
         // ("now -0.4σ"): the banner stays until acknowledged, but never contradicts the reading.
-        if (r != null && AlarmDetails.hasCleared(item.kind, item.level, r.smoothedDoseRateMicroSvH, r.smoothedRatio ?: r.ratio, r.sigma, a)) {
+        if (r != null && AlarmDetails.hasCleared(item.kind, item.level, r.smoothedDoseRateMicroSvH, r.smoothedRatio ?: r.ratio, r.sigma, a, r.hotspotActive)) {
             return res.getString(R.string.ft_alarm_detail_cleared, LiveFormat.doseRateText(r.smoothedDoseRateMicroSvH, unit, locale))
         }
         return when (item.kind) {

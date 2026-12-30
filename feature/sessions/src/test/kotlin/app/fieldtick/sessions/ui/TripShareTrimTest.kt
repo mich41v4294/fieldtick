@@ -104,7 +104,8 @@ class TripShareTrimTest {
         thumb("Start of the shared part").performSemanticsAction(SemanticsActions.SetProgress) { it(240f) }
         thumb("End of the shared part").performSemanticsAction(SemanticsActions.SetProgress) { it(540f) }
         compose.waitForIdle()
-        compose.onNodeWithText("Cuts 510\u00A0m / 4\u00A0min from the start and 210\u00A0m / 1\u00A0min from the end.", substring = true).performScrollTo().assertExists()
+        // The curve is ~510 m / ~210 m long; the shared jitter filter (2 m steps, 8 m gate, confirmed) ends each part a few metres short, shown rounded to 10 m.
+        compose.onNodeWithText("Cuts 500\u00A0m / 4\u00A0min from the start and 200\u00A0m / 1\u00A0min from the end.", substring = true).performScrollTo().assertExists()
         thumb("Start of the shared part").assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "4\u00A0min cut from the start"))
         thumb("End of the shared part").assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "1\u00A0min cut from the end"))
         save("trip_share_trim_dragged_light")

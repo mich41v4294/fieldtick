@@ -16,7 +16,10 @@ import app.fieldtick.location.TrackBuilder
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.GeoFix
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -139,11 +142,6 @@ class SessionRepository internal constructor(
         )
     }
 
-    /** Finishes the active recording, if any. */
-    suspend fun finishActive(endWallMs: Long? = null) {
-        _active.value?.finish(endWallMs)
-    }
-
     /**
      * Crash recovery — call once on app start (before starting a new session). Every session without
      * `endWallMs` that is not the active one gets its stats recomputed from stored samples and is closed
@@ -191,12 +189,35 @@ class SessionRepository internal constructor(
                 }
                 prev = p
                 if (p.lat != null && p.lon != null) {
-                    track.add(GeoFix(p.wallMs, p.elapsedMs, p.lat, p.lon, p.accuracyM ?: Float.MAX_VALUE, p.altitudeM))
+                    track.add(GeoFix(p.wallMs, p.elapsedMs, p.lat, p.lon, p.accuracyM ?: Float.NaN, p.altitudeM))
                 }
             }
             after = page.last().rowId
         }
         sessions.updateStats(sessionId, maxDose, maxCps, dose, track.distanceM, count)
+    }
+
+    /**
+     * Recomputes the stored stats of every finished session with [recomputeStats] (the same code path as the detail
+     * view, so list and detail agree). The active recording is never touched; one failing session is logged and
+     * skipped. Cooperative: cancellation stops it between sessions. Returns the number of sessions recomputed.
+     */
+    suspend fun recomputeAllFinishedStats(onFailure: (Long, Throwable) -> Unit = { _, _ -> }): Int = withContext(io) {
+        var done = 0
+        for (id in sessions.finishedIds()) {
+            ensureActive()
+            if (_active.value?.sessionId == id) continue
+            try {
+                recomputeStats(id)
+                done++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onFailure(id, e)
+            }
+            yield()
+        }
+        done
     }
 
     fun observeSessions(): Flow<List<SessionSummary>> = sessions.observeSummaries()
@@ -210,7 +231,6 @@ class SessionRepository internal constructor(
     /** Your sessions that took part in a group outing. */
     fun observeGroupSessions(): Flow<List<Session>> = sessions.observeGroupSessions()
 
-    suspend fun sessionsOfGroupOuting(outingId: String): List<Session> = withContext(io) { sessions.forGroupOuting(outingId) }
     fun observeEvents(sessionId: Long): Flow<List<SessionEvent>> = eventDao.observe(sessionId)
     suspend fun events(sessionId: Long): List<SessionEvent> = withContext(io) { eventDao.all(sessionId) }
 
@@ -220,10 +240,6 @@ class SessionRepository internal constructor(
     /** Keyset page of samples (insertion order) for streaming large exports. */
     suspend fun samplesPage(sessionId: Long, afterRowId: Long = 0, limit: Int = PAGE): List<SamplePoint> =
         withContext(io) { sampleDao.page(sessionId, afterRowId, limit) }
-
-    /** Raw samples in a time window (e.g. the last minutes of a live session). */
-    fun observeSamples(sessionId: Long, fromMs: Long, toMs: Long = Long.MAX_VALUE): Flow<List<SamplePoint>> =
-        sampleDao.observeRange(sessionId, fromMs, toMs)
 
     /**
      * Chart data downsampled in SQL to at most ~[maxPoints] min/avg/max buckets over [fromMs, toMs].

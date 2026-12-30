@@ -46,4 +46,5 @@ internal fun dateTime(wallMs: Long): String {
 
 /** Time of day with seconds for log lines. */
 internal fun logTime(wallMs: Long, locale: Locale): String =
-    java.text.SimpleDateFormat("HH:mm:ss.SSS", locale).format(Date(wallMs))
+    java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss.SSS", locale)
+        .format(java.time.Instant.ofEpochMilli(wallMs).atZone(java.time.ZoneId.systemDefault()))

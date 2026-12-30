@@ -1,10 +1,12 @@
 package app.fieldtick.sessions.ui
 
-import androidx.compose.runtime.mutableIntStateOf
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.export.ShareTrim
 import app.fieldtick.export.TrimSpec
+import app.fieldtick.model.UnitFormat
 import app.fieldtick.sessions.model.TrimWalk
 import app.fieldtick.sessions.model.TrimWalkSource
+import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
@@ -72,7 +74,6 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WbTwilight
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -84,7 +85,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -156,6 +156,7 @@ import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtDoseComparison
 import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtTonalButton
 
@@ -265,7 +266,7 @@ fun SessionDetailScreen(
                         )
                     }
                 },
-                navigationIcon = { BackButton(actions::onBack) },
+                navigationIcon = { FtBackButton(actions::onBack) },
                 actions = {
                     if (h != null) {
                         IconButton(onClick = { showExport = true }) { Icon(Icons.Rounded.IosShare, stringResource(R.string.st_export)) }
@@ -438,7 +439,7 @@ fun SessionDetailScreen(
         }
         if (deleting) {
             var alsoFinds by rememberSaveable { mutableStateOf(false) }
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = { deleting = false },
                 icon = { Icon(Icons.Rounded.Delete, null) },
                 title = { Text(stringResource(R.string.st_delete_session_title)) },
@@ -559,7 +560,7 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
         { m -> StatTile(Icons.Rounded.Bolt, stringResource(R.string.st_max_cps), SessionFormat.cps(h.maxCps, locale), m, unit = "cps") },
         { m ->
             StatTile(
-                Icons.Rounded.Tune, stringResource(R.string.st_device), h.deviceModel.ifBlank { "—" }, m,
+                Icons.Rounded.Tune, stringResource(R.string.st_device), h.deviceModel.ifBlank { UnitFormat.DASH }, m,
                 supporting = listOfNotNull(h.deviceSerial.ifBlank { null }, h.firmware.ifBlank { null }?.let { "fw $it" }).joinToString(" · ").ifBlank { null },
             )
         },
@@ -575,6 +576,8 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
         }
     }
     }
+    // Nothing is drawn for a session without a usable dose.
+    FtDoseComparison(h.sessionDoseMicroSv, Modifier.padding(top = FtSpacing.s))
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

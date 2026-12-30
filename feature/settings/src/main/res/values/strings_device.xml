@@ -90,4 +90,9 @@
     <string name="device_forget_text">FieldTick disconnects and forgets the detector and its background measurement. Recorded sessions stay.</string>
     <string name="device_request_support">Request support for a detector</string>
     <string name="device_request_support_summary">Check, capture and send a privacy-checked report so your detector can be added</string>
+    <string name="device_value_header">Live reading</string>
+    <string name="device_value_display">Value display</string>
+    <string name="device_value_smoothed">Smoothed</string>
+    <string name="device_value_detector">As on the detector</string>
+    <string name="device_value_display_summary">Smoothed: steadier reading averaged over up to 10\u00A0s. As on the detector: the raw value the detector shows, updates every second and fluctuates more. Recordings and exports always keep the raw values.</string>
 </resources>

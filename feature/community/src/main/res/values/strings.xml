@@ -6,12 +6,10 @@
     <string name="cm_stat_ratio_typical">× typical background (%1$s)</string>
     <string name="cm_info_device">Device</string>
     <string name="cm_near_anchor">Near this place</string>
-    <string name="cm_back">Back</string>
     <string name="cm_close">Close</string>
     <string name="cm_by">by %1$s</string>
     <string name="cm_ago_now">just now</string>
     <string name="cm_search_hint">Search places, routes, spectra…</string>
-    <string name="cm_search_open">Search</string>
     <string name="cm_search_close">Close search</string>
     <string name="cm_search_online">Search on %1$s</string>
     <string name="cm_search_online_for">Search %2$s for “%1$s”</string>
@@ -19,7 +17,6 @@
     <string name="cm_search_local">On the map (offline)</string>
     <string name="cm_search_nothing">Nothing found.</string>
     <string name="cm_search_type_more">Type at least 2 letters. Matching places appear instantly; press Search to ask %1$s.</string>
-    <string name="cm_filters">Filters</string>
     <string name="cm_filter_dose">Dose rate</string>
     <string name="cm_filter_dose_any">any</string>
     <string name="cm_filter_types">Show</string>
@@ -32,8 +29,6 @@
     <string name="cm_device_any">Any</string>
     <string name="cm_filter_device_note">The map list of places carries no device names, so this applies to routes only.</string>
     <string name="cm_only_photos">Only places with photos</string>
-    <string name="cm_only_photos_short">Photos</string>
-    <string name="cm_heatmap">Heat map</string>
     <string name="cm_heatmap_long">Heat map instead of clusters</string>
     <string name="cm_filter_reset">Reset filters</string>
     <string name="cm_type_points">Places</string>
@@ -56,8 +51,6 @@
     <string name="cm_routes_need_zoom">Zoom in closer to list the routes recorded here.</string>
     <string name="cm_routes_none">No public routes here.</string>
     <string name="cm_routes_limit">Showing the first 30 routes; zoom in for more.</string>
-    <string name="cm_zoom_in">Zoom in</string>
-    <string name="cm_zoom_out">Zoom out</string>
     <string name="cm_near_me">Near me</string>
     <string name="cm_near_center">Near the map centre</string>
     <string name="cm_near_center_hint">No GPS position yet, so distances are measured from the map centre.</string>
@@ -95,9 +88,8 @@
     <string name="cm_photo_open_browser">Open in browser</string>
     <string name="cm_photo_counter">%1$d / %2$d</string>
     <string name="cm_untitled_point">Measurement</string>
+    <string name="cm_untitled_point_dated">Measurement · %1$s</string>
     <string name="cm_other_not_shown">This kind of entry is not drawn in FieldTick; open it on %1$s.</string>
-    <string name="cm_ratio_own_bg">≈\u00A0×%1$s your captured background</string>
-    <string name="cm_ratio_typical_bg">≈\u00A0×%1$s typical background (%2$s\u00A0μSv/h)</string>
     <string name="cm_unit_not_convertible">Count rate depends on the detector, so it can’t be converted to μSv/h.</string>
     <string name="cm_flag_temporary">Temporary</string>
     <string name="cm_flag_obsolete">Outdated</string>
@@ -150,7 +142,6 @@
     <string name="cm_converted_from">Published as %1$s %2$s; converted with %3$s.</string>
     <string name="cm_show_route">Show the whole drive</string>
     <string name="cm_licence">Licence: %1$s</string>
-    <string name="cm_layer_filters">Filters</string>
     <string name="cm_layer_on">On</string>
     <string name="cm_layer_off">Off</string>
     <plurals name="cm_readings_count">
@@ -160,7 +151,6 @@
     <string name="cm_zoom_in_load">zoom in to load</string>
     <string name="cm_route_partial">Only the first %1$d of %2$d readings are loaded; min, average and max cover those.</string>
     <string name="cm_fit_route">Fit route to map</string>
-    <string name="cm_pull_down_sheet">Pull down to close</string>
     <string name="cm_type_areas">Areas of interest</string>
     <string name="cm_area_inside">Inside</string>
     <string name="cm_info_size">Size</string>

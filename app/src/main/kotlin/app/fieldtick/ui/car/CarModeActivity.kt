@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.designsystem.FieldTickTheme
+import app.fieldtick.designsystem.SyncWindowBackground
 import app.fieldtick.ui.permissions.JitFeature
 import app.fieldtick.ui.permissions.rememberPermissionGate
 import kotlinx.coroutines.CancellationException
@@ -90,6 +91,7 @@ class CarModeActivity : ComponentActivity() {
                 }
             }
             FieldTickTheme(display = carDisplayConfig(ui.theme, ui.display), darkTheme = night) {
+                SyncWindowBackground()
                 CarScreen(ui, actions)
             }
         }

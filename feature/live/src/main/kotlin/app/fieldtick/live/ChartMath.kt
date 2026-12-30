@@ -1,5 +1,6 @@
 package app.fieldtick.live
 
+import app.fieldtick.model.chart.Axis
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
@@ -101,8 +102,7 @@ object ChartMath {
         /** 0 at the bottom, 1 at the top; clamped. */
         fun fraction(v: Double): Float {
             val f = if (log) {
-                val lv = log10(v.coerceAtLeast(min))
-                (lv - log10(min)) / (log10(max) - log10(min))
+                Axis.logFraction(v.coerceAtLeast(min), min, max)
             } else (v - min) / (max - min)
             return f.coerceIn(0.0, 1.0).toFloat()
         }
@@ -130,19 +130,7 @@ object ChartMath {
     }
 
     /** Smallest 1, 2, 2.5 or 5 × 10ⁿ that is ≥ [raw]. */
-    fun niceStep(raw: Double): Double {
-        if (raw <= 0 || !raw.isFinite()) return 1.0
-        val base = 10.0.pow(floor(log10(raw)))
-        val m = raw / base
-        val nice = when {
-            m <= 1.0 + 1e-9 -> 1.0
-            m <= 2.0 + 1e-9 -> 2.0
-            m <= 2.5 + 1e-9 -> 2.5
-            m <= 5.0 + 1e-9 -> 5.0
-            else -> 10.0
-        }
-        return nice * base
-    }
+    fun niceStep(raw: Double): Double = Axis.niceStep(raw)
 
     /** Axis label for a tick: as many decimals as the step needs, "0" for zero. */
     fun tickLabel(v: Double, scale: Scale, locale: java.util.Locale = java.util.Locale.getDefault()): String {
@@ -154,22 +142,6 @@ object ChartMath {
         if (kotlin.math.abs(mant - 2.5) < 1e-6) decimals += 1
         decimals = decimals.coerceAtLeast(0)
         return String.format(locale, "%.${decimals}f", v)
-    }
-
-    /** Round up to 1, 2, 2.5 or 5 × 10ⁿ. */
-    fun niceMax(v: Double): Double {
-        if (v <= 0 || !v.isFinite()) return 1.0
-        val exp = floor(log10(v))
-        val base = 10.0.pow(exp)
-        val m = v / base
-        val nice = when {
-            m <= 1.0 -> 1.0
-            m <= 2.0 -> 2.0
-            m <= 2.5 -> 2.5
-            m <= 5.0 -> 5.0
-            else -> 10.0
-        }
-        return nice * base
     }
 
     /** Gridline values: 4 equal steps on linear, every decade on log. */

@@ -1,20 +1,21 @@
 package app.fieldtick.integration.mqtt
 
+import app.fieldtick.model.coroutines.runCatchingCancellable
 import com.hivemq.client.mqtt.MqttClient
 import com.hivemq.client.mqtt.MqttClientSslConfig
 import com.hivemq.client.mqtt.datatypes.MqttQos
 import com.hivemq.client.mqtt.mqtt3.Mqtt3AsyncClient
 import com.hivemq.client.mqtt.mqtt5.Mqtt5AsyncClient
-import kotlinx.coroutines.future.await
-import kotlinx.coroutines.withTimeout
 import java.nio.charset.StandardCharsets
-import javax.net.ssl.TrustManagerFactory
-import javax.net.ssl.X509TrustManager
 import java.security.KeyStore
 import java.security.cert.X509Certificate
 import java.util.concurrent.atomic.AtomicBoolean
-import javax.net.ssl.TrustManagerFactorySpi
 import javax.net.ssl.ManagerFactoryParameters
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.TrustManagerFactorySpi
+import javax.net.ssl.X509TrustManager
+import kotlinx.coroutines.future.await
+import kotlinx.coroutines.withTimeout
 
 /** Outgoing MQTT message. */
 data class MqttOutbound(
@@ -194,7 +195,7 @@ class HiveMqttTransport(private val config: MqttConfig) : MqttTransport {
         v5 = null
         val c3 = v3
         v3 = null
-        runCatching {
+        runCatchingCancellable {
             if (c5 != null) withTimeout(5_000L) { c5.disconnect().await() }
             if (c3 != null) withTimeout(5_000L) { c3.disconnect().await() }
         }

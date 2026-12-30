@@ -1,15 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <issues format="6" by="lint 9.5.3" type="baseline" client="gradle" dependencies="false" name="AGP (9.5.3)" variant="all" version="9.5.3">
 
-    <issue
-        id="RawMaterialDialog"
-        message="Raw Material `AlertDialog`: use the `core/designsystem` wrapper (`FtAlertDialog` / `FtModalSheet`) once it exists"
-        errorLine1="            AlertDialog("
-        errorLine2="            ^">
-        <location
-            file="src/main/kotlin/app/fieldtick/linegeiger/ui/LineGeigerConfigScreen.kt"
-            line="475"
-            column="13"/>
-    </issue>
 
 </issues>

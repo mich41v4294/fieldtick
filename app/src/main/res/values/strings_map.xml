@@ -22,6 +22,7 @@
     <string name="ft_map_point_links_open">Links open in your browser: %1$s</string>
     <string name="ft_map_load_problem">Map can’t load (offline?)</string>
     <string name="ft_map_load_problem_offline">Map can’t load from the offline packs here</string>
+    <string name="ft_map_load_problem_no_packs">No connection, and no offline map is downloaded for here</string>
     <string name="ft_map_load_use_pack">Use offline pack</string>
     <string name="ft_map_load_retry">Retry</string>
     <string name="ft_map_load_report">Report</string>

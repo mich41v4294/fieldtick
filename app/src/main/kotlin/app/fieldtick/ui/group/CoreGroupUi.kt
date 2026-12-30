@@ -100,6 +100,8 @@ class CoreGroupUiRepository(
     private val pendingPollMs: Long = 15_000,
     /** Attempts (every [INVITE_RETRY_MS]) to open an invitation while group mode is still starting. */
     private val inviteStartTries: Int = 40,
+    /** Where the actions run: they sign with the Keystore identity, which must not happen on the main thread. */
+    private val actionDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
 ) : GroupUiRepository {
     override val photoCacheBytes: Flow<Long> get() = blobs.cacheBytes
     override suspend fun clearPhotoCache() = blobs.clearCache()
@@ -363,7 +365,8 @@ class CoreGroupUiRepository(
     // ---- actions -----------------------------------------------------------------------------------------------
 
     private suspend fun guarded(block: suspend () -> GroupActionResult): GroupActionResult =
-        try { block() } catch (e: CancellationException) { throw e } catch (_: app.fieldtick.group.LastOrganizerException) { GroupActionResult.LastOrganizer }
+        // Off the main thread: every action signs events with the Keystore identity (binder + disk, flagged by StrictMode in QA pass 1).
+        try { kotlinx.coroutines.withContext(actionDispatcher) { block() } } catch (e: CancellationException) { throw e } catch (_: app.fieldtick.group.LastOrganizerException) { GroupActionResult.LastOrganizer }
         catch (_: IllegalStateException) { GroupActionResult.NotAllowed } catch (_: Exception) { GroupActionResult.Failed }
 
     private fun gid(s: String) = GroupId(s)

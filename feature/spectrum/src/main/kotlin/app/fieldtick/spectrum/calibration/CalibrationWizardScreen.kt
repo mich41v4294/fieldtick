@@ -1,10 +1,10 @@
 package app.fieldtick.spectrum.calibration
 
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -174,7 +173,7 @@ fun CalibrationWizardScreen(
         }
     }
     if (state.confirmPoorApply) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = actions::onDismissPoorApply,
             title = { Text(stringResource(R.string.ec_poor_title)) },
             text = { Text(stringResource(R.string.ec_poor_body)) },
@@ -645,11 +644,11 @@ private fun WriteDialogs(state: CalibrationUiState, actions: CalibrationActions)
         WriteDialog.WRITE -> {
             var understood by rememberSaveable { mutableStateOf(false) }
             LaunchedEffect(Unit) { understood = false }
-            AlertDialog(
+            FtAlertDialog(
                 onDismissRequest = actions::onDismissWriteDialog,
                 title = { Text(stringResource(R.string.ec_write_title)) },
                 text = {
-                    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(FtSpacing.m)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(FtSpacing.m)) {
                         Text(stringResource(R.string.ec_write_body, coefText(d.deviceCoefficients ?: state.oldCoefficients), coefText(state.fit?.coefficients.orEmpty())))
                         Row(Modifier.clickable(role = Role.Checkbox) { understood = !understood }, verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = understood, onCheckedChange = null)
@@ -661,7 +660,7 @@ private fun WriteDialogs(state: CalibrationUiState, actions: CalibrationActions)
                 dismissButton = { FtDialogDismissButton(actions::onDismissWriteDialog) { Text(stringResource(R.string.sp_cancel)) } },
             )
         }
-        WriteDialog.RESTORE -> AlertDialog(
+        WriteDialog.RESTORE -> FtAlertDialog(
             onDismissRequest = actions::onDismissWriteDialog,
             title = { Text(stringResource(R.string.ec_restore_title)) },
             text = { Text(stringResource(R.string.ec_restore_body, coefText(d.original.orEmpty()))) },

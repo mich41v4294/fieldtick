@@ -1,7 +1,5 @@
 package app.fieldtick.integrations
 
-import app.fieldtick.data.storage.DataStoreSingleton
-import app.fieldtick.data.storage.PrefsDataStores
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -15,11 +13,15 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import app.fieldtick.codec.toHex
+import app.fieldtick.data.storage.DataStoreSingleton
+import app.fieldtick.data.storage.PrefsDataStores
 import app.fieldtick.integration.mqtt.MqttConfig
 import app.fieldtick.integration.mqtt.MqttProtocolVersion
 import app.fieldtick.integration.mqtt.TlsMode
 import app.fieldtick.integration.schema.IntegrationIds
 import app.fieldtick.integration.schema.PrivacyOptions
+import java.security.SecureRandom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,7 +30,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import java.security.SecureRandom
 
 /**
  * Dedicated DataStore for integration preferences (separate from `fieldtick_settings` so they are
@@ -165,7 +166,7 @@ class IntegrationPrefsStore internal constructor(private val store: DataStore<Pr
     private fun randomSalt(): String {
         val bytes = ByteArray(16)
         SecureRandom().nextBytes(bytes)
-        return bytes.joinToString("") { "%02x".format(it) }
+        return bytes.toHex()
     }
 
     companion object {

@@ -247,7 +247,7 @@ fun SessionDetailRoute(
             state = state,
             actions = actions,
             trimMapSlot = trimMapSlot(settings),
-            mapSlot = if (state.hasTrack && map.track.isNotEmpty()) {
+            mapSlot = if (state.hasTrack && app.fieldtick.sessions.model.trackHasExtent(map.track.map { it.lat to it.lon })) {
                 { m ->
                     val c = app.fieldtick.map.GeoBounds.of(map.track.map { app.fieldtick.map.LatLon(it.lat, it.lon) })?.center
                     app.fieldtick.ui.map.WithCommunityNearby(

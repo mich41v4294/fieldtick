@@ -1,8 +1,9 @@
 package app.fieldtick.group
 
+import app.fieldtick.codec.Hex
 import com.google.common.truth.Truth.assertThat
-import org.junit.Test
 import java.util.Random
+import org.junit.Test
 
 class CodecTest {
     private val w = MemberId("0123456789abcdef0123456789abcdef")

@@ -14,6 +14,12 @@ class AlarmDetailsTest {
         assertThat(AlarmDetails.hasCleared(AlarmKind.HOTSPOT, AlarmLevel.NOTICE, 0.13, 1.0, 12.0, cfg)).isFalse()
     }
 
+    @Test fun `a hotspot is not cleared while the detector still flags the anomaly`() {
+        // QA pass 1: "Dropped back" under an "ANOMALY +2.6σ" hero (the flag's own threshold is lower than the alarm's σ setting)
+        assertThat(AlarmDetails.hasCleared(AlarmKind.HOTSPOT, AlarmLevel.NOTICE, 0.3, 1.0, 2.6, cfg, hotspotActive = true)).isFalse()
+        assertThat(AlarmDetails.hasCleared(AlarmKind.HOTSPOT, AlarmLevel.NOTICE, 0.3, 1.0, 2.6, cfg, hotspotActive = false)).isTrue()
+    }
+
     @Test fun `dose rate and relative alarms clear below their own level's limit`() {
         assertThat(AlarmDetails.hasCleared(AlarmKind.DOSE_RATE, AlarmLevel.WARNING, 2.0, null, null, cfg)).isTrue()
         assertThat(AlarmDetails.hasCleared(AlarmKind.DOSE_RATE, AlarmLevel.WARNING, 12.0, null, null, cfg)).isFalse()

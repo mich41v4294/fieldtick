@@ -1,6 +1,7 @@
 package app.fieldtick.designsystem
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -43,14 +45,17 @@ internal object FtSheetChrome {
         @Composable get() = MaterialTheme.colorScheme.surfaceContainerLow
 }
 
-/** The drag handle bar in a full-width strip of [ftMinTouchTarget] (48 dp, 56 dp in glove mode) height; [onClick] (when set) makes it a button that closes the sheet, [label] is its TalkBack text. */
+/** The drag handle bar in a full-width strip of [ftMinTouchTarget] (48 dp, 56 dp in glove mode) height; [onClick] (when set) makes it a button that closes the sheet, [label] is its TalkBack text.
+ * [onTap] is a touch-only tap handler without semantics, for [FtModalSheet]: Material3 already wraps the drag handle slot in
+ * its own clickable node (expand/collapse/dismiss actions), and a second clickable of the same bounds would fail the accessibility duplicate-bounds check. */
 @Composable
-internal fun FtSheetHandle(label: String, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+internal fun FtSheetHandle(label: String, onClick: (() -> Unit)?, modifier: Modifier = Modifier, onTap: (() -> Unit)? = null) {
     Box(
         modifier
             .fillMaxWidth()
             .height(ftMinTouchTarget())
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
+            .let { if (onTap != null) it.pointerInput(onTap) { detectTapGestures { onTap() } } else it }
             .semantics {
                 contentDescription = label
                 if (onClick != null) role = Role.Button

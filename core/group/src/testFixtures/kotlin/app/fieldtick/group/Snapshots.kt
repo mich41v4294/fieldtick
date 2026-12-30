@@ -1,5 +1,6 @@
 package app.fieldtick.group
 
+import app.fieldtick.codec.Hex
 import kotlinx.coroutines.flow.first
 
 /** What a node shows for one outing: everything the convergence property compares. */

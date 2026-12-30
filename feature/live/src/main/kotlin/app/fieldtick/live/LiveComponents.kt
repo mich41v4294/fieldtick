@@ -23,8 +23,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Battery1Bar
 import androidx.compose.material.icons.rounded.Battery3Bar
@@ -40,15 +38,12 @@ import androidx.compose.material.icons.rounded.LocationDisabled
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.GpsNotFixed
 import androidx.compose.material.icons.rounded.GpsOff
-import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.Headset
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.SensorsOff
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material.icons.rounded.WatchOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -80,6 +75,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.HeroValue
 import app.fieldtick.model.LinkState
@@ -118,47 +114,16 @@ internal fun StatusRow(
     onChip: (StatusChipKind) -> Unit = {},
     actions: LiveActions? = null,
 ) {
-    // The pill and the icon cluster share one line only when the whole pill fits next to them; otherwise the cluster wraps
-    // below it, so the pill is never ellipsised to "Recon…ing". A device name is the exception: it already loses its middle
-    // gracefully ("RC-110-…001"), so up to font scale 1.3 it keeps one line and the Live hero does not move down.
-    // Natural width: 18 dp icon + paddings + the text + a transport badge allowance.
-    val measurer = rememberTextMeasurer()
-    val textStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
-    val label = linkLabel(state.link)
-    val density = LocalDensity.current
-    val nameFitsOnOneLine = state.link.state == LinkState.CONNECTED && state.link.deviceName != null && density.fontScale <= 1.3f
-    val pillNatural = remember(label, textStyle, density) {
-        measurer.measure(label, textStyle, maxLines = 1, softWrap = false).size.width + with(density) { (18 + 20 + 8 + 44).dp.roundToPx() }
-    }
-    Layout(
-        content = {
-            LinkPill(state.link, onOpenStatus)
-            Row(verticalAlignment = Alignment.CenterVertically) { StatusIcons(state, onChip, actions) }
-        },
+    // The detector pill keeps its natural width (it ellipsizes only when it alone is wider than the row); the status icons
+    // flow after it and wrap to a second line when there is no room, so the name never collapses to "R…4".
+    FlowRow(
         modifier = modifier.fillMaxWidth(),
-    ) { measurables, constraints ->
-        val gap = 4.dp.roundToPx()
-        val icons = measurables[1].measure(Constraints())
-        // Unbounded (e.g. inside a horizontal scroll): lay the row out at its natural width.
-        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else pillNatural + gap + icons.width
-        val natural = pillNatural.coerceAtMost(width)
-        // Room for the pill beside the icons; never negative (a narrow pane, e.g. a half-folded tabletop foldable).
-        val besideIcons = (width - icons.width - gap).coerceAtLeast(0)
-        val minPill = 48.dp.roundToPx()
-        val sameLine = besideIcons >= minPill && (nameFitsOnOneLine || besideIcons >= natural)
-        val pill = measurables[0].measure(Constraints(maxWidth = if (sameLine) besideIcons else width))
-        if (sameLine) {
-            val h = maxOf(pill.height, icons.height)
-            layout(width, h) {
-                pill.placeRelative(0, (h - pill.height) / 2)
-                icons.placeRelative(width - icons.width, (h - icons.height) / 2)
-            }
-        } else {
-            layout(width, pill.height + gap + icons.height) {
-                pill.placeRelative(0, 0)
-                icons.placeRelative(0, pill.height + gap)
-            }
-        }
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        LinkPill(state.link, onOpenStatus)
+        StatusIcons(state, onChip, actions)
     }
 }
 
@@ -485,7 +450,7 @@ private fun MetricTile(tile: Tile, modifier: Modifier, labelLines: Int = 1) {
         }
     }
     if (infoOpen && tile.info != null) {
-        AlertDialog(
+        FtAlertDialog(
             onDismissRequest = { infoOpen = false },
             title = { Text(tile.label) },
             text = { Text(tile.info) },

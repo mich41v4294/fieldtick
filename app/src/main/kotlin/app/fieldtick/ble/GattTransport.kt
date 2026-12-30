@@ -442,6 +442,13 @@ class GattTransport(
 
     private var linkWatch: BroadcastRegistration? = null
 
+    /** Other devices' Bluetooth events by ephemeral label only (no addresses, names); in memory, per connection attempt. */
+    private val btContext = BtContextLog(
+        nowMs = { monotonicMs() },
+        musicActive = { runCatching { context.getSystemService(android.media.AudioManager::class.java)?.isMusicActive }.getOrNull() },
+        write = { log(it) },
+    )
+
     /**
      * Writes the phone's other Bluetooth link changes (connect / disconnect, classic or LE; never addresses or names) into
      * the session log while this transport lives, so a bug report shows what else the radio was doing when the detector
@@ -452,25 +459,25 @@ class GattTransport(
         val filter = IntentFilter().apply {
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            addAction(android.bluetooth.BluetoothA2dp.ACTION_PLAYING_STATE_CHANGED)
+            addAction(android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
         }
         linkWatch = runCatching {
             context.registerBroadcast(filter, BroadcastSource.System) { i ->
                 val d: BluetoothDevice? = IntentCompat.getParcelableExtra(i, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-                val up = i.action == BluetoothDevice.ACTION_ACL_CONNECTED
-                val who = if (d?.address == device.address) "the detector" else "another device"
-                val transport = when (i.getIntExtra("android.bluetooth.device.extra.TRANSPORT", 0)) {
-                    1 -> "classic"
-                    2 -> "LE"
-                    else -> "?"
-                }
-                log("Bluetooth: $who ${if (up) "connected" else "disconnected"} ($transport link)")
+                btContext.onIntent(i, device.address, d)
             }
         }.getOrNull()
+        if (linkWatch != null) btContext.sampleMusic()
     }
+
+    /** One "context before stall" line for the session log: what else the radio did in the last minute (see [BtContextLog]). */
+    fun logContextBeforeStall() = btContext.contextBeforeStall()
 
     private fun stopLinkWatch() {
         linkWatch?.close()
         linkWatch = null
+        btContext.clear()
     }
 
     fun close() {

@@ -59,6 +59,7 @@ import app.fieldtick.data.doselog.DoseLogCsv
 import app.fieldtick.data.doselog.DoseReport
 import app.fieldtick.data.doselog.DoseSource
 import app.fieldtick.designsystem.FtBanner
+import app.fieldtick.designsystem.FtDoseComparison
 import app.fieldtick.designsystem.FtEmptyState
 import app.fieldtick.designsystem.FtHeroValue
 import app.fieldtick.designsystem.FtMetricTile
@@ -190,6 +191,7 @@ internal fun DoseLogContent(state: DoseLogUiState, vm: DoseLogViewModel, onOpenS
         } else {
             item("totals") { Totals(report, locale) }
             item("compare") { Comparison(report, c.backgroundMicroSvH, locale, usvh) }
+            item("everyday") { FtDoseComparison(report.sinceStart) }
             item("chart") { MonthChart(report, state.today, locale) }
             item("top") { TopSessions(report, locale, onOpenSession) }
             item("sources") { Sources(report) }

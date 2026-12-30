@@ -193,7 +193,10 @@ object Surfaces {
                     }
                 },
                 IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) },
-                ContextCompat.RECEIVER_NOT_EXPORTED,
+                // Screen on/off are protected system broadcasts (no other app can send them). NOT_EXPORTED would make
+                // androidx guard the receiver with an app-private permission below API 33, which the system does not hold,
+                // so the broadcast would never arrive on Wear OS 3 (API 30) watches.
+                ContextCompat.RECEIVER_EXPORTED,
             )
         }.onFailure { Log.w(TAG, "screen receiver failed", it) }
     }

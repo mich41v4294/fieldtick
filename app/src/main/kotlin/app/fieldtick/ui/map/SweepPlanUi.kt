@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
+import app.fieldtick.designsystem.FtAlpha
 import app.fieldtick.designsystem.FtFilterChip
 import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtSlider
@@ -205,7 +206,7 @@ internal fun PlanCard(c: CoverageSweepController, p: PlanUi, modifier: Modifier)
             // The planner uses the direction only for straight lines (also when Automatic resolves to them): grey it out otherwise.
             val dirOn = directionApplies(opts.mode, preview?.plan?.mode)
             Column {
-                Text(stringResource(R.string.ft_cov_direction), style = MaterialTheme.typography.bodyLarge, color = if (dirOn) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f))
+                Text(stringResource(R.string.ft_cov_direction), style = MaterialTheme.typography.bodyLarge, color = if (dirOn) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = FtAlpha.disabled))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FtFilterChip(opts.bearingDeg == null, { c.setPlanBearing(null) }, { Text(stringResource(R.string.ft_cov_dir_auto)) }, enabled = dirOn, modifier = Modifier.heightIn(min = 48.dp).semantics { if (!dirOn) stateDescription = dirOffHint })
                     FtFilterChip(opts.bearingDeg != null, { c.setPlanBearing(preview?.plan?.bearingDeg?.toFloat() ?: 0f) }, { Text(stringResource(R.string.ft_cov_dir_manual)) }, enabled = dirOn, modifier = Modifier.heightIn(min = 48.dp).semantics { if (!dirOn) stateDescription = dirOffHint })

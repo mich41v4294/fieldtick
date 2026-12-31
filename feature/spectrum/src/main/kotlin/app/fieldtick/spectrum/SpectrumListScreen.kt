@@ -37,7 +37,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -59,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtCard
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtScreenScaffold
@@ -161,7 +161,7 @@ private fun SnapshotCard(
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.surface.red + scheme.surface.green + scheme.surface.blue < 1.2f
     val selected = item.isCompared
-    Surface(
+    FtCard(
         onClick = onOpen,
         shape = RoundedCornerShape(24.dp),
         color = if (selected) scheme.secondaryContainer else scheme.surfaceContainer,

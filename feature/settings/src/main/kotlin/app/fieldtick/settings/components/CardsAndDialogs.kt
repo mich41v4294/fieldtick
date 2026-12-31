@@ -46,6 +46,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlpha
 import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
@@ -100,7 +101,7 @@ fun NoticeCard(
                 if (actions != null) {
                     Spacer(Modifier.size(8.dp))
                     // Pill buttons, right-aligned and wrapping, like FtBanner (see [NoticeButton]).
-                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) { actions() }
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
                 }
             }
         }
@@ -300,7 +301,7 @@ fun <T> ChoiceDialog(
                             Text(
                                 label(option),
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = if (on) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                                color = if (on) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = FtAlpha.disabled),
                             )
                             val sub = supporting?.invoke(option)
                             if (sub != null) {

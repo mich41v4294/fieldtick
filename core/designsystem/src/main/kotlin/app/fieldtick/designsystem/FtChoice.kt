@@ -47,7 +47,10 @@ private const val SEGMENTED_WRAP_FONT_SCALE = 1.15f
  * and its neighbours share round corners. Every option is a radio button for TalkBack. At large fonts the segments
  * wrap onto several lines instead of cutting ("Alar..."); glove mode makes them 56 dp tall, sunlight mode outlines
  * them. [label] is composable so it can use `stringResource`; [optionIcon] optionally draws an icon before each
- * option's label (a wizard step picker, a view switch with picture symbols).
+ * option's label (a wizard step picker, a view switch with picture symbols). Set [compact] for a trailing header
+ * slot (an `FtSectionHeader` `trailing`, a card header): the group then wraps its content instead of filling the
+ * width, the segments keep their natural width, and the enclosing flow wraps the whole group when it does not fit.
+ * At large fonts both forms wrap their options instead of ellipsising their labels.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -59,6 +62,7 @@ fun <T> FtSegmented(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     optionIcon: (@Composable (T) -> Unit)? = null,
+    compact: Boolean = false,
 ) {
     val glove = LocalGloveMode.current
     val haptics = rememberFtHaptics()
@@ -66,7 +70,7 @@ fun <T> FtSegmented(
     val outline = ftSunlightBorder()
     if (LocalDensity.current.fontScale > SEGMENTED_WRAP_FONT_SCALE) {
         FlowRow(
-            modifier.fillMaxWidth(),
+            if (compact) modifier else modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(FtSpacing.s),
             verticalArrangement = Arrangement.spacedBy(FtSpacing.s),
         ) {
@@ -92,7 +96,7 @@ fun <T> FtSegmented(
         return
     }
     Row(
-        modifier.fillMaxWidth(),
+        if (compact) modifier else modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {
         options.forEachIndexed { i, option ->
@@ -100,8 +104,7 @@ fun <T> FtSegmented(
                 checked = option == selected,
                 onCheckedChange = { haptics.toggle(true); onSelect(option) },
                 enabled = enabled,
-                modifier = Modifier
-                    .weight(1f)
+                modifier = (if (compact) Modifier else Modifier.weight(1f))
                     .heightIn(min = if (glove) FtSize.touchGlove else FtSize.compactButton)
                     .semantics { role = Role.RadioButton },
                 shapes = connectedToggleButtonShapes(index = i, count = options.size, selectedIndex = selectedIndex),

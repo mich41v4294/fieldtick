@@ -3,6 +3,7 @@ package app.fieldtick.sessions.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import app.fieldtick.designsystem.FtAlpha
 import app.fieldtick.designsystem.FtCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -455,7 +456,7 @@ private fun RockRow(
 private fun ScoreBar(fraction: Float, sigma: Double, best: Double) {
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
     val fill = MaterialTheme.colorScheme.tertiary
-    val whisker = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+    val whisker = MaterialTheme.colorScheme.onSurface.copy(alpha = FtAlpha.medium)
     Canvas(Modifier.fillMaxWidth().height(8.dp)) {
         val w = size.width
         val h = size.height

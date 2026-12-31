@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlpha
 import app.fieldtick.designsystem.FtActionChip
 import app.fieldtick.designsystem.FtEmptyState
 import app.fieldtick.designsystem.FtFilterChip
@@ -458,11 +459,11 @@ internal fun CatalogueCard(
                         Icon(
                             if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                             null,
-                            Modifier.size(28.dp).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), CircleShape),
+                            Modifier.size(28.dp).background(MaterialTheme.colorScheme.surface.copy(alpha = FtAlpha.strong), CircleShape),
                             tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else item.visibility?.let { v ->
-                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)) {
+                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = FtAlpha.strong)) {
                             VisibilityIcon(v, Modifier.padding(5.dp))
                         }
                     }

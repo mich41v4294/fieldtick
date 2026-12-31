@@ -79,6 +79,16 @@ object Geo {
     /** A longitude wrapped into [-180, 180). */
     fun wrapLon(lon: Double): Double = wrapLonDelta(lon)
 
+    /** Folds any angle into [0, 360); a non-finite angle folds to 0 (a bearing ladder, never NaN text). */
+    fun normalizeDeg(d: Double): Double {
+        if (!d.isFinite()) return 0.0
+        val r = d % 360.0
+        return if (r < 0) r + 360.0 else if (r >= 360.0) 0.0 else r
+    }
+
+    /** The 8-wind compass point of a bearing: 0 = N, 1 = NE, … 7 = NW (the sector boundaries round to the nearer point). */
+    fun compassIndex(bearingDeg: Double): Int = ((normalizeDeg(bearingDeg) + 22.5) / 45.0).toInt() % 8
+
     /** Signed smallest angle from [reference] to [target], (-180, 180], positive = clockwise (to the right). */
     fun relativeDeg(target: Double, reference: Double): Double {
         var d = (target - reference) % 360.0

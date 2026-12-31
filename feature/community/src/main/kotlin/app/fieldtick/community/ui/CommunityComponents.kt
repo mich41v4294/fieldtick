@@ -183,7 +183,7 @@ fun CommunityStatusRow(state: CommunityUiState, actions: CommunityActions, nowMs
                     }
                     Spacer(Modifier.width(6.dp))
                     if (multi) {
-                        FtTag(text = l.info.badge, containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, shape = RoundedCornerShape(6.dp), outlined = false)
+                        SourceBadge(l.info)
                         Spacer(Modifier.width(6.dp))
                     }
                     val n = l.points.size
@@ -410,7 +410,7 @@ internal fun SearchRowItem(row: SearchRow, state: CommunityUiState, colors: Comm
             Text(if (row.unnamed) pointDisplayName(null, null) else row.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (showSource && info != null) {
-                    FtTag(text = info.badge, containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, shape = RoundedCornerShape(6.dp), outlined = false)
+                    SourceBadge(info)
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(kindLabel(row.kind), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -420,6 +420,19 @@ internal fun SearchRowItem(row: SearchRow, state: CommunityUiState, colors: Comm
             Text("${CommunityFormat.dose(it)} μSv/h", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         }
     }
+}
+
+/** Small tonal pill with the source's short name, shared by every community list and detail view. */
+@Composable
+fun SourceBadge(info: SourceInfo, modifier: Modifier = Modifier) {
+    FtTag(
+        text = info.badge,
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        shape = RoundedCornerShape(6.dp),
+        outlined = false,
+    )
 }
 
 /** Community places of a diamond-shaped source (own finds are round). */

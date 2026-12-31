@@ -309,6 +309,12 @@ private fun GalleryChoices() {
         FtSegmented(listOf("uSv", "cps", "nSv"), unit, { unit = it }, { it })
         // optionIcon draws a symbol before each label (a wizard step, a view switch).
         FtSegmented(listOf(0, 1), geo, { geo = it }, { if (it == 0) "Specimen" else "Outcrop" }, optionIcon = { Icon(if (it == 0) Icons.Rounded.Bolt else Icons.Rounded.Map, null) })
+        // compact = a trailing header slot: the group wraps its content instead of filling the width.
+        var view by remember { mutableIntStateOf(0) }
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+            Text("Chart", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            FtSegmented(listOf(0, 1), view, { view = it }, { if (it == 0) "Linear" else "Log" }, compact = true)
+        }
         FtTabRow(listOf(FtTab("Sessions"), FtTab("Rocks"), FtTab("Finds")), tab, { tab = it })
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
             FtFilterChip(chip, { chip = !chip }, { Text("With finds") })

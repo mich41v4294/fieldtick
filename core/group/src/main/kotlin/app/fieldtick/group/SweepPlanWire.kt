@@ -1,7 +1,6 @@
 package app.fieldtick.group
 
 import app.fieldtick.codec.Zlib
-import java.io.ByteArrayOutputStream
 import java.util.Base64
 import java.util.zip.Deflater
 
@@ -85,12 +84,7 @@ object SweepPlanWire {
         }
     } catch (e: WireException) { null } catch (e: IllegalArgumentException) { null }
 
-    fun deflate(b: ByteArray): ByteArray {
-        val d = Deflater(9, true); d.setInput(b); d.finish()
-        val out = ByteArrayOutputStream(b.size / 2 + 16); val buf = ByteArray(4096)
-        while (!d.finished()) out.write(buf, 0, d.deflate(buf))
-        d.end(); return out.toByteArray()
-    }
+    fun deflate(b: ByteArray): ByteArray = Zlib.deflate(b, Deflater.BEST_COMPRESSION, nowrap = true)
 
     /** null when the data is not valid deflate or inflates beyond [MAX_INFLATED] (zip bomb). */
     fun inflate(b: ByteArray): ByteArray? =

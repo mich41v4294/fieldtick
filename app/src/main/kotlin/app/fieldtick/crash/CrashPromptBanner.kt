@@ -34,6 +34,7 @@ import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.feedback.GitHubReportDialog
 import app.fieldtick.ui.connect.startActivitySafely
+import app.fieldtick.designsystem.FtElevation
 import app.fieldtick.designsystem.FtTonalButton
 
 /**
@@ -68,8 +69,8 @@ internal fun CrashPromptCard(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        tonalElevation = 3.dp,
-        shadowElevation = 3.dp,
+        tonalElevation = FtElevation.raised,
+        shadowElevation = FtElevation.raised,
         modifier = Modifier.fillMaxWidth().semantics {
             testTag = "crash_prompt"
             liveRegion = LiveRegionMode.Polite

@@ -7,17 +7,36 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class ZlibTest {
-    private fun deflate(raw: ByteArray, nowrap: Boolean): ByteArray {
-        val d = Deflater(9, nowrap)
-        d.setInput(raw); d.finish()
-        val out = java.io.ByteArrayOutputStream()
-        val buf = ByteArray(1024)
-        while (!d.finished()) out.write(buf, 0, d.deflate(buf))
-        d.end()
-        return out.toByteArray()
-    }
+    private fun deflate(raw: ByteArray, nowrap: Boolean): ByteArray = Zlib.deflate(raw, Deflater.BEST_COMPRESSION, nowrap)
 
     private val sample = ByteArray(10_000) { (it % 251).toByte() }
+
+    @Test fun deflateRoundTripsThroughBothFramings() {
+        for (nowrap in listOf(false, true)) {
+            val z = Zlib.deflate(sample, nowrap = nowrap)
+            assertThat(z.size).isLessThan(sample.size)
+            assertThat(Zlib.inflate(z, sample.size + 16, nowrap = nowrap)).isEqualTo(sample)
+            val out = ByteArray(sample.size)
+            assertThat(Zlib.inflateInto(z, out, nowrap)).isEqualTo(sample.size)
+            assertThat(out).isEqualTo(sample)
+        }
+    }
+
+    @Test fun deflateRawIsTheZlibStreamWithoutHeaderAndChecksum() {
+        val z = Zlib.deflate(sample)
+        val raw = Zlib.deflate(sample, nowrap = true)
+        // Same deflate core: the raw stream is the zlib one minus its 2-byte header and 4-byte Adler-32.
+        assertThat(raw.size).isEqualTo(z.size - 6)
+        assertThat(raw.toList()).isEqualTo(z.drop(2).dropLast(4))
+        assertThat(Zlib.inflate(raw, sample.size + 16, nowrap = true)).isEqualTo(sample)
+    }
+
+    @Test fun deflateLevelChangesTheSizeOnly() {
+        val small = Zlib.deflate(sample, level = Deflater.BEST_SPEED, nowrap = true)
+        val best = Zlib.deflate(sample, level = Deflater.BEST_COMPRESSION, nowrap = true)
+        assertThat(small.size).isAtLeast(best.size)
+        assertThat(Zlib.inflate(small, sample.size + 16, nowrap = true)).isEqualTo(sample)
+    }
 
     @Test fun inflateIntoFillsTheBufferForBothFraming() {
         for (nowrap in listOf(false, true)) {

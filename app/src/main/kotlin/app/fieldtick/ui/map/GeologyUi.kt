@@ -1,7 +1,6 @@
 package app.fieldtick.ui.map
 
 import android.content.Context
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,7 +14,6 @@ import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,7 +34,10 @@ import app.fieldtick.designsystem.FtMapDetailSheet
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.designsystem.FtSlider
-import app.fieldtick.designsystem.FtLoadingIndicator
+import app.fieldtick.designsystem.FtBanner
+import app.fieldtick.designsystem.FtErrorState
+import app.fieldtick.designsystem.FtLoadingRow
+import app.fieldtick.designsystem.FtTone
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.map.geology.GeologyAge
 import app.fieldtick.map.geology.GeologyAnswerCache
@@ -174,26 +175,17 @@ internal fun GeologyCard(
         modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite; contentDescription = description },
     ) {
         when (state) {
-            is GeologyCardState.Loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FtLoadingIndicator(size = 20.dp)
-                Text(stringResource(R.string.ft_geo_loading), style = MaterialTheme.typography.bodyMedium)
-            }
+            is GeologyCardState.Loading -> FtLoadingRow(stringResource(R.string.ft_geo_loading))
             is GeologyCardState.Done -> when (val r = state.result) {
                 is GeologyResult.Found -> UnitBody(r, onOpenLink)
                 is GeologyResult.NoUnit -> Text(stringResource(R.string.ft_geo_none), style = MaterialTheme.typography.bodyMedium)
-                GeologyResult.Offline -> Message(R.string.ft_geo_offline, onRetry)
-                is GeologyResult.Failed -> Message(R.string.ft_geo_failed, onRetry)
+                GeologyResult.Offline -> FtErrorState(stringResource(R.string.ft_geo_offline), onRetry = onRetry, retryLabel = stringResource(R.string.ft_geo_retry))
+                is GeologyResult.Failed -> FtErrorState(stringResource(R.string.ft_geo_failed), onRetry = onRetry, retryLabel = stringResource(R.string.ft_geo_retry))
             }
             GeologyCardState.Hidden -> Unit
         }
         Text(stringResource(R.string.ft_geo_attribution), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-}
-
-@Composable
-private fun Message(text: Int, onRetry: () -> Unit) {
-    Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
-    FtTonalButton(onClick = onRetry) { Text(stringResource(R.string.ft_geo_retry)) }
 }
 
 @Composable
@@ -203,14 +195,7 @@ private fun UnitBody(found: GeologyResult.Found, onOpenLink: (String) -> Unit) {
     GeologyAge.describe(unit)?.let { Labeled(stringResource(R.string.ft_geo_age), it) }
     unit.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     if (GeologyRadiationHint.applies(unit)) {
-        Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-            Text(
-                stringResource(R.string.ft_geo_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-        }
+        FtBanner(stringResource(R.string.ft_geo_hint), tone = FtTone.Warn)
     }
     unit.sourceCredit?.let { Labeled(stringResource(R.string.ft_geo_source), it) }
     unit.sourceUrl?.let { url ->

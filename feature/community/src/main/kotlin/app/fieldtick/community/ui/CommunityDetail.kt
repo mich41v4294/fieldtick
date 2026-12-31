@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -27,30 +26,29 @@ import androidx.compose.material.icons.rounded.Directions
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Route
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtCard
+import app.fieldtick.designsystem.FtErrorState
+import app.fieldtick.designsystem.FtLoadingRow
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtSectionHeader
 import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtSupportingText
 import app.fieldtick.designsystem.FtTag
-import app.fieldtick.designsystem.StaticChip
 import app.fieldtick.community.R
 import app.fieldtick.map.MapBand
 import app.fieldtick.model.AlarmLevel
@@ -67,9 +65,7 @@ import app.fieldtick.community.data.RecordKind
 import app.fieldtick.community.data.CommunityPhoto
 import app.fieldtick.community.data.CommunityRoute
 import app.fieldtick.community.data.SourceInfo
-import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.ftAgoText
-import app.fieldtick.designsystem.FtLoadingIndicator
 
 /** Content of the detail sheet for any [Selection]. */
 @Composable
@@ -103,7 +99,7 @@ internal fun DetailContent(sel: Selection, state: CommunityUiState, colors: Comm
 private fun KindHeader(kind: RecordKind, extra: String? = null, badge: SourceInfo? = null, label: Int? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 40.dp)) {
         if (badge != null) {
-            FtTag(text = badge.badge, containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, shape = RoundedCornerShape(6.dp), outlined = false)
+            SourceBadge(badge)
             Spacer(Modifier.width(8.dp))
         }
         Text(
@@ -135,7 +131,7 @@ internal fun levelOf(microSvH: Double?, colors: CommunityColors): AlarmLevel = w
 private fun BigValue(reading: Reading, colors: CommunityColors, extraStats: List<Pair<String, String>> = emptyList()) {
     val (num, unit) = CommunityFormat.reading(reading)
     val level = levelOf(reading.microSvH, colors)
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+    FtCard(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LevelShape(level, size = 60.dp)
@@ -183,25 +179,6 @@ private fun InfoRow(label: String, value: String?) {
     Row(Modifier.fillMaxWidth()) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(120.dp))
         Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun Loading() {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (LocalInspectionMode.current) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp)) {}
-        else FtLoadingIndicator(size = 28.dp)
-        Spacer(Modifier.width(10.dp))
-        Text(stringResource(R.string.cm_loading_detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun Failed(error: app.fieldtick.community.data.LoadError, info: SourceInfo, onRetry: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(errorText(error, info.displayName), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
-        FtTonalButton(onClick = onRetry) { Text(stringResource(R.string.cm_retry)) }
     }
 }
 
@@ -263,8 +240,8 @@ private fun PointDetail(sel: Selection.Point, info: SourceInfo, badge: SourceInf
         )
     }
     when (val det = sel.detail) {
-        Remote.Loading -> Loading()
-        is Remote.Failed -> Failed(det.error, info, actions.onRetryDetail)
+        Remote.Loading -> FtLoadingRow(stringResource(R.string.cm_loading_detail))
+        is Remote.Failed -> FtErrorState(errorText(det.error, info.displayName), onRetry = actions.onRetryDetail, retryLabel = stringResource(R.string.cm_retry))
         is Remote.Ready -> Unit
     }
     if (d != null) {
@@ -299,7 +276,7 @@ private fun PointDetail(sel: Selection.Point, info: SourceInfo, badge: SourceInf
 
 @Composable
 private fun LabelChip(text: String, colorArgb: Int?) {
-    StaticChip(
+    FtTag(
         text = text,
         containerColor = if (colorArgb != null) Color(colorArgb).copy(alpha = 0.18f) else Color.Transparent,
         outlined = colorArgb == null,
@@ -331,9 +308,8 @@ private fun CompareWithMine(lat: Double, lon: Double, theirs: Double?, state: Co
             val mine = n.find.microSvH
             val level = levelOf(mine, colors)
             // Same row language as the Finds leaderboard: level glyph, name, value in level colour, ratio.
-            Surface(
-                onClick = { actions.onOpenOwnFind?.invoke(n.find.id) },
-                enabled = actions.onOpenOwnFind != null,
+            FtCard(
+                onClick = actions.onOpenOwnFind?.let { opener -> { opener(n.find.id) } },
                 shape = MaterialTheme.shapes.extraLarge,
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
@@ -381,11 +357,11 @@ private fun StationDetail(sel: Selection.Station, info: SourceInfo, badge: Sourc
         Text(stringResource(R.string.cm_station_updated, ftAgoText(it, nowMs)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     when (val h = sel.history) {
-        Remote.Loading -> Loading()
-        is Remote.Failed -> Failed(h.error, info, actions.onRetryDetail)
+        Remote.Loading -> FtLoadingRow(stringResource(R.string.cm_loading_detail))
+        is Remote.Failed -> FtErrorState(errorText(h.error, info.displayName), onRetry = actions.onRetryDetail, retryLabel = stringResource(R.string.cm_retry))
         is Remote.Ready -> if (h.value.data.samples.size >= 2) {
             FtSectionHeader(stringResource(R.string.cm_station_history), padding = PaddingValues(0.dp))
-            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+            FtCard(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                 StationHistoryChart(h.value.data.samples, colors, Modifier.fillMaxWidth().height(120.dp).padding(8.dp))
             }
         }
@@ -477,13 +453,13 @@ private fun RouteDetail(sel: Selection.Route, info: SourceInfo, badge: SourceInf
         max?.let { StatTile(stringResource(R.string.cm_stat_max), it, colors, Modifier.weight(1f)) }
     }
     when (val det = sel.detail) {
-        Remote.Loading -> Loading()
-        is Remote.Failed -> Failed(det.error, info, actions.onRetryDetail)
+        Remote.Loading -> FtLoadingRow(stringResource(R.string.cm_loading_detail))
+        is Remote.Failed -> FtErrorState(errorText(det.error, info.displayName), onRetry = actions.onRetryDetail, retryLabel = stringResource(R.string.cm_retry))
         is Remote.Ready -> Unit
     }
     if (d != null && d.samples.size >= 2) {
         FtSectionHeader(stringResource(R.string.cm_route_profile), padding = PaddingValues(0.dp))
-        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+        FtCard(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
             // Scrubbing the profile points the map at that exact sample (like the session chart).
             RouteProfileChart(
                 d.samples, colors,
@@ -519,7 +495,7 @@ private fun RouteDetail(sel: Selection.Route, info: SourceInfo, badge: SourceInf
 
 @Composable
 private fun StatTile(label: String, v: Double, colors: CommunityColors, modifier: Modifier) {
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier) {
+    FtCard(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(CommunityFormat.dose(v), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = levelContentColor(levelOf(v, colors)))
@@ -537,13 +513,13 @@ private fun SpectrumDetail(sel: Selection.Spectrum, info: SourceInfo, badge: Sou
     val meta = listOfNotNull(d?.createdMs?.let { CommunityFormat.date(it) }, d?.device, d?.laboratory).joinToString(" · ")
     if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     when (val det = sel.detail) {
-        Remote.Loading -> Loading()
-        is Remote.Failed -> Failed(det.error, info, actions.onRetryDetail)
+        Remote.Loading -> FtLoadingRow(stringResource(R.string.cm_loading_detail))
+        is Remote.Failed -> FtErrorState(errorText(det.error, info.displayName), onRetry = actions.onRetryDetail, retryLabel = stringResource(R.string.cm_retry))
         is Remote.Ready -> Unit
     }
     if (d != null) {
         if (d.counts.size >= 8) {
-            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+            FtCard(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                 SpectrumChart(d, Modifier.fillMaxWidth().height(170.dp).padding(8.dp))
             }
         }

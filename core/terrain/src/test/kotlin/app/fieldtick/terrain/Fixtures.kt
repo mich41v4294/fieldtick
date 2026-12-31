@@ -4,7 +4,6 @@ import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.CRC32
-import java.util.zip.Deflater
 import java.util.zip.GZIPInputStream
 
 /** Tiny hand-built files in the formats the decoders read. */
@@ -13,15 +12,7 @@ object Fixtures {
 
     fun gunzipResource(name: String): ByteArray = GZIPInputStream(resource(name).inputStream()).use { it.readBytes() }
 
-    fun deflate(raw: ByteArray, nowrap: Boolean = false): ByteArray {
-        val d = Deflater(9, nowrap)
-        d.setInput(raw); d.finish()
-        val out = ByteArrayOutputStream()
-        val buf = ByteArray(4096)
-        while (!d.finished()) out.write(buf, 0, d.deflate(buf))
-        d.end()
-        return out.toByteArray()
-    }
+    fun deflate(raw: ByteArray, nowrap: Boolean = false): ByteArray = app.fieldtick.codec.Zlib.deflate(raw, 9, nowrap)
 
     /**
      * A single-band TIFF. [kind] f32 / i16 / u8; [tile] > 0 writes tiles of that size (padded), else one strip per

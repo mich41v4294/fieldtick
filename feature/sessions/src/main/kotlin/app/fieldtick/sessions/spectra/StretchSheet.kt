@@ -90,7 +90,7 @@ fun StretchContent(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Fact(stringResource(R.string.swalk_live), SessionFormat.duration((sum.liveTimeS * 1000).toLong()))
             Fact(stringResource(R.string.swalk_counts), ints.format(sum.totalCounts.toLong()))
-            Fact(stringResource(R.string.swalk_rate), String.format(locale, "%.1f\u00A0cps", sum.totalCounts / sum.liveTimeS))
+            Fact(stringResource(R.string.swalk_rate), app.fieldtick.model.DoseFormat.cps(sum.totalCounts / sum.liveTimeS, locale).toString())
         }
         Text(stringResource(R.string.swalk_chain_title), style = MaterialTheme.typography.titleMedium)
         if (shares == null) {

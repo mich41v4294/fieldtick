@@ -5,14 +5,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.horizontalScroll
+import app.fieldtick.designsystem.FtAlpha
+import app.fieldtick.designsystem.FtCard
 import app.fieldtick.designsystem.FtCheckbox
+import app.fieldtick.designsystem.FtDestructiveButton
 import app.fieldtick.designsystem.FtFilterChip
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtSectionHeader
 import app.fieldtick.designsystem.FtPrimaryButton
-import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtSegmented
 import app.fieldtick.designsystem.FtTextField
 
 import app.fieldtick.designsystem.FtChartLegendItem
@@ -56,7 +59,6 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.KeyboardDoubleArrowLeft
 import androidx.compose.material.icons.rounded.KeyboardDoubleArrowRight
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChipDefaults
@@ -65,8 +67,6 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -92,7 +92,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.connectedToggleButtonShapes
 import app.fieldtick.model.UnitFormat
 import app.fieldtick.signal.spectrum.NuclideCatalog
 import app.fieldtick.signal.spectrum.EnergyResolution
@@ -162,7 +161,7 @@ fun SpectrumScreen(
                         Modifier.width(sideWidth).fillMaxHeight().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = cardBorder()) {
+                        FtCard(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = cardBorder()) {
                             Column(Modifier.padding(vertical = 8.dp)) { PlotOptions(state, actions, colors) }
                         }
                         SidePanel(state, actions, colors, onReset = { showReset = true }, onSave = { showSave = true }, onNuclide = { infoNuclide = it })
@@ -286,7 +285,7 @@ private fun PlotCard(
             hint = hint,
         )
     }
-    Surface(modifier = modifier, shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = cardBorder()) {
+    FtCard(modifier = modifier, shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = cardBorder()) {
         Column(Modifier.padding(top = 12.dp, bottom = 12.dp)) {
             if (uncal) {
                 UncalibratedChip(live = !state.isSnapshot, onOpen = actions::onOpenCalibration, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp))
@@ -376,7 +375,7 @@ private fun PlotOptions(state: SpectrumUiState, actions: SpectrumActions, colors
     val v = state.view
     // Few counts per channel: the raw trace is mostly 0/1/2-count noise. Offer smoothing (never forced).
     if (!v.smooth && sp.data.totalCounts / sp.data.channels < 3.0) {
-        Surface(
+        FtCard(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -597,7 +596,7 @@ private fun EnergyTile(sp: SpectrumSeries, gross: Boolean, modifier: Modifier) {
     val locale = uiLocale()
     val total = DoseFormat.energy(energy.totalKeV, locale).toString()
     val rate = energy.rateKeVPerS?.let { DoseFormat.energyRate(it, locale).toString() } ?: DoseFormat.DASH
-    Surface(modifier = modifier, shape = RoundedCornerShape(18.dp), color = scheme.surfaceContainer, border = cardBorder()) {
+    FtCard(modifier = modifier, shape = RoundedCornerShape(18.dp), color = scheme.surfaceContainer, border = cardBorder()) {
         Column(Modifier.padding(start = 10.dp, bottom = if (gross) 10.dp else 0.dp)) {
             val pad = Modifier.padding(top = 10.dp, bottom = if (gross) 2.dp else 10.dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -621,7 +620,7 @@ private fun EnergyTile(sp: SpectrumSeries, gross: Boolean, modifier: Modifier) {
 @Composable
 private fun StatTile(label: String, value: String, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    Surface(modifier = modifier, shape = RoundedCornerShape(18.dp), color = scheme.surfaceContainer, border = cardBorder()) {
+    FtCard(modifier = modifier, shape = RoundedCornerShape(18.dp), color = scheme.surfaceContainer, border = cardBorder()) {
         StatValue(label, value, Modifier.padding(horizontal = 10.dp, vertical = 10.dp))
     }
 }
@@ -643,11 +642,10 @@ private fun StatValue(label: String, value: String, modifier: Modifier) {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ControlsCard(state: SpectrumUiState, actions: SpectrumActions, onReset: () -> Unit, onSave: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainer, border = cardBorder()) {
+    FtCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainer, border = cardBorder()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (state.isSnapshot) {
                 // A saved snapshot: nothing to refresh, reset or save from the detector — export / share only.
@@ -655,16 +653,18 @@ private fun ControlsCard(state: SpectrumUiState, actions: SpectrumActions, onRes
                 return@Column
             }
             FtSectionHeader(stringResource(R.string.sp_source), padding = PaddingValues(0.dp))
-            ConnectedToggleRow(
-                options = listOf(stringResource(R.string.sp_source_accumulated), stringResource(R.string.sp_source_since_reset)),
-                selected = if (state.source == SpectrumSource.ACCUMULATED) 0 else 1,
-                onSelect = { actions.onSourceChange(if (it == 0) SpectrumSource.ACCUMULATED else SpectrumSource.SINCE_RESET) },
+            FtSegmented(
+                options = SpectrumSource.entries,
+                selected = state.source,
+                onSelect = actions::onSourceChange,
+                label = { stringResource(if (it == SpectrumSource.ACCUMULATED) R.string.sp_source_accumulated else R.string.sp_source_since_reset) },
             )
             FtSectionHeader(stringResource(R.string.sp_auto_refresh), padding = PaddingValues(0.dp))
-            ConnectedToggleRow(
-                options = SpectrumUiState.AutoRefreshChoices.map { "$it s" },
-                selected = SpectrumUiState.AutoRefreshChoices.indexOf(state.autoRefreshS),
-                onSelect = { actions.onAutoRefreshChange(SpectrumUiState.AutoRefreshChoices[it]) },
+            FtSegmented(
+                options = SpectrumUiState.AutoRefreshChoices,
+                selected = state.autoRefreshS,
+                onSelect = actions::onAutoRefreshChange,
+                label = { "$it s" },
             )
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (LocalDensity.current.fontScale > 1.15f) 1 else 2) {
                 FtPrimaryButton(onClick = onSave, enabled = !state.busy, modifier = Modifier.weight(1.4f), contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
@@ -674,53 +674,15 @@ private fun ControlsCard(state: SpectrumUiState, actions: SpectrumActions, onRes
                 }
                 ExportButton(enabled = !state.busy, onExport = actions::onExport, modifier = Modifier.weight(1f))
             }
-            FtSecondaryButton(
+            FtDestructiveButton(
                 onClick = onReset,
                 enabled = !state.busy && state.live,
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.error),
-                border = androidx.compose.foundation.BorderStroke(1.dp, if (state.live) scheme.error.copy(alpha = 0.6f) else scheme.outlineVariant),
+                border = BorderStroke(1.dp, if (state.live) scheme.error.copy(alpha = FtAlpha.subtle) else scheme.outlineVariant),
             ) {
                 Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(stringResource(R.string.sp_reset_on_detector))
-            }
-        }
-    }
-}
-
-/** Expressive connected button group with single selection. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun ConnectedToggleRow(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    // At large font scales the labels would be clipped in one row: stack the options, each with its full label.
-    if (LocalDensity.current.fontScale >= 1.5f) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            options.forEachIndexed { i, label ->
-                ToggleButton(
-                    checked = i == selected,
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    onCheckedChange = { onSelect(i) },
-                    modifier = Modifier.fillMaxWidth().semantics { role = Role.RadioButton },
-                    colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-                ) {
-                    Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-        return
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        options.forEachIndexed { i, label ->
-            ToggleButton(
-                checked = i == selected,
-                contentPadding = PaddingValues(horizontal = 8.dp),
-                onCheckedChange = { onSelect(i) },
-                modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
-                colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-                shapes = connectedToggleButtonShapes(index = i, count = options.size, selectedIndex = selected),
-            ) {
-                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

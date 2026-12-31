@@ -100,6 +100,11 @@ class TrackLineBuilder(
         }
         if (frozenVertexCount > maxFrozenVertices) {
             // Budget exceeded: coarsen everything (rare; > ~6 h of walking).
+            // Deliberately not Simplify.fitIndices, which fits ONE polyline to its own kept count: this budget spans
+            // every frozen run at one shared tolerance, is capped at 64 m, and the coarser epsilon persists for the
+            // next chunks. fitIndices also evaluates its start tolerance first, and Douglas-Peucker is not idempotent
+            // (re-running it at the tolerance the runs were just simplified with coarsens them further), so the first
+            // coarsening has to happen after the first doubling, not at the current epsilon.
             while (frozenVertexCount > maxFrozenVertices && epsilon < 64.0) {
                 epsilon *= 2
                 for (i in frozen.indices) frozen[i] = simplify(frozen[i])

@@ -2,6 +2,7 @@ package app.fieldtick.sessions.ui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import app.fieldtick.designsystem.FtAlpha
 import app.fieldtick.designsystem.FtCard
 import app.fieldtick.designsystem.FtChartLegendItem
 import app.fieldtick.designsystem.FtLegendDot
@@ -69,15 +70,12 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VerticalAlignBottom
 import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material.icons.rounded.WbTwilight
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
@@ -107,9 +105,9 @@ import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtSegmented
 import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtTonalButton
-import app.fieldtick.designsystem.connectedToggleButtonShapes
 import app.fieldtick.designsystem.levelColor
 import app.fieldtick.export.ShareTrim
 import app.fieldtick.export.TrimSpec
@@ -219,7 +217,7 @@ interface SessionDetailActions {
  * One walk: level hero and stat tiles, the dose-rate envelope chart, the map ([mapSlot]), finds,
  * the event timeline, export and "Share to Žhavá místa". Two columns from 600 dp (landscape/tablet).
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SessionDetailScreen(
     state: SessionDetailUiState,
@@ -471,7 +469,7 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
     val locale = currentLocale()
     val unit = state.display.doseUnit
     // Hero: max dose rate in the fixed level colour with a shape glyph.
-    Surface(
+    FtCard(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.extraLarge,
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -568,26 +566,18 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
     FtDoseComparison(h.sessionDoseMicroSv, Modifier.padding(top = FtSpacing.s))
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ChartBlock(state: SessionDetailUiState, playback: SessionPlayback) {
     var log by rememberSaveable { mutableStateOf(false) }
     val h = state.header ?: return
     FtSectionHeader(stringResource(R.string.st_chart_title), padding = PaddingValues(start = 0.dp, end = 0.dp, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s), trailing = {
-        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            ToggleButton(
-                checked = !log,
-                onCheckedChange = { log = false },
-                shapes = connectedToggleButtonShapes(index = 0, count = 2, selectedIndex = if (log) 1 else 0),
-                modifier = Modifier.heightIn(min = 40.dp),
-            ) { Text(stringResource(R.string.st_chart_linear), style = MaterialTheme.typography.labelLarge) }
-            ToggleButton(
-                checked = log,
-                onCheckedChange = { log = true },
-                shapes = connectedToggleButtonShapes(index = 1, count = 2, selectedIndex = if (log) 1 else 0),
-                modifier = Modifier.heightIn(min = 40.dp),
-            ) { Text(stringResource(R.string.st_chart_log), style = MaterialTheme.typography.labelLarge) }
-        }
+        FtSegmented(
+            options = listOf(false, true),
+            selected = log,
+            onSelect = { log = it },
+            label = { stringResource(if (it) R.string.st_chart_log else R.string.st_chart_linear) },
+            compact = true,
+        )
     })
     FtCard(modifier = Modifier.fillMaxWidth()) {
         Column {
@@ -652,7 +642,6 @@ private fun playbackDataOf(state: SessionDetailUiState, h: SessionHeader): Playb
 }
 
 /** Elevation + dose profile: axis toggle, chart, totals. Absent when the session has no usable altitude. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ProfileBlock(state: SessionDetailUiState, playback: SessionPlayback) {
     val selection = playback.selection
@@ -668,20 +657,13 @@ private fun ProfileBlock(state: SessionDetailUiState, playback: SessionPlayback)
     val unit = state.display.doseUnit
     var axis by rememberSaveable { mutableStateOf(ProfileAxis.DISTANCE) }
     FtSectionHeader(stringResource(R.string.st_profile_title), padding = PaddingValues(start = 0.dp, end = 0.dp, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s), trailing = {
-        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            ToggleButton(
-                checked = axis == ProfileAxis.DISTANCE,
-                onCheckedChange = { axis = ProfileAxis.DISTANCE },
-                shapes = connectedToggleButtonShapes(index = 0, count = 2, selectedIndex = if (axis == ProfileAxis.DISTANCE) 0 else 1),
-                modifier = Modifier.heightIn(min = 40.dp),
-            ) { Text(stringResource(R.string.st_profile_axis_distance), style = MaterialTheme.typography.labelLarge) }
-            ToggleButton(
-                checked = axis == ProfileAxis.TIME,
-                onCheckedChange = { axis = ProfileAxis.TIME },
-                shapes = connectedToggleButtonShapes(index = 1, count = 2, selectedIndex = if (axis == ProfileAxis.DISTANCE) 0 else 1),
-                modifier = Modifier.heightIn(min = 40.dp),
-            ) { Text(stringResource(R.string.st_profile_axis_time), style = MaterialTheme.typography.labelLarge) }
-        }
+        FtSegmented(
+            options = ProfileAxis.entries,
+            selected = axis,
+            onSelect = { axis = it },
+            label = { stringResource(if (it == ProfileAxis.DISTANCE) R.string.st_profile_axis_distance else R.string.st_profile_axis_time) },
+            compact = true,
+        )
     })
     FtCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 8.dp, end = 12.dp, top = 12.dp, bottom = 10.dp)) {
@@ -786,7 +768,7 @@ internal fun MapBlock(state: SessionDetailUiState, mapSlot: (@Composable (Modifi
             }
         }
     } else {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = shape, modifier = Modifier.fillMaxWidth()) {
+        FtCard(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Landscape, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.size(12.dp))
@@ -811,7 +793,7 @@ private fun FindsBlock(finds: List<FindItem>, display: SessionsDisplay, onOpen: 
 @Composable
 private fun MiniFindCard(f: FindItem, display: SessionsDisplay, onClick: () -> Unit) {
     val locale = currentLocale()
-    Surface(onClick = onClick, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.width(156.dp)) {
+    FtCard(onClick = onClick, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.width(156.dp)) {
         Column {
             Box {
                 PhotoImage(f.coverPhoto, null, Modifier.fillMaxWidth().height(96.dp), maxSidePx = 400)
@@ -918,7 +900,7 @@ private fun TimelineBlock(events: List<TimelineEvent>, display: SessionsDisplay,
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxHeight()) {
                             Box(Modifier.width(2.dp).height(6.dp).background(if (i == 0) Color.Transparent else MaterialTheme.colorScheme.outlineVariant))
                             Box(
-                                Modifier.size(28.dp).background(accent.copy(alpha = 0.16f), CircleShape),
+                                Modifier.size(28.dp).background(accent.copy(alpha = FtAlpha.tintLight), CircleShape),
                                 contentAlignment = Alignment.Center,
                             ) { Icon(timelineIcon(e.kind), null, Modifier.size(16.dp), tint = accent) }
                             Box(Modifier.width(2.dp).weight(1f).background(if (i == shown.lastIndex) Color.Transparent else MaterialTheme.colorScheme.outlineVariant))

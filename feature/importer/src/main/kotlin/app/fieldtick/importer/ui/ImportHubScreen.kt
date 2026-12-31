@@ -466,7 +466,9 @@ private fun TrackPreview(
     if (p.maxDoseRateMicroSvH > 0.0) {
         val locale = LocalLocale.current.platformLocale
         Text(
-            stringResource(R.string.imp_track_peak, "%.2f".format(locale, p.maxDoseRateMicroSvH)),
+            // The template carries the μSv/h unit; the number goes through the shared dose formatter (locale decimal
+            // separator, typographic minus, no negative zero).
+            stringResource(R.string.imp_track_peak, app.fieldtick.model.DoseFormat.fixed(p.maxDoseRateMicroSvH, 2, locale)),
             style = MaterialTheme.typography.bodySmall,
         )
     }

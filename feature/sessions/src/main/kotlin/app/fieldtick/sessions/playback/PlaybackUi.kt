@@ -61,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtElevation
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSlider
@@ -342,7 +343,7 @@ fun PlaybackMapBar(playback: SessionPlayback, doseUnit: DoseRateUnit, modifier: 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = MaterialTheme.shapes.extraLarge,
-        tonalElevation = 3.dp,
+        tonalElevation = FtElevation.raised,
         modifier = modifier.fillMaxWidth().semantics { contentDescription = barCd },
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {

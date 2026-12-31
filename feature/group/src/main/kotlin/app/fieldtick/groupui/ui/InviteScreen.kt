@@ -9,14 +9,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -151,7 +154,8 @@ private fun InviteWaiting(s: InviteUiState.Waiting) {
     val left = ((s.expiresAtMs - now) / 1000).coerceAtLeast(0)
     val countdown = "%d:%02d".format(left / 60, left % 60)
     Text(stringResource(R.string.ft_grp_invite_scan_hint), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-    androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp), color = androidx.compose.ui.graphics.Color.White, tonalElevation = 0.dp, shadowElevation = 2.dp) {
+    // White card under the QR code on purpose: a scanner needs the highest-contrast background the theme has.
+    Surface(shape = RoundedCornerShape(32.dp), color = Color.White, tonalElevation = 0.dp, shadowElevation = 2.dp) {
         QrCodeImage(
             content = s.qrPayload,
             modifier = Modifier.padding(20.dp).size(260.dp),

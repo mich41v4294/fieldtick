@@ -61,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlpha
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.model.DoseFormat
 import app.fieldtick.model.LinkState
@@ -453,7 +454,7 @@ private fun DeviceHeroCard(state: DeviceUiState, actions: DeviceActions) {
 private fun InfoPill(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
     Surface(
         shape = androidx.compose.foundation.shape.CircleShape,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = FtAlpha.subtle),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {

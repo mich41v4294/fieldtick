@@ -36,7 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.fieldtick.designsystem.StaticChip
+import app.fieldtick.designsystem.FtTag
 import app.fieldtick.designsystem.FieldTickTheme
 import app.fieldtick.map.BaseMap
 import app.fieldtick.map.GeoBounds
@@ -307,7 +307,7 @@ private fun RegionCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                StaticChip(stateLabel(r))
+                FtTag(stateLabel(r))
             }
             when (r.state) {
                 RegionState.DOWNLOADING -> {

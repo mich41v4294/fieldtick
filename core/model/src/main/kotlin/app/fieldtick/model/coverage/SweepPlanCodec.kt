@@ -7,7 +7,6 @@ import app.fieldtick.codec.Zlib
 import app.fieldtick.geo.LocalProjection
 import app.fieldtick.model.terrain.TerrainInfo
 import app.fieldtick.model.terrain.TerrainKind
-import java.io.ByteArrayOutputStream
 import java.util.Base64
 import java.util.zip.Deflater
 import kotlin.math.roundToInt
@@ -108,14 +107,8 @@ object SweepPlanCodec {
             }
             if (l.closed) { val q = proj.toXY(pts.first()); px = Math.round(q.x / QUANT_M); py = Math.round(q.y / QUANT_M) }
         }
-        val deflater = Deflater(9, true)
-        deflater.setInput(w.toByteArray())
-        deflater.finish()
-        val out = ByteArrayOutputStream()
-        val buf = ByteArray(1024)
-        while (!deflater.finished()) out.write(buf, 0, deflater.deflate(buf))
-        deflater.end()
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(out.toByteArray())
+        val deflated = Zlib.deflate(w.toByteArray(), Deflater.BEST_COMPRESSION, nowrap = true)
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(deflated)
     }
 
     private fun read(text: String, ref: GeoPoint): SweepPlan? {

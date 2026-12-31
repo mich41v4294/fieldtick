@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -56,8 +55,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtChartStroke
+import app.fieldtick.designsystem.FtSegmented
 import app.fieldtick.designsystem.FtTonalButton
-import app.fieldtick.designsystem.connectedToggleButtonShapes
 import app.fieldtick.designsystem.rememberFtChartStyle
 import app.fieldtick.designsystem.FtLoadingIndicator
 import app.fieldtick.model.chart.Series
@@ -177,21 +176,16 @@ fun SpectrogramBlock(
 }
 
 /** The map's track colouring: dose rate (always) or the U / Th / K mix of the walk's spectra, with its colour key. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ColourToggle(colour: TrackColour, onColour: (TrackColour) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.swalk_colour_title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            ToggleButton(
-                checked = colour == TrackColour.DOSE, onCheckedChange = { onColour(TrackColour.DOSE) },
-                shapes = connectedToggleButtonShapes(0, 2, if (colour == TrackColour.DOSE) 0 else 1), modifier = Modifier.heightIn(min = 40.dp),
-            ) { Text(stringResource(R.string.swalk_colour_dose), style = MaterialTheme.typography.labelLarge) }
-            ToggleButton(
-                checked = colour == TrackColour.CHAIN, onCheckedChange = { onColour(TrackColour.CHAIN) },
-                shapes = connectedToggleButtonShapes(1, 2, if (colour == TrackColour.DOSE) 0 else 1), modifier = Modifier.heightIn(min = 40.dp),
-            ) { Text(stringResource(R.string.swalk_colour_chain), style = MaterialTheme.typography.labelLarge) }
-        }
+        FtSegmented(
+            options = TrackColour.entries,
+            selected = colour,
+            onSelect = onColour,
+            label = { stringResource(if (it == TrackColour.DOSE) R.string.swalk_colour_dose else R.string.swalk_colour_chain) },
+        )
         if (colour == TrackColour.CHAIN) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Key(ChainColours.K, stringResource(R.string.swalk_chain_k))

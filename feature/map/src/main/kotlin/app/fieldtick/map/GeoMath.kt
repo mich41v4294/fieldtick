@@ -23,11 +23,7 @@ object GeoMath {
     fun bearingDeg(from: LatLon, to: LatLon): Double = bearingDeg(from.lat, from.lon, to.lat, to.lon)
 
     /** Normalises any angle into [0, 360). */
-    fun normalizeDeg(d: Double): Double {
-        if (!d.isFinite()) return 0.0
-        val r = d % 360.0
-        return if (r < 0) r + 360.0 else if (r >= 360.0) 0.0 else r
-    }
+    fun normalizeDeg(d: Double): Double = Geo.normalizeDeg(d)
 
     /** Signed difference `target - reference` folded into (-180, 180]; positive = turn right. */
     fun relativeDeg(targetDeg: Double, referenceDeg: Double): Double = Geo.relativeDeg(targetDeg, referenceDeg)
@@ -42,7 +38,7 @@ object GeoMath {
     fun cardinal(bearingDeg: Double): String = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")[cardinalIndex(bearingDeg)]
 
     /** 0 = N, 1 = NE, … 7 = NW. */
-    fun cardinalIndex(bearingDeg: Double): Int = (((normalizeDeg(bearingDeg) + 22.5) / 45.0).toInt()) % 8
+    fun cardinalIndex(bearingDeg: Double): Int = Geo.compassIndex(bearingDeg)
 
     /** Human distance ("8 m", "120 m", "1.2 km", "12 km"); see [app.fieldtick.model.UnitFormat.distance]. */
     fun formatDistance(meters: Double, locale: Locale = Locale.ROOT): String = app.fieldtick.model.UnitFormat.distance(meters, locale)

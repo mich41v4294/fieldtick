@@ -60,7 +60,6 @@ import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtRangeSlider
 import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtSupportingText
-import app.fieldtick.designsystem.FtTag
 
 @Composable
 private fun PanelTitle(text: String) {
@@ -239,7 +238,7 @@ internal fun NearMeContent(state: CommunityUiState, colors: CommunityColors, act
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (multi && info != null) {
-                                    FtTag(text = info.badge, containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, shape = RoundedCornerShape(6.dp), outlined = false)
+                                    SourceBadge(info)
                                     Spacer(Modifier.width(6.dp))
                                 }
                                 val (num, unit) = item.reading?.let { CommunityFormat.reading(it) } ?: ("–" to "")
@@ -334,7 +333,7 @@ internal fun RoutesContent(state: CommunityUiState, colors: CommunityColors, now
                         Text(route.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (multi) {
-                                FtTag(text = l.info.badge, containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, shape = RoundedCornerShape(6.dp), outlined = false)
+                                SourceBadge(l.info)
                                 Spacer(Modifier.width(6.dp))
                             }
                             Text(
@@ -423,7 +422,7 @@ internal fun LegendContent(state: CommunityUiState, colors: CommunityColors) {
                             Text(stringResource(R.string.cm_legend_route), style = MaterialTheme.typography.bodyMedium)
                             Text(layer.info.displayName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        FtTag(text = layer.info.badge, containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, shape = RoundedCornerShape(6.dp), outlined = false)
+                        SourceBadge(layer.info)
                     }
                 }
             }

@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.fieldtick.R
+import app.fieldtick.designsystem.FtAlpha
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.ui.map.LayerSwitch
 import app.fieldtick.designsystem.FtTonalButton
@@ -144,6 +145,6 @@ internal fun PinButton(layerName: String, pinned: Boolean, onPin: (Boolean) -> U
         label = label,
         onClick = { onPin(!pinned) },
         modifier = Modifier.size(if (glove) 56.dp else 48.dp),
-        tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+        tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = FtAlpha.subtle),
     )
 }

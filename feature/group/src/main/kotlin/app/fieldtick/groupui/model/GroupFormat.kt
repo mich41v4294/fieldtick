@@ -1,7 +1,5 @@
 package app.fieldtick.groupui.model
 
-import kotlin.math.roundToInt
-
 /** Pure helpers shared by the screens, the map plugin adapter and the tests. */
 object GroupFormat {
     const val LIVE_WINDOW_MS = 2 * 60_000L
@@ -42,7 +40,7 @@ object GroupFormat {
     }
 
     /** The compass point (0 = N, 1 = NE, ... 7 = NW) nearest to [bearingDeg]. */
-    fun compassPoint(bearingDeg: Double): Int = (((bearingDeg % 360 + 360) % 360) / 45.0).roundToInt() % 8
+    fun compassPoint(bearingDeg: Double): Int = app.fieldtick.geo.Geo.compassIndex(bearingDeg)
 
     /** Signed difference of two bearings in [-180, 180). */
     fun angleDiff(a: Double, b: Double): Double = ((a - b + 540) % 360) - 180

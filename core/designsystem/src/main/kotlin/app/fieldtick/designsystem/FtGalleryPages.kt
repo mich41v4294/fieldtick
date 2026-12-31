@@ -4,6 +4,8 @@ package app.fieldtick.designsystem
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -148,6 +150,15 @@ internal fun GalleryLabelsAndMisc() {
         }
         FtTag("A very long tag text that has to wrap or ellipsise politely on a narrow screen with large fonts")
     }
+    FtSection(header = "Horizontal edge fade", supporting = "ftHorizontalEdgeFade keeps the clipped edge of a scrolling row visible as a scroll hint.") {
+        val scroll = rememberScrollState()
+        Row(
+            Modifier.fillMaxWidth().ftHorizontalEdgeFade(scroll).horizontalScroll(scroll),
+            horizontalArrangement = Arrangement.spacedBy(FtSpacing.s),
+        ) {
+            repeat(8) { FtTag("Scrollable tag $it") }
+        }
+    }
     FtSection(header = "Notification badge", supporting = "FtBadge marks an anchor (a nav icon, a row) with a dot or a short count; pair it with Material's BadgedBox so it overlaps the anchor.") {
         Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.l), verticalAlignment = Alignment.CenterVertically) {
             BadgedBox(badge = { FtBadge() }) { Icon(Icons.Rounded.Download, contentDescription = "Downloads with a badge") }
@@ -254,7 +265,7 @@ internal fun GalleryTokens() {
     }
     FtSection(header = "FtElevation") {
         Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.l), modifier = Modifier.padding(FtSpacing.s)) {
-            listOf("tonal" to FtElevation.tonal, "chip" to FtElevation.chip, "floating" to FtElevation.floating, "sheet" to FtElevation.sheet).forEach { (n, v) ->
+            listOf("tonal" to FtElevation.tonal, "chip" to FtElevation.chip, "raised" to FtElevation.raised, "floating" to FtElevation.floating, "sheet" to FtElevation.sheet).forEach { (n, v) ->
                 androidx.compose.material3.Surface(
                     modifier = Modifier.size(FtSize.touch + FtSpacing.l), shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = v,

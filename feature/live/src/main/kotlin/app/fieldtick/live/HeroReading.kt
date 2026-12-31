@@ -276,10 +276,13 @@ internal fun HeroReading(
                         content,
                     )
                     if (!tokens.reduceMotion) {
-                        FtProgressBar(
-                            modifier = Modifier.padding(top = 12.dp).fillMaxWidth(0.8f),
-                            color = levelColor(AlarmLevel.CONNECTION_LOST),
-                        )
+                        // FtProgressBar fills its parent; the box preserves the original 80% width.
+                        Box(Modifier.fillMaxWidth(0.8f)) {
+                            FtProgressBar(
+                                modifier = Modifier.padding(top = 12.dp),
+                                color = levelColor(AlarmLevel.CONNECTION_LOST),
+                            )
+                        }
                     }
                 }
                 HeroMode.DISCONNECTED -> {

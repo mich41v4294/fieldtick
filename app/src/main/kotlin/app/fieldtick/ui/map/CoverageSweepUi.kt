@@ -51,6 +51,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtDestructiveButton
 import app.fieldtick.designsystem.FtProgressBar
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.FtPrimaryButton
@@ -60,7 +61,11 @@ import app.fieldtick.designsystem.FtIconButton
 
 private const val NBSP = '\u00A0'
 
-/** "123 m²" / "1.2 ha" for an area in square metres. */
+/**
+ * "123 m²" / "1.2 ha" for an area in square metres. Deliberately its own ladder (ha above 10 000 m², no km² step):
+ * sweep areas are field-sized, and [app.fieldtick.community.ui.CommunityFormat.areaSize] serves the community map with
+ * a km² tier — the two are not merged so neither screen's scale changes for the other.
+ */
 @Composable
 internal fun areaText(m2: Double): String {
     val locale = LocalConfiguration.current.locales[0]
@@ -163,6 +168,10 @@ internal fun Stepper(title: String, valueText: String, onMinus: () -> Unit, onPl
     }
 }
 
+/**
+ * Footprint/spacing stepper value: one decimal, trailing ".0" dropped ("25.5 m", "25 m"). Deliberately not
+ * [UnitFormat.distance]: the stepper moves in 0.5 m steps and must show them, while distance rounds to whole metres.
+ */
 internal fun formatMeters(v: Double): String = String.format(Locale.getDefault(), "%.1f", v).let { if (it.endsWith(".0") || it.endsWith(",0")) it.dropLast(2) else it }
 
 /**
@@ -312,12 +321,7 @@ private fun AreaPanelCard(c: CoverageSweepController, area: AreaRow, modifier: M
                 FtSecondaryButton(onClick = { renaming = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_act_rename)) }
                 FtSecondaryButton(onClick = { c.duplicateArea(area.id, copyName) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_act_duplicate)) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FtSecondaryButton(
-                    onClick = { confirmDelete = true }, modifier = Modifier.heightIn(min = 48.dp),
-                    colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(R.string.ft_cov_delete)) }
-            }
+            FtDestructiveButton(onClick = { confirmDelete = true }) { Text(stringResource(R.string.ft_cov_delete)) }
         }
     }
     if (renaming) NameDialog(defaultName = area.name, existingNames = ui.areas.filter { it.id != area.id }.map { it.name }, title = stringResource(R.string.ft_cov_rename_title), onDismiss = { renaming = false }) { c.renameArea(area.id, it); renaming = false }
@@ -415,7 +419,7 @@ internal fun SweepEndDialog(c: CoverageSweepController, s: SweepSummary) {
                 Text(stringResource(R.string.ft_cov_sum_lines, s.linesDone, s.linesTotal), style = MaterialTheme.typography.bodyMedium)
                 s.durationMs?.let { Text(stringResource(R.string.ft_cov_sum_time, durationText(it)), style = MaterialTheme.typography.bodyMedium) }
                 Text(stringResource(R.string.ft_cov_sum_finds, s.finds), style = MaterialTheme.typography.bodyMedium)
-                s.peakMicroSvH?.let { Text(stringResource(R.string.ft_cov_sum_peak, String.format(locale, "%.2f", it)), style = MaterialTheme.typography.bodyMedium) }
+                s.peakMicroSvH?.let { Text(stringResource(R.string.ft_cov_sum_peak, app.fieldtick.model.DoseFormat.fixed(it, 2, locale)), style = MaterialTheme.typography.bodyMedium) }
             }
         },
         confirmButton = {

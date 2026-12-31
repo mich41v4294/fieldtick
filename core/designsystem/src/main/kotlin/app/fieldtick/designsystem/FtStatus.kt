@@ -283,13 +283,16 @@ fun FtValueTile(
     infoLabel: String = stringResource(R.string.ft_ds_explain),
 ) {
     val colors = tones ?: ftToneColors(FtTone.Neutral)
+    val sunlight = LocalSunlightMode.current
+    val container = if (sunlight) MaterialTheme.colorScheme.surface else colors.container
+    val content = if (sunlight) MaterialTheme.colorScheme.onSurface else colors.content
     Surface(
         modifier = modifier
             .then(if (onInfo != null) Modifier.clip(MaterialTheme.shapes.large).clickable(onClickLabel = infoLabel, role = Role.Button, onClick = onInfo) else Modifier)
             .semantics(mergeDescendants = true) {},
         shape = MaterialTheme.shapes.large,
-        color = colors.container,
-        contentColor = colors.content,
+        color = container,
+        contentColor = content,
         border = ftSunlightBorder(),
     ) {
         Box {
@@ -304,7 +307,7 @@ fun FtValueTile(
                     value,
                     style = style.copy(fontFeatureSettings = "tnum"),
                     fontWeight = FontWeight.Bold,
-                    color = colors.content,
+                    color = content,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,

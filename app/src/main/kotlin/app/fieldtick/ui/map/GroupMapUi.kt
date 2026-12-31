@@ -109,7 +109,7 @@ private fun distanceText(me: LatLon?, lat: Double, lon: Double): String? {
     val b = GeoMath.bearingDeg(me.lat, me.lon, lat, lon)
     val dist = if (d >= 1000) stringResource(G.string.ft_grp_dist_km, d / 1000.0) else stringResource(G.string.ft_grp_dist_m, d.roundToInt())
     val points = androidx.compose.ui.res.stringArrayResource(G.array.ft_grp_compass)
-    return "$dist ${points[((b % 360 + 360) % 360 / 45.0).roundToInt() % 8]}"
+    return "$dist ${points[app.fieldtick.geo.Geo.compassIndex(b)]}"
 }
 
 @Composable

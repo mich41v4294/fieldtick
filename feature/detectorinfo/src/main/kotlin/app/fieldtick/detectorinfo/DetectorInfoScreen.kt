@@ -57,7 +57,7 @@ import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.FtTonalButton
-import app.fieldtick.designsystem.StaticChip
+import app.fieldtick.designsystem.FtTag
 import app.fieldtick.detector.DetectorDiagnostics
 import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DiagnosticEntry
@@ -182,7 +182,7 @@ private fun HeroCard(d: DetectorDiagnostics) {
                 Text(id.vendor, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Text(stringResource(R.string.dinfo_read_at, formatTime(d.collectedAtWallMs)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
             }
-            if (id.simulated) StaticChip(stringResource(R.string.dinfo_simulated))
+            if (id.simulated) FtTag(stringResource(R.string.dinfo_simulated))
         }
     }
 }
@@ -323,7 +323,7 @@ private fun LazyListScope.registerItems(all: List<RegisterRow>, source: String, 
 @Composable
 private fun RegisterRowItem(r: RegisterRow) {
     val mono = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
+    FtCard(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(r.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -1,6 +1,7 @@
 package app.fieldtick.sessions.ui
 
 import androidx.compose.foundation.Canvas
+import app.fieldtick.designsystem.FtAlpha
 import app.fieldtick.designsystem.FtCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -429,7 +430,7 @@ private fun NetPlot(items: List<CatalogueItem>, cmp: Catalogue.Comparison, displ
     val known = items.indices.filter { items[it].rock.backgroundKnown }
     if (known.size < 2) return
     val colors = seriesColors()
-    val band = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+    val band = MaterialTheme.colorScheme.primary.copy(alpha = FtAlpha.tintDark)
     val surface = MaterialTheme.colorScheme.surfaceContainerLow
     val top = cmp.entries.indexOfFirst { it.standing == Catalogue.Standing.HIGHEST }
     val locale = currentLocale()

@@ -31,7 +31,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,6 +53,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtBanner
+import app.fieldtick.designsystem.FtCard
 import app.fieldtick.designsystem.FtDestructiveButton
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
@@ -507,10 +507,11 @@ internal fun MemberRow(m: MemberUi, now: Long, canRemove: Boolean, onClick: (() 
     val fresh = GroupFormat.freshness(m.lastHeardMs, now).let { if (m.isMe) Freshness.LIVE else it }
     var menu by remember { mutableStateOf(false) }
     val seen = lastSeenText(m, now)
-    Surface(
+    FtCard(
+        onClick = onClick,
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick).semantics { role = Role.Button } else it },
+        modifier = Modifier.fillMaxWidth(),
     ) {
         ListItem(
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),

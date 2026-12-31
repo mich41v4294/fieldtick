@@ -13,6 +13,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -70,7 +71,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -90,8 +90,6 @@ import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.audiopulse.InputMode
 import app.fieldtick.audiopulse.android.InputKind
-import app.fieldtick.designsystem.FtTone
-import app.fieldtick.designsystem.ftToneColors
 import app.fieldtick.designsystem.ExperimentalBadge
 import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtDialogConfirmButton
@@ -107,6 +105,7 @@ import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.FtSectionHeader
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.LocalGloveMode
+import app.fieldtick.designsystem.LocalSunlightMode
 import app.fieldtick.detector.linegeiger.GeigerTube
 import app.fieldtick.detector.linegeiger.LineGeigerPreset
 import app.fieldtick.detector.linegeiger.SavedLineGeigerConfig
@@ -117,6 +116,8 @@ import app.fieldtick.model.LinkState
 import app.fieldtick.session.LinkProblem
 import app.fieldtick.session.Target
 import app.fieldtick.settings.FoundDetector
+import app.fieldtick.settings.components.NoticeCard
+import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.designsystem.FtShapeIcon
 import app.fieldtick.designsystem.FtLoadingIndicator
 import app.fieldtick.designsystem.FtTag
@@ -495,12 +496,10 @@ internal fun ConnectSheetContent(
 
         state.noticeMessage?.let { msg ->
             Spacer(Modifier.size(12.dp))
-            InfoNoticeCard(
-                icon = Icons.Rounded.Warning,
+            NoticeCard(
+                NoticeKind.INFO,
                 title = msg,
-                body = null,
-                container = cs.secondaryContainer,
-                content = cs.onSecondaryContainer,
+                icon = Icons.Rounded.Warning,
             )
         }
 
@@ -555,15 +554,14 @@ private fun BluetoothTabContent(
     val scan = state.scan
 
     if (!bluetoothGranted || gateMessage != null) {
-        InfoNoticeCard(
-            icon = Icons.Rounded.Bluetooth,
+        NoticeCard(
+            NoticeKind.WARNING,
             title = if (gateMessage != null) stringResource(gateMessage.text) else stringResource(R.string.ft_setup_connect_permission_title),
             body = if (gateMessage == null) stringResource(R.string.ft_setup_connect_permission_body) else null,
             // A permission request is something to allow, not an error: the warning tone, not the error red.
-            container = ftToneColors(FtTone.Warn).container,
-            content = ftToneColors(FtTone.Warn).content,
+            icon = Icons.Rounded.Bluetooth,
             modifier = Modifier.semantics { testTag = "bt_permission_card" },
-            action = {
+            actions = {
                 if (gateMessage?.opensSettings == true) {
                     FtTonalButton(onClick = actions.onOpenSettings, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
                         Text(stringResource(R.string.ft_setup_action_settings))
@@ -683,7 +681,7 @@ private fun BluetoothTabContent(
                     title = dev.name,
                     subtitle = listOfNotNull(dev.matchedDriverName, dev.address, defaultProfile?.displayName, if (dev.bonded) stringResource(R.string.ft_connect_bt_spp_bonded) else null).joinToString(" · "),
                     experimental = dev.matchedDriverExperimental,
-                    trailing = { FtTag(text = "SPP", shape = CircleShape, containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) },
+                    trailing = { TransportBadgePill("SPP") },
                     enabled = !busy,
                     onClick = {
                         actions.onPickSpp(
@@ -749,7 +747,7 @@ private fun BluetoothTabContent(
                         icon = Icons.Rounded.Bluetooth,
                         title = profile.displayName,
                         subtitle = listOfNotNull(profileLabel, state.manualBleAddress.takeIf { it.isNotBlank() }).joinToString(" · "),
-                        trailing = { FtTag(text = "BLE", shape = CircleShape, containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) },
+                        trailing = { TransportBadgePill("BLE") },
                         enabled = !busy && state.manualBleAddress.isNotBlank(),
                         onClick = { actions.onPickLineGeigerBle(state.manualBleAddress, profile, profileName) },
                     )
@@ -777,23 +775,21 @@ private fun UsbTabContent(
 ) {
     val cs = MaterialTheme.colorScheme
     if (state.usbDeviceLocked) {
-        InfoNoticeCard(
-            icon = Icons.Rounded.Lock,
+        NoticeCard(
+            NoticeKind.ERROR,
             title = stringResource(R.string.ft_connect_usb_locked_title),
             body = stringResource(R.string.ft_connect_usb_locked_body),
-            container = cs.errorContainer,
-            content = cs.onErrorContainer,
+            icon = Icons.Rounded.Lock,
             modifier = Modifier.semantics { testTag = "usb_locked_banner" },
         )
         Spacer(Modifier.size(10.dp))
     }
 
-    InfoNoticeCard(
-        icon = Icons.Rounded.BatteryAlert,
+    NoticeCard(
+        NoticeKind.INFO,
         title = stringResource(R.string.ft_connect_usb_battery_title),
         body = stringResource(R.string.ft_connect_usb_battery_body),
-        container = cs.secondaryContainer,
-        content = cs.onSecondaryContainer,
+        icon = Icons.Rounded.BatteryAlert,
         modifier = Modifier.semantics { testTag = "usb_battery_notice" },
     )
     Spacer(Modifier.size(14.dp))
@@ -814,7 +810,7 @@ private fun UsbTabContent(
                     subtitle = sub,
                     experimental = dev.matchedDriverExperimental,
                     trailing = {
-                        FtTag(text = if (dev.isAmbiguous) "?" else "USB", shape = CircleShape, containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer)
+                        TransportBadgePill(if (dev.isAmbiguous) "?" else "USB")
                     },
                     enabled = !state.usbDeviceLocked,
                     onClick = { actions.onPickUsb(dev) },
@@ -884,22 +880,19 @@ private fun NetworkTabContent(
     val glove = LocalGloveMode.current
 
     if (!state.networkPermissionGranted) {
-        InfoNoticeCard(
-            icon = Icons.Rounded.WifiOff,
+        NoticeCard(
+            NoticeKind.ERROR,
             title = stringResource(R.string.ft_connect_net_perm_title),
             body = stringResource(R.string.ft_connect_net_perm_body),
-            container = cs.errorContainer,
-            content = cs.onErrorContainer,
+            icon = Icons.Rounded.WifiOff,
             modifier = Modifier.semantics { testTag = "net_permission_card" },
-            action = {
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FtTonalButton(onClick = actions.onAllowNetwork, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
-                        Text(stringResource(R.string.ft_setup_connect_grant))
-                    }
-                    if (state.networkPickerAvailable) {
-                        FtSecondaryButton(onClick = actions.onLaunchNetworkPicker, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
-                            Text(stringResource(R.string.ft_connect_net_picker))
-                        }
+            actions = {
+                FtTonalButton(onClick = actions.onAllowNetwork, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
+                    Text(stringResource(R.string.ft_setup_connect_grant))
+                }
+                if (state.networkPickerAvailable) {
+                    FtSecondaryButton(onClick = actions.onLaunchNetworkPicker, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
+                        Text(stringResource(R.string.ft_connect_net_picker))
                     }
                 }
             },
@@ -934,7 +927,7 @@ private fun NetworkTabContent(
                     title = dev.name,
                     subtitle = listOfNotNull(dev.matchedDriverName, dev.addressLabel, dev.protocol.label).joinToString(" · "),
                     experimental = dev.matchedDriverExperimental,
-                    trailing = { FtTag(text = "LAN", shape = CircleShape, containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) },
+                    trailing = { TransportBadgePill("LAN") },
                     enabled = true,
                     onClick = { actions.onPickNetworkDevice(dev) },
                 )
@@ -1024,15 +1017,14 @@ private fun AudioTabContent(
     val glove = LocalGloveMode.current
 
     if (!micGranted) {
-        InfoNoticeCard(
-            icon = Icons.Rounded.Mic,
+        NoticeCard(
+            NoticeKind.WARNING,
             title = stringResource(R.string.ft_connect_audio_perm_title),
             body = stringResource(R.string.ft_connect_audio_perm_body),
             // A permission request is something to allow, not an error: the warning tone, not the error red.
-            container = ftToneColors(FtTone.Warn).container,
-            content = ftToneColors(FtTone.Warn).content,
+            icon = Icons.Rounded.Mic,
             modifier = Modifier.semantics { testTag = "audio_permission_card" },
-            action = {
+            actions = {
                 FtTonalButton(
                     onClick = if (micDeniedForever) actions.onOpenSettings else actions.onAllowMic,
                     modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp),
@@ -1098,7 +1090,7 @@ private fun AudioTabContent(
                         if (isCurrent) {
                             Text(stringResource(R.string.ft_setup_connect_in_use), style = MaterialTheme.typography.labelLarge, color = cs.primary)
                         } else {
-                            FtTag(text = "Audio", shape = CircleShape, containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer)
+                            TransportBadgePill("Audio")
                         }
                     },
                     enabled = !isCurrent,
@@ -1179,7 +1171,6 @@ internal fun LinkProblemBanner(
     onRetry: () -> Unit,
 ) {
     val context = LocalContext.current
-    val cs = MaterialTheme.colorScheme
     val glove = LocalGloveMode.current
     val text = remember(context) { TextResolver.of(context.resources) }
     val icon = when (problem) {
@@ -1189,14 +1180,13 @@ internal fun LinkProblemBanner(
         is LinkProblem.Detached -> Icons.Rounded.UsbOff
         LinkProblem.NetworkUnavailable -> Icons.Rounded.WifiOff
     }
-    InfoNoticeCard(
-        icon = icon,
+    NoticeCard(
+        NoticeKind.ERROR,
         title = stringResource(linkProblemTitleRes(problem)),
         body = linkProblemText(text, problem),
-        container = cs.errorContainer,
-        content = cs.onErrorContainer,
+        icon = icon,
         modifier = Modifier.semantics { testTag = "link_problem_banner" },
-        action = {
+        actions = {
             when {
                 linkProblemOpensSettings(problem) -> FtTonalButton(
                     onClick = onOpenSettings,
@@ -1212,37 +1202,18 @@ internal fun LinkProblemBanner(
     )
 }
 
+/** One shared transport badge; FtTag supplies the surface and the sunlight outline is kept explicit. */
 @Composable
-private fun InfoNoticeCard(
-    icon: ImageVector,
-    title: String,
-    body: String?,
-    container: Color,
-    content: Color,
-    modifier: Modifier = Modifier,
-    action: (@Composable () -> Unit)? = null,
-) {
-    FtCard(
-        color = container, contentColor = content,
-        shape = MaterialTheme.shapes.large,
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            }
-            if (!body.isNullOrBlank()) {
-                Spacer(Modifier.size(4.dp))
-                Text(body, style = MaterialTheme.typography.bodySmall)
-            }
-            if (action != null) {
-                Spacer(Modifier.size(8.dp))
-                action()
-            }
-        }
-    }
+private fun TransportBadgePill(label: String, modifier: Modifier = Modifier) {
+    FtTag(
+        text = label,
+        modifier = modifier,
+        shape = CircleShape,
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        outlined = false,
+        border = if (LocalSunlightMode.current) BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface) else null,
+    )
 }
 
 @Composable

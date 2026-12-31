@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
  * button role for TalkBack. Use it for status/value tags; use a real chip when it can be tapped.
  * With a [tone] it is filled with the tone container (like [FtStatusChip] without the icon). [shape]
  * and [contentColor] reshape the one tag surface (a round transport badge on a container colour);
- * [icon] draws a small decorative symbol before the text.
+ * [icon] draws a small decorative symbol before the text. [border] overrides the default outline.
  */
 @Composable
 fun FtTag(
@@ -35,6 +35,7 @@ fun FtTag(
     shape: Shape = MaterialTheme.shapes.small,
     contentColor: Color = Color.Unspecified,
     icon: ImageVector? = null,
+    border: BorderStroke? = null,
 ) {
     val colors = tone?.let { ftToneColors(it) }
     val ink = if (contentColor != Color.Unspecified) contentColor else colors?.content ?: MaterialTheme.colorScheme.onSurfaceVariant
@@ -43,7 +44,7 @@ fun FtTag(
         shape = shape,
         color = colors?.container ?: containerColor,
         contentColor = ink,
-        border = if (colors != null) ftSunlightBorder(1.dp) else if (outlined) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+        border = border ?: if (colors != null) ftSunlightBorder(1.dp) else if (outlined) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
     ) {
         Row(
             modifier = Modifier.defaultMinSize(minHeight = FtSize.chip).padding(horizontal = FtSpacing.m),

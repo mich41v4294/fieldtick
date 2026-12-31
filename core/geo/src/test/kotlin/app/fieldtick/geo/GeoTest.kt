@@ -94,4 +94,33 @@ class GeoTest {
         assertThat(Geo.wrapLon(540.0)).isEqualTo(-180.0)
         assertThat(Geo.wrapLonDelta(10.0)).isEqualTo(10.0)
     }
+
+    @Test fun `angle normalisation folds into 0-360`() {
+        assertThat(Geo.normalizeDeg(-10.0)).isWithin(1e-9).of(350.0)
+        assertThat(Geo.normalizeDeg(720.0)).isWithin(1e-9).of(0.0)
+        assertThat(Geo.normalizeDeg(360.0)).isWithin(1e-9).of(0.0)
+        assertThat(Geo.normalizeDeg(Double.NaN)).isEqualTo(0.0)
+        assertThat(Geo.normalizeDeg(Double.POSITIVE_INFINITY)).isEqualTo(0.0)
+    }
+
+    @Test fun `compass index rounds to the nearest of the eight points`() {
+        assertThat(Geo.compassIndex(0.0)).isEqualTo(0)
+        assertThat(Geo.compassIndex(359.9)).isEqualTo(0) // wraps to N
+        assertThat(Geo.compassIndex(22.4)).isEqualTo(0)
+        assertThat(Geo.compassIndex(22.5)).isEqualTo(1) // boundary rounds up, as the previous roundToInt forms did
+        assertThat(Geo.compassIndex(90.0)).isEqualTo(2)
+        assertThat(Geo.compassIndex(180.0)).isEqualTo(4)
+        assertThat(Geo.compassIndex(270.0)).isEqualTo(6)
+        assertThat(Geo.compassIndex(337.4)).isEqualTo(7)
+        assertThat(Geo.compassIndex(337.6)).isEqualTo(0) // past the 337.5 boundary: N again
+        assertThat(Geo.compassIndex(-90.0)).isEqualTo(6)
+        assertThat(Geo.compassIndex(Double.NaN)).isEqualTo(0)
+    }
+
+    @Test fun `the local projection exposes its longitude scale`() {
+        val p = LocalProjection(50.0, 14.0)
+        assertThat(p.metersPerLonDeg).isWithin(1e-9).of(Geo.METERS_PER_DEG_LAT * Math.cos(Math.toRadians(50.0)))
+        // The same projection round-trips through the scale it exposes.
+        assertThat(p.lon(p.x(14.5))).isWithin(1e-9).of(14.5)
+    }
 }

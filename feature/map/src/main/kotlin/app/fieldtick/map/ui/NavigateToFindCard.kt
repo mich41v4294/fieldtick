@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.getValue
+import app.fieldtick.designsystem.FtAlpha
 import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtMapSheet
 import app.fieldtick.designsystem.FtTonalButton
@@ -92,7 +93,7 @@ fun NavigateToFindCard(
         header = {
             Surface(
                 shape = MaterialShapes.Cookie9Sided.toShape(),
-                color = accentColor.copy(alpha = 0.16f),
+                color = accentColor.copy(alpha = FtAlpha.tintLight),
                 modifier = Modifier.size(if (LocalDensity.current.fontScale >= 1.3f) 64.dp else 96.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {

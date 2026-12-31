@@ -77,7 +77,6 @@ import kotlinx.coroutines.flow.Flow
 import java.text.DateFormat
 import java.util.Date
 import androidx.compose.ui.platform.LocalConfiguration
-import java.util.Locale
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtTonalButton
@@ -364,14 +363,15 @@ internal fun unrankedText(u: Unranked): Int = when (u) {
 /** The value of one row in the board's own unit; plain text so the image card and the screen agree. */
 @Composable
 internal fun valueText(kind: BoardKind, v: Double): String = when (kind) {
-    BoardKind.FAIR -> stringResource(R.string.ft_grp_lb_ratio, String.format(LocalConfiguration.current.locales[0], "%.1f", v))
+    BoardKind.FAIR -> stringResource(R.string.ft_grp_lb_ratio, app.fieldtick.model.UnitFormat.ratioValue(v, LocalConfiguration.current.locales[0]))
     BoardKind.FINDS -> pluralStringResource(R.plurals.ft_grp_lb_finds, v.toInt(), v.toInt())
     BoardKind.HOTTEST -> stringResource(R.string.ft_grp_lb_dose, doseString(v))
     BoardKind.GROUND -> if (v >= 1_000_000) stringResource(R.string.ft_grp_lb_area_km2, v / 1_000_000) else stringResource(R.string.ft_grp_lb_area_m2, v.toInt())
     BoardKind.WALK -> if (v >= 1000) stringResource(R.string.ft_grp_lb_dist_km, v / 1000) else stringResource(R.string.ft_grp_lb_dist_m, v.toInt())
 }
 
-internal fun doseString(v: Double): String = String.format(Locale.getDefault(), if (v < 10) "%.2f" else "%.1f", v)
+/** The dose in µSv/h as the shared display number (the template carries the unit): ~3 significant digits, DoseFormat rules. */
+internal fun doseString(v: Double): String = app.fieldtick.model.DoseFormat.significant(v)
 
 // ---- Non-composable helpers for the image card (the app renders it with a Canvas) --------------------------------------
 
@@ -381,7 +381,7 @@ fun leaderboardUnrankedText(u: Unranked): Int = unrankedText(u)
 
 /** [valueText] for code that is not composable. */
 fun leaderboardValueText(context: android.content.Context, kind: BoardKind, v: Double): String = when (kind) {
-    BoardKind.FAIR -> context.getString(R.string.ft_grp_lb_ratio, String.format(Locale.getDefault(), "%.1f", v))
+    BoardKind.FAIR -> context.getString(R.string.ft_grp_lb_ratio, app.fieldtick.model.UnitFormat.ratioValue(v))
     BoardKind.FINDS -> context.resources.getQuantityString(R.plurals.ft_grp_lb_finds, v.toInt(), v.toInt())
     BoardKind.HOTTEST -> context.getString(R.string.ft_grp_lb_dose, doseString(v))
     BoardKind.GROUND -> if (v >= 1_000_000) context.getString(R.string.ft_grp_lb_area_km2, v / 1_000_000) else context.getString(R.string.ft_grp_lb_area_m2, v.toInt())

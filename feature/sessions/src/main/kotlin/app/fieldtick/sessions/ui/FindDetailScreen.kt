@@ -2,6 +2,7 @@ package app.fieldtick.sessions.ui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import app.fieldtick.designsystem.FtAlpha
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
@@ -366,7 +367,7 @@ private fun Gallery(f: FindItem, actions: FindDetailActions, onRemove: (PhotoRef
                     label = stringResource(R.string.st_remove_photo),
                     onClick = { onRemove(p) },
                     modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(removeButtonSize),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = FtAlpha.strong)),
                 ) { Icon(Icons.Rounded.Close, null, Modifier.size(18.dp)) }
             }
         }

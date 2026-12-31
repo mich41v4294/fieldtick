@@ -10,10 +10,11 @@ import app.fieldtick.designsystem.FtFilterChip
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtSectionHeader
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtTextField
-import app.fieldtick.designsystem.FtBackButton
+
 import app.fieldtick.designsystem.FtChartLegendItem
 import app.fieldtick.designsystem.ftHorizontalEdgeFade
 import androidx.compose.foundation.layout.Arrangement
@@ -653,13 +654,13 @@ private fun ControlsCard(state: SpectrumUiState, actions: SpectrumActions, onRes
                 ExportButton(enabled = !state.busy, onExport = actions::onExport, modifier = Modifier.fillMaxWidth())
                 return@Column
             }
-            SectionLabel(stringResource(R.string.sp_source))
+            FtSectionHeader(stringResource(R.string.sp_source), padding = PaddingValues(0.dp))
             ConnectedToggleRow(
                 options = listOf(stringResource(R.string.sp_source_accumulated), stringResource(R.string.sp_source_since_reset)),
                 selected = if (state.source == SpectrumSource.ACCUMULATED) 0 else 1,
                 onSelect = { actions.onSourceChange(if (it == 0) SpectrumSource.ACCUMULATED else SpectrumSource.SINCE_RESET) },
             )
-            SectionLabel(stringResource(R.string.sp_auto_refresh))
+            FtSectionHeader(stringResource(R.string.sp_auto_refresh), padding = PaddingValues(0.dp))
             ConnectedToggleRow(
                 options = SpectrumUiState.AutoRefreshChoices.map { "$it s" },
                 selected = SpectrumUiState.AutoRefreshChoices.indexOf(state.autoRefreshS),
@@ -686,11 +687,6 @@ private fun ControlsCard(state: SpectrumUiState, actions: SpectrumActions, onRes
             }
         }
     }
-}
-
-@Composable
-private fun SectionLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** Expressive connected button group with single selection. */

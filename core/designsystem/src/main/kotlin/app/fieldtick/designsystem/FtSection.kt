@@ -1,10 +1,12 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 
 package app.fieldtick.designsystem
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -13,33 +15,71 @@ import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-/** A group title: titleSmall in the primary colour, announced as a heading. */
+/**
+ * A group title: titleSmallEmphasized in the primary colour, announced as a heading. [trailing] sits at the end
+ * of the line and drops under a long title (large font, Czech/Slovak) instead of squeezing it into a
+ * narrow column. [padding] is the title's own inset; the default (16 dp sides, 20 dp top, 8 dp bottom)
+ * aligns with `FtSection`/`FtRowGroup` content. In a screen whose parent column is already inset, pass
+ * that inset (or `PaddingValues()` when the column insets it) so the header aligns with the content
+ * below instead of double-indenting.
+ */
 @Composable
-fun FtSectionHeader(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmallEmphasized,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = FtSpacing.l, end = FtSpacing.l, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s)
-            .semantics { heading() },
-    )
+fun FtSectionHeader(
+    text: String,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+    padding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(
+        start = FtSpacing.l, end = FtSpacing.l, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s,
+    ),
+) {
+    val style = MaterialTheme.typography.titleSmallEmphasized
+    val color = MaterialTheme.colorScheme.primary
+    val frame = modifier
+        .fillMaxWidth()
+        .padding(padding)
+    if (trailing == null) {
+        Text(
+            text = text,
+            style = style,
+            color = color,
+            modifier = frame.semantics { heading() },
+        )
+    } else {
+        FlowRow(
+            frame,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(FtSpacing.xs),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text, style = style, color = color, modifier = Modifier.padding(end = FtSpacing.s).semantics { heading() })
+            trailing()
+        }
+    }
 }
 
-/** Small explanatory text under a group. */
+/**
+ * Small explanatory text under a group. [padding] overrides the default 16/4 dp margins, e.g. to align
+ * with list content inset by the parent column.
+ */
 @Composable
-fun FtSupportingText(text: String, modifier: Modifier = Modifier) {
+fun FtSupportingText(
+    text: String,
+    modifier: Modifier = Modifier,
+    padding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(
+        horizontal = FtSpacing.l, vertical = FtSpacing.xs,
+    ),
+) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.fillMaxWidth().padding(horizontal = FtSpacing.l, vertical = FtSpacing.xs),
+        modifier = modifier.fillMaxWidth().padding(padding),
     )
 }
 

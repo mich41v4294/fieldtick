@@ -27,9 +27,6 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDateRangePickerState
@@ -61,6 +58,7 @@ import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtNavRow
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtRowGroup
+import app.fieldtick.designsystem.FtSegmented
 import app.fieldtick.designsystem.FtStatusChip
 import app.fieldtick.designsystem.FtSupportingText
 import app.fieldtick.designsystem.FtSwitchRow
@@ -139,21 +137,15 @@ private fun Body(s: LeaderboardUiState, a: LeaderboardActions, pad: PaddingValue
         contentPadding = PaddingValues(bottom = 32.dp),
     ) {
         if (s.canSwitchScope) item {
-            val scopes = listOf(BoardScope.OUTING to R.string.ft_grp_lb_scope_outing, BoardScope.GROUP to R.string.ft_grp_lb_scope_group)
             val label = stringResource(R.string.ft_grp_lb_scope_label)
-            if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) {
-                // Equal-width segments overlap their labels at large font sizes: plain chips wrap instead.
-                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().semantics { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    scopes.forEach { (sc, res) -> FtFilterChip(selected = s.scope == sc, onClick = { a.onScope(sc) }, label = { Text(stringResource(res)) }) }
-                }
-            } else SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = label }) {
-                scopes.forEachIndexed { i, (sc, res) ->
-                    SegmentedButton(
-                        selected = s.scope == sc, onClick = { a.onScope(sc) },
-                        shape = SegmentedButtonDefaults.itemShape(i, scopes.size), modifier = Modifier.heightIn(min = 48.dp),
-                    ) { Text(stringResource(res)) }
-                }
-            }
+            // FtSegmented wraps its options at large fonts, so there is no separate chip fallback.
+            FtSegmented(
+                options = BoardScope.entries.toList(),
+                selected = s.scope,
+                onSelect = { a.onScope(it) },
+                label = { stringResource(if (it == BoardScope.OUTING) R.string.ft_grp_lb_scope_outing else R.string.ft_grp_lb_scope_group) },
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+            )
         }
         if (s.running) item { FtStatusChip(stringResource(R.string.ft_grp_lb_running), FtTone.Ok) }
         item {

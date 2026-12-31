@@ -12,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -32,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtLoadingIndicator
 import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.GroupFormat
 import app.fieldtick.groupui.model.HistoryChoice
@@ -76,7 +75,7 @@ fun InviteScreen(
                 )
                 when (state) {
                     InviteUiState.Starting -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        LoadingIndicator(Modifier.size(32.dp))
+                        FtLoadingIndicator(size = 32.dp)
                         Text(
                             stringResource(R.string.ft_grp_invite_starting), style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -184,7 +183,7 @@ private fun InviteWaiting(s: InviteUiState.Waiting) {
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        LoadingIndicator(Modifier.size(32.dp))
+        FtLoadingIndicator(size = 32.dp)
         Text(stringResource(R.string.ft_grp_invite_waiting), style = MaterialTheme.typography.bodyMedium)
     }
     if (!s.nearbyAvailable) Text(stringResource(R.string.ft_grp_invite_lan_only), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)

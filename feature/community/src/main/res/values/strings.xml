@@ -10,6 +10,7 @@
     <string name="cm_by">by %1$s</string>
     <string name="cm_search_hint">Search places, routes, spectra…</string>
     <string name="cm_search_close">Close search</string>
+    <string name="cm_search_clear">Clear search</string>
     <string name="cm_search_online">Search on %1$s</string>
     <string name="cm_search_online_for">Search %2$s for “%1$s”</string>
     <string name="cm_search_online_results">From %1$s</string>

@@ -7,6 +7,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonColors
 import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
@@ -145,5 +146,48 @@ fun FtSlider(
         interactionSource = interactionSource ?: remember { MutableInteractionSource() },
         steps = if (steps > MAX_VISIBLE_STEPS) 0 else steps,
         valueRange = valueRange,
+    )
+}
+
+/**
+ * Range slider (two handles) with the same feedback as [FtSlider]: up to [MAX_VISIBLE_STEPS] steps Material draws
+ * the stops and ticks itself; with more the track stays continuous, both handles snap here and tick on every new
+ * stop. [description] names the slider for TalkBack and [valueDescription] is its spoken value (the current range).
+ * [onValueChange] receives the snapped range; it must feed back into [value].
+ */
+@Composable
+fun FtRangeSlider(
+    value: ClosedFloatingPointRange<Float>,
+    onValueChange: (ClosedFloatingPointRange<Float>) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    steps: Int = 0,
+    onValueChangeFinished: (() -> Unit)? = null,
+    colors: SliderColors = SliderDefaults.colors(),
+    description: String? = null,
+    valueDescription: String? = null,
+) {
+    val haptics = rememberFtHaptics()
+    val semantic = if (description != null || valueDescription != null) {
+        Modifier.semantics {
+            if (description != null) contentDescription = description
+            if (valueDescription != null) stateDescription = valueDescription
+        }
+    } else Modifier
+    RangeSlider(
+        value = value,
+        onValueChange = {
+            val start = snapSliderValue(it.start, valueRange, steps)
+            val end = snapSliderValue(it.endInclusive, valueRange, steps)
+            if (steps > MAX_VISIBLE_STEPS && (start != value.start || end != value.endInclusive)) haptics.tick()
+            onValueChange(start..end)
+        },
+        modifier = modifier.then(semantic),
+        enabled = enabled,
+        valueRange = valueRange,
+        steps = if (steps > MAX_VISIBLE_STEPS) 0 else steps,
+        onValueChangeFinished = onValueChangeFinished,
+        colors = colors,
     )
 }

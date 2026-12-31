@@ -2,7 +2,7 @@ package app.fieldtick.live
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,7 +22,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
@@ -41,7 +40,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtProgressBar
 import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtTag
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.AlarmLevel
@@ -142,7 +143,7 @@ internal fun RockMeasurementContent(rock: RockUiState, state: LiveUiState, actio
 
         if (!result) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LinearWavyProgressIndicator(
+                FtProgressBar(
                     progress = { rock.progress.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth().height(14.dp),
                     color = if (settled) levelColor(AlarmLevel.NONE) else MaterialTheme.colorScheme.primary,
@@ -213,14 +214,12 @@ private fun PhaseChip(phase: RockPhase) {
         RockPhase.RESULT -> R.string.live_rock_result to MaterialTheme.colorScheme.primary
     }
     // The phase is the polite live region: it changes rarely (Counting → Settled → Result).
-    Surface(
-        shape = CircleShape,
-        color = color,
-        contentColor = if (phase == RockPhase.MEASURING) MaterialTheme.colorScheme.onSecondaryContainer else bestContent(color),
+    FtTag(
+        text = stringResource(label),
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-    ) {
-        Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-            Text(stringResource(label), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-        }
-    }
+        containerColor = color,
+        contentColor = if (phase == RockPhase.MEASURING) MaterialTheme.colorScheme.onSecondaryContainer else bestContent(color),
+        shape = CircleShape,
+        outlined = false,
+    )
 }

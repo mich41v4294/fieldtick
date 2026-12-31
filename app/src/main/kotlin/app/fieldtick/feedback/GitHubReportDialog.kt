@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +24,7 @@ import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtLoadingIndicator
 
 /**
  * Explains and drives [GitHubReportFlow]: while the ZIP is being saved, a short progress dialog; once saved, a
@@ -48,7 +48,7 @@ fun GitHubReportDialog(
             title = { Text(stringResource(R.string.ft_gh_report)) },
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    LoadingIndicator(Modifier.size(40.dp))
+                    FtLoadingIndicator(size = 40.dp)
                     Spacer(Modifier.width(16.dp))
                     Text(stringResource(if (detectorRequest) R.string.dreq_gh_saving else R.string.ft_gh_saving))
                 }

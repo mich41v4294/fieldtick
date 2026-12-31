@@ -10,14 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,12 +22,17 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
+import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtSwitch
+import app.fieldtick.designsystem.FtSlider
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.map.GeoMath
 import app.fieldtick.model.coverage.SweepMode
 import kotlin.math.roundToInt
@@ -121,7 +120,7 @@ internal fun PlanCard(c: CoverageSweepController, p: PlanUi, modifier: Modifier)
                             },
                         )
                     }
-                    FilterChip(
+                    FtFilterChip(
                         selected = chosen,
                         onClick = { c.setPlanMode(choice.mode) },
                         enabled = choice.available,
@@ -140,7 +139,7 @@ internal fun PlanCard(c: CoverageSweepController, p: PlanUi, modifier: Modifier)
             }
             // Also offered when only the rim altitudes of a walked boundary are there: a model of the whole area is better.
             if (comp?.choices?.any { it.reason == ModeReason.NO_ELEVATION } == true || p.terrain.info?.kind == app.fieldtick.model.terrain.TerrainKind.WALKS) {
-                FilledTonalButton(onClick = c::fetchElevation, enabled = !p.fetching, modifier = Modifier.heightIn(min = 56.dp)) {
+                FtTonalButton(onClick = c::fetchElevation, enabled = !p.fetching, modifier = Modifier.heightIn(min = 56.dp)) {
                     Text(
                         when {
                             !p.fetching -> stringResource(R.string.ft_cov_get_elevation)
@@ -208,16 +207,18 @@ internal fun PlanCard(c: CoverageSweepController, p: PlanUi, modifier: Modifier)
             Column {
                 Text(stringResource(R.string.ft_cov_direction), style = MaterialTheme.typography.bodyLarge, color = if (dirOn) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(opts.bearingDeg == null, { c.setPlanBearing(null) }, { Text(stringResource(R.string.ft_cov_dir_auto)) }, enabled = dirOn, modifier = Modifier.heightIn(min = 48.dp).semantics { if (!dirOn) stateDescription = dirOffHint })
-                    FilterChip(opts.bearingDeg != null, { c.setPlanBearing(preview?.plan?.bearingDeg?.toFloat() ?: 0f) }, { Text(stringResource(R.string.ft_cov_dir_manual)) }, enabled = dirOn, modifier = Modifier.heightIn(min = 48.dp).semantics { if (!dirOn) stateDescription = dirOffHint })
+                    FtFilterChip(opts.bearingDeg == null, { c.setPlanBearing(null) }, { Text(stringResource(R.string.ft_cov_dir_auto)) }, enabled = dirOn, modifier = Modifier.heightIn(min = 48.dp).semantics { if (!dirOn) stateDescription = dirOffHint })
+                    FtFilterChip(opts.bearingDeg != null, { c.setPlanBearing(preview?.plan?.bearingDeg?.toFloat() ?: 0f) }, { Text(stringResource(R.string.ft_cov_dir_manual)) }, enabled = dirOn, modifier = Modifier.heightIn(min = 48.dp).semantics { if (!dirOn) stateDescription = dirOffHint })
                 }
                 if (opts.bearingDeg != null) {
                     val deg = opts.bearingDeg
                     val txt = stringResource(R.string.ft_cov_dir_value, deg.roundToInt())
                     Text(txt, style = MaterialTheme.typography.bodyMedium)
-                    Slider(
+                    FtSlider(
                         value = deg, onValueChange = { c.setPlanBearing((it / 5f).roundToInt() * 5f) }, valueRange = 0f..175f, steps = 34, enabled = dirOn,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = txt; if (!dirOn) stateDescription = dirOffHint },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        description = txt,
+                        valueDescription = if (!dirOn) dirOffHint else null,
                     )
                 }
                 Text(if (dirOn) stringResource(R.string.ft_cov_dir_drag_hint) else dirOffHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -227,12 +228,12 @@ internal fun PlanCard(c: CoverageSweepController, p: PlanUi, modifier: Modifier)
                     Text(stringResource(R.string.ft_cov_count_earlier), style = MaterialTheme.typography.bodyLarge)
                     Text(stringResource(R.string.ft_cov_count_earlier_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(checked = opts.countEarlier, onCheckedChange = { c.setPlanCountEarlier(it) })
+                FtSwitch(checked = opts.countEarlier, onCheckedChange = { c.setPlanCountEarlier(it) })
             }
             p.coveredPercent?.let { Text(stringResource(R.string.ft_cov_percent_covered, it.roundToInt()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.ft_cov_audio), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                Switch(checked = c.ui.audioCues, onCheckedChange = { c.setAudioCues(it) })
+                FtSwitch(checked = c.ui.audioCues, onCheckedChange = { c.setAudioCues(it) })
             }
             }
             if (inOuting) Text(stringResource(R.string.ft_cov_group_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -240,9 +241,9 @@ internal fun PlanCard(c: CoverageSweepController, p: PlanUi, modifier: Modifier)
         }
         // The actions sit outside the scrolling part, so Start is always on screen however long the options get.
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = c::closePlan, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.ft_cov_back)) }
+            FtSecondaryButton(onClick = c::closePlan, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.ft_cov_back)) }
             Spacer(Modifier.weight(1f))
-            Button(onClick = c::startPlanned, enabled = preview != null && !preview.tooBigForGroup, modifier = Modifier.heightIn(min = 56.dp)) {
+            FtPrimaryButton(onClick = c::startPlanned, enabled = preview != null && !preview.tooBigForGroup, modifier = Modifier.heightIn(min = 56.dp)) {
                 Text(stringResource(if (inOuting) R.string.ft_cov_start_group else R.string.ft_cov_start))
             }
         }

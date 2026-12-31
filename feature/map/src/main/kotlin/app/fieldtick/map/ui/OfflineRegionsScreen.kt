@@ -1,5 +1,7 @@
 package app.fieldtick.map.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtSnackbarHost
 import androidx.compose.foundation.layout.Arrangement
@@ -14,35 +16,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -75,6 +64,13 @@ import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtScreenScaffold
 import app.fieldtick.designsystem.FtBarBehavior
+import app.fieldtick.designsystem.FtRangeSlider
+import app.fieldtick.designsystem.FtProgressBar
+import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtCard
 
 /**
  * Stateful entry point: wires [OfflineRegionsScreen] to the app-wide [OfflineMapManager].
@@ -151,7 +147,7 @@ fun OfflineRegionsScreen(
         modifier = modifier,
         barBehavior = FtBarBehavior.Pinned, // also hosted in a map side pane: keep the compact bar
         navigationIcon = if (onBack != null) {
-            { IconButton(onClick = onBack) { Icon(MapIcons.Close, contentDescription = stringResource(R.string.map_close)) } }
+            { FtIconButton(icon = MapIcons.Close, label = stringResource(R.string.map_close), onClick = onBack) }
         } else null,
         snackbarHost = { FtSnackbarHost(snackbar) },
     ) { padding ->
@@ -199,7 +195,7 @@ private fun DownloadCard(
     layerSelection: MapLayerSelection,
 ) {
     val selection = layerSelection.copy(lidar = layerSelection.lidar || lidarEnabled)
-    Card(shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+    FtCard(color = MaterialTheme.colorScheme.secondaryContainer) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.offline_download_title), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.offline_style_note, stringResource(baseMap.title), stringResource(baseMap.offlineNote)), style = MaterialTheme.typography.bodyMedium)
@@ -231,7 +227,7 @@ private fun DownloadCard(
             )
             Text(stringResource(R.string.offline_zoom_detail, minZ, maxZ), style = MaterialTheme.typography.labelLarge)
             val zoomRangeCd = stringResource(R.string.offline_zoom_range_cd, minZ, maxZ)
-            RangeSlider(
+            FtRangeSlider(
                 value = minZ.toFloat()..maxZ.toFloat(),
                 onValueChange = { r ->
                     minZ = r.start.roundToInt().coerceIn(MIN_Z, baseMap.maxUsefulZoom)
@@ -239,24 +235,22 @@ private fun DownloadCard(
                 },
                 valueRange = MIN_Z.toFloat()..baseMap.maxUsefulZoom.toFloat(),
                 steps = (baseMap.maxUsefulZoom - MIN_Z - 1).coerceAtLeast(0),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .semantics { contentDescription = zoomRangeCd },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                description = zoomRangeCd,
             )
             Text(
                 stringResource(R.string.offline_estimate, NumberFormat.getIntegerInstance(locale()).format(est.files), OfflinePlanner.formatBytesRange(est.bytesRange, locale())),
                 style = MaterialTheme.typography.titleMedium,
             )
             est.blocked?.let { Text(OfflineTexts.blocked(LocalContext.current.resources, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-            OutlinedTextField(
+            FtTextField(
                 value = name,
                 onValueChange = { name = it.take(80) },
                 label = { Text(stringResource(R.string.offline_name_hint)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Button(
+            FtPrimaryButton(
                 onClick = { onDownload(req) },
                 enabled = est.allowed,
                 modifier = Modifier
@@ -285,7 +279,7 @@ private fun StorageRow(state: OfflineRegionsUiState, onClearCache: () -> Unit) {
             )
         }
         // A pill button, not link-style text: it deletes data, so it must look like an action.
-        OutlinedButton(onClick = onClearCache, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.offline_clear_cache)) }
+        FtSecondaryButton(onClick = onClearCache, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.offline_clear_cache)) }
     }
 }
 
@@ -298,7 +292,7 @@ private fun RegionCard(
     onDelete: () -> Unit,
     onShowOnMap: (GeoBounds) -> Unit,
 ) {
-    Card(shape = MaterialTheme.shapes.large) {
+    FtCard(shape = MaterialTheme.shapes.large) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -318,11 +312,11 @@ private fun RegionCard(
             when (r.state) {
                 RegionState.DOWNLOADING -> {
                     val p = r.progress
-                    if (p == null || !r.requiredPrecise) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-                    else LinearWavyProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                    if (p == null || !r.requiredPrecise) FtProgressBar()
+                    else FtProgressBar(progress = { p })
                 }
                 RegionState.PAUSED, RegionState.LIMIT_REACHED -> r.progress?.let { p ->
-                    LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                    FtProgressBar(progress = { p }, wavy = false)
                 }
                 RegionState.COMPLETE -> Unit
             }
@@ -361,7 +355,7 @@ private fun RegionCard(
 
 @Composable
 private fun RegionAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    FilledTonalIconButton(onClick = onClick, modifier = Modifier.size(56.dp)) { Icon(icon, contentDescription = label) }
+    FtIconButton(icon = icon, label = label, onClick = onClick, modifier = Modifier.size(56.dp), colors = IconButtonDefaults.filledTonalIconButtonColors())
 }
 
 @Composable

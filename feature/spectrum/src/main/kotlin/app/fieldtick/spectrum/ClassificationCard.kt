@@ -26,7 +26,7 @@ import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
+import app.fieldtick.designsystem.FtLoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -157,7 +157,7 @@ internal fun ClassificationCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (analyzing && hint == null) {
-                        LoadingIndicator(Modifier.size(36.dp), color = accent)
+                        FtLoadingIndicator(size = 36.dp, color = accent)
                     } else {
                         Text(
                             hint?.let { Fmt.hintShort(it.hint) } ?: "?",

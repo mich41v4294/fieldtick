@@ -1,9 +1,12 @@
 package app.fieldtick.sessions.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import app.fieldtick.designsystem.FtCard
 import app.fieldtick.designsystem.FtChartLegendItem
 import app.fieldtick.designsystem.FtLegendDot
 import app.fieldtick.designsystem.FtLegendLine
+import app.fieldtick.designsystem.FtSectionHeader
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -70,7 +73,6 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -79,11 +81,9 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -98,7 +98,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAlertDialog
-import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtDoseComparison
@@ -153,13 +152,13 @@ import app.fieldtick.sessions.ui.common.LevelBadge
 import app.fieldtick.sessions.ui.common.LevelShape
 import app.fieldtick.sessions.ui.common.OriginBadge
 import app.fieldtick.sessions.ui.common.RecordingPill
-import app.fieldtick.sessions.ui.common.SectionTitle
 import app.fieldtick.sessions.ui.common.StatTile
 import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.levelContentColor
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import app.fieldtick.designsystem.FtScreenScaffold
+import app.fieldtick.designsystem.FtLoadingIndicator
 
 /** Callbacks of [SessionDetailScreen]; all default to no-ops. */
 @Stable
@@ -299,7 +298,7 @@ fun SessionDetailScreen(
         },
     ) { padding ->
         if (h == null) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { LoadingIndicator() }
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { FtLoadingIndicator() }
             return@FtScreenScaffold
         }
         CompositionLocalProvider(
@@ -574,7 +573,7 @@ private fun HeaderBlock(h: SessionHeader, state: SessionDetailUiState, wide: Boo
 private fun ChartBlock(state: SessionDetailUiState, playback: SessionPlayback) {
     var log by rememberSaveable { mutableStateOf(false) }
     val h = state.header ?: return
-    SectionTitle(stringResource(R.string.st_chart_title), trailing = {
+    FtSectionHeader(stringResource(R.string.st_chart_title), padding = PaddingValues(start = 0.dp, end = 0.dp, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s), trailing = {
         Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
             ToggleButton(
                 checked = !log,
@@ -668,7 +667,7 @@ private fun ProfileBlock(state: SessionDetailUiState, playback: SessionPlayback)
     val zone = LocalDisplayZone.current
     val unit = state.display.doseUnit
     var axis by rememberSaveable { mutableStateOf(ProfileAxis.DISTANCE) }
-    SectionTitle(stringResource(R.string.st_profile_title), trailing = {
+    FtSectionHeader(stringResource(R.string.st_profile_title), padding = PaddingValues(start = 0.dp, end = 0.dp, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s), trailing = {
         Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
             ToggleButton(
                 checked = axis == ProfileAxis.DISTANCE,
@@ -750,7 +749,7 @@ private fun ProfileBlock(state: SessionDetailUiState, playback: SessionPlayback)
 /** Shown instead of the profile when the track carries no usable altitude: no zeros, no sensor caption. */
 @Composable
 private fun ProfileEmptyBlock() {
-    SectionTitle(stringResource(R.string.st_profile_title))
+    FtSectionHeader(stringResource(R.string.st_profile_title), padding = PaddingValues(start = 0.dp, end = 0.dp, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s))
     FtCard(modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Terrain, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -765,7 +764,7 @@ private fun ProfileEmptyBlock() {
 
 @Composable
 internal fun MapBlock(state: SessionDetailUiState, mapSlot: (@Composable (Modifier) -> Unit)?, height: Int, actions: SessionDetailActions) {
-    SectionTitle(stringResource(R.string.st_map_title))
+    FtSectionHeader(stringResource(R.string.st_map_title), padding = PaddingValues(start = 0.dp, end = 0.dp, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s))
     val shape = MaterialTheme.shapes.extraLarge
     if (state.hasTrack && mapSlot != null) {
         mapSlot(Modifier.fillMaxWidth().height(height.dp).clip(shape))
@@ -799,7 +798,7 @@ internal fun MapBlock(state: SessionDetailUiState, mapSlot: (@Composable (Modifi
 
 @Composable
 private fun FindsBlock(finds: List<FindItem>, display: SessionsDisplay, onOpen: (Long) -> Unit) {
-    SectionTitle(stringResource(R.string.st_finds_title) + if (finds.isNotEmpty()) " · ${finds.size}" else "")
+    FtSectionHeader(stringResource(R.string.st_finds_title) + if (finds.isNotEmpty()) " · ${finds.size}" else "", padding = PaddingValues(start = 0.dp, end = 0.dp, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s))
     if (finds.isEmpty()) {
         Text(stringResource(R.string.st_no_finds_in_session), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
@@ -893,7 +892,7 @@ private fun timelineDetail(kind: TimelineKind, detail: String): String? {
 private fun TimelineBlock(events: List<TimelineEvent>, display: SessionsDisplay, onOpenFind: (Long) -> Unit) {
     if (events.isEmpty()) return
     var expanded by rememberSaveable { mutableStateOf(false) }
-    SectionTitle(stringResource(R.string.st_timeline_title))
+    FtSectionHeader(stringResource(R.string.st_timeline_title), padding = PaddingValues(start = 0.dp, end = 0.dp, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s))
     val shown = if (expanded || events.size <= COLLAPSED_EVENTS) events else events.take(COLLAPSED_EVENTS)
     val locale = currentLocale()
     val zone = LocalDisplayZone.current
@@ -952,7 +951,7 @@ private const val COLLAPSED_EVENTS = 6
 @Composable
 private fun NoteAndActions(h: SessionHeader, onExport: () -> Unit, onZhava: () -> Unit) {
     if (h.note.isNotBlank()) {
-        SectionTitle(stringResource(R.string.st_note))
+        FtSectionHeader(stringResource(R.string.st_note), padding = PaddingValues(start = 0.dp, end = 0.dp, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s))
         Text(h.note, style = MaterialTheme.typography.bodyLarge)
     }
     Spacer(Modifier.height(20.dp))

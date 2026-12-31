@@ -2,7 +2,6 @@
 
 package app.fieldtick.settings.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,39 +11,27 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Backup
-import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOff
-import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -85,6 +72,9 @@ import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
 import app.fieldtick.settings.logic.Fmt
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtProgressBar
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtCard
 
 /** Keep-N choices for the automatic folder backup. */
 private val KeepOptions = listOf(3, 10, 30)
@@ -265,12 +255,9 @@ private fun BackupHero(b: BackupUiState, actions: SettingsActions) {
     val due = b.reminderDays != null
     val glove = LocalGloveMode.current
     val buttonHeight = if (glove) 64.dp else 56.dp
-    Card(
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(
-            containerColor = if (due) cs.tertiaryContainer else cs.surfaceContainerLowest,
+    FtCard(
+        color = if (due) cs.tertiaryContainer else cs.surfaceContainerLowest,
             contentColor = if (due) cs.onTertiaryContainer else cs.onSurface,
-        ),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(20.dp)) {
@@ -298,26 +285,24 @@ private fun BackupHero(b: BackupUiState, actions: SettingsActions) {
                 Text(progressLabel(progress.task, progress.progress), style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.size(12.dp))
                 val p = progress.progress
-                if (p == null) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-                else LinearWavyProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                if (p == null) FtProgressBar()
+                else FtProgressBar(progress = { p })
                 Spacer(Modifier.size(16.dp))
                 FtSecondaryButton(
                     onClick = actions::onCancelBackupTask,
                     modifier = Modifier.fillMaxWidth().heightIn(min = buttonHeight),
                 ) { Text(stringResource(R.string.action_cancel)) }
             } else {
-                Button(
+                FtPrimaryButton(
                     onClick = actions::onShareBackup,
                     modifier = Modifier.fillMaxWidth().heightIn(min = buttonHeight),
-                    shapes = ButtonDefaults.shapes(),
                 ) {
                     ButtonLabel(Icons.Rounded.Share, stringResource(R.string.backup_share))
                 }
                 Spacer(Modifier.size(8.dp))
-                FilledTonalButton(
+                FtTonalButton(
                     onClick = actions::onExportLocal,
                     modifier = Modifier.fillMaxWidth().heightIn(min = buttonHeight),
-                    shapes = ButtonDefaults.shapes(),
                 ) {
                     ButtonLabel(Icons.Rounded.SaveAlt, stringResource(R.string.backup_save))
                 }

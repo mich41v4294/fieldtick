@@ -14,14 +14,11 @@ import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +31,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
+import app.fieldtick.designsystem.FtActionChip
+import app.fieldtick.designsystem.FtFilterChip
 import app.fieldtick.designsystem.LocalGloveMode
 
 /**
@@ -79,7 +78,7 @@ internal fun QuickChipRow(
         ) {
             items(chips, key = { it.name }) { layer ->
                 val selected = layer in on
-                FilterChip(
+                FtFilterChip(
                     selected = selected,
                     onClick = { controls.onToggle(layer, !selected) },
                     label = { Text(layer.label(), maxLines = 1) },
@@ -92,7 +91,7 @@ internal fun QuickChipRow(
         }
         // Pinned outside the scrolling row, so it is always fully visible.
         val more = stringResource(R.string.ft_map_quick_more)
-        AssistChip(
+        FtActionChip(
             onClick = onMore,
             label = { Text(more, maxLines = 1) },
             leadingIcon = { Icon(Icons.Rounded.Tune, null, Modifier.size(18.dp)) },

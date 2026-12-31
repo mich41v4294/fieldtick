@@ -2,7 +2,6 @@
 
 package app.fieldtick.detectorinfo
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,26 +28,21 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -61,7 +55,6 @@ import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtPrimaryButton
-import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.StaticChip
@@ -81,6 +74,13 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import app.fieldtick.designsystem.FtScreenScaffold
+import app.fieldtick.designsystem.FtLoadingIndicator
+import app.fieldtick.designsystem.FtSectionHeader
+import app.fieldtick.designsystem.FtRowGroup
+import app.fieldtick.designsystem.FtSwitchRow
+import app.fieldtick.designsystem.FtBanner
+import app.fieldtick.designsystem.FtTone
+import app.fieldtick.designsystem.FtCard
 
 /** Rows shown before asking the user to refine the register search. */
 private const val REGISTER_PAGE = 120
@@ -154,38 +154,22 @@ private fun LazyListScope.statusItems(state: DetectorInfoUiState) {
     when {
         state.loading -> item(key = "loading") {
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                LoadingIndicator(Modifier.size(40.dp))
+                FtLoadingIndicator(size = 40.dp)
                 Spacer(Modifier.width(12.dp))
                 Text(stringResource(R.string.dinfo_loading), style = MaterialTheme.typography.bodyLarge)
             }
         }
-        state.error != null -> item(key = "error") { Banner(stringResource(R.string.dinfo_error_whole, state.error), error = true) }
-        !state.connected && d == null -> item(key = "disconnected") { Banner(stringResource(R.string.dinfo_disconnected), error = false) }
-        !state.connected && d != null -> item(key = "stale") { Banner(stringResource(R.string.dinfo_stale, formatTime(d.collectedAtWallMs)), error = false) }
-    }
-}
-
-@Composable
-private fun Banner(text: String, error: Boolean) {
-    Surface(
-        color = if (error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (error) Icon(Icons.Rounded.Warning, null, tint = MaterialTheme.colorScheme.onErrorContainer)
-            if (error) Spacer(Modifier.width(12.dp))
-            Text(text, style = MaterialTheme.typography.bodyLarge)
-        }
+        state.error != null -> item(key = "error") { FtBanner(stringResource(R.string.dinfo_error_whole, state.error), tone = FtTone.Error) }
+        !state.connected && d == null -> item(key = "disconnected") { FtBanner(stringResource(R.string.dinfo_disconnected), tone = FtTone.Neutral, icon = null) }
+        !state.connected && d != null -> item(key = "stale") { FtBanner(stringResource(R.string.dinfo_stale, formatTime(d.collectedAtWallMs)), tone = FtTone.Neutral, icon = null) }
     }
 }
 
 @Composable
 private fun HeroCard(d: DetectorDiagnostics) {
     val id = d.identity
-    Card(
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    FtCard(
+        color = MaterialTheme.colorScheme.primaryContainer,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -218,9 +202,8 @@ private fun FirmwareCard(
     val verdict = fw?.status.verdict()
     val attention = verdict == FirmwareVerdict.UNSUPPORTED || verdict == FirmwareVerdict.UPDATE_RECOMMENDED
     Column {
-    SectionTitle(stringResource(R.string.dinfo_section_firmware))
-    Spacer(Modifier.size(8.dp))
-    Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest), modifier = Modifier.fillMaxWidth()) {
+    FtSectionHeader(stringResource(R.string.dinfo_section_firmware))
+    FtCard(color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (app != null) Text(stringResource(R.string.dinfo_fw_version, app.version), style = MaterialTheme.typography.headlineSmall)
             app?.build?.let { Text(stringResource(R.string.dinfo_fw_build, localizedBuildStamp(it)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -274,19 +257,10 @@ private fun FirmwareCard(
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 0.dp).semantics { heading() },
-    )
-}
-
-@Composable
 private fun SectionCard(section: DiagnosticSection, labels: (String, String) -> String) {
     Column {
-        SectionTitle(sectionTitle(section.id))
-        Spacer(Modifier.size(8.dp))
-        Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), modifier = Modifier.fillMaxWidth()) {
+        FtSectionHeader(sectionTitle(section.id))
+        FtCard(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
                 section.entries.forEachIndexed { i, e ->
                     if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -324,7 +298,7 @@ private fun LazyListScope.registerItems(all: List<RegisterRow>, source: String, 
     val rows = RegisterFilter.filter(all, query)
     item(key = "reg_header") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionTitle(stringResource(R.string.dinfo_section_registers))
+            FtSectionHeader(stringResource(R.string.dinfo_section_registers))
             FtTextField(
                 value = query,
                 onValueChange = actions::onRegisterQueryChange,
@@ -376,9 +350,8 @@ private fun ConfigCard(text: String) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val lines = remember(text) { text.lines() }
     Column {
-        SectionTitle(stringResource(R.string.dinfo_section_config))
-        Spacer(Modifier.size(8.dp))
-        Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), modifier = Modifier.fillMaxWidth()) {
+        FtSectionHeader(stringResource(R.string.dinfo_section_config))
+        FtCard(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text(stringResource(R.string.dinfo_config_lines, lines.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.size(8.dp))
@@ -398,7 +371,7 @@ private fun ConfigCard(text: String) {
 
 @Composable
 private fun ErrorsCard(errors: List<String>) {
-    Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
+    FtCard(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.dinfo_errors_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onErrorContainer)
             errors.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer) }
@@ -408,41 +381,19 @@ private fun ErrorsCard(errors: List<String>) {
 
 @Composable
 private fun OptionsCard(state: DetectorInfoUiState, actions: DetectorInfoActions) {
-    Column {
-        SectionTitle(stringResource(R.string.dinfo_section_options))
-        Spacer(Modifier.size(8.dp))
-        Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(vertical = 4.dp)) {
-                if (state.experimentalAvailable) {
-                    SwitchRow(stringResource(R.string.dinfo_opt_experimental), stringResource(R.string.dinfo_opt_experimental_summary), state.experimental, actions::onExperimentalChange)
-                }
-                SwitchRow(stringResource(R.string.dinfo_opt_serials), stringResource(R.string.dinfo_opt_serials_summary), state.exportIncludesSerials, actions::onExportIncludesSerialsChange)
-            }
+    FtRowGroup(header = stringResource(R.string.dinfo_section_options)) {
+        if (state.experimentalAvailable) {
+            row { s -> FtSwitchRow(stringResource(R.string.dinfo_opt_experimental), state.experimental, actions::onExperimentalChange, shapes = s, summary = stringResource(R.string.dinfo_opt_experimental_summary)) }
         }
-    }
-}
-
-@Composable
-private fun SwitchRow(title: String, summary: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable { onChange(!checked) }.heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.width(12.dp))
-        FtSwitch(checked = checked, onCheckedChange = onChange)
+        row { s -> FtSwitchRow(stringResource(R.string.dinfo_opt_serials), state.exportIncludesSerials, actions::onExportIncludesSerialsChange, shapes = s, summary = stringResource(R.string.dinfo_opt_serials_summary)) }
     }
 }
 
 @Composable
 private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, labels: (String, String) -> String) {
     var confirmCalibration by rememberSaveable { mutableStateOf(false) }
-    Card(
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+    FtCard(
+        color = MaterialTheme.colorScheme.tertiaryContainer,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -452,7 +403,7 @@ private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, la
             )
             when {
                 h.checking -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    LoadingIndicator(Modifier.size(32.dp))
+                    FtLoadingIndicator(size = 32.dp)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.dinfo_return_checking), style = MaterialTheme.typography.bodyMedium)
                 }
@@ -495,7 +446,7 @@ private fun HandOffReviewCard(h: HandOffReview, actions: DetectorInfoActions, la
                         Text(stringResource(R.string.dinfo_return_restore_calibration))
                     }
                 }
-                if (h.restoring) LoadingIndicator(Modifier.size(32.dp))
+                if (h.restoring) FtLoadingIndicator(size = 32.dp)
                 FtTonalButton(onClick = actions::onDismissHandOff) { Text(stringResource(R.string.dinfo_return_done)) }
             }
         }

@@ -10,7 +10,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -20,7 +19,6 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -157,7 +155,8 @@ fun FtTextField(
  * Search field: a pill with a search icon, a "clear" button while it holds text and the Search IME action.
  * [clearLabel] is the accessible name of the clear button, [placeholder] the hint ("Search sessions").
  * [contained] = false drops the fill and the pill (a field that sits inside a top bar that already has a container).
- * [onSearch] runs on the keyboard's Search action; it defaults to hiding the keyboard.
+ * [onSearch] runs on the keyboard's Search action; it defaults to hiding the keyboard. [placeholderMaxLines] lets
+ * the hint wrap instead of being cut at large fonts (the map search's two-line hint).
  */
 @Composable
 fun FtSearchField(
@@ -170,6 +169,7 @@ fun FtSearchField(
     contained: Boolean = true,
     enabled: Boolean = true,
     testTag: String? = null,
+    placeholderMaxLines: Int = 1,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val scheme = MaterialTheme.colorScheme
@@ -187,7 +187,7 @@ fun FtSearchField(
         onValueChange = onQueryChange,
         modifier = modifier.let { if (contained) it.fillMaxWidth() else it }.let { if (testTag != null) it.testTag(testTag) else it },
         enabled = enabled,
-        placeholder = { Text(placeholder, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+        placeholder = { Text(placeholder, maxLines = placeholderMaxLines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
         leadingIcon = if (contained) ({ Icon(Icons.Rounded.Search, contentDescription = null) }) else null,
         trailingIcon = {
             if (query.isNotEmpty()) FtIconButton(Icons.Rounded.Close, clearLabel, onClick = { onQueryChange("") })

@@ -1,6 +1,8 @@
 package app.fieldtick.sessions.ui
 
 import android.content.ClipData
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import app.fieldtick.designsystem.FtSize
 import app.fieldtick.designsystem.FtLoadingIndicator
 import androidx.compose.foundation.clickable
@@ -29,30 +31,19 @@ import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.TravelExplore
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -72,6 +63,7 @@ import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtSegmented
 import app.fieldtick.export.ShareTrim
 import app.fieldtick.export.TrimSpec
 import app.fieldtick.sessions.R
@@ -204,9 +196,13 @@ fun ExportSheetContent(
                     }
                 }
                 FtIconButton(Icons.Rounded.Download, stringResource(R.string.st_export_save) + " " + stringResource(i.title), onClick = { onExport(f, ExportTarget.SAVE, trimState.choice) }, enabled = enabled)
-                FilledTonalIconButton(onClick = { onExport(f, ExportTarget.SHARE, trimState.choice) }, enabled = enabled) {
-                    Icon(Icons.Rounded.IosShare, stringResource(R.string.st_export_share) + " " + stringResource(i.title))
-                }
+                FtIconButton(
+                    icon = Icons.Rounded.IosShare,
+                    label = stringResource(R.string.st_export_share) + " " + stringResource(i.title),
+                    onClick = { onExport(f, ExportTarget.SHARE, trimState.choice) },
+                    enabled = enabled,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(),
+                )
             }
         }
     }
@@ -280,30 +276,18 @@ fun PublishedQuestionDialog(onMarkPublished: () -> Unit, onDismiss: () -> Unit) 
 }
 
 /**
- * Exact / 100 m / 500 m / 1 km / 5 km selector: one segmented row, or wrapping chips once the font is large enough that
- * five segments would clip the labels (the unit "m" was lost at 2.0x).
+ * Exact / 100 m / 500 m / 1 km / 5 km selector: one [FtSegmented] row. At large fonts FtSegmented wraps its
+ * options onto several lines instead of clipping the labels (the unit "m" was lost at 2.0x with fixed segments).
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BlurSelector(blurMeters: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
-    if (LocalDensity.current.fontScale >= 1.3f) {
-        FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BlurChoices.forEach { m ->
-                FilterChip(selected = blurMeters == m, onClick = { onChange(m) }, label = { Text(blurLabel(m), maxLines = 1) })
-            }
-        }
-        return
-    }
-    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
-        BlurChoices.forEachIndexed { i, m ->
-            SegmentedButton(
-                selected = blurMeters == m,
-                onClick = { onChange(m) },
-                shape = SegmentedButtonDefaults.itemShape(i, BlurChoices.size),
-                label = { Text(blurLabel(m), maxLines = 1, style = MaterialTheme.typography.labelMedium) },
-            )
-        }
-    }
+    FtSegmented(
+        options = BlurChoices,
+        selected = blurMeters,
+        onSelect = onChange,
+        label = { blurLabel(it) },
+        modifier = modifier.fillMaxWidth(),
+    )
 }
 
 @Composable

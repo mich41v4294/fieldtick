@@ -20,14 +20,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,7 +42,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,6 +50,8 @@ import app.fieldtick.data.HeatBox
 import app.fieldtick.data.HeatFilter
 import app.fieldtick.data.HeatHistoryRepository
 import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtCheckbox
+import app.fieldtick.designsystem.FtFilterChip
 import app.fieldtick.live.LiveFormat
 import app.fieldtick.map.DoseColorScale
 import app.fieldtick.map.FindShape
@@ -83,6 +77,9 @@ import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.ftMinTouchTarget
 import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtSlider
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtCard
 
 private const val NBSP = "\u00A0"
 private const val DAY_MS = 86_400_000L
@@ -159,29 +156,29 @@ internal fun HeatHistoryOptions(
         OptionTitle(stringResource(R.string.ft_map_history_stat_title))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((stat, label) in listOf(HeatStat.MAX to R.string.ft_map_history_stat_max, HeatStat.MEAN to R.string.ft_map_history_stat_mean)) {
-                FilterChip(prefs.stat == stat, { onPrefs(prefs.copy(stat = stat)) }, { Text(stringResource(label)) })
+                FtFilterChip(prefs.stat == stat, { onPrefs(prefs.copy(stat = stat)) }, { Text(stringResource(label)) })
             }
         }
         OptionTitle(stringResource(R.string.ft_map_history_range_title))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (days in HeatHistoryPrefs.RANGES_DAYS) {
-                FilterChip(prefs.rangeDays == days, { onPrefs(prefs.copy(rangeDays = days)) }, { Text(stringResource(rangeLabel(days))) })
+                FtFilterChip(prefs.rangeDays == days, { onPrefs(prefs.copy(rangeDays = days)) }, { Text(stringResource(rangeLabel(days))) })
             }
         }
         if (detectors.size > 1) {
             OptionTitle(stringResource(R.string.ft_map_history_detector_title))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(prefs.deviceKey == null, { onPrefs(prefs.copy(deviceKey = null)) }, { Text(stringResource(R.string.ft_map_history_detector_all)) })
+                FtFilterChip(prefs.deviceKey == null, { onPrefs(prefs.copy(deviceKey = null)) }, { Text(stringResource(R.string.ft_map_history_detector_all)) })
                 for (d in detectors) {
-                    FilterChip(prefs.deviceKey == d.key, { onPrefs(prefs.copy(deviceKey = d.key)) }, { Text(d.title, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                    FtFilterChip(prefs.deviceKey == d.key, { onPrefs(prefs.copy(deviceKey = d.key)) }, { Text(d.title, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 }
             }
         }
         if (sessions.isNotEmpty()) {
             OptionTitle(stringResource(R.string.ft_map_history_sessions_title))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(prefs.sessionIds.isEmpty(), { onPrefs(prefs.copy(sessionIds = emptySet())) }, { Text(stringResource(R.string.ft_map_history_sessions_all)) })
-                FilterChip(
+                FtFilterChip(prefs.sessionIds.isEmpty(), { onPrefs(prefs.copy(sessionIds = emptySet())) }, { Text(stringResource(R.string.ft_map_history_sessions_all)) })
+                FtFilterChip(
                     prefs.sessionIds.isNotEmpty(), { picking = true },
                     {
                         Text(
@@ -198,12 +195,13 @@ internal fun HeatHistoryOptions(
         val percent = (shown * 100).roundToInt()
         val sliderLabel = stringResource(R.string.ft_map_history_opacity_label)
         Text(stringResource(R.string.ft_map_history_opacity, percent), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Slider(
+        FtSlider(
             value = shown,
             onValueChange = { dragging = it; onLiveOpacity(it) },
             onValueChangeFinished = { dragging?.let { onPrefs(prefs.copy(opacity = it)) }; dragging = null },
             valueRange = HeatHistoryPrefs.MIN_OPACITY..1f,
-            modifier = Modifier.semantics { contentDescription = sliderLabel; stateDescription = "$percent\u00A0%" },
+            description = sliderLabel,
+            valueDescription = "$percent\u00A0%",
         )
     }
     if (picking) SessionPicker(prefs.sessionIds, sessions, onDone = { onPrefs(prefs.copy(sessionIds = it)); picking = false }, onDismiss = { picking = false })
@@ -245,7 +243,7 @@ private fun SessionPicker(
                             .toggleable(value = on, role = Role.Checkbox) { v -> chosen = if (v) chosen + s.id else chosen - s.id },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Checkbox(checked = on, onCheckedChange = null)
+                        FtCheckbox(checked = on, onCheckedChange = null)
                         Spacer(Modifier.size(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(s.title.ifBlank { fmt.format(Date(s.startWallMs)) }, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -273,10 +271,10 @@ internal fun MapLegendCard(
     unit: DoseRateUnit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    FtCard(
         modifier = modifier,
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         HeatLegendContent(stat, status, scale, unit, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
     }
@@ -422,7 +420,7 @@ internal fun FindCallout(
         actions = {
             if (onNavigate != null) FtTonalButton(onClick = onNavigate) { Text(stringResource(R.string.ft_nav_to)) }
             FtDialogConfirmButton(onClick = onOpen) { Text(stringResource(R.string.ft_map_find_callout_open)) }
-            if (onShare != null) IconButton(onClick = onShare, modifier = Modifier.size(ftMinTouchTarget())) { Icon(Icons.Rounded.Share, stringResource(R.string.geo_share_cd)) }
+            if (onShare != null) FtIconButton(icon = Icons.Rounded.Share, label = stringResource(R.string.geo_share_cd), onClick = onShare, modifier = Modifier.size(ftMinTouchTarget()))
         },
     ) {
         Text(headline, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)

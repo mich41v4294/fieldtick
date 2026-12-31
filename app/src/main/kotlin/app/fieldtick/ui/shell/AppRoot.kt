@@ -24,7 +24,6 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -52,7 +51,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntry
@@ -63,6 +61,7 @@ import androidx.navigation3.ui.NavDisplay
 import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.designsystem.FieldTickTheme
+import app.fieldtick.designsystem.FtBadge
 import app.fieldtick.designsystem.ProvideTickingNow
 import app.fieldtick.designsystem.levelColor
 import app.fieldtick.importer.OpenTarget
@@ -307,7 +306,7 @@ internal fun AppShell(
                     },
                     badge = if (tab == Tab.LIVE && state.alarm != AlarmLevel.NONE && !selected) {
                         {
-                            Badge(
+                            FtBadge(
                                 containerColor = levelColor(state.alarm),
                                 modifier = Modifier.semantics { contentDescription = alarmDescription },
                             )

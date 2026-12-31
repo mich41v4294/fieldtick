@@ -2,9 +2,12 @@
 
 package app.fieldtick.ui.location
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import app.fieldtick.designsystem.FtAlertDialog
 import android.widget.Toast
 import app.fieldtick.designsystem.FtLoadingIndicator
+import app.fieldtick.designsystem.FtSegmented
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,19 +21,14 @@ import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -95,10 +93,13 @@ fun ShareLocationSheet(request: ShareLocationRequest, onDismiss: () -> Unit) {
             }
             if (LocationSharePolicy.asksPrecision(request.privacy)) {
                 val meters = LocationSharePolicy.approximateMeters(blurSetting)
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(selected = exact, onClick = { exact = true }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.geo_share_exact)) }
-                    SegmentedButton(selected = !exact, onClick = { exact = false }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text(stringResource(R.string.geo_share_approx, meters)) }
-                }
+                FtSegmented(
+                    options = listOf(true, false),
+                    selected = exact,
+                    onSelect = { exact = it },
+                    label = { if (it) stringResource(R.string.geo_share_exact) else stringResource(R.string.geo_share_approx, meters) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Text(
                     stringResource(if (request.privacy == LocationPrivacy.FIND_PRIVATE) R.string.geo_share_private_hint else R.string.geo_share_public_hint),
                     style = MaterialTheme.typography.bodySmall,
@@ -128,12 +129,21 @@ fun ShareLocationSheet(request: ShareLocationRequest, onDismiss: () -> Unit) {
                 }
             }
             Text(stringResource(R.string.geo_format_label), style = MaterialTheme.typography.labelLarge)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                val styles = listOf(CoordinateStyle.DECIMAL to R.string.geo_format_decimal, CoordinateStyle.DMS to R.string.geo_format_dms, CoordinateStyle.BOTH to R.string.geo_format_both)
-                styles.forEachIndexed { i, (st, res) ->
-                    SegmentedButton(selected = style == st, onClick = { style = st; actions.rememberStyle(st) }, shape = SegmentedButtonDefaults.itemShape(i, styles.size)) { Text(stringResource(res)) }
-                }
-            }
+            FtSegmented(
+                options = CoordinateStyle.entries.toList(),
+                selected = style,
+                onSelect = { style = it; actions.rememberStyle(it) },
+                label = {
+                    stringResource(
+                        when (it) {
+                            CoordinateStyle.DECIMAL -> R.string.geo_format_decimal
+                            CoordinateStyle.DMS -> R.string.geo_format_dms
+                            CoordinateStyle.BOTH -> R.string.geo_format_both
+                        },
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

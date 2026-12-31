@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,17 +29,14 @@ import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
@@ -60,7 +56,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAlertDialog
@@ -71,6 +66,10 @@ import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtLoadingIndicator
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtTag
+import app.fieldtick.designsystem.FtEmptyState
 import app.fieldtick.model.UnitFormat
 import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.SourceHint
@@ -96,7 +95,7 @@ fun SpectrumListScreen(state: SpectrumListUiState, actions: SpectrumListActions,
     ) { padding ->
         when {
             state.loading && state.items.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                LoadingIndicator(Modifier.size(64.dp))
+                FtLoadingIndicator(size = 64.dp)
             }
             state.items.isEmpty() -> EmptyList(onImport = actions::onImport, modifier = Modifier.fillMaxSize().padding(padding))
             // Tablets: a centred column of readable width; the list scrolls under the scaffold's bars.
@@ -190,12 +189,12 @@ private fun SnapshotCard(
                 )
                 if (item.isBackground || item.isCompared || item.hint != null) {
                     FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (item.isBackground) Tag(Icons.Rounded.Landscape, stringResource(R.string.sp_tag_background), scheme.tertiaryContainer, scheme.onTertiaryContainer)
-                        if (item.isCompared) Tag(Icons.Rounded.CompareArrows, stringResource(R.string.sp_tag_comparing), scheme.secondary, scheme.onSecondary)
+                        if (item.isBackground) FtTag(text = stringResource(R.string.sp_tag_background), icon = Icons.Rounded.Landscape, containerColor = scheme.tertiaryContainer, contentColor = scheme.onTertiaryContainer, shape = RoundedCornerShape(16.dp), outlined = false)
+                        if (item.isCompared) FtTag(text = stringResource(R.string.sp_tag_comparing), icon = Icons.Rounded.CompareArrows, containerColor = scheme.secondary, contentColor = scheme.onSecondary, shape = RoundedCornerShape(16.dp), outlined = false)
                         item.hint?.let { h ->
                             if (h != SourceHint.NONE && item.confidence != null && item.confidence != HintConfidence.INSUFFICIENT) {
-                                Tag(null, stringResource(hintTitleRes(h)), scheme.surfaceContainerHighest, scheme.onSurfaceVariant)
-                                Tag(null, stringResource(confidenceRes(item.confidence)).lowercase(LocalConfiguration.current.locales[0]), Color.Transparent, scheme.onSurfaceVariant, BorderStroke(1.dp, scheme.outlineVariant))
+                                FtTag(text = stringResource(hintTitleRes(h)), containerColor = scheme.surfaceContainerHighest, contentColor = scheme.onSurfaceVariant, shape = RoundedCornerShape(16.dp), outlined = false)
+                                FtTag(text = stringResource(confidenceRes(item.confidence)).lowercase(LocalConfiguration.current.locales[0]), containerColor = Color.Transparent, contentColor = scheme.onSurfaceVariant, shape = RoundedCornerShape(16.dp), outlined = true)
                             }
                         }
                     }
@@ -239,16 +238,7 @@ private fun HintBadge(hint: SourceHint?, confidence: HintConfidence?, dark: Bool
     }
 }
 
-@Composable
-private fun Tag(icon: androidx.compose.ui.graphics.vector.ImageVector?, text: String, container: Color, content: Color, border: BorderStroke? = null) {
-    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), color = container, contentColor = content, border = border) {
-        Row(Modifier.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp))
-            // Wraps instead of ending in "…" at large font sizes ("Uranová ř…").
-            Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
+
 
 @Composable
 private fun Overflow(
@@ -296,32 +286,19 @@ private fun RenameDialog(current: String, onDismiss: () -> Unit, onRename: (Stri
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun EmptyList(onImport: () -> Unit, modifier: Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        modifier.verticalScroll(rememberScrollState()).padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Box(Modifier.size(120.dp).background(scheme.tertiaryContainer, MaterialShapes.Cookie12Sided.toShape()), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.LibraryBooks, contentDescription = null, tint = scheme.onTertiaryContainer, modifier = Modifier.size(52.dp))
-        }
-        Spacer(Modifier.height(24.dp))
-        Text(stringResource(R.string.sp_list_empty_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(R.string.sp_list_empty_body),
-            style = MaterialTheme.typography.bodyLarge,
-            color = scheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(20.dp))
-        OutlinedButton(onClick = onImport, shapes = ButtonDefaults.shapes()) {
-            Icon(Icons.Rounded.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.sp_import))
-        }
-    }
+    FtEmptyState(
+        title = stringResource(R.string.sp_list_empty_title),
+        message = stringResource(R.string.sp_list_empty_body),
+        icon = Icons.Rounded.LibraryBooks,
+        modifier = modifier.verticalScroll(rememberScrollState()),
+        action = {
+            FtSecondaryButton(onClick = onImport) {
+                Icon(Icons.Rounded.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.sp_import))
+            }
+        },
+    )
 }

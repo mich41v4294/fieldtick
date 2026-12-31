@@ -15,8 +15,6 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Sensors
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
@@ -39,6 +37,7 @@ import app.fieldtick.settings.AboutUiState
 import app.fieldtick.settings.R
 import app.fieldtick.settings.components.NavRow
 import app.fieldtick.designsystem.FtRowIcon
+import app.fieldtick.designsystem.FtCard
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
@@ -53,9 +52,8 @@ fun AboutScreen(state: AboutUiState, actions: AboutActions, modifier: Modifier =
     SettingsScaffold(title = stringResource(R.string.about_title), onBack = actions::onBack, modifier = modifier) {
         block("hero", topPadding = false) {
             val cs = MaterialTheme.colorScheme
-            Card(
-                shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = cs.primaryContainer, contentColor = cs.onPrimaryContainer),
+            FtCard(
+                color = cs.primaryContainer, contentColor = cs.onPrimaryContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {

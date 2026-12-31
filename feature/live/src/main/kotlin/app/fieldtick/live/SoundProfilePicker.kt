@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtStatusGlyph
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.displayName
 import app.fieldtick.designsystem.soundProfileIcon
@@ -73,8 +74,8 @@ internal fun SoundProfileChip(
         profile.displayName(), audioRouteText(audio),
     )
     Box {
-        StatusChip(
-            icon, null, description,
+        FtStatusGlyph(
+            icon, description,
             tint = if (warn) MaterialTheme.colorScheme.error else null,
             onTap = { open = true }, onClickLabel = stringResource(R.string.live_sound_choose),
             onLongTap = onToggleMute,

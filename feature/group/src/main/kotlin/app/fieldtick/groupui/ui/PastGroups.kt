@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.ButtonDefaults
@@ -20,6 +21,8 @@ import app.fieldtick.designsystem.FtNavRow
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtRowGroup
 import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtSectionHeader
+import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtTone
 import app.fieldtick.groupui.R
@@ -63,7 +66,7 @@ internal fun PastGroupNotice(g: PastGroupUi, onKeep: () -> Unit, onDelete: () ->
 @Composable
 internal fun PastGroupsSection(groups: List<PastGroupUi>, onOpen: (PastGroupUi) -> Unit, onDelete: (PastGroupUi) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel(stringResource(R.string.ft_grp_past_header))
+        FtSectionHeader(stringResource(R.string.ft_grp_past_header), padding = PaddingValues(vertical = FtSpacing.s))
         FtRowGroup {
             for (g in groups) row { shapes ->
                 FtNavRow(title = g.name, summary = pastSummary(g), onClick = { onOpen(g) }, shapes = shapes)

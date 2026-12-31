@@ -11,10 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,6 +44,8 @@ import kotlinx.coroutines.withContext
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtProgressBar
+import app.fieldtick.designsystem.FtSecondaryButton
 
 /**
  * The photo of a friend's find in the map callout: the small preview that arrived with the find, and a
@@ -88,14 +87,14 @@ internal fun GroupPhotoBlock(find: GroupMapFind, blobs: GroupBlobApi) {
                 )
             } else {
                 Box(Modifier.fillMaxWidth().height(96.dp)) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth().semantics { contentDescription = cd })
+                    FtProgressBar(modifier = Modifier.semantics { contentDescription = cd }, wavy = false)
                 }
             }
         }
         if (fullId != null && full == null) {
             when (val st = state) {
                 is BlobUiState.Downloading -> {
-                    LinearProgressIndicator(progress = { st.fraction }, modifier = Modifier.fillMaxWidth())
+                    FtProgressBar(progress = { st.fraction }, wavy = false)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(stringResource(G.string.ft_grp_photo_downloading, (st.fraction * 100).toInt()), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         FtTonalButton(onClick = { scope.launch { blobs.cancelBlob(fullId) } }) { Text(stringResource(G.string.ft_grp_photo_cancel)) }
@@ -104,14 +103,14 @@ internal fun GroupPhotoBlock(find: GroupMapFind, blobs: GroupBlobApi) {
                 BlobUiState.Queued -> Text(stringResource(G.string.ft_grp_photo_queued), style = MaterialTheme.typography.bodySmall)
                 BlobUiState.WaitingForUnmetered -> {
                     Text(stringResource(G.string.ft_grp_photo_waiting), style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = { confirmNearby = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(G.string.ft_grp_photo_use_nearby)) }
+                    FtSecondaryButton(onClick = { confirmNearby = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(G.string.ft_grp_photo_use_nearby)) }
                 }
                 BlobUiState.QuotaReached -> Text(stringResource(G.string.ft_grp_photo_quota), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 else -> {
                     if (st == BlobUiState.Unavailable) {
                         Text(stringResource(G.string.ft_grp_photo_unavailable), style = MaterialTheme.typography.bodySmall)
                     }
-                    FilledTonalButton(onClick = { scope.launch { blobs.requestBlob(fullId, allowMetered = false) } }, modifier = Modifier.fillMaxWidth()) {
+                    FtTonalButton(onClick = { scope.launch { blobs.requestBlob(fullId, allowMetered = false) } }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (size != null) stringResource(G.string.ft_grp_photo_get_full_size, size) else stringResource(G.string.ft_grp_photo_get_full))
                     }
                 }

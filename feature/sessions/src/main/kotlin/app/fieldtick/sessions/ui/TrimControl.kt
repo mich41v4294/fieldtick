@@ -1,8 +1,9 @@
 package app.fieldtick.sessions.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import app.fieldtick.designsystem.FtProgressBar
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,8 +13,6 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,18 +21,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,7 +54,7 @@ import app.fieldtick.designsystem.FtChartLegendItem
 import app.fieldtick.designsystem.FtLegendDot
 import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.TrimColors
-
+import app.fieldtick.designsystem.FtRangeSlider
 import app.fieldtick.export.KeptRange
 import app.fieldtick.export.ShareTrim
 import app.fieldtick.export.TrimSpec
@@ -198,12 +194,9 @@ private fun TrimSlider(state: ShareTrimState, w: TrimWalk) {
     val endName = stringResource(R.string.st_trim_thumb_end)
     val startState = stringResource(R.string.st_trim_thumb_start_state, SessionFormat.duration(r.fromMs - first))
     val endState = stringResource(R.string.st_trim_thumb_end_state, SessionFormat.duration(w.lastMs - r.toMs))
-    val sliderState = remember(w.sessionId, durS) { androidx.compose.material3.RangeSliderState(0f, durS, 0, 0f..durS) }
     // The handles follow the chosen range (the slider reports moves, the range decides where the handles are).
     val startV = ((r.fromMs - first) / 1000f).coerceIn(0f, durS)
     val endV = ((r.toMs - first) / 1000f).coerceIn(startV, durS)
-    // Start never passes end inside the state: move the one that makes room first.
-    if (startV > sliderState.endValue) { sliderState.endValue = endV; sliderState.startValue = startV } else { sliderState.startValue = startV; sliderState.endValue = endV }
     // One rule for drags and for TalkBack / keyboard: whole seconds, never closer than the minimum kept part (the moving handle stops).
     fun apply(startS: Float, endS: Float) {
         val minGap = w.minKeptMs
@@ -224,9 +217,10 @@ private fun TrimSlider(state: ShareTrimState, w: TrimWalk) {
         if (a != r.fromMs || b != r.toMs) state.set(w, KeptRange(a, b))
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        RangeSlider(
-            state = sliderState,
+        FtRangeSlider(
+            value = startV..endV,
             onValueChange = { v: ClosedFloatingPointRange<Float> -> apply(v.start, v.endInclusive) },
+            valueRange = 0f..durS,
             // The slider's own handle semantics would read the raw value ("240.0"): the two handles below speak instead.
             modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
         )

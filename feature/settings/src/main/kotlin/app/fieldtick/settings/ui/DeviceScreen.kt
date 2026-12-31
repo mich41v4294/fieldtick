@@ -44,11 +44,8 @@ import androidx.compose.material.icons.rounded.SignalCellularAlt2Bar
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -56,9 +53,9 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -89,6 +86,8 @@ import app.fieldtick.settings.components.group
 import app.fieldtick.settings.logic.Fmt
 import app.fieldtick.settings.logic.SignalQuality
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtLoadingIndicator
+import app.fieldtick.designsystem.FtCard
 
 private enum class DeviceConfirm { RESET_DOSE, RESET_SPECTRUM, FORGET, RELEASE }
 
@@ -233,7 +232,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                     it, stringResource(R.string.device_reset_dose), onClick = { confirm = DeviceConfirm.RESET_DOSE },
                     summary = stringResource(R.string.device_reset_dose_summary), leading = { FtRowIcon(Icons.Rounded.RestartAlt) },
                     enabled = connected && state.busy == null, showChevron = false,
-                    trailing = if (state.busy == DeviceCommand.RESET_DOSE) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
+                    trailing = if (state.busy == DeviceCommand.RESET_DOSE) { { FtLoadingIndicator(size = 32.dp) } } else null,
                 )
             }
             if (f.spectrumReset) row {
@@ -241,7 +240,7 @@ fun DeviceScreen(state: DeviceUiState, actions: DeviceActions, modifier: Modifie
                     it, stringResource(R.string.device_reset_spectrum), onClick = { confirm = DeviceConfirm.RESET_SPECTRUM },
                     summary = stringResource(R.string.device_reset_spectrum_summary), leading = { FtRowIcon(Icons.Rounded.Science) },
                     enabled = connected && state.busy == null, showChevron = false,
-                    trailing = if (state.busy == DeviceCommand.RESET_SPECTRUM) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
+                    trailing = if (state.busy == DeviceCommand.RESET_SPECTRUM) { { FtLoadingIndicator(size = 32.dp) } } else null,
                 )
             }
         }
@@ -372,18 +371,15 @@ private fun DeviceHeroCard(state: DeviceUiState, actions: DeviceActions) {
     val id = state.identity ?: return
     val connected = state.link == LinkState.CONNECTED
     val locale = currentLocale()
-    Card(
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(
-            containerColor = if (connected) cs.primaryContainer else cs.surfaceContainerHighest,
+    FtCard(
+        color = if (connected) cs.primaryContainer else cs.surfaceContainerHighest,
             contentColor = if (connected) cs.onPrimaryContainer else cs.onSurface,
-        ),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (state.link == LinkState.CONNECTING || state.link == LinkState.RECONNECTING || state.link == LinkState.SCANNING) {
-                    LoadingIndicator(Modifier.size(56.dp))
+                    FtLoadingIndicator(size = 56.dp)
                 } else {
                     Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
                         FtShapeIcon(
@@ -440,7 +436,7 @@ private fun DeviceHeroCard(state: DeviceUiState, actions: DeviceActions) {
             if (busy == DeviceCommand.LOCATOR || busy == DeviceCommand.SYNC_TIME) {
                 Spacer(Modifier.size(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    LoadingIndicator(Modifier.size(24.dp))
+                    FtLoadingIndicator(size = 24.dp)
                     Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.device_working), style = MaterialTheme.typography.bodyMedium)
                 }
@@ -473,13 +469,12 @@ private fun PairCard(state: DeviceUiState, actions: DeviceActions) {
     val cs = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val scan = state.scan
-    Card(
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerHighest),
+    FtCard(
+        color = cs.surfaceContainerHighest,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (scan.scanning) LoadingIndicator(Modifier.size(72.dp))
+            if (scan.scanning) FtLoadingIndicator(size = 72.dp)
             else FtShapeIcon(Icons.AutoMirrored.Rounded.BluetoothSearching, MaterialShapes.Cookie9Sided.toShape(), cs.primaryContainer, cs.onPrimaryContainer)
             Spacer(Modifier.size(12.dp))
             Text(
@@ -540,7 +535,7 @@ private fun FoundRow(shapes: androidx.compose.material3.ListItemShapes, d: Found
                     label = "detector-connect-state",
                 ) { connectingNow ->
                     if (connectingNow) {
-                        LoadingIndicator(Modifier.size(32.dp))
+                        FtLoadingIndicator(size = 32.dp)
                     } else {
                         Text(stringResource(R.string.device_connect), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                     }

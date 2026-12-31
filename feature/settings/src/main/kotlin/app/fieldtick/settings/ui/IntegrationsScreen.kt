@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.WifiFind
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,6 +69,7 @@ import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.NumberInputDialog
 import app.fieldtick.settings.components.ProvideGloveMode
 import app.fieldtick.designsystem.FtRowIcon
+import app.fieldtick.designsystem.FtLoadingIndicator
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.SwitchRow
 import app.fieldtick.settings.components.TextInputDialog
@@ -697,7 +697,7 @@ private fun TestActionRow(
                     FtPrimaryButton(onClick = onClick, enabled = !busy) { Text(label) }
                     if (busy) {
                         Spacer(Modifier.size(12.dp))
-                        LoadingIndicator(Modifier.size(28.dp))
+                        FtLoadingIndicator(size = 28.dp)
                     }
                 }
                 result?.let { r ->

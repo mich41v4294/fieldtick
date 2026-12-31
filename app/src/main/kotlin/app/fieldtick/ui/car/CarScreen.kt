@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import app.fieldtick.designsystem.FtAlertDialog
-import app.fieldtick.designsystem.levelColor
 import app.fieldtick.model.UnitFormat
 import app.fieldtick.sessions.ui.TrimStartEndSection
 import app.fieldtick.sessions.ui.rememberShareTrimState
@@ -47,13 +46,11 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -101,6 +98,7 @@ import app.fieldtick.designsystem.FtSupportingText
 import app.fieldtick.designsystem.FtSwitchRow
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtTone
+import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.LevelPalette
 import app.fieldtick.live.LiveFormat
@@ -215,8 +213,8 @@ fun CarScreen(ui: CarScreenUi, actions: CarScreenActions, modifier: Modifier = M
 private fun TopBar(ui: CarScreenUi, actions: CarScreenActions) {
     val s = ui.state
     Row(Modifier.fillMaxWidth().height(TOUCH), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = actions.onClose, modifier = Modifier.size(TOUCH)) {
-            Icon(Icons.Rounded.Close, stringResource(R.string.car_close), Modifier.size(32.dp))
+        FtIconButton(label = stringResource(R.string.car_close), onClick = actions.onClose, modifier = Modifier.size(TOUCH)) {
+            Icon(Icons.Rounded.Close, null, Modifier.size(32.dp))
         }
         Spacer(Modifier.weight(1f))
         if (s.isDriving && !s.locked) {
@@ -228,18 +226,22 @@ private fun TopBar(ui: CarScreenUi, actions: CarScreenActions) {
             )
         }
         val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-        IconButton(onClick = { actions.onToggleTheme(dark) }, modifier = Modifier.size(TOUCH).testTag(CarTags.THEME)) {
+        FtIconButton(
+            label = stringResource(if (dark) R.string.car_theme_to_light else R.string.car_theme_to_dark),
+            onClick = { actions.onToggleTheme(dark) },
+            modifier = Modifier.size(TOUCH).testTag(CarTags.THEME),
+        ) {
             Icon(
                 if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                stringResource(if (dark) R.string.car_theme_to_light else R.string.car_theme_to_dark),
+                null,
                 Modifier.size(32.dp),
             )
         }
         if (s.phase != CarPhase.SUMMARY) {
-            IconButton(onClick = actions.onToggleMute, modifier = Modifier.size(TOUCH)) {
+            FtIconButton(label = stringResource(if (s.muted) R.string.car_unmute else R.string.car_mute), onClick = actions.onToggleMute, modifier = Modifier.size(TOUCH)) {
                 Icon(
                     if (s.muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
-                    stringResource(if (s.muted) R.string.car_unmute else R.string.car_mute),
+                    null,
                     Modifier.size(32.dp),
                 )
             }

@@ -1,6 +1,8 @@
 package app.fieldtick.sessions.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import app.fieldtick.designsystem.FtCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,10 +18,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
+import app.fieldtick.designsystem.FtEmptyState
 import app.fieldtick.designsystem.FtFab
 import app.fieldtick.designsystem.FtFilterChip
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSegmented
 import app.fieldtick.designsystem.ftHorizontalEdgeFade
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -34,12 +38,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,10 +48,8 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,13 +78,13 @@ import app.fieldtick.sessions.model.RocksView
 import app.fieldtick.sessions.model.SpectrumCurve
 import app.fieldtick.sessions.sheet.MineralSheetRequest
 import app.fieldtick.sessions.photo.PhotoImage
-import app.fieldtick.sessions.ui.common.EmptyState
 import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtScreenScaffold
 import app.fieldtick.designsystem.FtBarSize
+import app.fieldtick.designsystem.FtLoadingIndicator
 
 /** Callbacks of [RockRankingScreen]. */
 @Stable
@@ -235,21 +233,21 @@ private fun RockRankingScaffold(
             item(span = { GridItemSpan(maxLineSpan) }, key = "rock-sort") { RockChips(state, actions) }
             when {
                 state.loading && state.rocks.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                    Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                    Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { FtLoadingIndicator() }
                 }
                 rocks.isEmpty() && hidden > 0 -> item(span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyState(
-                        Icons.Rounded.Verified,
-                        stringResource(R.string.st_rocks_no_standard_title),
-                        stringResource(R.string.st_rocks_hidden_non_standard, hidden),
+                    FtEmptyState(
+                        title = stringResource(R.string.st_rocks_no_standard_title),
+                        message = stringResource(R.string.st_rocks_hidden_non_standard, hidden),
+                        icon = Icons.Rounded.Verified,
                         action = { FtTonalButton(onClick = { actions.onOnlyStandardChange(false) }) { Text(stringResource(R.string.st_rocks_show_all)) } },
                     )
                 }
                 rocks.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyState(
-                        Icons.Rounded.Diamond,
-                        stringResource(R.string.st_rocks_empty_title),
-                        stringResource(R.string.st_rocks_empty_body),
+                    FtEmptyState(
+                        title = stringResource(R.string.st_rocks_empty_title),
+                        message = stringResource(R.string.st_rocks_empty_body),
+                        icon = Icons.Rounded.Diamond,
                         action = {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 FtPrimaryButton(onClick = actions::onStartRockMeasurement) { Text(stringResource(R.string.st_rocks_start)) }
@@ -298,15 +296,13 @@ private fun barValue(r: RockUi, order: RockOrder): Double = when (order) {
 @Composable
 internal fun RocksViewToggle(view: RocksView, onChange: (RocksView) -> Unit, modifier: Modifier = Modifier) {
     val description = stringResource(R.string.st_cat_view_cd)
-    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth().semantics { contentDescription = description }) {
-        RocksView.entries.forEachIndexed { i, v ->
-            SegmentedButton(
-                selected = view == v,
-                onClick = { onChange(v) },
-                shape = SegmentedButtonDefaults.itemShape(i, RocksView.entries.size),
-            ) { Text(stringResource(if (v == RocksView.RANKING) R.string.st_cat_view_ranking else R.string.st_cat_view_catalogue), maxLines = 1) }
-        }
-    }
+    FtSegmented(
+        options = RocksView.entries.toList(),
+        selected = view,
+        onSelect = onChange,
+        label = { stringResource(if (it == RocksView.RANKING) R.string.st_cat_view_ranking else R.string.st_cat_view_catalogue) },
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = description },
+    )
 }
 
 @Composable

@@ -1,6 +1,6 @@
 # FieldTick UI style guide
 
-Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/designsystem` (prefix `Ft`); see `FtGallery.kt` for the components it covers (seven pages: rows and status, feedback, buttons, labels and misc, tokens, sheets, controls; previews and the screenshot test `FtComponentsScreenshotTest`). Every new design-system component or token object gets a gallery entry; `GalleryCoverageTest` scans the public `@Composable` components and fails when one is missing (non-visual helpers go on its documented allow-list). Components marked _planned_ below do not exist yet.
+Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/designsystem` (prefix `Ft`); see `FtGallery.kt` for the components it covers (nine pages: rows and status, feedback, buttons, labels and misc, tokens, sheets, cards and states, controls, charts; previews and the screenshot test `FtComponentsScreenshotTest`). Every new design-system component or token object gets a gallery entry; `GalleryCoverageTest` scans the public `@Composable` components (generics included) and the public `object` token holders and fails when one is missing (non-visual helpers go on its documented allow-list). Components marked _planned_ below do not exist yet.
 
 ## Theme
 - `FieldTickTheme` wraps `MaterialExpressiveTheme` with `MotionScheme.expressive()`. Dynamic colour on Android 12+, brand moss-green palette otherwise (and in previews/tests). Sunlight mode is a separate always-light, black-outline scheme.
@@ -14,29 +14,31 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 |---|---|
 | Screen frame, app bar, snackbars, keyboard insets | `FtScreenScaffold` (every screen frame except the map and Live uses it; no raw `Scaffold` + `TopAppBar`). `barBehavior` (`FtBarBehavior`: `Collapsing` default, `Pinned`, `EnterAlways`), `contentMaxWidth` (centred column on tablets), `navigationIcon` (replaces the back arrow, e.g. cancel selection), `topBarFooter` (tab row under the bar). Titles are headings; a small bar (Pinned, EnterAlways, any landscape phone) stacks the subtitle under the title. |
 | Back arrow in a top bar | `FtBackButton` (one shared "Back" label; never a hand-made `IconButton` + `ArrowBack`) |
-| Titled group of free content | `FtSection` (header, card, supporting text); a bare card without a title is `FtCard` (`FtSection` is built on it) |
+| Titled group of free content | `FtSection` (header, card, supporting text); a bare card without a title is `FtCard` (`FtSection` is built on it; on a coloured container it takes `color` / `contentColor` / `shape` / `border` — never a raw `Card`); a group title with a trailing action is `FtSectionHeader(text, trailing)` (the trailing drops under a long title at large fonts; `padding` aligns it with content when the parent column is already inset) |
 | Group of list rows (settings, pickers) | `FtRowGroup` + `FtSwitchRow` / `FtSliderRow` / `FtNavRow` / `FtValueRow` / `FtRadioRow` / `FtContentRow` (Settings still has its own row set; unifying it is planned) |
-| Read-only state (connected, low battery) | `FtStatusChip` (not a button) |
+| Read-only state (connected, low battery) | `FtStatusChip` (not a button); a dense status row of bare glyphs: `FtStatusGlyph` (optional tap and long press; it always announces its description) |
 | Person | `FtAvatar` |
-| Number with unit | `FtHeroValue`; grids of live values `FtMetricTile` |
+| Number with unit | `FtHeroValue`; grids of live values `FtMetricTile` (label first), `FtValueTile` (value first, four across, optional explain corner) |
 | A dose in everyday terms (X-rays, flights, background) | `FtDoseComparison` (see docs/design/DOSE_COMPARISONS.md); one shared component, do not rebuild it per screen |
 | Colour key | `FtLegend` |
-| Message that needs attention, with an action | `FtBanner` (actions are pill buttons, right-aligned, wrapping, 48 dp min height: one filled primary plus optional outlined `FtBannerAction` secondaries); transient confirmation: snackbar |
-| Nothing here yet (whole screen) | `FtEmptyState` (one primary action at most) |
+| Message that needs attention, with an action | `FtBanner` (actions are pill buttons, right-aligned, wrapping, 48 dp min height: one filled primary plus optional outlined `FtBannerAction` secondaries; `icon = null` drops the icon for a plain info line); transient confirmation: snackbar — hosted via `FtSnackbarHost` + `FtSnackbar(data)`, or a bar composed without a host via the content-style `FtSnackbar(action) { content }`; both stack the action under the text at large font scales |
+| Nothing here yet (whole screen) | `FtEmptyState` (one action at most: `actionLabel`/`onAction` pill, or `action` for any content) |
 | Nothing here yet (sheet, card, short list) | `FtEmptyHint` (24 dp icon + one sentence) |
 | Failed | `FtErrorState(message, onRetry)` (icon, text, optional pill button, same button as `FtEmptyState`) |
-| Waiting | `FtLoadingRow` (inline, sheets and cards), `FtLoadingIndicator` (alone or centred, `contained = true` for a block); progress `FtProgressBar` (never a raw `LinearProgressIndicator`) |
+| Waiting | `FtLoadingRow` (inline, sheets and cards), `FtLoadingIndicator` (alone or centred, `contained = true` for a block); progress `FtProgressBar` (`wavy = false` is the plain bar; never a raw `LinearProgressIndicator`), a measurement ring `FtProgressRing` (never a raw circular indicator) |
 | Related actions side by side | `FtButtonRow` (max three; one Filled; kinds Filled, Tonal, Outlined and Text, the last a plain text button for the lowest-emphasis action) |
-| One of a few options | `FtSegmented` (2 to 4 short labels, a connected toggle-button group; wraps at large fonts); as a settings row with title and summary: `FtChoiceRow` (an `FtSegmented` inside a list row); longer labels: `FtRadioRow` |
+| One of a few options | `FtSegmented` (2 to 4 short labels, a connected toggle-button group; wraps at large fonts; `optionIcon` draws a symbol before each label); as a settings row with title and summary: `FtChoiceRow` (an `FtSegmented` inside a list row); longer labels: `FtRadioRow` |
 | Text input | `FtTextField` (label, error in `supportingText`, keyboard type and IME action set for the content); search: `FtSearchField` |
 | Switch, checkbox, radio outside a list row | `FtSwitch` / `FtCheckbox` / `FtRadioButton` (pass `null` as the change callback inside a row or container that handles the tap); a labelled row: `FtSwitchRow` / `FtCheckboxRow` / `FtRadioRow` |
-| Value on a range | `FtSlider` (snaps, ticks on every stop; give it a `description` and `valueDescription`); with a label row: `FtSliderRow` |
+| Value on a range | `FtSlider` (snaps, ticks on every stop; give it a `description` and `valueDescription`); two handles: `FtRangeSlider`; with a label row: `FtSliderRow` |
 | Filter that narrows a list | `FtFilterChip` |
+| Compact button that does something (open a link, run an action) | `FtActionChip` (leading icon, sunlight outline; a state that is only read is `FtStatusChip` or `FtTag`, never a chip that does nothing) |
+| Notification marker on a nav icon or a row | `FtBadge` (dot or short count; pair with Material's `BadgedBox` so it overlaps its anchor) |
 | Menu, date picker | `FtMenu` + `FtMenuItem` (`destructive = true` for delete), `FtDatePickerDialog` with `FtDialogConfirmButton` / `FtDialogDismissButton` |
 | Tabs | `FtTabRow` (`scrollable = true` when more than three or at large fonts) |
 | Floating actions | `FtFab` (collapses to icon-only at large fonts when asked), `FtFloatingToolbar` (`vibrant` is the Live toolbar look, the map toolbar uses the standard scheme) |
 | Icon-only button | `FtIconButton(icon, label, ...)`: the label is mandatory (content description, optional tooltip) |
-| Button in a screen or card | `FtPrimaryButton` (one per area), `FtTonalButton`, `FtSecondaryButton`, `FtDestructiveButton`; in dialogs `FtDialogConfirmButton` / `FtDialogDismissButton`. No raw Material buttons: they miss the 48 / 56 dp target and the sunlight outline |
+| Button in a screen or card | `FtPrimaryButton` (one per area), `FtTonalButton`, `FtSecondaryButton`, `FtDestructiveButton`; in dialogs `FtDialogConfirmButton` / `FtDialogDismissButton`. No raw Material buttons: they miss the 48 / 56 dp target and the sunlight outline (sanctioned: the full-screen QR scanner's scrim controls and the map furniture drawn over the canvas) |
 | Detail window on the map (find, imported GPX point, community point or area, geology unit, peak estimate, group member, revisit spot, coverage/sweep info) `FtMapDetailSheet` (title, subtitle, leading glyph, content, pill-button actions); custom header: `FtMapSheet`. Non-modal, so the map stays pannable; drag handle, pull down and close button come built in (`draggable = false` for a card that must not be pulled away, e.g. the live navigation card: no handle, close button only). Panels without a title (community intro, near me, legend) use `FtMapSheet` directly |
 | Picker, form or settings panel over a screen | `FtModalSheet` (modal; same container, handle and header as the map sheets via `FtSheetChrome`). Content that scrolls itself or pins actions below a scrolling body sets `scrollContent = false`; shared content composables that pad themselves set `padContent = false`; `showHandle = false` only for landscape phones |
 | Question, confirmation or short form that interrupts | `FtAlertDialog` (slot form, or the title / message / labels form with `destructive`). Never `AlertDialog` directly (lint `RawMaterialDialog`). Sanctioned exceptions: the Material `DatePickerDialog` (a picker, already M3 Expressive; `DoseLogScreen`, `LeaderboardScreen`) and the `Dialog` of full-screen viewers (`PhotoGallery`, the track-point pager in `RecordsMaps`), which own their whole window |
@@ -78,7 +80,7 @@ Sentence case, short, no exclamation marks, no full stop on titles and buttons. 
 `Icons.Rounded.*` everywhere (Filled only for a selected state; the navigation bar currently draws the same glyph in both states and the pill indicator shows the selection). One warning and one error glyph: `Icons.Rounded.Warning` and `Icons.Rounded.Error` (the ones `ftToneIcon` uses), never `WarningAmber` or `ErrorOutline`. Decorative icons have `contentDescription = null`; icon-only buttons need a label.
 
 ## Helpers
-- `ftInkOn(color)`: text colour on a coloured background (avatars, swatches); `ftCodeStyle()`: monospace style for codes the user reads out; `FtTag`: read-only label (`StaticChip` is its old name).
+- `ftInkOn(color)`: text colour on a coloured background (avatars, swatches); `ftCodeStyle()`: monospace style for codes the user reads out; `FtTag`: read-only label (`StaticChip` is its old name; `icon` draws a small symbol before the text).
 - Screenshots of the gallery (light, dark, Czech, large font, glove, sunlight) and of `ScreenshotMatrix` scenes are written by `./gradlew :core:designsystem:testDebugUnitTest -Proborazzi.test.record=true` into `core/designsystem/build/outputs/roborazzi/` (not committed). The component gallery itself has no run target: it is a composable used by previews and that test.
 
 ## Charts

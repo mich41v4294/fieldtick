@@ -31,12 +31,10 @@ import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Done
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -64,6 +62,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtActionChip
+import app.fieldtick.designsystem.FtEmptyState
 import app.fieldtick.designsystem.FtFilterChip
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtMenu
@@ -71,6 +71,7 @@ import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSearchField
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtLoadingIndicator
 import androidx.compose.ui.unit.sp
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
@@ -84,7 +85,7 @@ import app.fieldtick.sessions.model.CatalogueUiState
 import app.fieldtick.sessions.model.SessionsDisplay
 import app.fieldtick.sessions.photo.PhotoImage
 import app.fieldtick.sessions.sheet.MineralCards
-import app.fieldtick.sessions.ui.common.EmptyState
+
 import app.fieldtick.sessions.ui.common.VisibilityIcon
 import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.tabular
@@ -219,21 +220,21 @@ internal fun RockCatalogueGrid(
         }
         when {
             state.loading && state.items.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }, key = "cat-loading") {
-                Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { FtLoadingIndicator() }
             }
             state.items.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }, key = "cat-empty") {
-                EmptyState(
-                    Icons.Rounded.Diamond,
-                    stringResource(R.string.st_cat_empty_title),
-                    stringResource(R.string.st_cat_empty_body),
+                FtEmptyState(
+                    title = stringResource(R.string.st_cat_empty_title),
+                    message = stringResource(R.string.st_cat_empty_body),
+                    icon = Icons.Rounded.Diamond,
                     action = { FtPrimaryButton(onClick = onStartRockMeasurement) { Text(stringResource(R.string.st_rocks_start)) } },
                 )
             }
             visibleCount == 0 -> item(span = { GridItemSpan(maxLineSpan) }, key = "cat-nomatch") {
-                EmptyState(
-                    Icons.Rounded.FilterAltOff,
-                    stringResource(R.string.st_cat_no_match_title),
-                    stringResource(R.string.st_cat_no_match_body),
+                FtEmptyState(
+                    title = stringResource(R.string.st_cat_no_match_title),
+                    message = stringResource(R.string.st_cat_no_match_body),
+                    icon = Icons.Rounded.FilterAltOff,
                     action = {
                         FtPrimaryButton(onClick = { onControls(controls.copy(filter = app.fieldtick.sessions.model.CatalogueFilter())) }) {
                             Text(stringResource(R.string.st_cat_filters_clear))
@@ -360,7 +361,7 @@ private fun CatalogueChips(
             )
         }
         if (f.active) item(key = "clear") {
-            AssistChip(
+            FtActionChip(
                 onClick = { onControls(controls.copy(filter = app.fieldtick.sessions.model.CatalogueFilter())) },
                 label = { Text(stringResource(R.string.st_cat_filters_clear)) },
                 leadingIcon = { Icon(Icons.Rounded.FilterAltOff, null, Modifier.size(FilterChipDefaults.IconSize)) },
@@ -380,7 +381,7 @@ private fun <T> MenuChip(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        AssistChip(
+        FtActionChip(
             onClick = { open = true },
             label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(icon, null, Modifier.size(FilterChipDefaults.IconSize)) },

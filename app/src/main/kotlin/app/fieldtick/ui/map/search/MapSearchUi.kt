@@ -15,12 +15,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Groups
@@ -38,15 +35,10 @@ import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,16 +51,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
@@ -91,6 +80,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtSwitch
+import app.fieldtick.designsystem.FtLoadingIndicator
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtSearchField
 
 private sealed interface OnlineUi {
     data object Off : OnlineUi
@@ -249,29 +242,22 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, onBack: () -> 
         modifier = Modifier.fillMaxWidth().heightIn(min = if (glove) 64.dp else 56.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-            IconButton(onClick = onBack, modifier = Modifier.size(if (glove) 56.dp else 48.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.ms_close))
-            }
-            TextField(
-                value = query,
-                onValueChange = onQuery,
-                placeholder = { Text(stringResource(R.string.ms_hint), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                ),
-                modifier = Modifier.weight(1f).focusRequester(focus),
+            FtIconButton(
+                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                label = stringResource(R.string.ms_close),
+                onClick = onBack,
+                modifier = Modifier.size(if (glove) 56.dp else 48.dp),
             )
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQuery("") }, modifier = Modifier.size(if (glove) 56.dp else 48.dp)) {
-                    Icon(Icons.Rounded.Close, stringResource(R.string.ms_clear))
-                }
-            }
+            FtSearchField(
+                query = query,
+                onQueryChange = onQuery,
+                placeholder = stringResource(R.string.ms_hint),
+                clearLabel = stringResource(R.string.ms_clear),
+                modifier = Modifier.weight(1f).focusRequester(focus),
+                onSearch = onSubmit,
+                contained = false,
+                placeholderMaxLines = 2,
+            )
         }
     }
     if (!inPreview) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -323,7 +309,7 @@ private fun EmptyState(recent: List<String>, onRecent: (String) -> Unit, onClear
 private fun OnlineStatus(ui: OnlineUi, connected: Boolean, queryLength: Int, anyResult: Boolean, onSubmit: () -> Unit) {
     when {
         ui is OnlineUi.Loading -> Row(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            LoadingIndicator(Modifier.size(24.dp))
+            FtLoadingIndicator(size = 24.dp)
             Spacer(Modifier.width(12.dp))
             Text(stringResource(R.string.ms_online_loading), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -348,7 +334,7 @@ private fun OnlineSwitch(enabled: Boolean, onChange: (Boolean) -> Unit) {
     Column(Modifier.fillMaxWidth().toggleable(value = enabled, role = Role.Switch, onValueChange = onChange).heightIn(min = 56.dp).padding(horizontal = 24.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.ms_online_switch), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Switch(checked = enabled, onCheckedChange = null)
+            FtSwitch(checked = enabled, onCheckedChange = null)
         }
         Text(stringResource(R.string.ms_online_notice), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -381,9 +367,13 @@ private fun ResultRow(r: SearchResult, onClick: () -> Unit, glove: Boolean) {
             )
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        IconButton(onClick = { shareLocationSheet(app.fieldtick.ui.location.ShareLocationRequest(r.lat, r.lon, r.title)) }, modifier = Modifier.size(if (glove) 56.dp else 48.dp)) {
-            Icon(Icons.Rounded.Share, share, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        FtIconButton(
+            icon = Icons.Rounded.Share,
+            label = share,
+            onClick = { shareLocationSheet(app.fieldtick.ui.location.ShareLocationRequest(r.lat, r.lon, r.title)) },
+            modifier = Modifier.size(if (glove) 56.dp else 48.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

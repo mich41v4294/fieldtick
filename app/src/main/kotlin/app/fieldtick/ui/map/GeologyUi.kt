@@ -13,16 +13,13 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,13 +29,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.designsystem.FtMapDetailSheet
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.LocalGloveMode
+import app.fieldtick.designsystem.FtSlider
+import app.fieldtick.designsystem.FtLoadingIndicator
+import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.map.geology.GeologyAge
 import app.fieldtick.map.geology.GeologyAnswerCache
 import app.fieldtick.map.geology.GeologyIdentifier
@@ -124,21 +123,19 @@ internal fun GeologyOpacity(opacity: Float, onLive: (Float) -> Unit, onCommit: (
         Text(stringResource(R.string.ft_geo_opacity, percent), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (glove) {
-                IconButton(onClick = { step(shown, -0.1f, onLive, onCommit) }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Rounded.Remove, stringResource(R.string.ft_map_opacity_less))
-                }
+                FtIconButton(icon = Icons.Rounded.Remove, label = stringResource(R.string.ft_map_opacity_less), onClick = { step(shown, -0.1f, onLive, onCommit) }, modifier = Modifier.size(56.dp))
             }
-            Slider(
+            FtSlider(
                 value = shown,
                 onValueChange = { dragging = it; onLive(it) },
                 onValueChangeFinished = { dragging?.let(onCommit); dragging = null },
                 valueRange = MapLayerPrefs.LIDAR_MIN..1f,
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = label; stateDescription = "$percent\u00A0%" },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                description = label,
+                valueDescription = "$percent\u00A0%",
             )
             if (glove) {
-                IconButton(onClick = { step(shown, 0.1f, onLive, onCommit) }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Rounded.Add, stringResource(R.string.ft_map_opacity_more))
-                }
+                FtIconButton(icon = Icons.Rounded.Add, label = stringResource(R.string.ft_map_opacity_more), onClick = { step(shown, 0.1f, onLive, onCommit) }, modifier = Modifier.size(56.dp))
             }
         }
     }
@@ -178,7 +175,7 @@ internal fun GeologyCard(
     ) {
         when (state) {
             is GeologyCardState.Loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                FtLoadingIndicator(size = 20.dp)
                 Text(stringResource(R.string.ft_geo_loading), style = MaterialTheme.typography.bodyMedium)
             }
             is GeologyCardState.Done -> when (val r = state.result) {

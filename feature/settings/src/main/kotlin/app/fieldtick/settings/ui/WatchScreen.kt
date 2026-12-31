@@ -16,11 +16,8 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material.icons.rounded.WatchOff
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +43,8 @@ import app.fieldtick.settings.components.NoticeTextButton
 import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.designsystem.FtShapeIcon
+import app.fieldtick.designsystem.FtLoadingIndicator
+import app.fieldtick.designsystem.FtCard
 import app.fieldtick.settings.components.SwitchRow
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
@@ -110,15 +109,14 @@ private fun WatchStatusCard(link: WatchLinkUiState, actions: SettingsActions) {
     val good = link.status == WatchLinkStatus.CONNECTED
     val container = if (good) cs.primaryContainer else cs.surfaceContainerHighest
     val content = if (good) cs.onPrimaryContainer else cs.onSurface
-    Card(
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+    FtCard(
+        color = container, contentColor = content,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (link.status == WatchLinkStatus.PINGING) {
-                    LoadingIndicator(modifier = Modifier.size(48.dp))
+                    FtLoadingIndicator(size = 48.dp)
                 } else {
                     FtShapeIcon(
                         icon = if (good) Icons.Rounded.Watch else Icons.Rounded.WatchOff,

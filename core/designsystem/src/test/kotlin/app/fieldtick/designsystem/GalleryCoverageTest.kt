@@ -12,8 +12,9 @@ import org.junit.Test
  * scan needs no Robolectric. Gradle runs unit tests with the module directory as working directory.
  *
  * Components = public `@Composable fun` whose name starts with an upper-case letter (lower-case composables such as
- * `ftToneColors` are helpers, not components) plus public `object Ft...` token holders. A name is "in the gallery"
- * when a gallery file calls or mentions it. Genuinely non-visual or wrapper composables go in [ALLOWED] with a reason.
+ * `ftToneColors` are helpers, not components; generic type-parameter lists such as `fun <T> FtSegmented` are skipped
+ * over) plus every public `object` token holder. A name is "in the gallery" when a gallery file calls or mentions it.
+ * Genuinely non-visual or wrapper composables go in [ALLOWED] with a reason.
  */
 class GalleryCoverageTest {
     private val mainDir = File("src/main/kotlin/app/fieldtick/designsystem")
@@ -28,8 +29,8 @@ class GalleryCoverageTest {
         "FtTrackedText" to "internal plumbing of the row components (line counting), shown through every row",
     )
 
-    private val composable = Regex("""@Composable\s+(?:@[A-Za-z]+(?:\([^)]*\))?\s+)*(public\s+|internal\s+|private\s+)?fun\s+(?:[A-Za-z.<>?]+\.)?([A-Za-z0-9_]+)""")
-    private val tokenObject = Regex("""^(?:public\s+)?object\s+(Ft[A-Za-z0-9_]+|LevelColors)""", RegexOption.MULTILINE)
+    private val composable = Regex("""@Composable\s+(?:@[A-Za-z]+(?:\([^)]*\))?\s+)*(public\s+|internal\s+|private\s+)?fun\s+(?:<[^>]*>\s*)?(?:[A-Za-z0-9_.]+\.)?([A-Za-z0-9_]+)""")
+    private val tokenObject = Regex("""^(?:public\s+)?object\s+([A-Za-z][A-Za-z0-9_]*)""", RegexOption.MULTILINE)
 
     private fun mainSources() = mainDir.listFiles { f -> f.extension == "kt" && !f.name.startsWith("FtGallery") }.orEmpty().sortedBy { it.name }
 

@@ -18,7 +18,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +40,7 @@ import app.fieldtick.settings.components.SwitchRow
 import app.fieldtick.settings.components.group
 import app.fieldtick.settings.logic.Fmt
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtProgressBar
 
 /*
  * Builds made with -Pfieldtick.driveSync=true: the Backup screen's "Advanced: direct Google Drive sync (OAuth)"
@@ -157,7 +157,7 @@ private fun LazyListScope.driveSection(
                                 BackupStatus.RUNNING -> {
                                     Text(stringResource(R.string.backup_running))
                                     Spacer(Modifier.size(8.dp))
-                                    LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                                    FtProgressBar()
                                 }
                                 BackupStatus.FAILED -> Text(
                                     stringResource(R.string.backup_failed, b.lastError ?: "?"),

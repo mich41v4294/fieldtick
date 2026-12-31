@@ -2,11 +2,11 @@ package app.fieldtick.ui.map.layers
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -23,14 +23,11 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.GridOn
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,12 +42,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
@@ -75,6 +70,10 @@ import app.fieldtick.ui.map.mapLayerStatusText
 import kotlin.math.roundToInt
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtInfoButton
+import app.fieldtick.designsystem.FtSlider
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtSectionHeader
+import app.fieldtick.designsystem.FtSpacing
 
 /** Name of a tile (shown under it, spoken by TalkBack). */
 @Composable
@@ -111,7 +110,7 @@ internal fun BaseMapPage(
     extraTerrainControls: @Composable () -> Unit = {},
 ) {
     Column {
-        SectionLabel(stringResource(R.string.ft_map_section_map_type))
+        FtSectionHeader(stringResource(R.string.ft_map_section_map_type), padding = PaddingValues(start = FtSpacing.xl - FtSpacing.xs, end = FtSpacing.xl - FtSpacing.xs, top = FtSpacing.m, bottom = FtSpacing.xs))
         BaseMapTiles(choice, onPick)
         // Errors belong to the tile that is showing: the reason in words, in the error colour.
         val tileError = when {
@@ -130,7 +129,7 @@ internal fun BaseMapPage(
             Text(tileError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         }
 
-        SectionLabel(stringResource(R.string.ft_map_section_terrain))
+        FtSectionHeader(stringResource(R.string.ft_map_section_terrain), padding = PaddingValues(start = FtSpacing.xl - FtSpacing.xs, end = FtSpacing.xl - FtSpacing.xs, top = FtSpacing.m, bottom = FtSpacing.xs))
         val reliefSubtitle = if (layers.terrain) mapLayerStatusText(MapLayerKind.TERRAIN, terrainState) else null
         LayerSwitch(Icons.Rounded.GridOn, stringResource(R.string.ft_map_terrain_layer), reliefSubtitle, layers.terrain) { onLayers(layers.copy(terrain = it)) }
         LidarRow(layers, onLayers, lidarState, lidarProvider)
@@ -141,16 +140,6 @@ internal fun BaseMapPage(
         HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         BaseMapFooter(choice, layers, lidarState, satelliteState, terrainState, touristState, onMapData)
     }
-}
-
-@Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp).semantics { heading() },
-    )
 }
 
 /** Tiles in a row; two per row at font scale 1.3+, one full-width row each at 1.8+ (no fixed heights, nothing clips). */
@@ -308,17 +297,19 @@ internal fun LidarOpacity(opacity: Float, onLive: (Float) -> Unit, onCommit: (Fl
         Text(stringResource(R.string.ft_map_lidar_opacity, percent), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (glove) {
-                IconButton(onClick = { step(-0.1f) }, modifier = Modifier.size(56.dp)) { Icon(Icons.Rounded.Remove, stringResource(R.string.ft_map_opacity_less)) }
+                FtIconButton(icon = Icons.Rounded.Remove, label = stringResource(R.string.ft_map_opacity_less), onClick = { step(-0.1f) }, modifier = Modifier.size(56.dp))
             }
-            Slider(
+            FtSlider(
                 value = shown,
                 onValueChange = { dragging = it; onLive(it) },
                 onValueChangeFinished = { dragging?.let(onCommit); dragging = null },
                 valueRange = MapLayerPrefs.LIDAR_MIN..1f,
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = label; stateDescription = "$percent\u00A0%" },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                description = label,
+                valueDescription = "$percent\u00A0%",
             )
             if (glove) {
-                IconButton(onClick = { step(0.1f) }, modifier = Modifier.size(56.dp)) { Icon(Icons.Rounded.Add, stringResource(R.string.ft_map_opacity_more)) }
+                FtIconButton(icon = Icons.Rounded.Add, label = stringResource(R.string.ft_map_opacity_more), onClick = { step(0.1f) }, modifier = Modifier.size(56.dp))
             }
         }
     }

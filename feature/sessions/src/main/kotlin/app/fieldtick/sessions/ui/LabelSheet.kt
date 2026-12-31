@@ -1,5 +1,7 @@
 package app.fieldtick.sessions.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.model.SharingConfig
 import app.fieldtick.designsystem.FtProgressBar
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -39,23 +40,17 @@ import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,6 +76,7 @@ import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtSegmented
 import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.FtTonalButton
@@ -306,16 +302,13 @@ fun LabelSheet(
             }
 
             if (hasPrinters) {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = brotherMode, onClick = { brotherMode = true },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2), modifier = Modifier.heightIn(min = 48.dp).fillMaxHeight(),
-                    ) { Text(stringResource(R.string.st_br_target_brother)) }
-                    SegmentedButton(
-                        selected = !brotherMode, onClick = { brotherMode = false },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2), modifier = Modifier.heightIn(min = 48.dp).fillMaxHeight(),
-                    ) { Text(stringResource(R.string.st_br_target_other)) }
-                }
+                FtSegmented(
+                    options = listOf(true, false),
+                    selected = brotherMode,
+                    onSelect = { brotherMode = it },
+                    label = { stringResource(if (it) R.string.st_br_target_brother else R.string.st_br_target_other) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
             if (useBrother && printer != null) {
@@ -685,10 +678,13 @@ private fun BrotherBatchControls(
             FtSwitch(checked = chain, onCheckedChange = null)
         }
         if (chain) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(selected = !cutAtEndOnly, onClick = { onCutEnd(false) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.st_br_cut_each)) }
-                SegmentedButton(selected = cutAtEndOnly, onClick = { onCutEnd(true) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text(stringResource(R.string.st_br_cut_end)) }
-            }
+            FtSegmented(
+                options = listOf(false, true),
+                selected = !cutAtEndOnly,
+                onSelect = { onCutEnd(!it) },
+                label = { stringResource(if (it) R.string.st_br_cut_each else R.string.st_br_cut_end) },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         if (halfCutSupported) {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(halfCut, role = Role.Switch, onValueChange = onHalf), verticalAlignment = Alignment.CenterVertically) {

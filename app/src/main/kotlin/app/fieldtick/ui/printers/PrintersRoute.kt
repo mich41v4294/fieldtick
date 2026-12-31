@@ -1,6 +1,8 @@
 package app.fieldtick.ui.printers
 
 import android.content.Intent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import app.fieldtick.designsystem.FtEmptyHint
 import app.fieldtick.designsystem.FtLoadingRow
 import android.provider.Settings
@@ -28,22 +30,16 @@ import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -72,8 +68,10 @@ import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtSwitch
+import app.fieldtick.designsystem.FtTag
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtCard
 import app.fieldtick.printing.BrotherCandidate
 import app.fieldtick.printing.BrotherDiscovery
 import app.fieldtick.qr.label.LabelFields
@@ -276,7 +274,7 @@ private fun PrinterCard(
     onDismissJob: () -> Unit,
 ) {
     val res = LocalContext.current.resources
-    Card(Modifier.fillMaxWidth().padding(vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+    FtCard(Modifier.fillMaxWidth().padding(vertical = 6.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (p.link == LinkKind.WIFI_TCP) Icons.Rounded.Wifi else Icons.Rounded.Bluetooth, null, Modifier.padding(end = 12.dp))
@@ -297,7 +295,7 @@ private fun PrinterCard(
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FtPrimaryButton(onClick = onTest, enabled = job !is BrotherJobUi.Running, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.pr_test_print)) }
-                if (p.isDefault) AssistChip(onClick = {}, label = { Text(stringResource(R.string.pr_default_chip)) }, enabled = false)
+                if (p.isDefault) FtTag(stringResource(R.string.pr_default_chip))
                 else FtSecondaryButton(onClick = onDefault, modifier = Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.pr_make_default)) }
             }
             job?.let { JobLine(it, p, onRetry, onStop, onDismissJob) }

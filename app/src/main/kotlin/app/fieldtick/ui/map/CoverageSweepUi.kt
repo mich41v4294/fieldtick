@@ -1,5 +1,7 @@
 package app.fieldtick.ui.map
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import app.fieldtick.model.coverage.AreaCoverageResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,23 +20,13 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Texture
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -47,9 +39,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtFilterChip
 import app.fieldtick.designsystem.FtMapDetailSheet
 import app.fieldtick.designsystem.FtMapSheet
 import app.fieldtick.designsystem.FtSpacing
+import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.map.GeoMath
 import app.fieldtick.model.coverage.GeoPoint
 import app.fieldtick.model.coverage.GeoPolygon
@@ -57,6 +51,12 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtProgressBar
+import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtIconButton
 
 private const val NBSP = '\u00A0'
 
@@ -101,7 +101,7 @@ internal fun SweepAreasRows(
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             NewAreaButtons(c, onDrawArea, onPickImported)
-            if (c.ui.areas.isNotEmpty()) OutlinedButton(onClick = c::openAreas, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_areas_title)) }
+            if (c.ui.areas.isNotEmpty()) FtSecondaryButton(onClick = c::openAreas, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_areas_title)) }
         }
     }
 }
@@ -109,10 +109,10 @@ internal fun SweepAreasRows(
 /** The four ways to make an area. */
 @Composable
 internal fun NewAreaButtons(c: CoverageSweepController, onDrawArea: () -> Unit = c::startDrawing, onPickImported: () -> Unit = { c.startPicking() }) {
-    FilledTonalButton(onClick = onDrawArea, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_draw)) }
-    FilledTonalButton(onClick = c::startWalking, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_walk)) }
-    FilledTonalButton(onClick = c::startCircle, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_circle)) }
-    OutlinedButton(onClick = onPickImported, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_pick)) }
+    FtTonalButton(onClick = onDrawArea, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_draw)) }
+    FtTonalButton(onClick = c::startWalking, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_walk)) }
+    FtTonalButton(onClick = c::startCircle, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_circle)) }
+    FtSecondaryButton(onClick = onPickImported, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_pick)) }
 }
 
 /** The coverage layer's switch and options. */
@@ -131,8 +131,8 @@ internal fun CoverageOptions(c: CoverageSweepController) {
     Column(Modifier.padding(start = 74.dp, end = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (ui.enabled) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(ui.allSurveys, { c.setAllSurveys(true) }, { Text(stringResource(R.string.ft_cov_scope_all)) })
-                FilterChip(!ui.allSurveys, { c.setAllSurveys(false) }, { Text(stringResource(R.string.ft_cov_scope_session)) })
+                FtFilterChip(ui.allSurveys, { c.setAllSurveys(true) }, { Text(stringResource(R.string.ft_cov_scope_all)) })
+                FtFilterChip(!ui.allSurveys, { c.setAllSurveys(false) }, { Text(stringResource(R.string.ft_cov_scope_session)) })
             }
             Stepper(
                 title = stringResource(R.string.ft_cov_footprint_title),
@@ -157,9 +157,9 @@ internal fun StatusLine(text: String) {
 internal fun Stepper(title: String, valueText: String, onMinus: () -> Unit, onPlus: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        IconButton(onClick = onMinus) { Icon(Icons.Rounded.Remove, stringResource(R.string.ft_cov_decrease, title)) }
+        FtIconButton(icon = Icons.Rounded.Remove, label = stringResource(R.string.ft_cov_decrease, title), onClick = onMinus)
         Text(valueText, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"))
-        IconButton(onClick = onPlus) { Icon(Icons.Rounded.Add, stringResource(R.string.ft_cov_increase, title)) }
+        FtIconButton(icon = Icons.Rounded.Add, label = stringResource(R.string.ft_cov_increase, title), onClick = onPlus)
     }
 }
 
@@ -229,12 +229,12 @@ internal fun ToolCard(
 @Composable
 internal fun SheetToggle(expanded: Boolean, onChange: (Boolean) -> Unit) {
     val label = stringResource(if (expanded) R.string.ft_cov_sheet_collapse else R.string.ft_cov_sheet_expand)
-    androidx.compose.material3.IconButton(onClick = { onChange(!expanded) }, modifier = Modifier.heightIn(min = 48.dp)) {
-        androidx.compose.material3.Icon(
-            if (expanded) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
-            label,
-        )
-    }
+    FtIconButton(
+        icon = if (expanded) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
+        label = label,
+        onClick = { onChange(!expanded) },
+        modifier = Modifier.heightIn(min = 48.dp),
+    )
 }
 
 /** Drag up expands, drag down collapses (a short drag does nothing); the button does the same for accessibility. */
@@ -264,7 +264,7 @@ internal fun NameDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
+            FtTextField(
                 value = name, onValueChange = { name = it.take(60) }, label = { Text(stringResource(R.string.ft_cov_name_label)) }, singleLine = true,
                 supportingText = if (duplicate) ({ Text(stringResource(R.string.ft_cov_name_duplicate)) }) else null,
             )
@@ -286,10 +286,10 @@ internal fun AreaCoverageSummary(cov: AreaCoverageResult?) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (cov == null) {
             Text(stringResource(R.string.ft_cov_panel_measuring), style = headline, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            FtProgressBar(wavy = false)
         } else {
             Text(stringResource(R.string.ft_cov_percent_covered, cov.percent.roundToInt()) + if (cov.sampled) " · " + stringResource(R.string.ft_cov_estimate) else "", style = headline)
-            LinearProgressIndicator(progress = { (cov.percent / 100.0).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+            FtProgressBar(progress = { (cov.percent / 100.0).toFloat().coerceIn(0f, 1f) }, wavy = false)
         }
     }
 }
@@ -306,14 +306,14 @@ private fun AreaPanelCard(c: CoverageSweepController, area: AreaRow, modifier: M
             Text(areaSubtitle(area), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             AreaCoverageSummary(ui.panelCoverage)
             if (ui.sweepFailed) Warning(stringResource(R.string.ft_cov_failed))
-            Button(onClick = { c.openPlan(area.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.ft_cov_plan_sweep)) }
+            FtPrimaryButton(onClick = { c.openPlan(area.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.ft_cov_plan_sweep)) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedButton(onClick = { c.startEditing(area.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_act_edit)) }
-                OutlinedButton(onClick = { renaming = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_act_rename)) }
-                OutlinedButton(onClick = { c.duplicateArea(area.id, copyName) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_act_duplicate)) }
+                FtSecondaryButton(onClick = { c.startEditing(area.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_act_edit)) }
+                FtSecondaryButton(onClick = { renaming = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_act_rename)) }
+                FtSecondaryButton(onClick = { c.duplicateArea(area.id, copyName) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_act_duplicate)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(
+                FtSecondaryButton(
                     onClick = { confirmDelete = true }, modifier = Modifier.heightIn(min = 48.dp),
                     colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { Text(stringResource(R.string.ft_cov_delete)) }
@@ -363,7 +363,7 @@ internal fun SweepCard(c: CoverageSweepController, s: SweepStatus, modifier: Mod
             )
         }
         PaceHint(s.pace)
-        LinearProgressIndicator(progress = { s.overallPercent / 100f }, modifier = Modifier.fillMaxWidth())
+        FtProgressBar(progress = { s.overallPercent / 100f }, wavy = false)
         Text(
             stringResource(R.string.ft_cov_sweep_progress, s.overallPercent) + if (s.members > 1) " · " + stringResource(R.string.ft_cov_sweep_group, s.members) else "",
             style = MaterialTheme.typography.bodySmall,
@@ -371,12 +371,12 @@ internal fun SweepCard(c: CoverageSweepController, s: SweepStatus, modifier: Mod
         )
         if (expanded) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.ft_cov_audio), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            Switch(checked = c.ui.audioCues, onCheckedChange = { c.setAudioCues(it) })
+            FtSwitch(checked = c.ui.audioCues, onCheckedChange = { c.setAudioCues(it) })
         }
         // Actions wrap under each other at large font sizes instead of squeezing the labels onto two lines.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = c::openAreas, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_areas_title)) }
-            OutlinedButton(onClick = c::askStopSweep, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_sweep_stop)) }
+            FtTonalButton(onClick = c::openAreas, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_areas_title)) }
+            FtSecondaryButton(onClick = c::askStopSweep, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_sweep_stop)) }
         }
     }
 }
@@ -419,13 +419,13 @@ internal fun SweepEndDialog(c: CoverageSweepController, s: SweepSummary) {
             }
         },
         confirmButton = {
-            if (s.ended) Button(onClick = c::dismissEnd, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_sum_done)) }
-            else Button(onClick = c::stopSweep, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_end_confirm)) }
+            if (s.ended) FtPrimaryButton(onClick = c::dismissEnd, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_sum_done)) }
+            else FtPrimaryButton(onClick = c::stopSweep, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_end_confirm)) }
         },
         dismissButton = {
             if (s.ended) {
-                if (s.canContinue) OutlinedButton(onClick = c::continueSweep, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_sum_continue)) }
-            } else OutlinedButton(onClick = c::dismissEnd, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_end_later)) }
+                if (s.canContinue) FtSecondaryButton(onClick = c::continueSweep, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_sum_continue)) }
+            } else FtSecondaryButton(onClick = c::dismissEnd, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_end_later)) }
         },
     )
 }

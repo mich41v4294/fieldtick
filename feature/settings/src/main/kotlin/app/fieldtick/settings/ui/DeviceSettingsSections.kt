@@ -33,7 +33,6 @@ import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,6 +61,7 @@ import app.fieldtick.settings.components.NoticeButton
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.designsystem.FtRowIcon
+import app.fieldtick.designsystem.FtLoadingIndicator
 import app.fieldtick.settings.components.SliderRow
 import app.fieldtick.settings.components.SwitchRow
 import app.fieldtick.settings.components.ValueRow
@@ -235,7 +235,7 @@ internal fun LazyListScope.deviceSoundSection(state: DeviceUiState, actions: Dev
                             }
                         }
                     },
-                    trailing = if (state.busy == DeviceCommand.WRITE_SETTINGS) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
+                    trailing = if (state.busy == DeviceCommand.WRITE_SETTINGS) { { FtLoadingIndicator(size = 32.dp) } } else null,
                 ) { Text(stringResource(R.string.device_masks)) }
             }
         }
@@ -246,7 +246,7 @@ internal fun LazyListScope.deviceSoundSection(state: DeviceUiState, actions: Dev
                 it, stringResource(R.string.device_read_settings), onClick = actions::onReadDeviceSettings,
                 summary = stringResource(R.string.device_read_settings_summary),
                 leading = { FtRowIcon(Icons.Rounded.SettingsBackupRestore) }, enabled = connected && state.busy == null, showChevron = false,
-                trailing = if (state.busy == DeviceCommand.READ_SETTINGS) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
+                trailing = if (state.busy == DeviceCommand.READ_SETTINGS) { { FtLoadingIndicator(size = 32.dp) } } else null,
             )
         }
     }
@@ -344,7 +344,7 @@ internal fun LazyListScope.deviceBackupSection(state: DeviceUiState, actions: De
                 it, stringResource(R.string.device_backup_export), onClick = actions::onExportDeviceSettings,
                 summary = stringResource(R.string.device_backup_export_summary), leading = { FtRowIcon(Icons.Rounded.FileUpload) },
                 enabled = free, showChevron = false,
-                trailing = if (state.busy == DeviceCommand.EXPORT_SETTINGS) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
+                trailing = if (state.busy == DeviceCommand.EXPORT_SETTINGS) { { FtLoadingIndicator(size = 32.dp) } } else null,
             )
         }
         row {
@@ -352,7 +352,7 @@ internal fun LazyListScope.deviceBackupSection(state: DeviceUiState, actions: De
                 it, stringResource(R.string.device_backup_restore), onClick = actions::onImportDeviceSettings,
                 summary = stringResource(R.string.device_backup_restore_summary), leading = { FtRowIcon(Icons.Rounded.FileDownload) },
                 enabled = free, showChevron = false,
-                trailing = if (state.busy == DeviceCommand.RESTORE_SETTINGS) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
+                trailing = if (state.busy == DeviceCommand.RESTORE_SETTINGS) { { FtLoadingIndicator(size = 32.dp) } } else null,
             )
         }
     }
@@ -390,7 +390,7 @@ internal fun LazyListScope.devicePowerSection(state: DeviceUiState, open: (Devic
                 summary = stringResource(R.string.device_power_off_summary),
                 leading = { FtRowIcon(Icons.Rounded.PowerSettingsNew, tint = MaterialTheme.colorScheme.error) },
                 enabled = connected && state.busy == null, showChevron = false,
-                trailing = if (state.busy == DeviceCommand.POWER_OFF) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
+                trailing = if (state.busy == DeviceCommand.POWER_OFF) { { FtLoadingIndicator(size = 32.dp) } } else null,
             )
         }
     }
@@ -441,7 +441,7 @@ internal fun LazyListScope.deviceDeveloperSection(state: DeviceUiState, open: (D
                 it, stringResource(R.string.device_register_write), onClick = { open(DeviceDialog.RegisterWrite) },
                 summary = stringResource(R.string.device_register_write_summary),
                 leading = { FtRowIcon(Icons.Rounded.DeveloperMode) }, enabled = connected && state.busy == null, showChevron = false,
-                trailing = if (state.busy == DeviceCommand.WRITE_REGISTER) { { LoadingIndicator(Modifier.size(32.dp)) } } else null,
+                trailing = if (state.busy == DeviceCommand.WRITE_REGISTER) { { FtLoadingIndicator(size = 32.dp) } } else null,
             )
         }
         state.lastRegisterWrite?.let { w ->

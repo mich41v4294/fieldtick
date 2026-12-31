@@ -1,24 +1,14 @@
 package app.fieldtick.ui.map
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Redo
 import androidx.compose.material.icons.rounded.Undo
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,10 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.data.db.AreaKind
@@ -43,6 +31,11 @@ import app.fieldtick.model.coverage.BoundaryFailure
 import app.fieldtick.model.coverage.CircleArea
 import kotlin.math.exp
 import kotlin.math.ln
+import app.fieldtick.designsystem.FtSlider
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtIconButton
 
 private val ButtonHeight = 56.dp
 
@@ -78,16 +71,16 @@ internal fun EditorCard(c: CoverageSweepController, m: CoverageMode.Editing, mod
         if (m.notice == EditorNotice.WALK_OPEN_END) Text(stringResource(R.string.ft_cov_notice_open_end), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
         if (e.size < 3) Text(stringResource(R.string.ft_cov_editor_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconButton(onClick = c::editorUndo, enabled = e.canUndo, modifier = Modifier.heightIn(min = ButtonHeight)) { Icon(Icons.Rounded.Undo, stringResource(R.string.ft_cov_undo)) }
-            IconButton(onClick = c::editorRedo, enabled = e.canRedo, modifier = Modifier.heightIn(min = ButtonHeight)) { Icon(Icons.Rounded.Redo, stringResource(R.string.ft_cov_redo)) }
-            FilledTonalButton(onClick = c::editorAddAtCentre, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_add_centre)) }
-            if (c.hasPosition()) OutlinedButton(onClick = c::editorAddAtMe, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_add_here)) }
-            if (m.selected != null) OutlinedButton(onClick = c::editorMoveSelectedToCentre, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_move_centre)) }
+            FtIconButton(icon = Icons.Rounded.Undo, label = stringResource(R.string.ft_cov_undo), onClick = c::editorUndo, enabled = e.canUndo, modifier = Modifier.heightIn(min = ButtonHeight))
+            FtIconButton(icon = Icons.Rounded.Redo, label = stringResource(R.string.ft_cov_redo), onClick = c::editorRedo, enabled = e.canRedo, modifier = Modifier.heightIn(min = ButtonHeight))
+            FtTonalButton(onClick = c::editorAddAtCentre, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_add_centre)) }
+            if (c.hasPosition()) FtSecondaryButton(onClick = c::editorAddAtMe, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_add_here)) }
+            if (m.selected != null) FtSecondaryButton(onClick = c::editorMoveSelectedToCentre, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_move_centre)) }
         }
         // Wraps to a second line instead of squeezing a long (Czech) label into a few letters per line.
         FlowRow(horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = { c.cancelTool() }, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(android.R.string.cancel)) }
-            Button(
+            FtSecondaryButton(onClick = { c.cancelTool() }, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(android.R.string.cancel)) }
+            FtPrimaryButton(
                 onClick = { if (m.areaId == null) naming = true else c.saveEditing("") },
                 enabled = e.canFinish,
                 modifier = Modifier.heightIn(min = ButtonHeight),
@@ -126,9 +119,9 @@ internal fun WalkCard(c: CoverageSweepController, m: CoverageMode.Walking, modif
         }
         // Wraps to a second line instead of squeezing a long (Czech) label into a few letters per line.
         FlowRow(horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = { c.cancelTool() }, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(android.R.string.cancel)) }
-            if (m.recording) Button(onClick = c::stopWalk, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_walk_stop)) }
-            else Button(onClick = c::beginWalk, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_walk_start)) }
+            FtSecondaryButton(onClick = { c.cancelTool() }, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(android.R.string.cancel)) }
+            if (m.recording) FtPrimaryButton(onClick = c::stopWalk, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_walk_stop)) }
+            else FtPrimaryButton(onClick = c::beginWalk, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_walk_start)) }
         }
     }
 }
@@ -149,26 +142,28 @@ internal fun CircleCard(c: CoverageSweepController, m: CoverageMode.CircleTool, 
         )
         if (m.center == null) Text(stringResource(R.string.ft_cov_circle_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (c.hasPosition()) FilledTonalButton(onClick = c::setCircleCentreHere, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_circle_here)) }
-            FilledTonalButton(onClick = c::setCircleCentreMap, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_circle_map)) }
-            if (c.hasNavTarget()) FilledTonalButton(onClick = c::setCircleCentreTarget, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_circle_target)) }
+            if (c.hasPosition()) FtTonalButton(onClick = c::setCircleCentreHere, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_circle_here)) }
+            FtTonalButton(onClick = c::setCircleCentreMap, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_circle_map)) }
+            if (c.hasNavTarget()) FtTonalButton(onClick = c::setCircleCentreTarget, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_circle_target)) }
         }
         Text(stringResource(R.string.ft_cov_circle_radius, radiusText), style = MaterialTheme.typography.bodyLarge)
         // Logarithmic: fine steps for a pond, big ones for a quarry.
         val min = ln(CircleArea.MIN_RADIUS_M).toFloat()
         val max = ln(CircleArea.MAX_RADIUS_M).toFloat()
         val radiusDesc = stringResource(R.string.ft_cov_radius_desc)
-        Slider(
+        FtSlider(
             value = ln(m.radiusM).toFloat().coerceIn(min, max),
             onValueChange = { v -> c.setCircleRadius(Math.round(exp(v.toDouble()) / 5.0) * 5.0) },
             valueRange = min..max,
-            modifier = Modifier.fillMaxWidth().heightIn(min = ButtonHeight).semantics { contentDescription = radiusDesc; stateDescription = radiusText },
+            modifier = Modifier.fillMaxWidth().heightIn(min = ButtonHeight),
+            description = radiusDesc,
+            valueDescription = radiusText,
         )
         // Wraps to a second line instead of squeezing a long (Czech) label into a few letters per line.
         FlowRow(horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = { c.cancelTool() }, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(android.R.string.cancel)) }
-            OutlinedButton(onClick = c::circleToCorners, enabled = m.center != null, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_circle_corners)) }
-            Button(
+            FtSecondaryButton(onClick = { c.cancelTool() }, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(android.R.string.cancel)) }
+            FtSecondaryButton(onClick = c::circleToCorners, enabled = m.center != null, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_circle_corners)) }
+            FtPrimaryButton(
                 onClick = { if (m.areaId == null) naming = true else c.saveCircle("") },
                 enabled = m.center != null,
                 modifier = Modifier.heightIn(min = ButtonHeight),
@@ -196,8 +191,8 @@ internal fun PickingCard(c: CoverageSweepController, m: CoverageMode.Picking, mo
         )
         // Wraps to a second line instead of squeezing a long (Czech) label into a few letters per line.
         FlowRow(horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = { c.cancelTool() }, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(android.R.string.cancel)) }
-            Button(onClick = { naming = true }, enabled = cand != null, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_save)) }
+            FtSecondaryButton(onClick = { c.cancelTool() }, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(android.R.string.cancel)) }
+            FtPrimaryButton(onClick = { naming = true }, enabled = cand != null, modifier = Modifier.heightIn(min = ButtonHeight)) { Text(stringResource(R.string.ft_cov_save)) }
         }
     }
     if (naming) NameDialog(defaultName = m.candidate?.label.orEmpty(), onDismiss = { naming = false }) { c.savePicked(it); naming = false }

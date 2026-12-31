@@ -5,6 +5,7 @@ package app.fieldtick.groupui.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAvatar
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSectionHeader
+import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.GroupAvailability
 import app.fieldtick.groupui.model.GroupSummaryUi
@@ -108,7 +111,7 @@ fun GroupHomeScreen(
                     }
                 }
             }
-            if (state.groups.isNotEmpty()) item { SectionLabel(stringResource(R.string.ft_grp_your_groups)) }
+            if (state.groups.isNotEmpty()) item { FtSectionHeader(stringResource(R.string.ft_grp_your_groups), padding = PaddingValues(vertical = FtSpacing.s)) }
             items(state.groups, key = { it.id }) { g -> GroupRow(g, onClick = { onOpenGroup(g.id) }) }
             if (state.pastGroups.isNotEmpty()) item {
                 PastGroupsSection(state.pastGroups, onOpen = { onOpenPast(it.groupKey) }, onDelete = { g -> asking = g.id })

@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -71,6 +70,7 @@ import app.fieldtick.settings.components.group
 import app.fieldtick.settings.logic.Fmt
 import app.fieldtick.settings.logic.LogFilter
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtLoadingIndicator
 
 /** Connection log, record counters, raw captures and developer switches. */
 @Composable
@@ -111,7 +111,7 @@ fun DiagnosticsScreen(
                     }
                     if (state.exportingBundle) {
                         Spacer(Modifier.size(12.dp))
-                        LoadingIndicator(Modifier.size(32.dp))
+                        FtLoadingIndicator(size = 32.dp)
                     }
                 }
             }

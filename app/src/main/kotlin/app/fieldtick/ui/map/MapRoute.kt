@@ -41,15 +41,9 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.UploadFile
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
@@ -97,7 +91,6 @@ import app.fieldtick.community.data.CommunityColors
 import app.fieldtick.community.data.OwnFind
 import app.fieldtick.community.ui.CameraRequest
 import app.fieldtick.community.ui.CommunityActions
-import app.fieldtick.community.ui.CommunitySearchResults
 import app.fieldtick.community.ui.CommunitySheet
 import app.fieldtick.community.ui.CommunityStatusRow
 import app.fieldtick.community.ui.CommunityUiState
@@ -113,6 +106,11 @@ import app.fieldtick.designsystem.FtSnackbarHost
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.designsystem.levelColor
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
+import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.importer.IncomingImportUri
 import app.fieldtick.live.LiveFormat
 import app.fieldtick.map.Attribution
@@ -177,7 +175,6 @@ import app.fieldtick.prefs.heatHistory
 import app.fieldtick.prefs.withHeatHistory
 import app.fieldtick.ui.adaptive.aboveHinge
 import app.fieldtick.ui.connect.SurveyPermissions
-import app.fieldtick.ui.connect.findActivity
 import app.fieldtick.ui.live.FindSavedSnackbarContent
 import app.fieldtick.ui.live.FindSavedVisuals
 import app.fieldtick.ui.map.layers.BaseMapChoice
@@ -1627,21 +1624,24 @@ private fun MapBarActions(
         if (buttons.baseInPill) BaseMapPillButton(buttons, size)
         ProspectingButton(buttons, size)
         Box {
-            IconButton(onClick = { menu = true }, modifier = Modifier.size(size)) {
-                Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.ft_map_more))
-            }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(
+            FtIconButton(
+                icon = Icons.Rounded.MoreVert,
+                label = stringResource(R.string.ft_map_more),
+                onClick = { menu = true },
+                modifier = Modifier.size(size),
+            )
+            FtMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                FtMenuItem(
                     text = { Text(stringResource(R.string.ft_map_import_gpx)) },
                     leadingIcon = { Icon(Icons.Rounded.UploadFile, null) },
                     onClick = { menu = false; onImportGpx() },
                 )
-                DropdownMenuItem(
+                FtMenuItem(
                     text = { Text(stringResource(R.string.ft_map_offline)) },
                     leadingIcon = { Icon(Icons.Rounded.DownloadForOffline, null) },
                     onClick = { menu = false; onOpenOfflineMaps() },
                 )
-                DropdownMenuItem(
+                FtMenuItem(
                     text = { Text(stringResource(R.string.ft_map_data)) },
                     leadingIcon = { Icon(Icons.Rounded.Info, null) },
                     onClick = { menu = false; onMapData() },
@@ -1768,14 +1768,14 @@ private fun AddFindDialog(at: LatLon, onConfirm: (String) -> Unit, onDismiss: ()
                     stringResource(R.string.ft_map_add_find_body, LiveFormat.latLon(at.lat, at.lon)),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                OutlinedTextField(
+                FtTextField(
                     value = note,
                     onValueChange = { note = it.take(200) },
                     label = { Text(stringResource(R.string.ft_map_add_find_note)) },
                     singleLine = true,
                 )
-                OutlinedButton(onClick = onNavigate) { Text(stringResource(R.string.ft_nav_here)) }
-                if (onShare != null) OutlinedButton(onClick = onShare) { Text(stringResource(R.string.geo_share_title)) }
+                FtSecondaryButton(onClick = onNavigate) { Text(stringResource(R.string.ft_nav_here)) }
+                if (onShare != null) FtSecondaryButton(onClick = onShare) { Text(stringResource(R.string.geo_share_title)) }
             }
         },
         confirmButton = { FtDialogConfirmButton(onClick = { onConfirm(note.trim()) }) { Text(stringResource(R.string.ft_map_add_find_confirm)) } },

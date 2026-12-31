@@ -10,6 +10,7 @@
     <string name="cm_by">Autor: %1$s</string>
     <string name="cm_search_hint">Hledat místa, trasy, spektra…</string>
     <string name="cm_search_close">Zavřít hledání</string>
+    <string name="cm_search_clear">Smazat hledání</string>
     <string name="cm_search_online">Hledat na webu %1$s</string>
     <string name="cm_search_online_for">Hledat „%1$s“ na webu %2$s</string>
     <string name="cm_search_online_results">Výsledky z webu %1$s</string>

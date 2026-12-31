@@ -29,8 +29,8 @@ import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.SensorsOff
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.LoadingIndicator
+import androidx.compose.runtime.getValue
+import app.fieldtick.designsystem.FtLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,7 +38,6 @@ import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -75,6 +74,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import app.fieldtick.designsystem.FtProgressBar
 import app.fieldtick.designsystem.levelColor
 import app.fieldtick.live.LiveVisuals.HeroMode
 import app.fieldtick.model.AlarmLevel
@@ -261,7 +261,7 @@ internal fun HeroReading(
                     if (tokens.reduceMotion) {
                         Icon(Icons.AutoMirrored.Rounded.BluetoothSearching, null, Modifier.size(48.dp), tint = content)
                     } else {
-                        LoadingIndicator(Modifier.size(56.dp), color = MaterialTheme.colorScheme.primary)
+                        FtLoadingIndicator(size = 56.dp, color = MaterialTheme.colorScheme.primary)
                     }
                     HeroCaption(stringResource(if (mode == HeroMode.WAITING) R.string.live_waiting else R.string.live_connecting), content)
                     state.link.deviceName?.let { HeroSub(it, content) }
@@ -276,8 +276,8 @@ internal fun HeroReading(
                         content,
                     )
                     if (!tokens.reduceMotion) {
-                        LinearWavyProgressIndicator(
-                            Modifier.padding(top = 12.dp).fillMaxWidth(0.8f),
+                        FtProgressBar(
+                            modifier = Modifier.padding(top = 12.dp).fillMaxWidth(0.8f),
                             color = levelColor(AlarmLevel.CONNECTION_LOST),
                         )
                     }

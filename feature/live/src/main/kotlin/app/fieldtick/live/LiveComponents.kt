@@ -2,11 +2,7 @@ package app.fieldtick.live
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.layout.Layout
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -17,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.BatteryUnknown
@@ -32,7 +27,6 @@ import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.GpsNotFixed
 import androidx.compose.material.icons.rounded.GpsOff
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocationDisabled
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Sensors
@@ -41,7 +35,6 @@ import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material.icons.rounded.WatchOff
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -55,7 +48,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -67,8 +59,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -76,8 +66,12 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtCard
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtStatusGlyph
+import app.fieldtick.designsystem.FtToneColors
+import app.fieldtick.designsystem.FtValueTile
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.model.HeroValue
 import app.fieldtick.model.LinkState
@@ -91,11 +85,9 @@ internal fun LiveCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = LocalLiveTokens.current
-    Surface(
+    FtCard(
         modifier = modifier,
-        shape = MaterialTheme.shapes.extraLarge,
         color = if (tokens.sunlight) MaterialTheme.colorScheme.surface else color,
-        border = if (tokens.sunlight) BorderStroke(tokens.outline, MaterialTheme.colorScheme.onSurface) else null,
     ) {
         Column(content = content)
     }
@@ -143,44 +135,46 @@ internal fun batteryIcon(d: DetectorUiState): ImageVector = when {
 private fun StatusIcons(state: LiveUiState, onChip: (StatusChipKind) -> Unit, actions: LiveActions? = null) {
         val d = state.detector
         if (state.link.state == LinkState.CONNECTED || d.batteryPct != null) {
-            StatusChip(
+            FtStatusGlyph(
                 icon = batteryIcon(d),
-                text = d.batteryPct?.let { "$it%" },
                 description = d.batteryPct?.let { stringResource(R.string.live_status_battery, it) }
                     ?: stringResource(R.string.live_status_battery_unknown),
+                text = d.batteryPct?.let { "$it%" },
                 tint = if (d.batteryLow) MaterialTheme.colorScheme.error else null,
             )
             d.temperatureC?.let {
                 val t = it.roundToInt().toString()
-                StatusChip(Icons.Rounded.Thermostat, "$t°", stringResource(R.string.live_status_temp, t))
+                FtStatusGlyph(Icons.Rounded.Thermostat, stringResource(R.string.live_status_temp, t), text = "$t°")
             }
         }
         val gps = state.gps
         if (gps.fromDetector) {
             val m = gps.accuracyM?.roundToInt() ?: 0
-            StatusChip(Icons.Rounded.GpsFixed, stringResource(R.string.live_status_gps_detector_short), stringResource(R.string.live_status_gps_detector, m))
+            FtStatusGlyph(Icons.Rounded.GpsFixed, stringResource(R.string.live_status_gps_detector, m), text = stringResource(R.string.live_status_gps_detector_short))
         } else when (gps.status) {
-            GpsStatus.FIX -> StatusChip(
+            GpsStatus.FIX -> FtStatusGlyph(
                 Icons.Rounded.GpsFixed,
-                gps.accuracyM?.let { "${it.roundToInt()} m" },
                 (gps.accuracyM?.roundToInt() ?: 0).let { pluralStringResource(R.plurals.live_status_gps_fix, it, it) },
+                text = gps.accuracyM?.let { "${it.roundToInt()} m" },
             )
-            GpsStatus.SEARCHING -> StatusChip(
-                Icons.Rounded.GpsNotFixed, null, stringResource(R.string.live_status_gps_searching),
+            GpsStatus.SEARCHING -> FtStatusGlyph(
+                Icons.Rounded.GpsNotFixed,
+                stringResource(R.string.live_status_gps_searching),
                 onTap = { onChip(StatusChipKind.GPS) }, onClickLabel = stringResource(R.string.live_status_open_gps),
             )
-            GpsStatus.OFF -> StatusChip(
-                Icons.Rounded.GpsOff, null, stringResource(R.string.live_status_gps_off), tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            GpsStatus.OFF -> FtStatusGlyph(
+                Icons.Rounded.GpsOff,
+                stringResource(R.string.live_status_gps_off), tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 onTap = { onChip(StatusChipKind.GPS) }, onClickLabel = stringResource(R.string.live_status_open_gps),
             )
         }
         val watchClick = { onChip(StatusChipKind.WATCH) }
         val watchLabel = stringResource(R.string.live_status_open_watch)
         when (state.watch) {
-            WatchLinkUi.CONNECTED -> StatusChip(Icons.Rounded.Watch, null, stringResource(R.string.live_status_watch_on), onTap = watchClick, onClickLabel = watchLabel)
-            WatchLinkUi.NOT_CONNECTED -> StatusChip(Icons.Rounded.WatchOff, null, stringResource(R.string.live_status_watch_off), tint = MaterialTheme.colorScheme.onSurfaceVariant, onTap = watchClick, onClickLabel = watchLabel)
-            WatchLinkUi.NONE -> StatusChip(Icons.Rounded.WatchOff, null, stringResource(R.string.live_status_watch_none), tint = MaterialTheme.colorScheme.onSurfaceVariant, onTap = watchClick, onClickLabel = watchLabel)
-            WatchLinkUi.PROBLEM -> StatusChip(Icons.Rounded.WatchOff, null, stringResource(R.string.live_status_watch_problem), tint = MaterialTheme.colorScheme.error, onTap = watchClick, onClickLabel = watchLabel)
+            WatchLinkUi.CONNECTED -> FtStatusGlyph(Icons.Rounded.Watch, stringResource(R.string.live_status_watch_on), onTap = watchClick, onClickLabel = watchLabel)
+            WatchLinkUi.NOT_CONNECTED -> FtStatusGlyph(Icons.Rounded.WatchOff, stringResource(R.string.live_status_watch_off), tint = MaterialTheme.colorScheme.onSurfaceVariant, onTap = watchClick, onClickLabel = watchLabel)
+            WatchLinkUi.NONE -> FtStatusGlyph(Icons.Rounded.WatchOff, stringResource(R.string.live_status_watch_none), tint = MaterialTheme.colorScheme.onSurfaceVariant, onTap = watchClick, onClickLabel = watchLabel)
+            WatchLinkUi.PROBLEM -> FtStatusGlyph(Icons.Rounded.WatchOff, stringResource(R.string.live_status_watch_problem), tint = MaterialTheme.colorScheme.error, onTap = watchClick, onClickLabel = watchLabel)
         }
         // The sound chip is the quick sound-profile picker (tap) and the plain mute switch (long press); see SoundProfilePicker.kt.
         SoundProfileChip(
@@ -192,8 +186,8 @@ private fun StatusIcons(state: LiveUiState, onChip: (StatusChipKind) -> Unit, ac
         // The peak locator's quick switch: tap toggles it (same preference as Settings), long press estimates now.
         if (actions != null && state.surveying && state.peak.available) {
             val on = state.peak.enabled
-            StatusChip(
-                if (on) Icons.Rounded.MyLocation else Icons.Rounded.LocationDisabled, null,
+            FtStatusGlyph(
+                if (on) Icons.Rounded.MyLocation else Icons.Rounded.LocationDisabled,
                 stringResource(if (on) R.string.live_peak_chip_on else R.string.live_peak_chip_off),
                 tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 onTap = { actions.onPeakEnabledChange(!on) },
@@ -294,50 +288,6 @@ private fun LinkPill(link: LinkUiState, onOpenStatus: () -> Unit) {
     }
 }
 
-@Composable
-internal fun StatusChip(
-    icon: ImageVector,
-    text: String?,
-    description: String,
-    tint: Color? = null,
-    /** Tapping opens the settings page behind the chip (a 48 dp target); null = an information-only chip. */
-    onTap: (() -> Unit)? = null,
-    onClickLabel: String? = null,
-    /** Optional long press (a second, less common action); needs [onTap]. */
-    onLongTap: (() -> Unit)? = null,
-    onLongClickLabel: String? = null,
-) {
-    val color = tint ?: MaterialTheme.colorScheme.onSurface
-    Row(
-        Modifier
-            .then(
-                if (onTap != null) Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clip(CircleShape).combinedClickable(onClickLabel = onClickLabel, role = Role.Button, onLongClickLabel = onLongClickLabel, onLongClick = onLongTap, onClick = onTap)
-                else Modifier.heightIn(min = 36.dp),
-            )
-            .clearAndSetSemantics {
-                contentDescription = description
-                if (onTap != null) {
-                    role = Role.Button
-                    onClick(label = onClickLabel) { onTap(); true }
-                    if (onLongTap != null) onLongClick(label = onLongClickLabel) { onLongTap(); true }
-                }
-            }
-            .padding(horizontal = if (onTap != null) 8.dp else 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Icon(icon, null, Modifier.size(20.dp), tint = color)
-        if (text != null) {
-            Text(
-                text,
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                color = color,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
 // ------------------------------------------------------------------------------------------
 // Metric tiles (× background, σ, other unit, session dose)
 // ------------------------------------------------------------------------------------------
@@ -379,6 +329,7 @@ internal fun MetricTiles(state: LiveUiState, modifier: Modifier = Modifier) {
     )
     // 4 across on normal widths; 2 × 2 when the text would get cramped (narrow or large font).
     val fontScale = LocalDensity.current.fontScale
+    var infoTile by remember { mutableStateOf<Tile?>(null) }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val perRow = if (maxWidth / fontScale < 330.dp || (LocalLiveTokens.current.sunlight && maxWidth < 400.dp)) 2 else 4
         FlowRow(
@@ -387,8 +338,27 @@ internal fun MetricTiles(state: LiveUiState, modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
             maxItemsInEachRow = perRow,
         ) {
-            tiles.forEach { MetricTile(it, Modifier.weight(1f), labelLines = if (perRow == 4) 2 else 1) }
+            tiles.forEach { tile ->
+                val palette = tile.level?.let { levelPalette(it) }
+                FtValueTile(
+                    value = tile.value,
+                    label = tile.label,
+                    modifier = Modifier.weight(1f),
+                    tones = palette?.let { FtToneColors(it.soft, it.onSoft, it.strong) }
+                        ?: FtToneColors(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.onSurfaceVariant),
+                    labelLines = if (perRow == 4) 2 else 1,
+                    onInfo = if (tile.info != null) { { infoTile = tile } } else null,
+                )
+            }
         }
+    }
+    infoTile?.let { tile ->
+        FtAlertDialog(
+            onDismissRequest = { infoTile = null },
+            title = { Text(tile.label) },
+            text = { Text(tile.info.orEmpty()) },
+            confirmButton = { FtDialogConfirmButton(onClick = { infoTile = null }) { Text(stringResource(R.string.live_info_close)) } },
+        )
     }
 }
 
@@ -396,69 +366,6 @@ private fun ratioLevel(ratio: Double, ladder: List<Threshold>): AlarmLevel? =
     LiveVisuals.levelFor(ratio, ladder).takeIf { it != AlarmLevel.NONE }
 
 private data class Tile(val value: String, val label: String, val level: AlarmLevel?, /** One-line plain-language explanation (opens from the tile); null = nothing to explain. */ val info: String? = null)
-
-@Composable
-private fun MetricTile(tile: Tile, modifier: Modifier, labelLines: Int = 1) {
-    val tokens = LocalLiveTokens.current
-    val palette = tile.level?.let { levelPalette(it) }
-    var infoOpen by remember { mutableStateOf(false) }
-    val explain = stringResource(R.string.live_tile_explain)
-    Surface(
-        modifier = modifier
-            .then(if (tile.info != null) Modifier.clip(MaterialTheme.shapes.large).clickable(onClickLabel = explain, role = Role.Button) { infoOpen = true } else Modifier)
-            .semantics(mergeDescendants = true) {},
-        shape = MaterialTheme.shapes.large,
-        color = when {
-            tokens.sunlight -> MaterialTheme.colorScheme.surface
-            palette != null -> palette.soft
-            else -> MaterialTheme.colorScheme.surfaceContainerHigh
-        },
-        border = if (tokens.sunlight) BorderStroke(tokens.outline, palette?.strong ?: MaterialTheme.colorScheme.onSurface) else null,
-    ) {
-        Box {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
-            // Long values step down a type size instead of being cut ("12 345" must never read "12 34").
-            val style = when {
-                tile.value.length <= 5 -> MaterialTheme.typography.titleLarge
-                tile.value.length == 6 -> MaterialTheme.typography.titleMedium
-                else -> MaterialTheme.typography.titleSmall
-            }
-            Text(
-                tile.value,
-                style = style.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.Bold,
-                color = palette?.onSoft ?: MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                tile.label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                // Plain-language labels wrap to two lines instead of being cut; minLines keeps every chip in a row the same height.
-                minLines = labelLines,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        // The "explain" affordance sits in the corner, so it never takes width from the label.
-        if (tile.info != null) {
-            Box(Modifier.matchParentSize(), contentAlignment = Alignment.TopEnd) {
-                Icon(Icons.Rounded.Info, null, Modifier.padding(6.dp).size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        }
-    }
-    if (infoOpen && tile.info != null) {
-        FtAlertDialog(
-            onDismissRequest = { infoOpen = false },
-            title = { Text(tile.label) },
-            text = { Text(tile.info) },
-            confirmButton = { FtDialogConfirmButton(onClick = { infoOpen = false }) { Text(stringResource(R.string.live_info_close)) } },
-        )
-    }
-}
 
 // ------------------------------------------------------------------------------------------
 // Alarm banner

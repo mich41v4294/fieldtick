@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Radar
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtActionChip
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.zhava.R as ZR
 
@@ -38,7 +38,7 @@ internal fun WithCommunityNearby(
     }
     Box(modifier) {
         preview(Modifier.matchParentSize())
-        AssistChip(
+        FtActionChip(
             onClick = { onShow(lat, lon) },
             label = { Text(stringResource(ZR.string.zm_nearby_link)) },
             leadingIcon = { Icon(Icons.Rounded.Radar, null, Modifier.size(18.dp)) },

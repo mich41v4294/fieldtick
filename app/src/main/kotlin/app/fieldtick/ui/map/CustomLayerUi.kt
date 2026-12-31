@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
@@ -30,11 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,9 +44,13 @@ import app.fieldtick.R
 import app.fieldtick.map.CustomPointInfo
 import app.fieldtick.map.IndexingLayer
 import java.util.Locale
+import app.fieldtick.designsystem.FtActionChip
 import app.fieldtick.designsystem.FtMapDetailSheet
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.ftMinTouchTarget
+import app.fieldtick.designsystem.FtProgressBar
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtCard
 
 /**
  * Details of a tapped imported-layer waypoint, like a place card: title, layer and position, the photos the file links
@@ -88,7 +87,7 @@ internal fun CustomPointCallout(
         modifier = modifier,
         actions = if (onNavigate == null && onShare == null) null else ({
             if (onNavigate != null) FtTonalButton(onClick = onNavigate) { Text(stringResource(R.string.ft_nav_to)) }
-            if (onShare != null) IconButton(onClick = onShare, modifier = Modifier.size(ftMinTouchTarget())) { Icon(Icons.Rounded.Share, stringResource(R.string.geo_share_cd)) }
+            if (onShare != null) FtIconButton(icon = Icons.Rounded.Share, label = stringResource(R.string.geo_share_cd), onClick = onShare, modifier = Modifier.size(ftMinTouchTarget()))
         }),
     ) {
         val photos = d.photos
@@ -114,7 +113,7 @@ internal fun CustomPointCallout(
         if (links.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (l in links) {
-                    AssistChip(
+                    FtActionChip(
                         onClick = { onOpenLink?.invoke(l.url) },
                         enabled = onOpenLink != null,
                         label = { Text(l.label.ifBlank { l.host }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -194,10 +193,9 @@ internal fun packFields(fields: List<PointField>, pair: Boolean = true): List<Li
 @Composable
 internal fun CustomIndexingCard(layers: List<IndexingLayer>, modifier: Modifier = Modifier) {
     if (layers.isEmpty()) return
-    Card(
+    FtCard(
         modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (layer in layers) {
@@ -208,7 +206,7 @@ internal fun CustomIndexingCard(layers: List<IndexingLayer>, modifier: Modifier 
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                LinearProgressIndicator(progress = { layer.progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                FtProgressBar(progress = { layer.progress.coerceIn(0f, 1f) }, wavy = false)
             }
         }
     }

@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.WifiFind
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +55,7 @@ import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtProgressRing
 import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.levelColor
@@ -78,7 +78,7 @@ internal fun BackgroundCaptureCard(bg: BackgroundUiState, onCancel: () -> Unit, 
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
-                CircularWavyProgressIndicator(
+                FtProgressRing(
                     progress = { bg.progress },
                     modifier = Modifier.size(76.dp),
                     color = MaterialTheme.colorScheme.primary,

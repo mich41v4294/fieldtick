@@ -3,6 +3,7 @@ package app.fieldtick.sessions.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,7 +36,8 @@ import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.model.GroupFindRecordUi
 import app.fieldtick.sessions.model.GroupMemberRecordUi
 import app.fieldtick.sessions.model.GroupOutingRecordUi
-import app.fieldtick.sessions.ui.common.SectionTitle
+import app.fieldtick.designsystem.FtSectionHeader
+import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.tabular
 
@@ -55,7 +57,7 @@ fun GroupRecordsBlock(
 ) {
     val locale = currentLocale()
     Column(modifier.fillMaxWidth()) {
-        SectionTitle(stringResource(R.string.st_grp_title, group.outingName.ifBlank { group.groupName }))
+        FtSectionHeader(stringResource(R.string.st_grp_title, group.outingName.ifBlank { group.groupName }), padding = PaddingValues(start = 0.dp, end = 0.dp, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (m in group.members) MemberRow(m, locale, doseUnit)
         }
@@ -75,7 +77,7 @@ fun GroupRecordsBlock(
             }
         }
         if (group.finds.isNotEmpty()) {
-            SectionTitle(stringResource(R.string.st_grp_finds_title) + " · ${group.finds.size}")
+            FtSectionHeader(stringResource(R.string.st_grp_finds_title) + " · ${group.finds.size}", padding = PaddingValues(start = 0.dp, end = 0.dp, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (f in group.finds) FindRow(f, locale, doseUnit, onKeep)
             }

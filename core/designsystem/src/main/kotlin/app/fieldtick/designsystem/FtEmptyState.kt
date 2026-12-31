@@ -24,11 +24,11 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 
 /**
- * Empty state: an expressive-shape illustration, a title, one line of help and at most one primary
- * action. Say what to do next, not what is missing ("Record your first walk").
+ * Empty state: an expressive-shape illustration, a title, one line of help and at most one action.
+ * Say what to do next, not what is missing ("Record your first walk"). [actionLabel] with [onAction]
+ * draws the standard tonal pill; [action] is any action content (a column of buttons, a custom pill).
  */
 @Composable
 fun FtEmptyState(
@@ -39,6 +39,7 @@ fun FtEmptyState(
     shape: Shape = MaterialShapes.Cookie9Sided.toShape(),
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    action: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier.fillMaxWidth().padding(horizontal = FtSpacing.xl, vertical = FtSpacing.xxl),
@@ -52,7 +53,9 @@ fun FtEmptyState(
         if (message != null) {
             Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
-        if (actionLabel != null && onAction != null) {
+        if (action != null) {
+            action()
+        } else if (actionLabel != null && onAction != null) {
             FtTonalButton(onClick = onAction, modifier = Modifier.padding(top = FtSpacing.s)) { Text(actionLabel) }
         }
     }

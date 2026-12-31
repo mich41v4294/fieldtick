@@ -21,8 +21,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +52,7 @@ import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtOnContainerButton
 import app.fieldtick.designsystem.FtRadioButton
 import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtCard
 import app.fieldtick.settings.R
 
 enum class NoticeKind { INFO, SUCCESS, WARNING, ERROR }
@@ -83,10 +82,10 @@ fun NoticeCard(
         NoticeKind.WARNING -> cs.tertiaryContainer to cs.onTertiaryContainer
         NoticeKind.ERROR -> cs.errorContainer to cs.onErrorContainer
     }
-    Card(
+    FtCard(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+        color = container, contentColor = content,
     ) {
       CompositionLocalProvider(LocalNoticeColors provides (container to content)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {

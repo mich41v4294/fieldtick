@@ -23,7 +23,6 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,6 +43,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtLoadingIndicator
 import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.GroupPalette
 import app.fieldtick.groupui.vm.CreateGroupUiState
@@ -77,7 +77,7 @@ fun CreateGroupScreen(
             ConsentCard()
             if (state.error) Text(stringResource(R.string.ft_grp_create_failed), color = MaterialTheme.colorScheme.error)
             FtPrimaryButton(onClick = onCreate, enabled = state.canCreate, modifier = Modifier.fillMaxWidth()) {
-                if (state.busy) LoadingIndicator(Modifier.size(24.dp)) else Text(stringResource(R.string.ft_grp_create_action))
+                if (state.busy) FtLoadingIndicator(size = 24.dp) else Text(stringResource(R.string.ft_grp_create_action))
             }
         }
     }

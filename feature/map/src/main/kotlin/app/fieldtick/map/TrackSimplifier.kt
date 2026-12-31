@@ -53,14 +53,13 @@ object TrackSimplifier {
 
     /** Simplify with DP, increasing the tolerance until at most [maxPoints] remain. */
     fun simplifyToBudget(lats: DoubleArray, lons: DoubleArray, startEpsilonMeters: Double, maxPoints: Int): BooleanArray {
-        var eps = startEpsilonMeters.coerceAtLeast(0.1)
-        var mask = douglasPeucker(lats, lons, eps)
-        var guard = 0
-        while (mask.count { it } > maxPoints && guard++ < 20) {
-            eps *= 2
-            mask = douglasPeucker(lats, lons, eps)
-        }
-        return mask
+        require(lons.size == lats.size)
+        val keep = BooleanArray(lats.size)
+        app.fieldtick.geo.Simplify.fitIndices(startEpsilonMeters.coerceAtLeast(0.1), 2.0, maxPoints) { eps ->
+            val mask = douglasPeucker(lats, lons, eps)
+            mask.indices.filter { mask[it] }
+        }.forEach { keep[it] = true }
+        return keep
     }
 }
 

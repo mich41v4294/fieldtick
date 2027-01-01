@@ -1,1 +1,1 @@
-An analog dial with hands, a labelled Rate gauge, a labelled Dose gauge and a status pill; an alarm rings the rim in its level colour. Every slot, the alarm ring included, can be changed or cleared, and the font is your choice.
+A Chrono dial with a numbered chapter ring, applied hour batons, three ring-gauge subdials (dose rate, battery, steps by default), a moon-phase window and a thin seconds hand; an alarm rings the bezel in its level colour. Every subdial, the window, the alarm ring, the hands, colours and font are yours to change.

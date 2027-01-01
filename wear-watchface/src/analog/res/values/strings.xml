@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="watch_face_name">FieldTick Analog</string>
+    <string name="watch_face_name">FieldTick Chrono</string>
+    <string name="slot_sub_left">Left subdial</string>
+    <string name="slot_sub_right">Right subdial</string>
+    <string name="slot_sub_bottom">Bottom subdial</string>
+    <string name="slot_window">Top window</string>
+    <string name="config_moon">Moon phase</string>
 </resources>

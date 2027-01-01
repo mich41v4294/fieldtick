@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="watch_face_name">FieldTick minimalistický</string>
+    <string name="config_layout">Rozloženie</string>
+    <string name="layout_analog">Analógové</string>
+    <string name="layout_digital">Digitálne</string>
 </resources>

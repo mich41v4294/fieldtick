@@ -9,7 +9,7 @@ GitHub Actions workflows build, check and release FieldTick:
 | [`screenshot-comment.yml`](../.github/workflows/screenshot-comment.yml) | `workflow_run`: after `ci.yml` completed for a pull request | Downloads the `screenshot-report` artifact, validates it as untrusted data, pushes the images to the `pr-screenshots` branch and creates or updates one sticky comment on the pull request with the before / after screenshots. Never checks out pull request code. See [Screenshots in pull requests](#screenshots-in-pull-requests). |
 | [`screenshot-cleanup.yml`](../.github/workflows/screenshot-cleanup.yml) | a pull request is closed, weekly, by hand | Deletes the `pr-<number>/` image folders of closed pull requests from the `pr-screenshots` branch and squashes that branch when it has more than 100 commits. |
 | [`release-please.yml`](../.github/workflows/release-please.yml) | every push to `main`, or by hand | Keeps one open **release pull request** ("chore: release x.y.z") with the next version (`version.txt`) and `CHANGELOG.md`, computed from Conventional Commits. Merging it creates the tag and the GitHub release, then calls `release.yml` to build and attach the files. |
-| [`release.yml`](../.github/workflows/release.yml) | called by `release-please.yml`, a release published by hand, or by hand | Builds the phone, watch and watch-face APKs (sideload) and the Google Play app bundles (`.aab`), regenerates the supported-detectors README and re-renders the screenshots. It attaches the release files and opens a pull request if the README files changed. |
+| [`release.yml`](../.github/workflows/release.yml) | called by `release-please.yml`, a release published by hand, or by hand | Builds the phone and watch APKs (sideload; the watch APK embeds the watch faces) and the Google Play app bundles (`.aab`), regenerates the supported-detectors README and re-renders the screenshots. It attaches the release files and opens a pull request if the README files changed. |
 | [`ci-retarget.yml`](../.github/workflows/ci-retarget.yml) | `pull_request_target` when a pull request's base branch is edited | Starts CI and the smoke tests for a ready pull request whose base was changed to `main` (a stacked pull request after its parent merged), which no other trigger covers; it runs no pull request code. |
 | [`codeql.yml`](../.github/workflows/codeql.yml) | pull requests, `main`, weekly | CodeQL static analysis of the Kotlin/Java sources (manual build: compiles `:app` and `:wear` only) and of the workflow files. Results: Security > Code scanning. |
 | [`dependency-review.yml`](../.github/workflows/dependency-review.yml) | pull requests | Fails a PR that adds or bumps a dependency with a known high or critical vulnerability. Licences are checked by licensee at build time, not here. |
@@ -84,7 +84,9 @@ Third-party actions are pinned to commit SHAs, with the version in a comment; Re
   `versionCode` to `:app`, `:wear` and `:wear-watchface`, so phone and watch always match. Do not edit it by hand.
 - **`versionCode = (major * 1_000_000 + minor * 1_000 + patch) * 10 + form factor`**, where the last digit is 0 for the
   phone app, 1 for the watch app and 2 for the watch faces (0.1.0 → 10000 / 10001 / 10002). Play needs a unique code for
-  every bundle in one listing, and the watch app ships in the phone app's listing. The code increases with every
+  every bundle in one listing, and the watch app ships in the phone app's listing. The watch faces are no longer uploaded to
+  Play (they are bundled in the watch app), but their `…2` code stays: the watch app compares it with the installed face to
+  decide when to update it. The code increases with every
   semantic version, which Google Play requires, and the build fails if minor or patch reach 1000. A pre-release suffix
   (`1.0.0-rc.1`) does not change the code, so never publish two builds that differ only by suffix.
 - **Commit messages** follow Conventional Commits (CONTRIBUTING.md): `feat` bumps the minor version, `fix`/`perf` the patch
@@ -100,8 +102,8 @@ Third-party actions are pinned to commit SHAs, with the version in a comment; Re
 3. release-please creates the tag `vX.Y.Z` and the GitHub release (with the changelog as notes) and `release.yml` starts automatically. When it finishes, the release has these files:
    - `fieldtick-phone-<tag>-arm64-v8a.apk`, `fieldtick-phone-<tag>-universal.apk` and `fieldtick-watch-<tag>.apk` (see [Which APK do I download?](#which-apk-do-i-download)). These are signed with the release key when the signing secrets are set; see below.
    - Without signing secrets, you get `…-unsigned.apk` release builds (`fieldtick-phone-<tag>-arm64-v8a-unsigned.apk` and so on) and `…-debug.apk` builds instead. The debug builds are installable, and phone and watch are signed with the same throwaway debug key of that CI run.
-   - The watch-face APKs `fieldtick-watchface-analog-<tag>.apk`, `fieldtick-watchface-digital-<tag>.apk` and `fieldtick-watchface-classic-<tag>.apk` (sideload).
-   - The Google Play app bundles, built with `-Pfieldtick.playBuild=true` (see [Uploading to Google Play](#uploading-to-google-play)): `fieldtick-phone-play-<tag>.aab`, `fieldtick-watch-play-<tag>.aab`, `fieldtick-watchface-analog-play-<tag>.aab`, `fieldtick-watchface-digital-play-<tag>.aab` and `fieldtick-watchface-classic-play-<tag>.aab`. Signed with the same key as the APKs, or named `…-unsigned.aab` without signing secrets (Play does not accept those). The R8 mappings are attached as one archive, `fieldtick-mappings-<tag>.zip`, containing `fieldtick-<phone|watch>-play-<tag>-mapping.txt` for the bundles (Play already gets them inside the bundle, see [Uploading to Google Play](#uploading-to-google-play)) and `fieldtick-<phone|watch>-<tag>-mapping.txt` for the sideload APKs (both phone APKs share it).
+   - There are no separate watch-face files: `fieldtick-watch-<tag>.apk` and the watch bundle embed the face APKs (see [Watch face](#watch-face-watch-face-format)).
+   - The Google Play app bundles, built with `-Pfieldtick.playBuild=true` (see [Uploading to Google Play](#uploading-to-google-play)): `fieldtick-phone-play-<tag>.aab`, and `fieldtick-watch-play-<tag>.aab`. Signed with the same key as the APKs, or named `…-unsigned.aab` without signing secrets (Play does not accept those). The R8 mappings are attached as one archive, `fieldtick-mappings-<tag>.zip`, containing `fieldtick-<phone|watch>-play-<tag>-mapping.txt` for the bundles (Play already gets them inside the bundle, see [Uploading to Google Play](#uploading-to-google-play)) and `fieldtick-<phone|watch>-<tag>-mapping.txt` for the sideload APKs (both phone APKs share it).
    - `fieldtick-screenshots-<tag>.zip`, the README images.
    - `fieldtick-licenses-<tag>.zip`, the project `LICENSE`, `NOTICE`, and full third-party licence texts.
    - `SHA256SUMS.txt`, including checksums for the APKs, bundles, screenshots, and licence archive.
@@ -262,25 +264,37 @@ when the flag differs from the default).
 ## Watch face (Watch Face Format)
 
 The watch faces are Watch Face Format (WFF) packages in the `:wear-watchface` module: resource-only APKs
-(`hasCode=false`, WFF version 1, minSdk 33 = Wear OS 4+). Wear OS 6 blocks code-based (AndroidX
-`WatchFaceService`) faces, so those were removed from `:wear` entirely: Wear OS 3 (API 30-32) watches have no
-FieldTick face (the watch app, tile and complications still work there).
+(`hasCode=false`). They are **not separate apps**: the watch app (`:wear`, `app.fieldtick`) embeds them and installs them with
+**Watch Face Push** (`androidx.wear.watchfacepush`, Wear OS 6 = API 36+). Wear OS 6 blocks code-based (AndroidX
+`WatchFaceService`) faces, so those were removed from `:wear` entirely. On Wear OS 5 and older the watch app has no Watch faces page
+and the faces cannot be installed (the watch app, tile and complications still work there).
 
-- Three flavours = three watch faces = three packages: `app.fieldtick.watchface.analog`, `.digital` and `.classic`
-  (`:wear-watchface:assembleAnalogRelease`, `assembleDigitalRelease`, `assembleClassicRelease`; the release workflow attaches all).
-  Every face has the user settings *Theme* (Standard, Night red, Night amber: the palette is one `ColorConfiguration`, the night
-  themes hide the seconds line and cover the background with black) and *Background* (six dark options); the analog face adds *Hands*.
-  A new face = a new flavour with `src/<flavour>/res/{raw,values*,xml,drawable-nodpi}` and `description.txt`, a `generate` function in
-  the generator, captures for `tools/wff-shots.sh`, and a new Play app (below); the README "Watch faces" region is generated from the flavours.
-- Google Play: a watch face must be its **own app bundle and listing**, never combined with the watch app
-  (`app.fieldtick`), so each face is a separate Play app. Sideload: install the APK on the watch, then pick
-  the face; the faces default their slots to the FieldTick complication providers of the watch app, so the
-  watch app must be installed for values to appear.
-- `res/raw/watchface.xml` of each flavour is generated: `python3 wear-watchface/tools/gen_watchface.py`
-  (commit the result). Validate with Google's validator:
-  `java -jar wff-validator.jar 1 wear-watchface/src/<flavour>/res/raw/watchface.xml`
-  (from github.com/google/watchface releases).
-- Signing uses the same release key as the phone and watch apps.
+- **One flavour of `:wear-watchface` = one watch face.** The package name must be `app.fieldtick.watchfacepush.<face>` (Watch Face Push
+  rejects anything else; the build checks it). A new face = a new flavour and its sources (see the face generator); nothing in `:wear`
+  changes: the flavours are discovered.
+- **Build pipeline (`wear/build.gradle.kts`, task `bundleWatchFaces<Variant>`, one per `:wear` variant).** It depends on the *release*
+  build of every flavour (debug face builds keep a `classes.dex`, which the validator rejects), copies each APK to
+  `assets/watchfaces/<face>.apk` with its `preview.png` as `<face>.png`, runs Google's **validator CLI**
+  (`com.google.android.wearable.watchface.validator:validator-push-cli`, a build-time-only dependency from Google Maven, version in
+  `gradle/libs.versions.toml`, never shipped) against the APK and `app.fieldtick`, and writes `assets/watchfaces/faces.json`
+  (package, versionCode, token, localised names). The build fails when validation fails. Tokens never expire; the task is cacheable
+  and configuration-cache friendly, so an unchanged face is not re-validated. `R8` does not matter: assets are untouched.
+- **Signing.** The face APKs must be signed (with a v1 signature as well, the validator requires it) and are signed with the release key
+  when the signing secrets exist, otherwise (and with `-Pfieldtick.releaseTest=true`) with the debug key, so the embedded faces are
+  always installable. Google's guide suggests a key different from the marketplace app's; we use the release key (open question, see
+  the PR).
+- **Runtime (`app.fieldtick.wear.faces`).** Wear OS 6 gives an app **one slot**, so one FieldTick face is installed at a time; choosing
+  another face updates the slot. The Watch faces page (last page of the watch app, API 36+ only) shows each face with preview and
+  status; *Install*/*Use* adds or updates the slot, then asks for the runtime permission `SET_PUSHED_WATCH_FACE_AS_ACTIVE` (asked once; the
+  system allows one refusal, and setting the active face works once) and sets the face active, otherwise it tells the wearer to pick it in the
+  watch-face picker. An update of the watch app updates the installed face (the `MY_PACKAGE_REPLACED` receiver, and at every app start)
+  when the bundled versionCode is higher.
+- **Permissions and Play.** `com.google.wear.permission.PUSH_WATCH_FACES` and `com.google.wear.permission.SET_PUSHED_WATCH_FACE_AS_ACTIVE`
+  in `:wear`. Read the current [Watch Face Push policy](https://developer.android.com/watch-face-push-policies) before each release; the
+  watch app's listing (Wear OS form factor) must describe the bundled faces. No network request: the faces ship in the app and are
+  pushed locally, so PRIVACY.md does not change.
+- `res/raw/watchface.xml` of each flavour is generated by the face generator in `wear-watchface/tools` (commit the result). Manual
+  validation: `java -jar validator-push-cli-<version>.jar --apk_path=<face>.apk --package_name=app.fieldtick`.
 - The Status complication also exposes the alarm level as a RANGED_VALUE (0..5, see `ComplicationFactory`);
   the faces colour the status text and the bezel band from it.
 
@@ -320,19 +334,15 @@ configurations in one build directory without running the other configuration's 
 The release workflow builds the Play bundles with `-Pfieldtick.playBuild=true` (Play source set, no phone-to-watch install, Play permission set) and
 `-Pfieldtick.androidAuto=false` (set the repository variable `FIELDTICK_ANDROID_AUTO=true` to include the car app for the Android Auto review track). They are
 signed with the same key as the APKs. Locally: `./gradlew :app:bundleRelease :wear:bundleRelease -Pfieldtick.playBuild=true`
-(`app/build/outputs/bundle/release/app-release.aab`, `wear/build/outputs/bundle/release/wear-release.aab`; the watch faces:
-`:wear-watchface:bundleAnalogRelease`, `bundleDigitalRelease`, `bundleClassicRelease`).
+(`app/build/outputs/bundle/release/app-release.aab`, `wear/build/outputs/bundle/release/wear-release.aab`; the watch faces are inside
+the watch bundle, there is no separate face bundle).
 
 | File | Goes to | versionCode (0.2.0) |
 |---|---|---|
 | `fieldtick-phone-play-<tag>.aab` | the FieldTick listing (`app.fieldtick`), phone form factor | 20000 |
 | `fieldtick-watch-play-<tag>.aab` | **the same listing**, Wear OS form factor (Play Console > Release > Advanced settings > Form factors) | 20001 |
-| `fieldtick-watchface-analog-play-<tag>.aab` | its own app and listing (`app.fieldtick.watchface.analog`) | 20002 |
-| `fieldtick-watchface-digital-play-<tag>.aab` | its own app and listing (`app.fieldtick.watchface.digital`) | 20002 |
-| `fieldtick-watchface-classic-play-<tag>.aab` | its own app and listing (`app.fieldtick.watchface.classic`); **new in the release that introduces it: create the app in Play Console first** (name FieldTick Classic / klasický, Wear OS form factor, same declarations and Play App Signing with our key as the other faces) | 20002 |
 
-The versionCodes are unique within a listing (the last digit is the form factor, see [Versioning](#versioning-and-changelog)); the three watch faces are
-different apps, so they may share a code. Upload the phone and watch bundles to the same release of the same track.
+The versionCodes are unique within a listing (the last digit is the form factor, see [Versioning](#versioning-and-changelog)). There are no watch-face apps in Play any more. Upload the phone and watch bundles to the same release of the same track.
 
 - **Signing and Play App Signing.** Google Play must use **our own key** as the app signing key, so that the Play builds and the GitHub APKs share
   one signature (and the Wear Data Layer keeps pairing phone and watch). First-time setup, per app: Play Console > Test and release > App integrity (Setup >
@@ -340,10 +350,10 @@ different apps, so they may share a code. Upload the phone and watch bundles to 
   file (`fieldtick-release.jks`) and the alias `fieldtick`, and uploads an encrypted copy of the key. After that no separate upload key is
   needed (you may add one later). **A lost key can't be recovered from Google** (Play stores it, but only to sign; it will not give it back), so the
   two-copies backup of the keystore and its password is essential. The keystore is PKCS12 (the `keytool` default), so the key password is the same as the keystore password:
-  `FIELDTICK_KEY_PASSWORD` gets the same value as `FIELDTICK_KEYSTORE_PASSWORD`. Do the same for each watch face app.
+  `FIELDTICK_KEY_PASSWORD` gets the same value as `FIELDTICK_KEYSTORE_PASSWORD`. 
 - **Mapping files.** Release builds of the phone and watch apps are shrunk by R8 (see [Testing the shrunk release build](#testing-the-shrunk-release-build)). Class and method names are not obfuscated, so crash reports are readable without it, but R8 inlines and moves code and writes `r8-map-id-…` in place of the source file name, so files and line numbers are only exact with the mapping. For a stack trace from a sideload APK (a GitHub issue, a crash report shared from the app), unzip `fieldtick-mappings-<tag>.zip` and run `retrace fieldtick-phone-<tag>-mapping.txt trace.txt` (`retrace` is in the Android SDK command-line tools) with the mapping of that release. The Gradle plugin puts the mapping inside each bundle (`BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`), so Play
   picks it up with the upload and there is nothing extra to do; it is never delivered to devices. Check it once in Play Console > the release > the bundle's
-  App bundle explorer > Downloads ("Deobfuscation file" is listed). If it is missing, upload `fieldtick-phone-play-<tag>-mapping.txt` (from `fieldtick-mappings-<tag>.zip`) / `fieldtick-watch-play-<tag>-mapping.txt` there (Upload deobfuscation file); use the `-play-` files, the sideload ones belong to the GitHub APKs. (The code-free watch faces have no mapping: R8 is on for them only to strip the generated `R` classes, because bundletool refuses a minSdk 33+ watch face bundle with dex files.) The phone bundle contains prebuilt native libraries from dependencies; Play may note that no native debug symbols were uploaded, which can be ignored.
+  App bundle explorer > Downloads ("Deobfuscation file" is listed). If it is missing, upload `fieldtick-phone-play-<tag>-mapping.txt` (from `fieldtick-mappings-<tag>.zip`) / `fieldtick-watch-play-<tag>-mapping.txt` there (Upload deobfuscation file); use the `-play-` files, the sideload ones belong to the GitHub APKs. (The embedded watch faces are code-free and have no mapping: R8 is on for them only to strip the generated `R` classes.) The phone bundle contains prebuilt native libraries from dependencies; Play may note that no native debug symbols were uploaded, which can be ignored.
 - **Testing first.** Upload to **internal testing** first (available within minutes, no review), install through the opt-in link on a phone and a paired
   watch, then promote to closed testing and later production. Never upload `…-unsigned.aab`: it is a build without signing secrets, for checking only.
 - **Android Auto closed track.** The default Play bundle has no car app. For the Android Auto review, rerun the release workflow with `FIELDTICK_ANDROID_AUTO=true`
@@ -354,7 +364,7 @@ different apps, so they may share a code. Upload the phone and watch bundles to 
 Play release checklist:
 
 - [ ] The release workflow finished and the release has the four `…-play-<tag>.aab` files (not `-unsigned`) in `SHA256SUMS.txt`.
-- [ ] The phone and watch bundles go to the same listing and release; each watch face to its own app.
+- [ ] The phone and watch bundles go to the same listing and release. The watch faces are inside the watch bundle.
 - [ ] Play App Signing uses our own key (first release only), and the keystore has two backups.
 - [ ] Internal testing: install on a phone and a paired watch, check pairing and the Play permission set (no install-on-watch).
 - [ ] Listing texts and images for this release (`play-listing-assets.zip`), Data safety, full-screen intent and foreground-service declarations are current.
@@ -372,6 +382,14 @@ Play release checklist:
   Live tab (shown once a survey has run for 20 minutes) and the setup checklist open the system's battery
   optimisation list (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`, no permission needed); the user decides there.
   Do not reintroduce an automatic request or the permission without a Play Console declaration.
+
+### Play Console: Watch Face Push permissions
+
+The watch app (`:wear`) declares `com.google.wear.permission.PUSH_WATCH_FACES` and
+`com.google.wear.permission.SET_PUSHED_WATCH_FACE_AS_ACTIVE`. Check the current
+[Watch Face Push policy](https://developer.android.com/watch-face-push-policies) when uploading: the listing of the watch app should say that
+it installs the FieldTick watch faces bundled in the app (no faces from elsewhere, no network). The faces have no Play listing of their
+own, so the former per-face apps (`app.fieldtick.watchface.*`) are not created in Play Console; if some were created already, they stay unpublished.
 
 ### Play Console declarations: full-screen intent
 

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Watch faces page (Wear OS 6 Watch Face Push). -->
+<resources>
+    <string name="faces_title">Watch faces</string>
+    <string name="faces_note">Only one FieldTick face can be installed at a time. Installing another replaces it.</string>
+    <string name="faces_unsupported">This watch cannot install watch faces from apps.</string>
+    <string name="faces_state_active">In use</string>
+    <string name="faces_state_installed">Installed</string>
+    <string name="faces_state_update">Update available</string>
+    <string name="faces_action_install">Install</string>
+    <string name="faces_action_use">Use</string>
+    <string name="faces_action_update">Update</string>
+    <string name="faces_busy">Installing…</string>
+    <string name="faces_done_active">%1$s is now your watch face.</string>
+    <string name="faces_done_pick">%1$s is installed. Touch and hold the watch face, swipe to it and tap it to use it.</string>
+    <string name="faces_err_token">This watch face did not pass the safety check. Update FieldTick and try again.</string>
+    <string name="faces_err_slot_full">No free watch face slot. Remove the FieldTick face in the watch face picker first.</string>
+    <string name="faces_err_malformed">The watch face file is damaged. Reinstall FieldTick.</string>
+    <string name="faces_err_generic">Could not install the watch face. Try again.</string>
+</resources>

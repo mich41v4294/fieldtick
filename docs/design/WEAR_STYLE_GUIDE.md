@@ -1,6 +1,6 @@
 # FieldTick watch (Wear OS) style guide
 
-The watch app (`:wear`), its tile, complications, notifications and the two watch faces (`:wear-watchface`) follow the same
+The watch app (`:wear`), its tile, complications, notifications and the three watch faces (`:wear-watchface`: analog, digital, classic) follow the same
 rules as the phone ([UI_STYLE_GUIDE.md](UI_STYLE_GUIDE.md)) with the differences below. The watch cannot use the phone's
 Compose Material 3 components (`:core:designsystem`): it uses Wear Compose Material 3 (`androidx.wear.compose.material3`).
 "Unified" therefore means **one token source, one thin component layer, tests that keep the copies in step**, not shared code.
@@ -12,7 +12,7 @@ Compose Material 3 components (`:core:designsystem`): it uses Wear Compose Mater
 | Alarm level colours and the ink on them | `LevelPalette` (`:core:model`), variant `ON_BLACK` | `WatchPalette.level/ink`, Compose screens (`levelColor`, `onLevelColor`), tile, complications, notifications | `WatchLevelContrastTest`, `WatchPaletteTest` |
 | Brand chrome (moss green on black) | `BrandDarkPalette` (`:core:model`) for the roles the phone shares; watch-only roles (dim accents, darker low surface) in `WatchPalette` | `brandColorScheme()`, tile `ColorScheme` | `BrandDarkPaletteTest` (phone dark scheme equals the table) |
 | Neutrals and accents (ambient grey, rock blue, recording red, no-data grey) | `WatchPalette` | every watch surface | `WatchPaletteTest` (plain grey, 4.5:1 on black) |
-| Watch-face colours | `wear-watchface/tools/gen_watchface.py` constants and the generated `watchface.xml` | the Wear OS watch-face runtime | `WatchFaceColoursTest` (level colours, ramp, dose arc, no-data) |
+| Watch-face colours | `wear-watchface/tools/gen_watchface.py` constants and the generated `watchface.xml` | the Wear OS watch-face runtime | `WatchFaceColoursTest` (level colours, ramp, dose arc, no-data; night themes low-blue with 4.5:1 text; configuration keys and strings of every face) |
 
 Rules: no `Color.Gray`, `LightGray`, `DarkGray`, `White` or hex literal in a watch screen; add a named role to `WatchPalette`
 (with a test if it is text or a level) instead. The watch is always black: there is no light variant and no dynamic colour
@@ -53,6 +53,15 @@ Ambient text is `WatchPalette.ON_BLACK` (white) or `AMBIENT_SECONDARY`; hairline
 the gauge track is `AMBIENT_TRACK`. All are plain grey so low-bit and burn-in displays get no tinted pixels. Large text is
 outlined (`drawStyle = Stroke`) instead of filled. Content shifts a few dp per ambient update (`burnInShift`). Ambient content
 refreshes about once a minute: nothing may animate.
+
+## Watch faces: themes, backgrounds, ambient
+
+Every face offers *Theme* and *Background* (`UserConfigurations`). The theme is one `ColorConfiguration` whose options carry the whole
+palette as numbered colours (`[CONFIGURATION.theme.N]`: time, label, hour tick, minute tick, accent, hand, seconds, night cover, date), so
+text, ticks and hands recolour without duplicating the face. Night red and Night amber are low-blue (blue channel at most a third of the
+dominant one), keep 4.5:1 on black for text, hide the seconds line and cover the background with pure black. Alarm level colours (band,
+badge, status, gauges) are never themed: an alarm must stay recognisable at night. Backgrounds are dark and drawn in interactive mode
+only; ambient is black with dimmed content. The Classic face has no boxes: complications are text on the dial, an empty slot draws nothing.
 
 ## Touch, glove and sunlight
 

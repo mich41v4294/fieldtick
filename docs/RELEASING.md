@@ -99,8 +99,8 @@ Third-party actions are pinned to commit SHAs, with the version in a comment; Re
 3. release-please creates the tag `vX.Y.Z` and the GitHub release (with the changelog as notes) and `release.yml` starts automatically. When it finishes, the release has these files:
    - `fieldtick-phone-<tag>-arm64-v8a.apk`, `fieldtick-phone-<tag>-universal.apk` and `fieldtick-watch-<tag>.apk` (see [Which APK do I download?](#which-apk-do-i-download)). These are signed with the release key when the signing secrets are set; see below.
    - Without signing secrets, you get `…-unsigned.apk` release builds (`fieldtick-phone-<tag>-arm64-v8a-unsigned.apk` and so on) and `…-debug.apk` builds instead. The debug builds are installable, and phone and watch are signed with the same throwaway debug key of that CI run.
-   - The watch-face APKs `fieldtick-watchface-analog-<tag>.apk` and `fieldtick-watchface-digital-<tag>.apk` (sideload).
-   - The Google Play app bundles, built with `-Pfieldtick.playBuild=true` (see [Uploading to Google Play](#uploading-to-google-play)): `fieldtick-phone-play-<tag>.aab`, `fieldtick-watch-play-<tag>.aab`, `fieldtick-watchface-analog-play-<tag>.aab` and `fieldtick-watchface-digital-play-<tag>.aab`. Signed with the same key as the APKs, or named `…-unsigned.aab` without signing secrets (Play does not accept those). The R8 mappings are attached as one archive, `fieldtick-mappings-<tag>.zip`, containing `fieldtick-<phone|watch>-play-<tag>-mapping.txt` for the bundles (Play already gets them inside the bundle, see [Uploading to Google Play](#uploading-to-google-play)) and `fieldtick-<phone|watch>-<tag>-mapping.txt` for the sideload APKs (both phone APKs share it).
+   - The watch-face APKs `fieldtick-watchface-analog-<tag>.apk`, `fieldtick-watchface-digital-<tag>.apk` and `fieldtick-watchface-classic-<tag>.apk` (sideload).
+   - The Google Play app bundles, built with `-Pfieldtick.playBuild=true` (see [Uploading to Google Play](#uploading-to-google-play)): `fieldtick-phone-play-<tag>.aab`, `fieldtick-watch-play-<tag>.aab`, `fieldtick-watchface-analog-play-<tag>.aab`, `fieldtick-watchface-digital-play-<tag>.aab` and `fieldtick-watchface-classic-play-<tag>.aab`. Signed with the same key as the APKs, or named `…-unsigned.aab` without signing secrets (Play does not accept those). The R8 mappings are attached as one archive, `fieldtick-mappings-<tag>.zip`, containing `fieldtick-<phone|watch>-play-<tag>-mapping.txt` for the bundles (Play already gets them inside the bundle, see [Uploading to Google Play](#uploading-to-google-play)) and `fieldtick-<phone|watch>-<tag>-mapping.txt` for the sideload APKs (both phone APKs share it).
    - `fieldtick-screenshots-<tag>.zip`, the README images.
    - `fieldtick-licenses-<tag>.zip`, the project `LICENSE`, `NOTICE`, and full third-party licence texts.
    - `SHA256SUMS.txt`, including checksums for the APKs, bundles, screenshots, and licence archive.
@@ -265,8 +265,12 @@ The watch faces are Watch Face Format (WFF) packages in the `:wear-watchface` mo
 `WatchFaceService`) faces, so those were removed from `:wear` entirely: Wear OS 3 (API 30-32) watches have no
 FieldTick face (the watch app, tile and complications still work there).
 
-- Two flavours = two watch faces = two packages: `app.fieldtick.watchface.analog` and `.digital`
-  (`:wear-watchface:assembleAnalogRelease`, `assembleDigitalRelease`; the release workflow attaches both).
+- Three flavours = three watch faces = three packages: `app.fieldtick.watchface.analog`, `.digital` and `.classic`
+  (`:wear-watchface:assembleAnalogRelease`, `assembleDigitalRelease`, `assembleClassicRelease`; the release workflow attaches all).
+  Every face has the user settings *Theme* (Standard, Night red, Night amber: the palette is one `ColorConfiguration`, the night
+  themes hide the seconds line and cover the background with black) and *Background* (six dark options); the analog face adds *Hands*.
+  A new face = a new flavour with `src/<flavour>/res/{raw,values*,xml,drawable-nodpi}` and `description.txt`, a `generate` function in
+  the generator, captures for `tools/wff-shots.sh`, and a new Play app (below); the README "Watch faces" region is generated from the flavours.
 - Google Play: a watch face must be its **own app bundle and listing**, never combined with the watch app
   (`app.fieldtick`), so each face is a separate Play app. Sideload: install the APK on the watch, then pick
   the face; the faces default their slots to the FieldTick complication providers of the watch app, so the
@@ -316,7 +320,7 @@ The release workflow builds the Play bundles with `-Pfieldtick.playBuild=true` (
 `-Pfieldtick.androidAuto=false` (set the repository variable `FIELDTICK_ANDROID_AUTO=true` to include the car app for the Android Auto review track). They are
 signed with the same key as the APKs. Locally: `./gradlew :app:bundleRelease :wear:bundleRelease -Pfieldtick.playBuild=true`
 (`app/build/outputs/bundle/release/app-release.aab`, `wear/build/outputs/bundle/release/wear-release.aab`; the watch faces:
-`:wear-watchface:bundleAnalogRelease`, `bundleDigitalRelease`).
+`:wear-watchface:bundleAnalogRelease`, `bundleDigitalRelease`, `bundleClassicRelease`).
 
 | File | Goes to | versionCode (0.2.0) |
 |---|---|---|
@@ -324,8 +328,9 @@ signed with the same key as the APKs. Locally: `./gradlew :app:bundleRelease :we
 | `fieldtick-watch-play-<tag>.aab` | **the same listing**, Wear OS form factor (Play Console > Release > Advanced settings > Form factors) | 20001 |
 | `fieldtick-watchface-analog-play-<tag>.aab` | its own app and listing (`app.fieldtick.watchface.analog`) | 20002 |
 | `fieldtick-watchface-digital-play-<tag>.aab` | its own app and listing (`app.fieldtick.watchface.digital`) | 20002 |
+| `fieldtick-watchface-classic-play-<tag>.aab` | its own app and listing (`app.fieldtick.watchface.classic`); **new in the release that introduces it: create the app in Play Console first** (name FieldTick Classic / klasický, Wear OS form factor, same declarations and Play App Signing with our key as the other faces) | 20002 |
 
-The versionCodes are unique within a listing (the last digit is the form factor, see [Versioning](#versioning-and-changelog)); the two watch faces are
+The versionCodes are unique within a listing (the last digit is the form factor, see [Versioning](#versioning-and-changelog)); the three watch faces are
 different apps, so they may share a code. Upload the phone and watch bundles to the same release of the same track.
 
 - **Signing and Play App Signing.** Google Play must use **our own key** as the app signing key, so that the Play builds and the GitHub APKs share

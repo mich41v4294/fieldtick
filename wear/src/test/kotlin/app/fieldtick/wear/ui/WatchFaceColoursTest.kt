@@ -14,6 +14,8 @@ import java.io.File
 class WatchFaceColoursTest {
     private val root: File? = listOf(File("../wear-watchface"), File("wear-watchface")).firstOrNull { File(it, "tools/gen_watchface.py").isFile }
 
+    private val FACES = listOf("analog", "digital", "classic")
+
     private fun hex(argb: Int) = "#%06X".format(argb and 0xFFFFFF)
 
     private fun faceDir(): File = root ?: error("wear-watchface sources must sit next to the wear module")
@@ -45,12 +47,86 @@ class WatchFaceColoursTest {
     @Test
     fun `generated faces carry every level colour`() {
         generator()
-        val faces = listOf("analog", "digital").map { File(faceDir(), "src/$it/res/raw/watchface.xml") }
+        val faces = FACES.map { File(faceDir(), "src/$it/res/raw/watchface.xml") }
         for (face in faces) {
             assertWithMessage(face.path).that(face.isFile).isTrue()
             val xml = face.readText().uppercase()
             for (level in AlarmLevel.entries) assertWithMessage("${face.parentFile.parentFile.parentFile.name} $level").that(xml).contains(hex(WatchPalette.level(level)))
             assertThat(xml).contains(hex(WatchPalette.NO_DATA))
         }
+    }
+
+    private fun luminance(rgb: String): Double {
+        fun lin(c: Int) = (c / 255.0).let { if (it <= 0.03928) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }
+        val v = rgb.removePrefix("#").takeLast(6)
+        return 0.2126 * lin(v.substring(0, 2).toInt(16)) + 0.7152 * lin(v.substring(2, 4).toInt(16)) + 0.0722 * lin(v.substring(4, 6).toInt(16))
+    }
+
+    private fun themes(): Map<String, List<String>> {
+        val body = Regex("^THEMES = \\{(.*?)^\\}", setOf(RegexOption.MULTILINE, RegexOption.DOT_MATCHES_ALL)).find(generator())?.groupValues?.get(1)
+            ?: error("THEMES not found in gen_watchface.py")
+        return Regex("\"(\\w+)\": \\[([^\\]]*)\\]").findAll(body).associate { m ->
+            m.groupValues[1] to Regex("#[0-9A-Fa-f]{6,8}").findAll(m.groupValues[2]).map { it.value.uppercase() }.toList()
+        }
+    }
+
+    @Test
+    fun `night themes are low blue and their text reads on black`() {
+        val themes = themes()
+        assertThat(themes.keys).containsExactly("day", "night_red", "night_amber").inOrder()
+        assertThat(themes.filterKeys { it != "day" }.values.map { it.size }.distinct()).containsExactly(9)
+        for (id in listOf("night_red", "night_amber")) {
+            val colours = themes.getValue(id)
+            // Slots: 0 time, 1 label, 2 hour tick, 3 minute tick, 4 accent, 5 hand, 6 seconds (hidden), 7 cover, 8 date.
+            for (slot in listOf(0, 1, 2, 3, 4, 5, 8)) {
+                val c = colours[slot].removePrefix("#")
+                val r = c.substring(0, 2).toInt(16)
+                val g = c.substring(2, 4).toInt(16)
+                val b = c.substring(4, 6).toInt(16)
+                assertWithMessage("$id slot $slot blue channel").that(b).isAtMost(maxOf(r, g) / 3)
+            }
+            for (slot in listOf(0, 1, 5, 8)) {
+                assertWithMessage("$id slot $slot contrast on black").that((luminance(colours[slot]) + 0.05) / 0.05).isAtLeast(4.5)
+            }
+            assertThat(colours[6]).isEqualTo("#00000000") // no seconds line at night
+            assertThat(colours[7]).isEqualTo("#FF000000") // opaque black cover over the background
+        }
+    }
+
+    @Test
+    fun `every face has the theme and background configuration and the same options`() {
+        generator()
+        for (face in FACES) {
+            val xml = File(faceDir(), "src/$face/res/raw/watchface.xml").readText()
+            assertWithMessage(face).that(xml).contains("<ColorConfiguration id=\"theme\"")
+            assertWithMessage(face).that(xml).contains("defaultValue=\"day\"")
+            assertWithMessage(face).that(xml).contains("<ListConfiguration id=\"background\" displayName")
+            for (bg in listOf("black", "graphite", "glow", "navy", "forest", "sunburst")) {
+                assertWithMessage("$face $bg").that(Regex("<ListOption id=\"$bg\"").findAll(xml).count()).isEqualTo(2)
+            }
+            for (id in listOf("day", "night_red", "night_amber")) assertThat(xml).contains("<ColorOption id=\"$id\"")
+            // Theme colours are referenced, never baked in: the time/label colour slots are used.
+            assertThat(xml).contains("[CONFIGURATION.theme.0]")
+            assertThat(xml).contains("[CONFIGURATION.theme.7]")
+        }
+    }
+
+    @Test
+    fun `faces are well formed, have a preview and strings in all three languages`() {
+        generator()
+        val docBuilder = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+        for (face in FACES) {
+            val base = File(faceDir(), "src/$face")
+            docBuilder.parse(File(base, "res/raw/watchface.xml"))
+            assertWithMessage("$face preview").that(File(base, "res/drawable-nodpi/preview.png").isFile).isTrue()
+            for (values in listOf("values", "values-cs", "values-sk")) {
+                assertWithMessage("$face $values name").that(File(base, "res/$values/strings.xml").readText()).contains("watch_face_name")
+            }
+        }
+        val slotStrings = listOf("values", "values-cs", "values-sk").map { File(faceDir(), "src/main/res/$it/strings_slots.xml").readText() }
+        val keys = slotStrings.map { xml -> Regex("name=\"(\\w+)\"").findAll(xml).map { it.groupValues[1] }.toSet() }
+        assertThat(keys[1]).isEqualTo(keys[0])
+        assertThat(keys[2]).isEqualTo(keys[0])
+        for (key in listOf("config_theme", "theme_day", "theme_night_red", "theme_night_amber", "bg_sunburst")) assertThat(keys[0]).contains(key)
     }
 }

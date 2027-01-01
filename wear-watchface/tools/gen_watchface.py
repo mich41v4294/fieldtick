@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates res/raw/watchface.xml of the two FieldTick Watch Face Format faces (Watch Face Format v1).
+"""Generates res/raw/watchface.xml of the three FieldTick Watch Face Format faces (Watch Face Format v1): analog, digital, classic.
 
     python3 wear-watchface/tools/gen_watchface.py
 
@@ -32,10 +32,39 @@ DOSE_BLUE = "#7FD3FF"
 HOUR_TICK, MIN_TICK = "#8B9298", "#2A2E31"
 HOUR_TICK_AMB, MIN_TICK_AMB = "#4A5054", "#191C1E"
 HAND, HAND_AMB = "#E8EAED", "#9AA0A6"
+CLASSIC_ACCENT = "#C9A45C"  # champagne: the seconds line of the Classic face only
 # Type scale shared by both faces (450 px reference frame; 1 unit is ~0.5 dp): labels >= 11 dp-equivalent and a
 # contrast of >= 9:1 on black (Wear guidance asks for 4.5:1 minimum).
 LABEL, VALUE, LABEL_AMB, VALUE_AMB = "#C4C9CE", "#F2F3F5", "#9AA0A6", "#C9CDD1"
+DATE = "#D5D9DD"
+
+# ---- User configuration: "theme" (Standard / Night red / Night amber) and "background" ---------------------------
+# One ColorConfiguration carries the whole palette of the face as numbered colours, so every text, tick, hand and accent
+# refers to [CONFIGURATION.theme.N] and switching the theme recolours the face without duplicating it. The two night
+# themes are low-blue (a dark-adapted eye stays adapted), never brighter than needed, hide the seconds line and cover the
+# chosen background with pure black (OLED: no lit pixels but the content). Alarm level colours (band, badge, status, gauges)
+# stay the palette's level colours on purpose: an alarm must be recognisable at night too.
+THEME_SLOTS = ("time", "label", "hour_tick", "minute_tick", "accent", "hand", "seconds", "cover", "date")
+THEMES = {
+    # id: colours in THEME_SLOTS order. "cover" is the night background (transparent by day).
+    "day": [VALUE, LABEL, HOUR_TICK, MIN_TICK, DOSE_BLUE, HAND, CLASSIC_ACCENT, "#00000000", DATE],
+    "night_red": ["#DB4B3D", "#D0493E", "#A8382F", "#4A1A16", "#B83A30", "#DB4B3D", "#00000000", "#FF000000", "#D0493E"],
+    "night_amber": ["#D98E1F", "#B8781A", "#8F5C14", "#3B260A", "#C07A1C", "#D98E1F", "#00000000", "#FF000000", "#B8781A"],
+}
+# Backgrounds (all dark, AMOLED friendly; drawn in interactive mode only, ambient is black).
+BACKGROUNDS = ("black", "graphite", "glow", "navy", "forest", "sunburst")
+BG_GRAPHITE = "#141719"
+BG_GLOW = ("#262C31", "#000000")
+BG_NAVY = ("#14233D", "#03060C")
+BG_FOREST = ("#122A1E", "#020604")
+SUNBURST_BASE = "#0C0E10"
+
+
+def T(slot):
+    """Colour reference of a theme slot."""
+    return f"[CONFIGURATION.theme.{THEME_SLOTS.index(slot)}]"
 SZ_LABEL, SZ_CHIP, SZ_GAUGE, SZ_STATUS = 22, 32, 34, 22
+CLASSIC_TIME_SIZE, CLASSIC_TIME_FAMILY = 104, "sans-serif-light"
 LABEL_ALPHA_AMB = 200
 # The Wear OS system tray (ongoing-activity icon, notification dot, battery) overlays the bottom of every face
 # from about y=400 (450 frame): no slot content below TRAY_TOP.
@@ -179,7 +208,7 @@ def card(x, w, h, radius=26, alpha_amb=0):
 def label_value(x, w, h, value_size, label_size, value_y, label_y, value_h, label_h, status_level=False,
                 label_title=True, vx=0.0):
     """Title (small, grey) and text (large, bright) from the complication data."""
-    text_part(x, "title", 8, label_y, w - 16, label_h, ("%s", ["[COMPLICATION.TITLE]"]), label_size, LABEL, LABEL_AMB,
+    text_part(x, "title", 8, label_y, w - 16, label_h, ("%s", ["[COMPLICATION.TITLE]"]), label_size, T("label"), LABEL_AMB,
               ambient_alpha=LABEL_ALPHA_AMB)
     if status_level:
         def emit(colour):
@@ -187,7 +216,7 @@ def label_value(x, w, h, value_size, label_size, value_y, label_y, value_h, labe
                       colour, weight="BOLD")
         level_condition(x, emit)
     else:
-        text_part(x, "value", 6, value_y, w - 12, value_h, ("%s", ["[COMPLICATION.TEXT]"]), value_size, VALUE,
+        text_part(x, "value", 6, value_y, w - 12, value_h, ("%s", ["[COMPLICATION.TEXT]"]), value_size, T("time"),
                   VALUE_AMB, weight="BOLD")
 
 
@@ -204,7 +233,7 @@ def gauge(x, w, h, kind):
     if kind == "dose":
         part_draw(x, "gauge_dose", lambda: x.add(
             f'<Arc centerX="{f(cx)}" centerY="{f(cy)}" width="{f(2 * r)}" height="{f(2 * r)}" startAngle="{start}" endAngle="{start + 1}">'
-            f'<Stroke color="{DOSE_BLUE}" thickness="{thick}" cap="ROUND"/>'
+            f'<Stroke color="{T("accent")}" thickness="{thick}" cap="ROUND"/>'
             f'<Transform target="endAngle" value="{start} + 1 + {f(sweep - 1)} * {FRACTION}"/></Arc>'),
             ambient_alpha=0, box=(0, 0, w, h))
         return
@@ -309,6 +338,66 @@ def level_badge(x, sid, box):
 
 
 # ---------------------------------------------------------------------------------------------------------
+# Shared configuration and background
+# ---------------------------------------------------------------------------------------------------------
+
+def user_configurations(x, extra=None):
+    """<UserConfigurations>: theme (day / two night palettes), background, plus the face's own [extra(x)]."""
+    x.open("<UserConfigurations>")
+    x.open('<ColorConfiguration id="theme" displayName="@string/config_theme" defaultValue="day">')
+    for tid, colours in THEMES.items():
+        x.add(f'<ColorOption id="{tid}" displayName="@string/theme_{tid}" colors="{" ".join(colours)}"/>')
+    x.close("ColorConfiguration")
+    x.open('<ListConfiguration id="background" displayName="@string/config_background" defaultValue="black">')
+    for bid in BACKGROUNDS:
+        x.add(f'<ListOption id="{bid}" displayName="@string/bg_{bid}"/>')
+    x.close("ListConfiguration")
+    if extra:
+        extra(x)
+    x.close("UserConfigurations")
+
+
+def _disc(x, fill):
+    x.add(f'<Ellipse x="0" y="0" width="{W}" height="{W}"><Fill color="{fill}"/></Ellipse>')
+
+
+def _radial(x, inner, outer, radius=C):
+    x.add(f'<Ellipse x="0" y="0" width="{W}" height="{W}"><Fill color="{outer}">'
+          f'<RadialGradient centerX="{C}" centerY="{C}" radius="{f(radius)}" colors="{inner} {outer}" positions="0 1"/>'
+          f'</Fill></Ellipse>')
+
+
+def background_layer(x):
+    """The selectable background (interactive only: in ambient mode the face is black) and the night cover on top."""
+    x.open('<ListConfiguration id="background">')
+    for bid in BACKGROUNDS:
+        x.open(f'<ListOption id="{bid}">')
+
+        def body(bid=bid):
+            if bid == "black":
+                _disc(x, "#000000")
+            elif bid == "graphite":
+                _disc(x, BG_GRAPHITE)
+            elif bid == "glow":
+                _radial(x, *BG_GLOW)
+            elif bid == "navy":
+                _radial(x, *BG_NAVY)
+            elif bid == "forest":
+                _radial(x, *BG_FOREST)
+            else:  # sunburst: a dark disc with fine radial hairlines, like a brushed dial
+                _disc(x, SUNBURST_BASE)
+                for i in range(120):
+                    sx, sy = polar(28, i * 3)
+                    ex, ey = polar(225, i * 3)
+                    line(x, sx, sy, ex, ey, "#0EFFFFFF" if i % 2 else "#07FFFFFF", 1.0, "BUTT")
+        part_draw(x, "background", body, ambient_alpha=0)
+        x.close("ListOption")
+    x.close("ListConfiguration")
+    # Night themes: an opaque black disc over the background (transparent in the day theme).
+    part_draw(x, "night_cover", lambda: _disc(x, T("cover")), ambient_alpha=0)
+
+
+# ---------------------------------------------------------------------------------------------------------
 # Analog face
 # ---------------------------------------------------------------------------------------------------------
 
@@ -319,32 +408,20 @@ def analog():
     x.open(f'<WatchFace width="{W}" height="{W}" clipShape="CIRCLE">')
     x.add('<Metadata key="CLOCK_TYPE" value="ANALOG"/>')
     x.add('<Metadata key="PREVIEW_TIME" value="10:09:30"/>')
-    x.open('<UserConfigurations>')
-    x.open('<ColorConfiguration id="background" displayName="@string/config_background" defaultValue="0">')
-    for i, (cid, c) in enumerate([("black", "#000000"), ("midnight", "#0B1220"), ("forest", "#0A1410"),
-                                  ("wine", "#160A0E")]):
-        x.add(f'<ColorOption id="{cid}" displayName="@string/bg_{cid}" colors="{c}"/>')
-    x.close("ColorConfiguration")
-    x.open('<ListConfiguration id="hands" displayName="@string/config_hands" defaultValue="classic">')
-    for hid in ("classic", "bold", "slim"):
-        x.add(f'<ListOption id="{hid}" displayName="@string/hand_{hid}"/>')
-    x.close("ListConfiguration")
-    x.close("UserConfigurations")
+    def hands_cfg(x):
+        x.open('<ListConfiguration id="hands" displayName="@string/config_hands" defaultValue="classic">')
+        for hid in ("classic", "bold", "slim"):
+            x.add(f'<ListOption id="{hid}" displayName="@string/hand_{hid}"/>')
+        x.close("ListConfiguration")
+    user_configurations(x, hands_cfg)
     x.open('<Scene backgroundColor="#ff000000">')
-    # Background colour (user setting), flat; AMOLED friendly.
-    part_draw(x, "background", lambda: x.add(
-        f'<Ellipse x="0" y="0" width="{W}" height="{W}"><Fill color="[CONFIGURATION.background.0]"/></Ellipse>'))
-    # Soft centre lift (interactive only).
-    part_draw(x, "lift", lambda: x.add(
-        f'<Ellipse x="0" y="0" width="{W}" height="{W}"><Fill color="#000000">'
-        f'<RadialGradient centerX="{C}" centerY="{C}" radius="{C}" colors="#22FFFFFF #00FFFFFF" positions="0 1"/>'
-        f'</Fill></Ellipse>'), ambient_alpha=0)
+    background_layer(x)
     # Ticks: 48 minute ticks (interactive only) and 12 hour ticks.
     part_draw(x, "minute_ticks", lambda: [
-        line(x, *polar(219, i * 6), *polar(214, i * 6), MIN_TICK, 1.6, "BUTT") for i in range(60) if i % 5],
+        line(x, *polar(219, i * 6), *polar(214, i * 6), T("minute_tick"), 1.6, "BUTT") for i in range(60) if i % 5],
         ambient_alpha=0)
     part_draw(x, "hour_ticks", lambda: [
-        line(x, *polar(219, i * 30), *polar(194, i * 30), HOUR_TICK, 5, "BUTT") for i in range(12)],
+        line(x, *polar(219, i * 30), *polar(194, i * 30), T("hour_tick"), 5, "BUTT") for i in range(12)],
         ambient_alpha=150)
 
     # Complication slots (under the hands).
@@ -375,10 +452,10 @@ def analog():
 
     def hands(style, hw, mw):
         x.open(f'<AnalogClock x="0" y="0" width="{W}" height="{W}">')
-        x.open(f'<HourHand resource="hour_{style}" x="{int(C - hw / 2)}" y="{int(C - 99)}" width="{hw}" height="198" pivotX="0.5" pivotY="0.5" tintColor="{HAND}">')
+        x.open(f'<HourHand resource="hour_{style}" x="{int(C - hw / 2)}" y="{int(C - 99)}" width="{hw}" height="198" pivotX="0.5" pivotY="0.5" tintColor="{T('hand')}">')
         x.add(f'<Variant mode="AMBIENT" target="tintColor" value="{HAND_AMB}"/>')
         x.close("HourHand")
-        x.open(f'<MinuteHand resource="minute_{style}" x="{int(C - mw / 2)}" y="{int(C - 153)}" width="{mw}" height="306" pivotX="0.5" pivotY="0.5" tintColor="{HAND}">')
+        x.open(f'<MinuteHand resource="minute_{style}" x="{int(C - mw / 2)}" y="{int(C - 153)}" width="{mw}" height="306" pivotX="0.5" pivotY="0.5" tintColor="{T('hand')}">')
         x.add(f'<Variant mode="AMBIENT" target="tintColor" value="{HAND_AMB}"/>')
         x.close("MinuteHand")
         x.close("AnalogClock")
@@ -392,7 +469,7 @@ def analog():
         x.close("ListOption")
     x.close("ListConfiguration")
     part_draw(x, "cap", lambda: (
-        x.add(f'<Ellipse x="{int(C - 9)}" y="{int(C - 9)}" width="18" height="18"><Fill color="{HAND}"/></Ellipse>'),
+        x.add(f'<Ellipse x="{int(C - 9)}" y="{int(C - 9)}" width="18" height="18"><Fill color="{T('hand')}"/></Ellipse>'),
         x.add(f'<Ellipse x="{int(C - 4)}" y="{int(C - 4)}" width="8" height="8"><Fill color="#000000"/></Ellipse>')))
     x.close("Scene")
     x.close("WatchFace")
@@ -410,19 +487,17 @@ def digital():
     x.open(f'<WatchFace width="{W}" height="{W}" clipShape="CIRCLE">')
     x.add('<Metadata key="CLOCK_TYPE" value="DIGITAL"/>')
     x.add('<Metadata key="PREVIEW_TIME" value="10:09:30"/>')
-    x.open(f'<Scene backgroundColor="#ff000000">')
-    part_draw(x, "lift", lambda: x.add(
-        f'<Ellipse x="0" y="0" width="{W}" height="{W}"><Fill color="#000000">'
-        f'<RadialGradient centerX="{C}" centerY="{C}" radius="{C}" colors="#22FFFFFF #00FFFFFF" positions="0 1"/>'
-        f'</Fill></Ellipse>'), ambient_alpha=0)
+    user_configurations(x)
+    x.open('<Scene backgroundColor="#ff000000">')
+    background_layer(x)
     # Unlit bar tracks: 60 minute bars (outer) and 12 hour bars (inner); hairline between them.
     R_OUT, R_MIN, R_HOUR = 217, 208, 201.6
     D_OUT, D_IN = 196.6, 186.7
     part_draw(x, "rate_track", lambda: [
         line(x, *polar(R_OUT, i * 6), *polar(R_HOUR if i % 5 == 0 else R_MIN, i * 6),
-             HOUR_TICK if i % 5 == 0 else MIN_TICK, 3.2 if i % 5 == 0 else 1.6, "ROUND") for i in range(60)])
+             T("hour_tick") if i % 5 == 0 else T("minute_tick"), 3.2 if i % 5 == 0 else 1.6, "ROUND") for i in range(60)])
     part_draw(x, "dose_track", lambda: [
-        line(x, *polar(D_OUT, i * 30), *polar(D_IN, i * 30), MIN_TICK, 3.6, "ROUND") for i in range(12)],
+        line(x, *polar(D_OUT, i * 30), *polar(D_IN, i * 30), T("minute_tick"), 3.6, "ROUND") for i in range(12)],
         ambient_alpha=0)
     part_draw(x, "hairline", lambda: x.add(
         f'<Ellipse x="{C - 199.3}" y="{C - 199.3}" width="{f(2 * 199.3)}" height="{f(2 * 199.3)}">'
@@ -432,12 +507,12 @@ def digital():
     x.open(f'<DigitalClock x="45" y="{round(0.435 * W - 52)}" width="360" height="104">')
     x.open('<TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="360" height="104">')
     x.add('<Variant mode="AMBIENT" target="alpha" value="200"/>')
-    x.open(font(86, VALUE, "BOLD") + ">")
+    x.open(font(86, T("time"), "BOLD") + ">")
     x.close("Font")
     x.close("TimeText")
     x.close("DigitalClock")
     text_part(x, "date", 130, 0.560 * W - 16, 190, 32,
-              ("%s %d %s", ["[DAY_OF_WEEK_S]", "[DAY]", "[MONTH_S]"]), 26, "#D5D9DD", None, ambient_alpha=200)
+              ("%s %d %s", ["[DAY_OF_WEEK_S]", "[DAY]", "[MONTH_S]"]), 26, T("date"), None, ambient_alpha=200)
 
     # Rate bars: a ring slot, the bars lit with the value (ramp position colours).
     def ring_rate_body():
@@ -465,7 +540,7 @@ def digital():
             sx, sy = polar(D_OUT, i * 30)
             ex, ey = polar(D_IN, i * 30)
             part_draw(x, f"dose_bar_{i}", lambda sx=sx, sy=sy, ex=ex, ey=ey: line(
-                x, sx, sy, ex, ey, DOSE_BLUE, 4.2), ambient_alpha=0)
+                x, sx, sy, ex, ey, T("accent"), 4.2), ambient_alpha=0)
             x.close("Compare")
             x.close("Condition")
 
@@ -480,15 +555,15 @@ def digital():
 
     def chip_short(w, h):
         def body():
-            text_part(x, "title", 6, 0, w - 12, 24, ("%s", ["[COMPLICATION.TITLE]"]), SZ_LABEL, LABEL, LABEL_AMB,
+            text_part(x, "title", 6, 0, w - 12, 24, ("%s", ["[COMPLICATION.TITLE]"]), SZ_LABEL, T("label"), LABEL_AMB,
                       ambient_alpha=LABEL_ALPHA_AMB)
-            text_part(x, "value", 6, 22, w - 12, h - 22, ("%s", ["[COMPLICATION.TEXT]"]), SZ_CHIP, VALUE, VALUE_AMB,
+            text_part(x, "value", 6, 22, w - 12, h - 22, ("%s", ["[COMPLICATION.TEXT]"]), SZ_CHIP, T("time"), VALUE_AMB,
                       weight="BOLD")
         return body
 
     def chip_status(w, h):
         def body():
-            text_part(x, "title", 6, 0, w - 12, 24, ("%s", ["[COMPLICATION.TITLE]"]), SZ_LABEL, LABEL, LABEL_AMB,
+            text_part(x, "title", 6, 0, w - 12, 24, ("%s", ["[COMPLICATION.TITLE]"]), SZ_LABEL, T("label"), LABEL_AMB,
                       ambient_alpha=LABEL_ALPHA_AMB)
 
             def emit(colour):
@@ -515,8 +590,97 @@ def digital():
     return x.text()
 
 
+# ---------------------------------------------------------------------------------------------------------
+# Classic face: digital numerals inside an analog-style dial (perimeter ticks, a seconds line), complications that
+# blend into the dial: no cards, no boxes, text only; a slot that is empty draws nothing (its tap target stays).
+# ---------------------------------------------------------------------------------------------------------
+
+def classic():
+    x = X()
+    x.add('<?xml version="1.0" encoding="utf-8"?>')
+    x.add("<!-- GENERATED by wear-watchface/tools/gen_watchface.py - do not edit by hand. -->")
+    x.open(f'<WatchFace width="{W}" height="{W}" clipShape="CIRCLE">')
+    x.add('<Metadata key="CLOCK_TYPE" value="DIGITAL"/>')
+    x.add('<Metadata key="PREVIEW_TIME" value="10:09:30"/>')
+    user_configurations(x)
+    x.open('<Scene backgroundColor="#ff000000">')
+    background_layer(x)
+
+    # Perimeter: 48 fine minute ticks, 12 hour ticks (the quarters heavier), a hairline circle with the seconds line on it.
+    R_OUT, R_MIN, R_HOUR, R_QUARTER, R_SEC = 215, 208.5, 196, 192, 184
+    part_draw(x, "minute_ticks", lambda: [
+        line(x, *polar(R_OUT, i * 6), *polar(R_MIN, i * 6), T("hour_tick"), 1.3, "BUTT") for i in range(60) if i % 5],
+        ambient_alpha=0)
+    part_draw(x, "hour_ticks", lambda: [
+        line(x, *polar(R_OUT, i * 30), *polar(R_QUARTER if i % 3 == 0 else R_HOUR, i * 30), T("hour_tick"),
+             5.5 if i % 3 == 0 else 3.6, "BUTT") for i in range(12)], ambient_alpha=150)
+    part_draw(x, "seconds_track", lambda: x.add(
+        f'<Ellipse x="{f(C - R_SEC)}" y="{f(C - R_SEC)}" width="{f(2 * R_SEC)}" height="{f(2 * R_SEC)}">'
+        f'<Stroke color="{T("minute_tick")}" thickness="1"/></Ellipse>'), ambient_alpha=0)
+    part_draw(x, "seconds", lambda: x.add(
+        f'<Arc centerX="{C}" centerY="{C}" width="{f(2 * R_SEC)}" height="{f(2 * R_SEC)}" startAngle="0" endAngle="1">'
+        f'<Stroke color="{T("seconds")}" thickness="2.4" cap="ROUND"/>'
+        f'<Transform target="endAngle" value="1 + [SECOND] * 6"/></Arc>'), ambient_alpha=0)
+
+    # Time (slim numerals) and the date under it.
+    x.open('<DigitalClock x="40" y="150" width="370" height="112">')
+    x.open('<TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="370" height="112">')
+    x.add('<Variant mode="AMBIENT" target="alpha" value="200"/>')
+    x.open(font(CLASSIC_TIME_SIZE, T("time"), "NORMAL", CLASSIC_TIME_FAMILY) + ">")
+    x.close("Font")
+    x.close("TimeText")
+    x.close("DigitalClock")
+    text_part(x, "date", 100, 262, 250, 30, ("%s %d %s", ["[DAY_OF_WEEK_S]", "[DAY]", "[MONTH_S]"]), 24, T("date"), None,
+              ambient_alpha=200)
+
+    # Quiet complications: a small grey title over the value, nothing else. Ranged values add a hairline gauge.
+    def quiet(w, h, value_size, ranged):
+        def body():
+            text_part(x, "title", 0, 0, w, 24, ("%s", ["[COMPLICATION.TITLE]"]), SZ_LABEL, T("label"), LABEL_AMB,
+                      ambient_alpha=LABEL_ALPHA_AMB)
+            text_part(x, "value", 0, 22, w, h - 26, ("%s", ["[COMPLICATION.TEXT]"]), value_size, T("time"), VALUE_AMB)
+            if ranged:
+                gw = min(w - 30, 90)
+                gx = (w - gw) / 2
+                part_draw(x, "gauge_track", lambda: line(x, gx, h - 3, gx + gw, h - 3, T("minute_tick"), 2), ambient_alpha=0,
+                          box=(0, 0, w, h))
+                part_draw(x, "gauge_lit", lambda: x.add(
+                    f'<Line startX="{f(gx)}" startY="{h - 3}" endX="{f(gx + 1)}" endY="{h - 3}">'
+                    f'<Stroke color="{T("accent")}" thickness="2" cap="ROUND"/>'
+                    f'<Transform target="endX" value="{f(gx)} + {f(gw)} * clamp({FRACTION}, 0.01, 1)"/></Line>'),
+                    ambient_alpha=0, box=(0, 0, w, h))
+        return body
+
+    def quiet_status(w, h):
+        def body():
+            text_part(x, "title", 0, 0, w, 24, ("%s", ["[COMPLICATION.TITLE]"]), SZ_LABEL, T("label"), LABEL_AMB,
+                      ambient_alpha=LABEL_ALPHA_AMB)
+
+            def emit(colour):
+                text_part(x, "value", 0, 22, w, h - 26, ("%s", ["[COMPLICATION.TEXT]"]), 26, colour, colour)
+            level_condition(x, emit)
+        return body
+
+    rw, rh = 180, 62
+    slot(x, 0, "dose_rate", "slot_dose_rate", (135, 66, rw, rh), ["SHORT_TEXT", "RANGED_VALUE"], P_RATE, "SHORT_TEXT",
+         {"SHORT_TEXT": quiet(rw, rh, 32, False), "RANGED_VALUE": quiet(rw, rh, 32, True)},
+         shape=f'<BoundingRoundBox x="0" y="0" width="{rw}" height="{rh}" cornerRadius="20"/>')
+    bw, bh = 128, 58
+    slot(x, 2, "status", "slot_status", (93, 316, bw, bh), ["RANGED_VALUE", "SHORT_TEXT"], P_STATUS, "RANGED_VALUE",
+         {"RANGED_VALUE": quiet_status(bw, bh), "SHORT_TEXT": quiet(bw, bh, 26, False)},
+         shape=f'<BoundingRoundBox x="0" y="0" width="{bw}" height="{bh}" cornerRadius="18"/>')
+    slot(x, 1, "dose", "slot_dose", (229, 316, bw, bh), ["SHORT_TEXT", "RANGED_VALUE"], P_DOSE, "SHORT_TEXT",
+         {"SHORT_TEXT": quiet(bw, bh, 26, False), "RANGED_VALUE": quiet(bw, bh, 26, True)},
+         shape=f'<BoundingRoundBox x="0" y="0" width="{bw}" height="{bh}" cornerRadius="18"/>')
+    level_band(x, 3, width=5)
+    level_badge(x, 4, (358, 204, 46, 42))
+    x.close("Scene")
+    x.close("WatchFace")
+    return x.text()
+
+
 if __name__ == "__main__":
-    for flavour, gen in (("analog", analog), ("digital", digital)):
+    for flavour, gen in (("analog", analog), ("digital", digital), ("classic", classic)):
         p = OUT / flavour / "res" / "raw" / "watchface.xml"
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(gen())

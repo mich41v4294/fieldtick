@@ -47,10 +47,20 @@ Found a bug, missing a feature, or own a detector FieldTick does not support yet
 |:---:|:---:|:---:|:---:|
 | <img src="docs/screenshots/readme/watch-live.png" alt="Watch: live dose rate" width="190"> | <img src="docs/screenshots/readme/watch-actions.png" alt="Watch: actions" width="190"> | <img src="docs/screenshots/readme/watch-alarm.png" alt="Watch: warning alarm" width="190"> | <img src="docs/screenshots/readme/watch-tile.png" alt="Watch tile" width="190"> |
 | **Watch**: live value and gauge | **Actions**: mark find, mute, measure | **Alarm**: own vibration per level | **Tile** |
-| <img src="docs/screenshots/readme/watch-face.png" alt="Watch face: analog dial with a labelled rate gauge, a labelled dose gauge and a status slot" width="190"> | <img src="docs/screenshots/readme/watch-face-alarm.png" alt="Watch face during a warning alarm: the dial rim rings orange with a warning badge" width="190"> | <img src="docs/screenshots/readme/watch-face-digital.png" alt="Watch face: digital dial with bar rings for dose rate and accumulated dose around the time" width="190"> | <img src="docs/screenshots/readme/watch-face-digital-alarm.png" alt="Digital watch face during a warning alarm: orange rim and a warning badge" width="190"> |
-| **Watch face**: minimal dial — a *Rate* gauge (µSv/h), a *Dose* gauge (µSv, accumulated) and status | **Watch face**: an alarm rings the dial in its level colour and says so | **Digital face**: bar rings around HH:MM — dose rate (level colour) and dose (blue) | **Digital face**: the same alarm rim and warning badge |
 
 <sub>Rendered from the app's own UI code with demo data (`./gradlew readmeScreenshots`, refreshed on every release). The map background in these images is a stand-in drawing: the app shows real OpenFreeMap / ČÚZK map tiles.</sub>
+
+### Watch faces
+
+<!-- BEGIN GENERATED: watch-faces -->
+| Face | Previews |
+|---|---|
+| **FieldTick Analog**<br>An analog dial with hands, a labelled Rate gauge, a labelled Dose gauge and a status pill; an alarm rings the rim in its level colour. | <img src="docs/screenshots/readme/watch-face-analog.png" alt="FieldTick Analog" width="150"> <img src="docs/screenshots/readme/watch-face-analog-alarm.png" alt="FieldTick Analog with a warning alarm" width="150"> |
+| **FieldTick Digital**<br>Big HH:MM and the date, three text complications, and bar rings around the rim: dose rate in its level colours, accumulated dose in blue. | <img src="docs/screenshots/readme/watch-face-digital.png" alt="FieldTick Digital" width="150"> <img src="docs/screenshots/readme/watch-face-digital-alarm.png" alt="FieldTick Digital with a warning alarm" width="150"> |
+| **FieldTick Classic**<br>Slim digital numerals inside an analog-style dial: minute and hour ticks on the rim and a thin seconds line. Dose rate, dose and status are quiet text without boxes. | <img src="docs/screenshots/readme/watch-face-classic.png" alt="FieldTick Classic" width="150"> <img src="docs/screenshots/readme/watch-face-classic-alarm.png" alt="FieldTick Classic with a warning alarm" width="150"> <img src="docs/screenshots/readme/watch-face-classic-night.png" alt="FieldTick Classic in Night Mode" width="150"> |
+
+<sub>Package `app.fieldtick.watchface.<face>` each (pick one in the watch-face picker). Settings of every face: *Background*, *Theme* (Standard, Night red, Night amber), plus *Hands* on the analog face. Rendered from the faces on a Wear OS emulator (`tools/wff-shots.sh`), framed by `./gradlew readmeScreenshots`.</sub>
+<!-- END GENERATED: watch-faces -->
 
 ## Google Play listing
 
@@ -103,9 +113,10 @@ Found a bug, missing a feature, or own a detector FieldTick does not support yet
   - a guard that alarms when the phone goes silent;
   - watch actions: announce, mute, mark find, set background, find my detector;
   - install or update the watch app from the phone (sideload builds only; see [docs/RELEASING.md](docs/RELEASING.md)): an APK transfer over the Wear Data Layer when FieldTick is already on the watch, or ADB over Wi-Fi with the pairing code when it is not, both after a package and signing-key check;
-  - two custom watch faces (Watch Face Format packages for Wear OS 4+, `wear-watchface/`, the code-based faces were removed, so Wear OS 3 watches have no FieldTick face) in a polished OEM (One UI Watch–inspired) visual language — a subtle radial AMOLED surface, thick rounded gauges and bars with soft glows — both selectable in the watch-face picker (analog: hand style and background colour) and both fed by the same complication providers that stock watch faces (including Samsung's) can be configured with, so a stock face and the custom faces never disagree about a value:
-    - an analog dial — a *Rate* gauge (current µSv/h) and a *Dose* gauge (accumulated µSv) with distinct icons, labels and accessibility descriptions, plus an alarm/status readout; an active alarm rings the dial in its level colour, tints the hour markers and adds a warning badge; hand style and background colour are adjustable through the face's *Customise* screen;
-    - a digital dial — big HH:MM with the date in a pill chip, the same three complications as rounded text chips, and bar rings around the display: 60 minute bars light up with the dose-rate fraction in the level colour, 12 hour bars with the accumulated-dose fraction in a distinct blue; an alarm dresses it like the analog one.
+  - three custom watch faces (Watch Face Format packages for Wear OS 4+, `wear-watchface/`, the code-based faces were removed, so Wear OS 3 watches have no FieldTick face), each its own package in the watch-face picker and all fed by the same complication providers that stock watch faces (including Samsung's) can be configured with, so a stock face and the custom faces never disagree about a value. Every face has a *Background* setting (black, graphite, soft glow, navy, forest or a brushed sunburst, all dark and AMOLED friendly) and a *Theme* setting with two **Night Mode** palettes (night red and night amber: low-blue, no seconds line, pure-black background; alarm colours stay recognisable); ambient mode is minimal and dim:
+    - an analog dial — a *Rate* gauge (current µSv/h) and a *Dose* gauge (accumulated µSv) with labels and accessibility descriptions, plus an alarm/status readout; an active alarm rings the dial in its level colour and adds a warning badge; hand style is adjustable too;
+    - a digital dial — big HH:MM with the date, the same three complications as rounded text chips, and bar rings around the display: 60 minute bars light up with the dose-rate fraction in the level colour, 12 hour bars with the accumulated-dose fraction; an alarm dresses it like the analog one;
+    - a classic dial — slim digital numerals inside an analog-style perimeter (minute and hour ticks, a thin seconds line), with the dose rate, dose and status as quiet text that blends into the dial: no boxes, an empty slot draws nothing but still opens its picker.
 - **Map:**
   - GPS track and heat grid;
   - a survey history heat map built from every survey you have recorded (hottest or average reading per cell, cells matched to the zoom level from about 12 m up to 3 km; optional filters by date range, detector or chosen surveys; adjustable opacity), drawn in a colour-blind-safe ramp that follows your own alarm levels, with a legend in your dose-rate unit;
@@ -375,6 +386,7 @@ The app includes **detector simulators**: during onboarding choose "Try with sim
 | `feature/zhava`, `feature/safecast` | The Žhavá místa and Safecast sources (one interface each, registered in `app/ui/map/CommunitySources.kt`) |
 | `feature/*` | Live, map, sessions and finds, spectrum, settings |
 | `app`, `wear` | Phone app (engine, foreground service, navigation) and Wear OS app |
+| `wear-watchface` | The three Watch Face Format watch faces (analog, digital, classic): generated resource-only packages, no code |
 | `tools/screenshot-kit`, `tools/readme-composer` | README screenshot suite: test helpers and the image composer |
 | `tools/readme-detectors` | Generates and checks the README's Supported detectors section from driver metadata |
 

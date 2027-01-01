@@ -4,6 +4,7 @@ package app.fieldtick.readme.detectors
 internal val ALL_SECTIONS: List<Section> = listOf(
     DetectorsSection,
     StoreGallerySection,
+    WatchFacesSection,
     DriverIndexSection,
     ImportCapsSection,
     MaxDrawnPointsSection,

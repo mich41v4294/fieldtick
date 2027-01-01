@@ -1,0 +1,1 @@
+Slim digital numerals inside an analog-style dial: minute and hour ticks on the rim and a thin seconds line. Dose rate, dose and status are quiet text without boxes.

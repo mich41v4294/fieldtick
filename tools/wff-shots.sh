@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-# Captures the raw README images of the two Watch Face Format watch faces from a Wear OS EMULATOR (WFF cannot
-# be rendered in Robolectric). Output: docs/screenshots/emulator/watch_face{,_alarm,_digital,_digital_alarm}.png,
+# Captures the raw README images of the three Watch Face Format watch faces from a Wear OS EMULATOR (WFF cannot
+# be rendered in Robolectric). Output: docs/screenshots/emulator/watch_face_<face>{,_alarm}.png for every face flavour,
 # which tools/readme-composer frames into docs/screenshots/readme/ (./gradlew readmeScreenshots).
 #
 #   ./gradlew :wear:assembleDebug :wear-watchface:assembleDebug
 #   tools/wff-shots.sh emulator-5556
+#
+# Extra variants (for example watch_face_classic_night.png, a face with the Night theme) are captured by hand the same way
+# and picked up by the README generator when the file exists.
 #
 # The serial is REQUIRED on purpose: never run this against a real watch (it installs and sets watch faces).
 set -euo pipefail
@@ -17,7 +20,7 @@ demo() { adb_ shell am broadcast -n app.fieldtick/app.fieldtick.wear.debug.DemoF
 mkdir -p "$out"
 
 adb_ install -r -g "$root/wear/build/outputs/apk/debug/wear-debug.apk" >/dev/null
-for face in analog digital; do
+for face in analog digital classic; do
   adb_ uninstall "app.fieldtick.watchface.$face" >/dev/null 2>&1 || true   # fresh face = default style
   adb_ install -r -g "$root/wear-watchface/build/outputs/apk/$face/debug/wear-watchface-$face-debug.apk" >/dev/null
 done
@@ -36,11 +39,9 @@ shot() { # <face> <name>
 
 demo --es cmd frame --ef dose 0.42 --ef cps 33 --ef ratio 1.6 --ei alarm 0 --ef sessionDose 0.84
 sleep 4
-shot analog watch_face
-shot digital watch_face_digital
+for face in analog digital classic; do shot "$face" "watch_face_$face"; done
 demo --es cmd frame --ef dose 9.5 --ef cps 800 --ef ratio 20 --ei alarm 2 --ef sessionDose 0.84
 sleep 4
-shot analog watch_face_alarm
-shot digital watch_face_digital_alarm
+for face in analog digital classic; do shot "$face" "watch_face_${face}_alarm"; done
 demo --es cmd silent
 echo "captured to $out"

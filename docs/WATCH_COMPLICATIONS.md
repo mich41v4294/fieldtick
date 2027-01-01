@@ -10,6 +10,8 @@ FieldTick offers three complication data sources: **Dose rate**, **Cumulative do
 | MONOCHROMATIC_IMAGE, SMALL_IMAGE (icon) | radiation icon | dose icon | warning icon while an alarm is up |
 | GOAL_PROGRESS | - | session dose against its alarm | - |
 
+The FieldTick watch faces (`:wear-watchface`, analog, digital and classic) default their slots to these sources (Dose rate, Cumulative dose, Status as SHORT_TEXT or RANGED_VALUE) and can be re-pointed in the face editor; the Classic face draws them as quiet text with no box, so an empty slot shows nothing and keeps its tap target.
+
 Numbers use `Fmt.sig3`: 0.123, 1.23, 12.3, 123, 1.2k (decimal separator follows the locale). Titles are bare units
 (at most 5 characters) to fit the ~7-character title limit of stock faces. Every type has preview data
 (`getPreviewData`), a content description, a tap action that opens the app, and a timeline that turns a live value into

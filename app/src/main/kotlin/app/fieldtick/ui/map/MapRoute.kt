@@ -142,8 +142,10 @@ import app.fieldtick.map.SavedCamera
 import app.fieldtick.map.StartFraming
 import app.fieldtick.map.ui.AttributionDialog
 import app.fieldtick.map.ui.CustomMapPlugin
+import app.fieldtick.map.protectedareas.ProtectedAreaSource
 import app.fieldtick.map.ui.GeologyMapPlugin
 import app.fieldtick.map.ui.HistoricImageryPlugin
+import app.fieldtick.map.ui.ProtectedAreasMapPlugin
 import app.fieldtick.map.ui.HistoryHeatPlugin
 import app.fieldtick.map.ui.LidarMapPlugin
 import app.fieldtick.map.ui.MapCompassButton
@@ -185,6 +187,7 @@ import app.fieldtick.ui.map.layers.BaseMapPillButton
 import app.fieldtick.ui.map.layers.GeologyControls
 import app.fieldtick.ui.map.layers.HistoricControls
 import app.fieldtick.ui.map.layers.HistoricMapControl
+import app.fieldtick.ui.map.layers.ProtectedAreasControls
 import app.fieldtick.ui.map.layers.LayerButtons
 import app.fieldtick.ui.map.layers.LayerControls
 import app.fieldtick.ui.map.layers.LayerSnapshot
@@ -1017,10 +1020,14 @@ internal fun MapContent(
     val historicEpoch = if (historicControls.enabled) historicControls.effective else null
     val historicPlugin = remember(historicEpoch?.id, historicControls.roadsOnTop) { historicEpoch?.let { HistoricImageryPlugin(it, historicControls.roadsOnTop) } }
     SideEffect { historicPlugin?.opacity = historicControls.opacity }
-    val plugins = remember(communityPlugins, lidarPlugin, customPlugin, optionalPlugins, historyPlugin, groupPlugin, coverage, terrain3d, revisitPlugin, peakPlugin, geologyPlugin, historicPlugin) {
+    // Czech protected areas (AOPK ČR): tiles only while it is on.
+    val protectedOn = layerPrefs.protectedAreas
+    val protectedPlugin = remember(protectedOn) { if (protectedOn) ProtectedAreasMapPlugin() else null }
+    val plugins = remember(communityPlugins, lidarPlugin, customPlugin, optionalPlugins, historyPlugin, groupPlugin, coverage, terrain3d, revisitPlugin, peakPlugin, geologyPlugin, historicPlugin, protectedPlugin) {
         // The coverage plugin goes last: it draws on top and gets the taps first while an area is being drawn.
         // The geology overlay goes first: its layer sits lowest and its tap handler runs last, so everything else wins the tap.
-        listOfNotNull(geologyPlugin, historicPlugin) + listOf(terrain3d.mapPlugin) + communityPlugins + listOfNotNull(lidarPlugin) + customPlugin + optionalPlugins + historyPlugin + groupPlugin + revisitPlugin + peakPlugin + listOfNotNull(coverage?.plugin)
+        // The historic raster comes before the protected areas, so the protected-area hatching draws over old imagery.
+        listOfNotNull(geologyPlugin, historicPlugin, protectedPlugin) + listOf(terrain3d.mapPlugin) + communityPlugins + listOfNotNull(lidarPlugin) + customPlugin + optionalPlugins + historyPlugin + groupPlugin + revisitPlugin + peakPlugin + listOfNotNull(coverage?.plugin)
     }
     val optionalAttributions = MapLayerProviders.enabled(layers.toLayerSelection())
         .filterNot { provider ->
@@ -1070,7 +1077,8 @@ internal fun MapContent(
     val geologyAttributions = if (geologyOn) listOf(Attribution(stringResource(R.string.ft_geo_attribution), "https://tiles.macrostrat.org/")) else emptyList()
     val historicLanguage = app.fieldtick.ui.map.layers.historicLanguage()
     val historicAttributions = historicEpoch?.let { listOf(Attribution(it.attribution.resolve(historicLanguage), it.attributionUrl)) }.orEmpty()
-    val attributions = (community.attributions() + lidarAttributions + optionalAttributions + geologyAttributions + historicAttributions).distinct()
+    val protectedAttributions = if (protectedOn) listOf(Attribution(stringResource(R.string.ft_protected_attribution), ProtectedAreaSource.ATTRIBUTION_URL)) else emptyList()
+    val attributions = (community.attributions() + lidarAttributions + optionalAttributions + geologyAttributions + historicAttributions + protectedAttributions).distinct()
     var showMapData by rememberSaveable { mutableStateOf(false) }
     // An area tool, the plan preview or the saved-areas list took over: the layers sheet makes room for it.
     LaunchedEffect(coverage?.ui?.mode, coverage?.ui?.areasOpen) {
@@ -1405,6 +1413,7 @@ internal fun MapContent(
                                 group = group,
                                 inOuting = inOuting,
                                 onImportGpx = { showLayers = false; onImportGpx() },
+                                protectedAreas = ProtectedAreasControls(protectedOn) { v -> onLayerPrefs { it.copy(protectedAreas = v) } },
                                 geology = GeologyControls(
                                     enabled = geologyOn,
                                     opacity = liveGeologyOpacity ?: layerPrefs.geologyOpacity,

@@ -70,6 +70,7 @@ import app.fieldtick.designsystem.FtCard
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtStatusGlyph
+import app.fieldtick.designsystem.FtTag
 import app.fieldtick.designsystem.FtToneColors
 import app.fieldtick.designsystem.FtValueTile
 import app.fieldtick.model.AlarmLevel
@@ -269,20 +270,17 @@ private fun LinkPill(link: LinkUiState, onOpenStatus: () -> Unit) {
                 )
             }
             link.transport?.takeIf { link.state != LinkState.DISCONNECTED }?.let { t ->
-                Surface(
+                // The shared tag surface (compact = dense badge geometry), like the connect flow's transport
+                // badge; sunlight mode keeps its explicit black outline.
+                FtTag(
+                    text = t.badge,
+                    compact = true,
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = if (LocalLiveTokens.current.sunlight) 1f else 0.72f),
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (tokens.sunlight) 1f else 0.72f),
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    border = if (LocalLiveTokens.current.sunlight) BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface) else null,
-                ) {
-                    Text(
-                        t.badge,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-                    )
-                }
+                    outlined = false,
+                    border = if (tokens.sunlight) BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface) else null,
+                )
             }
         }
     }

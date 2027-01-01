@@ -140,6 +140,7 @@ internal fun GalleryLabelsAndMisc() {
             FtTag("No border", outlined = false)
             FtTag("Filled", containerColor = MaterialTheme.colorScheme.secondaryContainer, outlined = false)
             FtTag("BLE", shape = CircleShape, containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, outlined = false)
+            FtTag("SPP", compact = true, shape = CircleShape, containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, outlined = false)
             FtTag("Background", icon = Icons.Rounded.Landscape, containerColor = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer, outlined = false)
             FtTag("Ok", tone = FtTone.Ok)
             FtTag("Warn", tone = FtTone.Warn)

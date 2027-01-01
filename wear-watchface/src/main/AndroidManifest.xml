@@ -15,10 +15,10 @@
         <!-- A watch face needs no phone (it is only a resource package). -->
         <meta-data android:name="com.google.android.wearable.standalone" android:value="true" />
 
-        <!-- Watch Face Format version 1 (Wear OS 4). Lowest version that has everything the faces
-             use, so they run on every WFF-capable watch. minSdk matches (API 33). -->
+        <!-- Watch Face Format version 4 (Wear OS 6, API 36): GOAL_PROGRESS, WEIGHTED_ELEMENTS, PHOTO_IMAGE
+             complications and Flavors (presets). minSdk matches (API 36). -->
         <property
             android:name="com.google.wear.watchface.format.version"
-            android:value="1" />
+            android:value="4" />
     </application>
 </manifest>

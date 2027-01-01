@@ -12,15 +12,19 @@ import java.io.File
  * show one colour per level.
  */
 class WatchFaceColoursTest {
-    private val root: File? = listOf(File("../wear-watchface"), File("wear-watchface")).firstOrNull { File(it, "tools/gen_watchface.py").isFile }
+    private val root: File? = listOf(File("../wear-watchface"), File("wear-watchface")).firstOrNull { File(it, "tools/wf/common.py").isFile }
 
-    private val FACES = listOf("analog", "digital", "classic")
+    /** Every flavour of the faces module: a new face is covered by these tests without being listed here. */
+    private val FACES: List<String> by lazy {
+        val gradle = File(faceDir(), "build.gradle.kts").readText()
+        Regex("create\\(\"([a-z]+)\"\\)").findAll(gradle.substringAfter("productFlavors {").substringBefore("\n    }")).map { it.groupValues[1] }.toList()
+    }
 
     private fun hex(argb: Int) = "#%06X".format(argb and 0xFFFFFF)
 
     private fun faceDir(): File = root ?: error("wear-watchface sources must sit next to the wear module")
 
-    private fun generator(): String = File(faceDir(), "tools/gen_watchface.py").readText()
+    private fun generator(): String = File(faceDir(), "tools/wf/common.py").readText()
 
     private fun constants(src: String, name: String): List<String> {
         val line = Regex("^$name\\s*=\\s*(.*)$", RegexOption.MULTILINE).find(src)?.groupValues?.get(1)
@@ -53,7 +57,7 @@ class WatchFaceColoursTest {
             val xml = face.readText().uppercase()
             val name = face.parentFile.parentFile.parentFile.name
             // The Classic face shows a normal and a no-data status as dim text (themed); only real alarms use level colours.
-            val quiet = name == "classic"
+            val quiet = name == "classic" || name == "minimal"
             for (level in AlarmLevel.entries) {
                 if (quiet && level == AlarmLevel.NONE) continue
                 assertWithMessage("$name $level").that(xml).contains(hex(WatchPalette.level(level)))
@@ -79,7 +83,7 @@ class WatchFaceColoursTest {
     @Test
     fun `night themes are low blue and their text reads on black`() {
         val themes = themes()
-        assertThat(themes.keys).containsExactly("day", "night_red", "night_amber").inOrder()
+        assertThat(themes.keys).containsAtLeast("day", "night_red", "night_amber")
         assertThat(themes.filterKeys { it != "day" }.values.map { it.size }.distinct()).containsExactly(10)
         for (id in listOf("night_red", "night_amber")) {
             val colours = themes.getValue(id)
@@ -110,7 +114,7 @@ class WatchFaceColoursTest {
             for (bg in listOf("black", "graphite", "glow", "navy", "forest", "sunburst")) {
                 assertWithMessage("$face $bg").that(Regex("<ListOption id=\"$bg\"").findAll(xml).count()).isEqualTo(2)
             }
-            for (id in listOf("day", "night_red", "night_amber")) assertThat(xml).contains("<ColorOption id=\"$id\"")
+            for (id in themes().keys) assertThat(xml).contains("<ColorOption id=\"$id\"")
             // Theme colours are referenced, never baked in: the time/label colour slots are used.
             assertThat(xml).contains("[CONFIGURATION.theme.0]")
             assertThat(xml).contains("[CONFIGURATION.theme.7]")
@@ -133,6 +137,6 @@ class WatchFaceColoursTest {
         val keys = slotStrings.map { xml -> Regex("name=\"(\\w+)\"").findAll(xml).map { it.groupValues[1] }.toSet() }
         assertThat(keys[1]).isEqualTo(keys[0])
         assertThat(keys[2]).isEqualTo(keys[0])
-        for (key in listOf("config_theme", "theme_day", "theme_night_red", "theme_night_amber", "bg_sunburst")) assertThat(keys[0]).contains(key)
+        for (key in listOf("config_theme", "theme_day", "theme_night_red", "theme_night_amber", "bg_sunburst") + themes().keys.map { "theme_$it" }) assertThat(keys[0]).contains(key)
     }
 }

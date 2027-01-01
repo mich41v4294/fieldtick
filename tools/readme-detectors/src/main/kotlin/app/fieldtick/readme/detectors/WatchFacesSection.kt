@@ -43,8 +43,8 @@ internal object WatchFacesSection : Section {
                 }
                 append("| **$title**<br>$description | ${images.joinToString(" ")} |\n")
             }
-            append("\n<sub>Package `app.fieldtick.watchface.<face>` each (pick one in the watch-face picker). Settings of every face: ")
-            append("*Background*, *Theme* (Standard, Night red, Night amber), plus *Hands* on the analog face. Rendered from the faces on a Wear OS emulator ")
+            append("\n<sub>Package `app.fieldtick.watchfacepush.<face>` each (pick one in the watch-face picker). Settings of every face: ")
+            append("*Background*, *Theme* (Standard, Night red, Night amber), *Font* (System, Thin, Light, Condensed, Serif, Monospace), plus *Hands* on the analog face; every complication slot can be changed or cleared. Rendered from the faces on a Wear OS emulator ")
             append("(`tools/wff-shots.sh`), framed by `./gradlew readmeScreenshots`.</sub>")
         }
     }

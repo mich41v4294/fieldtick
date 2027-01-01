@@ -1,1 +1,1 @@
-An analog dial with hands, a labelled Rate gauge, a labelled Dose gauge and a status pill; an alarm rings the rim in its level colour.
+An analog dial with hands, a labelled Rate gauge, a labelled Dose gauge and a status pill; an alarm rings the rim in its level colour. Every slot, the alarm ring included, can be changed or cleared, and the font is your choice.

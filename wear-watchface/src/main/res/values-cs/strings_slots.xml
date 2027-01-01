@@ -22,4 +22,17 @@
     <string name="hand_bold">Silné</string>
     <string name="hand_slim">Tenké</string>
     <string name="slot_badge">Značka poplachu</string>
+    <string name="config_font">Písmo</string>
+    <string name="font_system">Systémové</string>
+    <string name="font_thin">Tenké</string>
+    <string name="font_light">Lehké</string>
+    <string name="font_condensed">Úzké</string>
+    <string name="font_serif">Patkové</string>
+    <string name="font_mono">Monospace</string>
+    <string name="theme_ice">Led</string>
+    <string name="theme_ember">Žhavý</string>
+    <string name="theme_olive">Olivový</string>
+    <string name="config_seconds">Sekundy</string>
+    <string name="config_date">Datum</string>
+    <string name="config_ticks">Značky</string>
 </resources>

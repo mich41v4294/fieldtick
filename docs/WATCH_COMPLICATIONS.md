@@ -10,7 +10,9 @@ FieldTick offers three complication data sources: **Dose rate**, **Cumulative do
 | MONOCHROMATIC_IMAGE, SMALL_IMAGE (icon) | radiation icon | dose icon | warning icon while an alarm is up |
 | GOAL_PROGRESS | - | session dose against its alarm | - |
 
-The FieldTick watch faces (`:wear-watchface`, analog, digital and classic) default their slots to these sources (Dose rate, Cumulative dose, Status as SHORT_TEXT or RANGED_VALUE) and can be re-pointed in the face editor; the Classic face draws them as quiet text with no box, so an empty slot shows nothing and keeps its tap target.
+The FieldTick watch faces (`:wear-watchface`, analog, digital and classic) only *default* their slots to these sources (Dose rate, Cumulative dose, Status); every slot, including the alarm band, the alarm badge and the digital face's two rims, is changeable or clearable in the face editor, and a cleared slot draws nothing (the Classic face draws quiet text with no box and keeps the tap target). Text slots accept all eight types (SHORT_TEXT, LONG_TEXT, RANGED_VALUE, GOAL_PROGRESS, WEIGHTED_ELEMENTS, MONOCHROMATIC_IMAGE, SMALL_IMAGE, PHOTO_IMAGE); the rim slots RANGED_VALUE and GOAL_PROGRESS. The faces use Watch Face Format v4 (Wear OS 6); the cumulative dose's GOAL_PROGRESS form therefore works on the faces too. If the FieldTick watch app is not installed the slots fall back to system providers (battery, steps, unread count).
+
+The alarm colours (band, badge, status pill) come from the Status provider's RANGED_VALUE alarm level 0..5 and are drawn only when the slot's data has exactly that range: the alarm works out of the box and any other provider in the slot is shown neutrally. The radiation and lightning icons at the bottom of the screenshots are the system tray (FieldTick's ongoing-activity icon and the charging indicator), not part of a face.
 
 Numbers use `Fmt.sig3`: 0.123, 1.23, 12.3, 123, 1.2k (decimal separator follows the locale). Titles are bare units
 (at most 5 characters) to fit the ~7-character title limit of stock faces. Every type has preview data

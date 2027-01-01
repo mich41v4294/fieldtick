@@ -20,14 +20,14 @@ demo() { adb_ shell am broadcast -n app.fieldtick/app.fieldtick.wear.debug.DemoF
 mkdir -p "$out"
 
 adb_ install -r -g "$root/wear/build/outputs/apk/debug/wear-debug.apk" >/dev/null
-for face in analog digital classic; do
-  adb_ uninstall "app.fieldtick.watchface.$face" >/dev/null 2>&1 || true   # fresh face = default style
+for face in analog digital classic minimal tactical; do
+  adb_ uninstall "app.fieldtick.watchfacepush.$face" >/dev/null 2>&1 || true   # fresh face = default style
   adb_ install -r -g "$root/wear-watchface/build/outputs/apk/$face/debug/wear-watchface-$face-debug.apk" >/dev/null
 done
 
 shot() { # <face> <name>
   adb_ shell am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es operation set-watchface \
-    --es watchFaceId "app.fieldtick.watchface.$1" >/dev/null
+    --es watchFaceId "app.fieldtick.watchfacepush.$1" >/dev/null
   sleep 6
   # HOME toggles between the watch face and the app launcher: press until the face (SysUiActivity) has focus.
   for _ in 1 2 3 4; do
@@ -39,9 +39,9 @@ shot() { # <face> <name>
 
 demo --es cmd frame --ef dose 0.42 --ef cps 33 --ef ratio 1.6 --ei alarm 0 --ef sessionDose 0.84
 sleep 4
-for face in analog digital classic; do shot "$face" "watch_face_$face"; done
+for face in analog digital classic minimal tactical; do shot "$face" "watch_face_$face"; done
 demo --es cmd frame --ef dose 9.5 --ef cps 800 --ef ratio 20 --ei alarm 2 --ef sessionDose 0.84
 sleep 4
-for face in analog digital classic; do shot "$face" "watch_face_${face}_alarm"; done
+for face in analog digital classic minimal tactical; do shot "$face" "watch_face_${face}_alarm"; done
 demo --es cmd silent
 echo "captured to $out"

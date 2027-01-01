@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
-import app.fieldtick.model.coverage.SweepMode
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot

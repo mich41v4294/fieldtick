@@ -45,16 +45,17 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 /** Default icon of a [FtTone]; state is carried by icon and text, never by colour alone. */
 fun ftToneIcon(tone: FtTone): ImageVector = when (tone) {
@@ -147,7 +148,8 @@ fun FtAvatar(
             Text(
                 initials,
                 fontWeight = FontWeight.Bold,
-                fontSize = (size.value * 0.4f).sp,
+                // Sized to the shape, not to the font scale: a large system font must not push the initials out of the badge.
+                fontSize = with(LocalDensity.current) { (size * 0.4f).toSp() },
                 maxLines = 1,
                 modifier = if (describe != null) Modifier.semantics { contentDescription = describe } else Modifier.clearAndSetSemantics { },
             )
@@ -203,10 +205,11 @@ fun FtMetricTile(
             Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.xs)) {
                 Text(
                     label,
-                    style = MaterialTheme.typography.labelMedium,
+                    // Hyphenate a long word at large font sizes instead of cutting it at an arbitrary letter.
+                    style = MaterialTheme.typography.labelMedium.copy(hyphens = Hyphens.Auto),
                     color = colors.content,
                     minLines = 2,
-                    maxLines = 3,
+                    maxLines = 4,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -314,7 +317,7 @@ fun FtValueTile(
                 )
                 Text(
                     label,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.copy(hyphens = Hyphens.Auto),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     // Plain-language labels wrap to two lines instead of being cut; minLines keeps every tile in a row the same height.
                     minLines = labelLines,

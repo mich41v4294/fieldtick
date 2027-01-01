@@ -17,6 +17,8 @@ import app.fieldtick.app
 import app.fieldtick.designsystem.FtBanner
 import app.fieldtick.designsystem.FtTone
 import app.fieldtick.group.transport.nearby.NearbyPermissions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -90,6 +92,21 @@ object PermissionWatch {
         _revoked.value = next.revoked
     }
 
+    /**
+     * [refresh] on an IO thread, for callers on the main thread (the first read of the preferences file hits the disk).
+     * The result reaches [revoked] a moment later; the refreshes run one after the other.
+     */
+    fun refreshAsync(context: Context) {
+        val appContext = context.applicationContext
+        appContext.app.graph.appScope.launch(Dispatchers.IO) { refresh(appContext) }
+    }
+
+    /** [dismiss] on an IO thread, for callers on the main thread. */
+    fun dismissAsync(context: Context, features: Set<JitFeature>) {
+        val appContext = context.applicationContext
+        appContext.app.graph.appScope.launch(Dispatchers.IO) { dismiss(appContext, features) }
+    }
+
     /** The user closed the notice: those features are not reported again until they are granted and turned off once more. */
     @Synchronized
     fun dismiss(context: Context, features: Set<JitFeature>) {
@@ -117,7 +134,7 @@ fun rememberPermissionRevokedNotice(gate: PermissionGateState): (@Composable () 
     val survey by context.app.graph.state.collectAsStateWithLifecycle()
     // Back from the system settings (or the system dialog): look again, so a granted permission clears the card.
     LifecycleResumeEffect(Unit) {
-        PermissionWatch.refresh(context)
+        PermissionWatch.refreshAsync(context)
         onPauseOrDispose { }
     }
     val features = PermissionRevocation.toReport(revoked)
@@ -127,8 +144,8 @@ fun rememberPermissionRevokedNotice(gate: PermissionGateState): (@Composable () 
     return {
         PermissionRevokedCard(
             features, surveyRunning = running,
-            onFix = { gate.ask(*features.toTypedArray()) { PermissionWatch.refresh(context) } },
-            onDismiss = { PermissionWatch.dismiss(context, all) },
+            onFix = { gate.ask(*features.toTypedArray()) { PermissionWatch.refreshAsync(context) } },
+            onDismiss = { PermissionWatch.dismissAsync(context, all) },
         )
     }
 }

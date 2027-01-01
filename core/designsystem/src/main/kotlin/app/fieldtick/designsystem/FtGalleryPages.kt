@@ -190,7 +190,7 @@ internal fun GalleryLabelsAndMisc() {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
             FtValueTile("12 345", "Counts per second", Modifier.weight(1f))
-            FtValueTile("2.4", "× background", Modifier.weight(1f), tones = ftToneColors(FtTone.Warn), onInfo = {})
+            FtValueTile("2.4", "×\u00A0bg", Modifier.weight(1f), tones = ftToneColors(FtTone.Warn), onInfo = {})
             FtValueTile("1.5x", "Exaggeration", Modifier.weight(1f), labelLines = 1)
         }
     }

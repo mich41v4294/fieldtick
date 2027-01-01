@@ -4,31 +4,110 @@ from wf.common import _disc, _radial, _level_bands  # noqa: F401
 
 
 # ---------------------------------------------------------------------------------------------------------
-# Classic face: digital numerals inside an analog-style dial (perimeter ticks, a seconds line), complications that
-# blend into the dial: no cards, no boxes, text only; a slot that is empty draws nothing (its tap target stays).
+# Classic face: a classy digital face inside an analog-style dial. Fine bevelled tick ring (two-tone minute track, inlaid hour
+# batons, a double index at 12), quiet unlabelled complications, a hairline seconds circle with a travelling dash, a thin
+# progress sub-ring (a slot: any ranged complication) and a small dial signature. No 6 o'clock tick (the system tray sits there).
 # ---------------------------------------------------------------------------------------------------------
+
+# Time per font option: (size, weight, letter spacing in em, y offset). Tuned so that every option looks deliberate: the thin and
+# condensed families are tall and light, the mono family is wide and gets a smaller size.
+TIME_STYLE = {
+    "system": (104, "LIGHT", -0.02, 0),
+    "thin": (108, "NORMAL", -0.01, -2),
+    "light": (108, "NORMAL", -0.02, 0),
+    "condensed": (120, "NORMAL", 0.0, -2),
+    "serif": (100, "NORMAL", -0.01, 2),
+    "mono": (88, "LIGHT", -0.04, 4),
+}
+# Small text (date, signature) weight / tracking per font.
+SMALL_STYLE = {"system": ("MEDIUM", 0.10), "thin": ("MEDIUM", 0.10), "light": ("MEDIUM", 0.10), "condensed": ("MEDIUM", 0.12),
+               "serif": ("NORMAL", 0.10), "mono": ("NORMAL", 0.02)}
+
+TIME_BOX = (35, 136, 380, 128)
+
+
+def time_block(x):
+    """The digital time, one DigitalClock per font option with its own size / weight / tracking. Ambient: dimmed (thin strokes, no fill)."""
+    bx, by, bw, bh = TIME_BOX
+
+    def clock(fid):
+        size, weight, spacing, dy = TIME_STYLE[fid]
+        family, wt = font_attrs(fid, size, "NORMAL")
+        if fid in ("system", "mono"):
+            wt = weight
+        x.open(f'<DigitalClock x="{bx}" y="{by + dy}" width="{bw}" height="{bh}">')
+        x.open(f'<TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="{bw}" height="{bh}">')
+        x.add('<Variant mode="AMBIENT" target="alpha" value="200"/>')
+        x.open(f'<Font family="{family}" size="{size}" color="{T("time")}" weight="{wt}" letterSpacing="{spacing}">')
+        x.close("Font")
+        x.close("TimeText")
+        x.close("DigitalClock")
+    font_switch(x, clock)
+
+
+def small_text(x, name, bx, by, bw, bh, fmt, size, colour, align="CENTER", upper=True, ambient_alpha=200):
+    """Small text (date, signature): tracked capitals in the font option, [fmt] = (format, [expressions])."""
+    tpl, params = fmt
+
+    def one(fid):
+        family, wt = font_attrs(fid, size, "NORMAL")
+        weight, spacing = SMALL_STYLE[fid]
+        if fid != "serif" and fid != "mono":
+            wt = weight
+        x.open(f'<PartText name="{name}" x="{round(bx)}" y="{round(by)}" width="{round(bw)}" height="{round(bh)}">')
+        x.open(f'<Text align="{align}" ellipsis="TRUE">')
+        x.open(f'<Font family="{family}" size="{size}" color="{colour}" weight="{wt}" letterSpacing="{spacing}">')
+        body = "<Template>" + tpl + "".join(f'<Parameter expression="{p}"/>' for p in params) + "</Template>"
+        x.add(f"<Upper>{body}</Upper>" if upper else body)
+        x.close("Font")
+        x.close("Text")
+        if ambient_alpha is not None:
+            x.add(f'<Variant mode="AMBIENT" target="alpha" value="{ambient_alpha}"/>')
+        x.close("PartText")
+    font_switch(x, one)
+
+
+def pd_alpha(x, name, body, alpha):
+    x.open(f'<PartDraw name="{name}" x="0" y="0" width="{W}" height="{W}" alpha="{alpha}">')
+    body()
+    x.add('<Variant mode="AMBIENT" target="alpha" value="0"/>')
+    x.close("PartDraw")
+
 
 def generate():
     x = begin("classic", "DIGITAL", switches=("seconds", "date", "ticks"))
 
-    # Perimeter: fine dim minute ticks, long hairline hour ticks, a double index at 12, none at 6 (the system tray sits
-    # there), a hairline circle with a short champagne dash that travels along it with the seconds.
-    R_OUT, R_MIN, R_HOUR, R_SEC = 215, 209, 190, 182
-    switch(x, "ticks", lambda: tick_ring(x, "minute_ticks", R_OUT, R_MIN, T("minute_tick"), 1.0, skip=tuple(range(0, 60, 5)),
-                                        ambient_alpha=0))
+    # ---- Perimeter -----------------------------------------------------------------------------------------------
+    R_OUT, R_MIN, R_HOUR, R_SEC = 215, 208.5, 193, 182
+
+    def minute_ticks():
+        for i in range(60):
+            if i % 5 == 0:
+                continue
+            a = i * 6
+            line(x, *polar(R_OUT, a), *polar(R_MIN, a), T("minute_tick"), 1.2, "BUTT")
+    def minute_tips():  # lit outer tip of every minute tick: a two-tone track (label colour at alpha 200 so it stays subtle)
+        for i in range(60):
+            if i % 5:
+                line(x, *polar(R_OUT, i * 6), *polar(R_OUT - 2.4, i * 6), T("label"), 1.2, "BUTT")
+    switch(x, "ticks", lambda: part_draw(x, "minute_ticks", minute_ticks, ambient_alpha=0))
+    switch(x, "ticks", lambda: pd_alpha(x, "minute_tips", minute_tips, 200))
 
     def hour_ticks():
         for i in range(12):
             if i == 6:
                 continue
+            a = i * 30
             if i == 0:  # double index
-                for off in (-3.2, 3.2):
-                    sx, sy = polar(R_OUT, off * 0.9)
-                    ex, ey = polar(R_HOUR - 4, off * 0.9)
-                    line(x, sx, sy, ex, ey, T("hour_tick"), 2.4, "BUTT")
+                for off in (-3.4, 3.4):
+                    line(x, *polar(R_OUT, off * 0.9), *polar(R_HOUR - 3, off * 0.9), T("hour_tick"), 2.6, "BUTT")
+                    line(x, *polar(R_OUT, off * 0.9), *polar(R_HOUR + 8, off * 0.9), T("time"), 1.0, "BUTT")
             else:
-                line(x, *polar(R_OUT, i * 30), *polar(R_HOUR, i * 30), T("hour_tick"), 1.8, "BUTT")
+                inner = R_HOUR - (7 if i % 3 == 0 else 0)  # quarter hours are longer
+                line(x, *polar(R_OUT, a), *polar(inner, a), T("hour_tick"), 3.4 if i % 3 == 0 else 2.6, "BUTT")
+                line(x, *polar(R_OUT, a), *polar(inner + 7, a), T("time"), 1.0, "BUTT")  # inlaid highlight
     switch(x, "ticks", lambda: part_draw(x, "hour_ticks", hour_ticks, ambient_alpha=150))
+
     def seconds():
         part_draw(x, "seconds_track", lambda: x.add(
             f'<Ellipse x="{f(C - R_SEC)}" y="{f(C - R_SEC)}" width="{f(2 * R_SEC)}" height="{f(2 * R_SEC)}">'
@@ -36,21 +115,42 @@ def generate():
         seconds_dash(x, R_SEC)
     switch(x, "seconds", seconds)
 
-    # Time (thin numerals by default) and the date under it.
-    time_text(x, 40, 138, 370, 116, CLASSIC_TIME_SIZE)
-    switch(x, "date", lambda: date_text(x, 100, 250, 250, 30, SZ_QUIET, "dim"))
+    # ---- Time, date and signature -----------------------------------------------------------------------------------
+    time_block(x)
 
-    # Quiet complications, like engravings: one dim line, the value with its unit as a suffix, no title, no box. Ranged
-    # values add a short hairline gauge under the text. Empty slots draw nothing; their tap target stays.
+    def date():
+        small_text(x, "weekday", 36, 252, 178, 30, ("%s", ["[DAY_OF_WEEK_S]"]), 22, T("dim"), align="END")
+        part_draw(x, "date_rule", lambda: line(x, C, 258, C, 278, T("minute_tick"), 1.4, "BUTT"), ambient_alpha=0)
+        small_text(x, "daymonth", 236, 252, 178, 30, ("%d %s", ["[DAY]", "[MONTH_S]"]), 22, T("date"), align="START")
+    switch(x, "date", date)
+    switch(x, "ticks", lambda: small_text(x, "signature", 125, 366, 200, 26, ("FIELDTICK", []), 18, T("hour_tick"),
+                                          ambient_alpha=0))
+
+    # ---- Thin progress sub-ring (a slot): 300 degrees from 7 o'clock, open at the bottom under the tray -------------
+    R_RING, S0, SW = 176, 210, 300
+
+    def ring_body(fr):
+        def body():
+            part_draw(x, "ring_track", lambda: x.add(
+                f'<Arc centerX="{C}" centerY="{C}" width="{2 * R_RING}" height="{2 * R_RING}" startAngle="{S0}" endAngle="{S0 + SW}">'
+                f'<Stroke color="{T("minute_tick")}" thickness="2" cap="ROUND"/></Arc>'), ambient_alpha=0)
+            part_draw(x, "ring_lit", lambda: x.add(
+                f'<Arc centerX="{C}" centerY="{C}" width="{2 * R_RING}" height="{2 * R_RING}" startAngle="{S0}" endAngle="{S0 + 1}">'
+                f'<Stroke color="{T("accent")}" thickness="2.6" cap="ROUND"/>'
+                f'<Transform target="endAngle" value="{S0} + 1 + {SW - 1} * clamp({fr}, 0, 1)"/></Arc>'), ambient_alpha=0)
+        return body
+    ring_shape = (f'<BoundingArc centerX="{C}" centerY="{C}" width="{2 * (R_RING + 8)}" height="{2 * (R_RING + 8)}" thickness="16" '
+                  f'startAngle="{S0}" endAngle="{S0 + SW}"/>')
+    slot(x, 5, "dose_ring", "slot_dose_ring", (0, 0, W, W), RING_TYPES, P_DOSE, "RANGED_VALUE",
+         lambda t: ring_body(GFRACTION if t == "GOAL_PROGRESS" else FRACTION), shape=ring_shape,
+         fallback=("WATCH_BATTERY", "RANGED_VALUE"))
+
+    # ---- Quiet complications ---------------------------------------------------------------------------------------------
     rw, rh = 190, 44
     bw, bh = 132, 52
-    sx_, sy_ = polar(128, 210)
-    dx_, dy_ = polar(128, 150)
-    comp_slot(x, 0, "dose_rate", "slot_dose_rate", (C - rw / 2, 78, rw, rh), "rate", "quiet", shape=rounded(rw, rh, 18), icon=34)
-    comp_slot(x, 2, "status", "slot_status", (round(sx_ - bw / 2), round(sy_ - bh / 2), bw, bh), "status", "quiet",
-              shape=rounded(bw, bh, 18), icon=34)
-    comp_slot(x, 1, "dose", "slot_dose", (round(dx_ - bw / 2), round(dy_ - bh / 2), bw, bh), "dose", "quiet",
-              shape=rounded(bw, bh, 18), icon=34)
+    comp_slot(x, 0, "dose_rate", "slot_dose_rate", (C - rw / 2, 72, rw, rh), "rate", "quiet", shape=rounded(rw, rh, 18), icon=34)
+    comp_slot(x, 2, "status", "slot_status", (round(C + 62 - bw / 2), 298, bw, bh), "status", "quiet", shape=rounded(bw, bh, 18), icon=34)
+    comp_slot(x, 1, "dose", "slot_dose", (round(C - 62 - bw / 2), 298, bw, bh), "dose", "quiet", shape=rounded(bw, bh, 18), icon=34)
     level_band(x, 3, width=5)
-    level_badge(x, 4, (358, 204, 46, 42))
+    level_badge(x, 4, (352, 204, 42, 42))
     return end(x)

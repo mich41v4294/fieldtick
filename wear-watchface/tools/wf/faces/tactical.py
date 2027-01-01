@@ -79,6 +79,8 @@ def bezel(x):
     switch(x, "seconds", sweep)
 
 
+# TEMPORARY LOCAL WRAPPERS (hero_arc, hud_pill): delete them when the library's slot_edge_arc(show="value_title") and
+# slot_pill(title=...) are merged, and call those from generate() instead.
 def hero_arc(x, sid, name, display, kind="rate"):
     """The dose-rate hero: value and unit (TEXT and TITLE of the data) along the top of the bezel in the `title` role, with the thin
     rim gauge of a ranged value outside it. Small images appear at the middle of the arc; the tap area is the arc band."""

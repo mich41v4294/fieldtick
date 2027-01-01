@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Share
@@ -58,6 +59,26 @@ private fun Wrap(content: @Composable () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(FtSpacing.s),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) { content() }
+}
+
+/** FtTimeline: the full form (a sheet row) and the compact floating pill, with a close control. */
+@Composable
+internal fun GalleryTimeline() {
+    val stops = listOf(
+        FtTimelineStop("1876\u20131880", "Military survey"),
+        FtTimelineStop("1953", "Orthophoto"),
+        FtTimelineStop("1988", "Orthophoto"),
+        FtTimelineStop("2003", "Orthophoto"),
+        FtTimelineStop("2015", "Orthophoto"),
+    )
+    var selected by remember { mutableIntStateOf(1) }
+    FtSection(header = "Timeline", supporting = "Discrete stops: tap a chip, drag the scrubber, or adjust with TalkBack. The compact form floats over the map.") {
+        FtTimeline(stops, selected, { selected = it }, title = "Imagery year")
+        FtTimeline(
+            stops, selected, { selected = it }, compact = true, title = "Imagery year",
+            trailing = { FtIconButton(Icons.Rounded.Close, "Close", onClick = {}) },
+        )
+    }
 }
 
 @Composable

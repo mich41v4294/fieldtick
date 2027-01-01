@@ -97,6 +97,8 @@ object SettingsRegistry {
         /** Map tab: the geology overlay (Macrostrat bedrock) and its opacity; off until switched on. */
         const val MAP_SHOW_GEOLOGY = false
         const val MAP_GEOLOGY_OPACITY = 0.6f
+        /** Map tab: the Czech protected-areas overlay (AOPK ČR: protected areas and Natura 2000); off until switched on. */
+        const val MAP_SHOW_PROTECTED_AREAS = false
         /** Map tab: the row of quick switches under the top bar. */
         const val MAP_QUICK_CHIPS = true
         /** Map tab: the pinned quick switches, comma-separated layer ids (at most four; empty = none pinned). */
@@ -105,6 +107,12 @@ object SettingsRegistry {
         const val MAP_SECTIONS = ""
         /** Map tab: the on-map legend is open (it starts collapsed to a small pill). */
         const val MAP_LEGEND_OPEN = false
+        /** Map tab: the historic imagery layer is on, the epoch (catalogue id, empty = none chosen yet) and its opacity. */
+        const val MAP_SHOW_HISTORIC = false
+        const val MAP_HISTORIC_EPOCH = ""
+        const val MAP_HISTORIC_OPACITY = 0.85f
+        /** Map tab: keep the current roads, boundaries and labels of the base map on top of the historic imagery. */
+        const val MAP_HISTORIC_ROADS = true
         /** Map tab: the tilted 3D view (tilted camera over relief shading) is on. The camera tilt itself is not remembered. */
         const val MAP_3D_ENABLED = false
         /** Map tab: relief strength of the tilted 3D view, 1x to 3x. */
@@ -321,10 +329,15 @@ object SettingsRegistry {
         ui("mapLidarOpacity", SettingType.FLOAT, UiDefaults.MAP_LIDAR_OPACITY, emptyList(), "settings_title"),
         ui("mapShowGeology", SettingType.BOOLEAN, UiDefaults.MAP_SHOW_GEOLOGY, emptyList(), "settings_title"),
         ui("mapGeologyOpacity", SettingType.FLOAT, UiDefaults.MAP_GEOLOGY_OPACITY, emptyList(), "settings_title"),
+        ui("mapShowProtectedAreas", SettingType.BOOLEAN, UiDefaults.MAP_SHOW_PROTECTED_AREAS, emptyList(), "settings_title"),
         ui("mapQuickChips", SettingType.BOOLEAN, UiDefaults.MAP_QUICK_CHIPS, emptyList(), "settings_title"),
         ui("mapPinnedLayers", SettingType.STRING, UiDefaults.MAP_PINNED_LAYERS, emptyList(), "settings_title"),
         ui("mapSections", SettingType.STRING, UiDefaults.MAP_SECTIONS, emptyList(), "settings_title"),
         ui("mapLegendOpen", SettingType.BOOLEAN, UiDefaults.MAP_LEGEND_OPEN, emptyList(), "settings_title"),
+        ui("mapShowHistoric", SettingType.BOOLEAN, UiDefaults.MAP_SHOW_HISTORIC, emptyList(), "settings_title"),
+        ui("mapHistoricEpoch", SettingType.STRING, UiDefaults.MAP_HISTORIC_EPOCH, emptyList(), "settings_title"),
+        ui("mapHistoricOpacity", SettingType.FLOAT, UiDefaults.MAP_HISTORIC_OPACITY, emptyList(), "settings_title"),
+        ui("mapHistoricRoads", SettingType.BOOLEAN, UiDefaults.MAP_HISTORIC_ROADS, emptyList(), "settings_title"),
         ui("map3dEnabled", SettingType.BOOLEAN, UiDefaults.MAP_3D_ENABLED, emptyList(), "settings_title"),
         ui("map3dExaggeration", SettingType.FLOAT, UiDefaults.MAP_3D_EXAGGERATION, emptyList(), "settings_title"),
         // Car mode (set on the car screen's own options, not in Settings): bin length, "too fast" speed, voice cues, suggestion.

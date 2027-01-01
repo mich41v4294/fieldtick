@@ -33,6 +33,7 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 | Text input | `FtTextField` (label, error in `supportingText`, keyboard type and IME action set for the content); search: `FtSearchField` |
 | Switch, checkbox, radio outside a list row | `FtSwitch` / `FtCheckbox` / `FtRadioButton` (pass `null` as the change callback inside a row or container that handles the tap); a labelled row: `FtSwitchRow` / `FtCheckboxRow` / `FtRadioRow` |
 | Value on a range | `FtSlider` (snaps, ticks on every stop; give it a `description` and `valueDescription`); two handles: `FtRangeSlider`; with a label row: `FtSliderRow` |
+| Pick one of several dated or ordered stops (imagery years) | `FtTimeline` (stops as `FtTimelineStop(label, supporting)`, oldest first; the full form in a sheet shows a scrolling chip row and a scrubber, `compact = true` is the floating pill for over the map with a `trailing` close button; the scrubber is an `FtSlider`, so it ticks per stop and TalkBack announces "1953, Orthophoto" and adjusts one stop per gesture; use `FtSlider` for a continuous value and `FtSegmented` for 2 to 4 options) |
 | Filter that narrows a list | `FtFilterChip` |
 | Compact button that does something (open a link, run an action) | `FtActionChip` (leading icon, sunlight outline; a state that is only read is `FtStatusChip` or `FtTag`, never a chip that does nothing) |
 | Notification marker on a nav icon or a row | `FtBadge` (dot or short count; pair with Material's `BadgedBox` so it overlaps its anchor) |

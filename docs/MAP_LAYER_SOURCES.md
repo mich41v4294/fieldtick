@@ -101,3 +101,27 @@ track features, secure GPX parsing, GeoJSON parsing, and a generic GeoJSON outpu
 map-overlay plugin contract. The provider registry above contains no user-content or mining-specific
 records. Final integration should connect the generic import model and UI to this parser/output path
 rather than creating a second mining-only map implementation.
+
+## Historic imagery (timeline layer)
+
+Researched 2027-01-01. The layer is a switch under Layers › Base map › Historic imagery (off by default) with a timeline of
+years; the catalogue is `HistoricSources` (feature/map), tiles go through the map proxy route `historic/<id>/{z}/{x}/{y}`, which
+allows only catalogue epochs. Only EPSG:3857 services can be listed (the app does not reproject).
+
+**Shipped**
+
+| Source | Years | Licence |
+|---|---|---|
+| ČÚZK archival orthophoto, WMS `geoportal.cuzk.gov.cz/geoserver/wms_ortofoto_archiv/wms`, one layer per year | 1998-2023, each year only over part of Czechia (footprints baked in; 1998-2001 black and white) | Open data since 2023-07-01 ("Zásady užívání dat a služeb ZÚ", §1.2 and §7.3: network services free, overload may be blocked); attribution "© ČÚZK" |
+| ČÚZK Ortofoto ČR, WMTS GoogleMapsCompatible `ags.cuzk.gov.cz/arcgis1/rest/services/ORTOFOTO_WM` | current ("Today") | same |
+
+**Not shipped**
+
+- CENIA III. military survey 1876-1880 (`gis.cenia.cz/mapcache/III_vojenske_mapovani`): WMTS and WMS offer only EPSG:5514
+  (S-JTSK, 512 px tiles, levels 0-12), and the licence record could not be verified. It needs an on-device S-JTSK to Web Mercator
+  reprojection (Krovak projection plus datum shift, a tile-warping proxy with a cache; the repo has no S-JTSK code), estimated at
+  a few days with tests against control points. The entry exists in `HistoricSources` as `HistoricTileSource.ReprojectedWmts` with `enabled = false`; the reprojecting
+  provider plugs into the `historic` proxy route. Do not enable before the licence is confirmed and the provider is wired.
+- UJEP Laboratoř geoinformatiky old maps (I.-III. military survey, stable cadastre): no public endpoint, permission needed.
+- ZBGIS Slovakia historical orthophoto: servers answered 503, unverified; retry later.
+- Mapire/Arcanum: paid.

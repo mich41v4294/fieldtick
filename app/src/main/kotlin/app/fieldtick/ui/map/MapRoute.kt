@@ -143,6 +143,7 @@ import app.fieldtick.map.StartFraming
 import app.fieldtick.map.ui.AttributionDialog
 import app.fieldtick.map.ui.CustomMapPlugin
 import app.fieldtick.map.ui.GeologyMapPlugin
+import app.fieldtick.map.ui.HistoricImageryPlugin
 import app.fieldtick.map.ui.HistoryHeatPlugin
 import app.fieldtick.map.ui.LidarMapPlugin
 import app.fieldtick.map.ui.MapCompassButton
@@ -182,6 +183,8 @@ import app.fieldtick.ui.map.layers.BaseMapFab
 import app.fieldtick.ui.map.layers.BaseMapPage
 import app.fieldtick.ui.map.layers.BaseMapPillButton
 import app.fieldtick.ui.map.layers.GeologyControls
+import app.fieldtick.ui.map.layers.HistoricControls
+import app.fieldtick.ui.map.layers.HistoricMapControl
 import app.fieldtick.ui.map.layers.LayerButtons
 import app.fieldtick.ui.map.layers.LayerControls
 import app.fieldtick.ui.map.layers.LayerSnapshot
@@ -1007,10 +1010,17 @@ internal fun MapContent(
             else if (geologyId.state != GeologyCardState.Hidden) geologyId.dismiss()
         }
     }
-    val plugins = remember(communityPlugins, lidarPlugin, customPlugin, optionalPlugins, historyPlugin, groupPlugin, coverage, terrain3d, revisitPlugin, peakPlugin, geologyPlugin) {
+    // Historic imagery (timeline): one epoch at a time, the one the shared prefs choose (or the nearest year available in view).
+    var liveHistoricOpacity by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(layerPrefs.historicOpacity) { liveHistoricOpacity = null }
+    val historicControls = HistoricControls.of(layerPrefs, heatViewport, onLayerPrefs, { liveHistoricOpacity = it }, liveHistoricOpacity ?: layerPrefs.historicOpacity)
+    val historicEpoch = if (historicControls.enabled) historicControls.effective else null
+    val historicPlugin = remember(historicEpoch?.id, historicControls.roadsOnTop) { historicEpoch?.let { HistoricImageryPlugin(it, historicControls.roadsOnTop) } }
+    SideEffect { historicPlugin?.opacity = historicControls.opacity }
+    val plugins = remember(communityPlugins, lidarPlugin, customPlugin, optionalPlugins, historyPlugin, groupPlugin, coverage, terrain3d, revisitPlugin, peakPlugin, geologyPlugin, historicPlugin) {
         // The coverage plugin goes last: it draws on top and gets the taps first while an area is being drawn.
         // The geology overlay goes first: its layer sits lowest and its tap handler runs last, so everything else wins the tap.
-        listOfNotNull(geologyPlugin) + listOf(terrain3d.mapPlugin) + communityPlugins + listOfNotNull(lidarPlugin) + customPlugin + optionalPlugins + historyPlugin + groupPlugin + revisitPlugin + peakPlugin + listOfNotNull(coverage?.plugin)
+        listOfNotNull(geologyPlugin, historicPlugin) + listOf(terrain3d.mapPlugin) + communityPlugins + listOfNotNull(lidarPlugin) + customPlugin + optionalPlugins + historyPlugin + groupPlugin + revisitPlugin + peakPlugin + listOfNotNull(coverage?.plugin)
     }
     val optionalAttributions = MapLayerProviders.enabled(layers.toLayerSelection())
         .filterNot { provider ->
@@ -1058,7 +1068,9 @@ internal fun MapContent(
         )
     } else emptyList()
     val geologyAttributions = if (geologyOn) listOf(Attribution(stringResource(R.string.ft_geo_attribution), "https://tiles.macrostrat.org/")) else emptyList()
-    val attributions = (community.attributions() + lidarAttributions + optionalAttributions + geologyAttributions).distinct()
+    val historicLanguage = app.fieldtick.ui.map.layers.historicLanguage()
+    val historicAttributions = historicEpoch?.let { listOf(Attribution(it.attribution.resolve(historicLanguage), it.attributionUrl)) }.orEmpty()
+    val attributions = (community.attributions() + lidarAttributions + optionalAttributions + geologyAttributions + historicAttributions).distinct()
     var showMapData by rememberSaveable { mutableStateOf(false) }
     // An area tool, the plan preview or the saved-areas list took over: the layers sheet makes room for it.
     LaunchedEffect(coverage?.ui?.mode, coverage?.ui?.areasOpen) {
@@ -1279,6 +1291,10 @@ internal fun MapContent(
                     val chips = QuickChips.visible(layerPrefs.pinned, snapshot.hasContent, layerPrefs.quickChips)
                     if (chips.isNotEmpty()) QuickChipRow(layerControls, chips, onMore = { showLayers = true; layersPageState = LayersPage.PROSPECTING })
                 }
+                // The historic imagery timeline: same state as the layers sheet (it hides while the sheet is open and shows there).
+                if (!searching && !sheetOpen && historicControls.showOnMap) {
+                    HistoricMapControl(historicControls, Modifier.fillMaxWidth().semantics { testTag = "map_historic_timeline" })
+                }
                 if (controller.loadProblem && !searching) MapLoadBanner(controller, currentBaseMap = state.baseMap, onUseBaseMap = onBaseMapStyle)
                 if (groupStrip != null && !searching) {
                     app.fieldtick.groupui.ui.GroupStrip(
@@ -1353,6 +1369,7 @@ internal fun MapContent(
                                 extraTerrainControls = {
                                     Terrain3dSection(terrain3d, terrain3dEnabled, terrain3dExaggeration, { on -> onTerrain3d(on, terrain3dExaggeration) }, { v -> onTerrain3d(terrain3dEnabled, v) }, glove)
                                 },
+                                historic = historicControls,
                             )
                         },
                         prospecting = {

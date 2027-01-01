@@ -163,6 +163,10 @@ data class MapLayerPrefs(
     val pinned: List<ProspectingLayer> = QuickChips.DEFAULT,
     val sections: Map<String, Boolean> = emptyMap(),
     val legendOpen: Boolean = false,
+    val historic: Boolean = false,
+    val historicEpoch: String = "",
+    val historicOpacity: Float = HISTORIC_DEFAULT,
+    val historicRoads: Boolean = true,
 ) {
     /** Merge into the sheet's [MapLayers] (the satellite switch is derived from the base map, not stored). */
     fun toLayers(satellite: Boolean) = MapLayers(
@@ -178,6 +182,7 @@ data class MapLayerPrefs(
         const val LIDAR_DEFAULT = 0.65f
         const val LIDAR_MIN = 0.2f
         const val GEOLOGY_DEFAULT = 0.6f
+        const val HISTORIC_DEFAULT = 0.85f
 
         fun parseSections(stored: String): Map<String, Boolean> = stored.split(',').mapNotNull {
             val (id, v) = it.split(':').takeIf { p -> p.size == 2 } ?: return@mapNotNull null
@@ -195,6 +200,8 @@ fun UiPrefs.mapLayerPrefs() = MapLayerPrefs(
     geology = mapShowGeology, geologyOpacity = mapGeologyOpacity.coerceIn(MapLayerPrefs.LIDAR_MIN, 1f),
     quickChips = mapQuickChips, pinned = QuickChips.parse(mapPinnedLayers),
     sections = MapLayerPrefs.parseSections(mapSections), legendOpen = mapLegendOpen,
+    historic = mapShowHistoric, historicEpoch = mapHistoricEpoch,
+    historicOpacity = mapHistoricOpacity.coerceIn(MapLayerPrefs.LIDAR_MIN, 1f), historicRoads = mapHistoricRoads,
 )
 
 fun UiPrefs.withMapLayerPrefs(p: MapLayerPrefs) = copy(
@@ -204,6 +211,8 @@ fun UiPrefs.withMapLayerPrefs(p: MapLayerPrefs) = copy(
     mapShowGeology = p.geology, mapGeologyOpacity = p.geologyOpacity.coerceIn(MapLayerPrefs.LIDAR_MIN, 1f),
     mapQuickChips = p.quickChips, mapPinnedLayers = QuickChips.serialize(p.pinned),
     mapSections = MapLayerPrefs.serializeSections(p.sections), mapLegendOpen = p.legendOpen,
+    mapShowHistoric = p.historic, mapHistoricEpoch = p.historicEpoch,
+    mapHistoricOpacity = p.historicOpacity.coerceIn(MapLayerPrefs.LIDAR_MIN, 1f), mapHistoricRoads = p.historicRoads,
 )
 
 /**

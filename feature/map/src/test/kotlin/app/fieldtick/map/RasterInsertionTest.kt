@@ -1,0 +1,57 @@
+package app.fieldtick.map
+
+import com.google.common.truth.Truth.assertThat
+import org.junit.Test
+
+class RasterInsertionTest {
+    private fun fill(id: String) = StyleLayerRef(id, isSymbol = false)
+    private fun label(id: String) = StyleLayerRef(id, isSymbol = true)
+
+    /** The order of the OpenFreeMap styles, trimmed, with FieldTick's own layers at the end. */
+    private val style = listOf(
+        fill("background"), fill("park"), fill("landuse_residential"), fill("water"), fill("waterway_tunnel"),
+        fill("fieldtick-hillshade"), fill("building"),
+        fill("tunnel_minor"), fill("road_minor"), fill("road_trunk_primary"), fill("bridge_motorway"), fill("boundary_2"),
+        label("waterway_line_label"), label("poi_r20"), label("place_label_city"),
+        fill("fieldtick-heat"), fill("fieldtick-track-casing"), fill("fieldtick-track"),
+    )
+
+    @Test fun `with current roads kept the raster goes below the first road and above land cover, water and hillshade`() {
+        assertThat(RasterInsertion.anchorFor(style, true, "fieldtick-heat")).isEqualTo("tunnel_minor")
+    }
+
+    @Test fun `without them the raster goes just below FieldTick's own content`() {
+        assertThat(RasterInsertion.anchorFor(style, false, "fieldtick-heat")).isEqualTo("fieldtick-heat")
+    }
+
+    @Test fun `our own layers and the waterway tunnel are never the road anchor`() {
+        assertThat(RasterInsertion.isBaseRoadOrLabel(fill("fieldtick-hillshade"))).isFalse()
+        assertThat(RasterInsertion.isBaseRoadOrLabel(fill("waterway_tunnel"))).isFalse()
+        assertThat(RasterInsertion.isBaseRoadOrLabel(fill("water"))).isFalse()
+        assertThat(RasterInsertion.isBaseRoadOrLabel(fill("road_minor"))).isTrue()
+        assertThat(RasterInsertion.isBaseRoadOrLabel(label("anything"))).isTrue()
+    }
+
+    @Test fun `a style with labels only anchors below the first label`() {
+        val s = listOf(fill("background"), fill("water"), label("place_label"), fill("fieldtick-track"))
+        assertThat(RasterInsertion.anchorFor(s, true, "fieldtick-track")).isEqualTo("place_label")
+    }
+
+    @Test fun `no roads or labels falls back to our own content, then to the top`() {
+        val s = listOf(fill("background"), fill("water"), fill("fieldtick-track"))
+        assertThat(RasterInsertion.anchorFor(s, true, "fieldtick-track")).isEqualTo("fieldtick-track")
+        assertThat(RasterInsertion.anchorFor(listOf(fill("background")), true, "fieldtick-track")).isNull()
+        assertThat(RasterInsertion.anchorFor(listOf(fill("background")), false, null)).isNull()
+    }
+
+    @Test fun `a road that is drawn above our own content does not move the raster up`() {
+        val s = listOf(fill("background"), fill("fieldtick-track"), fill("road_minor"))
+        assertThat(RasterInsertion.anchorFor(s, true, "fieldtick-track")).isEqualTo("fieldtick-track")
+    }
+
+    @Test fun `an own content layer the style lacks counts as none`() {
+        val s = listOf(fill("background"), fill("road_minor"))
+        assertThat(RasterInsertion.anchorFor(s, true, "fieldtick-track")).isEqualTo("road_minor")
+        assertThat(RasterInsertion.anchorFor(s, false, "fieldtick-track")).isNull()
+    }
+}

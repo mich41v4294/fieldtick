@@ -1,6 +1,6 @@
 # Zásady ochrany osobních údajů FieldTick
 
-*Datum účinnosti: 29. 12. 2026. Další jazyky: [English](PRIVACY.md), [Slovenčina](PRIVACY.sk.md).*
+*Datum účinnosti: 1. 1. 2027. Další jazyky: [English](PRIVACY.md), [Slovenčina](PRIVACY.sk.md).*
 
 **Stručně: FieldTick o vás neshromažďuje žádné údaje. Nejsou zde žádné účty, analytika, reklamy ani hlášení o pádech a vývojář neprovozuje žádný server, na který by aplikace cokoli posílala.**
 
@@ -34,7 +34,7 @@ Tato spojení vedou přímo z vašeho zařízení ke jmenované službě. Nevedo
 
 | Kdy | Cíl | Co se odesílá |
 |---|---|---|
-| Prohlížíte mapu | Servery mapových dlaždic a terénu: OpenFreeMap (tiles.openfreemap.org), terénní dlaždice AWS Open Data (s3.amazonaws.com) a u volitelných vrstev snímků a LiDARu, které zapnete, OpenTopoMap, EOX, ČÚZK, GKÚ/ÚGKK SR, Freemap Slovakia (jen když je LiDAR služba GKÚ nedostupná), GUGiK, BKG, basemap.at, Lechner Knowledge Center, GURS, swisstopo, IGN (Francie a Španělsko), Digitaal Vlaanderen, SPW Valonsko, britská Environment Agency, AHN (Esri Nederland) a Autonomní provincie Bolzano – Jižní Tyrolsko | Souřadnice dlaždic zobrazené oblasti |
+| Prohlížíte mapu | Servery mapových dlaždic a terénu: OpenFreeMap (tiles.openfreemap.org), terénní dlaždice AWS Open Data (s3.amazonaws.com) a u volitelných vrstev snímků a LiDARu, které zapnete, OpenTopoMap, EOX, ČÚZK, CENIA (gis.cenia.cz, historické mapy), GKÚ/ÚGKK SR, Freemap Slovakia (jen když je LiDAR služba GKÚ nedostupná), GUGiK, BKG, basemap.at, Lechner Knowledge Center, GURS, swisstopo, IGN (Francie a Španělsko), Digitaal Vlaanderen, SPW Valonsko, britská Environment Agency, AHN (Esri Nederland) a Autonomní provincie Bolzano – Jižní Tyrolsko | Souřadnice dlaždic zobrazené oblasti |
 | V plánovači prohledávání stisknete „Získat výšky pro tuto oblast“ | Státní výškové služby, jejichž pokrytí oblast obsahuje, jedna po druhé, dokud některá neodpoví daty (ČÚZK, AHN/Esri Nederland, IGN Francie, GUGiK Polsko, IGN Španělsko; poblíž hranice se může jako první zeptat služba sousedního státu a nevrátí nic) a, kde žádná neodpoví, terénní dlaždice AWS Open Data (s3.amazonaws.com) | Obdélník (bounding box) oblasti, kterou plánujete (asi o 40 m širší než oblast), tedy poloha zadaná souřadnicemi v požadavku. Jeden požadavek na oblast; odpověď se uloží do vašeho zařízení a aplikace se znovu neptá, dokud o to nepožádáte. Nic o vás ani o vašich nálezech se neodesílá |
 | Sami stáhnete oblast offline mapy | Stejné servery dlaždic | Požadavky na dlaždice zvolené oblasti |
 | Spustíte offline balíček (Offline mapy › Offline balíčky) | Servery dlaždic mapy a terénu, jejichž podmínky offline uložení povolují (obrazovka balíčku uvádí poskytovatele, kteří jsou vynecháni, a proč), výškové služby plánovače prohledávání a komunitní zdroje, které jste zapnuli (pouze čtení) | Obdélník zvolené oblasti ve formě požadavků na dlaždice, požadavku na výšky a požadavku na oblast mapy. Jen na vaše klepnutí; aplikace se znovu neptá, dokud nestisknete Aktualizovat. Nic o vás ani vašich nálezech se neodesílá a seznam balíčků zůstává ve vašem zařízení |

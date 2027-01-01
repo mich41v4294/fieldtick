@@ -132,6 +132,10 @@ object OfflineProviderTermsRegistry {
             TileProvider.OPEN_TOPO_MAP, false, TermsBasis.PROHIBITED, "https://opentopomap.org/about", D,
             "Public tile service for interactive use; bulk downloading is only tolerated if the server is not overloaded, no offline permission.",
         ),
+        OfflineProviderTerms(
+            TileProvider.CENIA, false, TermsBasis.UNVERIFIED, "https://gis.cenia.cz/", D,
+            "CENIA MapCache (III. vojenske mapovani); the licence of the service is still being confirmed, so no offline packs and the layer is off by default.",
+        ),
     )
 
     private val byProvider = ALL.associateBy { it.provider }

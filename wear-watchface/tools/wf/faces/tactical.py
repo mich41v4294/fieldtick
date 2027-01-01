@@ -9,21 +9,30 @@ import wf.common as common
 from wf.common import *  # noqa: F401,F403
 from wf.common import _level_bands  # noqa: F401
 
-# Face-specific palettes (night-vision green, desert sand) next to the library ones, in the order of THEME_SLOTS.
-# time, label, hour_tick, minute_tick, accent, hand, seconds, cover, date, dim
-TACTICAL_THEMES = {
-    "nvg": ["#8CFF72", "#52C44A", "#3FA63F", "#1B3A1B", "#7CFF6B", "#8CFF72", "#B8FF9E", "#00000000", "#6BE060", "#4FBF4F"],
-    "sand": ["#EFE3C2", "#BFAE84", "#A8955F", "#3A3222", "#D4B26A", "#EFE3C2", "#E08A3A", "#00000000", "#D9C99F", "#A89A74"],
+# Face-specific palettes (night-vision green, desert sand): exactly five colours each (the Watch Face Push limit), in the order
+# time, label, hour_tick, minute_tick, accent. The other slot names are aliases (hand = time, seconds = accent, date = label,
+# dim = label, cover = transparent) and are filled in only while the library still carries them.
+TACTICAL_5 = {
+    "nvg": ["#8CFF72", "#52C44A", "#3FA63F", "#1B3A1B", "#7CFF6B"],
+    "sand": ["#EFE3C2", "#BFAE84", "#A8955F", "#3A3222", "#D4B26A"],
 }
+_ALIAS = {"hand": "time", "seconds": "accent", "date": "label", "dim": "label", "cover": None}
+
+
+def _expand(c5):
+    base = dict(zip(("time", "label", "hour_tick", "minute_tick", "accent"), c5))
+    return [base[s] if s in base else (base[_ALIAS[s]] if _ALIAS.get(s) else "#00000000") for s in common.THEME_SLOTS]
+
+
 THEME_ORDER = ("day", "olive", "nvg", "sand", "ice", "ember", "night_red", "night_amber")
 FLAVORS = [(t, {"theme": t, "layout": "digital"}) for t in ("olive", "nvg", "sand")] + [
     ("analog", {"theme": "olive", "layout": "analog"}), ("night_red", {"theme": "night_red", "layout": "digital"}),
     ("night_amber", {"theme": "night_amber", "layout": "digital"})]
 
-SZ_T_TITLE, SZ_T_VALUE, SZ_T_HERO, SZ_T_TIME = 22, 30, 52, 92
+SZ_T_TITLE, SZ_T_VALUE, SZ_T_STATUS, SZ_T_HERO, SZ_T_TIME = 22, 28, 24, 36, 72
 
 
-def brackets(x, w, h, arm=9, thick=1.8, colour="hour_tick", ambient_alpha=0):
+def brackets(x, w, h, arm=7, thick=1.6, colour="hour_tick", ambient_alpha=0):
     """Four corner brackets framing a window (the HUD look)."""
     def body():
         for cx, cy, sx, sy in ((1, 1, 1, 1), (w - 1, 1, -1, 1), (1, h - 1, 1, -1), (w - 1, h - 1, -1, -1)):
@@ -33,8 +42,8 @@ def brackets(x, w, h, arm=9, thick=1.8, colour="hour_tick", ambient_alpha=0):
 
 
 def bar_gauge(x, w, h, frac):
-    """A thin horizontal gauge along the bottom of a window."""
-    gx0, gx1, gy = 12, w - 12, h - 4
+    """A thin horizontal gauge along the bottom of a window, inset from the brackets."""
+    gx0, gx1, gy = 16, w - 16, h - 6
     part_draw(x, "bar_track", lambda: line(x, gx0, gy, gx1, gy, T("minute_tick"), 3, "BUTT"), ambient_alpha=0, box=(0, 0, w, h))
     part_draw(x, "bar_lit", lambda: x.add(
         f'<Line startX="{f(gx0)}" startY="{gy}" endX="{f(gx0 + 1)}" endY="{gy}">'
@@ -43,29 +52,35 @@ def bar_gauge(x, w, h, frac):
         ambient_alpha=0, box=(0, 0, w, h))
 
 
-def hud_bodies(x, w, h, status=False):
-    """body_for(type) of a HUD window: brackets, a small title over a bold value, a bar for ranged data; images and long text too."""
+def hud_bodies(x, w, h, status=False, vsize=SZ_T_VALUE):
+    """body_for(type) of a HUD window: brackets, a title line, a bold value, a bar for ranged data; images and long text too.
+    Inner padding is 6 px; the value box ends above the bar."""
+    vy, vh = 22, h - 22 - 8
+
+    def title():
+        text_part(x, "title", 6, 0, w - 12, 24, ("%s", ["[COMPLICATION.TITLE]"]), SZ_T_TITLE, T("label"), LABEL_AMB,
+                  ambient_alpha=LABEL_ALPHA_AMB)
+
     def window(t, value_fn, ranged):
         def body():
             brackets(x, w, h)
-            text_part(x, "title", 6, -2, w - 12, 26, ("%s", ["[COMPLICATION.TITLE]"]), SZ_T_TITLE, T("label"), LABEL_AMB,
-                      ambient_alpha=LABEL_ALPHA_AMB)
+            title()
             value_fn()
             if ranged:
                 bar_gauge(x, w, h, GFRACTION if t == "GOAL_PROGRESS" else FRACTION)
         return body
 
     def plain_value():
-        text_part(x, "value", 6, 18, w - 12, h - 20, ("%s", ["[COMPLICATION.TEXT]"]), SZ_T_VALUE, T("time"), VALUE_AMB, weight="BOLD")
+        text_part(x, "value", 6, vy, w - 12, vh, ("%s", ["[COMPLICATION.TEXT]"]), vsize, T("time"), VALUE_AMB, weight="BOLD")
 
     def status_value():
         """Normal / no data reads in the theme colour (so Night red stays red); only a real alarm (1..4) gets the level colour
-        and a tinted plate."""
+        and a tinted plate inside the brackets."""
         def emit(colour):
             part_draw(x, "plate", lambda: x.add(
                 f'<Rectangle x="3" y="3" width="{f(w - 6)}" height="{f(h - 6)}"><Fill color="#30{colour[1:]}"/></Rectangle>'),
                 ambient_alpha=0, box=(0, 0, w, h))
-            text_part(x, "value", 6, 18, w - 12, h - 20, ("%s", ["[COMPLICATION.TEXT]"]), SZ_T_VALUE, colour, colour, weight="BOLD")
+            text_part(x, "value", 6, vy, w - 12, vh, ("%s", ["[COMPLICATION.TEXT]"]), SZ_T_STATUS, colour, colour, weight="BOLD")
         x.open("<Condition>")
         x.open("<Expressions>")
         for code in (1, 2, 3, 4):
@@ -76,7 +91,7 @@ def hud_bodies(x, w, h, status=False):
             emit(LEVEL_COLOURS[code])
             x.close("Compare")
         x.open("<Default>")
-        plain_value()
+        text_part(x, "value", 6, vy, w - 12, vh, ("%s", ["[COMPLICATION.TEXT]"]), SZ_T_STATUS, T("time"), VALUE_AMB, weight="BOLD")
         x.close("Default")
         x.close("Condition")
 
@@ -84,7 +99,7 @@ def hud_bodies(x, w, h, status=False):
         if t == "PHOTO_IMAGE":
             return photo(x, w, h)
         if t in IMAGE_TYPES:
-            return lambda: (brackets(x, w, h), image_part(x, t, w, h, 40))
+            return lambda: (brackets(x, w, h), image_part(x, t, w, h, 36))
         if t == "LONG_TEXT":
             return lambda: (brackets(x, w, h), long_text(x, w, h, "stacked")())
         if status and t == "RANGED_VALUE":
@@ -93,63 +108,18 @@ def hud_bodies(x, w, h, status=False):
     return body_for
 
 
-def hud_slot(x, sid, name, display, bounds, kind, status=None, primary_type=None):
+def hud_slot(x, sid, name, display, bounds, kind, status=None, primary_type=None, vsize=SZ_T_VALUE):
     prov, ptype, fb = KINDS[kind]
     bx, by, bw, bh = bounds
     status = (kind == "status") if status is None else status
-    slot(x, sid, name, display, bounds, list(ALL_TYPES), prov, primary_type or ptype, hud_bodies(x, bw, bh, status),
+    slot(x, sid, name, display, bounds, list(ALL_TYPES), prov, primary_type or ptype, hud_bodies(x, bw, bh, status, vsize),
          shape=f'<BoundingBox x="0" y="0" width="{f(bw)}" height="{f(bh)}"/>', fallback=fb)
-
-
-def hero_bodies(x, w, h):
-    """The hero reading: a gauge arc over the top of the slot, the unit title and a big value. Only ranged data draws the arc."""
-    cx, cy, r, start, sweep = w / 2, C - 40, 174, 320, 80   # the arc belongs to the dial circle (slot top is y=40)
-
-    def arc(frac):
-        part_draw(x, "hero_track", lambda: x.add(
-            f'<Arc centerX="{f(cx)}" centerY="{f(cy)}" width="{2 * r}" height="{2 * r}" startAngle="{start}" endAngle="{start + sweep}">'
-            f'<Stroke color="{T("minute_tick")}" thickness="9" cap="BUTT"/></Arc>'), ambient_alpha=0, box=(0, 0, w, h))
-        n = 16
-        seg = sweep / n
-        for i in range(n):
-            s0 = start + i * seg
-            part_draw(x, f"hero_seg_{i}", lambda s0=s0, i=i: x.add(
-                f'<Arc centerX="{f(cx)}" centerY="{f(cy)}" width="{2 * r}" height="{2 * r}" startAngle="{f(s0)}" endAngle="{f(s0 + 0.01)}">'
-                f'<Stroke color="{T("accent")}" thickness="9" cap="BUTT"/>'
-                f'<Transform target="endAngle" value="{f(s0)} + {f(seg - 0.7)} * clamp({frac} * {n} - {i}, 0.01, 1)"/></Arc>'),
-                ambient_alpha=0, box=(0, 0, w, h))
-        # Outline-only ambient cue: the same arc as a hairline.
-        part_draw(x, "hero_hair", lambda: x.add(
-            f'<Arc centerX="{f(cx)}" centerY="{f(cy)}" width="{2 * r}" height="{2 * r}" startAngle="{start}" endAngle="{start + sweep}">'
-            f'<Stroke color="{T("hour_tick")}" thickness="1.5" cap="BUTT"/></Arc>'), box=(0, 0, w, h))
-        common_tick_marks()
-
-    def common_tick_marks():
-        pass
-
-    def texts(value_colour=None):
-        text_part(x, "title", 10, 16, w - 20, 26, ("%s", ["[COMPLICATION.TITLE]"]), SZ_T_TITLE, T("label"), LABEL_AMB,
-                  ambient_alpha=LABEL_ALPHA_AMB)
-        text_part(x, "value", 6, 38, w - 12, 64, ("%s", ["[COMPLICATION.TEXT]"]), SZ_T_HERO, T("time"), VALUE_AMB, weight="BOLD")
-
-    def body_for(t):
-        if t == "PHOTO_IMAGE":
-            return photo(x, w, h)
-        if t in IMAGE_TYPES:
-            return lambda: image_part(x, t, w, h, 56)
-        if t == "LONG_TEXT":
-            return long_text(x, w, h, "stacked")
-        if t in ("RANGED_VALUE", "GOAL_PROGRESS"):
-            frac = GFRACTION if t == "GOAL_PROGRESS" else FRACTION
-            return lambda: (arc(frac), texts())
-        return texts
-    return body_for
 
 
 def index_triangle(x):
     """A bold filled triangle index at 12, apex pointing at the dial centre."""
     def body():
-        base_y, apex_y, half = 1, 26, 15
+        base_y, apex_y, half = 2, 22, 13
         n = 18
         for i in range(n + 1):
             y = base_y + (apex_y - base_y) * i / n
@@ -202,31 +172,76 @@ def alarm_badge(x, sid, box):
          shape=f'<BoundingBox x="0" y="0" width="{bw}" height="{bh}"/>')
 
 
+RING_R = 194   # the single ring inside the tick zone: hairline track, seconds sweep and its head
+
+
 def bezel(x):
-    """Minute ticks, heavier five-minute ticks, a segmented ring and the seconds sweep."""
+    """Tick zone (r 205..222) and one ring (r 194) that carries the seconds sweep: two concentric features, no more."""
     def ticks():
-        tick_ring(x, "minute_ticks", 222, 215, T("minute_tick"), 1.6, skip=tuple(range(0, 60, 5)), ambient_alpha=0)
-        tick_ring(x, "hour_ticks", 222, 207, T("hour_tick"), 3.4, count=12, skip=(0,), ambient_alpha=150)
+        tick_ring(x, "minute_ticks", 222, 213, T("minute_tick"), 1.6, skip=tuple(range(0, 60, 5)), ambient_alpha=0)
+        tick_ring(x, "hour_ticks", 222, 205, T("hour_tick"), 3.4, count=12, skip=(0,), ambient_alpha=150)
     switch(x, "ticks", ticks)
 
-    def ring():
-        def body():
-            for i in range(12):
-                a0 = i * 30 + 2.5
-                x.add(f'<Arc centerX="{C}" centerY="{C}" width="400" height="400" startAngle="{a0}" endAngle="{a0 + 25}">'
-                      f'<Stroke color="{T("minute_tick")}" thickness="6" cap="BUTT"/></Arc>')
-        part_draw(x, "segment_ring", body, ambient_alpha=0)
-    switch(x, "ticks", ring)
-
     def sweep():
+        part_draw(x, "seconds_track", lambda: x.add(
+            f'<Ellipse x="{C - RING_R}" y="{C - RING_R}" width="{2 * RING_R}" height="{2 * RING_R}">'
+            f'<Stroke color="{T("minute_tick")}" thickness="2"/></Ellipse>'), ambient_alpha=0)
         part_draw(x, "seconds_sweep", lambda: x.add(
-            f'<Arc centerX="{C}" centerY="{C}" width="400" height="400" startAngle="0" endAngle="1">'
+            f'<Arc centerX="{C}" centerY="{C}" width="{2 * RING_R}" height="{2 * RING_R}" startAngle="0" endAngle="1">'
             f'<Stroke color="{T("hour_tick")}" thickness="3" cap="BUTT"/>'
             f'<Transform target="endAngle" value="[SECOND] * 6 + 1"/></Arc>'), ambient_alpha=0)
-        seconds_dash(x, 200, length_deg=4, thickness=7)
-        # A two-digit seconds readout in a bracket, like a field instrument.
-        text_part(x, "seconds_readout", 376, 178, 56, 34, ("%02d", ["[SECOND]"]), 28, T("seconds"), None, ambient_alpha=0)
+        seconds_dash(x, RING_R, length_deg=4, thickness=6)
     switch(x, "seconds", sweep)
+
+
+# ---- Layout grid (450 frame): content lives inside a safe circle of radius SAFE_R (44 px inset from the edge); windows keep
+# GAP px between them, 6 px inner padding, and nothing important sits below EXCLUDE_Y (the system tray icons around 6 o'clock).
+SAFE_R, GAP, EXCLUDE_Y = 183, 8, 380
+DY = 6   # the whole stack is nudged down so the air above and below is even
+RATE = (155, 60, 140, 72)
+TIME_BOX = (60, 124 + DY, 330, 84)
+DATE_BOX = (110, 206 + DY, 230, 26)
+DOSE = (65, 244 + DY, 150, 54)
+STATUS = (235, 244 + DY, 150, 54)
+BATT = (121, 306 + DY, 102, 54)
+STEPS = (231, 306 + DY, 102, 54)
+BADGE = (60, 150, 40, 36)
+
+
+def check_layout():
+    """Bounding-box checker for the layout grid: every element inside the safe circle and above the tray zone, no overlaps, at
+    least GAP px between neighbours, and the longest texts fit their windows in the widest font (mono is the widest; 0.62 em
+    per glyph is used for every family). Raises AssertionError listing every violation."""
+    em = 0.62
+    glyph = {  # visible glyph boxes (x, y, w, h) of the content that is not a window; the time box has internal leading
+        "time": (C - 5 * em * SZ_T_TIME / 2, TIME_BOX[1] + 14, 5 * em * SZ_T_TIME, 56),
+        "date": (C - 60, DATE_BOX[1] + 3, 120, 20),
+        "badge": BADGE,
+    }
+    boxes = {"rate": RATE, "dose": DOSE, "status": STATUS, "battery": BATT, "steps": STEPS, **glyph}
+    errs = []
+    for n, (bx, by, bw, bh) in boxes.items():
+        for cx, cy in ((bx, by), (bx + bw, by), (bx, by + bh), (bx + bw, by + bh)):
+            if math.hypot(cx - C, cy - C) > SAFE_R:
+                errs.append(f"{n} corner ({cx:.0f},{cy:.0f}) outside the safe circle")
+        if by + bh > EXCLUDE_Y:
+            errs.append(f"{n} reaches into the tray zone (bottom {by + bh})")
+    names = list(boxes)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            ax, ay, aw, ah = boxes[a]
+            bx, by, bw, bh = boxes[b]
+            gx = max(bx - (ax + aw), ax - (bx + bw))
+            gy = max(by - (ay + ah), ay - (by + bh))
+            if max(gx, gy) < GAP:
+                errs.append(f"{a} and {b} are {max(gx, gy):.0f}px apart (< {GAP})")
+    fits = [("rate value", RATE, "0.420", SZ_T_HERO), ("dose value", DOSE, "0.840", SZ_T_VALUE),
+            ("status word", STATUS, "Nebezpečí", SZ_T_STATUS), ("status word", DOSE, "Nebezpečí", SZ_T_STATUS),
+            ("battery value", BATT, "100", SZ_T_VALUE), ("steps value", STEPS, "12,345", SZ_T_STATUS)]
+    for n, (bx, by, bw, bh), s, size in fits:
+        if len(s) * size * em > bw - 12:
+            errs.append(f"{n} '{s}' ({len(s) * size * em:.0f}px) does not fit the inner width {bw - 12}")
+    assert not errs, "layout check failed:\n  " + "\n  ".join(errs)
 
 
 def analog_config(x):
@@ -247,9 +262,9 @@ def hands(x):
             x.add('<Variant mode="AMBIENT" target="alpha" value="0"/>')
         x.close(tag)
     x.open(f'<AnalogClock x="0" y="0" width="{W}" height="{W}">')
-    hand("HourHand", "hour_tac", 32, 200, "hand")
-    hand("MinuteHand", "minute_tac", 24, 300, "hand")
-    hand("SecondHand", "second_tac", 8, 400, "seconds")
+    hand("HourHand", "hour_tac", 30, 160, "hand")
+    hand("MinuteHand", "minute_tac", 22, 250, "hand")
+    hand("SecondHand", "second_tac", 8, 360, "seconds")
     x.close("AnalogClock")
     part_draw(x, "cap", lambda: (
         x.add(f'<Ellipse x="{int(C - 9)}" y="{int(C - 9)}" width="18" height="18"><Fill color="{T("hand")}"/></Ellipse>'),
@@ -258,11 +273,11 @@ def hands(x):
 
 def generate():
     saved = dict(common.THEMES)
-    common.THEMES.update(TACTICAL_THEMES)
     common.THEMES.clear()
-    common.THEMES.update({k: saved.get(k) or TACTICAL_THEMES[k] for k in THEME_ORDER})
+    common.THEMES.update({k: saved.get(k) or _expand(TACTICAL_5[k]) for k in THEME_ORDER if k in saved or k in TACTICAL_5})
     try:
         x = begin("tactical", "DIGITAL", switches=("seconds", "date", "ticks"), flavors=FLAVORS, extra=analog_config)
+        check_layout()
         bezel(x)
         index_triangle(x)
 
@@ -271,21 +286,18 @@ def generate():
         hands(x)
         x.close("ListOption")
         x.open('<ListOption id="digital">')
-        time_text(x, 40, 146, 370, 104, SZ_T_TIME, weight="BOLD", ambient_alpha=170)
+        time_text(x, *TIME_BOX, SZ_T_TIME, weight="BOLD", ambient_alpha=170)
+        switch(x, "date", lambda: date_text(x, *DATE_BOX, SZ_QUIET, "date"))   # the analog hands cross the date, so it is digital-only
         x.close("ListOption")
         x.close("ListConfiguration")
-        switch(x, "date", lambda: date_text(x, 90, 250, 270, 28, SZ_QUIET, "date"))
 
-        hero_w, hero_h = 250, 104
-        slot(x, 0, "dose_rate", "slot_dose_rate", (C - hero_w / 2, 40, hero_w, hero_h), ALL_TYPES, P_RATE, "RANGED_VALUE",
-             hero_bodies(x, hero_w, hero_h), shape=f'<BoundingBox x="0" y="0" width="{hero_w}" height="{hero_h}"/>',
-             fallback=KINDS["rate"][2])
-        hud_slot(x, 1, "dose", "slot_dose", (52, 282, 164, 50), "dose")
-        hud_slot(x, 2, "status", "slot_status", (234, 282, 164, 50), "status")
-        hud_slot(x, 5, "battery", "slot_battery", (100, 342, 120, 48), "battery")
-        hud_slot(x, 6, "steps", "slot_steps", (230, 342, 120, 48), "steps")
-        level_band(x, 3, width=12)
-        alarm_badge(x, 4, (26, 176, 52, 46))
+        hud_slot(x, 0, "dose_rate", "slot_dose_rate", RATE, "rate", primary_type="RANGED_VALUE", vsize=SZ_T_HERO)
+        hud_slot(x, 1, "dose", "slot_dose", DOSE, "dose")
+        hud_slot(x, 2, "status", "slot_status", STATUS, "status")
+        hud_slot(x, 5, "battery", "slot_battery", BATT, "battery", vsize=SZ_T_STATUS)
+        hud_slot(x, 6, "steps", "slot_steps", STEPS, "steps", vsize=SZ_T_STATUS)
+        level_band(x, 3, width=10)
+        alarm_badge(x, 4, BADGE)
         return end(x)
     finally:
         common.THEMES.clear()

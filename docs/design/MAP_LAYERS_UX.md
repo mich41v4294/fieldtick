@@ -1,6 +1,6 @@
 # Map layers: information architecture (design)
 
-Status: proposal, nothing implemented. Written against the code as of 2026-12-26 (`ui/map/MapLayers.kt`,
+Status: implemented (the two layer buttons, the Base map and Prospecting pages and the quick chips live in `app/.../ui/map/layers/`: `MapLayersHost`, `BaseMapPage`, `ProspectingPage`, `LayerSection`, `QuickChipRow`, `LayerLogic`). This note is the design record; the file and class names in the file tables below are the plan and differ in places (for example `LayerLogic.kt` holds `ProspectingLayer`, there is no `LayerIds.kt`). Written against the code as of 2026-12-26 (`ui/map/MapLayers.kt`,
 `MapRoute.kt`, `CoverageSweepUi.kt`, `HeatHistoryUi.kt`, `feature/community/.../CommunityLayerRows.kt`,
 `feature/map/.../BaseMaps.kt`). Other agents (group integration, sweep UX) are editing the same files, so section 8
 defines seams instead of line edits.

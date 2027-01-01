@@ -2,13 +2,12 @@
 <!-- Historic imagery layer: old orthophotos and military survey maps on a timeline (Layers sheet and the map control). -->
 <resources>
     <string name="ft_hist_title">Historické snímky</string>
-    <string name="ft_hist_description">Staré letecké snímky a vojenské mapy Česka a Slovenska. Rok vyberete na časové ose. Jen online; zobrazené dlaždice se chvíli drží v mezipaměti.</string>
+    <string name="ft_hist_description">Letecké snímky Česka od roku 1998 po současnost (ČÚZK). Rok vyberete na časové ose. Jen online; zobrazené dlaždice se chvíli drží v mezipaměti.</string>
     <string name="ft_hist_timeline_label">Rok snímkování</string>
-    <string name="ft_hist_empty">Pro tuto oblast nejsou historické snímky. Posuňte mapu do Česka nebo na Slovensko.</string>
+    <string name="ft_hist_empty">Pro tuto oblast zatím nejsou historické snímky. Jsou dostupné v Česku.</string>
     <string name="ft_hist_opacity">Neprůhlednost historických snímků: %1$d&#160;%%</string>
     <string name="ft_hist_opacity_label">Neprůhlednost historických snímků</string>
     <string name="ft_hist_close">Skrýt historické snímky</string>
     <string name="ft_hist_fallback">Zvolený rok tu nemá snímky, proto je vidět nejbližší rok: %1$s.</string>
-    <string name="ft_hist_map_label">Časová osa historických snímků</string>
     <string name="ft_hist_roads">Zobrazit současné silnice a popisky</string>
 </resources>

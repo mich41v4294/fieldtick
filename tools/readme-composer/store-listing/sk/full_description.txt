@@ -22,6 +22,7 @@ Meranie naživo
 Spektrum a merania
 - Gama spektrum s vrcholmi a značkami čiar U, Th a K
 - Spektrá zaznamenané počas chôdze: spektrogram, spektrum ľubovoľného úseku a trasa zafarbená podľa U, Th a K
+- Ťuknutím na vrchol alebo značku izotopu zobrazíte offline údaje: polčas premeny, rozpadový rad a typické zdroje
 - Orientačná nápoveda k izotopom a štandardné meranie horniny, ktoré beží, kým sa výsledok neustáli
 - Katalóg hornín s fotkami, filtrami, porovnaním vedľa seba a minerálnym listom na tlač
 
@@ -30,9 +31,10 @@ Mapy, záznamy a nálezy
 - Voliteľná geologická vrstva s určením horninovej jednotky klepnutím (Macrostrat, online)
 - Prekryvná vrstva terénu z LiDARu pre {lidar_regions#oblasť|oblasti|oblastí}, napríklad Česko, Slovensko, Poľsko a Nemecko
 - Záznamy s grafom dávkového príkonu, horúcimi miestami a trasou a s časovou osou, ktorá prehrá trasu na mape
+- Denník dávok za zvolené obdobie, s porovnaním s prirodzeným pozadím a s bežnými referenčnými dávkami
 - Nálezy s fotkou, poznámkou a kartou na zdieľanie, na ktorej je miesto rozmazané
 - Rýchly záznam na obrazovke Naživo: fotka, hlasová poznámka a názov bez opustenia merania
-- Import a export GPX, CSV a ďalších bežných formátov
+- Import a export GPX, CSV a ďalších bežných formátov, vrátane záznamu bGeigie pre Safecast
 
 Wear OS
 - Aktuálna hodnota a ukazovateľ, rýchle akcie, dlaždica, komplikácie a ciferníky

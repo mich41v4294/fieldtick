@@ -67,6 +67,8 @@ BEGIN GENERATED and an END GENERATED HTML comment carrying the region's id (look
 | Build requirements | `setup-build/action.yml`, `libs.versions.toml`, module build files, Gradle wrapper | `README.md`, `CONTRIBUTING.md` |
 | Import size limits | `ImportSizeCaps`, `GpxReader`, `CustomLayerLoader` | `docs/IMPORT_FORMATS.md` |
 | Database schema, Room version | `core/data/schemas/**` (newest version) | `docs/DATABASE.md`, `PLAN.md` |
+| Play listing texts | the templates in `tools/readme-composer/store-listing/<locale>/` (and the detector metadata, languages and LiDAR table they count) | `fastlane/metadata/android/<locale>/*.txt` |
+| Play listing gallery | the file layout of the `store-assets` branch | `README.md` (Google Play listing) |
 | Module graph | `settings.gradle.kts` and module build files | `docs/MODULES.md` |
 | Permissions | merged release manifests (default and Google Play) plus `docs/permissions.rationale.json` | `docs/PERMISSIONS.md` |
 | Settings reference | `SettingsRegistry` (`core/model`; `UiPrefs` defaults come from it) and the English strings | `docs/SETTINGS.md` |

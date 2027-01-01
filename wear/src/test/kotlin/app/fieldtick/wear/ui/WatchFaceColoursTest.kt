@@ -24,7 +24,7 @@ class WatchFaceColoursTest {
      * Faces whose alarm status is quiet text (a dim word while normal or without data, a level colour only for a real alarm), so the
      * NONE and NO_DATA colours do not appear as level colours in their XML. Every other face shows all six level colours.
      */
-    private val QUIET_STATUS_FACES = setOf("analog", "classic", "minimal", "tactical")
+    private val QUIET_STATUS_FACES = setOf("analog", "classic", "minimal", "tactical", "digital")
 
     private fun hex(argb: Int) = "#%06X".format(argb and 0xFFFFFF)
 

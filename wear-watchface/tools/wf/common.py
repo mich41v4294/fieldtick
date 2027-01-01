@@ -1044,6 +1044,7 @@ MARGIN_R = C - MARGIN
 TRAY_Y = 380                 # the system tray sits at the bottom of the dial: nothing below this line near 6 o'clock ...
 TRAY_X = (120, 330)          # ... between these x
 MIN_GAP = 8                  # px between content elements
+UNIT_GAP = 6                 # px between a value and the unit behind it (inline title)
 EM_WIDEST = 0.62             # glyph advance (em) of the widest font option (monospace); used for the overflow estimate
 AMBIENT_MAX = 0.15           # Google: an always-on face lights at most 15 % of the pixels
 DIAL_AREA = math.pi * C * C
@@ -1072,14 +1073,20 @@ def amb_stroke_px(length, width):
     return length * width
 
 
-def layout_add(name, box, shape="box", kind="content", group=None, text=None, ambient_px=0, tap=None):
+def layout_add(name, box, shape="box", kind="content", group=None, text=None, ambient_px=0, tap=None, tap_exception=None):
     """Registers an element for the layout checks of verify_layout() (run by end(x)).
     [box] = (x, y, w, h) of the visible element; [shape] "box", "circle" (box is the bounding square) or "pill" (capsule);
     [kind] "content" (margin, tray and gap rules apply), "edge" (hugs the bezel: allowed in the outer band, no gap rule) or "decor"
     (only counts for the ambient estimate); [group] elements of one group (a container and its text) may touch;
-    [text] (sample string, size or role, available width px) must fit at the widest font; [ambient_px] lit pixels in ambient mode
-    (amb_text_px, amb_stroke_px); [tap] ("circle", cx, cy, r) or ("box", x, y, w, h): the tap area, which must not overlap another."""
-    LAYOUT.append(dict(name=name, box=tuple(box), shape=shape, kind=kind, group=group or name, text=text, ambient_px=ambient_px, tap=tap))
+    [text] (sample string, size or role, available width px[, unit, autosize]) must fit at the widest font, or a list of such tuples:
+    [unit] = (sample, size or role) is a second text on the same line (a value followed by its unit), [autosize]=True lets the text
+    shrink down to TYPE_MIN_PX (a status word in a slot that auto-sizes); [ambient_px] lit pixels in ambient mode
+    (amb_text_px, amb_stroke_px); [tap] ("circle", cx, cy, r), ("box", x, y, w, h) or ("ring", r_inner, r_outer): the tap area, which
+    must not overlap another and must be at least TAP_MIN px wide and high. [tap_exception]="ring" waives the size rule for a thin
+    progress ring (slot_ring), which is also editable in the system editor; nothing else may use it."""
+    assert tap_exception in (None, "ring"), tap_exception
+    LAYOUT.append(dict(name=name, box=tuple(box), shape=shape, kind=kind, group=group or name, text=text, ambient_px=ambient_px, tap=tap,
+                       tap_exception=tap_exception))
 
 
 def _shape_of(it):
@@ -1089,8 +1096,31 @@ def _shape_of(it):
     return ("box", bx, by, bw, bh)
 
 
+def _ring_gap(ring, o):
+    """Gap between an annulus around the dial centre (("ring", r_in, r_out), the angular extent is ignored: conservative) and another shape."""
+    _, r_in, r_out = ring
+    if o[0] == "ring":
+        return max(o[1] - r_out, r_in - o[2])
+    if o[0] == "circle":
+        d = math.hypot(o[1] - C, o[2] - C)
+        near, far = max(d - o[3], 0), d + o[3]
+    else:
+        _, bx, by, bw, bh = o
+        near = math.hypot(max(bx - C, 0, C - (bx + bw)), max(by - C, 0, C - (by + bh)))
+        far = max(math.hypot(px - C, py - C) for px in (bx, bx + bw) for py in (by, by + bh))
+    if near > r_out:
+        return near - r_out
+    if far < r_in:
+        return r_in - far
+    return -1
+
+
 def _gap(a, b):
     """Distance between two shapes (negative when they overlap)."""
+    if a[0] == "ring":
+        return _ring_gap(a, b)
+    if b[0] == "ring":
+        return _ring_gap(b, a)
     if a[0] == "circle" and b[0] == "circle":
         return math.hypot(a[1] - b[1], a[2] - b[2]) - a[3] - b[3]
     if a[0] == "circle" or b[0] == "circle":
@@ -1126,13 +1156,24 @@ def verify_layout(items=None):
             if by + bh > TRAY_Y and bx < TRAY_X[1] and bx + bw > TRAY_X[0]:
                 errs.append(f"{n} reaches into the tray band (bottom {by + bh:.0f} > {TRAY_Y})")
         if it["text"]:
-            s, size, avail = it["text"]
-            px = type_of(size)[0]
-            need = len(s) * px * EM_WIDEST
-            if px < TYPE_MIN_PX:
-                errs.append(f"{n} text is {px} px (minimum {TYPE_MIN_PX})")
-            if need > avail:
-                errs.append(f"{n} text '{s}' needs {need:.0f} px at the widest font, only {avail:.0f} available")
+            specs = it["text"] if isinstance(it["text"][0], tuple) else [it["text"]]
+            for spec in specs:
+                s, size, avail = spec[:3]
+                unit = spec[3] if len(spec) > 3 else None
+                autosize = spec[4] if len(spec) > 4 else False
+                px = type_of(size)[0]
+                need = len(s) * px * EM_WIDEST
+                if unit and unit[0]:
+                    need += UNIT_GAP + len(unit[0]) * type_of(unit[1])[0] * EM_WIDEST
+                if autosize and need > avail:  # the text shrinks to fit: judged at the size it ends up with
+                    px = px * avail / need
+                    need = avail
+                if px < TYPE_MIN_PX - 0.5:
+                    errs.append(f"{n} text '{s}' is {px:.0f} px after shrinking to fit {avail:.0f} px (minimum {TYPE_MIN_PX})"
+                                if autosize else f"{n} text is {px} px (minimum {TYPE_MIN_PX})")
+                if need > avail + 0.5:
+                    label = f"{s} {unit[0]}" if unit and unit[0] else s
+                    errs.append(f"{n} text '{label}' needs {need:.0f} px at the widest font, only {avail:.0f} available")
     content = [it for it in items if it["kind"] == "content"]
     for i, a in enumerate(content):
         for b in content[i + 1:]:
@@ -1142,6 +1183,13 @@ def verify_layout(items=None):
             if g < MIN_GAP:
                 errs.append(f"{a['name']} and {b['name']} are {g:.0f} px apart (minimum {MIN_GAP})")
     taps = [it for it in items if it["tap"]]
+    for it in taps:
+        t = it["tap"]
+        if it["tap_exception"]:
+            continue
+        w_, h_ = (2 * t[3], 2 * t[3]) if t[0] == "circle" else ((t[3], t[4]) if t[0] == "box" else (t[2] - t[1], t[2] - t[1]))
+        if min(w_, h_) < TAP_MIN - 0.5:
+            errs.append(f"tap area of {it['name']} is {min(w_, h_):.0f} px thick (minimum {TAP_MIN}; a progress ring may pass tap_exception=\"ring\")")
     for i, a in enumerate(taps):
         for b in taps[i + 1:]:
             if a["group"] != b["group"] and _gap(a["tap"], b["tap"]) < 0:
@@ -1250,14 +1298,42 @@ def _chord(r_inner, dy):
     return 2 * math.sqrt(max(r_inner * r_inner - dy * dy, 0))
 
 
+# ---- What FieldTick's providers send ---------------------------------------------------------------------------------------
+# SHORT_TEXT and RANGED_VALUE / GOAL_PROGRESS carry the value in TEXT and the unit (or a title) in TITLE: dose rate "0.420" + "µSv/h"
+# (or the age "8m" / "offline" while stale), cumulative dose "0.840" + "µSv" (or "8h µSv" for an old value, the unit rides along),
+# status: the alarm word in TEXT and NO title while an alarm is up, else the state ("REC", "82%", "8m") in TEXT and "Status" in
+# TITLE. LONG_TEXT has the whole sentence ("0.124 µSv/h · Normal") in TEXT and a title ("×1.4 background"). The TEXT never contains
+# the unit, so a slot always draws TITLE next to or under the value (slot_pill, slot_circular, slot_edge_arc "value_title").
+# TITLE can be empty (any other provider, a status alarm word): an empty text draws nothing, so the slot treatments stay valid.
+UNIT_SAMPLES = {"rate": "µSv/h", "dose": "µSv", "status": "Status"}   # the longest title a kind sends (layout checker and inline split)
+UNIT_SAMPLE_DEFAULT = "µSv/h"
+# The longest alarm words (en, cs, sk) a status slot must hold; "Nebezpečenstvo" is the longest of the set. A status slot draws the
+# word in the "label" role and auto-sizes (down to TYPE_MIN_PX), so it is judged at that size.
+STATUS_WORDS = ("Nebezpečenstvo", "Nebezpečí", "Upozornenie", "Varovanie", "Warning", "offline")
+STATUS_SAMPLE = max(STATUS_WORDS, key=len)
+GLYPH_EM = 0.56              # average glyph advance (em) of the proportional fonts: places the inline title (the checker uses EM_WIDEST)
+
+
+SAMPLES = {"rate": "0.420", "dose": "0.840"}   # the longest value text of a kind (three significant digits)
+
+
+def _value_sample(kind, status, sample):
+    """The text the layout checker judges: [sample], by default the longest value of the [kind] ("0.420", "0.840", "12,345") or for a status
+    slot the longest alarm word."""
+    if sample is not None:
+        return sample
+    return STATUS_SAMPLE if status else SAMPLES.get(kind, "12,345")
+
+
 # ---- Circular ----------------------------------------------------------------------------------------------------------------
-def slot_circular(x, sid, name, display, box, kind, ring=True, icon=False, types=ALL_TYPES, status=None, sample="0.840", group=None,
-                  primary_type=None):
-    """A circular complication: a filled container circle, the value (role "title") centred with the title / unit ("label") above it
-    (or a monochrome icon above it when [icon]), and for RANGED_VALUE / GOAL_PROGRESS a round-capped progress ring (RING_W px, accent on
-    an outline-variant track) when [ring]. Images fill the circle; a status slot (kind "status") shows the alarm level colour only for
-    real alarms and has no ring. [box] = (x, y, d, d) of the visible circle (d >= 72); the tap area is at least TAP_MIN px.
-    [sample] is the longest value text, registered with the layout checker."""
+def slot_circular(x, sid, name, display, box, kind, ring=True, icon=False, types=ALL_TYPES, status=None, sample=None, group=None,
+                  primary_type=None, title=True):
+    """A circular complication: a filled container circle, the value (role "title") centred with the title / unit ([COMPLICATION.TITLE],
+    role "label", label colour) UNDER it when [title] (the unit of a dose rate or dose, "Status"; an empty title draws nothing), a monochrome
+    icon above the value when [icon], and for RANGED_VALUE / GOAL_PROGRESS a round-capped progress ring (RING_W px, accent on an
+    outline-variant track) when [ring]. Images fill the circle; a status slot (kind "status") shows the alarm word in the "label" role, auto-sized,
+    in the level colour only for real alarms, and has no ring. [box] = (x, y, d, d) of the visible circle (d >= 72); the tap area is at least
+    TAP_MIN px. [sample] is the longest value text, registered with the layout checker (a status slot is judged with the longest alarm word)."""
     bx, by, bw, bh = box
     d = round(min(bw, bh))
     assert d >= 72, f"{name}: a circular complication is at least 72 px"
@@ -1267,14 +1343,26 @@ def slot_circular(x, sid, name, display, box, kind, ring=True, icon=False, types
     ox, oy = bx - tx, by - ty  # the visual circle inside the tap box
     has_ring = ring and not status
     r_in = d / 2 - (4 + RING_W + 3 if has_ring else 6)
-    val_y, val_h, title_y, title_h = d * 0.40, 40, d * 0.16, 26
-    if icon:
-        title_y = d * 0.13
-    avail = _chord(r_in, abs(val_y + val_h / 2 - d / 2) + 0.36 * TYPE["title"][0])
-    vw_ = round(avail)                                                     # the value box is as wide as the circle allows at its line
-    tw_ = round(_chord(r_in, abs(title_y + title_h / 2 - d / 2) + 0.36 * TYPE["label"][0]))
-    layout_add(name, (bx, by, d, d), "circle", group=group, text=(sample, "title", avail),
-               ambient_px=math.pi * d * HAIRLINE_W * HAIRLINE_AMB / 255 + amb_text_px(sample, "title"),
+    vrole = "label" if status else "title"
+    vh = round(type_of(vrole)[0] * 1.25)          # value line height
+    lh = 24                                       # title line height (label role)
+    show_title = title and (not icon or d >= 104)  # an icon, a value and a title need the room
+    ih = round(d * 0.26) if icon else 0
+    block = (ih + 4 if icon else 0) + vh + ((lh - 6) if show_title else 0)
+    top = (d - block) / 2 + (1 if show_title else 0)
+    icon_y = top
+    val_y = top + (ih + 4 if icon else 0)
+    title_y = val_y + vh - 6
+    avail = _chord(r_in, abs(val_y + vh / 2 - d / 2) + 0.36 * type_of(vrole)[0])   # the chord at the far edge of the glyphs
+    tw_ = _chord(r_in, abs(title_y + lh / 2 - d / 2) + 0.36 * type_of("label")[0]) if show_title else 0
+    vw_, tw_ = round(avail), round(tw_)
+    sample = _value_sample(kind, status, sample)
+    unit = UNIT_SAMPLES.get(kind, UNIT_SAMPLE_DEFAULT)
+    specs = [(sample, vrole, avail, None, bool(status))]
+    if show_title:
+        specs.append((unit, "label", tw_))
+    layout_add(name, (bx, by, d, d), "circle", group=group, text=specs,
+               ambient_px=math.pi * d * HAIRLINE_W * HAIRLINE_AMB / 255 + amb_text_px(sample, vrole),
                tap=("circle", bx + d / 2, by + d / 2, max(d, TAP_MIN) / 2))
 
     def body_for(t):
@@ -1293,12 +1381,12 @@ def slot_circular(x, sid, name, display, box, kind, ring=True, icon=False, types
                 if has_ring and t in RING_TYPES:
                     _ring(x, ox, oy, d, GFRACTION if t == "GOAL_PROGRESS" else FRACTION)
                 if icon:
-                    _icon(x, "MONOCHROMATIC_IMAGE", ox + d / 2 - d * 0.15, oy + title_y, d * 0.30)
-                else:
-                    text_part(x, "title", ox + (d - tw_) / 2, oy + title_y, tw_, title_h, ("%s", ["[COMPLICATION.TITLE]"]), "label", T("label"), None,
+                    _icon(x, "MONOCHROMATIC_IMAGE", ox + d / 2 - ih / 2, oy + icon_y, ih)
+                if show_title:
+                    text_part(x, "title", ox + (d - tw_) / 2, oy + title_y, tw_, lh, ("%s", ["[COMPLICATION.TITLE]"]), "label", T("label"), None,
                               ambient_alpha=LABEL_ALPHA_AMB, autosize=True)
                 value_colours(x, status and t == "RANGED_VALUE",
-                              lambda c: text_part(x, "value", ox + (d - vw_) / 2, oy + val_y, vw_, val_h, ("%s", ["[COMPLICATION.TEXT]"]), "title", c, c,
+                              lambda c: text_part(x, "value", ox + (d - vw_) / 2, oy + val_y, vw_, vh, ("%s", ["[COMPLICATION.TEXT]"]), vrole, c, c,
                                                   ambient_alpha=230, autosize=True))
         return body
     slot(x, sid, name, display, (tx, ty, tw, th), list(types), prov, primary_type or ptype, body_for,
@@ -1307,17 +1395,23 @@ def slot_circular(x, sid, name, display, box, kind, ring=True, icon=False, types
 
 # ---- Pill --------------------------------------------------------------------------------------------------------------------
 PILL_PAD = 12
+PILL_TITLE_MODES = ("inline", "above", "none")
 
 
-def slot_pill(x, sid, name, display, box, kind, icon=False, lines=1, types=ALL_TYPES, status=None, sample="12,345", group=None,
-              primary_type=None):
-    """A fully rounded complication (radius = height / 2, PILL_PAD px inner padding): the value ("title" role, time colour), with a
-    monochrome icon at the left when [icon], and with [lines]=2 the title / unit ("label", label colour) above it (height >= 80).
-    Images are centred, LONG_TEXT shows its text in the "label" role. The tap area is at least TAP_MIN px high and wide.
-    [box] = (x, y, w, h)."""
+def slot_pill(x, sid, name, display, box, kind, icon=False, lines=1, types=ALL_TYPES, status=None, sample=None, group=None,
+              primary_type=None, title=None, value_role="title", unit_sample=None):
+    """A fully rounded complication (radius = height / 2, PILL_PAD px inner padding): the value ([value_role], "title" by default or
+    "numerals_l" for a hero pill, time colour) with a monochrome icon at the left when [icon]. The title / unit ([COMPLICATION.TITLE],
+    "label" role, label colour) is chosen by [title]: "inline" = small, behind the value on one line (the value right-aligned, the unit left-aligned
+    at a fixed split, so "0.420 µSv/h" keeps its look), "above" = a second line above the value (height fits both), "none". None (the default)
+    = "above" when [lines]==2 (for status data also: the alarm word has no title and keeps the whole width; "none" when the pill is
+    lower than the two lines need), else "inline" if the widest sample plus [unit_sample] (default by kind: "µSv/h", "µSv", "Status") fits at the
+    widest font, else "above" (the generator fails if the pill is too small for either: "none" must be asked for, units are never dropped silently). An empty TITLE draws nothing (the inline value then sits a little to the left
+    of the centre). A status slot draws the alarm word in the "label" role, auto-sized, and is judged with the longest alarm word.
+    Images are centred, LONG_TEXT shows its text in the "label" role. The tap area is at least TAP_MIN px high and wide. [box] = (x, y, w, h)."""
     bx, by, bw, bh = box
     bw, bh = round(bw), round(bh)
-    assert bh >= 56 and (lines == 1 or bh >= 80), f"{name}: a pill is at least 56 px high (80 with two lines)"
+    assert bh >= 56, f"{name}: a pill is at least 56 px high"
     prov, ptype, fb = KINDS[kind]
     status = (kind == "status") if status is None else status
     tx, ty, tw, th = _expand_box((bx, by, bw, bh))
@@ -1325,9 +1419,38 @@ def slot_pill(x, sid, name, display, box, kind, icon=False, lines=1, types=ALL_T
     isz = bh - 2 * PILL_PAD
     left = PILL_PAD + (isz + 8 if icon else 0)
     vw = bw - left - PILL_PAD
-    layout_add(name, (bx, by, bw, bh), "pill", group=group, text=(sample, "title", vw),
-               ambient_px=2 * (bw + bh) * HAIRLINE_W * HAIRLINE_AMB / 255 + amb_text_px(sample, "title"),
+    vrole = "label" if status else value_role
+    vpx = type_of(vrole)[0]
+    lpx = type_of("label")[0]
+    vh = round(vpx * 1.25)
+    above_block = 24 + vh - 6                     # title line over the value line
+    unit = unit_sample if unit_sample is not None else UNIT_SAMPLES.get(kind, UNIT_SAMPLE_DEFAULT)
+    sample = _value_sample(kind, status, sample)
+    inline_need = len(sample) * vpx * EM_WIDEST + UNIT_GAP + len(unit) * lpx * EM_WIDEST
+    if lines == 2:
+        assert title in (None, "above"), f"{name}: lines=2 means the title above the value"
+    if status and title is None and lines != 2:   # the alarm word has no title and needs the whole width: the title goes above or nowhere
+        title = "above" if bh >= above_block + 16 else "none"
+    mode = title or ("above" if lines == 2 else ("inline" if inline_need <= vw else "above"))
+    assert mode in PILL_TITLE_MODES, f"{name}: title must be one of {PILL_TITLE_MODES}"
+    if title is None and lines != 2 and inline_need > vw and bh < above_block + 16:
+        raise AssertionError(f"{name}: value and unit do not fit this pill ({inline_need:.0f} px needed inline, {vw} available, {bh} px high for the "
+                             f"title above): make it wider or higher, or pass title=\"none\" to drop the unit on purpose (a radiation value needs its unit)")
+    if mode == "above":
+        assert bh >= above_block + 16, f"{name}: a pill with the title above the value is at least {above_block + 16} px high (this one is {bh})"
+    above_top = (bh - above_block) / 2
+    vy = (above_top + 24 - 6) if mode == "above" else (bh - vh) / 2
+    specs = [(sample, vrole, vw, (unit, "label") if mode == "inline" else None, bool(status))]
+    if mode == "above":
+        specs.append((unit, "label", vw))
+    layout_add(name, (bx, by, bw, bh), "pill", group=group, text=specs,
+               ambient_px=2 * (bw + bh) * HAIRLINE_W * HAIRLINE_AMB / 255 + amb_text_px(sample, vrole),
                tap=("box", tx, ty, tw, th))
+    # Inline split: the pair (value, gap, unit) is centred in the text area by average glyph widths; the value box ends at the split.
+    wv, wu = len(sample) * vpx * GLYPH_EM, len(unit) * lpx * GLYPH_EM
+    start = left + max((vw - (wv + UNIT_GAP + wu)) / 2, 0)
+    split = min(max(start + wv, left + vpx), left + vw - wu - UNIT_GAP) if mode == "inline" else 0
+    align = "CENTER" if not icon else "START"
 
     def body_for(t):
         def body():
@@ -1337,41 +1460,87 @@ def slot_pill(x, sid, name, display, box, kind, icon=False, lines=1, types=ALL_T
             elif t in IMAGE_TYPES:
                 _icon(x, t, ox + (bw - isz) / 2, oy + PILL_PAD, isz)
             elif t == "LONG_TEXT":
-                if lines == 2:
-                    text_part(x, "title", ox + PILL_PAD, oy + PILL_PAD - 2, bw - 2 * PILL_PAD, 26, ("%s", ["[COMPLICATION.TITLE]"]), "label", T("label"),
-                              None, ambient_alpha=LABEL_ALPHA_AMB)
-                value_colours(x, False, lambda c: text_part(x, "value", ox + PILL_PAD, oy + (bh - 28) / 2 + (12 if lines == 2 else 0),
-                                                            bw - 2 * PILL_PAD, 28, ("%s", ["[COMPLICATION.TEXT]"]), "label", c, c))
+                if mode == "above":
+                    text_part(x, "title", ox + PILL_PAD, oy + above_top, bw - 2 * PILL_PAD, 24, ("%s", ["[COMPLICATION.TITLE]"]), "label", T("label"),
+                              None, ambient_alpha=LABEL_ALPHA_AMB, autosize=True)
+                value_colours(x, False, lambda c: text_part(x, "value", ox + PILL_PAD, oy + (bh - 28) / 2 + (12 if mode == "above" else 0),
+                                                            bw - 2 * PILL_PAD, 28, ("%s", ["[COMPLICATION.TEXT]"]), "label", c, c, autosize=True))
             else:
                 if icon:
                     _icon(x, "MONOCHROMATIC_IMAGE", ox + PILL_PAD, oy + PILL_PAD, isz)
-                if lines == 2:
-                    text_part(x, "title", ox + left, oy + PILL_PAD - 2, vw, 26, ("%s", ["[COMPLICATION.TITLE]"]), "label", T("label"), None,
-                              ambient_alpha=LABEL_ALPHA_AMB, align="CENTER" if not icon else "LEFT", autosize=True)
-                vy = oy + (bh - 40) / 2 + (11 if lines == 2 else 0)
-                value_colours(x, status and t == "RANGED_VALUE",
-                              lambda c: text_part(x, "value", ox + left, vy, vw, 40, ("%s", ["[COMPLICATION.TEXT]"]), "title", c, c,
-                                                  ambient_alpha=230, align="CENTER" if not icon else "LEFT", autosize=True))
+                colourful = status and t == "RANGED_VALUE"
+                if mode == "above":
+                    text_part(x, "title", ox + left, oy + above_top, vw, 24, ("%s", ["[COMPLICATION.TITLE]"]), "label", T("label"), None,
+                              ambient_alpha=LABEL_ALPHA_AMB, align=align, autosize=True)
+                    value_colours(x, colourful,
+                                  lambda c: text_part(x, "value", ox + left, oy + vy, vw, vh, ("%s", ["[COMPLICATION.TEXT]"]), vrole, c, c,
+                                                      ambient_alpha=230, align=align, autosize=True))
+                elif mode == "inline":
+                    uh = 26
+                    uy = oy + bh / 2 + 0.36 * (vpx - lpx) - uh / 2     # the unit shares the baseline of the value
+                    text_part(x, "title", ox + split + UNIT_GAP, uy, left + vw - split - UNIT_GAP, uh, ("%s", ["[COMPLICATION.TITLE]"]), "label",
+                              T("label"), None, ambient_alpha=LABEL_ALPHA_AMB, align="START", autosize=True)
+                    value_colours(x, colourful,
+                                  lambda c: text_part(x, "value", ox + left, oy + vy, split - left, vh, ("%s", ["[COMPLICATION.TEXT]"]), vrole, c, c,
+                                                      ambient_alpha=230, align="END", autosize=True))
+                else:
+                    value_colours(x, colourful,
+                                  lambda c: text_part(x, "value", ox + left, oy + vy, vw, vh, ("%s", ["[COMPLICATION.TEXT]"]), vrole, c, c,
+                                                      ambient_alpha=230, align=align, autosize=True))
         return body
     slot(x, sid, name, display, (tx, ty, tw, th), list(types), prov, primary_type or ptype, body_for,
          shape=rounded(tw, th, min(tw, th) / 2), fallback=fb)
 
 
 # ---- Edge arc ----------------------------------------------------------------------------------------------------------------
-def slot_edge_arc(x, sid, name, display, a0, a1, kind, radius=196, show="value", rim=True, bottom=False, types=ALL_TYPES, status=None,
-                  sample="0.84 µSv/h", group=None, primary_type=None):
+ARC_TEXT_H = 9               # px: half the ink height of the arc role (22 px): TextCircular centres the glyphs on its radius, so the ink spans radius +- this (measured on the emulator)
+RIM_GAP = 6                  # px between the text band and the rim gauge
+
+
+def tray_sector(radius):
+    """Half-angle (degrees around 6 o'clock) of the bottom tray band (x TRAY_X, y > TRAY_Y) on the circle of [radius]."""
+    half_x = (TRAY_X[1] - TRAY_X[0]) / 2
+    return math.degrees(min(math.asin(min(half_x / radius, 1)), math.acos(min((TRAY_Y - C) / radius, 1))))
+
+
+def avoid_tray_angles(a0, a1, radius):
+    """Clips the arc a0..a1 (degrees clockwise from 12) so that it does not enter the tray sector around 6 o'clock: the longer of the two
+    remaining parts is kept (the text is centred in it, so it gets shorter, not moved). An arc clear of the sector is returned unchanged."""
+    half = tray_sector(radius)
+    lo, hi = 180 - half, 180 + half
+    if a1 <= lo or a0 >= hi:
+        return a0, a1
+    left, right = (a0, min(a1, lo)), (max(a0, hi), a1)
+    return left if left[1] - left[0] >= right[1] - right[0] else right
+
+
+def slot_edge_arc(x, sid, name, display, a0, a1, kind, radius=196, show=None, rim=True, bottom=False, types=ALL_TYPES, status=None,
+                  sample=None, group=None, primary_type=None, rim_radius=None, avoid_tray=False):
     """A complication that hugs the bezel: its text is a TextCircular on the circle of [radius] between the angles [a0] and [a1]
-    (degrees clockwise from 12; [bottom]=True reads left to right along the lower half), [show] "value" = the TEXT in the time colour
-    or "label" = the TITLE in the label colour, role "arc"; RANGED_VALUE / GOAL_PROGRESS also draw a thin (RIM_W px) gauge along the
-    rim between the same angles when [rim] (round caps, accent on an outline-variant track). Small images appear at the middle of
-    the arc. The tap area is the arc band, TAP_MIN px thick."""
+    (degrees clockwise from 12; [bottom]=True reads left to right along the lower half). [show]: "value_title" = "value unit" in one line
+    (the TEXT and the TITLE, time colour, role "arc"; the default, except for status data, which has no unit), "value" = the TEXT only,
+    "label" = the TITLE in the label colour. RANGED_VALUE / GOAL_PROGRESS also draw a thin (RIM_W px) gauge along the same angles when [rim]
+    (round caps, accent on an outline-variant track) at [rim_radius]: by default INSIDE the text band (the glyphs are centred on [radius] and span about 9 px either way, so the rim is RIM_GAP px inside them: radius - 17), which keeps it clear of the tick zone
+    (ticks reach the bezel; pass rim_radius=C - RIM_W / 2 - 1 only on a face without ticks on that side). [avoid_tray]=True clips the arc
+    so that the text stays out of the bottom tray band (x TRAY_X, y > TRAY_Y; see avoid_tray_angles). Small images appear at the middle of the arc. The tap area is the arc band,
+    TAP_MIN px thick."""
     prov, ptype, fb = KINDS[kind]
     status = (kind == "status") if status is None else status
+    show = show or ("value" if status else "value_title")
+    assert show in ("value", "label", "value_title"), show
+    if avoid_tray:
+        a0, a1 = avoid_tray_angles(a0, a1, radius)
     arc_len = math.radians(abs(a1 - a0)) * radius
+    if sample is None:   # the longest text of the kind, with its unit for "value_title"
+        sample = _value_sample(kind, status, None)
+        if show == "value_title" and not status:
+            sample += " " + UNIT_SAMPLES.get(kind, UNIT_SAMPLE_DEFAULT)
     layout_add(name, (C - 225, C - 225, W, W), "box", kind="edge", group=group or name, text=(sample, "arc", arc_len),
                ambient_px=amb_text_px(sample, "arc"))
     direction = "COUNTER_CLOCKWISE" if bottom else "CLOCKWISE"
-    rim_r = C - RIM_W / 2 - 1
+    if rim_radius is None:
+        rim_radius = radius - ARC_TEXT_H - RIM_GAP - RIM_W / 2
+    rim_r = rim_radius
 
     def body_for(t):
         def body():
@@ -1391,14 +1560,170 @@ def slot_edge_arc(x, sid, name, display, a0, a1, kind, radius=196, show="value",
                     f'<Arc centerX="{f(C)}" centerY="{f(C)}" width="{f(2 * rim_r)}" height="{f(2 * rim_r)}" startAngle="{f(a0)}" endAngle="{f(a0 + 1)}">'
                     f'<Stroke color="{T("accent")}" thickness="{RIM_W}" cap="ROUND"/>'
                     f'<Transform target="endAngle" value="{f(a0)} + 1 + {f(a1 - a0 - 1)} * clamp({frac}, 0, 1)"/></Arc>'), ambient_alpha=0)
-            field = "[COMPLICATION.TITLE]" if show == "label" else "[COMPLICATION.TEXT]"
             start, end = (a1, a0) if bottom else (a0, a1)
             if show == "label":
-                circular_text(x, "arc_text", radius, start, end, ("%s", [field]), "arc", T("label"), direction=direction, ambient_alpha=LABEL_ALPHA_AMB)
+                circular_text(x, "arc_text", radius, start, end, ("%s", ["[COMPLICATION.TITLE]"]), "arc", T("label"), direction=direction,
+                              ambient_alpha=LABEL_ALPHA_AMB)
             else:
+                tpl = ("%s %s", ["[COMPLICATION.TEXT]", "[COMPLICATION.TITLE]"]) if show == "value_title" else ("%s", ["[COMPLICATION.TEXT]"])
                 value_colours(x, status and t == "RANGED_VALUE",
-                              lambda c: circular_text(x, "arc_text", radius, start, end, ("%s", [field]), "arc", c, direction=direction))
+                              lambda c: circular_text(x, "arc_text", radius, start, end, tpl, "arc", c, direction=direction))
         return body
     shape = (f'<BoundingArc centerX="{f(C)}" centerY="{f(C)}" width="{W}" height="{W}" thickness="{TAP_MIN}" '
              f'startAngle="{f(a0)}" endAngle="{f(a1)}"/>')
     slot(x, sid, name, display, (0, 0, W, W), list(types), prov, primary_type or ptype, body_for, shape=shape, fallback=fb)
+
+
+# ---- Ring --------------------------------------------------------------------------------------------------------------------
+RING_START, RING_SWEEP = 228, 264   # open at the bottom, 7:30 to 4:30 clockwise: the ends stay above the tray band
+RING_FALLBACK = {"rate": ("WATCH_BATTERY", "RANGED_VALUE"), "dose": ("STEP_COUNT", "RANGED_VALUE")}
+
+
+def slot_ring(x, sid, name, display, radius, kind, width=RING_W, a0=RING_START, sweep=RING_SWEEP, title=False, colour_slot="accent",
+              group=None):
+    """A concentric progress ring as a slot (RANGED_VALUE and GOAL_PROGRESS only): an outline-variant track and the lit value arc, both
+    with round caps and [width] px thick (RING_W = 5 by default: thin), on the circle of [radius] starting at [a0] degrees (clockwise from 12)
+    and sweeping [sweep] degrees. In ambient mode the ring becomes a 1.5 px hairline arc of the value. [title]=True writes the TITLE (the unit)
+    along the top of the ring (328..392 degrees), inside it, in the "label" role; the BoundingArc (and so the tap band) then grows to hold the text, because the system clips the drawing to it. The Watch Face Format clips the complication tap area to the BoundingArc, which
+    must wrap the drawn ring: its outer diameter is the ring's plus one pixel and its thickness is the stroke plus three, so the whole stroke
+    (round caps included) is inside the bounds. The slot covers the whole canvas, so the system editor can still select a ring that is
+    thinner than the tap target: the layout checker accepts that as tap_exception="ring" (the tap area is registered as the ring band).
+    [kind] picks the default provider (FieldTick rate / dose, or any KINDS key; the system fallback is a ranged watch battery or step count)."""
+    prov, ptype, fb = KINDS[kind]
+    assert width >= 2, name
+    fallback = RING_FALLBACK.get(kind, ("WATCH_BATTERY", "RANGED_VALUE"))
+    end_angle = a0 + sweep
+    outer = int(round(radius + width / 2)) + 1
+    thick = int(math.ceil(width)) + 3
+    r_text = radius - width / 2 - 4 - ARC_TEXT_H
+    if title:   # the system clips a complication to its BoundingArc: the band must also hold the title text inside the ring
+        thick = max(thick, outer - (int(r_text - ARC_TEXT_H) - 2))
+    shape = (f'<BoundingArc centerX="{int(C)}" centerY="{int(C)}" width="{2 * outer}" height="{2 * outer}" thickness="{thick}" '
+             f'startAngle="{f(a0)}" endAngle="{f(end_angle)}"/>')
+    layout_add(name, (C - outer, C - outer, 2 * outer, 2 * outer), "circle", kind="edge", group=group or name,
+               text=(UNIT_SAMPLES.get(kind, UNIT_SAMPLE_DEFAULT), "label", math.radians(64) * (radius - width / 2 - ARC_TEXT_H - 4)) if title else None,
+               ambient_px=amb_stroke_px(math.radians(sweep) * radius, 1.5),
+               tap=("ring", outer - thick, outer), tap_exception="ring")
+
+    def arc(stroke, thickness, cap="ROUND", transform=None, name_=None, end=None):
+        tr = f'<Transform target="endAngle" value="{transform}"/>' if transform else ""
+        return (f'<Arc centerX="{int(C)}" centerY="{int(C)}" width="{f(2 * radius)}" height="{f(2 * radius)}" startAngle="{f(a0)}" '
+                f'endAngle="{f(end if end is not None else end_angle)}"><Stroke color="{stroke}" thickness="{f(thickness)}" cap="{cap}"/>{tr}</Arc>')
+
+    def body_for(t):
+        frac = GFRACTION if t == "GOAL_PROGRESS" else FRACTION
+        lit_end = f"{f(a0)} + 1 + {f(sweep - 1)} * clamp({frac}, 0, 1)"
+
+        def body():
+            part_draw(x, "ring_track", lambda: x.add(arc(T("minute_tick"), width - 1 if width > 3 else width)), alpha=150, ambient_alpha=0)
+            part_draw(x, "ring_lit", lambda: x.add(arc(T(colour_slot), width, transform=lit_end, end=a0 + 1)), ambient_alpha=0)
+            part_draw(x, "ring_hair", lambda: x.add(arc(T("label"), 1.5, transform=lit_end, end=a0 + 1)), alpha=0, ambient_alpha=255)
+            if title:
+                circular_text(x, "ring_title", r_text, 328, 392, ("%s", ["[COMPLICATION.TITLE]"]), "arc", T("label"),
+                              ambient_alpha=LABEL_ALPHA_AMB)
+        return body
+    slot(x, sid, name, display, (0, 0, W, W), list(RING_TYPES), prov, "RANGED_VALUE", body_for, shape=shape, fallback=fallback)
+
+
+# ---- Alarm badge -------------------------------------------------------------------------------------------------------------
+def alarm_badge(x, sid, cx, cy, size=42, filled=True, group=None):
+    """The alarm badge slot: a warning triangle in the level colour with a dark exclamation mark while any alarm level 1..4 is up (default
+    provider: FieldTick Status); [filled]=False draws an outline triangle instead. Any other provider shows its own icon or short text,
+    an empty slot shows nothing. The visual is [size] px (at least 36) centred on ([cx], [cy]); the slot, and so the tap area, is expanded to
+    TAP_MIN px square around it. Accepts every complication type."""
+    assert size >= 36, "an alarm badge is at least 36 px"
+    bw = bh = round(size)
+    bx, by = round(cx - bw / 2), round(cy - bh / 2)
+    tx, ty, tw, th = _expand_box((bx, by, bw, bh))
+    ox, oy = bx - tx, by - ty
+    layout_add("alarm_badge", (bx, by, bw, bh), "circle", group=group, ambient_px=bw * bh * 0.35 * 150 / 255,
+               tap=("box", tx, ty, tw, th))
+
+    def short_text():
+        text_part(x, "value", 0, (th - 28) / 2, tw, 28, ("%s", ["[COMPLICATION.TEXT]"]), "label", T("label"), LABEL_AMB, autosize=True)
+
+    def triangle():
+        def emit(colour):
+            def shapes():
+                t, b, m = 3, bh - 4, bw / 2
+                if filled:
+                    rows = 26
+                    for i in range(rows + 1):
+                        y = t + (b - t) * i / rows
+                        hw = (bw / 2 - 3) * i / rows
+                        line(x, m - hw, y, m + hw, y, colour, 2.2, "BUTT")
+                    ink = "#000000"
+                else:
+                    l, r = 3, bw - 3
+                    for a, c in (((m, t), (r, b)), ((r, b), (l, b)), ((l, b), (m, t))):
+                        line(x, a[0], a[1], c[0], c[1], colour, 4)
+                    ink = colour
+                line(x, m, bh * 0.42, m, bh * 0.66, ink, 4, "ROUND")
+                x.add(f'<Ellipse x="{f(m - 2.4)}" y="{f(bh * 0.74)}" width="4.8" height="4.8"><Fill color="{ink}"/></Ellipse>')
+            part_draw(x, "badge", shapes, ambient_alpha=150, box=(ox, oy, bw, bh))
+        x.open("<Condition>")
+        x.open("<Expressions>")
+        x.add(f'<Expression name="lv"><![CDATA[{LEVEL_RANGE}]]></Expression>')
+        x.close("Expressions")
+        x.open('<Compare expression="lv">')
+        _level_bands(x, emit)
+        x.close("Compare")
+        x.open("<Default>")
+        short_text()
+        x.close("Default")
+        x.close("Condition")
+
+    def body_for(t):
+        if t == "RANGED_VALUE":
+            return lambda: font_wrap(x, triangle)
+        if t == "PHOTO_IMAGE":
+            return photo(x, tw, th)
+        if t in IMAGE_TYPES:
+            return lambda: image_part(x, t, tw, th, 34)
+        return short_text
+    slot(x, sid, "badge", "slot_badge", (tx, ty, tw, th), CHIP_TYPES, P_STATUS, "RANGED_VALUE", body_for, shape=rounded(tw, th, min(tw, th) / 2))
+
+
+# ---- Two-tone hands ----------------------------------------------------------------------------------------------------------
+def analog_hands_two_tone(x, hour_body, minute_body, hour_tip, minute_tip, hour_len=198, minute_len=306, hour_w=22, minute_w=16,
+                          tip_slot="accent", second_resource=None, second_w=6, second_len=400, cap=True, styles=None):
+    """Analog hands in two tones: a BODY layer in the time colour ("hand") and a TIP layer in the accent on top of it, each a PNG of the
+    same size and position (the tip layer is transparent except for the painted tip). [hour_body], [minute_body], [hour_tip], [minute_tip]
+    are resource names in the flavour's drawable dir. [styles] = None draws one hand set; a list of (style id, hour width, minute width)
+    (HAND_STYLES) wraps the sets in the `hands` ListConfiguration (hands_configuration() in the face's configurations) and the names contain
+    "{style}" (e.g. "hour_body_{style}"). The optional seconds hand ([second_resource], accent, hidden in ambient) sits above the tips, and
+    a centre cap (time colour, black dot) on top. In ambient mode body and tip both take HAND_AMB (a single colour, outlines in the shape of
+    the PNG). Two AnalogClock elements (body, tips) in a Group: one element per ListOption."""
+    def layer(hour, minute, colour, hw, mw, with_seconds):
+        x.open(f'<AnalogClock x="0" y="0" width="{W}" height="{W}">')
+        x.open(f'<HourHand resource="{hour}" x="{int(C - hw / 2)}" y="{int(C - hour_len / 2)}" width="{hw}" height="{hour_len}" pivotX="0.5" pivotY="0.5" tintColor="{colour}">')
+        x.add(f'<Variant mode="AMBIENT" target="tintColor" value="{HAND_AMB}"/>')
+        x.close("HourHand")
+        x.open(f'<MinuteHand resource="{minute}" x="{int(C - mw / 2)}" y="{int(C - minute_len / 2)}" width="{mw}" height="{minute_len}" pivotX="0.5" pivotY="0.5" tintColor="{colour}">')
+        x.add(f'<Variant mode="AMBIENT" target="tintColor" value="{HAND_AMB}"/>')
+        x.close("MinuteHand")
+        if with_seconds and second_resource:
+            x.open(f'<SecondHand resource="{second_resource}" x="{int(C - second_w / 2)}" y="{int(C - second_len / 2)}" width="{second_w}" height="{second_len}" pivotX="0.5" pivotY="0.5" tintColor="{T("seconds")}">')
+            x.add('<Variant mode="AMBIENT" target="alpha" value="0"/>')
+            x.close("SecondHand")
+        x.close("AnalogClock")
+
+    def both(style, hw, mw):
+        names = [n.replace("{style}", style or "") for n in (hour_body, minute_body, hour_tip, minute_tip)]
+        x.open(f'<Group name="hands_{style or "set"}" x="0" y="0" width="{W}" height="{W}">')
+        layer(names[0], names[1], T("hand"), hw, mw, False)
+        layer(names[2], names[3], T(tip_slot), hw, mw, True)
+        x.close("Group")
+    if styles:
+        x.open('<ListConfiguration id="hands">')
+        for style, hw, mw in styles:
+            x.open(f'<ListOption id="{style}">')
+            both(style, hw, mw)
+            x.close("ListOption")
+        x.close("ListConfiguration")
+    else:
+        both(None, hour_w, minute_w)
+    if cap:
+        part_draw(x, "cap", lambda: (
+            x.add(f'<Ellipse x="{int(C - 9)}" y="{int(C - 9)}" width="18" height="18"><Fill color="{T("hand")}"/></Ellipse>'),
+            x.add(f'<Ellipse x="{int(C - 4)}" y="{int(C - 4)}" width="8" height="8"><Fill color="#000000"/></Ellipse>')))

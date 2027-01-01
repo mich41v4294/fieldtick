@@ -56,8 +56,8 @@ class WatchFaceConfigTest {
     fun `text slots accept every complication type`() {
         val all = listOf("SHORT_TEXT", "LONG_TEXT", "RANGED_VALUE", "GOAL_PROGRESS", "WEIGHTED_ELEMENTS", "MONOCHROMATIC_IMAGE", "SMALL_IMAGE", "PHOTO_IMAGE")
         for (face in faces) {
-            // Rim rings and the alarm band only carry a fraction; every other slot takes all eight types.
-            for (slot in slots(face).filter { it.name !in listOf("level", "rate_ring", "dose_ring") }) {
+            // Progress rings (slot_ring, named *_ring) and the alarm band only carry a fraction; every other slot takes all eight types.
+            for (slot in slots(face).filter { it.name != "level" && !it.name.endsWith("_ring") }) {
                 assertWithMessage("$face ${slot.name}").that(slot.supported).containsAtLeastElementsIn(all)
             }
         }

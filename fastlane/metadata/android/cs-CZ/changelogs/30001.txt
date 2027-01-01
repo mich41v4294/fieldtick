@@ -1,0 +1,9 @@
+Novinky v 0.3.0
+- Klepnutím na pík nebo značku izotopu zobrazíte offline údaje: poločas, rozpadovou řadu, zdroje
+- Porovnání dávky s běžnými zdroji, např. s rentgenem hrudníku nebo letem
+- Export záznamu bGeigie pro Safecast
+- Dávkový příkon s nejistotou
+- Jednotný vzhled; barvy úrovní čitelné ve světlém, tmavém i černém motivu
+- Stabilnější připojení RadiaCode; šum GPS nepřidává vzdálenost
+- Mapa: LiDAR podle státních hranic, geologie, velké plochy k prohledání
+- Opravy chyb

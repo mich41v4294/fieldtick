@@ -10,6 +10,7 @@ GitHub Actions workflows build, check and release FieldTick:
 | [`screenshot-cleanup.yml`](../.github/workflows/screenshot-cleanup.yml) | a pull request is closed, weekly, by hand | Deletes the `pr-<number>/` image folders of closed pull requests from the `pr-screenshots` branch and squashes that branch when it has more than 100 commits. |
 | [`release-please.yml`](../.github/workflows/release-please.yml) | every push to `main`, or by hand | Keeps one open **release pull request** ("chore: release x.y.z") with the next version (`version.txt`) and `CHANGELOG.md`, computed from Conventional Commits. Merging it creates the tag and the GitHub release, then calls `release.yml` to build and attach the files. |
 | [`release.yml`](../.github/workflows/release.yml) | called by `release-please.yml`, a release published by hand, or by hand | Builds the phone, watch and watch-face APKs (sideload) and the Google Play app bundles (`.aab`), regenerates the supported-detectors README and re-renders the screenshots. It attaches the release files and opens a pull request if the README files changed. |
+| [`ci-retarget.yml`](../.github/workflows/ci-retarget.yml) | `pull_request_target` when a pull request's base branch is edited | Starts CI and the smoke tests for a ready pull request whose base was changed to `main` (a stacked pull request after its parent merged), which no other trigger covers; it runs no pull request code. |
 | [`codeql.yml`](../.github/workflows/codeql.yml) | pull requests, `main`, weekly | CodeQL static analysis of the Kotlin/Java sources (manual build: compiles `:app` and `:wear` only) and of the workflow files. Results: Security > Code scanning. |
 | [`dependency-review.yml`](../.github/workflows/dependency-review.yml) | pull requests | Fails a PR that adds or bumps a dependency with a known high or critical vulnerability. Licences are checked by licensee at build time, not here. |
 | [`fgs-videos.yml`](../.github/workflows/fgs-videos.yml) | by hand, a published release, or the `fgs-videos` label | Play foreground-service declaration videos (see below). |
@@ -589,7 +590,7 @@ The Google Play listing (texts and images) lives in the standard fastlane `suppl
 
 | What | Where | Tracked in git |
 |---|---|---|
-| Title, short description (80 characters), full description (4000) | `<locale>/title.txt`, `short_description.txt`, `full_description.txt` | yes, edit by hand |
+| Title, short description (80 characters), full description (4000) | `<locale>/title.txt`, `short_description.txt`, `full_description.txt` | yes, generated from the templates in `tools/readme-composer/store-listing/<locale>/` (edit those, then `generateDocs`) |
 | Release notes (500 characters) | `<locale>/changelogs/<versionCode>.txt` | yes, generated from `store-listing/<locale>/changelogs/<version>.txt` |
 | Feature graphic 1024 x 500, icon 512 x 512 | `<locale>/images/featureGraphic.png`, `icon.png` | no, generated |
 | Phone screenshots 1080 x 2160 (2 to 8) | `<locale>/images/phoneScreenshots/1.png` ... | no, generated |
@@ -697,7 +698,7 @@ a tracked `changelogs/<versionCode>.txt` is stale, and when the newest notes are
 request (which bumps `version.txt`) cannot pass CI without notes for its version. Write the notes ahead of the bump, in the
 documentation pass of the release (see AGENTS.md), and run `./gradlew generateDocs`.
 
-Before a release, re-read the listing texts and the captions against the shipped features (group mode, spectra along the walk, geology overlay, sound profiles).
+Before a release, re-read the listing texts and the captions against the shipped features (group mode, spectra along the walk, geology overlay, sound profiles, dose comparisons, nuclide facts, bGeigie log export).
 
 ## Privacy policy and Play Data safety
 

@@ -1,6 +1,6 @@
 # Detector request flow: design review and proposal
 
-Status: proposal, awaiting approval. Nothing here is implemented yet.
+Status: implemented (the flow is "Request support for a detector", `app/.../ui/detectoradd/DetectorRequest*.kt`). This note is the design record: section 1 describes the state before the change, and the task table names files as planned (`DetectorGuideScreen`, `DetectorGuideRoute` and `DetectorGuideSupportCheck` became `DetectorRequestScreen`, `DetectorRequestRoute` and `DetectorRequestSupportCheck`).
 
 ## 1. Current state
 

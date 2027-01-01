@@ -58,6 +58,16 @@
                     android:path="/open"
                     android:scheme="fieldtick" />
             </intent-filter>
+            <!-- The phone's "Watch faces" row (WearPaths.OPEN_FACES_URI): same, and the app comes up on its Watch faces page. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="watch"
+                    android:path="/faces"
+                    android:scheme="fieldtick" />
+            </intent-filter>
         </activity>
 
         <activity

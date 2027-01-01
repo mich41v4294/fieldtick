@@ -35,6 +35,7 @@ class WatchMessageService : WearableListenerService() {
             WearPaths.OPEN -> onOpenRequest(this)
             WearPaths.CRASH_REQUEST, WearPaths.CRASH_DELETE ->
                 WatchCrashResponder.onMessage(this, event.path, event.data, event.sourceNodeId)
+            WearPaths.FACES_REQUEST -> WatchFacesResponder.onMessage(this, event.data, event.sourceNodeId)
             WearPaths.PINPOINT -> app.fieldtick.wearbridge.PinpointMessage.decode(event.data)?.let { PinpointStore.onMessage(this, it) }
             WearPaths.WATCH_SETTINGS -> WatchSettingsMessage.decode(event.data)?.let { WatchAudio.onPhoneSettings(this, it) }
             // The phone-pushed watch-app install (sideload builds); Google Play builds ignore these paths.

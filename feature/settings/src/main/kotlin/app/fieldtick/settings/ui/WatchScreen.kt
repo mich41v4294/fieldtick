@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtNavRow
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.model.WatchConfig
 import app.fieldtick.settings.R
@@ -67,6 +68,19 @@ fun WatchSettingsScreen(state: SettingsUiState, actions: SettingsActions, modifi
         actions = { RestoreDefaultsMenu(SettingsDestination.WATCH, actions) },
     ) {
         block("status", topPadding = false) { WatchStatusCard(state.watch, actions) }
+
+        if (state.watch.showsWatchFaces) {
+            group("faces") {
+                row {
+                    FtNavRow(
+                        stringResource(R.string.watch_faces), actions::onOpenWatchFaces, shapes = it,
+                        summary = stringResource(R.string.watch_faces_summary),
+                        leading = { FtRowIcon(Icons.Rounded.Watch) },
+                        trailing = state.watch.installedFace?.let { name -> { Text(name, style = MaterialTheme.typography.bodyMedium) } },
+                    )
+                }
+            }
+        }
 
         group("onwatch", header = { stringResource(R.string.watch_on_watch_header) }, footer = { stringResource(R.string.watch_alarms_always) }) {
             row {

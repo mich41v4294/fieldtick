@@ -16,6 +16,8 @@
     <string name="watch_ping_rtt">Ping %1$d\u00A0ms</string>
     <string name="watch_last_seen">naposledy %1$s</string>
     <string name="watch_ping">Pingnout hodinky</string>
+    <string name="watch_faces">Ciferníky</string>
+    <string name="watch_faces_summary">Vyberte a nainstalujte ciferníky FieldTick do hodinek</string>
 
     <string name="watch_on_watch_header">Na hodinkách</string>
     <string name="watch_haptic_geiger">Haptický Geiger</string>

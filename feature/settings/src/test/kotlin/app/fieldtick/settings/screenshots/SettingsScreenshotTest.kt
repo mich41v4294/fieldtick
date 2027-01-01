@@ -182,6 +182,15 @@ class SettingsScreenshotTest {
     // --- Watch ------------------------------------------------------------------------------
     @Test fun watch_en() = rule.shoot("watch_en", curated = true) { WatchSettingsScreen(Samples.settings, NoSettingsActions) }
 
+    @Test fun watch_faces_installed_en() = rule.shoot("watch_faces_installed_en") {
+        WatchSettingsScreen(Samples.settings.copy(watch = Samples.watch.copy(installedFace = "Classic")), NoSettingsActions)
+    }
+
+    @Config(qualifiers = "cs-$TALL")
+    @Test fun watch_faces_installed_cs() = rule.shoot("watch_faces_installed_cs") {
+        WatchSettingsScreen(Samples.settings.copy(watch = Samples.watch.copy(installedFace = "Klasický")), NoSettingsActions)
+    }
+
     @Config(qualifiers = "cs-$TALL")
     @Test fun watch_unavailable_cs() = rule.shoot("watch_unavailable_cs") {
         WatchSettingsScreen(Samples.settings.copy(watch = WatchLinkUiState(WatchLinkStatus.APP_NOT_INSTALLED, "Example Watch")), NoSettingsActions)

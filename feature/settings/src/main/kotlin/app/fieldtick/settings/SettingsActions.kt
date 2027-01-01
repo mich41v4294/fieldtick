@@ -71,6 +71,8 @@ interface SettingsActions : TtsGuidanceActions {
 
     // Watch
     fun onPingWatch() {}
+    /** Open the Watch faces page of the watch app on the watch; the host shows what happened. */
+    fun onOpenWatchFaces() {}
     /** Open the Play Store listing of the watch app on the watch (RemoteActivityHelper). */
     fun onInstallWatchApp() {}
     fun onOpenAppPermissions(packageName: String) {}

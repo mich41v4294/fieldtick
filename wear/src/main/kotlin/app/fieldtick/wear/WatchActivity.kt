@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -67,12 +68,22 @@ class WatchActivity : ComponentActivity() {
 
     private val ambientObserver = AmbientLifecycleObserver(this, ambientCallback)
 
+    /** Set by the phone's "Watch faces" row (deep link); [WatchApp] brings that page to the front once, then clears it. */
+    private var showFacesPage by mutableStateOf(false)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        showFacesPage = WatchPages.isFacesIntent(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lifecycle.addObserver(ambientObserver)
         WatchNotifications.ensureChannels(this)
         AlarmCenter.load(this)
         val prefs = WatchPrefs.get(this)
+        showFacesPage = WatchPages.isFacesIntent(intent)
         // The watch relays the phone's alarms as notifications, so it asks for the permission at launch; a one-screen
         // rationale comes first (the system dialog alone would not say why).
         var rationale by mutableStateOf(needsNotificationRationale(prefs))
@@ -91,7 +102,7 @@ class WatchActivity : ComponentActivity() {
                             },
                         )
                     } else {
-                        WatchApp(prefs)
+                        WatchApp(prefs, showFacesPage = showFacesPage, onFacesPageShown = { showFacesPage = false })
                     }
                 }
             }
@@ -126,15 +137,31 @@ class WatchActivity : ComponentActivity() {
     }
 }
 
+/** Pager pages that something outside the pager can ask for. */
+object WatchPages {
+    /** Index of the Watch faces page (only present where Watch Face Push exists). */
+    const val FACES = 3
+
+    /** The phone's "Watch faces" row opens the app with [app.fieldtick.wearbridge.WearPaths.OPEN_FACES_URI]. */
+    fun isFacesIntent(intent: Intent?): Boolean =
+        intent?.action == Intent.ACTION_VIEW && intent.data?.toString() == app.fieldtick.wearbridge.WearPaths.OPEN_FACES_URI
+}
+
 /** "Not now" on the notification rationale: ask again after this long (the Status page offers it any time). */
 private const val RATIONALE_SNOOZE_MS = 3L * 24 * 60 * 60 * 1000
 
 @Composable
-fun WatchApp(prefs: WatchPrefs) {
+fun WatchApp(prefs: WatchPrefs, showFacesPage: Boolean = false, onFacesPageShown: () -> Unit = {}) {
     val amb = LocalAmbient.current
     // The Watch faces page exists only where Watch Face Push does (Wear OS 6+); older watches keep the three pages.
     val facesPage = remember { WatchFacePushSupport.isSupported() }
     val pagerState = rememberPagerState(pageCount = { if (facesPage) 4 else 3 })
+    LaunchedEffect(showFacesPage, facesPage) {
+        if (showFacesPage) {
+            if (facesPage) pagerState.scrollToPage(WatchPages.FACES)
+            onFacesPageShown()
+        }
+    }
     // The clock is on every page, ambient included (the LIVE gauge leaves the top of the ring free for it).
     AppScaffold(timeText = { WatchTimeText() }) {
         // The phone's pinpoint mode takes the whole screen while it runs (not in ambient: the always-on view stays minimal).
@@ -153,7 +180,8 @@ fun WatchApp(prefs: WatchPrefs) {
                             0 -> ScreenScaffold { _ -> CapFontScale { LiveScreen(prefs) } }
                             1 -> ActionsScreen(prefs, inFront)
                             2 -> StatusScreen(inFront)
-                            else -> WatchFacesScreen()
+                            WatchPages.FACES -> WatchFacesScreen()
+                            else -> Unit
                         }
                     }
                 }

@@ -229,7 +229,13 @@ data class WatchLinkUiState(
     val lastSeenWallMs: Long? = null,
     val framesSent: Int = 0,
     val lastError: String? = null,
-)
+    /** Name of the FieldTick watch face installed on the watch, when it has said (null = none or not known). */
+    val installedFace: String? = null,
+) {
+    /** The "Watch faces" row needs a watch with the FieldTick app on it; without one there is nothing to open. */
+    val showsWatchFaces: Boolean
+        get() = status == WatchLinkStatus.CONNECTED || status == WatchLinkStatus.UNREACHABLE || status == WatchLinkStatus.PINGING
+}
 
 enum class BackupStatus { IDLE, RUNNING, SUCCEEDED, FAILED }
 

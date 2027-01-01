@@ -13,6 +13,10 @@
     <string name="ft_settings_msg_settings_save_failed">Could not save the settings: %1$s</string>
     <string name="ft_settings_msg_ping_ok">The watch answered in %1$d\u00A0ms</string>
     <string name="ft_settings_msg_ping_failed">The watch did not answer</string>
+    <string name="ft_settings_msg_faces_opened">Opened on your watch</string>
+    <string name="ft_settings_msg_faces_not_connected">Watch not connected</string>
+    <string name="ft_settings_msg_faces_needs_wear6">Needs Wear OS 6 on the watch</string>
+    <string name="ft_settings_msg_faces_failed">Couldn’t open it. On the watch, open FieldTick and swipe to Watch faces</string>
     <string name="ft_settings_msg_no_app">No app on this phone can open this</string>
     <string name="ft_settings_msg_app_not_installed">That app is not installed on this phone</string>
     <string name="ft_settings_msg_backup_scheduled">Backup started. It continues in the background.</string>

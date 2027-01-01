@@ -4,4 +4,5 @@
     <string name="config_layout">Layout</string>
     <string name="layout_analog">Analog</string>
     <string name="layout_digital">Digital</string>
+    <string name="theme_digital">Digital</string>
 </resources>

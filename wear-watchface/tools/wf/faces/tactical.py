@@ -26,8 +26,8 @@ def _expand(c5):
 
 THEME_ORDER = ("day", "olive", "nvg", "sand", "ice", "ember", "night_red", "night_amber")
 FLAVORS = [(t, {"theme": t, "layout": "digital"}) for t in ("olive", "nvg", "sand")] + [
-    ("analog", {"theme": "olive", "layout": "analog"}), ("night_red", {"theme": "night_red", "layout": "digital"}),
-    ("night_amber", {"theme": "night_amber", "layout": "digital"})]
+    ("analog", {"theme": "olive", "layout": "analog"}), ("night_red", {"theme": "night_red", "layout": "digital", **night_options("night_red", ("seconds",))}),
+    ("night_amber", {"theme": "night_amber", "layout": "digital", **night_options("night_amber", ("seconds",))})]
 
 SZ_T_TITLE, SZ_T_VALUE, SZ_T_STATUS, SZ_T_HERO, SZ_T_TIME = 22, 28, 24, 36, 72
 
@@ -283,11 +283,15 @@ def generate():
 
         x.open('<ListConfiguration id="layout">')
         x.open('<ListOption id="analog">')
+        x.open(f'<Group name="analog_layout" x="0" y="0" width="{W}" height="{W}">')   # an option holds exactly one element
         hands(x)
+        x.close("Group")
         x.close("ListOption")
         x.open('<ListOption id="digital">')
+        x.open(f'<Group name="digital_layout" x="0" y="0" width="{W}" height="{W}">')
         time_text(x, *TIME_BOX, SZ_T_TIME, weight="BOLD", ambient_alpha=170)
         switch(x, "date", lambda: date_text(x, *DATE_BOX, SZ_QUIET, "date"))   # the analog hands cross the date, so it is digital-only
+        x.close("Group")
         x.close("ListOption")
         x.close("ListConfiguration")
 

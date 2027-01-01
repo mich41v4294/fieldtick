@@ -22,7 +22,6 @@ def extra(x):
     x.add('<ListOption id="analog" displayName="@string/layout_analog"/>')
     x.add('<ListOption id="digital" displayName="@string/layout_digital"/>')
     x.close("ListConfiguration")
-    x.add('<BooleanConfiguration id="seconds" displayName="@string/config_seconds" defaultValue="FALSE"/>')
 
 
 def analog_layout(x):
@@ -58,20 +57,15 @@ def hands(x):
         x.add('<Variant mode="AMBIENT" target="alpha" value="0"/>')
         x.close("SecondHand")
         x.close("AnalogClock")
-    x.open('<BooleanConfiguration id="seconds">')
-    x.open('<BooleanOption id="TRUE">')
-    sec()
-    x.close("BooleanOption")
-    x.add('<BooleanOption id="FALSE"/>')
-    x.close("BooleanConfiguration")
+    switch(x, "seconds", sec)
     part_draw(x, "hub", lambda: (
         x.add(f'<Ellipse x="{f(C - 5)}" y="{f(C - 5)}" width="10" height="10"><Fill color="{T("hand")}"/></Ellipse>'),
         x.add(f'<Ellipse x="{f(C - 2)}" y="{f(C - 2)}" width="4" height="4"><Fill color="#FF000000"/></Ellipse>')), ambient_alpha=200)
 
 
 def generate():
-    flavors = [(t, {"theme": t}) for t in THEMES] + [("digital", {"layout": "digital"})]
-    x = begin("minimal", "ANALOG", extra=extra, switches=("date", "ticks"), flavors=flavors)
+    flavors = [(t, {"theme": t, **night_options(t, ("seconds",))}) for t in THEMES] + [("digital", {"layout": "digital"})]
+    x = begin("minimal", "ANALOG", extra=extra, switches=("seconds", "date", "ticks"), flavors=flavors)
     # Layout option: the analog face is drawn behind the slots, the digital time too.
     x.open('<ListConfiguration id="layout">')
     x.open('<ListOption id="analog">')
@@ -95,7 +89,9 @@ def generate():
     x.open('<ListOption id="analog">')
     grp(x, "hands", lambda: hands(x))
     x.close("ListOption")
-    x.add('<ListOption id="digital"/>')
+    x.open('<ListOption id="digital">')
+    x.add('<Group name="no_hands" x="0" y="0" width="1" height="1"/>')  # an option holds exactly one element
+    x.close("ListOption")
     x.close("ListConfiguration")
     return end(x)
 

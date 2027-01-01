@@ -4,4 +4,5 @@
     <string name="config_layout">Rozloženie</string>
     <string name="layout_analog">Analógové</string>
     <string name="layout_digital">Digitálne</string>
+    <string name="theme_digital">Digitálne</string>
 </resources>

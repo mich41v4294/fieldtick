@@ -12,7 +12,7 @@ from wf.common import _disc, _radial, _level_bands  # noqa: F401
 S0, SW = 228, 264            # every ring starts at 7:30 and sweeps clockwise to 4:30, open at the bottom, ends above the tray zone
 RINGS = ((213, 7), (200, 7), (187, 7))  # (centre radius, thickness) of the outer, middle and inner ring
 
-# Time per font option: (size, weight, letter spacing in em, y offset). The bold sporty look where the font has a bold.
+# Time per font option: (size, weight, letter spacing in em (not drawn: letterSpacing needs WFF v5), y offset). The bold sporty look where the font has a bold.
 TIME_STYLE = {
     "system": (94, "BOLD", -0.02, 0),
     "thin": (104, "NORMAL", -0.01, -2),
@@ -56,7 +56,7 @@ def time_block(x):
             x.open(f'<DigitalClock x="{bx + ox}" y="{by + dy + oy}" width="{bw}" height="{bh}"{a}>')
             x.add(f'<Variant mode="AMBIENT" target="alpha" value="{255 if ambient else 0}"/>')
             x.open(f'<TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="{bw}" height="{bh}">')
-            x.open(f'<Font family="{family}" size="{size}" color="{colour}" weight="{wt}" letterSpacing="{spacing}">')
+            x.open(f'<Font family="{family}" size="{size}" color="{colour}" weight="{wt}">')
             x.close("Font")
             x.close("TimeText")
             x.close("DigitalClock")
@@ -74,8 +74,8 @@ def small_text(x, name, bx, by, bw, bh, fmt, size, colour, align="CENTER", ambie
             wt = weight
         x.open(f'<PartText name="{name}" x="{round(bx)}" y="{round(by)}" width="{round(bw)}" height="{round(bh)}">')
         x.open(f'<Text align="{align}" ellipsis="TRUE">')
-        x.open(f'<Font family="{family}" size="{size}" color="{colour}" weight="{wt}" letterSpacing="{spacing}">')
-        x.add("<Upper><Template>" + tpl + "".join(f'<Parameter expression="{p}"/>' for p in params) + "</Template></Upper>")
+        x.open(f'<Font family="{family}" size="{size}" color="{colour}" weight="{wt}">')
+        x.add("<Upper>" + template(tpl, params) + "</Upper>")
         x.close("Font")
         x.close("Text")
         x.add(f'<Variant mode="AMBIENT" target="alpha" value="{ambient_alpha}"/>')

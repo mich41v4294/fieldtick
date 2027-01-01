@@ -56,7 +56,7 @@ def rot_text(x, name, cx, cy, txt, size, colour, angle, box=(56, 34)):
                f'pivotX="0.5" pivotY="0.5">')
         x.open('<Text align="CENTER" ellipsis="FALSE">')
         x.open(font(size, colour, wt, family) + ">")
-        x.add(f"<Template>{txt}</Template>")
+        x.add(template(txt))
         x.close("Font")
         x.close("Text")
         x.add('<Variant mode="AMBIENT" target="alpha" value="100"/>')
@@ -339,7 +339,7 @@ def extra(x):
 
 
 def generate():
-    flavors = [(t, {"theme": t}) for t in THEME_IDS]
+    flavors = [(t, {"theme": t, **night_options(t, ("seconds",))}) for t in THEME_IDS]
     x = begin("analog", "ANALOG", extra=extra, switches=("seconds", "date", "ticks"), flavors=flavors)
     chapter_ring(x)
     switch(x, "ticks", lambda: group(x, "dial_detail", lambda: (minute_ticks(x), numerals(x))))

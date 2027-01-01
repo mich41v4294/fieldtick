@@ -9,7 +9,7 @@ from wf.common import _disc, _radial, _level_bands  # noqa: F401
 # progress sub-ring (a slot: any ranged complication) and a small dial signature. No 6 o'clock tick (the system tray sits there).
 # ---------------------------------------------------------------------------------------------------------
 
-# Time per font option: (size, weight, letter spacing in em, y offset). Tuned so that every option looks deliberate: the thin and
+# Time per font option: (size, weight, letter spacing in em (not drawn: letterSpacing needs WFF v5), y offset). Tuned so that every option looks deliberate: the thin and
 # condensed families are tall and light, the mono family is wide and gets a smaller size.
 TIME_STYLE = {
     "system": (104, "LIGHT", -0.02, 0),
@@ -38,7 +38,7 @@ def time_block(x):
         x.open(f'<DigitalClock x="{bx}" y="{by + dy}" width="{bw}" height="{bh}">')
         x.open(f'<TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="{bw}" height="{bh}">')
         x.add('<Variant mode="AMBIENT" target="alpha" value="200"/>')
-        x.open(f'<Font family="{family}" size="{size}" color="{T("time")}" weight="{wt}" letterSpacing="{spacing}">')
+        x.open(f'<Font family="{family}" size="{size}" color="{T("time")}" weight="{wt}">')
         x.close("Font")
         x.close("TimeText")
         x.close("DigitalClock")
@@ -56,8 +56,8 @@ def small_text(x, name, bx, by, bw, bh, fmt, size, colour, align="CENTER", upper
             wt = weight
         x.open(f'<PartText name="{name}" x="{round(bx)}" y="{round(by)}" width="{round(bw)}" height="{round(bh)}">')
         x.open(f'<Text align="{align}" ellipsis="TRUE">')
-        x.open(f'<Font family="{family}" size="{size}" color="{colour}" weight="{wt}" letterSpacing="{spacing}">')
-        body = "<Template>" + tpl + "".join(f'<Parameter expression="{p}"/>' for p in params) + "</Template>"
+        x.open(f'<Font family="{family}" size="{size}" color="{colour}" weight="{wt}">')
+        body = template(tpl, params)
         x.add(f"<Upper>{body}</Upper>" if upper else body)
         x.close("Font")
         x.close("Text")

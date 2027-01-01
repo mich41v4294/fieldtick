@@ -97,8 +97,8 @@ FRACTION = f"(({V}-{VMIN})/({VMAX}-{VMIN}))"
 LEVEL_RANGE = f"{VMIN} == 0 && {VMAX} == 5"
 
 # Types every text-like slot can show, and the system providers used as the fallback when the FieldTick watch app is not installed.
-# WFF v2 (Wear OS 5, API 34) adds GOAL_PROGRESS, WEIGHTED_ELEMENTS and PHOTO_IMAGE slots; see WFF_VERSION.
-WFF_VERSION = 2
+# WFF v2 (Wear OS 5) adds GOAL_PROGRESS, WEIGHTED_ELEMENTS and PHOTO_IMAGE slots; see WFF_VERSION.
+WFF_VERSION = 4  # the manifest of every face declares v4 (letterSpacing on Font is v5 and not allowed)
 CHIP_TYPES = ["SHORT_TEXT", "LONG_TEXT", "RANGED_VALUE", "GOAL_PROGRESS", "WEIGHTED_ELEMENTS", "MONOCHROMATIC_IMAGE", "SMALL_IMAGE",
               "PHOTO_IMAGE"]
 ALL_TYPES = CHIP_TYPES
@@ -223,6 +223,14 @@ def font(size, colour, weight="NORMAL", family="SYNC_TO_DEVICE"):
     return f'<Font family="{family}" size="{size}" color="{colour}" weight="{weight}"'
 
 
+def template(fmt, params=()):
+    """A Template. The schema wants at least one Parameter, so static text carries a dummy one that %.0s prints as nothing
+    (a quoted string literal as the expression would be drawn with its quotes)."""
+    if not params:
+        return f'<Template>{fmt}%.0s<Parameter expression="0"/></Template>'
+    return "<Template>" + fmt + "".join(f'<Parameter expression="{p}"/>' for p in params) + "</Template>"
+
+
 def text_part(x, name, bx, by, bw, bh, expr_template, size, colour, amb_colour, weight="NORMAL", align="CENTER",
               ambient_alpha=None, alpha=None):
     """A PartText showing a Template with parameters, once per font option. expr_template = (format, [expressions])."""
@@ -235,7 +243,7 @@ def text_part(x, name, bx, by, bw, bh, expr_template, size, colour, amb_colour, 
         x.open(f'<Text align="{align}" ellipsis="TRUE">')
         x.open(font(size, colour, wt, family) + ">")
         # The format string must be flush against the tag: whitespace inside <Template> is rendered.
-        x.add("<Template>" + fmt + "".join(f'<Parameter expression="{p}"/>' for p in params) + "</Template>")
+        x.add(template(fmt, params))
         x.close("Font")
         x.close("Text")
         if ambient_alpha is not None:
@@ -499,6 +507,7 @@ def level_badge(x, sid, box):
 
 # Boolean switches every face may offer (BooleanConfiguration): id -> default. Labels: config_<id> in strings_slots.xml.
 SWITCHES = {"seconds": True, "date": True, "ticks": True}
+SWITCH_OFF = {"minimal": ("seconds",)}  # switches a face starts with off: face -> ids (the default is on)
 
 # Presets (Flavors): a one-tap combination of configuration options, shown in the editor's preset list. FLAVORS_DEFAULT is the
 # marker for "the default presets of this face" (see default_flavors): the face's own theme first (the Flavors default must
@@ -507,6 +516,14 @@ SWITCHES = {"seconds": True, "date": True, "ticks": True}
 # tap gives a complete night mode. Colours alone cannot hide a seconds line or the background.
 FLAVORS_DEFAULT = "default"
 MAX_FLAVORS = 20  # validator limits: Flavors 20, configurations 20, options per configuration 100, complication slots 8
+
+
+def night_options(theme, switches=()):
+    """The configuration options of a night preset: black background and the seconds off (where there are seconds), on top of the
+    night theme. A face with its own presets uses this for "night_red" / "night_amber" so that one tap gives a full night mode."""
+    if not theme.startswith("night"):
+        return {}
+    return {"background": "black", **({"seconds": "FALSE"} if "seconds" in switches else {})}
 
 
 def default_flavors(face, switches=()):
@@ -544,7 +561,7 @@ def user_configurations(x, extra=None, switches=(), photo=False, flavors=None):
         x.add(f'<ListOption id="{fid}" displayName="@string/font_{fid}"/>')
     x.close("ListConfiguration")
     for sid in switches:
-        x.add(f'<BooleanConfiguration id="{sid}" displayName="@string/config_{sid}" defaultValue="{"TRUE" if SWITCHES[sid] else "FALSE"}"/>')
+        x.add(f'<BooleanConfiguration id="{sid}" displayName="@string/config_{sid}" defaultValue="{"TRUE" if SWITCHES[sid] and sid not in SWITCH_OFF.get(FACE["name"], ()) else "FALSE"}"/>')
     if extra:
         extra(x)
     # Flavors (presets) are a child of UserConfigurations and count towards its limit of 20 entries.

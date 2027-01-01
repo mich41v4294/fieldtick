@@ -1,1 +1,1 @@
-A field and tactical face: mono numerals, a ticked bezel with a seconds marker and three complication slots; olive by default, with Night Mode and every slot, font and colour changeable.
+A rugged field instrument face: a ticked bezel with a seconds sweep, a big monospace time and ordered HUD windows for dose rate, dose, status, battery and steps; an alarm lights the whole rim. Olive, night-vision green, sand and red Night modes, analog hands as a preset, and every window, font and colour changeable.

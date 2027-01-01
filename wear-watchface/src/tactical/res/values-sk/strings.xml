@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="watch_face_name">FieldTick taktický</string>
+    <string name="theme_nvg">Nočné videnie</string>
+    <string name="theme_sand">Púštny piesok</string>
+    <string name="slot_battery">Batéria</string>
+    <string name="slot_steps">Kroky</string>
+    <string name="config_layout">Zobrazenie času</string>
+    <string name="layout_digital">Digitálne</string>
+    <string name="layout_analog">Analógové ručičky</string>
+    <string name="theme_analog">Analógové ručičky</string>
 </resources>

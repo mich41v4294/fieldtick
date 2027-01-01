@@ -4,6 +4,7 @@ import app.fieldtick.geo.WebMercator
 import app.fieldtick.map.geology.GeologyTiles
 import app.fieldtick.map.pack.OfflineProviderTermsRegistry
 import app.fieldtick.map.pack.PackActivity
+import app.fieldtick.map.protectedareas.ProtectedAreaSource
 import app.fieldtick.net.RequestPacer
 import okhttp3.Call
 import okhttp3.Interceptor
@@ -466,6 +467,14 @@ class MapProxy(
                         if (z in GeologyTiles.MIN_ZOOM..GeologyTiles.MAX_ZOOM) Route.Upstream("${GeologyTiles.UPSTREAM}/$z/$x/$y.png") else null
                     } ?: Route.NotFound("geology")
                 } else Route.NotFound("geology")
+                // Czech protected areas (AOPK ČR WMS); only requested while the layer is on, and only inside the CZ box.
+                "protected" -> ProtectedAreaSource.byId(seg.getOrNull(1))?.let { source ->
+                    zxy(2, ".png")?.let { (z, x, y) ->
+                        if (z in ProtectedAreaSource.MIN_ZOOM..ProtectedAreaSource.MAX_ZOOM &&
+                            WebMercator.tileBounds(z, x, y).intersects(StyleComposer.CZ_COVERAGE)
+                        ) Route.Upstream(source.tileUrl(z, x, y)) else Route.NotFound("outside protected-area coverage")
+                    }
+                } ?: Route.NotFound("protected")
                 "dem" -> zxy(1, ".png")?.let { (z, x, y) ->
                     if (z <= StyleComposer.DEM_MAX_ZOOM) Route.Upstream("$DEM_UPSTREAM/$z/$x/$y.png") else null
                 } ?: Route.NotFound("dem")

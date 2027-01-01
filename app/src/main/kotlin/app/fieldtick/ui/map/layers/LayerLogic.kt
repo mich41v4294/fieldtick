@@ -159,6 +159,7 @@ data class MapLayerPrefs(
     val lidarOpacity: Float = LIDAR_DEFAULT,
     val geology: Boolean = false,
     val geologyOpacity: Float = GEOLOGY_DEFAULT,
+    val protectedAreas: Boolean = false,
     val quickChips: Boolean = true,
     val pinned: List<ProspectingLayer> = QuickChips.DEFAULT,
     val sections: Map<String, Boolean> = emptyMap(),
@@ -193,6 +194,7 @@ fun UiPrefs.mapLayerPrefs() = MapLayerPrefs(
     lidar = mapShowLidar, terrain = mapShowTerrain, tourist = mapShowTourist,
     lidarOpacity = mapLidarOpacity.coerceIn(MapLayerPrefs.LIDAR_MIN, 1f),
     geology = mapShowGeology, geologyOpacity = mapGeologyOpacity.coerceIn(MapLayerPrefs.LIDAR_MIN, 1f),
+    protectedAreas = mapShowProtectedAreas,
     quickChips = mapQuickChips, pinned = QuickChips.parse(mapPinnedLayers),
     sections = MapLayerPrefs.parseSections(mapSections), legendOpen = mapLegendOpen,
 )
@@ -202,6 +204,7 @@ fun UiPrefs.withMapLayerPrefs(p: MapLayerPrefs) = copy(
     mapShowLidar = p.lidar, mapShowTerrain = p.terrain, mapShowTourist = p.tourist,
     mapLidarOpacity = p.lidarOpacity.coerceIn(MapLayerPrefs.LIDAR_MIN, 1f),
     mapShowGeology = p.geology, mapGeologyOpacity = p.geologyOpacity.coerceIn(MapLayerPrefs.LIDAR_MIN, 1f),
+    mapShowProtectedAreas = p.protectedAreas,
     mapQuickChips = p.quickChips, mapPinnedLayers = QuickChips.serialize(p.pinned),
     mapSections = MapLayerPrefs.serializeSections(p.sections), mapLegendOpen = p.legendOpen,
 )

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Czech protected areas overlay (AOPK ČR: protected areas and Natura 2000). -->
+<resources>
+    <string name="ft_protected_layer_title">Protected areas</string>
+    <string name="ft_protected_layer_description">Czech protected areas and Natura 2000 from AOPK ČR: where digging or collecting minerals may be restricted. Czechia only, online only. Not a legal boundary; check the current rules first.</string>
+    <string name="ft_protected_attribution">Protected areas and Natura 2000: © AOPK ČR (CC BY 4.0)</string>
+</resources>

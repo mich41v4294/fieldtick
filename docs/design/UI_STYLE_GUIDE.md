@@ -17,6 +17,7 @@ Material 3 Expressive on Compose Material3 1.5. Shared components live in `core/
 | Back arrow in a top bar | `FtBackButton` (one shared "Back" label; never a hand-made `IconButton` + `ArrowBack`) |
 | Titled group of free content | `FtSection` (header, card, supporting text); a bare card without a title is `FtCard` (`FtSection` is built on it; on a coloured container it takes `color` / `contentColor` / `shape` / `border` — never a raw `Card`); a group title with a trailing action is `FtSectionHeader(text, trailing)` (the trailing drops under a long title at large fonts; `padding` aligns it with content when the parent column is already inset) |
 | Group of list rows (settings, pickers) | `FtRowGroup` + `FtSwitchRow` / `FtSliderRow` / `FtNavRow` / `FtValueRow` / `FtRadioRow` / `FtContentRow` (Settings still has its own row set; unifying it is planned) |
+| Row with trailing action buttons (export or share targets) | `FtActionRow` (the actions move under the text from font scale 1.5) |
 | Read-only state (connected, low battery) | `FtStatusChip` (not a button); a dense status row of bare glyphs: `FtStatusGlyph` (optional tap and long press; it always announces its description) |
 | Person | `FtAvatar` |
 | Number with unit | `FtHeroValue`; grids of live values `FtMetricTile` (label first), `FtValueTile` (value first, four across, optional explain corner) |

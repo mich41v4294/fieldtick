@@ -1,7 +1,6 @@
 package app.fieldtick.ui.map
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule

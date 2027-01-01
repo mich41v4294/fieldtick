@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material3.BadgedBox
@@ -205,6 +206,16 @@ internal fun GalleryLabelsAndMisc() {
     FtRowGroup(header = "Content rows") {
         row { FtContentRow(shapes = it, title = { Text("Static content, no click") }, supporting = { Text("Supporting line") }) }
         row { FtContentRow(shapes = it, leading = { FtRowIcon(Icons.Rounded.Download) }, trailing = { FtStatusChip("Ok", FtTone.Ok) }, title = { Text("With icon and trailing chip") }) }
+    }
+    FtSection(header = "Action row", supporting = "FtActionRow: badge, text and action buttons; from a font scale of 1.5 the buttons move below the text.") {
+        FtActionRow(
+            leading = { FtShapeIcon(Icons.Rounded.Download, MaterialTheme.shapes.medium, MaterialTheme.colorScheme.secondaryContainer) },
+            supporting = { Text("Every sample with time, position, μSv/h and cps") },
+            actions = {
+                FtIconButton(Icons.Rounded.Download, "Save CSV spreadsheet", onClick = {})
+                FtIconButton(Icons.Rounded.Share, "Share CSV spreadsheet", onClick = {})
+            },
+        ) { Text("CSV spreadsheet") }
     }
     FtSection(header = "Loading box") {
         FtLoadingBox(Modifier.height(120.dp), message = "Loading records")

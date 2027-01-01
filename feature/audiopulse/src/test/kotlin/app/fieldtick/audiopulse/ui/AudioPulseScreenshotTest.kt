@@ -1,6 +1,5 @@
 package app.fieldtick.audiopulse.ui
 
-import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import app.fieldtick.settings.components.SettingsPreviewTheme

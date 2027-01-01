@@ -41,7 +41,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import app.fieldtick.designsystem.LocalSunlightMode
 import app.fieldtick.model.ChartPoint
 import app.fieldtick.designsystem.FtChartStroke
 import app.fieldtick.designsystem.rememberFtChartStyle
@@ -53,7 +52,6 @@ import app.fieldtick.model.DoseRateUnit
 import app.fieldtick.model.chart.Axis
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.chart.ChartEnvelope
-import app.fieldtick.sessions.chart.EnvelopePoint
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.ui.SessionChartSelection
 import app.fieldtick.sessions.ui.common.currentLocale

@@ -1,7 +1,6 @@
 package app.fieldtick.ui.map
 
 import android.content.Context
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap

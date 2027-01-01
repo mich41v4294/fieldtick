@@ -3,7 +3,6 @@
 package app.fieldtick.ui.detectoradd
 
 import app.fieldtick.designsystem.FtAlertDialog
-import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import android.content.ClipData
 import android.content.ClipboardManager

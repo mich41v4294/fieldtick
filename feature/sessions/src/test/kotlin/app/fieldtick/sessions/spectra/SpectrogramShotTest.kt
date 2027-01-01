@@ -2,18 +2,15 @@ package app.fieldtick.sessions.spectra
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.unit.dp
 import app.fieldtick.sessions.fixtures.FakeData
-import app.fieldtick.sessions.playback.LocalSessionPlayback
 import app.fieldtick.sessions.playback.rememberSessionPlayback
 import app.fieldtick.sessions.ui.snap
 import app.fieldtick.signal.spectrum.EnergyCalibration
 import app.fieldtick.signal.spectrum.SpectrumSlice
-import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

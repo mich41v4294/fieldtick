@@ -31,7 +31,8 @@ internal object AlarmDetails {
         } ?: false
         AlarmKind.RELATIVE -> ratio?.takeIf { it.isFinite() }
             ?.let { it < if (level >= AlarmLevel.WARNING) a.relativeHot else a.relativeInteresting } ?: false
-        AlarmKind.HOTSPOT -> !hotspotActive && sigma?.takeIf { it.isFinite() }?.let { it < a.hotspotSigma } ?: false
+        // A reading at or below background is never an anomaly, whatever the detector's flag still holds for a moment.
+        AlarmKind.HOTSPOT -> sigma?.takeIf { it.isFinite() }?.let { (!hotspotActive || it <= 0.0) && it < a.hotspotSigma } ?: false
         else -> false
     } && doseRateMicroSvH?.isFinite() == true
 }

@@ -6,6 +6,7 @@ tick / numeral / hand builders and the ambient helpers. Geometry is in the 450x4
 """
 import math
 import pathlib
+import sys
 
 OUT = pathlib.Path(__file__).resolve().parent.parent.parent / "src"
 W = 450
@@ -29,30 +30,35 @@ CLASSIC_ACCENT = "#C9A45C"  # champagne: the seconds line of the Classic face on
 LABEL, VALUE, LABEL_AMB, VALUE_AMB = "#C4C9CE", "#F2F3F5", "#9AA0A6", "#C9CDD1"
 DATE = "#D5D9DD"
 
-# ---- User configuration: "theme" (Standard / Night red / Night amber) and "background" ---------------------------
-# One ColorConfiguration carries the whole palette of the face as numbered colours, so every text, tick, hand and accent
-# refers to [CONFIGURATION.theme.N] and switching the theme recolours the face without duplicating it. The two night
-# themes are low-blue (a dark-adapted eye stays adapted), never brighter than needed, hide the seconds line and cover the
-# chosen background with pure black (OLED: no lit pixels but the content). Alarm level colours (band, badge, status, gauges)
-# stay the palette's level colours on purpose: an alarm must be recognisable at night too.
-THEME_SLOTS = ("time", "label", "hour_tick", "minute_tick", "accent", "hand", "seconds", "cover", "date", "dim")
+# ---- User configuration: "theme" (Standard / variants / Night red / Night amber) and "background" -------------------
+# One ColorConfiguration carries the palette of the face as numbered colours, so every text, tick, hand and accent refers to
+# [CONFIGURATION.theme.N] and switching the theme recolours the face without duplicating it. The Watch Face Format allows at most
+# FIVE colours per ColorOption (validator: userStyleColorOptionType maxLength 5), so a palette has exactly these five slots.
+# Everything else a face used to need as a slot is an alias (THEME_ALIASES): the hands use "time", the seconds use "accent",
+# the date and the quiet text use "label" (the library dims them with an alpha where they used to be fainter).
+# The night themes are low-blue (a dark-adapted eye stays adapted) and never brighter than needed. A night mode is the presets
+# "Night red" / "Night amber" (Flavors, see FLAVORS_DEFAULT): theme + black background + seconds off in one tap. Alarm level colours
+# (band, badge, status, gauges) stay the palette's level colours on purpose: an alarm must be recognisable at night too.
+THEME_SLOTS = ("time", "label", "hour_tick", "minute_tick", "accent")
+THEME_ALIASES = {"hand": "time", "seconds": "accent", "date": "label", "dim": "label"}
+MAX_THEME_COLOURS = 5  # validator limit of a ColorOption
+DIM_ALPHA = 175  # the alpha that makes "label" as faint as the old "dim" slot (#9AA0A6 against #C4C9CE)
 THEMES = {
-    # id: colours in THEME_SLOTS order. "cover" is the night background (transparent by day).
-    "day": [VALUE, LABEL, HOUR_TICK, MIN_TICK, DOSE_BLUE, HAND, CLASSIC_ACCENT, "#00000000", DATE, LABEL_AMB],
-    "night_red": ["#DB4B3D", "#D0493E", "#A8382F", "#4A1A16", "#B83A30", "#DB4B3D", "#00000000", "#FF000000", "#D0493E", "#B03A30"],
-    "night_amber": ["#D98E1F", "#B8781A", "#8F5C14", "#3B260A", "#C07A1C", "#D98E1F", "#00000000", "#FF000000", "#B8781A", "#A56D17"],
+    # id: colours in THEME_SLOTS order.
+    "day": [VALUE, LABEL, HOUR_TICK, MIN_TICK, DOSE_BLUE],
+    "night_red": ["#DB4B3D", "#D0493E", "#A8382F", "#4A1A16", "#B83A30"],
+    "night_amber": ["#D98E1F", "#B8781A", "#8F5C14", "#3B260A", "#C07A1C"],
 }
-# More day palettes: same slots, other accent / hand / seconds (and a full olive set for the military look).
+# More day palettes: same slots, other accent (and a full olive set for the military look).
 def _variant(**over):
     base = dict(zip(THEME_SLOTS, THEMES["day"]))
-    base.update(over)
+    base.update({k: v for k, v in over.items() if k in base})
     return [base[k] for k in THEME_SLOTS]
 
 
-THEMES["ice"] = _variant(accent="#4FC3F7", hand="#CFEFFF", seconds="#4FC3F7")
-THEMES["ember"] = _variant(accent="#FF8A3D", hand="#FFD9B8", seconds="#FF8A3D")
-THEMES["olive"] = _variant(time="#E6EBD2", label="#B5BE9C", hour_tick="#8A9670", minute_tick="#2E3425", accent="#A4C26B",
-                           hand="#E6EBD2", seconds="#A4C26B", date="#CDD4B8", dim="#9AA386")
+THEMES["ice"] = _variant(accent="#4FC3F7")
+THEMES["ember"] = _variant(accent="#FF8A3D")
+THEMES["olive"] = _variant(time="#E6EBD2", label="#B5BE9C", hour_tick="#8A9670", minute_tick="#2E3425", accent="#A4C26B")
 # Order in the editor: standard, its variants, then the night palettes.
 THEMES = {k: THEMES[k] for k in ("day", "ice", "ember", "olive", "night_red", "night_amber")}
 # Backgrounds (all dark, AMOLED friendly; drawn in interactive mode only, ambient is black).
@@ -65,8 +71,14 @@ SUNBURST_BASE = "#0C0E10"
 
 
 def T(slot):
-    """Colour reference of a theme slot."""
+    """Colour reference of a theme slot; the aliases of THEME_ALIASES (hand, seconds, date, dim) map to a real slot."""
+    slot = THEME_ALIASES.get(slot, slot)
     return f"[CONFIGURATION.theme.{THEME_SLOTS.index(slot)}]"
+
+
+def dim_alpha(slot):
+    """The alpha a text / image in the alias slot [slot] gets: "dim" used to be a fainter colour, now it is "label" at DIM_ALPHA."""
+    return DIM_ALPHA if slot == "dim" else None
 SZ_LABEL, SZ_CHIP, SZ_GAUGE, SZ_STATUS = 22, 32, 34, 22
 CLASSIC_TIME_SIZE, CLASSIC_TIME_FAMILY = 108, "sans-serif-thin"
 SZ_QUIET = 22  # the quiet complication text of the Classic face (11 dp-equivalent, the smallest legible size)
@@ -97,7 +109,7 @@ GOAL_MAX = "[COMPLICATION.GOAL_PROGRESS_TARGET_VALUE]"
 GFRACTION = f"(clamp({GOAL}/{GOAL_MAX}, 0, 1))"
 
 # ---- User configuration "font": which family draws the time, the date and all complication text ------------------------
-# WFF v1 cannot parameterise a font family, so every text element is emitted once per option inside a ListConfiguration
+# WFF cannot parameterise a font family, so every text element is emitted once per option inside a ListConfiguration
 # (the generator does that in text_part / time_block). thin and light keep the weight NORMAL (a bold thin face is no longer thin);
 # thin only applies to large text (>= FONT_BIG: the time and the analog gauge values) because 22-px thin strokes are not legible; the Classic face keeps its
 # small text in the device font when thin is chosen (its default look).
@@ -120,14 +132,37 @@ def font_attrs(fid, size, weight):
     return FONTS[fid], weight
 
 
+IN_COMPLICATION = [False]  # True while the body of a <Complication> is emitted
+FONT_GROUPS = [0]
+CURRENT_FONT = [None]  # the font option being emitted by font_wrap; text_part then draws only that option
+
+
 def font_switch(x, emit):
-    """Emits [emit(fid)] once per font option inside the Scene-level ListConfiguration `font`."""
+    """Emits [emit(fid)] once per font option inside the ListConfiguration `font`. Every ListOption must hold exactly ONE element
+    (a PartText, a DigitalClock or a Condition): the validator rejects more, and a ListConfiguration inside a Compare / Default."""
+    if IN_COMPLICATION[0]:  # a Complication holds only parts, Groups and Conditions: the switch goes in a Group
+        FONT_GROUPS[0] += 1
+        x.open(f'<Group name="font{FONT_GROUPS[0]}" x="0" y="0" width="{W}" height="{W}">')
     x.open('<ListConfiguration id="font">')
     for fid in FONTS:
         x.open(f'<ListOption id="{fid}">')
         emit(fid)
         x.close("ListOption")
     x.close("ListConfiguration")
+    if IN_COMPLICATION[0]:
+        x.close("Group")
+
+
+def font_wrap(x, emit):
+    """Emits [emit()] (ONE element, typically a Condition whose branches contain text parts) once per font option inside the
+    `font` ListConfiguration; text_part calls inside [emit] draw their text in that option, without their own switch."""
+    def one(fid):
+        CURRENT_FONT[0] = fid
+        try:
+            emit()
+        finally:
+            CURRENT_FONT[0] = None
+    font_switch(x, one)
 
 
 def f(x):
@@ -189,13 +224,14 @@ def font(size, colour, weight="NORMAL", family="SYNC_TO_DEVICE"):
 
 
 def text_part(x, name, bx, by, bw, bh, expr_template, size, colour, amb_colour, weight="NORMAL", align="CENTER",
-              ambient_alpha=None):
+              ambient_alpha=None, alpha=None):
     """A PartText showing a Template with parameters, once per font option. expr_template = (format, [expressions])."""
     fmt, params = expr_template
 
     def one(fid):
         family, wt = font_attrs(fid, size, weight)
-        x.open(f'<PartText name="{name}" x="{round(bx)}" y="{round(by)}" width="{round(bw)}" height="{round(bh)}">')
+        alpha_attr = f' alpha="{alpha}"' if alpha is not None else ""
+        x.open(f'<PartText name="{name}" x="{round(bx)}" y="{round(by)}" width="{round(bw)}" height="{round(bh)}"{alpha_attr}>')
         x.open(f'<Text align="{align}" ellipsis="TRUE">')
         x.open(font(size, colour, wt, family) + ">")
         # The format string must be flush against the tag: whitespace inside <Template> is rendered.
@@ -205,7 +241,10 @@ def text_part(x, name, bx, by, bw, bh, expr_template, size, colour, amb_colour, 
         if ambient_alpha is not None:
             x.add(f'<Variant mode="AMBIENT" target="alpha" value="{ambient_alpha}"/>')
         x.close("PartText")
-    font_switch(x, one)
+    if CURRENT_FONT[0] is not None:  # inside font_wrap: the switch is outside the enclosing Condition
+        one(CURRENT_FONT[0])
+    else:
+        font_switch(x, one)
 
 
 def image_part(x, ctype, w, h, size, tint_slot="label"):
@@ -213,9 +252,12 @@ def image_part(x, ctype, w, h, size, tint_slot="label"):
     colours and hide in ambient mode (no colour pictures on an always-on display)."""
     iw = min(size, w - 8, h - 8)
     res = f"[COMPLICATION.{ctype}]"
-    x.open(f'<PartImage name="icon" x="{f((w - iw) / 2)}" y="{f((h - iw) / 2)}" width="{f(iw)}" height="{f(iw)}">')
+    alpha = dim_alpha(tint_slot)
+    alpha_attr = f' alpha="{alpha}"' if alpha is not None else ""
+    tint_attr = f' tintColor="{T(tint_slot)}"' if ctype == "MONOCHROMATIC_IMAGE" else ""  # tintColor belongs to the part, not the Image
+    x.open(f'<PartImage name="icon" x="{round((w - iw) / 2)}" y="{round((h - iw) / 2)}" width="{round(iw)}" height="{round(iw)}"{alpha_attr}{tint_attr}>')
     if ctype == "MONOCHROMATIC_IMAGE":
-        x.add(f'<Image resource="{res}" tintColor="{T(tint_slot)}"/>')
+        x.add(f'<Image resource="{res}"/>')
         x.add('<Variant mode="AMBIENT" target="alpha" value="200"/>')
     else:
         x.add(f'<Image resource="{res}"/>')
@@ -235,24 +277,30 @@ def image_or(x, w, h, size, other, tint_slot="label"):
 def level_condition(x, emit, expr=V):
     """Emit(colour) is called once per level colour inside Compare branches (level code from the data, only for data with the
     Status range 0..5) and emit(None) for anything else: a neutral rendering."""
-    x.open("<Condition>")
-    x.open("<Expressions>")
-    for code in (0, 1, 2, 3, 4, 5):
-        x.add(f'<Expression name="l{code}"><![CDATA[{LEVEL_RANGE} && {expr} > {code - 0.5} && {expr} < {code + 0.5}]]></Expression>')
-    x.close("Expressions")
-    for code in (0, 1, 2, 3, 4, 5):
-        x.open(f'<Compare expression="l{code}">')
-        emit(LEVEL_COLOURS[code])
-        x.close("Compare")
-    x.open("<Default>")
-    emit(None)
-    x.close("Default")
-    x.close("Condition")
+    def condition():
+        x.open("<Condition>")
+        x.open("<Expressions>")
+        for code in (0, 1, 2, 3, 4, 5):
+            x.add(f'<Expression name="l{code}"><![CDATA[{LEVEL_RANGE} && {expr} > {code - 0.5} && {expr} < {code + 0.5}]]></Expression>')
+        x.close("Expressions")
+        for code in (0, 1, 2, 3, 4, 5):
+            x.open(f'<Compare expression="l{code}">')
+            emit(LEVEL_COLOURS[code])
+            x.close("Compare")
+        x.open("<Default>")
+        emit(None)
+        x.close("Default")
+        x.close("Condition")
+    font_wrap(x, condition)  # the branches draw text: the font switch goes around the whole Condition
 
 
 def complication(x, ctype, body):
     x.open(f'<Complication type="{ctype}">')
-    body()
+    IN_COMPLICATION[0] = True
+    try:
+        body()
+    finally:
+        IN_COMPLICATION[0] = False
     x.close("Complication")
 
 
@@ -263,7 +311,7 @@ def slot(x, sid, name, display, bounds, types, primary, primary_type, body_for, 
     bx, by, bw, bh = bounds
     assert primary_type in types and (fallback[1] or primary_type) in types, (name, types)
     x.open(f'<ComplicationSlot slotId="{sid}" name="{name}" displayName="@string/{display}" '
-           f'supportedTypes="{" ".join(types)}" x="{f(bx)}" y="{f(by)}" width="{f(bw)}" height="{f(bh)}" isCustomizable="TRUE">')
+           f'supportedTypes="{" ".join(types)}" x="{round(bx)}" y="{round(by)}" width="{round(bw)}" height="{round(bh)}" isCustomizable="TRUE">')
     primary_attrs = f' primaryProvider="{primary}" primaryProviderType="{primary_type}"' if primary else ""
     x.add(f'<DefaultProviderPolicy defaultSystemProvider="{fallback[0]}" defaultSystemProviderType="{fallback[1] or primary_type}"'
           f'{primary_attrs}/>')
@@ -416,17 +464,19 @@ def level_badge(x, sid, box):
                 x.add(f'<Ellipse x="{f(m - 2.2)}" y="{f(bh * 0.74)}" width="4.4" height="4.4"><Fill color="{colour}"/></Ellipse>')
             part_draw(x, "badge", shapes, ambient_alpha=150, box=(0, 0, bw, bh))
         # Data that is not an alarm level (another provider's ranged value) shows its text, a level outside 1..4 nothing.
-        x.open("<Condition>")
-        x.open("<Expressions>")
-        x.add(f'<Expression name="lv"><![CDATA[{LEVEL_RANGE}]]></Expression>')
-        x.close("Expressions")
-        x.open('<Compare expression="lv">')
-        _level_bands(x, emit)
-        x.close("Compare")
-        x.open("<Default>")
-        text_part(x, "value", 0, (bh - 28) / 2, bw, 28, ("%s", ["[COMPLICATION.TEXT]"]), SZ_QUIET, T("label"), LABEL_AMB)
-        x.close("Default")
-        x.close("Condition")
+        def condition():
+            x.open("<Condition>")
+            x.open("<Expressions>")
+            x.add(f'<Expression name="lv"><![CDATA[{LEVEL_RANGE}]]></Expression>')
+            x.close("Expressions")
+            x.open('<Compare expression="lv">')
+            _level_bands(x, emit)
+            x.close("Compare")
+            x.open("<Default>")
+            text_part(x, "value", 0, (bh - 28) / 2, bw, 28, ("%s", ["[COMPLICATION.TEXT]"]), SZ_QUIET, T("label"), LABEL_AMB)
+            x.close("Default")
+            x.close("Condition")
+        font_wrap(x, condition)
 
     def short_text():
         text_part(x, "value", 0, (bh - 28) / 2, bw, 28, ("%s", ["[COMPLICATION.TEXT]"]), SZ_QUIET, T("label"), LABEL_AMB)
@@ -450,16 +500,39 @@ def level_badge(x, sid, box):
 # Boolean switches every face may offer (BooleanConfiguration): id -> default. Labels: config_<id> in strings_slots.xml.
 SWITCHES = {"seconds": True, "date": True, "ticks": True}
 
-# Presets (Flavors, WFF v2): a one-tap combination of configuration options, shown in the editor's preset list.
-FLAVORS_DEFAULT = [("day", {"theme": "day"}), ("night_red", {"theme": "night_red"}), ("night_amber", {"theme": "night_amber"})]
+# Presets (Flavors): a one-tap combination of configuration options, shown in the editor's preset list. FLAVORS_DEFAULT is the
+# marker for "the default presets of this face" (see default_flavors): the face's own theme first (the Flavors default must
+# match the ColorConfiguration default, or the preset would override it), the standard theme if that differs, then the two
+# night presets: black background and the seconds off (when the face has the `seconds` switch) on top of the night theme, so one
+# tap gives a complete night mode. Colours alone cannot hide a seconds line or the background.
+FLAVORS_DEFAULT = "default"
+MAX_FLAVORS = 20  # validator limits: Flavors 20, configurations 20, options per configuration 100, complication slots 8
 
 
-def user_configurations(x, extra=None, switches=(), photo=False):
+def default_flavors(face, switches=()):
+    """[(flavor id == theme id, {configuration id: option id})]: see FLAVORS_DEFAULT."""
+    default = THEME_DEFAULT.get(face, "day")
+    night = {"background": "black"}
+    if "seconds" in switches:
+        night["seconds"] = "FALSE"
+    out = [(default, {"theme": default})]
+    if default != "day":
+        out.append(("day", {"theme": "day"}))
+    return out + [(tid, {"theme": tid, **night}) for tid in ("night_red", "night_amber")]
+
+
+def user_configurations(x, extra=None, switches=(), photo=False, flavors=None):
     """<UserConfigurations>: theme (day variants + two night palettes), background, font, the boolean [switches] (ids of
     SWITCHES), an optional photo background, plus the face's own [extra(x)]."""
     x.open("<UserConfigurations>")
-    x.open(f'<ColorConfiguration id="theme" displayName="@string/config_theme" defaultValue="{THEME_DEFAULT.get(FACE["name"], "day")}">')
+    default_theme = THEME_DEFAULT.get(FACE["name"], "day")
+    assert default_theme in THEMES, f"default theme {default_theme!r} of {FACE['name']} is not a theme option"
+    x.open(f'<ColorConfiguration id="theme" displayName="@string/config_theme" defaultValue="{default_theme}">')
     for tid, colours in THEMES.items():
+        if len(colours) > MAX_THEME_COLOURS:  # tolerate a palette in the old 10-slot order: the first five are the real slots
+            print(f"warning: {FACE['name']} theme {tid} has {len(colours)} colours, WFF allows {MAX_THEME_COLOURS}: truncated",
+                  file=sys.stderr)
+            colours = colours[:MAX_THEME_COLOURS]
         x.add(f'<ColorOption id="{tid}" displayName="@string/theme_{tid}" colors="{" ".join(colours)}"/>')
     x.close("ColorConfiguration")
     x.open('<ListConfiguration id="background" displayName="@string/config_background" defaultValue="black">')
@@ -474,31 +547,13 @@ def user_configurations(x, extra=None, switches=(), photo=False):
         x.add(f'<BooleanConfiguration id="{sid}" displayName="@string/config_{sid}" defaultValue="{"TRUE" if SWITCHES[sid] else "FALSE"}"/>')
     if extra:
         extra(x)
-    x.close("UserConfigurations")
-
-
-def switch(x, sid, emit):
-    """Draws [emit()] only while the boolean configuration [sid] is on."""
-    x.open(f'<BooleanConfiguration id="{sid}">')
-    x.open('<BooleanOption id="TRUE">')
-    emit()
-    x.close("BooleanOption")
-    x.add('<BooleanOption id="FALSE"/>')
-    x.close("BooleanConfiguration")
-
-
-def begin(face, clock_type, extra=None, switches=(), flavors=FLAVORS_DEFAULT, preview_time="10:09:30"):
-    """Opens the document of a face: WatchFace, metadata, UserConfigurations, Flavors (presets) and the Scene with the user's
-    background. Returns the writer; finish with end(x)."""
-    FACE["name"] = face
-    x = X()
-    x.add('<?xml version="1.0" encoding="utf-8"?>')
-    x.add("<!-- GENERATED by wear-watchface/tools/gen_watchface.py - do not edit by hand. -->")
-    x.open(f'<WatchFace width="{W}" height="{W}" clipShape="CIRCLE">')
-    x.add(f'<Metadata key="CLOCK_TYPE" value="{clock_type}"/>')
-    x.add(f'<Metadata key="PREVIEW_TIME" value="{preview_time}"/>')
-    user_configurations(x, extra, switches)
+    # Flavors (presets) are a child of UserConfigurations and count towards its limit of 20 entries.
+    if flavors == FLAVORS_DEFAULT:
+        flavors = default_flavors(FACE["name"], switches)
+    elif flavors:  # a face's own presets may only name switches the face declares
+        flavors = [(fid, {c: o for c, o in cfg.items() if c not in SWITCHES or c in switches}) for fid, cfg in flavors]
     if flavors:
+        assert len(flavors) <= MAX_FLAVORS, "too many presets"
         x.open(f'<Flavors defaultValue="{flavors[0][0]}">')
         for fid, cfg in flavors:
             x.open(f'<Flavor id="{fid}" displayName="@string/theme_{fid}">')
@@ -506,6 +561,36 @@ def begin(face, clock_type, extra=None, switches=(), flavors=FLAVORS_DEFAULT, pr
                 x.add(f'<Configuration id="{cid}" optionId="{oid}"/>')
             x.close("Flavor")
         x.close("Flavors")
+    x.close("UserConfigurations")
+
+
+def switch(x, sid, emit):
+    """Draws [emit()] only while the boolean configuration [sid] is on. A BooleanOption must hold exactly one element: the content
+    goes in a Group, the off option is an empty Group."""
+    x.open(f'<BooleanConfiguration id="{sid}">')
+    x.open('<BooleanOption id="TRUE">')
+    x.open(f'<Group name="{sid}_on" x="0" y="0" width="{W}" height="{W}">')
+    emit()
+    x.close("Group")
+    x.close("BooleanOption")
+    x.open('<BooleanOption id="FALSE">')
+    x.add(f'<Group name="{sid}_off" x="0" y="0" width="1" height="1"/>')
+    x.close("BooleanOption")
+    x.close("BooleanConfiguration")
+
+
+def begin(face, clock_type, extra=None, switches=(), flavors=FLAVORS_DEFAULT, preview_time="10:09:30"):
+    """Opens the document of a face: WatchFace, metadata, UserConfigurations, Flavors (presets) and the Scene with the user's
+    background. Returns the writer; finish with end(x)."""
+    FACE["name"] = face
+    FONT_GROUPS[0] = 0
+    x = X()
+    x.add('<?xml version="1.0" encoding="utf-8"?>')
+    x.add("<!-- GENERATED by wear-watchface/tools/gen_watchface.py - do not edit by hand. -->")
+    x.open(f'<WatchFace width="{W}" height="{W}" clipShape="CIRCLE">')
+    x.add(f'<Metadata key="CLOCK_TYPE" value="{clock_type}"/>')
+    x.add(f'<Metadata key="PREVIEW_TIME" value="{preview_time}"/>')
+    user_configurations(x, extra, switches, flavors=flavors)
     x.open('<Scene backgroundColor="#ff000000">')
     background_layer(x)
     return x
@@ -528,7 +613,7 @@ def _radial(x, inner, outer, radius=C):
 
 
 def background_layer(x):
-    """The selectable background (interactive only: in ambient mode the face is black) and the night cover on top."""
+    """The selectable background (interactive only: in ambient mode the face is black)."""
     x.open('<ListConfiguration id="background">')
     for bid in BACKGROUNDS:
         x.open(f'<ListOption id="{bid}">')
@@ -553,8 +638,6 @@ def background_layer(x):
         part_draw(x, "background", body, ambient_alpha=0)
         x.close("ListOption")
     x.close("ListConfiguration")
-    # Night themes: an opaque black disc over the background (transparent in the day theme).
-    part_draw(x, "night_cover", lambda: _disc(x, T("cover")), ambient_alpha=0)
 
 
 
@@ -590,7 +673,8 @@ def stacked_status(x, w, h):
 def quiet_text(x, w, h, with_unit, ranged, frac=FRACTION):
     def body():
         fmt, params = ("%s %s", ["[COMPLICATION.TEXT]", "[COMPLICATION.TITLE]"]) if with_unit else ("%s", ["[COMPLICATION.TEXT]"])
-        text_part(x, "value", 0, (h - 30) / 2, w, 30, (fmt, params), SZ_QUIET, T("dim"), VALUE_AMB)
+        text_part(x, "value", 0, (h - 30) / 2, w, 30, (fmt, params), SZ_QUIET, T("dim"), VALUE_AMB,
+                  alpha=DIM_ALPHA)
         if ranged:
             gw = min(w - 40, 70)
             gx = (w - gw) / 2
@@ -606,7 +690,7 @@ def quiet_text(x, w, h, with_unit, ranged, frac=FRACTION):
 
 def quiet_status(x, w, h):
     """Dim word while normal (levels 0 and 5), the level colour only for a real alarm (1..4)."""
-    def body():
+    def condition():
         x.open("<Condition>")
         x.open("<Expressions>")
         for code in (1, 2, 3, 4):
@@ -617,9 +701,13 @@ def quiet_status(x, w, h):
             text_part(x, "value", 0, (h - 30) / 2, w, 30, ("%s", ["[COMPLICATION.TEXT]"]), SZ_QUIET, LEVEL_COLOURS[code], LEVEL_COLOURS[code])
             x.close("Compare")
         x.open("<Default>")
-        text_part(x, "value", 0, (h - 30) / 2, w, 30, ("%s", ["[COMPLICATION.TEXT]"]), SZ_QUIET, T("dim"), VALUE_AMB)
+        text_part(x, "value", 0, (h - 30) / 2, w, 30, ("%s", ["[COMPLICATION.TEXT]"]), SZ_QUIET, T("dim"), VALUE_AMB,
+                  alpha=DIM_ALPHA)
         x.close("Default")
         x.close("Condition")
+
+    def body():
+        font_wrap(x, condition)
     return body
 
 
@@ -627,7 +715,8 @@ def long_text(x, w, h, style):
     """LONG_TEXT: the title over the text (chip, stacked) or one dim line "title text" (quiet)."""
     def body():
         if style == "quiet":
-            text_part(x, "value", 0, (h - 30) / 2, w, 30, ("%s %s", ["[COMPLICATION.TITLE]", "[COMPLICATION.TEXT]"]), SZ_QUIET, T("dim"), VALUE_AMB)
+            text_part(x, "value", 0, (h - 30) / 2, w, 30, ("%s %s", ["[COMPLICATION.TITLE]", "[COMPLICATION.TEXT]"]), SZ_QUIET, T("dim"), VALUE_AMB,
+                      alpha=DIM_ALPHA)
         else:
             text_part(x, "title", 6, h / 2 - 30, w - 12, 26, ("%s", ["[COMPLICATION.TITLE]"]), SZ_LABEL, T("label"), LABEL_AMB,
                       ambient_alpha=LABEL_ALPHA_AMB)
@@ -638,7 +727,7 @@ def long_text(x, w, h, style):
 def photo(x, w, h):
     """PHOTO_IMAGE: the picture fills the slot; hidden in ambient mode."""
     def body():
-        x.open(f'<PartImage name="photo" x="0" y="0" width="{f(w)}" height="{f(h)}">')
+        x.open(f'<PartImage name="photo" x="0" y="0" width="{round(w)}" height="{round(h)}">')
         x.add('<Image resource="[COMPLICATION.PHOTO_IMAGE]"/>')
         x.add('<Variant mode="AMBIENT" target="alpha" value="0"/>')
         x.close("PartImage")
@@ -747,7 +836,8 @@ def time_text(x, bx, by, bw, bh, size, colour_slot="time", weight="NORMAL", fmt=
 def date_text(x, bx, by, bw, bh, size=SZ_QUIET, colour_slot="date", fmt=("%s %d %s", ["[DAY_OF_WEEK_S]", "[DAY]", "[MONTH_S]"]),
               ambient_alpha=200, weight="NORMAL"):
     """Day of week, day and month, e.g. "Fri 1 Jan" (any template works: month name, day number, ...)."""
-    text_part(x, "date", bx, by, bw, bh, fmt, size, T(colour_slot), None, weight=weight, ambient_alpha=ambient_alpha)
+    text_part(x, "date", bx, by, bw, bh, fmt, size, T(colour_slot), None, weight=weight, ambient_alpha=ambient_alpha,
+              alpha=dim_alpha(colour_slot))
 
 
 HAND_STYLES = [("classic", 14, 10), ("bold", 28, 20), ("slim", 10, 10)]
@@ -791,7 +881,7 @@ def analog_hands(x, hour_len=198, minute_len=306, second_resource=None, cap=True
 
 
 def seconds_dash(x, radius, length_deg=4, thickness=2.2, colour_slot="seconds"):
-    """A short arc that travels around [radius] with the seconds (hidden in ambient and in the night themes)."""
+    """A short arc that travels around [radius] with the seconds (hidden in ambient; the night presets switch the seconds off)."""
     part_draw(x, "seconds", lambda: x.add(
         f'<Arc centerX="{C}" centerY="{C}" width="{f(2 * radius)}" height="{f(2 * radius)}" startAngle="0" endAngle="{length_deg}">'
         f'<Stroke color="{T(colour_slot)}" thickness="{thickness}" cap="ROUND"/>'
@@ -801,7 +891,7 @@ def seconds_dash(x, radius, length_deg=4, thickness=2.2, colour_slot="seconds"):
 
 # Ambient / burn-in conventions (all faces): interactive-only decoration gets ambient_alpha=0; time and hands dim to 200 / HAND_AMB;
 # text tints use *_AMB colours; level colours stay in ambient at alpha 110..150; nothing animates and no filled area is bigger than
-# a thin ring (AMOLED burn-in). The background layer and the night cover vanish in ambient (black).
+# a thin ring (AMOLED burn-in). The background layer vanishes in ambient (black).
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -812,5 +902,6 @@ def seconds_dash(x, radius, length_deg=4, thickness=2.2, colour_slot="seconds"):
 
 def battery_text(x, bx, by, bw, bh, size=SZ_QUIET, colour_slot="dim"):
     """"82%" from the [BATTERY_PERCENT] data source."""
-    text_part(x, "battery", bx, by, bw, bh, ("%d%%", ["[BATTERY_PERCENT]"]), size, T(colour_slot), None, ambient_alpha=200)
+    text_part(x, "battery", bx, by, bw, bh, ("%d%%", ["[BATTERY_PERCENT]"]), size, T(colour_slot), None, ambient_alpha=200,
+              alpha=dim_alpha(colour_slot))
 

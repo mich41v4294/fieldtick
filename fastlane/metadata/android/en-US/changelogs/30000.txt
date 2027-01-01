@@ -1,9 +1,9 @@
 New in 0.3.0
-- Tap a peak or isotope marker for offline facts: half-life, decay chain, sources
-- Compare your dose with everyday sources, such as a chest X-ray or a flight
+- Tap a peak or isotope for offline facts: half-life, decay chain, sources
+- Compare your dose with a chest X-ray or a flight
 - Safecast-ready bGeigie log export
 - Dose rate shown with its uncertainty
 - One consistent look; level colours readable in every theme
 - Steadier RadiaCode reconnects; no GPS jitter distance
-- Map fixes: LiDAR along country borders, geology, large sweep areas
-- New Classic watch face, backgrounds, Night Mode
+- Map: border LiDAR, geology, large sweep areas
+- Five new watch faces in the watch app (Wear OS 6): fonts, colours, Night Mode

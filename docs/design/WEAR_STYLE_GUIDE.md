@@ -1,6 +1,6 @@
 # FieldTick watch (Wear OS) style guide
 
-The watch app (`:wear`), its tile, complications, notifications and the three watch faces (`:wear-watchface`: analog, digital, classic) follow the same
+The watch app (`:wear`), its tile, complications, notifications and the five watch faces (`:wear-watchface`: analog, digital, classic, minimal, tactical) follow the same
 rules as the phone ([UI_STYLE_GUIDE.md](UI_STYLE_GUIDE.md)) with the differences below. The watch cannot use the phone's
 Compose Material 3 components (`:core:designsystem`): it uses Wear Compose Material 3 (`androidx.wear.compose.material3`).
 "Unified" therefore means **one token source, one thin component layer, tests that keep the copies in step**, not shared code.
@@ -57,17 +57,17 @@ refreshes about once a minute: nothing may animate.
 ## Watch faces: themes, backgrounds, fonts, ambient
 
 Every face offers *Theme*, *Background* and *Font* (`UserConfigurations`). The theme is one `ColorConfiguration` whose options carry the whole
-palette as numbered colours (`[CONFIGURATION.theme.N]`: time, label, hour tick, minute tick, accent, hand, seconds, night cover, date), so
+palette as FIVE numbered colours (`[CONFIGURATION.theme.N]`: time, label, hour tick, minute tick, accent; the validator rejects a ColorOption with more than five colours; hands use *time*, seconds *accent*, date and quiet text *label*), so
 text, ticks and hands recolour without duplicating the face. Night red and Night amber are low-blue (blue channel at most a third of the
-dominant one), keep 4.5:1 on black for text, hide the seconds line and cover the background with pure black. Alarm level colours (band,
+dominant one) and keep 4.5:1 on black for text. The *Night red* and *Night amber* presets (Flavors) add a black background and switch the seconds off, so one tap gives a full night mode. Alarm level colours (band,
 badge, status, gauges) are never themed: an alarm must stay recognisable at night. Backgrounds are dark and drawn in interactive mode
 only; ambient is black with dimmed content. The Classic face has no boxes: complications are text on the dial, an empty slot draws nothing.
 
 *Font* (System, Thin, Light, Condensed, Serif, Monospace; system families only, nothing bundled) applies to the time, the date and all
-complication text. WFF v1 cannot parameterise a font family, so `gen_watchface.py` emits every text once per option inside a
-`ListConfiguration id="font"` (`text_part`, `font_switch`); defaults are System (analog, digital) and Thin (Classic, whose small text stays in
+complication text. WFF cannot parameterise a font family, so `gen_watchface.py` emits every text once per option inside a
+`ListConfiguration id="font"` (`text_part`, `font_switch`, `font_wrap`); defaults are System (analog, digital) and Thin (Classic, whose small text stays in
 the device font). Thin only touches text of 34 units and up (time, analog gauge values): 22-unit hairlines are not legible, so small text
-falls back to Light (Classic: device font). Thin and Light always use the normal weight.
+falls back to Light (Classic: device font). Thin and Light always use the normal weight. `sans-serif-thin` renders at regular weight on the Wear OS emulator (real watches may differ); the option stays.
 
 Nothing on a face is hard-wired: every `ComplicationSlot` is `isCustomizable="TRUE"`, a slot the user clears draws nothing, and the
 data-driven colouring is guarded by the data. The alarm band (full rim) and the alarm badge (3 o'clock) are ordinary slots whose default
@@ -121,7 +121,7 @@ res/values*/strings.xml (watch_face_name), res/xml/watch_face_info.xml, res/draw
 | Area | API (all in `wf.common`) |
 |---|---|
 | Document | `begin(face, "DIGITAL"\|"ANALOG", extra=None, switches=(), flavors=FLAVORS_DEFAULT)` opens the face (metadata, configurations, presets, scene, user background); `end(x)` closes it and returns the XML. Add `FONT_DEFAULT[face]` and optionally `THEME_DEFAULT[face]` for the defaults |
-| Configuration | theme (`THEMES`: day, ice, ember, olive, night_red, night_amber; slots `THEME_SLOTS`, use `T("time"\|"label"\|"hour_tick"\|"minute_tick"\|"accent"\|"hand"\|"seconds"\|"date"\|"dim")`), six backgrounds, six fonts, switches `SWITCHES` (seconds, date, ticks; draw with `switch(x, id, emit)`), presets = Flavors (`FLAVORS_DEFAULT`), `hands_configuration` |
+| Configuration | theme (`THEMES`: day, ice, ember, olive, night_red, night_amber; five slots `THEME_SLOTS`, use `T("time"\|"label"\|"hour_tick"\|"minute_tick"\|"accent")` or the aliases `hand`, `seconds`, `date`, `dim`; `dim` is `label` at `DIM_ALPHA`), six backgrounds, six fonts, switches `SWITCHES` (seconds, date, ticks; draw with `switch(x, id, emit)`), presets = Flavors (`FLAVORS_DEFAULT`: face theme, standard, Night red, Night amber with black background and seconds off), `hands_configuration` |
 | Text | `text_part` (any text, follows the font option), `time_text(x, bx, by, bw, bh, size, ...)`, `date_text(...)`, `battery_text(...)`, `numeral_ring(x, radius, size, colour, labels)` (bezel or hour numerals), `font_attrs`, `font_switch` |
 | Shapes | `tick_ring(x, name, r_out, r_in, colour, thickness, count, every, skip, major_*)`, `seconds_dash`, `line`, `polar`, `part_draw`, `ramp_at`, `gauge` (arc gauges), `level_condition` |
 | Hands | `analog_hands(x, hour_len, minute_len, second_resource)` with the three hand styles (PNG `hour_<style>`, `minute_<style>` in the flavour's `res/drawable-nodpi`) |
@@ -129,7 +129,7 @@ res/values*/strings.xml (watch_face_name), res/xml/watch_face_info.xml, res/draw
 | Alarm | `level_band(x, id, width)` (rim band) and `level_badge(x, id, box)` (triangle or any small slot) are slots whose default provider is FieldTick Status; they colour only for data with the range 0..5 |
 | Ambient | `ambient_alpha=` on every builder (0 hides decoration, 110..200 dims content), `*_AMB` colours, `HAND_AMB`; see the comment at the end of `common.py` |
 
-Slot ids within a face must be unique and every slot is `isCustomizable="TRUE"` (`slot` has no opt-out). Keep content above `TRAY_TOP` (396): the
+**Validator rules the library handles** (Watch Face Push validates every face at build time): at most 5 colours per ColorOption, 8 complication slots, 20 entries in `UserConfigurations` (Flavors count as one) and 20 presets; `Flavors` is a child of `UserConfigurations`; a `ListOption` / `BooleanOption` holds exactly one element (`switch` wraps content in a `Group`, the off option is an empty `Group`); a `Complication` holds only parts, Groups and Conditions, so the font switch inside a slot sits in a `Group` and around (never inside) a `Condition` (`font_wrap`); geometry attributes are integers; `tintColor` belongs to the `PartImage`. Slot ids within a face must be unique and every slot is `isCustomizable="TRUE"` (`slot` has no opt-out). Keep content above `TRAY_TOP` (396): the
 system tray overlays the bottom of the dial. WFF v4 features verified on the emulator: all eight slot types, Flavors, BooleanConfiguration,
 font switching, static `PartText` numerals, `[BATTERY_PERCENT]`. Not offered: photo backgrounds (PhotosConfiguration syntax rejected on the emulator),
 moon phase text (rendered nothing), weather, heart rate and step data sources (need permissions; use complication slots).

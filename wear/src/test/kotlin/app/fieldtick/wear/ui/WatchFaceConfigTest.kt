@@ -39,9 +39,13 @@ class WatchFaceConfigTest {
             assertWithMessage("$face has no hidden slot").that(xml(face)).doesNotContain("isCustomizable=\"FALSE\"")
             for (slot in all) {
                 assertWithMessage("$face ${slot.name} customizable").that(slot.attrs).contains("isCustomizable=\"TRUE\"")
-                assertThat(slot.supported).contains(attr(slot.policy, "primaryProviderType"))
+                // Slots that default to a system provider (battery, steps, date, events, sun, empty) have no primaryProvider.
+                val primary = attr(slot.policy, "primaryProvider")
+                if (primary != null) {
+                    assertThat(primary).startsWith("app.fieldtick/")
+                    assertThat(slot.supported).contains(attr(slot.policy, "primaryProviderType"))
+                }
                 assertThat(slot.supported).contains(attr(slot.policy, "defaultSystemProviderType"))
-                attr(slot.policy, "primaryProvider")?.let { assertThat(it).startsWith("app.fieldtick/") }
             }
             // The alarm band and badge are slots too (default: the FieldTick Status provider), nothing draws an alarm by itself.
             assertThat(all.map { it.name }).containsAtLeast("level", "badge")
@@ -82,8 +86,9 @@ class WatchFaceConfigTest {
             for (m in Regex("<(?:List|Color)Configuration id=\"(\\w+)\" displayName=\"[^\"]*\" defaultValue=\"(\\w+)\"").findAll(xml)) {
                 assertWithMessage("$face default of ${m.groupValues[1]}").that(options[m.groupValues[1]]?.toList() ?: emptyList<String>()).contains(m.groupValues[2])
             }
+            val all = options + booleans.associateWith { setOf("TRUE", "FALSE") }
             for (f in Regex("<Configuration id=\"(\\w+)\" optionId=\"(\\w+)\"/>").findAll(xml)) {
-                assertWithMessage("$face flavor ${f.value}").that(options[f.groupValues[1]]?.toList() ?: emptyList<String>()).contains(f.groupValues[2])
+                assertWithMessage("$face flavor ${f.value}").that(all[f.groupValues[1]]?.toList() ?: emptyList<String>()).contains(f.groupValues[2])
             }
         }
     }
@@ -94,7 +99,7 @@ class WatchFaceConfigTest {
         val offered = Regex("SUPPORTED_TYPES\"\\s+android:value=\"([^\"]+)\"").findAll(manifest).map { it.groupValues[1].split(",").toSet() }.toList()
         assertThat(offered).isNotEmpty()
         for (face in faces) for (slot in slots(face)) {
-            val type = attr(slot.policy, "primaryProviderType")
+            val type = attr(slot.policy, "primaryProviderType") ?: continue // a system-provider slot: not ours to offer
             for (types in offered) assertWithMessage("$face ${slot.name}").that(types).contains(type)
         }
     }
@@ -137,12 +142,42 @@ class WatchFaceConfigTest {
 
     @Test
     fun `labels of every setting and slot exist in English, Czech and Slovak`() {
-        val bundles = listOf("values", "values-cs", "values-sk").map { File(root, "src/main/res/$it/strings_slots.xml").readText() }
-        val names = bundles.map { xml -> Regex("<string name=\"(\\w+)\">([^<]+)</string>").findAll(xml).associate { it.groupValues[1] to it.groupValues[2] } }
+        fun names(dir: File, lang: String): Map<String, String> = File(dir, "$lang/strings_slots.xml").takeIf { it.isFile }.let { f ->
+            val files = listOfNotNull(f, File(dir, "$lang/strings.xml").takeIf { it.isFile })
+            files.flatMap { Regex("<string name=\"(\\w+)\">([^<]+)</string>").findAll(it.readText()).map { m -> m.groupValues[1] to m.groupValues[2] }.toList() }.toMap()
+        }
         for (face in faces) {
+            // Shared labels live in the main bundle, face-specific ones (e.g. an extra slot) in the flavour's own strings.xml.
+            val bundles = listOf("values", "values-cs", "values-sk").map { names(File(root, "src/main/res"), it) + names(File(root, "src/$face/res"), it) }
             val wanted = Regex("@string/(\\w+)").findAll(xml(face)).map { it.groupValues[1] }.filter { it != "watch_face_name" }.toSet()
             assertThat(wanted).containsAtLeast("config_font", "font_thin", "font_mono", "slot_level", "slot_badge")
-            for ((i, lang) in names.withIndex()) for (key in wanted) assertWithMessage("$face $key in bundle $i").that(lang).containsKey(key)
+            for ((i, lang) in bundles.withIndex()) for (key in wanted) assertWithMessage("$face $key in bundle $i").that(lang).containsKey(key)
+        }
+    }
+
+    @Test
+    fun `validator limits and night presets hold`() {
+        for (face in faces) {
+            val xml = xml(face)
+            // Watch Face Format validator: at most 8 complication slots in the scene, 20 entries in UserConfigurations, 20 presets.
+            assertWithMessage("$face slots").that(slots(face).size).isAtMost(8)
+            val declared = Regex("<(?:List|Color|Boolean)Configuration id=\"\\w+\" displayName").findAll(xml).count()
+            assertWithMessage("$face configurations").that(declared + 1).isAtMost(20)
+            val flavors = Regex("<Flavor id=\"(\\w+)\"").findAll(xml).map { it.groupValues[1] }.toList()
+            assertThat(flavors.size).isAtMost(20)
+            // The first preset is the default: its theme must be the face's default theme, or applying it would change the face.
+            val defaultFlavor = Regex("<Flavors defaultValue=\"(\\w+)\"").find(xml)!!.groupValues[1]
+            assertThat(flavors).contains(defaultFlavor)
+            val theme = Regex("<ColorConfiguration id=\"theme\"[^>]*defaultValue=\"(\\w+)\"").find(xml)!!.groupValues[1]
+            val body = Regex("<Flavor id=\"$defaultFlavor\".*?</Flavor>", RegexOption.DOT_MATCHES_ALL).find(xml)!!.value
+            assertWithMessage("$face default preset theme").that(body).contains("<Configuration id=\"theme\" optionId=\"$theme\"/>")
+            // "Night red" / "Night amber": one tap gives a full night mode (theme, black background; seconds off where there are seconds).
+            for (night in listOf("night_red", "night_amber")) {
+                val flavor = Regex("<Flavor id=\"$night\".*?</Flavor>", RegexOption.DOT_MATCHES_ALL).find(xml)?.value ?: error("$face: preset $night missing")
+                assertThat(flavor).contains("<Configuration id=\"theme\" optionId=\"$night\"/>")
+                assertThat(flavor).contains("<Configuration id=\"background\" optionId=\"black\"/>")
+                if (xml.contains("<BooleanConfiguration id=\"seconds\" displayName")) assertThat(flavor).contains("<Configuration id=\"seconds\" optionId=\"FALSE\"/>")
+            }
         }
     }
 }

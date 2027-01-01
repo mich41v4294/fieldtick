@@ -20,6 +20,12 @@ class WatchFaceColoursTest {
         Regex("create\\(\"([a-z]+)\"\\)").findAll(gradle.substringAfter("productFlavors {").substringBefore("\n    }")).map { it.groupValues[1] }.toList()
     }
 
+    /**
+     * Faces whose alarm status is quiet text (a dim word while normal or without data, a level colour only for a real alarm), so the
+     * NONE and NO_DATA colours do not appear as level colours in their XML. Every other face shows all six level colours.
+     */
+    private val QUIET_STATUS_FACES = setOf("classic", "minimal", "tactical")
+
     private fun hex(argb: Int) = "#%06X".format(argb and 0xFFFFFF)
 
     private fun faceDir(): File = root ?: error("wear-watchface sources must sit next to the wear module")
@@ -56,8 +62,7 @@ class WatchFaceColoursTest {
             assertWithMessage(face.path).that(face.isFile).isTrue()
             val xml = face.readText().uppercase()
             val name = face.parentFile.parentFile.parentFile.name
-            // The Classic face shows a normal and a no-data status as dim text (themed); only real alarms use level colours.
-            val quiet = name == "classic" || name == "minimal"
+            val quiet = name in QUIET_STATUS_FACES
             for (level in AlarmLevel.entries) {
                 if (quiet && level == AlarmLevel.NONE) continue
                 assertWithMessage("$name $level").that(xml).contains(hex(WatchPalette.level(level)))
@@ -84,23 +89,33 @@ class WatchFaceColoursTest {
     fun `night themes are low blue and their text reads on black`() {
         val themes = themes()
         assertThat(themes.keys).containsAtLeast("day", "night_red", "night_amber")
-        assertThat(themes.filterKeys { it != "day" }.values.map { it.size }.distinct()).containsExactly(10)
         for (id in listOf("night_red", "night_amber")) {
             val colours = themes.getValue(id)
-            // Slots: 0 time, 1 label, 2 hour tick, 3 minute tick, 4 accent, 5 hand, 6 seconds (hidden), 7 cover, 8 date, 9 dim.
-            for (slot in listOf(0, 1, 2, 3, 4, 5, 8, 9)) {
+            // Slots: 0 time, 1 label, 2 hour tick, 3 minute tick, 4 accent (hand, date, dim and seconds are aliases of these).
+            assertThat(colours).hasSize(5)
+            for (slot in 0..4) {
                 val c = colours[slot].removePrefix("#")
                 val r = c.substring(0, 2).toInt(16)
                 val g = c.substring(2, 4).toInt(16)
                 val b = c.substring(4, 6).toInt(16)
                 assertWithMessage("$id slot $slot blue channel").that(b).isAtMost(maxOf(r, g) / 3)
             }
-            for (slot in listOf(0, 1, 5, 8)) {
+            for (slot in listOf(0, 1)) {
                 assertWithMessage("$id slot $slot contrast on black").that((luminance(colours[slot]) + 0.05) / 0.05).isAtLeast(4.5)
             }
-            assertThat(colours[6]).isEqualTo("#00000000") // no seconds line at night
-            assertThat(colours[7]).isEqualTo("#FF000000") // opaque black cover over the background
         }
+    }
+
+    @Test
+    fun `no colour option has more than five colours`() {
+        // The Watch Face Format validator rejects a ColorOption with more than 5 colours (userStyleColorOptionType).
+        for (face in FACES) {
+            val xml = File(faceDir(), "src/$face/res/raw/watchface.xml").readText()
+            val options = Regex("<ColorOption id=\"(\\w+)\"[^>]*colors=\"([^\"]+)\"").findAll(xml).toList()
+            assertWithMessage("$face colour options").that(options).isNotEmpty()
+            for (o in options) assertWithMessage("$face ${o.groupValues[1]}").that(o.groupValues[2].trim().split(Regex("\\s+")).size).isAtMost(5)
+        }
+        for ((id, colours) in themes()) assertWithMessage("generator theme $id").that(colours.size).isAtMost(5)
     }
 
     @Test
@@ -109,7 +124,10 @@ class WatchFaceColoursTest {
         for (face in FACES) {
             val xml = File(faceDir(), "src/$face/res/raw/watchface.xml").readText()
             assertWithMessage(face).that(xml).contains("<ColorConfiguration id=\"theme\"")
-            assertWithMessage(face).that(xml).contains("defaultValue=\"day\"")
+            // The default theme may be face specific (tactical starts in olive); it only has to be one of the options.
+            val default = Regex("<ColorConfiguration id=\"theme\"[^>]*defaultValue=\"(\\w+)\"").find(xml)?.groupValues?.get(1)
+            val ids = Regex("<ColorOption id=\"(\\w+)\"").findAll(xml).map { it.groupValues[1] }.toList()
+            assertWithMessage("$face default theme").that(ids).contains(default)
             assertWithMessage(face).that(xml).contains("<ListConfiguration id=\"background\" displayName")
             for (bg in listOf("black", "graphite", "glow", "navy", "forest", "sunburst")) {
                 assertWithMessage("$face $bg").that(Regex("<ListOption id=\"$bg\"").findAll(xml).count()).isEqualTo(2)
@@ -117,7 +135,6 @@ class WatchFaceColoursTest {
             for (id in themes().keys) assertThat(xml).contains("<ColorOption id=\"$id\"")
             // Theme colours are referenced, never baked in: the time/label colour slots are used.
             assertThat(xml).contains("[CONFIGURATION.theme.0]")
-            assertThat(xml).contains("[CONFIGURATION.theme.7]")
         }
     }
 

@@ -28,7 +28,7 @@
     <string name="font_light">Lehké</string>
     <string name="font_condensed">Úzké</string>
     <string name="font_serif">Patkové</string>
-    <string name="font_mono">Monospace</string>
+    <string name="font_mono">Strojopis</string>
     <string name="theme_ice">Led</string>
     <string name="theme_ember">Žhavý</string>
     <string name="theme_olive">Olivový</string>

@@ -20,6 +20,7 @@ BATON_OUT, BATON_IN = 188, 174
 SUB_D, SUB_DX, SUB_DY = 114, 108, 97  # subdials: diameter and the offsets of their centres (the bottom one stays above the tray)
 WIN = (173, 82, 104, 52)              # the moon window / top slot (pill)
 DATE = (171, 146, 108, 36)            # the date pill
+SUB_D_L, SUB_DX_L, SUB_DY_L = 134, 112, 6     # the dose-rate subdial: larger, so "0.420" and its unit fit
 HOUR_REACH, MINUTE_REACH, SECOND_REACH = 126, 182, 196
 # Hand styles: id -> (hour width, minute width) in frame pixels; the PNGs are drawn at twice that size.
 HANDS = {"classic": (14, 10), "bold": (18, 14), "slim": (10, 8)}
@@ -174,12 +175,14 @@ def date_pill(x):
 # ---- Subdials ------------------------------------------------------------------------------------------------------------------
 
 def subdials(x):
-    for sid, name, display, (dx, dy), kind in (
-            (0, "sub_left", "slot_sub_left", (-SUB_DX, 0), "rate"),
-            (1, "sub_right", "slot_sub_right", (SUB_DX, 0), "battery"),
-            (2, "sub_bottom", "slot_sub_bottom", (0, SUB_DY), "steps")):
-        slot_circular(x, sid, name, display, (C + dx - SUB_D / 2, C + dy - SUB_D / 2, SUB_D, SUB_D), kind, ring=True,
-                      primary_type="RANGED_VALUE" if kind == "rate" else None, sample="0.84")
+    """The left subdial (dose rate, "0.420" over "µSv/h") is larger than the other two so the value and its unit fit inside the progress ring."""
+    for sid, name, display, (dx, dy), kind, d in (
+            (0, "sub_left", "slot_sub_left", (-SUB_DX_L, SUB_DY_L), "rate", SUB_D_L),
+            (1, "sub_right", "slot_sub_right", (SUB_DX, 0), "battery", SUB_D),
+            (2, "sub_bottom", "slot_sub_bottom", (0, SUB_DY), "steps", SUB_D)):
+        slot_circular(x, sid, name, display, (C + dx - d / 2, C + dy - d / 2, d, d), kind, ring=True,
+                      icon=kind != "rate", title=kind == "rate", primary_type="RANGED_VALUE" if kind == "rate" else None,
+                      sample="0.420" if kind == "rate" else "99")
 
 
 # ---- Hands ---------------------------------------------------------------------------------------------------------------------

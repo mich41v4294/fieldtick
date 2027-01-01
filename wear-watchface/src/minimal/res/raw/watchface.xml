@@ -503,7 +503,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="ft_flex_medium" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -513,7 +513,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -523,7 +523,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -533,7 +533,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -543,7 +543,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-condensed" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -553,7 +553,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="serif" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -563,7 +563,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="monospace" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -579,7 +579,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="ft_flex_medium" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -589,7 +589,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -599,7 +599,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -609,7 +609,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -619,7 +619,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-condensed" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -629,7 +629,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="serif" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -639,7 +639,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="monospace" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -650,11 +650,11 @@
             </Complication>
             <Complication type="RANGED_VALUE">
                 <PartDraw name="rim_track" x="0" y="0" width="450" height="450">
-                    <Arc centerX="225" centerY="225" width="444" height="444" startAngle="-80" endAngle="-14"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
+                    <Arc centerX="225" centerY="225" width="330" height="330" startAngle="-80" endAngle="-14"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="rim_value" x="0" y="0" width="450" height="450">
-                    <Arc centerX="225" centerY="225" width="444" height="444" startAngle="-80" endAngle="-79"><Stroke color="[CONFIGURATION.theme.4]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="-80 + 1 + 65 * clamp((([COMPLICATION.RANGED_VALUE_VALUE]-[COMPLICATION.RANGED_VALUE_MIN])/([COMPLICATION.RANGED_VALUE_MAX]-[COMPLICATION.RANGED_VALUE_MIN])), 0, 1)"/></Arc>
+                    <Arc centerX="225" centerY="225" width="330" height="330" startAngle="-80" endAngle="-79"><Stroke color="[CONFIGURATION.theme.4]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="-80 + 1 + 65 * clamp((([COMPLICATION.RANGED_VALUE_VALUE]-[COMPLICATION.RANGED_VALUE_MIN])/([COMPLICATION.RANGED_VALUE_MAX]-[COMPLICATION.RANGED_VALUE_MIN])), 0, 1)"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <Group name="font3" x="0" y="0" width="450" height="450">
@@ -663,7 +663,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="ft_flex_medium" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -673,7 +673,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -683,7 +683,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -693,7 +693,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -703,7 +703,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-condensed" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -713,7 +713,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="serif" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -723,7 +723,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="monospace" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -734,11 +734,11 @@
             </Complication>
             <Complication type="GOAL_PROGRESS">
                 <PartDraw name="rim_track" x="0" y="0" width="450" height="450">
-                    <Arc centerX="225" centerY="225" width="444" height="444" startAngle="-80" endAngle="-14"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
+                    <Arc centerX="225" centerY="225" width="330" height="330" startAngle="-80" endAngle="-14"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="rim_value" x="0" y="0" width="450" height="450">
-                    <Arc centerX="225" centerY="225" width="444" height="444" startAngle="-80" endAngle="-79"><Stroke color="[CONFIGURATION.theme.4]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="-80 + 1 + 65 * clamp((clamp([COMPLICATION.GOAL_PROGRESS_VALUE]/[COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0, 1)), 0, 1)"/></Arc>
+                    <Arc centerX="225" centerY="225" width="330" height="330" startAngle="-80" endAngle="-79"><Stroke color="[CONFIGURATION.theme.4]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="-80 + 1 + 65 * clamp((clamp([COMPLICATION.GOAL_PROGRESS_VALUE]/[COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0, 1)), 0, 1)"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <Group name="font4" x="0" y="0" width="450" height="450">
@@ -747,7 +747,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="ft_flex_medium" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -757,7 +757,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -767,7 +767,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -777,7 +777,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -787,7 +787,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-condensed" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -797,7 +797,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="serif" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -807,7 +807,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="monospace" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -823,7 +823,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="ft_flex_medium" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -833,7 +833,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -843,7 +843,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -853,7 +853,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -863,7 +863,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-condensed" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -873,7 +873,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="serif" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -883,7 +883,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="-80" endAngle="-14" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="monospace" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -917,7 +917,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="ft_flex_medium" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -927,7 +927,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -937,7 +937,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -947,7 +947,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -957,7 +957,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-condensed" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -967,7 +967,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="serif" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -977,7 +977,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="monospace" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -993,7 +993,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="ft_flex_medium" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1003,7 +1003,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1013,7 +1013,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1023,7 +1023,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1033,7 +1033,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-condensed" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1043,7 +1043,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="serif" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1053,7 +1053,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="monospace" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1064,11 +1064,11 @@
             </Complication>
             <Complication type="RANGED_VALUE">
                 <PartDraw name="rim_track" x="0" y="0" width="450" height="450">
-                    <Arc centerX="225" centerY="225" width="444" height="444" startAngle="14" endAngle="80"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
+                    <Arc centerX="225" centerY="225" width="330" height="330" startAngle="14" endAngle="80"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="rim_value" x="0" y="0" width="450" height="450">
-                    <Arc centerX="225" centerY="225" width="444" height="444" startAngle="14" endAngle="15"><Stroke color="[CONFIGURATION.theme.4]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="14 + 1 + 65 * clamp((([COMPLICATION.RANGED_VALUE_VALUE]-[COMPLICATION.RANGED_VALUE_MIN])/([COMPLICATION.RANGED_VALUE_MAX]-[COMPLICATION.RANGED_VALUE_MIN])), 0, 1)"/></Arc>
+                    <Arc centerX="225" centerY="225" width="330" height="330" startAngle="14" endAngle="15"><Stroke color="[CONFIGURATION.theme.4]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="14 + 1 + 65 * clamp((([COMPLICATION.RANGED_VALUE_VALUE]-[COMPLICATION.RANGED_VALUE_MIN])/([COMPLICATION.RANGED_VALUE_MAX]-[COMPLICATION.RANGED_VALUE_MIN])), 0, 1)"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <Group name="font8" x="0" y="0" width="450" height="450">
@@ -1077,7 +1077,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="ft_flex_medium" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1087,7 +1087,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1097,7 +1097,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1107,7 +1107,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1117,7 +1117,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-condensed" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1127,7 +1127,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="serif" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1137,7 +1137,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="monospace" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1148,11 +1148,11 @@
             </Complication>
             <Complication type="GOAL_PROGRESS">
                 <PartDraw name="rim_track" x="0" y="0" width="450" height="450">
-                    <Arc centerX="225" centerY="225" width="444" height="444" startAngle="14" endAngle="80"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
+                    <Arc centerX="225" centerY="225" width="330" height="330" startAngle="14" endAngle="80"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="rim_value" x="0" y="0" width="450" height="450">
-                    <Arc centerX="225" centerY="225" width="444" height="444" startAngle="14" endAngle="15"><Stroke color="[CONFIGURATION.theme.4]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="14 + 1 + 65 * clamp((clamp([COMPLICATION.GOAL_PROGRESS_VALUE]/[COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0, 1)), 0, 1)"/></Arc>
+                    <Arc centerX="225" centerY="225" width="330" height="330" startAngle="14" endAngle="15"><Stroke color="[CONFIGURATION.theme.4]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="14 + 1 + 65 * clamp((clamp([COMPLICATION.GOAL_PROGRESS_VALUE]/[COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0, 1)), 0, 1)"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <Group name="font9" x="0" y="0" width="450" height="450">
@@ -1161,7 +1161,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="ft_flex_medium" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1171,7 +1171,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1181,7 +1181,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1191,7 +1191,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1201,7 +1201,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-condensed" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1211,7 +1211,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="serif" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1221,7 +1221,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="monospace" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1237,7 +1237,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="ft_flex_medium" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1247,7 +1247,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1257,7 +1257,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1267,7 +1267,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-light" size="22" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1277,7 +1277,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="sans-serif-condensed" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1287,7 +1287,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="serif" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>
@@ -1297,7 +1297,7 @@
                             <PartText name="arc_text" x="0" y="0" width="450" height="450">
                                 <TextCircular centerX="225" centerY="225" width="364" height="364" startAngle="14" endAngle="80" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                                     <Font family="monospace" size="22" color="[CONFIGURATION.theme.0]" weight="MEDIUM">
-                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                        <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                                     </Font>
                                 </TextCircular>
                                 <Variant mode="AMBIENT" target="alpha" value="200" duration="0.6" startOffset="0"/>

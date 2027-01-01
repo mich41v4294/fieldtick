@@ -72,9 +72,9 @@ def generate():
 
     # ---- Quiet complications --------------------------------------------------------------------------------------
     # Top: the dose rate as arc text between 10 and 2 o'clock (a rim gauge under it when the data has a range).
-    slot_edge_arc(x, 0, "dose_rate", "slot_dose_rate", -36, 36, "rate", radius=195, rim=False, sample="0.840 µSv/h")
+    slot_edge_arc(x, 0, "dose_rate", "slot_dose_rate", -36, 36, "rate", radius=190, rim=False, show="value_title", sample="0.420 µSv/h")
     # Under the date: the dose as one small pill. Lower left: the status as arc text (a level colour only while it is a real alarm).
-    slot_pill(x, 1, "dose", "slot_dose", (C - 75, 304, 150, 56), "dose", sample="12.3")
+    slot_pill(x, 1, "dose", "slot_dose", (C - 86, 304, 172, 56), "dose", title="inline", sample="0.840")
     slot_edge_arc(x, 2, "status", "slot_status", 196, 256, "status", radius=195, bottom=True, rim=False, sample="Ok")
     # The thin progress sub-ring (a slot: any ranged complication) as a rim gauge at the lower right of the bezel (clear of the tray); its text is the title.
     slot_edge_arc(x, 5, "dose_ring", "slot_dose_ring", 104, 164, "dose", radius=195, show="label", bottom=True, rim=True, sample="Dose",

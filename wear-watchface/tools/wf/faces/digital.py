@@ -17,36 +17,6 @@ TIME_CY = 213
 DATE_CY = 136
 
 
-def arc(x, r, start, end, stroke, thick, cap="ROUND", transform=None):
-    tr = f'<Transform target="endAngle" value="{transform}"/>' if transform else ""
-    x.add(f'<Arc centerX="{int(C)}" centerY="{int(C)}" width="{2 * r}" height="{2 * r}" startAngle="{start}" endAngle="{end}">'
-          f'<Stroke color="{stroke}" thickness="{thick}" cap="{cap}"/>{tr}</Arc>')
-
-
-def ring_body(x, idx, fr):
-    """One ring: the outline-variant track, the lit round-capped arc in the accent and, in ambient mode only, a hairline arc."""
-    r = RINGS[idx]
-    end_expr = f"{S0} + 1 + {SW - 1} * clamp({fr}, 0, 1)"
-
-    def body():
-        part_draw(x, f"ring{idx}_track", lambda: arc(x, r, S0, S0 + SW, T("minute_tick"), RING_W), ambient_alpha=0)
-        part_draw(x, f"ring{idx}_lit", lambda: arc(x, r, S0, S0 + 1, T("accent"), RING_W, transform=end_expr), ambient_alpha=0)
-        part_draw(x, f"ring{idx}_hair", lambda: arc(x, r, S0, S0 + 1, T("label"), 1.2, transform=end_expr), alpha=0, ambient_alpha=200)
-    return body
-
-
-def ring_slot(x, idx, sid, name, display, provider, fallback):
-    """A ring slot (ranged or goal data). The slot shape also clips its drawing, so it is the whole ring, as thick as the ring pitch
-    (11 px): the three slots tile the band without overlapping."""
-    r = RINGS[idx]
-    d = 2 * r + 11
-    shape = f'<BoundingArc centerX="{int(C)}" centerY="{int(C)}" width="{d}" height="{d}" thickness="11" startAngle="{S0}" endAngle="{S0 + SW}"/>'
-    slot(x, sid, name, display, (0, 0, W, W), RING_TYPES, provider, "RANGED_VALUE",
-         lambda t: ring_body(x, idx, GFRACTION if t == "GOAL_PROGRESS" else FRACTION), shape=shape, fallback=fallback)
-    arc_len = math.radians(SW) * RINGS[idx]
-    layout_add(name, (C - 225, C - 225, W, W), "box", kind="edge", ambient_px=amb_stroke_px(arc_len * 0.5, 1.2))
-
-
 def time_block(x):
     """The semi-bold time; in ambient a hairline outline of the numerals: a dim copy at four 1 px offsets with a black copy on top."""
     size, weight = type_of("numerals_xl", "SEMI_BOLD")
@@ -76,9 +46,9 @@ def generate():
     set_ambient_transition(0.6, 0.0)
 
     # Rings: outer = dose rate, middle = dose, inner = activity. 
-    ring_slot(x, 0, 4, "rate_ring", "slot_dose_rate_ring", P_RATE, ("WATCH_BATTERY", "RANGED_VALUE"))
-    ring_slot(x, 1, 5, "dose_ring", "slot_dose_ring", P_DOSE, ("STEP_COUNT", "RANGED_VALUE"))
-    ring_slot(x, 2, 7, "activity_ring", "slot_activity_ring", None, ("WATCH_BATTERY", "RANGED_VALUE"))
+    slot_ring(x, 4, "rate_ring", "slot_dose_rate_ring", RINGS[0], "rate", a0=S0, sweep=SW)
+    slot_ring(x, 5, "dose_ring", "slot_dose_ring", RINGS[1], "dose", a0=S0, sweep=SW)
+    slot_ring(x, 7, "activity_ring", "slot_activity_ring", RINGS[2], "battery", a0=S0, sweep=SW)
 
     # Date above and time in the middle.
     def date():
@@ -88,12 +58,13 @@ def generate():
                ambient_px=amb_text_px("WED 30 SEP", "label"))
     time_block(x)
 
-    # Pills in one row under the time: the dose rate hero in the middle, dose and status beside it. All changeable or removable.
-    hw, hh, pw, ph, gap = 124, 64, 104, 56, 8
-    slot_pill(x, 0, "dose_rate", "slot_dose_rate", (C - hw / 2, 276, hw, hh), "rate", lines=1, sample="0.840")
-    slot_pill(x, 1, "dose", "slot_dose", (C - hw / 2 - gap - pw, 280, pw, ph), "dose", sample="12.3")
-    slot_pill(x, 2, "status", "slot_status", (C + hw / 2 + gap, 280, pw, ph), "status", sample="Ok")
+    # Two pills in one row under the time, each with its unit above the value: dose (left) and dose rate (right, a little wider). Their tap
+    # areas (96 px high) must stay inside the innermost ring, so a third pill does not fit the row; the status is the alarm badge at the top
+    # (the alarm triangle, otherwise its own text such as "REC"). Both pills are changeable or removable.
+    dw, rw, ph, gap = 124, 140, 76, 8
+    x0 = C - (dw + gap + rw) / 2
+    slot_pill(x, 1, "dose", "slot_dose", (x0, 270, dw, ph), "dose", title="above", sample="0.840")
+    slot_pill(x, 0, "dose_rate", "slot_dose_rate", (x0 + dw + gap, 270, rw, ph), "rate", title="above", sample="0.420")
     level_band(x, 3, width=4)
-    level_badge(x, 6, (C - 21, 62, 42, 42))
-    layout_add("badge", (C - 21, 62, 42, 42), "box", group="badge")
+    alarm_badge(x, 6, C, 92, size=40)
     return end(x)

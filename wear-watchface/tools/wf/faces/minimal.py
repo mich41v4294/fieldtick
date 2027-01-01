@@ -98,8 +98,8 @@ def generate():
     layout_add("date", (DATE_C[0] - 41, DATE_C[1] - 10, 82, 20), group="layout", text=("Wed 31", "label", 104), ambient_px=amb_text_px("Wed 31", "label"))
     layout_add("time_digital", text_box("00:00", "numerals_xl", *TIME_C), group="layout", text=("00:00", "numerals_xl", 380), ambient_px=amb_text_px("00:00", "numerals_xl") * 0.6)
     # Two arcs flank 12 (the lower bezel is the system tray's).
-    slot_edge_arc(x, 0, "dose_rate", "slot_dose_rate", -80, -14, "rate", radius=ARC_R, show="value", sample="0.84 µSv/h")
-    slot_edge_arc(x, 1, "dose", "slot_dose", 14, 80, "dose", radius=ARC_R, show="value", sample="0.84 µSv")
+    slot_edge_arc(x, 0, "dose_rate", "slot_dose_rate", -80, -14, "rate", radius=ARC_R, show="value_title", sample="0.420 µSv/h")
+    slot_edge_arc(x, 1, "dose", "slot_dose", 14, 80, "dose", radius=ARC_R, show="value_title", sample="0.840 µSv")
     level_band(x, 3, width=3)
     level_badge(x, 4, (205, 50, 40, 38))
     # The analog hands lie above the arc text, so the layout option wraps them too.

@@ -31,9 +31,9 @@ SZ_UNUSED = None
 # high, so the pill row and the circle row are at least 100 px apart centre to centre.
 TIME_SIZE = 108                      # px: the time is a little smaller than numerals_xl so it keeps 12 px clear of every neighbour
 TIME_C = (C, 222)
-PILL_W, PILL_H = 156, 72
-DOSE = (64, 98, PILL_W, PILL_H)
-STATUS = (230, 98, PILL_W, PILL_H)
+PILL_H = 76
+DOSE = (57, 98, 128, PILL_H)         # 0.840 over the unit µSv
+STATUS = (193, 98, 200, PILL_H)      # the alarm word auto-shrinks ("Nebezpečenstvo" stays at 20 px or more)
 CIRC_D = 104
 BATT = (70, 274, CIRC_D, CIRC_D)
 STEPS = (276, 274, CIRC_D, CIRC_D)
@@ -77,128 +77,6 @@ def bezel(x):
     def sweep():
         seconds_dash(x, 213, length_deg=5, thickness=7)
     switch(x, "seconds", sweep)
-
-
-# TEMPORARY LOCAL WRAPPERS (hero_arc, hud_pill): delete them when the library's slot_edge_arc(show="value_title") and
-# slot_pill(title=...) are merged, and call those from generate() instead.
-def hero_arc(x, sid, name, display, kind="rate"):
-    """The dose-rate hero: value and unit (TEXT and TITLE of the data) along the top of the bezel in the `title` role, with the thin
-    rim gauge of a ranged value outside it. Small images appear at the middle of the arc; the tap area is the arc band."""
-    prov, ptype, fb = KINDS[kind]
-    a0, a1 = HERO_A0, HERO_A1
-    arc_len = math.radians(a1 - a0) * HERO_R
-    layout_add(name, (C - 225, C - 225, W, W), "box", kind="edge", text=("0.420 µSv/h", "title", arc_len),
-               ambient_px=amb_text_px("0.420 µSv/h", "title"))
-    rim_r = C - RIM_W / 2 - 1
-
-    def body_for(t):
-        def body():
-            if t == "PHOTO_IMAGE":
-                return
-            if t in IMAGE_TYPES:
-                px, py = polar(HERO_R, 0)
-                _icon(x, t, px - 16, py - 16, 32)
-                return
-            if t in RING_TYPES:
-                frac = GFRACTION if t == "GOAL_PROGRESS" else FRACTION
-                part_draw(x, "rim_track", lambda: x.add(
-                    f'<Arc centerX="{f(C)}" centerY="{f(C)}" width="{f(2 * rim_r)}" height="{f(2 * rim_r)}" startAngle="{f(a0)}" endAngle="{f(a1)}">'
-                    f'<Stroke color="{T("minute_tick")}" thickness="{RIM_W}" cap="ROUND"/></Arc>'), ambient_alpha=0)
-                part_draw(x, "rim_value", lambda: x.add(
-                    f'<Arc centerX="{f(C)}" centerY="{f(C)}" width="{f(2 * rim_r)}" height="{f(2 * rim_r)}" startAngle="{f(a0)}" endAngle="{f(a0 + 1)}">'
-                    f'<Stroke color="{T("accent")}" thickness="{RIM_W}" cap="ROUND"/>'
-                    f'<Transform target="endAngle" value="{f(a0)} + 1 + {f(a1 - a0 - 1)} * clamp({frac}, 0, 1)"/></Arc>'), ambient_alpha=0)
-            value_colours(x, False, lambda c: circular_text(x, "arc_text", HERO_R, a0, a1, ("%s %s", ["[COMPLICATION.TEXT]", "[COMPLICATION.TITLE]"]),
-                                                            "title", c))
-        return body
-    shape = (f'<BoundingArc centerX="{f(C)}" centerY="{f(C)}" width="{W}" height="{W}" thickness="{TAP_MIN}" '
-             f'startAngle="{f(a0)}" endAngle="{f(a1)}"/>')
-    slot(x, sid, name, display, (0, 0, W, W), list(ALL_TYPES), prov, "RANGED_VALUE", body_for, shape=shape, fallback=fb)
-
-
-PAD = 12   # inner padding of a HUD pill
-
-
-def hud_pill(x, sid, name, display, box, kind, sample, status=False):
-    """A two-line HUD pill: the data's TITLE (its unit or state name) as a `label` line above the value (`title` role, autosized so
-    the longest word still fits). A status pill shows the alarm level colour only for real alarms. Tap area at least TAP_MIN px."""
-    bx, by, bw, bh = box
-    prov, ptype, fb = KINDS[kind]
-    tx, ty, tw, th = _expand_box(box)
-    ox, oy = bx - tx, by - ty
-    vw = bw - 16   # the value box; the text is autosized and centred, so the rounded ends never touch it
-    layout_add(name, box, "pill", text=(sample, "title", vw), tap=("box", tx, ty, tw, th),
-               ambient_px=2 * (bw + bh) * HAIRLINE_W * HAIRLINE_AMB / 255 + amb_text_px(sample, "title"))
-    isz = bh - 2 * PAD
-
-    def body_for(t):
-        def body():
-            _container(x, ox, oy, bw, bh)
-            if t == "PHOTO_IMAGE":
-                _photo(x, ox + (bw - isz) / 2, oy + PAD, isz)
-            elif t in IMAGE_TYPES:
-                _icon(x, t, ox + (bw - isz) / 2, oy + PAD, isz)
-            elif t == "LONG_TEXT":
-                text_part(x, "title", ox + PAD, oy + 8, vw, 26, ("%s", ["[COMPLICATION.TITLE]"]), "label", T("label"), None,
-                          ambient_alpha=LABEL_ALPHA_AMB)
-                value_colours(x, False, lambda c: text_part(x, "value", ox + PAD, oy + 34, vw, 28, ("%s", ["[COMPLICATION.TEXT]"]), "label", c, c,
-                                                            autosize=True))
-            else:
-                text_part(x, "title", ox + PAD, oy + 8, vw, 26, ("%s", ["[COMPLICATION.TITLE]"]), "label", T("label"), None,
-                          ambient_alpha=LABEL_ALPHA_AMB, autosize=True)
-                value_colours(x, status and t == "RANGED_VALUE",
-                              lambda c: text_part(x, "value", ox + 8, oy + 30, vw, 36, ("%s", ["[COMPLICATION.TEXT]"]), "title", c, c,
-                                                  ambient_alpha=230, autosize=True))
-        return body
-    slot(x, sid, name, display, (tx, ty, tw, th), list(ALL_TYPES), prov, ptype, body_for, shape=rounded(tw, th, min(tw, th) / 2), fallback=fb)
-
-
-def alarm_badge(x, sid, box):
-    """The alarm badge slot: a filled warning triangle in the level colour while any alarm level 1..4 is up (default: Status data),
-    the provider's own icon or short text for other data, nothing when empty. The tap area is at least TAP_MIN px."""
-    bx, by, bw, bh = box
-    tx, ty, tw, th = _expand_box(box)
-    ox, oy = bx - tx, by - ty
-    layout_add("badge", box, "box", tap=("box", tx, ty, tw, th), ambient_px=bw * bh * 0.15)
-
-    def short_text():
-        text_part(x, "value", ox, oy + (bh - 28) / 2, bw, 28, ("%s", ["[COMPLICATION.TEXT]"]), "title", T("label"), None, ambient_alpha=200,
-                  autosize=True)
-
-    def triangle():
-        def emit(colour):
-            def shapes():
-                t, b, m = 2, bh - 2, bw / 2
-                rows = 34
-                for i in range(rows + 1):
-                    y = t + (b - t) * i / rows
-                    hw = (bh - 4) * 0.62 * i / rows
-                    line(x, m - hw, y, m + hw, y, colour, 2.2, "BUTT")
-                line(x, m, bh * 0.40, m, bh * 0.66, "#000000", 4, "ROUND")
-                x.add(f'<Ellipse x="{f(m - 2.4)}" y="{f(bh * 0.74)}" width="4.8" height="4.8"><Fill color="#000000"/></Ellipse>')
-            part_draw(x, "badge", shapes, ambient_alpha=150, box=(ox, oy, bw, bh))
-        x.open("<Condition>")
-        x.open("<Expressions>")
-        x.add(f'<Expression name="lv"><![CDATA[{LEVEL_RANGE}]]></Expression>')
-        x.close("Expressions")
-        x.open('<Compare expression="lv">')
-        _level_bands(x, emit)
-        x.close("Compare")
-        x.open("<Default>")
-        short_text()
-        x.close("Default")
-        x.close("Condition")
-
-    def body_for(t):
-        if t == "RANGED_VALUE":
-            return triangle
-        if t == "PHOTO_IMAGE":
-            return lambda: None
-        if t in IMAGE_TYPES:
-            return lambda: _icon(x, t, ox + (bw - 34) / 2, oy + (bh - 34) / 2, 34)
-        return short_text
-    slot(x, sid, "badge", "slot_badge", (tx, ty, tw, th), CHIP_TYPES, P_STATUS, "RANGED_VALUE", body_for,
-         shape=f'<BoundingBox x="0" y="0" width="{tw}" height="{th}"/>')
 
 
 def analog_config(x):
@@ -288,13 +166,14 @@ def generate():
         x.close("ListOption")
         x.close("ListConfiguration")
 
-        hero_arc(x, 0, "dose_rate", "slot_dose_rate")
-        hud_pill(x, 1, "dose", "slot_dose", DOSE, "dose", sample="0.840")
-        hud_pill(x, 2, "status", "slot_status", STATUS, "status", sample="Warning", status=True)
-        slot_circular(x, 5, "battery", "slot_battery", BATT, "battery", icon=True, sample="99%")
-        slot_circular(x, 6, "steps", "slot_steps", STEPS, "steps", icon=False, sample="999")
+        slot_edge_arc(x, 0, "dose_rate", "slot_dose_rate", HERO_A0, HERO_A1, "rate", radius=HERO_R, show="value_title",
+                      rim_radius=C - RIM_W / 2 - 1, sample="0.420 µSv/h")
+        slot_pill(x, 1, "dose", "slot_dose", DOSE, "dose", title="above", sample="0.840")
+        slot_pill(x, 2, "status", "slot_status", STATUS, "status", sample="Nebezpečenstvo")
+        slot_circular(x, 5, "battery", "slot_battery", BATT, "battery", icon=True, title=False, sample="86")
+        slot_circular(x, 6, "steps", "slot_steps", STEPS, "steps", icon=True, title=False, sample="99")
         level_band(x, 3, width=8)
-        alarm_badge(x, 4, BADGE)
+        alarm_badge(x, 4, BADGE[0] + BADGE[2] / 2, BADGE[1] + BADGE[3] / 2, size=44)
         return end(x)
     finally:
         common.THEMES.clear()

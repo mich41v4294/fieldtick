@@ -104,6 +104,10 @@ data class UiPrefs(
     val mapPinnedLayers: String = SettingsRegistry.UiDefaults.MAP_PINNED_LAYERS,
     val mapSections: String = SettingsRegistry.UiDefaults.MAP_SECTIONS,
     val mapLegendOpen: Boolean = SettingsRegistry.UiDefaults.MAP_LEGEND_OPEN,
+    val mapShowHistoric: Boolean = SettingsRegistry.UiDefaults.MAP_SHOW_HISTORIC,
+    val mapHistoricEpoch: String = SettingsRegistry.UiDefaults.MAP_HISTORIC_EPOCH,
+    val mapHistoricOpacity: Float = SettingsRegistry.UiDefaults.MAP_HISTORIC_OPACITY,
+    val mapHistoricRoads: Boolean = SettingsRegistry.UiDefaults.MAP_HISTORIC_ROADS,
     /** Map tab: tilted 3D view on / relief strength 1x..3x (see `app.fieldtick.map.terrain3d.Terrain3d`). */
     val map3dEnabled: Boolean = SettingsRegistry.UiDefaults.MAP_3D_ENABLED,
     val map3dExaggeration: Float = SettingsRegistry.UiDefaults.MAP_3D_EXAGGERATION,
@@ -206,6 +210,10 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
             p[MAP_PINNED] = next.mapPinnedLayers
             p[MAP_SECTIONS] = next.mapSections
             p[MAP_LEGEND_OPEN] = next.mapLegendOpen
+            p[MAP_HISTORIC] = next.mapShowHistoric
+            p[MAP_HISTORIC_EPOCH] = next.mapHistoricEpoch
+            p[MAP_HISTORIC_OPACITY] = next.mapHistoricOpacity
+            p[MAP_HISTORIC_ROADS] = next.mapHistoricRoads
             p[MAP_3D_ENABLED] = next.map3dEnabled
             p[MAP_3D_EXAGGERATION] = next.map3dExaggeration
             p[CAR_BIN] = next.carBinDistanceM
@@ -282,6 +290,10 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
         mapPinnedLayers = p[MAP_PINNED] ?: UiPrefs().mapPinnedLayers,
         mapSections = p[MAP_SECTIONS] ?: UiPrefs().mapSections,
         mapLegendOpen = p[MAP_LEGEND_OPEN] ?: UiPrefs().mapLegendOpen,
+        mapShowHistoric = p[MAP_HISTORIC] ?: UiPrefs().mapShowHistoric,
+        mapHistoricEpoch = p[MAP_HISTORIC_EPOCH] ?: UiPrefs().mapHistoricEpoch,
+        mapHistoricOpacity = p[MAP_HISTORIC_OPACITY] ?: UiPrefs().mapHistoricOpacity,
+        mapHistoricRoads = p[MAP_HISTORIC_ROADS] ?: UiPrefs().mapHistoricRoads,
         map3dEnabled = p[MAP_3D_ENABLED] ?: UiPrefs().map3dEnabled,
         map3dExaggeration = p[MAP_3D_EXAGGERATION] ?: UiPrefs().map3dExaggeration,
         carBinDistanceM = p[CAR_BIN] ?: UiPrefs().carBinDistanceM,
@@ -359,6 +371,10 @@ class UiPrefsStore internal constructor(private val store: DataStore<Preferences
         private val MAP_PINNED = stringPreferencesKey("mapPinnedLayers")
         private val MAP_SECTIONS = stringPreferencesKey("mapSections")
         private val MAP_LEGEND_OPEN = booleanPreferencesKey("mapLegendOpen")
+        private val MAP_HISTORIC = booleanPreferencesKey("mapShowHistoric")
+        private val MAP_HISTORIC_EPOCH = stringPreferencesKey("mapHistoricEpoch")
+        private val MAP_HISTORIC_OPACITY = floatPreferencesKey("mapHistoricOpacity")
+        private val MAP_HISTORIC_ROADS = booleanPreferencesKey("mapHistoricRoads")
         private val MAP_3D_ENABLED = booleanPreferencesKey("map3dEnabled")
         private val MAP_3D_EXAGGERATION = floatPreferencesKey("map3dExaggeration")
         private val CAR_BIN = intPreferencesKey("carBinDistanceM")

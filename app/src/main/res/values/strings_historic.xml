@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Historic imagery layer: old orthophotos and military survey maps on a timeline (Layers sheet and the map control). -->
+<resources>
+    <string name="ft_hist_title">Historic imagery</string>
+    <string name="ft_hist_description">Aerial photos of Czechia from 1998 to today (ČÚZK). Pick a year on the timeline. Online only; tiles you viewed stay cached for a while.</string>
+    <string name="ft_hist_timeline_label">Imagery year</string>
+    <string name="ft_hist_empty">No historic imagery for this area yet. It is available in Czechia.</string>
+    <string name="ft_hist_opacity">Historic imagery opacity: %1$d&#160;%%</string>
+    <string name="ft_hist_opacity_label">Historic imagery opacity</string>
+    <string name="ft_hist_close">Hide historic imagery</string>
+    <string name="ft_hist_fallback">Your chosen year has no imagery here, so the nearest year is shown: %1$s.</string>
+    <string name="ft_hist_roads">Show current roads and labels</string>
+</resources>

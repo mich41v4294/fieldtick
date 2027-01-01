@@ -111,16 +111,25 @@ class GeologyIdentifyController(private val scope: CoroutineScope, private val i
     }
 }
 
-/** Opacity slider of the geology layer (same behaviour as the LiDAR one: live while dragging, saved on release). */
+/**
+ * Opacity slider of the geology layer (same behaviour as the LiDAR one: live while dragging, saved on release). The historic
+ * imagery layer reuses it with its own [title] (a "%1$d %%" format) and [description] strings.
+ */
 @Composable
-internal fun GeologyOpacity(opacity: Float, onLive: (Float) -> Unit, onCommit: (Float) -> Unit) {
+internal fun GeologyOpacity(
+    opacity: Float,
+    onLive: (Float) -> Unit,
+    onCommit: (Float) -> Unit,
+    @androidx.annotation.StringRes title: Int = R.string.ft_geo_opacity,
+    @androidx.annotation.StringRes description: Int = R.string.ft_geo_opacity_label,
+) {
     val glove = LocalGloveMode.current
     var dragging by remember { mutableStateOf<Float?>(null) }
     val shown = dragging ?: opacity
     val percent = (shown * 100).roundToInt()
-    val label = stringResource(R.string.ft_geo_opacity_label)
+    val label = stringResource(description)
     Column(Modifier.padding(start = 74.dp, end = 20.dp, bottom = 8.dp)) {
-        Text(stringResource(R.string.ft_geo_opacity, percent), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(title, percent), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (glove) {
                 FtIconButton(icon = Icons.Rounded.Remove, label = stringResource(R.string.ft_map_opacity_less), onClick = { step(shown, -0.1f, onLive, onCommit) }, modifier = Modifier.size(56.dp))

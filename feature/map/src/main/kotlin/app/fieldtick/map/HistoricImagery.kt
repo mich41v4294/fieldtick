@@ -1,0 +1,205 @@
+package app.fieldtick.map
+
+import app.fieldtick.geo.WebMercator
+import java.util.Locale
+import kotlin.math.abs
+
+/** What an epoch shows: survey-grade aerial photography, or a military survey map sheet. */
+enum class HistoricKind { ORTHOPHOTO, MILITARY_SURVEY }
+
+/** A name in the three languages of the app (proper names are usually the same in all of them). */
+data class LocalizedText(val en: String, val cs: String = en, val sk: String = cs) {
+    /** [language] is an ISO 639-1 code; anything but "cs" and "sk" reads English. */
+    fun resolve(language: String): String = when (language) {
+        "cs" -> cs
+        "sk" -> sk
+        else -> en
+    }
+}
+
+/**
+ * Where the tiles of an epoch come from. Only EPSG:3857 (Web Mercator) sources are allowed: there is no reprojection in the
+ * app, so a service that offers only a national CRS (EPSG:5514, EPSG:3035) cannot be listed here.
+ */
+sealed interface HistoricTileSource {
+    val minZoom: Int
+    val maxZoom: Int
+
+    /** File extension of the virtual tile path the map requests (`jpg` or `png`). */
+    val extension: String
+
+    /** Edge of one source tile in pixels; the map scales it (MapLibre draws 256 px tiles at half the zoom step). */
+    val tileSizePx: Int
+
+    /** The real upstream URL of slippy tile [z]/[x]/[y] (y counted from the north, the XYZ convention). */
+    fun tileUrl(z: Int, x: Int, y: Int): String
+
+    /** A ready tile URL with `{z}`, `{x}` and `{y}` placeholders: XYZ, or a RESTful WMTS in a Web Mercator matrix set. */
+    data class Xyz(
+        val urlTemplate: String,
+        override val minZoom: Int,
+        override val maxZoom: Int,
+        override val extension: String = "jpg",
+        override val tileSizePx: Int = 256,
+    ) : HistoricTileSource {
+        override fun tileUrl(z: Int, x: Int, y: Int): String =
+            urlTemplate.replace("{z}", z.toString()).replace("{x}", x.toString()).replace("{y}", y.toString())
+    }
+
+    /** True when the upstream CRS is not Web Mercator: a reprojecting tile provider must serve the virtual tiles. */
+    val needsReprojection: Boolean get() = false
+
+    /**
+     * A RESTful WMTS in a national CRS (S-JTSK, EPSG:5514), e.g. the III. military survey. The app's map can only draw
+     * EPSG:3857, so a reprojecting provider (separate work, `:core:geo` Krovak transform) must warp these tiles on the device.
+     * This type only describes the upstream: [urlTemplate] has `{TileMatrixSet}`, `{TileMatrix}`, `{TileRow}`, `{TileCol}`
+     * placeholders, and [upstreamUrl] fills them. [tileUrl] (an EPSG:3857 tile URL) does not exist for it.
+     * Plug-in point: the proxy route `historic/<id>/...` hands such epochs to the provider registered for them; until one
+     * is, the route answers 404 (see [HistoricSources] for the enabled flag).
+     */
+    data class ReprojectedWmts(
+        val urlTemplate: String,
+        val tileMatrixSet: String,
+        val sourceCrs: String,
+        val sourceTileSizePx: Int,
+        val sourceMinLevel: Int,
+        val sourceMaxLevel: Int,
+        override val minZoom: Int,
+        override val maxZoom: Int,
+        override val extension: String = "png",
+        override val tileSizePx: Int = 256,
+    ) : HistoricTileSource {
+        override val needsReprojection: Boolean get() = true
+
+        fun upstreamUrl(level: Int, row: Int, col: Int): String = urlTemplate
+            .replace("{TileMatrixSet}", tileMatrixSet).replace("{TileMatrix}", level.toString())
+            .replace("{TileRow}", row.toString()).replace("{TileCol}", col.toString())
+
+        override fun tileUrl(z: Int, x: Int, y: Int): String =
+            throw UnsupportedOperationException("$sourceCrs tiles are served by a reprojecting provider, not by URL")
+    }
+
+    /** A WMS GetMap in EPSG:3857, one request per tile. */
+    data class Wms(
+        val baseUrl: String,
+        val layers: String,
+        override val minZoom: Int,
+        override val maxZoom: Int,
+        val format: String = "image/jpeg",
+        val version: String = "1.3.0",
+        val styles: String = "",
+        override val extension: String = "jpg",
+        override val tileSizePx: Int = 256,
+    ) : HistoricTileSource {
+        override fun tileUrl(z: Int, x: Int, y: Int): String = WmsTileUrl.build(baseUrl, layers, z, x, y, format, version, tileSizePx, styles)
+    }
+}
+
+/** The licence line of an epoch, shown in the attribution and the privacy notes; [url] opens the service terms. */
+data class HistoricLicence(val summary: String, val url: String)
+
+/**
+ * One historic imagery epoch: a dated raster for an area. [yearFrom]..[yearTo] is the year (or range) the imagery was taken.
+ * [coverage] is a request-pruning union of boxes (a border tile is still answered by the service), not a claim about pixels.
+ */
+data class HistoricEpoch(
+    val id: String,
+    val label: LocalizedText,
+    val yearFrom: Int,
+    val yearTo: Int = yearFrom,
+    val kind: HistoricKind,
+    val coverage: List<GeoBounds>,
+    val source: HistoricTileSource,
+    val attribution: LocalizedText,
+    val attributionUrl: String,
+    val licence: HistoricLicence,
+    /** Replaces the numeric year on the timeline stop ("Today" for the current orthophoto); null shows [yearLabel]. */
+    val yearText: LocalizedText? = null,
+    /**
+     * False keeps the epoch in the catalogue data but out of the app (not in [HistoricImagery.EPOCHS], so no timeline stop and
+     * no proxy route): for a source whose licence is not confirmed or whose tile provider is not wired yet.
+     */
+    val enabled: Boolean = true,
+) {
+    init {
+        require(id.isNotBlank() && id.all { it.isLetterOrDigit() || it == '-' || it == '_' }) { "bad epoch id: $id" }
+        require(yearTo >= yearFrom) { "years out of order in $id" }
+        require(coverage.isNotEmpty() && coverage.all { it.isValid }) { "bad coverage of $id" }
+    }
+
+    /** The year shown on the timeline stop: "1953", or "1876–1880" (an en dash, no spaces) for a range. */
+    val yearLabel: String get() = if (yearTo == yearFrom) yearFrom.toString() else "$yearFrom\u2013$yearTo"
+
+    /** The stop label in [language]: [yearText] when set, else [yearLabel]. */
+    fun yearLabelIn(language: String): String = yearText?.resolve(language) ?: yearLabel
+
+    /** Sort key: the middle of the range. */
+    val year: Double get() = (yearFrom + yearTo) / 2.0
+
+    fun covers(bounds: GeoBounds): Boolean = coverage.any { it.intersects(bounds) }
+
+    /** The stable virtual tile path below the proxy host (`historic/<id>/{z}/{x}/{y}.<ext>`). */
+    val virtualPath: String get() = "historic/$id"
+
+    fun tileTemplate(base: String): String = "$base/$virtualPath/{z}/{x}/{y}.${source.extension}"
+
+    val attributionHtml: String get() = "<a href=\"$attributionUrl\">${attribution.en}</a>"
+}
+
+/** The historic imagery catalogue and the pure rules on it. Adding a source is one more [HistoricEpoch] in [EPOCHS]. */
+object HistoricImagery {
+    /** Every epoch the app knows, oldest first (ties by id, so the order is stable). */
+    val EPOCHS: List<HistoricEpoch> = sorted(HistoricSources.ALL.filter { it.enabled })
+
+    /** Sorts [epochs] by year, then by kind and id. */
+    fun sorted(epochs: List<HistoricEpoch>): List<HistoricEpoch> =
+        epochs.sortedWith(compareBy<HistoricEpoch>({ it.year }, { it.yearFrom }, { it.kind }, { it.id }))
+
+    fun byId(id: String?, epochs: List<HistoricEpoch> = EPOCHS): HistoricEpoch? = epochs.firstOrNull { it.id == id }
+
+    /**
+     * The epochs whose coverage meets the view, oldest first. Null or invalid [bounds] (the camera has not reported yet)
+     * lists everything, like the other layer registries.
+     */
+    fun availableFor(bounds: GeoBounds?, epochs: List<HistoricEpoch> = EPOCHS): List<HistoricEpoch> =
+        if (bounds == null || !bounds.isValid) epochs else epochs.filter { it.covers(bounds) }
+
+    /**
+     * The epoch to draw: the user's choice when it is available in the view, otherwise the available epoch nearest in time
+     * (so panning from Bohemia to an area with other dates keeps a sensible map instead of nothing). Null when none is available.
+     * The stored choice is not changed, so panning back restores it.
+     */
+    fun effective(available: List<HistoricEpoch>, chosenId: String?, all: List<HistoricEpoch> = EPOCHS): HistoricEpoch? {
+        if (available.isEmpty()) return null
+        available.firstOrNull { it.id == chosenId }?.let { return it }
+        val wanted = byId(chosenId, all)?.year ?: return available.first()
+        return available.minWithOrNull(compareBy({ abs(it.year - wanted) }, { it.year }))
+    }
+}
+
+/** WMS GetMap URL of a slippy tile in EPSG:3857, shared by the national orthophoto proxy routes and [HistoricTileSource.Wms]. */
+object WmsTileUrl {
+    fun build(
+        baseUrl: String,
+        layers: String,
+        z: Int,
+        x: Int,
+        y: Int,
+        format: String,
+        version: String = "1.3.0",
+        sizePx: Int = 256,
+        styles: String = "",
+    ): String {
+        val size = WebMercator.CIRCUMFERENCE_M / (1L shl z)
+        val origin = WebMercator.CIRCUMFERENCE_M / 2
+        val minX = -origin + x * size
+        val maxX = minX + size
+        val maxY = origin - y * size
+        val minY = maxY - size
+        fun f(v: Double) = String.format(Locale.ROOT, "%.3f", v)
+        // 1.3.0 names the CRS parameter "CRS"; 1.1.1 and older "SRS". Both use x,y order for EPSG:3857.
+        val crs = if (version == "1.3.0") "CRS" else "SRS"
+        return "$baseUrl?SERVICE=WMS&VERSION=$version&REQUEST=GetMap&LAYERS=$layers&STYLES=$styles&$crs=EPSG:3857" +
+            "&BBOX=${f(minX)},${f(minY)},${f(maxX)},${f(maxY)}&WIDTH=$sizePx&HEIGHT=$sizePx&FORMAT=$format"
+    }
+}

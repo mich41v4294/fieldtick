@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Historic imagery layer: old orthophotos and military survey maps on a timeline (Layers sheet and the map control). -->
+<resources>
+    <string name="ft_hist_title">Historické snímky</string>
+    <string name="ft_hist_description">Letecké snímky Česka od roku 1998 po súčasnosť (ČÚZK). Rok vyberiete na časovej osi. Len online; zobrazené dlaždice sa chvíľu držia vo vyrovnávacej pamäti.</string>
+    <string name="ft_hist_timeline_label">Rok snímkovania</string>
+    <string name="ft_hist_empty">Pre túto oblasť zatiaľ nie sú historické snímky. Sú dostupné v Česku.</string>
+    <string name="ft_hist_opacity">Nepriehľadnosť historických snímok: %1$d&#160;%%</string>
+    <string name="ft_hist_opacity_label">Nepriehľadnosť historických snímok</string>
+    <string name="ft_hist_close">Skryť historické snímky</string>
+    <string name="ft_hist_fallback">Zvolený rok tu nemá snímky, preto je vidieť najbližší rok: %1$s.</string>
+    <string name="ft_hist_roads">Zobraziť súčasné cesty a popisy</string>
+</resources>

@@ -9,13 +9,9 @@ import wf.common as common
 from wf.common import *  # noqa: F401,F403
 from wf.common import _level_bands  # noqa: F401
 
-# Face-specific palettes (night-vision green, desert sand): exactly five colours each (the Watch Face Push limit), in the order
-# time, label, hour_tick, minute_tick, accent. The other slot names are aliases (hand = time, seconds = accent, date = label,
-# dim = label, cover = transparent) and are filled in only while the library still carries them.
-TACTICAL_5 = {
-    "nvg": ["#8CFF72", "#52C44A", "#3FA63F", "#1B3A1B", "#7CFF6B"],
-    "sand": ["#EFE3C2", "#BFAE84", "#A8955F", "#3A3222", "#D4B26A"],
-}
+# Face-specific palettes (night-vision green, desert sand): five colours each, in the order time, label, hour_tick, minute_tick,
+# accent; the other slot names are aliases (hand = time, seconds = accent, date = label, dim = label, cover = transparent).
+TACTICAL_5 = common.EXTRA_THEMES  # derived from seeds (wf/colour.py), like every other palette
 _ALIAS = {"hand": "time", "seconds": "accent", "date": "label", "dim": "label", "cover": None}
 
 

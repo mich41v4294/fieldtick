@@ -63,11 +63,11 @@ dominant one) and keep 4.5:1 on black for text. The *Night red* and *Night amber
 badge, status, gauges) are never themed: an alarm must stay recognisable at night. Backgrounds are dark and drawn in interactive mode
 only; ambient is black with dimmed content. The Classic face has no boxes: complications are text on the dial, an empty slot draws nothing.
 
-*Font* (System, Thin, Light, Condensed, Serif, Monospace; system families only, nothing bundled) applies to the time, the date and all
-complication text. WFF cannot parameterise a font family, so `gen_watchface.py` emits every text once per option inside a
-`ListConfiguration id="font"` (`text_part`, `font_switch`, `font_wrap`); defaults are System (analog, digital) and Thin (Classic, whose small text stays in
-the device font). Thin only touches text of 34 units and up (time, analog gauge values): 22-unit hairlines are not legible, so small text
-falls back to Light (Classic: device font). Thin and Light always use the normal weight. `sans-serif-thin` renders at regular weight on the Wear OS emulator (real watches may differ); the option stays.
+*Font* (Flex, System, Thin, Light, Condensed, Serif, Monospace) applies to the time, the date and all complication text. *Flex* is the default of every face: "FT Flex",
+four static weights (Light, Regular, Medium, SemiBold) of Google Sans Flex (SIL OFL 1.1) bundled in `wear-watchface/src/main/res/font/` (see "Bundled font" below); the
+other options are system families. WFF cannot parameterise a font family, so `gen_watchface.py` emits every text once per option inside a
+`ListConfiguration id="font"` (`text_part`, `font_switch`, `font_wrap`). Thin only touches text of 34 units and up (time, analog gauge values): 22-unit hairlines are not legible, so small text
+falls back to Light. Thin and Light always use the normal weight. `sans-serif-thin` renders at regular weight on the Wear OS emulator (real watches may differ); the option stays.
 
 Nothing on a face is hard-wired: every `ComplicationSlot` is `isCustomizable="TRUE"`, a slot the user clears draws nothing, and the
 data-driven colouring is guarded by the data. The alarm band (full rim) and the alarm badge (3 o'clock) are ordinary slots whose default
@@ -121,7 +121,7 @@ res/values*/strings.xml (watch_face_name), res/xml/watch_face_info.xml, res/draw
 | Area | API (all in `wf.common`) |
 |---|---|
 | Document | `begin(face, "DIGITAL"\|"ANALOG", extra=None, switches=(), flavors=FLAVORS_DEFAULT)` opens the face (metadata, configurations, presets, scene, user background); `end(x)` closes it and returns the XML. Add `FONT_DEFAULT[face]` and optionally `THEME_DEFAULT[face]` for the defaults |
-| Configuration | theme (`THEMES`: day, ice, ember, olive, night_red, night_amber; five slots `THEME_SLOTS`, use `T("time"\|"label"\|"hour_tick"\|"minute_tick"\|"accent")` or the aliases `hand`, `seconds`, `date`, `dim`; `dim` is `label` at `DIM_ALPHA`), six backgrounds, six fonts, switches `SWITCHES` (seconds, date, ticks; draw with `switch(x, id, emit)`), presets = Flavors (`FLAVORS_DEFAULT`: face theme, standard, Night red, Night amber with black background and seconds off), `hands_configuration` |
+| Configuration | theme (`THEMES`: day, ice, ember, olive, night_red, night_amber; five slots `THEME_SLOTS`, use `T("time"\|"label"\|"hour_tick"\|"minute_tick"\|"accent")` or the aliases `hand`, `seconds`, `date`, `dim`; `dim` is `label` at `DIM_ALPHA`), six backgrounds, seven fonts (`FONTS`, `flex` first), switches `SWITCHES` (seconds, date, ticks; draw with `switch(x, id, emit)`), presets = Flavors (`FLAVORS_DEFAULT`: face theme, standard, Night red, Night amber with black background and seconds off), `hands_configuration` |
 | Text | `text_part` (any text, follows the font option), `time_text(x, bx, by, bw, bh, size, ...)`, `date_text(...)`, `battery_text(...)`, `numeral_ring(x, radius, size, colour, labels)` (bezel or hour numerals), `font_attrs`, `font_switch` |
 | Shapes | `tick_ring(x, name, r_out, r_in, colour, thickness, count, every, skip, major_*)`, `seconds_dash`, `line`, `polar`, `part_draw`, `ramp_at`, `gauge` (arc gauges), `level_condition` |
 | Hands | `analog_hands(x, hour_len, minute_len, second_resource)` with the three hand styles (PNG `hour_<style>`, `minute_<style>` in the flavour's `res/drawable-nodpi`) |
@@ -134,3 +134,63 @@ system tray overlays the bottom of the dial. WFF v4 features verified on the emu
 font switching, static `PartText` numerals, `[BATTERY_PERCENT]`. Not offered: photo backgrounds (PhotosConfiguration syntax rejected on the emulator),
 moon phase text (rendered nothing), weather, heart rate and step data sources (need permissions; use complication slots).
 
+### Material 3 Expressive system
+
+The faces follow Google's Wear OS watch-face guidance and Material 3 Expressive: black background, one focal point (the time), one type scale, one colour model,
+one set of complication treatments, a layout that stays inside the bezel margin. The library (`tools/wf/common.py`, colours in `tools/wf/colour.py`) provides all of it;
+a face only composes it. Rules for a face: the time is the largest thing on the dial; at most three type roles; theme colours only (`T(...)`), level colours only for a real
+alarm; complications through the `slot_*` helpers below; every element registered with the layout checker; ambient shows outlines and hairlines only (at most 15 % of the pixels).
+
+**Type scale** (`TYPE`, frame pixels, 1 dp = 2 px; every text helper takes a role name where it takes a size; `weight=None` uses the role's weight):
+
+| Role | Size | Weight | Use |
+|---|---|---|---|
+| `numerals_xl` | 120 | Medium | the hero time (digital faces); tabular digits; `00:00` is 372 px wide at the widest font: the time window is up to 380 px |
+| `numerals_l` | 54 (45 % of xl) | Medium | a hero complication value |
+| `title` | 32 | SemiBold | a complication value |
+| `label` | 22 | Medium | a title / unit, the date (never under 20 px: the layout checker rejects it) |
+| `arc` | 22 | Medium | text along the bezel (`TextCircular`) |
+
+A sporty time uses `weight="SEMI_BOLD"`, a classy one `"LIGHT"` or `"NORMAL"` (Regular). The Flex family carries its weight in the family name (`ft_flex_light` ...), so a weight other than
+the four maps to the nearest file (THIN/LIGHT -> Light, NORMAL -> Regular, MEDIUM -> Medium, SEMI_BOLD and heavier -> SemiBold) and never fakes bold. Old signatures with a pixel size still work.
+
+**Colour model** (`colour.theme_from_seeds(primary_seed, tertiary_seed, kind)`): HCT (CAM16 hue and chroma, CIE L* tone; a compact port of the Material Color Utilities maths with a
+bisection gamut fit) turns two seeds into the five WFF slots. `THEMES` in `common.py` holds the result as literals (the Kotlin tests read them) and `begin()` fails when a literal
+differs from its seeds (`python3 -m wf.colour` prints the current values and contrast figures); it also asserts 4.5:1 for `time` and `label` on black, 3:1 for the accent on the container and low blue for night themes.
+
+| Slot | M3 role | Tone (day) | Palette |
+|---|---|---|---|
+| `time` | on-surface | 92 | neutral, hue of the primary seed, chroma 4 |
+| `label` | on-surface-variant | 78 | neutral variant, chroma 8 |
+| `hour_tick` | outline | 60 | tertiary seed hue, chroma 16..24: the quiet second accent |
+| `minute_tick` | outline-variant | 30 | neutral variant, chroma 8; also the complication track |
+| `accent` | primary | 80 | primary palette, chroma of the seed (at least 48) |
+
+Night themes (`night_red`, `night_amber`) are one hue at tones 62 / 56 / 44 / 22 / 52, chroma 85: a red or amber cannot keep its hue at the day tones, and the blue channel stays under a third of the dominant one.
+`nvg` (Tactical) is one saturated green (`kind="mono"`), `sand` a day palette. Complication containers are not a slot: the fill is `minute_tick` at `CONTAINER_ALPHA` (112/255) over black,
+which is a neutral near-black (tone about 12) in the day themes and a near-black red or amber at night (`container_colour(theme)`); the same alpha fill keeps every theme low blue where it must be.
+
+**Complication treatments** (all are `slot` based: every complication type is accepted, nothing is drawn while a slot is empty, the tap area is at least `TAP_MIN` = 96 px even when the visual is smaller, the font option keeps working, long text shrinks (`isAutoSize`) instead of being cut):
+
+| Helper | Look |
+|---|---|
+| `slot_circular(x, sid, name, display, (x, y, d, d), kind, ring=True, icon=False, types, status, sample, group)` | filled container circle; the value (`title`, time colour) centred, the title / unit (`label`) above it or, with `icon=True`, a monochrome icon; RANGED_VALUE / GOAL_PROGRESS add a round-capped ring (`RING_W` = 5 px, accent on a `minute_tick` track). Images fill the circle, LONG_TEXT shows its text in `label`. Visual diameter 72 px or more; 104..112 px keeps four characters at 32 px |
+| `slot_pill(x, sid, name, display, (x, y, w, h), kind, icon=False, lines=1, types, status, sample, group)` | container capsule (radius = h / 2, 12 px padding); the value, an optional icon at the left, with `lines=2` (h >= 80) the title above. Height 56 px or more |
+| `slot_edge_arc(x, sid, name, display, a0, a1, kind, radius=196, show="value"\|"label", rim=True, bottom=False, types, status, sample, group)` | `TextCircular` (role `arc`) between the angles `a0..a1` (degrees clockwise from 12); `bottom=True` reads upright along the lower half; RANGED_VALUE / GOAL_PROGRESS also draw a thin (`RIM_W` = 4 px) rim gauge over the same angles; the tap area is the arc band (`BoundingArc`, 96 px thick) |
+
+`kind` is a `KINDS` key (FieldTick providers `rate`, `dose`, `status` or system ones). `status` slots colour the value with a level colour only for the alarm levels 1..4 and have no ring. The pieces they
+use are public: `circular_text`, `value_colours`, `text_box`, and `container_colour`. The older `comp_slot` styles keep working for faces that have not moved yet.
+
+**Layout checker** (`layout_add`, `verify_layout`, run by `end(x)`; a face that registers nothing is not checked): `layout_add(name, (x, y, w, h), shape="box"|"circle"|"pill", kind="content"|"edge"|"decor",
+group=None, text=(sample, size_or_role, available_px), ambient_px=0, tap=None)`. The `slot_*` helpers register themselves; a face registers the rest (the time with `text_box("00:00", "numerals_xl", cx, cy)`, the date, hands).
+Generation fails on: content farther than 198 px from the centre (the 6 % margin; `kind="edge"` is exempt), content in the tray band (bottom under 380 px between x 120 and 330), gaps under 8 px between content of different groups,
+overlapping tap areas, text that needs more than the available width at the widest font (0.62 em per glyph) or is under 20 px, and an ambient estimate above 15 % of the dial. The estimate sums `ambient_px` (`amb_text_px(s, size)`, `amb_stroke_px(length, width)`; calibrated
+against an emulator screenshot: estimate 8.8 % -> measured 11.0 % before calibration, the text factor is now 0.47).
+
+**Ambient**: containers hide and a hairline (`HAIRLINE_W` 1.5 px at alpha `HAIRLINE_AMB`) replaces them, rings and rims hide, text stays. `set_ambient_transition(duration=0.6, start_offset=0)` (call it right after `begin()`) turns every ambient
+`Variant` the helpers write into a timed transition (WFF v4 `Variant duration` / `startOffset`, 0..1 of the device's ambient transition time), or pass `transition=(duration, start_offset)` to one helper.
+
+**Bundled font**: `tools/make_fonts.py <GoogleSansFlex-VF.ttf>` cuts `src/main/res/font/ft_flex_{light,regular,medium,semibold}.ttf` (about 52 KB each, about 20 KB compressed in an APK) from the variable font: static
+instances at default width and optical size, no rounding or slant, digits mapped to the tabular-figure glyphs (WFF v4 cannot switch OpenType features), subset to Basic Latin, Latin-1, Latin Extended-A and the symbols the faces use
+(`µ`, `−`, dashes, ellipsis), hinting dropped, the OFL notice kept in name IDs 13 and 14. They are modified versions, so the family is renamed "FT Flex" (the OFL grants the font, not the Google trademarks).
+A `<Font family="ft_flex_regular">` names the resource file; WFF v4 resolves it on the emulator (debug and R8-shrunk release). `letterSpacing` is WFF v5 and is not used. Licence: `third_party_licenses/GoogleSansFlex-OFL-1.1.txt`, `NOTICE`, the About screen.

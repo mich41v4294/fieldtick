@@ -14,6 +14,7 @@ RINGS = ((213, 7), (200, 7), (187, 7))  # (centre radius, thickness) of the oute
 
 # Time per font option: (size, weight, letter spacing in em (not drawn: letterSpacing needs WFF v5), y offset). The bold sporty look where the font has a bold.
 TIME_STYLE = {
+    "flex": (94, "SEMI_BOLD", -0.02, 0),
     "system": (94, "BOLD", -0.02, 0),
     "thin": (104, "NORMAL", -0.01, -2),
     "light": (98, "NORMAL", -0.01, 0),
@@ -21,7 +22,7 @@ TIME_STYLE = {
     "serif": (88, "BOLD", -0.02, 2),
     "mono": (76, "BOLD", -0.05, 4),
 }
-SMALL_STYLE = {"system": ("MEDIUM", 0.12), "thin": ("MEDIUM", 0.12), "light": ("MEDIUM", 0.12), "condensed": ("MEDIUM", 0.14),
+SMALL_STYLE = {"flex": ("MEDIUM", 0.12), "system": ("MEDIUM", 0.12), "thin": ("MEDIUM", 0.12), "light": ("MEDIUM", 0.12), "condensed": ("MEDIUM", 0.14),
                "serif": ("NORMAL", 0.10), "mono": ("NORMAL", 0.02)}
 TIME_BOX = (45, 92, 360, 112)
 CHIP_R = 22
@@ -44,7 +45,9 @@ def time_block(x):
     def clock(fid):
         size, weight, spacing, dy = TIME_STYLE[fid]
         family, wt = font_attrs(fid, size, weight)
-        if fid not in ("thin", "light"):
+        if fid == "flex":  # the bundled family carries its weight in the family name
+            family, wt = font_attrs(fid, size, weight)
+        elif fid not in ("thin", "light"):
             wt = weight
         # Interactive: filled numerals. Ambient: a dim copy of the numerals at four 1 px offsets with a black copy on top, which
         # leaves a hairline outline (the Outline decoration of WFF does not render here).
@@ -70,7 +73,9 @@ def small_text(x, name, bx, by, bw, bh, fmt, size, colour, align="CENTER", ambie
     def one(fid):
         family, wt = font_attrs(fid, size, "NORMAL")
         weight, spacing = SMALL_STYLE[fid]
-        if fid not in ("serif", "mono"):
+        if fid == "flex":
+            family, wt = font_attrs(fid, size, weight)
+        elif fid not in ("serif", "mono"):
             wt = weight
         x.open(f'<PartText name="{name}" x="{round(bx)}" y="{round(by)}" width="{round(bw)}" height="{round(bh)}">')
         x.open(f'<Text align="{align}" ellipsis="TRUE">')

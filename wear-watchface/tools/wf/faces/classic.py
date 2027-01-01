@@ -12,6 +12,7 @@ from wf.common import _disc, _radial, _level_bands  # noqa: F401
 # Time per font option: (size, weight, letter spacing in em (not drawn: letterSpacing needs WFF v5), y offset). Tuned so that every option looks deliberate: the thin and
 # condensed families are tall and light, the mono family is wide and gets a smaller size.
 TIME_STYLE = {
+    "flex": (108, "LIGHT", -0.02, 0),
     "system": (104, "LIGHT", -0.02, 0),
     "thin": (108, "NORMAL", -0.01, -2),
     "light": (108, "NORMAL", -0.02, 0),
@@ -20,7 +21,7 @@ TIME_STYLE = {
     "mono": (88, "LIGHT", -0.04, 4),
 }
 # Small text (date, signature) weight / tracking per font.
-SMALL_STYLE = {"system": ("MEDIUM", 0.10), "thin": ("MEDIUM", 0.10), "light": ("MEDIUM", 0.10), "condensed": ("MEDIUM", 0.12),
+SMALL_STYLE = {"flex": ("MEDIUM", 0.10), "system": ("MEDIUM", 0.10), "thin": ("MEDIUM", 0.10), "light": ("MEDIUM", 0.10), "condensed": ("MEDIUM", 0.12),
                "serif": ("NORMAL", 0.10), "mono": ("NORMAL", 0.02)}
 
 TIME_BOX = (35, 136, 380, 128)
@@ -35,6 +36,8 @@ def time_block(x):
         family, wt = font_attrs(fid, size, "NORMAL")
         if fid in ("system", "mono"):
             wt = weight
+        elif fid == "flex":  # the bundled family carries its weight in the family name
+            family, wt = font_attrs(fid, size, weight)
         x.open(f'<DigitalClock x="{bx}" y="{by + dy}" width="{bw}" height="{bh}">')
         x.open(f'<TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="{bw}" height="{bh}">')
         x.add('<Variant mode="AMBIENT" target="alpha" value="200"/>')
@@ -52,7 +55,9 @@ def small_text(x, name, bx, by, bw, bh, fmt, size, colour, align="CENTER", upper
     def one(fid):
         family, wt = font_attrs(fid, size, "NORMAL")
         weight, spacing = SMALL_STYLE[fid]
-        if fid != "serif" and fid != "mono":
+        if fid == "flex":
+            family, wt = font_attrs(fid, size, weight)
+        elif fid != "serif" and fid != "mono":
             wt = weight
         x.open(f'<PartText name="{name}" x="{round(bx)}" y="{round(by)}" width="{round(bw)}" height="{round(bh)}">')
         x.open(f'<Text align="{align}" ellipsis="TRUE">')

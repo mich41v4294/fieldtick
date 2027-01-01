@@ -8,6 +8,8 @@ The release workflow includes this directory, the project `LICENSE`, and `NOTICE
 - `MIT-LICENSE.txt` — the standard MIT License. Project-specific copyright holders are identified
   in `../NOTICE`.
 - `Apache-2.0.txt` — the standard Apache License, Version 2.0.
+- `GoogleSansFlex-OFL-1.1.txt` — the SIL Open Font License 1.1 of the bundled watch-face font "FT Flex" (static instances of
+  Google Sans Flex, Copyright 2015 The Google Sans Flex Authors; see `../NOTICE`).
 - `LuRaCs-RaysidClient-BSD-3-Clause.txt` — the BSD 3-Clause License for the ported LuRaCs RaysidClient
   code, including its copyright and disclaimer.
 - `MapLibre-Native-BSD-2-Clause.txt` — the BSD 2-Clause License for the bundled MapLibre Native

@@ -58,5 +58,6 @@ internal val CuratedNotices: List<LicenseNotice> = listOf(
     LicenseNotice("Terrain Tiles (AWS Open Data)", "Mapzen; EU-DEM © Copernicus, SRTM © USGS", null, R.string.about_use_relief, "https://github.com/tilezen/joerd/blob/master/docs/attribution.md", licenseRes = R.string.about_license_attribution_required),
     LicenseNotice("LuRaCs RaysidClient", "© 2026 EBELU", "BSD 3-Clause", R.string.about_use_raysid_port, "https://github.com/EBELU/LuRaCs/tree/main/luracs/clients/RaysidClient"),
     LicenseNotice("Natural Earth", "Made with Natural Earth", null, R.string.about_use_natural_earth, "https://www.naturalearthdata.com", licenseRes = R.string.about_license_public_domain),
+    LicenseNotice("Google Sans Flex", "© 2015 The Google Sans Flex Authors", "OFL 1.1", R.string.about_use_flex_font, "https://github.com/googlefonts/googlesans-flex"),
     LicenseNotice("Public Suffix List", "© Public Suffix List contributors", "MPL 2.0", R.string.about_use_publicsuffix, "https://publicsuffix.org"),
 )

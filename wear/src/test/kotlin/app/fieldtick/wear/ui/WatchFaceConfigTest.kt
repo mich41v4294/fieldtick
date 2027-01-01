@@ -18,7 +18,7 @@ class WatchFaceConfigTest {
     private val faces: List<String> = Regex("create\\(\"([a-z]+)\"\\)")
         .findAll(File(root, "build.gradle.kts").readText().substringAfter("productFlavors {").substringBefore("\n    }"))
         .map { it.groupValues[1] }.toList()
-    private val fonts = listOf("system", "thin", "light", "condensed", "serif", "mono")
+    private val fonts = listOf("flex", "system", "thin", "light", "condensed", "serif", "mono")
 
     private fun xml(face: String) = File(root, "src/$face/res/raw/watchface.xml").readText()
 
@@ -119,6 +119,19 @@ class WatchFaceConfigTest {
                 assertThat(Regex("<ListOption id=\"(\\w+)\">").findAll(block.groupValues[1]).map { it.groupValues[1] }.toList()).isEqualTo(fonts)
             }
         }
+    }
+
+    @Test
+    fun `every bundled font family a face names exists and the licence notice travels with it`() {
+        val fontDir = File(root, "src/main/res/font")
+        val bundled = fontDir.listFiles { f -> f.extension == "ttf" }.orEmpty().map { it.nameWithoutExtension }
+        assertThat(bundled).containsAtLeast("ft_flex_light", "ft_flex_regular", "ft_flex_medium", "ft_flex_semibold")
+        for (face in faces) {
+            val families = Regex("family=\"(ft_flex_\\w+)\"").findAll(xml(face)).map { it.groupValues[1] }.toSet()
+            assertWithMessage("$face uses the bundled font").that(families).isNotEmpty()
+            assertWithMessage("$face families").that(bundled).containsAtLeastElementsIn(families)
+        }
+        assertThat(File(root, "../third_party_licenses/GoogleSansFlex-OFL-1.1.txt").readText()).contains("SIL OPEN FONT LICENSE Version 1.1")
     }
 
     @Test

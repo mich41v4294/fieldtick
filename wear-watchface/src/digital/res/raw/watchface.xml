@@ -5,12 +5,12 @@
     <Metadata key="PREVIEW_TIME" value="10:09:30"/>
     <UserConfigurations>
         <ColorConfiguration id="theme" displayName="@string/config_theme" defaultValue="day">
-            <ColorOption id="day" displayName="@string/theme_day" colors="#F2F3F5 #C4C9CE #8B9298 #2A2E31 #7FD3FF"/>
-            <ColorOption id="ice" displayName="@string/theme_ice" colors="#F2F3F5 #C4C9CE #8B9298 #2A2E31 #4FC3F7"/>
-            <ColorOption id="ember" displayName="@string/theme_ember" colors="#F2F3F5 #C4C9CE #8B9298 #2A2E31 #FF8A3D"/>
-            <ColorOption id="olive" displayName="@string/theme_olive" colors="#E6EBD2 #B5BE9C #8A9670 #2E3425 #A4C26B"/>
-            <ColorOption id="night_red" displayName="@string/theme_night_red" colors="#DB4B3D #D0493E #A8382F #4A1A16 #B83A30"/>
-            <ColorOption id="night_amber" displayName="@string/theme_night_amber" colors="#D98E1F #B8781A #8F5C14 #3B260A #C07A1C"/>
+            <ColorOption id="day" displayName="@string/theme_day" colors="#E9E7EC #BFC0CA #938CB2 #44474F #ACC7FF"/>
+            <ColorOption id="ice" displayName="@string/theme_ice" colors="#E7E8EA #BAC2C7 #7E92B1 #40484C #6CD2FF"/>
+            <ColorOption id="ember" displayName="@string/theme_ember" colors="#F2E6E1 #D2BDB3 #BA837E #52443D #FFB68F"/>
+            <ColorOption id="olive" displayName="@string/theme_olive" colors="#EAE8E1 #C0C2B3 #A18F5C #45483D #AED368"/>
+            <ColorOption id="night_red" displayName="@string/theme_night_red" colors="#FF6150 #F44638 #C9261E #760000 #E53C2F"/>
+            <ColorOption id="night_amber" displayName="@string/theme_night_amber" colors="#CF8600 #BA7800 #925C00 #522B00 #AD6F00"/>
         </ColorConfiguration>
         <ListConfiguration id="background" displayName="@string/config_background" defaultValue="black">
             <ListOption id="black" displayName="@string/bg_black"/>
@@ -20,7 +20,8 @@
             <ListOption id="forest" displayName="@string/bg_forest"/>
             <ListOption id="sunburst" displayName="@string/bg_sunburst"/>
         </ListConfiguration>
-        <ListConfiguration id="font" displayName="@string/config_font" defaultValue="system">
+        <ListConfiguration id="font" displayName="@string/config_font" defaultValue="flex">
+            <ListOption id="flex" displayName="@string/font_flex"/>
             <ListOption id="system" displayName="@string/font_system"/>
             <ListOption id="thin" displayName="@string/font_thin"/>
             <ListOption id="light" displayName="@string/font_light"/>
@@ -272,6 +273,15 @@
             <Complication type="SHORT_TEXT">
                 <Group name="font1" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="bay" x="140" y="352" width="170" height="30">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_semibold" size="24" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="bay" x="140" y="352" width="170" height="30">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -332,6 +342,15 @@
             <Complication type="LONG_TEXT">
                 <Group name="font2" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="bay" x="140" y="352" width="170" height="30">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_semibold" size="24" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="bay" x="140" y="352" width="170" height="30">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -420,6 +439,15 @@
             <Complication type="WEIGHTED_ELEMENTS">
                 <Group name="font3" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="bay" x="140" y="352" width="170" height="30">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_semibold" size="24" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="bay" x="140" y="352" width="170" height="30">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -500,6 +528,16 @@
             <BooleanOption id="TRUE">
                 <Group name="date_on" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="date" x="95" y="66" width="260" height="28">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_medium" size="22" color="[CONFIGURATION.theme.4]" weight="NORMAL">
+                                        <Upper><Template>%s %d %s<Parameter expression="[DAY_OF_WEEK_S]"/><Parameter expression="[DAY]"/><Parameter expression="[MONTH_S]"/></Template></Upper>
+                                    </Font>
+                                </Text>
+                                <Variant mode="AMBIENT" target="alpha" value="200"/>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="date" x="95" y="66" width="260" height="28">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -568,6 +606,52 @@
             </BooleanOption>
         </BooleanConfiguration>
         <ListConfiguration id="font">
+            <ListOption id="flex">
+                <Group name="time" x="0" y="0" width="450" height="450">
+                    <DigitalClock x="45" y="92" width="360" height="112">
+                        <Variant mode="AMBIENT" target="alpha" value="0"/>
+                        <TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="360" height="112">
+                            <Font family="ft_flex_semibold" size="94" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                            </Font>
+                        </TimeText>
+                    </DigitalClock>
+                    <DigitalClock x="44" y="92" width="360" height="112" alpha="0">
+                        <Variant mode="AMBIENT" target="alpha" value="255"/>
+                        <TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="360" height="112">
+                            <Font family="ft_flex_semibold" size="94" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                            </Font>
+                        </TimeText>
+                    </DigitalClock>
+                    <DigitalClock x="46" y="92" width="360" height="112" alpha="0">
+                        <Variant mode="AMBIENT" target="alpha" value="255"/>
+                        <TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="360" height="112">
+                            <Font family="ft_flex_semibold" size="94" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                            </Font>
+                        </TimeText>
+                    </DigitalClock>
+                    <DigitalClock x="45" y="91" width="360" height="112" alpha="0">
+                        <Variant mode="AMBIENT" target="alpha" value="255"/>
+                        <TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="360" height="112">
+                            <Font family="ft_flex_semibold" size="94" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                            </Font>
+                        </TimeText>
+                    </DigitalClock>
+                    <DigitalClock x="45" y="93" width="360" height="112" alpha="0">
+                        <Variant mode="AMBIENT" target="alpha" value="255"/>
+                        <TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="360" height="112">
+                            <Font family="ft_flex_semibold" size="94" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                            </Font>
+                        </TimeText>
+                    </DigitalClock>
+                    <DigitalClock x="45" y="92" width="360" height="112" alpha="0">
+                        <Variant mode="AMBIENT" target="alpha" value="255"/>
+                        <TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="360" height="112">
+                            <Font family="ft_flex_semibold" size="94" color="#FF000000" weight="NORMAL">
+                            </Font>
+                        </TimeText>
+                    </DigitalClock>
+                </Group>
+            </ListOption>
             <ListOption id="system">
                 <Group name="time" x="0" y="0" width="450" height="450">
                     <DigitalClock x="45" y="92" width="360" height="112">
@@ -851,6 +935,16 @@
             <Complication type="SHORT_TEXT">
                 <Group name="font4" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="title" x="6" y="0" width="204" height="24">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
+                                    </Font>
+                                </Text>
+                                <Variant mode="AMBIENT" target="alpha" value="200"/>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="title" x="6" y="0" width="204" height="24">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -915,6 +1009,15 @@
                 </Group>
                 <Group name="font5" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="value" x="6" y="20" width="204" height="48">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_semibold" size="44" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="value" x="6" y="20" width="204" height="48">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -975,6 +1078,16 @@
             <Complication type="LONG_TEXT">
                 <Group name="font6" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="title" x="6" y="4" width="204" height="26">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
+                                    </Font>
+                                </Text>
+                                <Variant mode="AMBIENT" target="alpha" value="200"/>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="title" x="6" y="4" width="204" height="26">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -1039,6 +1152,15 @@
                 </Group>
                 <Group name="font7" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="value" x="6" y="32" width="204" height="30">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_semibold" size="26" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="value" x="6" y="32" width="204" height="30">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -1099,6 +1221,16 @@
             <Complication type="RANGED_VALUE">
                 <Group name="font8" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="title" x="6" y="0" width="204" height="24">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
+                                    </Font>
+                                </Text>
+                                <Variant mode="AMBIENT" target="alpha" value="200"/>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="title" x="6" y="0" width="204" height="24">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -1163,6 +1295,15 @@
                 </Group>
                 <Group name="font9" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="value" x="6" y="20" width="204" height="48">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_semibold" size="44" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="value" x="6" y="20" width="204" height="48">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -1223,6 +1364,16 @@
             <Complication type="GOAL_PROGRESS">
                 <Group name="font10" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="title" x="6" y="0" width="204" height="24">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
+                                    </Font>
+                                </Text>
+                                <Variant mode="AMBIENT" target="alpha" value="200"/>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="title" x="6" y="0" width="204" height="24">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -1287,6 +1438,15 @@
                 </Group>
                 <Group name="font11" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="value" x="6" y="20" width="204" height="48">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_semibold" size="44" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="value" x="6" y="20" width="204" height="48">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -1347,6 +1507,16 @@
             <Complication type="WEIGHTED_ELEMENTS">
                 <Group name="font12" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="title" x="6" y="0" width="204" height="24">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
+                                    </Font>
+                                </Text>
+                                <Variant mode="AMBIENT" target="alpha" value="200"/>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="title" x="6" y="0" width="204" height="24">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -1411,6 +1581,15 @@
                 </Group>
                 <Group name="font13" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="value" x="6" y="20" width="204" height="48">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_semibold" size="44" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="value" x="6" y="20" width="204" height="48">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -1498,6 +1677,16 @@
                 </PartDraw>
                 <Group name="font14" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="title" x="6" y="2" width="122" height="24">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
+                                    </Font>
+                                </Text>
+                                <Variant mode="AMBIENT" target="alpha" value="200"/>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="title" x="6" y="2" width="122" height="24">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -1562,6 +1751,15 @@
                 </Group>
                 <Group name="font15" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="value" x="4" y="24" width="126" height="34">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_semibold" size="32" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="value" x="4" y="24" width="126" height="34">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -1627,6 +1825,16 @@
                 </PartDraw>
                 <Group name="font16" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="title" x="6" y="1" width="122" height="26">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
+                                    </Font>
+                                </Text>
+                                <Variant mode="AMBIENT" target="alpha" value="200"/>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="title" x="6" y="1" width="122" height="26">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -1691,6 +1899,15 @@
                 </Group>
                 <Group name="font17" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="value" x="6" y="29" width="122" height="30">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_semibold" size="26" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="value" x="6" y="29" width="122" height="30">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -1756,6 +1973,16 @@
                 </PartDraw>
                 <Group name="font18" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="title" x="6" y="2" width="122" height="24">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
+                                    </Font>
+                                </Text>
+                                <Variant mode="AMBIENT" target="alpha" value="200"/>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="title" x="6" y="2" width="122" height="24">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -1820,6 +2047,15 @@
                 </Group>
                 <Group name="font19" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="value" x="4" y="24" width="126" height="34">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_semibold" size="32" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="value" x="4" y="24" width="126" height="34">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -1885,6 +2121,16 @@
                 </PartDraw>
                 <Group name="font20" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="title" x="6" y="2" width="122" height="24">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
+                                    </Font>
+                                </Text>
+                                <Variant mode="AMBIENT" target="alpha" value="200"/>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="title" x="6" y="2" width="122" height="24">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -1949,6 +2195,15 @@
                 </Group>
                 <Group name="font21" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="value" x="4" y="24" width="126" height="34">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_semibold" size="32" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="value" x="4" y="24" width="126" height="34">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -2014,6 +2269,16 @@
                 </PartDraw>
                 <Group name="font22" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="title" x="6" y="2" width="122" height="24">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
+                                    </Font>
+                                </Text>
+                                <Variant mode="AMBIENT" target="alpha" value="200"/>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="title" x="6" y="2" width="122" height="24">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -2078,6 +2343,15 @@
                 </Group>
                 <Group name="font23" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="value" x="4" y="24" width="126" height="34">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_semibold" size="32" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="value" x="4" y="24" width="126" height="34">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -2175,6 +2449,16 @@
                 </PartDraw>
                 <Group name="font24" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="title" x="6" y="2" width="122" height="24">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
+                                    </Font>
+                                </Text>
+                                <Variant mode="AMBIENT" target="alpha" value="200"/>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="title" x="6" y="2" width="122" height="24">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -2239,6 +2523,15 @@
                 </Group>
                 <Group name="font25" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="value" x="4" y="24" width="126" height="34">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_semibold" size="32" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="value" x="4" y="24" width="126" height="34">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -2304,6 +2597,16 @@
                 </PartDraw>
                 <Group name="font26" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="title" x="6" y="1" width="122" height="26">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
+                                    </Font>
+                                </Text>
+                                <Variant mode="AMBIENT" target="alpha" value="200"/>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="title" x="6" y="1" width="122" height="26">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -2368,6 +2671,15 @@
                 </Group>
                 <Group name="font27" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="value" x="6" y="29" width="122" height="30">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_semibold" size="26" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="value" x="6" y="29" width="122" height="30">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -2433,6 +2745,16 @@
                 </PartDraw>
                 <Group name="font28" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="title" x="6" y="2" width="122" height="24">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
+                                    </Font>
+                                </Text>
+                                <Variant mode="AMBIENT" target="alpha" value="200"/>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="title" x="6" y="2" width="122" height="24">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -2497,6 +2819,81 @@
                 </Group>
                 <Group name="font29" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <Condition>
+                                <Expressions>
+                                    <Expression name="l0"><![CDATA[[COMPLICATION.RANGED_VALUE_MIN] == 0 && [COMPLICATION.RANGED_VALUE_MAX] == 5 && [COMPLICATION.RANGED_VALUE_VALUE] > -0.5 && [COMPLICATION.RANGED_VALUE_VALUE] < 0.5]]></Expression>
+                                    <Expression name="l1"><![CDATA[[COMPLICATION.RANGED_VALUE_MIN] == 0 && [COMPLICATION.RANGED_VALUE_MAX] == 5 && [COMPLICATION.RANGED_VALUE_VALUE] > 0.5 && [COMPLICATION.RANGED_VALUE_VALUE] < 1.5]]></Expression>
+                                    <Expression name="l2"><![CDATA[[COMPLICATION.RANGED_VALUE_MIN] == 0 && [COMPLICATION.RANGED_VALUE_MAX] == 5 && [COMPLICATION.RANGED_VALUE_VALUE] > 1.5 && [COMPLICATION.RANGED_VALUE_VALUE] < 2.5]]></Expression>
+                                    <Expression name="l3"><![CDATA[[COMPLICATION.RANGED_VALUE_MIN] == 0 && [COMPLICATION.RANGED_VALUE_MAX] == 5 && [COMPLICATION.RANGED_VALUE_VALUE] > 2.5 && [COMPLICATION.RANGED_VALUE_VALUE] < 3.5]]></Expression>
+                                    <Expression name="l4"><![CDATA[[COMPLICATION.RANGED_VALUE_MIN] == 0 && [COMPLICATION.RANGED_VALUE_MAX] == 5 && [COMPLICATION.RANGED_VALUE_VALUE] > 3.5 && [COMPLICATION.RANGED_VALUE_VALUE] < 4.5]]></Expression>
+                                    <Expression name="l5"><![CDATA[[COMPLICATION.RANGED_VALUE_MIN] == 0 && [COMPLICATION.RANGED_VALUE_MAX] == 5 && [COMPLICATION.RANGED_VALUE_VALUE] > 4.5 && [COMPLICATION.RANGED_VALUE_VALUE] < 5.5]]></Expression>
+                                </Expressions>
+                                <Compare expression="l0">
+                                    <PartText name="value" x="4" y="26" width="126" height="32">
+                                        <Text align="CENTER" ellipsis="TRUE">
+                                            <Font family="ft_flex_semibold" size="25" color="#3DDC97" weight="NORMAL">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Compare>
+                                <Compare expression="l1">
+                                    <PartText name="value" x="4" y="26" width="126" height="32">
+                                        <Text align="CENTER" ellipsis="TRUE">
+                                            <Font family="ft_flex_semibold" size="25" color="#FFC531" weight="NORMAL">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Compare>
+                                <Compare expression="l2">
+                                    <PartText name="value" x="4" y="26" width="126" height="32">
+                                        <Text align="CENTER" ellipsis="TRUE">
+                                            <Font family="ft_flex_semibold" size="25" color="#FF8A3D" weight="NORMAL">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Compare>
+                                <Compare expression="l3">
+                                    <PartText name="value" x="4" y="26" width="126" height="32">
+                                        <Text align="CENTER" ellipsis="TRUE">
+                                            <Font family="ft_flex_semibold" size="25" color="#FF4040" weight="NORMAL">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Compare>
+                                <Compare expression="l4">
+                                    <PartText name="value" x="4" y="26" width="126" height="32">
+                                        <Text align="CENTER" ellipsis="TRUE">
+                                            <Font family="ft_flex_semibold" size="25" color="#C9A0FF" weight="NORMAL">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Compare>
+                                <Compare expression="l5">
+                                    <PartText name="value" x="4" y="26" width="126" height="32">
+                                        <Text align="CENTER" ellipsis="TRUE">
+                                            <Font family="ft_flex_semibold" size="25" color="#8B9298" weight="NORMAL">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Compare>
+                                <Default>
+                                    <PartText name="value" x="4" y="26" width="126" height="32">
+                                        <Text align="CENTER" ellipsis="TRUE">
+                                            <Font family="ft_flex_semibold" size="25" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Default>
+                            </Condition>
+                        </ListOption>
                         <ListOption id="system">
                             <Condition>
                                 <Expressions>
@@ -2958,6 +3355,16 @@
                 </PartDraw>
                 <Group name="font30" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="title" x="6" y="2" width="122" height="24">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
+                                    </Font>
+                                </Text>
+                                <Variant mode="AMBIENT" target="alpha" value="200"/>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="title" x="6" y="2" width="122" height="24">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -3022,6 +3429,15 @@
                 </Group>
                 <Group name="font31" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="value" x="4" y="24" width="126" height="34">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_semibold" size="32" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="value" x="4" y="24" width="126" height="34">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -3087,6 +3503,16 @@
                 </PartDraw>
                 <Group name="font32" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="title" x="6" y="2" width="122" height="24">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
+                                    </Font>
+                                </Text>
+                                <Variant mode="AMBIENT" target="alpha" value="200"/>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="title" x="6" y="2" width="122" height="24">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -3151,6 +3577,15 @@
                 </Group>
                 <Group name="font33" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="value" x="4" y="24" width="126" height="34">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_semibold" size="32" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="value" x="4" y="24" width="126" height="34">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -3281,6 +3716,15 @@
             <Complication type="SHORT_TEXT">
                 <Group name="font34" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="value" x="0" y="7" width="42" height="28">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="value" x="0" y="7" width="42" height="28">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -3341,6 +3785,15 @@
             <Complication type="LONG_TEXT">
                 <Group name="font35" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="value" x="0" y="7" width="42" height="28">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="value" x="0" y="7" width="42" height="28">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -3401,6 +3854,72 @@
             <Complication type="RANGED_VALUE">
                 <Group name="font36" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <Condition>
+                                <Expressions>
+                                    <Expression name="lv"><![CDATA[[COMPLICATION.RANGED_VALUE_MIN] == 0 && [COMPLICATION.RANGED_VALUE_MAX] == 5]]></Expression>
+                                </Expressions>
+                                <Compare expression="lv">
+                                    <Condition>
+                                        <Expressions>
+                                            <Expression name="l1"><![CDATA[[COMPLICATION.RANGED_VALUE_MIN] == 0 && [COMPLICATION.RANGED_VALUE_MAX] == 5 && [COMPLICATION.RANGED_VALUE_VALUE] > 0.5 && [COMPLICATION.RANGED_VALUE_VALUE] < 1.5]]></Expression>
+                                            <Expression name="l2"><![CDATA[[COMPLICATION.RANGED_VALUE_MIN] == 0 && [COMPLICATION.RANGED_VALUE_MAX] == 5 && [COMPLICATION.RANGED_VALUE_VALUE] > 1.5 && [COMPLICATION.RANGED_VALUE_VALUE] < 2.5]]></Expression>
+                                            <Expression name="l3"><![CDATA[[COMPLICATION.RANGED_VALUE_MIN] == 0 && [COMPLICATION.RANGED_VALUE_MAX] == 5 && [COMPLICATION.RANGED_VALUE_VALUE] > 2.5 && [COMPLICATION.RANGED_VALUE_VALUE] < 3.5]]></Expression>
+                                            <Expression name="l4"><![CDATA[[COMPLICATION.RANGED_VALUE_MIN] == 0 && [COMPLICATION.RANGED_VALUE_MAX] == 5 && [COMPLICATION.RANGED_VALUE_VALUE] > 3.5 && [COMPLICATION.RANGED_VALUE_VALUE] < 4.5]]></Expression>
+                                        </Expressions>
+                                        <Compare expression="l1">
+                                            <PartDraw name="badge" x="0" y="0" width="42" height="42">
+                                                <Line startX="21" startY="4" endX="39" endY="38"><Stroke color="#FFC531" thickness="4" cap="ROUND"/></Line>
+                                                <Line startX="39" startY="38" endX="3" endY="38"><Stroke color="#FFC531" thickness="4" cap="ROUND"/></Line>
+                                                <Line startX="3" startY="38" endX="21" endY="4"><Stroke color="#FFC531" thickness="4" cap="ROUND"/></Line>
+                                                <Line startX="21" startY="16.8" endX="21" endY="26.88"><Stroke color="#FFC531" thickness="3.6" cap="ROUND"/></Line>
+                                                <Ellipse x="18.8" y="31.08" width="4.4" height="4.4"><Fill color="#FFC531"/></Ellipse>
+                                                <Variant mode="AMBIENT" target="alpha" value="150"/>
+                                            </PartDraw>
+                                        </Compare>
+                                        <Compare expression="l2">
+                                            <PartDraw name="badge" x="0" y="0" width="42" height="42">
+                                                <Line startX="21" startY="4" endX="39" endY="38"><Stroke color="#FF8A3D" thickness="4" cap="ROUND"/></Line>
+                                                <Line startX="39" startY="38" endX="3" endY="38"><Stroke color="#FF8A3D" thickness="4" cap="ROUND"/></Line>
+                                                <Line startX="3" startY="38" endX="21" endY="4"><Stroke color="#FF8A3D" thickness="4" cap="ROUND"/></Line>
+                                                <Line startX="21" startY="16.8" endX="21" endY="26.88"><Stroke color="#FF8A3D" thickness="3.6" cap="ROUND"/></Line>
+                                                <Ellipse x="18.8" y="31.08" width="4.4" height="4.4"><Fill color="#FF8A3D"/></Ellipse>
+                                                <Variant mode="AMBIENT" target="alpha" value="150"/>
+                                            </PartDraw>
+                                        </Compare>
+                                        <Compare expression="l3">
+                                            <PartDraw name="badge" x="0" y="0" width="42" height="42">
+                                                <Line startX="21" startY="4" endX="39" endY="38"><Stroke color="#FF4040" thickness="4" cap="ROUND"/></Line>
+                                                <Line startX="39" startY="38" endX="3" endY="38"><Stroke color="#FF4040" thickness="4" cap="ROUND"/></Line>
+                                                <Line startX="3" startY="38" endX="21" endY="4"><Stroke color="#FF4040" thickness="4" cap="ROUND"/></Line>
+                                                <Line startX="21" startY="16.8" endX="21" endY="26.88"><Stroke color="#FF4040" thickness="3.6" cap="ROUND"/></Line>
+                                                <Ellipse x="18.8" y="31.08" width="4.4" height="4.4"><Fill color="#FF4040"/></Ellipse>
+                                                <Variant mode="AMBIENT" target="alpha" value="150"/>
+                                            </PartDraw>
+                                        </Compare>
+                                        <Compare expression="l4">
+                                            <PartDraw name="badge" x="0" y="0" width="42" height="42">
+                                                <Line startX="21" startY="4" endX="39" endY="38"><Stroke color="#C9A0FF" thickness="4" cap="ROUND"/></Line>
+                                                <Line startX="39" startY="38" endX="3" endY="38"><Stroke color="#C9A0FF" thickness="4" cap="ROUND"/></Line>
+                                                <Line startX="3" startY="38" endX="21" endY="4"><Stroke color="#C9A0FF" thickness="4" cap="ROUND"/></Line>
+                                                <Line startX="21" startY="16.8" endX="21" endY="26.88"><Stroke color="#C9A0FF" thickness="3.6" cap="ROUND"/></Line>
+                                                <Ellipse x="18.8" y="31.08" width="4.4" height="4.4"><Fill color="#C9A0FF"/></Ellipse>
+                                                <Variant mode="AMBIENT" target="alpha" value="150"/>
+                                            </PartDraw>
+                                        </Compare>
+                                    </Condition>
+                                </Compare>
+                                <Default>
+                                    <PartText name="value" x="0" y="7" width="42" height="28">
+                                        <Text align="CENTER" ellipsis="TRUE">
+                                            <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                            </Font>
+                                        </Text>
+                                    </PartText>
+                                </Default>
+                            </Condition>
+                        </ListOption>
                         <ListOption id="system">
                             <Condition>
                                 <Expressions>
@@ -3803,6 +4322,15 @@
             <Complication type="GOAL_PROGRESS">
                 <Group name="font37" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="value" x="0" y="7" width="42" height="28">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="value" x="0" y="7" width="42" height="28">
                                 <Text align="CENTER" ellipsis="TRUE">
@@ -3863,6 +4391,15 @@
             <Complication type="WEIGHTED_ELEMENTS">
                 <Group name="font38" x="0" y="0" width="450" height="450">
                     <ListConfiguration id="font">
+                        <ListOption id="flex">
+                            <PartText name="value" x="0" y="7" width="42" height="28">
+                                <Text align="CENTER" ellipsis="TRUE">
+                                    <Font family="ft_flex_regular" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </ListOption>
                         <ListOption id="system">
                             <PartText name="value" x="0" y="7" width="42" height="28">
                                 <Text align="CENTER" ellipsis="TRUE">

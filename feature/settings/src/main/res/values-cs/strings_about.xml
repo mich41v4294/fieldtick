@@ -43,6 +43,7 @@
     <string name="about_license_attribution_required">Nutné uvést zdroj</string>
     <string name="about_use_raysid_port">Detektor Raysid: dekodér spekter a kodéry příkazů (převzatý kód, BSD 3-Clause)</string>
     <string name="about_use_publicsuffix">Data Public Suffix List součástí knihovny OkHttp</string>
+    <string name="about_use_flex_font">Písmo ciferníků „FT Flex“ (instance Google Sans Flex)</string>
     <string name="about_use_natural_earth">Stínovaný reliéf pozadí pro malá přiblížení (přes OpenFreeMap)</string>
     <string name="about_license_public_domain">Volné dílo (public domain)</string>
     <string name="about_texts_title">Úplná znění licencí</string>

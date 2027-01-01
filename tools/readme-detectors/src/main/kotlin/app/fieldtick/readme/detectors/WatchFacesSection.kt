@@ -44,7 +44,7 @@ internal object WatchFacesSection : Section {
                 append("| **$title**<br>$description | ${images.joinToString(" ")} |\n")
             }
             append("\n<sub>The faces are bundled in the watch app and installed from its **Watch faces** page (Wear OS 6, one face at a time). Settings of every face: ")
-            append("*Background*, *Theme* (Standard, Night red, Night amber), *Font* (System, Thin, Light, Condensed, Serif, Monospace), plus *Hands* on the analog face; every complication slot can be changed or cleared. Rendered from the faces on a Wear OS emulator ")
+            append("*Background*, *Theme* (Standard, Night red, Night amber), *Font* (Flex by default, System, Thin, Light, Condensed, Serif, Monospace), plus *Hands* on the analog face; every complication slot can be changed or cleared. Rendered from the faces on a Wear OS emulator ")
             append("(`tools/wff-shots.sh`), framed by `./gradlew readmeScreenshots`.</sub>")
         }
     }

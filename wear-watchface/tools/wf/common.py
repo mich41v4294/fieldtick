@@ -8,6 +8,8 @@ import math
 import pathlib
 import sys
 
+from wf import colour
+
 OUT = pathlib.Path(__file__).resolve().parent.parent.parent / "src"
 W = 450
 C = W / 2
@@ -43,24 +45,43 @@ THEME_SLOTS = ("time", "label", "hour_tick", "minute_tick", "accent")
 THEME_ALIASES = {"hand": "time", "seconds": "accent", "date": "label", "dim": "label"}
 MAX_THEME_COLOURS = 5  # validator limit of a ColorOption
 DIM_ALPHA = 175  # the alpha that makes "label" as faint as the old "dim" slot (#9AA0A6 against #C4C9CE)
+# Every palette is derived from two seed colours by colour.theme_from_seeds (Material 3 tonal roles, see wf/colour.py and the style
+# guide); the literals below are that output (begin() asserts they are up to date: run `python3 -m wf.colour` to print them). The
+# Kotlin tests read this block, so it stays a plain literal. Colours: time (on-surface), label (on-surface-variant), hour_tick
+# (outline, tinted with the tertiary seed), minute_tick (outline-variant, also the complication track), accent (primary).
 THEMES = {
     # id: colours in THEME_SLOTS order.
-    "day": [VALUE, LABEL, HOUR_TICK, MIN_TICK, DOSE_BLUE],
-    "night_red": ["#DB4B3D", "#D0493E", "#A8382F", "#4A1A16", "#B83A30"],
-    "night_amber": ["#D98E1F", "#B8781A", "#8F5C14", "#3B260A", "#C07A1C"],
+    "day": ["#E9E7EC", "#BFC0CA", "#938CB2", "#44474F", "#ACC7FF"],
+    "ice": ["#E7E8EA", "#BAC2C7", "#7E92B1", "#40484C", "#6CD2FF"],
+    "ember": ["#F2E6E1", "#D2BDB3", "#BA837E", "#52443D", "#FFB68F"],
+    "olive": ["#EAE8E1", "#C0C2B3", "#A18F5C", "#45483D", "#AED368"],
+    "night_red": ["#FF6150", "#F44638", "#C9261E", "#760000", "#E53C2F"],
+    "night_amber": ["#CF8600", "#BA7800", "#925C00", "#522B00", "#AD6F00"],
 }
-# More day palettes: same slots, other accent (and a full olive set for the military look).
-def _variant(**over):
-    base = dict(zip(THEME_SLOTS, THEMES["day"]))
-    base.update({k: v for k, v in over.items() if k in base})
-    return [base[k] for k in THEME_SLOTS]
+# Palettes only some faces offer (the Tactical face adds them to its theme list); same model, see wf/colour.EXTRA_THEME_SEEDS.
+EXTRA_THEMES = {
+    "nvg": ["#9CF283", "#38D120", "#3A9F27", "#1B4712", "#1AEC00"],
+    "sand": ["#EFE7DE", "#CBC0AE", "#A78D5C", "#4D4639", "#F2BF48"],
+}
 
 
-THEMES["ice"] = _variant(accent="#4FC3F7")
-THEMES["ember"] = _variant(accent="#FF8A3D")
-THEMES["olive"] = _variant(time="#E6EBD2", label="#B5BE9C", hour_tick="#8A9670", minute_tick="#2E3425", accent="#A4C26B")
-# Order in the editor: standard, its variants, then the night palettes.
-THEMES = {k: THEMES[k] for k in ("day", "ice", "ember", "olive", "night_red", "night_amber")}
+def check_themes():
+    """Every palette in THEMES (a face may have swapped in EXTRA_THEMES) must equal what its seeds give, so nobody edits a colour
+    by hand, and must keep the contrast rules: text roles (time, label) at least 4.5:1 on black, the accent at least 3:1 on the
+    complication container, night palettes low blue (blue channel at most a third of red or green)."""
+    derived = colour.derive({**colour.THEME_SEEDS, **colour.EXTRA_THEME_SEEDS})
+    for tid, cols in {**THEMES, **EXTRA_THEMES}.items():
+        assert derived.get(tid) == cols, f"theme {tid} is out of date with the seeds in wf/colour.py ({derived.get(tid)}): run `python3 -m wf.colour`"
+        for i in (0, 1):
+            assert colour.contrast(cols[i]) >= 4.5, f"theme {tid} {THEME_SLOTS[i]} {cols[i]} has {colour.contrast(cols[i]):.1f}:1 on black (< 4.5)"
+        box = colour.blend_over(cols[3], "#000000", CONTAINER_ALPHA / 255)
+        assert colour.contrast(cols[4], box) >= 3, f"theme {tid} accent on its container is under 3:1"
+        if tid.startswith("night"):
+            for c in cols:
+                r, g, b = colour.hex_to_rgb(c)
+                assert b * 3 <= max(r, g), f"night theme {tid}: {c} is not low blue"
+
+
 # Backgrounds (all dark, AMOLED friendly; drawn in interactive mode only, ambient is black).
 BACKGROUNDS = ("black", "graphite", "glow", "navy", "forest", "sunburst")
 BG_GRAPHITE = "#141719"
@@ -113,16 +134,45 @@ GFRACTION = f"(clamp({GOAL}/{GOAL_MAX}, 0, 1))"
 # (the generator does that in text_part / time_block). thin and light keep the weight NORMAL (a bold thin face is no longer thin);
 # thin only applies to large text (>= FONT_BIG: the time and the analog gauge values) because 22-px thin strokes are not legible; the Classic face keeps its
 # small text in the device font when thin is chosen (its default look).
-FONTS = {"system": "SYNC_TO_DEVICE", "thin": "sans-serif-thin", "light": "sans-serif-light", "condensed": "sans-serif-condensed",
-         "serif": "serif", "mono": "monospace"}
+# "flex" is FT Flex, a static cut of Google Sans Flex (SIL OFL 1.1) bundled in src/main/res/font (tools/make_fonts.py): one file per
+# weight, referenced by family name ("ft_flex_<weight>"), tabular digits. It is the default family of every face; the other options
+# stay for users who prefer them.
+FONTS = {"flex": "ft_flex", "system": "SYNC_TO_DEVICE", "thin": "sans-serif-thin", "light": "sans-serif-light",
+         "condensed": "sans-serif-condensed", "serif": "serif", "mono": "monospace"}
+FLEX_WEIGHTS = {"THIN": "light", "ULTRA_LIGHT": "light", "EXTRA_LIGHT": "light", "LIGHT": "light", "NORMAL": "regular",
+                "MEDIUM": "medium", "SEMI_BOLD": "semibold", "BOLD": "semibold", "ULTRA_BOLD": "semibold", "EXTRA_BOLD": "semibold",
+                "BLACK": "semibold", "EXTRA_BLACK": "semibold"}
 FONT_BIG = 34
-FONT_DEFAULT = {"analog": "system", "digital": "system", "classic": "thin", "minimal": "light", "tactical": "mono"}
+FONT_DEFAULT = {"analog": "flex", "digital": "flex", "classic": "flex", "minimal": "flex", "tactical": "flex"}
 THEME_DEFAULT = {"tactical": "olive"}  # every other face starts in the standard theme
 FACE = {"name": "analog"}
+
+# ---- Type scale (450 px frame, see the style guide "Material 3 Expressive system") ---------------------------------------------
+# Roles instead of raw sizes: every text helper accepts a role name where it takes a size. Sizes are in frame pixels (1 dp = 2 px);
+# a face uses at most three of them. weight None = the role's weight; a face may pass another (Light / Regular for a classy time,
+# SEMI_BOLD for a sporty one).
+TYPE = {
+    "numerals_xl": (120, "MEDIUM"),   # the hero time: a 120 px line is about 31 % of the 450 px dial, "00:00" fits 380 px in every font
+    "numerals_l": (54, "MEDIUM"),     # the hero complication value: 45 % of numerals_xl
+    "title": (32, "SEMI_BOLD"),       # a complication value
+    "label": (22, "MEDIUM"),          # a complication title / unit, the date (never below 20 px)
+    "arc": (22, "MEDIUM"),            # text along the bezel (TextCircular)
+}
+TYPE_MIN_PX = 20
+
+
+def type_of(size, weight=None):
+    """(size in px, weight) of [size], a role name (TYPE) or a number; [weight] overrides the role's."""
+    if isinstance(size, str):
+        px, w = TYPE[size]
+        return px, weight or w
+    return size, weight or "NORMAL"
 
 
 def font_attrs(fid, size, weight):
     """(family, weight) of a text of [size] in the font option [fid]."""
+    if fid == "flex":
+        return f"{FONTS['flex']}_{FLEX_WEIGHTS[weight]}", "NORMAL"
     if fid == "thin":
         if size >= FONT_BIG:
             return FONTS["thin"], "NORMAL"
@@ -211,11 +261,36 @@ def line(x, sx, sy, ex, ey, colour, thickness, cap="ROUND"):
           f'<Stroke color="{colour}" thickness="{f(thickness)}" cap="{cap}"/></Line>')
 
 
-def part_draw(x, name, body, ambient_alpha=None, box=(0, 0, W, W)):
-    x.open(f'<PartDraw name="{name}" x="{round(box[0])}" y="{round(box[1])}" width="{round(box[2])}" height="{round(box[3])}">')
+AMBIENT_TRANSITION = [None]  # the face-wide default transition, see set_ambient_transition
+
+
+def set_ambient_transition(duration=0.6, start_offset=0.0):
+    """Opt-in: every ambient Variant the helpers write (text_part, time_text, part_draw, the slot_* treatments, ...) becomes a timed
+    transition (WFF v4 Variant duration / startOffset, 0..1 of the device's ambient transition time) instead of a jump, so the
+    complications fade out when the watch dims. Call it right after begin(); begin() resets it. Cost: none at run time."""
+    AMBIENT_TRANSITION[0] = (duration, start_offset)
+
+
+def ambient_variant(value, target="alpha", transition=None):
+    """The ambient <Variant> of an element. [transition] = (duration, start_offset), both 0..1, makes the change an animated
+    transition scaled to the device's ambient transition time (WFF v4: Variant duration / startOffset); None = the system default.
+    Opt-in: e.g. (0.6, 0) fades a colour complication out over the first 60 % of the transition."""
+    extra = ""
+    transition = transition or AMBIENT_TRANSITION[0]
+    if transition:
+        duration, offset = transition
+        assert 0 <= duration <= 1 and 0 <= offset <= 1, transition
+        extra = f' duration="{f(duration)}" startOffset="{f(offset)}"'
+    return f'<Variant mode="AMBIENT" target="{target}" value="{value}"{extra}/>'
+
+
+def part_draw(x, name, body, ambient_alpha=None, box=(0, 0, W, W), alpha=None, transition=None):
+    """A PartDraw drawn by [body]. [alpha] is the interactive alpha (0..255, None = opaque), [ambient_alpha] the ambient one."""
+    alpha_attr = f' alpha="{alpha}"' if alpha is not None else ""
+    x.open(f'<PartDraw name="{name}" x="{round(box[0])}" y="{round(box[1])}" width="{round(box[2])}" height="{round(box[3])}"{alpha_attr}>')
     body()
     if ambient_alpha is not None:
-        x.add(f'<Variant mode="AMBIENT" target="alpha" value="{ambient_alpha}"/>')
+        x.add(ambient_variant(ambient_alpha, "alpha", transition))
     x.close("PartDraw")
 
 
@@ -231,23 +306,27 @@ def template(fmt, params=()):
     return "<Template>" + fmt + "".join(f'<Parameter expression="{p}"/>' for p in params) + "</Template>"
 
 
-def text_part(x, name, bx, by, bw, bh, expr_template, size, colour, amb_colour, weight="NORMAL", align="CENTER",
-              ambient_alpha=None, alpha=None):
-    """A PartText showing a Template with parameters, once per font option. expr_template = (format, [expressions])."""
+def text_part(x, name, bx, by, bw, bh, expr_template, size, colour, amb_colour, weight=None, align="CENTER",
+              ambient_alpha=None, alpha=None, transition=None, autosize=False):
+    """A PartText showing a Template with parameters, once per font option. expr_template = (format, [expressions]). [size] is a
+    number or a type role (TYPE: "title", "label", ...); [weight] None = the role's weight (NORMAL for a number). [autosize]: the text
+    shrinks (down to 12 px) instead of being cut with an ellipsis when it does not fit the box (WFF isAutoSize)."""
     fmt, params = expr_template
+    size, weight = type_of(size, weight)
 
     def one(fid):
         family, wt = font_attrs(fid, size, weight)
         alpha_attr = f' alpha="{alpha}"' if alpha is not None else ""
         x.open(f'<PartText name="{name}" x="{round(bx)}" y="{round(by)}" width="{round(bw)}" height="{round(bh)}"{alpha_attr}>')
-        x.open(f'<Text align="{align}" ellipsis="TRUE">')
+        auto_attr = ' isAutoSize="TRUE"' if autosize else ""
+        x.open(f'<Text align="{align}" ellipsis="TRUE"{auto_attr}>')
         x.open(font(size, colour, wt, family) + ">")
         # The format string must be flush against the tag: whitespace inside <Template> is rendered.
         x.add(template(fmt, params))
         x.close("Font")
         x.close("Text")
         if ambient_alpha is not None:
-            x.add(f'<Variant mode="AMBIENT" target="alpha" value="{ambient_alpha}"/>')
+            x.add(ambient_variant(ambient_alpha, "alpha", transition))
         x.close("PartText")
     if CURRENT_FONT[0] is not None:  # inside font_wrap: the switch is outside the enclosing Condition
         one(CURRENT_FONT[0])
@@ -601,6 +680,9 @@ def begin(face, clock_type, extra=None, switches=(), flavors=FLAVORS_DEFAULT, pr
     background. Returns the writer; finish with end(x)."""
     FACE["name"] = face
     FONT_GROUPS[0] = 0
+    layout_reset()
+    check_themes()
+    AMBIENT_TRANSITION[0] = None
     x = X()
     x.add('<?xml version="1.0" encoding="utf-8"?>')
     x.add("<!-- GENERATED by wear-watchface/tools/gen_watchface.py - do not edit by hand. -->")
@@ -616,6 +698,7 @@ def begin(face, clock_type, extra=None, switches=(), flavors=FLAVORS_DEFAULT, pr
 def end(x):
     x.close("Scene")
     x.close("WatchFace")
+    verify_layout()  # the elements the face registered (layout_add, the slot_* helpers): margin, tray, gaps, taps, text fit, ambient
     return x.text()
 
 
@@ -836,13 +919,15 @@ def numeral_ring(x, radius, size, colour, labels=None, weight="NORMAL", ambient_
         text_part(x, f"num_{txt}", px - bw / 2, py - bh / 2, bw, bh, (txt, []), size, colour, colour, weight=weight, ambient_alpha=ambient_alpha)
 
 
-def time_text(x, bx, by, bw, bh, size, colour_slot="time", weight="NORMAL", fmt="hh:mm", ambient_alpha=200):
-    """The digital time in the user's font (one DigitalClock per font option)."""
+def time_text(x, bx, by, bw, bh, size="numerals_xl", colour_slot="time", weight=None, fmt="hh:mm", ambient_alpha=200, transition=None):
+    """The digital time in the user's font (one DigitalClock per font option). [size]: a number or a type role (numerals_xl)."""
+    size, weight = type_of(size, weight)
+
     def clock(fid):
         family, wt = font_attrs(fid, size, weight)
         x.open(f'<DigitalClock x="{round(bx)}" y="{round(by)}" width="{round(bw)}" height="{round(bh)}">')
         x.open(f'<TimeText format="{fmt}" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="{round(bw)}" height="{round(bh)}">')
-        x.add(f'<Variant mode="AMBIENT" target="alpha" value="{ambient_alpha}"/>')
+        x.add(ambient_variant(ambient_alpha, "alpha", transition))
         x.open(font(size, T(colour_slot), wt, family) + ">")
         x.close("Font")
         x.close("TimeText")
@@ -851,7 +936,7 @@ def time_text(x, bx, by, bw, bh, size, colour_slot="time", weight="NORMAL", fmt=
 
 
 def date_text(x, bx, by, bw, bh, size=SZ_QUIET, colour_slot="date", fmt=("%s %d %s", ["[DAY_OF_WEEK_S]", "[DAY]", "[MONTH_S]"]),
-              ambient_alpha=200, weight="NORMAL"):
+              ambient_alpha=200, weight=None):
     """Day of week, day and month, e.g. "Fri 1 Jan" (any template works: month name, day number, ...)."""
     text_part(x, "date", bx, by, bw, bh, fmt, size, T(colour_slot), None, weight=weight, ambient_alpha=ambient_alpha,
               alpha=dim_alpha(colour_slot))
@@ -922,3 +1007,398 @@ def battery_text(x, bx, by, bw, bh, size=SZ_QUIET, colour_slot="dim"):
     text_part(x, "battery", bx, by, bw, bh, ("%d%%", ["[BATTERY_PERCENT]"]), size, T(colour_slot), None, ambient_alpha=200,
               alpha=dim_alpha(colour_slot))
 
+
+
+# =========================================================================================================
+# Material 3 Expressive system (docs/design/WEAR_STYLE_GUIDE.md, "Material 3 Expressive system")
+# =========================================================================================================
+# Shared complication treatments (circular with a progress ring, pill, edge arc), the layout checker and the ambient pixel estimate.
+# Every treatment is built on `slot` (always changeable, every complication type, nothing drawn while empty, tap area of at least
+# TAP_MIN px even when the visual is smaller) and on font_wrap / text_part (the font option keeps working). Level colours appear
+# only for a real alarm (levels 1..4 of the Status provider); everything else is theme colours.
+
+TAP_MIN = 96                 # px (48 dp): the smallest tap target of a slot
+RING_W = 5                   # px: stroke of a progress ring (4..6)
+RIM_W = 4                    # px: stroke of the thin gauge along the bezel
+CONTAINER_TONE = 15          # the complication container is the outline-variant colour at this alpha: about tone 15 on black
+CONTAINER_ALPHA = 112        # 0..255. minute_tick is tone 30 (day) or a dark one-hue colour (night), so the container is a near-black
+                             # neutral in the day themes and a near-black red / amber at night, never a blue-ish grey
+HAIRLINE_AMB = 110           # alpha of the ambient outline of a container (interactive: the container fill)
+HAIRLINE_W = 1.5
+
+
+def container_colour(theme="day"):
+    """The composite colour of the complication container on black (documentation and contrast checks)."""
+    return colour.blend_over(THEMES[theme][3], "#000000", CONTAINER_ALPHA / 255)
+
+
+def _expand_box(box, minimum=TAP_MIN):
+    bx, by, bw, bh = box
+    w, h = max(bw, minimum), max(bh, minimum)
+    return round(bx - (w - bw) / 2), round(by - (h - bh) / 2), round(w), round(h)
+
+
+# ---- Layout checker and ambient estimate -----------------------------------------------------------------------------------
+MARGIN = 27                  # 6 % of 450: content stays this far from the bezel (edge elements excepted)
+MARGIN_R = C - MARGIN
+TRAY_Y = 380                 # the system tray sits at the bottom of the dial: nothing below this line near 6 o'clock ...
+TRAY_X = (120, 330)          # ... between these x
+MIN_GAP = 8                  # px between content elements
+EM_WIDEST = 0.62             # glyph advance (em) of the widest font option (monospace); used for the overflow estimate
+AMBIENT_MAX = 0.15           # Google: an always-on face lights at most 15 % of the pixels
+DIAL_AREA = math.pi * C * C
+LAYOUT = []
+
+
+def layout_reset():
+    LAYOUT.clear()
+
+
+def amb_text_px(s, size):
+    """Estimated lit pixels of [s] at [size] (a role or px) in ambient mode: the ink of digits and letters is about 47 % of their cell (calibrated on an emulator screenshot)."""
+    px = type_of(size)[0]
+    return len(s.replace(" ", "")) * 0.55 * px * 0.72 * px * 0.47
+
+
+def text_box(sample, size, cx, cy):
+    """The box the ink of [sample] occupies at the widest font, centred on (cx, cy): register this (not the layout window) for a
+    time or date, so the margin and gap rules judge the visible glyphs."""
+    px = type_of(size)[0]
+    w, h = len(sample) * px * EM_WIDEST, 0.74 * px
+    return round(cx - w / 2), round(cy - h / 2), round(w), round(h)
+
+
+def amb_stroke_px(length, width):
+    return length * width
+
+
+def layout_add(name, box, shape="box", kind="content", group=None, text=None, ambient_px=0, tap=None):
+    """Registers an element for the layout checks of verify_layout() (run by end(x)).
+    [box] = (x, y, w, h) of the visible element; [shape] "box", "circle" (box is the bounding square) or "pill" (capsule);
+    [kind] "content" (margin, tray and gap rules apply), "edge" (hugs the bezel: allowed in the outer band, no gap rule) or "decor"
+    (only counts for the ambient estimate); [group] elements of one group (a container and its text) may touch;
+    [text] (sample string, size or role, available width px) must fit at the widest font; [ambient_px] lit pixels in ambient mode
+    (amb_text_px, amb_stroke_px); [tap] ("circle", cx, cy, r) or ("box", x, y, w, h): the tap area, which must not overlap another."""
+    LAYOUT.append(dict(name=name, box=tuple(box), shape=shape, kind=kind, group=group or name, text=text, ambient_px=ambient_px, tap=tap))
+
+
+def _shape_of(it):
+    bx, by, bw, bh = it["box"]
+    if it["shape"] == "circle":
+        return ("circle", bx + bw / 2, by + bh / 2, min(bw, bh) / 2)
+    return ("box", bx, by, bw, bh)
+
+
+def _gap(a, b):
+    """Distance between two shapes (negative when they overlap)."""
+    if a[0] == "circle" and b[0] == "circle":
+        return math.hypot(a[1] - b[1], a[2] - b[2]) - a[3] - b[3]
+    if a[0] == "circle" or b[0] == "circle":
+        c, r = (a, b) if a[0] == "circle" else (b, a)
+        _, rx, ry, rw, rh = r
+        dx = max(rx - c[1], 0, c[1] - (rx + rw))
+        dy = max(ry - c[2], 0, c[2] - (ry + rh))
+        return math.hypot(dx, dy) - c[3]
+    gx = max(b[1] - (a[1] + a[3]), a[1] - (b[1] + b[3]))
+    gy = max(b[2] - (a[2] + a[4]), a[2] - (b[2] + b[4]))
+    return max(gx, gy) if gx < 0 and gy < 0 else math.hypot(max(gx, 0), max(gy, 0))
+
+
+def verify_layout(items=None):
+    """Raises AssertionError listing every violation: content outside the 6 % margin (edge elements excepted), content in the tray
+    band, gaps under MIN_GAP, overlapping tap areas, text wider than its box at the widest font, and an ambient estimate above 15 %.
+    Returns the ambient fraction. Nothing is checked for a face that registered nothing."""
+    items = LAYOUT if items is None else items
+    errs = []
+    for it in items:
+        n, (bx, by, bw, bh) = it["name"], it["box"]
+        if it["kind"] == "content":
+            if it["shape"] == "circle":
+                cx, cy, r = bx + bw / 2, by + bh / 2, min(bw, bh) / 2
+                out = math.hypot(cx - C, cy - C) + r
+            elif it["shape"] == "pill":
+                r = min(bw, bh) / 2
+                out = max(math.hypot(px - C, by + bh / 2 - C) for px in (bx + r, bx + bw - r)) + r
+            else:
+                out = max(math.hypot(px - C, py - C) for px in (bx, bx + bw) for py in (by, by + bh))
+            if out > MARGIN_R + 0.5:
+                errs.append(f"{n} reaches {out:.0f} px from the centre (limit {MARGIN_R:.0f}: 6 % margin)")
+            if by + bh > TRAY_Y and bx < TRAY_X[1] and bx + bw > TRAY_X[0]:
+                errs.append(f"{n} reaches into the tray band (bottom {by + bh:.0f} > {TRAY_Y})")
+        if it["text"]:
+            s, size, avail = it["text"]
+            px = type_of(size)[0]
+            need = len(s) * px * EM_WIDEST
+            if px < TYPE_MIN_PX:
+                errs.append(f"{n} text is {px} px (minimum {TYPE_MIN_PX})")
+            if need > avail:
+                errs.append(f"{n} text '{s}' needs {need:.0f} px at the widest font, only {avail:.0f} available")
+    content = [it for it in items if it["kind"] == "content"]
+    for i, a in enumerate(content):
+        for b in content[i + 1:]:
+            if a["group"] == b["group"]:
+                continue
+            g = _gap(_shape_of(a), _shape_of(b))
+            if g < MIN_GAP:
+                errs.append(f"{a['name']} and {b['name']} are {g:.0f} px apart (minimum {MIN_GAP})")
+    taps = [it for it in items if it["tap"]]
+    for i, a in enumerate(taps):
+        for b in taps[i + 1:]:
+            if a["group"] != b["group"] and _gap(a["tap"], b["tap"]) < 0:
+                errs.append(f"tap areas of {a['name']} and {b['name']} overlap (each is at least {TAP_MIN} px)")
+    amb = sum(it["ambient_px"] for it in items) / DIAL_AREA
+    if items and amb > AMBIENT_MAX:
+        errs.append(f"ambient estimate {amb * 100:.1f} % of the dial lit (maximum {AMBIENT_MAX * 100:.0f} %)")
+    assert not errs, f"layout check failed for {FACE['name']}:\n  " + "\n  ".join(errs)
+    return amb
+
+
+# ---- Value colour, circular text, icons ------------------------------------------------------------------------------------
+def value_colours(x, status, emit):
+    """emit(colour) draws a value. With [status] (the Status provider, RANGED_VALUE 0..5) the colour is a level colour for the alarm
+    levels 1..4 only and the time colour for anything else: level colours mean alarm, never decoration."""
+    if not status:
+        emit(T("time"))
+        return
+
+    def condition():
+        x.open("<Condition>")
+        x.open("<Expressions>")
+        for code in (1, 2, 3, 4):
+            x.add(f'<Expression name="l{code}"><![CDATA[{LEVEL_RANGE} && {V} > {code - 0.5} && {V} < {code + 0.5}]]></Expression>')
+        x.close("Expressions")
+        for code in (1, 2, 3, 4):
+            x.open(f'<Compare expression="l{code}">')
+            emit(LEVEL_COLOURS[code])
+            x.close("Compare")
+        x.open("<Default>")
+        emit(T("time"))
+        x.close("Default")
+        x.close("Condition")
+    font_wrap(x, condition)
+
+
+def circular_text(x, name, radius, a0, a1, expr_template, size, colour, weight=None, direction="CLOCKWISE", ambient_alpha=200):
+    """Text along the bezel (PartText + TextCircular) on the circle of [radius] between the angles [a0] and [a1] (degrees clockwise
+    from 12), in the user's font. direction CLOCKWISE reads along the top, COUNTER_CLOCKWISE along the bottom."""
+    fmt, params = expr_template
+    px, weight = type_of(size, weight)
+
+    def one(fid):
+        family, wt = font_attrs(fid, px, weight)
+        x.open(f'<PartText name="{name}" x="0" y="0" width="{W}" height="{W}">')
+        x.open(f'<TextCircular centerX="{f(C)}" centerY="{f(C)}" width="{f(2 * radius)}" height="{f(2 * radius)}" startAngle="{f(a0)}" '
+               f'endAngle="{f(a1)}" direction="{direction}" align="CENTER" ellipsis="TRUE">')
+        x.open(font(px, colour, wt, family) + ">")
+        x.add(template(fmt, params))
+        x.close("Font")
+        x.close("TextCircular")
+        x.add(ambient_variant(ambient_alpha))
+        x.close("PartText")
+    if CURRENT_FONT[0] is not None:
+        one(CURRENT_FONT[0])
+    else:
+        font_switch(x, one)
+
+
+def _icon(x, ctype, bx, by, size, tint="accent"):
+    """A complication icon of [size] px at (bx, by): monochrome images take the theme colour, small images keep theirs (no ambient)."""
+    res = f"[COMPLICATION.{ctype}]"
+    tint_attr = f' tintColor="{T(tint)}"' if ctype == "MONOCHROMATIC_IMAGE" else ""
+    x.open(f'<PartImage name="icon" x="{round(bx)}" y="{round(by)}" width="{round(size)}" height="{round(size)}"{tint_attr}>')
+    x.add(f'<Image resource="{res}"/>')
+    x.add(ambient_variant(200 if ctype == "MONOCHROMATIC_IMAGE" else 0))
+    x.close("PartImage")
+
+
+def _ring(x, ox, oy, d, frac, inset=4, width=RING_W, name="ring"):
+    """A round-capped progress ring on an outline-variant track, inside the circle of diameter [d] at (ox, oy): starts at 12 o'clock,
+    clockwise, [frac] is a WFF expression 0..1. Hidden in ambient mode."""
+    r = d / 2 - inset - width / 2
+    cx = d / 2
+    part_draw(x, f"{name}_track", lambda: x.add(
+        f'<Ellipse x="{f(cx - r)}" y="{f(cx - r)}" width="{f(2 * r)}" height="{f(2 * r)}">'
+        f'<Stroke color="{T("minute_tick")}" thickness="{width}" cap="ROUND"/></Ellipse>'), ambient_alpha=0, box=(ox, oy, d, d))
+    part_draw(x, f"{name}_value", lambda: x.add(
+        f'<Arc centerX="{f(cx)}" centerY="{f(cx)}" width="{f(2 * r)}" height="{f(2 * r)}" startAngle="0" endAngle="1">'
+        f'<Stroke color="{T("accent")}" thickness="{width}" cap="ROUND"/>'
+        f'<Transform target="endAngle" value="1 + 358.5 * clamp({frac}, 0, 1)"/></Arc>'), ambient_alpha=0, box=(ox, oy, d, d))
+
+
+def _container(x, ox, oy, w, h, radius=None, circle=False):
+    """The complication container (fill, interactive only) and its ambient hairline outline."""
+    def shape(paint):
+        if circle:
+            return f'<Ellipse x="1" y="1" width="{f(w - 2)}" height="{f(h - 2)}">{paint}</Ellipse>'
+        r = radius if radius is not None else h / 2
+        return f'<RoundRectangle x="1" y="1" width="{f(w - 2)}" height="{f(h - 2)}" cornerRadiusX="{f(r)}" cornerRadiusY="{f(r)}">{paint}</RoundRectangle>'
+    part_draw(x, "container", lambda: x.add(shape(f'<Fill color="{T("minute_tick")}"/>')), ambient_alpha=0, box=(ox, oy, w, h),
+              alpha=CONTAINER_ALPHA)
+    part_draw(x, "outline", lambda: x.add(shape(f'<Stroke color="{T("hour_tick")}" thickness="{HAIRLINE_W}"/>')), ambient_alpha=HAIRLINE_AMB,
+              box=(ox, oy, w, h), alpha=0)
+
+
+def _photo(x, bx, by, size):
+    x.open(f'<PartImage name="photo" x="{round(bx)}" y="{round(by)}" width="{round(size)}" height="{round(size)}">')
+    x.add('<Image resource="[COMPLICATION.PHOTO_IMAGE]"/>')
+    x.add('<Variant mode="AMBIENT" target="alpha" value="0"/>')
+    x.close("PartImage")
+
+
+def _chord(r_inner, dy):
+    """Width of the circle of radius [r_inner] at distance [dy] from its centre."""
+    return 2 * math.sqrt(max(r_inner * r_inner - dy * dy, 0))
+
+
+# ---- Circular ----------------------------------------------------------------------------------------------------------------
+def slot_circular(x, sid, name, display, box, kind, ring=True, icon=False, types=ALL_TYPES, status=None, sample="0.840", group=None,
+                  primary_type=None):
+    """A circular complication: a filled container circle, the value (role "title") centred with the title / unit ("label") above it
+    (or a monochrome icon above it when [icon]), and for RANGED_VALUE / GOAL_PROGRESS a round-capped progress ring (RING_W px, accent on
+    an outline-variant track) when [ring]. Images fill the circle; a status slot (kind "status") shows the alarm level colour only for
+    real alarms and has no ring. [box] = (x, y, d, d) of the visible circle (d >= 72); the tap area is at least TAP_MIN px.
+    [sample] is the longest value text, registered with the layout checker."""
+    bx, by, bw, bh = box
+    d = round(min(bw, bh))
+    assert d >= 72, f"{name}: a circular complication is at least 72 px"
+    prov, ptype, fb = KINDS[kind]
+    status = (kind == "status") if status is None else status
+    tx, ty, tw, th = _expand_box((bx, by, d, d))
+    ox, oy = bx - tx, by - ty  # the visual circle inside the tap box
+    has_ring = ring and not status
+    r_in = d / 2 - (4 + RING_W + 3 if has_ring else 6)
+    val_y, val_h, title_y, title_h = d * 0.40, 40, d * 0.16, 26
+    if icon:
+        title_y = d * 0.13
+    avail = _chord(r_in, abs(val_y + val_h / 2 - d / 2) + 0.36 * TYPE["title"][0])
+    vw_ = round(avail)                                                     # the value box is as wide as the circle allows at its line
+    tw_ = round(_chord(r_in, abs(title_y + title_h / 2 - d / 2) + 0.36 * TYPE["label"][0]))
+    layout_add(name, (bx, by, d, d), "circle", group=group, text=(sample, "title", avail),
+               ambient_px=math.pi * d * HAIRLINE_W * HAIRLINE_AMB / 255 + amb_text_px(sample, "title"),
+               tap=("circle", bx + d / 2, by + d / 2, max(d, TAP_MIN) / 2))
+
+    def body_for(t):
+        def body():
+            _container(x, ox, oy, d, d, circle=True)
+            if t == "PHOTO_IMAGE":
+                side = d * 0.70
+                _photo(x, ox + (d - side) / 2, oy + (d - side) / 2, side)
+            elif t in IMAGE_TYPES:
+                size = d * 0.52
+                _icon(x, t, ox + (d - size) / 2, oy + (d - size) / 2, size)
+            elif t == "LONG_TEXT":
+                value_colours(x, False, lambda c: text_part(x, "value", ox + 10, oy + d / 2 - 16, d - 20, 32, ("%s", ["[COMPLICATION.TEXT]"]),
+                                                            "label", c, c, autosize=True))
+            else:
+                if has_ring and t in RING_TYPES:
+                    _ring(x, ox, oy, d, GFRACTION if t == "GOAL_PROGRESS" else FRACTION)
+                if icon:
+                    _icon(x, "MONOCHROMATIC_IMAGE", ox + d / 2 - d * 0.15, oy + title_y, d * 0.30)
+                else:
+                    text_part(x, "title", ox + (d - tw_) / 2, oy + title_y, tw_, title_h, ("%s", ["[COMPLICATION.TITLE]"]), "label", T("label"), None,
+                              ambient_alpha=LABEL_ALPHA_AMB, autosize=True)
+                value_colours(x, status and t == "RANGED_VALUE",
+                              lambda c: text_part(x, "value", ox + (d - vw_) / 2, oy + val_y, vw_, val_h, ("%s", ["[COMPLICATION.TEXT]"]), "title", c, c,
+                                                  ambient_alpha=230, autosize=True))
+        return body
+    slot(x, sid, name, display, (tx, ty, tw, th), list(types), prov, primary_type or ptype, body_for,
+         shape=oval(tw, th), fallback=fb)
+
+
+# ---- Pill --------------------------------------------------------------------------------------------------------------------
+PILL_PAD = 12
+
+
+def slot_pill(x, sid, name, display, box, kind, icon=False, lines=1, types=ALL_TYPES, status=None, sample="12,345", group=None,
+              primary_type=None):
+    """A fully rounded complication (radius = height / 2, PILL_PAD px inner padding): the value ("title" role, time colour), with a
+    monochrome icon at the left when [icon], and with [lines]=2 the title / unit ("label", label colour) above it (height >= 80).
+    Images are centred, LONG_TEXT shows its text in the "label" role. The tap area is at least TAP_MIN px high and wide.
+    [box] = (x, y, w, h)."""
+    bx, by, bw, bh = box
+    bw, bh = round(bw), round(bh)
+    assert bh >= 56 and (lines == 1 or bh >= 80), f"{name}: a pill is at least 56 px high (80 with two lines)"
+    prov, ptype, fb = KINDS[kind]
+    status = (kind == "status") if status is None else status
+    tx, ty, tw, th = _expand_box((bx, by, bw, bh))
+    ox, oy = bx - tx, by - ty
+    isz = bh - 2 * PILL_PAD
+    left = PILL_PAD + (isz + 8 if icon else 0)
+    vw = bw - left - PILL_PAD
+    layout_add(name, (bx, by, bw, bh), "pill", group=group, text=(sample, "title", vw),
+               ambient_px=2 * (bw + bh) * HAIRLINE_W * HAIRLINE_AMB / 255 + amb_text_px(sample, "title"),
+               tap=("box", tx, ty, tw, th))
+
+    def body_for(t):
+        def body():
+            _container(x, ox, oy, bw, bh)
+            if t == "PHOTO_IMAGE":
+                _photo(x, ox + (bw - isz) / 2, oy + PILL_PAD, isz)
+            elif t in IMAGE_TYPES:
+                _icon(x, t, ox + (bw - isz) / 2, oy + PILL_PAD, isz)
+            elif t == "LONG_TEXT":
+                if lines == 2:
+                    text_part(x, "title", ox + PILL_PAD, oy + PILL_PAD - 2, bw - 2 * PILL_PAD, 26, ("%s", ["[COMPLICATION.TITLE]"]), "label", T("label"),
+                              None, ambient_alpha=LABEL_ALPHA_AMB)
+                value_colours(x, False, lambda c: text_part(x, "value", ox + PILL_PAD, oy + (bh - 28) / 2 + (12 if lines == 2 else 0),
+                                                            bw - 2 * PILL_PAD, 28, ("%s", ["[COMPLICATION.TEXT]"]), "label", c, c))
+            else:
+                if icon:
+                    _icon(x, "MONOCHROMATIC_IMAGE", ox + PILL_PAD, oy + PILL_PAD, isz)
+                if lines == 2:
+                    text_part(x, "title", ox + left, oy + PILL_PAD - 2, vw, 26, ("%s", ["[COMPLICATION.TITLE]"]), "label", T("label"), None,
+                              ambient_alpha=LABEL_ALPHA_AMB, align="CENTER" if not icon else "LEFT", autosize=True)
+                vy = oy + (bh - 40) / 2 + (11 if lines == 2 else 0)
+                value_colours(x, status and t == "RANGED_VALUE",
+                              lambda c: text_part(x, "value", ox + left, vy, vw, 40, ("%s", ["[COMPLICATION.TEXT]"]), "title", c, c,
+                                                  ambient_alpha=230, align="CENTER" if not icon else "LEFT", autosize=True))
+        return body
+    slot(x, sid, name, display, (tx, ty, tw, th), list(types), prov, primary_type or ptype, body_for,
+         shape=rounded(tw, th, min(tw, th) / 2), fallback=fb)
+
+
+# ---- Edge arc ----------------------------------------------------------------------------------------------------------------
+def slot_edge_arc(x, sid, name, display, a0, a1, kind, radius=196, show="value", rim=True, bottom=False, types=ALL_TYPES, status=None,
+                  sample="0.84 µSv/h", group=None, primary_type=None):
+    """A complication that hugs the bezel: its text is a TextCircular on the circle of [radius] between the angles [a0] and [a1]
+    (degrees clockwise from 12; [bottom]=True reads left to right along the lower half), [show] "value" = the TEXT in the time colour
+    or "label" = the TITLE in the label colour, role "arc"; RANGED_VALUE / GOAL_PROGRESS also draw a thin (RIM_W px) gauge along the
+    rim between the same angles when [rim] (round caps, accent on an outline-variant track). Small images appear at the middle of
+    the arc. The tap area is the arc band, TAP_MIN px thick."""
+    prov, ptype, fb = KINDS[kind]
+    status = (kind == "status") if status is None else status
+    arc_len = math.radians(abs(a1 - a0)) * radius
+    layout_add(name, (C - 225, C - 225, W, W), "box", kind="edge", group=group or name, text=(sample, "arc", arc_len),
+               ambient_px=amb_text_px(sample, "arc"))
+    direction = "COUNTER_CLOCKWISE" if bottom else "CLOCKWISE"
+    rim_r = C - RIM_W / 2 - 1
+
+    def body_for(t):
+        def body():
+            mid = (a0 + a1) / 2
+            if t == "PHOTO_IMAGE":
+                return
+            if t in IMAGE_TYPES:
+                px, py = polar(radius - 8, mid)
+                _icon(x, t, px - 16, py - 16, 32)
+                return
+            if rim and t in RING_TYPES and not status:
+                frac = GFRACTION if t == "GOAL_PROGRESS" else FRACTION
+                part_draw(x, "rim_track", lambda: x.add(
+                    f'<Arc centerX="{f(C)}" centerY="{f(C)}" width="{f(2 * rim_r)}" height="{f(2 * rim_r)}" startAngle="{f(a0)}" endAngle="{f(a1)}">'
+                    f'<Stroke color="{T("minute_tick")}" thickness="{RIM_W}" cap="ROUND"/></Arc>'), ambient_alpha=0)
+                part_draw(x, "rim_value", lambda: x.add(
+                    f'<Arc centerX="{f(C)}" centerY="{f(C)}" width="{f(2 * rim_r)}" height="{f(2 * rim_r)}" startAngle="{f(a0)}" endAngle="{f(a0 + 1)}">'
+                    f'<Stroke color="{T("accent")}" thickness="{RIM_W}" cap="ROUND"/>'
+                    f'<Transform target="endAngle" value="{f(a0)} + 1 + {f(a1 - a0 - 1)} * clamp({frac}, 0, 1)"/></Arc>'), ambient_alpha=0)
+            field = "[COMPLICATION.TITLE]" if show == "label" else "[COMPLICATION.TEXT]"
+            start, end = (a1, a0) if bottom else (a0, a1)
+            if show == "label":
+                circular_text(x, "arc_text", radius, start, end, ("%s", [field]), "arc", T("label"), direction=direction, ambient_alpha=LABEL_ALPHA_AMB)
+            else:
+                value_colours(x, status and t == "RANGED_VALUE",
+                              lambda c: circular_text(x, "arc_text", radius, start, end, ("%s", [field]), "arc", c, direction=direction))
+        return body
+    shape = (f'<BoundingArc centerX="{f(C)}" centerY="{f(C)}" width="{W}" height="{W}" thickness="{TAP_MIN}" '
+             f'startAngle="{f(a0)}" endAngle="{f(a1)}"/>')
+    slot(x, sid, name, display, (0, 0, W, W), list(types), prov, primary_type or ptype, body_for, shape=shape, fallback=fb)

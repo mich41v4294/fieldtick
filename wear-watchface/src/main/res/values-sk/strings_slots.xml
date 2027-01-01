@@ -23,6 +23,7 @@
     <string name="hand_slim">Tenké</string>
     <string name="slot_badge">Značka poplachu</string>
     <string name="config_font">Písmo</string>
+    <string name="font_flex">Flex</string>
     <string name="font_system">Systémové</string>
     <string name="font_thin">Tenké</string>
     <string name="font_light">Ľahké</string>

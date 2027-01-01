@@ -3,6 +3,9 @@ package app.fieldtick.map.reproject
 import app.fieldtick.geo.SJtsk
 import app.fieldtick.geo.WebMercator
 import app.fieldtick.map.DecodedTile
+import app.fieldtick.map.HistoricImagery
+import app.fieldtick.map.HistoricSources
+import app.fieldtick.map.HistoricTileSource
 import app.fieldtick.map.ImageIoTileCodec
 import app.fieldtick.map.MapProxy
 import com.google.common.truth.Truth.assertThat
@@ -20,7 +23,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 
 class WmtsTileMatrixSetTest {
-    private val m = ReprojectedWmtsSource.CENIA_5514
+    private val m = WmtsTileMatrixSet.CENIA_5514
 
     @Test fun `resolutions follow the scale denominators of the capabilities`() {
         assertThat(m.resolution(0)).isWithin(1e-6).of(1024.128)
@@ -61,7 +64,7 @@ class WmtsTileMatrixSetTest {
 }
 
 class TileWarperTest {
-    private val m = ReprojectedWmtsSource.CENIA_5514
+    private val m = WmtsTileMatrixSet.CENIA_5514
     private val level = 6
     private val square = 40.0
 
@@ -120,28 +123,42 @@ class TileWarperTest {
 }
 
 class ReprojectCacheKeyTest {
-    private val source = ReprojectedWmtsCatalogue.MILITARY_SURVEY_III
+    private val source = HistoricSources.ALL.first { it.id == "cenia-iii-vojenske-mapovani" }.source as HistoricTileSource.ReprojectedWmts
 
     @Test fun `output and source keys identify source, size, version and position`() {
-        assertThat(ReprojectedTileService.outputKey(source, 12, 2200, 1390)).isEqualTo("reproj1/cenia-voj3/256/12/2200/1390")
-        assertThat(ReprojectedTileService.sourceKey(source, SourceTile(6, 3, 4))).isEqualTo("cenia-voj3/6/3/4")
-        assertThat(ReprojectedTileService.outputKey(source, 12, 2200, 1390))
-            .isNotEqualTo(ReprojectedTileService.outputKey(source, 12, 2201, 1390))
+        assertThat(ReprojectedTileService.outputKey("voj3", source, 12, 2200, 1390)).isEqualTo("r1/voj3/256/12/2200/1390")
+        assertThat(ReprojectedTileService.sourceKey("voj3", SourceTile(6, 3, 4))).isEqualTo("voj3/6/3/4")
+        assertThat(ReprojectedTileService.outputKey("voj3", source, 12, 2200, 1390))
+            .isNotEqualTo(ReprojectedTileService.outputKey("voj3", source, 12, 2201, 1390))
+        assertThat(ReprojectedTileService.outputKey("voj2", source, 12, 2200, 1390))
+            .isNotEqualTo(ReprojectedTileService.outputKey("voj3", source, 12, 2200, 1390))
+    }
+}
+
+class ReprojectedRouteTest {
+    private val ids = listOf("cenia-ii-vojenske-mapovani", "cenia-iii-vojenske-mapovani", "cenia-ortofotomapa-historicka")
+
+    @Test fun `the historic route serves reprojected epochs through the versioned path, inside zoom and coverage`() {
+        val v = HistoricTileSource.ReprojectedWmts.OUTPUT_VERSION
+        for (id in ids) {
+            val epoch = HistoricImagery.byId(id)!!
+            assertThat(epoch.enabled).isTrue()
+            assertThat(epoch.source.needsReprojection).isTrue()
+            assertThat(epoch.tileTemplate("https://h")).isEqualTo("https://h/historic/$id/$v/{z}/{x}/{y}.png")
+            assertThat(MapProxy.route("/historic/$id/$v/12/2203/1386.png")).isInstanceOf(MapProxy.Route.ReprojectedTile::class.java)
+            // Without the version segment, a stale version, below minZoom, above maxZoom and outside the coverage (Spain): 404.
+            assertThat(MapProxy.route("/historic/$id/12/2203/1386.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
+            assertThat(MapProxy.route("/historic/$id/r0/12/2203/1386.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
+            assertThat(MapProxy.route("/historic/$id/$v/11/1101/693.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
+            assertThat(MapProxy.route("/historic/$id/$v/20/1000000/600000.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
+            assertThat(MapProxy.route("/historic/$id/$v/12/2000/1600.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
+        }
     }
 
-    @Test fun `the proxy routes only an enabled catalogue`() {
-        val path = "/${ReprojectedWmtsSource.VIRTUAL_DIR}/cenia-voj3/12/2203/1386.png"
-        assertThat(ReprojectedWmtsCatalogue.enabled).isFalse()
-        assertThat(MapProxy.route(path)).isInstanceOf(MapProxy.Route.NotFound::class.java)
-        ReprojectedWmtsCatalogue.enabled = true
-        try {
-            assertThat(MapProxy.route(path)).isInstanceOf(MapProxy.Route.ReprojectedTile::class.java)
-            // Outside the source's coverage (Spain) and outside its zoom range.
-            assertThat(MapProxy.route("/${ReprojectedWmtsSource.VIRTUAL_DIR}/cenia-voj3/12/2000/1600.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
-            assertThat(MapProxy.route("/${ReprojectedWmtsSource.VIRTUAL_DIR}/cenia-voj3/20/2203/1386.png")).isInstanceOf(MapProxy.Route.NotFound::class.java)
-        } finally {
-            ReprojectedWmtsCatalogue.enabled = false
-        }
+    @Test fun `a disabled epoch has no route`() {
+        val disabled = HistoricSources.ALL.first { it.id == ids[1] }.copy(enabled = false)
+        assertThat(MapProxy.route("/historic/${disabled.id}/r1/12/2203/1386.png", HistoricImagery.sorted(listOf(disabled).filter { it.enabled })))
+            .isInstanceOf(MapProxy.Route.NotFound::class.java)
     }
 }
 
@@ -167,10 +184,9 @@ class ReprojectedTileServiceTest {
 
     @After fun tearDown() = server.shutdown()
 
-    private fun source() = ReprojectedWmtsSource(
-        id = "test", upstreamTemplate = server.url("/t/").toString() + "{level}/{row}/{col}.jpgpng",
-        matrix = ReprojectedWmtsSource.CENIA_5514, coverage = app.fieldtick.map.StyleComposer.CZ_COVERAGE, minZoom = 6, maxZoom = 16,
-        attribution = app.fieldtick.map.Attribution("t", "https://example.org"), tileProvider = app.fieldtick.map.TileProvider.CENIA,
+    private fun source() = HistoricTileSource.ReprojectedWmts(
+        urlTemplate = server.url("/t/").toString() + "{TileMatrix}/{TileRow}/{TileCol}.jpgpng", tileMatrixSet = "jtsk:epsg:5514",
+        sourceCrs = "EPSG:5514", matrix = WmtsTileMatrixSet.CENIA_5514, minZoom = 6, maxZoom = 16,
     )
 
     private val z = 12
@@ -179,7 +195,7 @@ class ReprojectedTileServiceTest {
 
     @Test fun `fetches only the needed source tiles, warps them and caches the result`() {
         val service = ReprojectedTileService(OkHttpClient(), ImageIoTileCodec)
-        val first = service.tile(source(), z, x, y)
+        val first = service.tile("test", source(), z, x, y)
         assertThat(first.complete).isTrue()
         val img = ImageIoTileCodec.decode(first.png!!)!!
         assertThat(img.width).isEqualTo(256)
@@ -188,18 +204,18 @@ class ReprojectedTileServiceTest {
         assertThat(requests.all { it.startsWith("/t/5/") }).isTrue()
         // The same tile again: output cache, no request. The neighbour shares source tiles: still cached.
         val n = requests.size
-        service.tile(source(), z, x, y)
+        service.tile("test", source(), z, x, y)
         assertThat(requests.size).isEqualTo(n)
     }
 
     @Test fun `a source that answers 404 gives a transparent complete tile, an error an incomplete one`() {
         status = 404
         val service = ReprojectedTileService(OkHttpClient(), ImageIoTileCodec)
-        val missing = service.tile(source(), z, x, y)
+        val missing = service.tile("test", source(), z, x, y)
         assertThat(missing.png).isNull()
         assertThat(missing.complete).isTrue()
         status = 503
-        val failed = ReprojectedTileService(OkHttpClient(), ImageIoTileCodec).tile(source(), z, x + 1, y)
+        val failed = ReprojectedTileService(OkHttpClient(), ImageIoTileCodec).tile("test", source(), z, x + 1, y)
         assertThat(failed.png).isNull()
         assertThat(failed.complete).isFalse()
     }

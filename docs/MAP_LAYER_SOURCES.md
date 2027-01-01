@@ -120,7 +120,7 @@ rather than creating a second mining-only map implementation.
 
 Researched 2027-01-01. The layer is a switch under Layers › Base map › Historic imagery (off by default) with a timeline of
 years; the catalogue is `HistoricSources` (feature/map), tiles go through the map proxy route `historic/<id>/{z}/{x}/{y}`, which
-allows only catalogue epochs. Only EPSG:3857 services can be listed (the app does not reproject).
+allows only catalogue epochs. Web Mercator services are forwarded; national-CRS WMTS (EPSG:5514) are warped on the device (below).
 
 **Shipped**
 
@@ -128,14 +128,19 @@ allows only catalogue epochs. Only EPSG:3857 services can be listed (the app doe
 |---|---|---|
 | ČÚZK archival orthophoto, WMS `geoportal.cuzk.gov.cz/geoserver/wms_ortofoto_archiv/wms`, one layer per year | 1998-2023, each year only over part of Czechia (footprints baked in; 1998-2001 black and white) | Open data since 2023-07-01 ("Zásady užívání dat a služeb ZÚ", §1.2 and §7.3: network services free, overload may be blocked); attribution "© ČÚZK" |
 | ČÚZK Ortofoto ČR, WMTS GoogleMapsCompatible `ags.cuzk.gov.cz/arcgis1/rest/services/ORTOFOTO_WM` | current ("Today") | same |
+| CENIA II. vojenské mapování (Second/Franciscan survey), WMTS `gis.cenia.cz/mapcache/II_vojenske_mapovani/wmts`, layer `II_vojenske_mapovani`, EPSG:5514 | 1836-1852, Czech lands, zoom 12-16 | Metadata: access "bez omezení veřejného přístupu", use "žádné podmínky neplatí". Courtesy credit "II. vojenské mapování © CENIA (podklad © VGHMÚř)" |
+| CENIA III. vojenské mapování (Third survey, 1:75 000), WMTS `gis.cenia.cz/mapcache/III_vojenske_mapovani/wmts`, layer `III_vojenske_mapovani`, EPSG:5514 | 1876-1880, Czech lands, zoom 12-15 | same; credit "III. vojenské mapování © CENIA (podklad © VGHMÚř)" |
+| CENIA Historická ortofotomapa, WMTS `gis.cenia.cz/mapcache/ortofotomapa_historicka/wmts`, layer `orto`, EPSG:5514 | mostly 1952-1954 (fill-ins 1937-1970 and 1996), Czech lands, timeline label "1950s", zoom 12-17 | CC BY 4.0. Mandatory credit, verbatim: "Historická ortofotomapa ©CENIA 2010 a ©GEODIS BRNO, spol. s r.o. 2010; Podkladové letecké snímky poskytl VGHMÚř Dobruška, ©MO ČR 2009." |
+
+The three CENIA services publish only the S-JTSK matrix set `jtsk:epsg:5514` (512 px tiles, levels 0-12, corner -925000/-920000; the
+same grid in all three GetCapabilities, `WmtsTileMatrixSet.CENIA_5514`), so they are warped to Web Mercator on the device
+(`:core:geo` `SJtsk`, `feature/map/.../reproject/`). They are `HistoricTileSource.ReprojectedWmts` epochs of the same catalogue; the
+`historic/<id>/r1/{z}/{x}/{y}.png` proxy route hands them to `ReprojectedTileService` (`r1` is the output version: bump it when the
+warp changes, it is part of the MapLibre cache key). The coarse source levels are decimated and show speckle, so they start at
+zoom 12 (the timeline offers them only when zoomed in, with a hint below that). Not part of offline packs.
 
 **Not shipped**
 
-- CENIA III. military survey 1876-1880 (`gis.cenia.cz/mapcache/III_vojenske_mapovani`): WMTS and WMS offer only EPSG:5514
-  (S-JTSK, 512 px tiles, levels 0-12), and the licence record could not be verified. It needs an on-device S-JTSK to Web Mercator
-  reprojection (Krovak projection plus datum shift, a tile-warping proxy with a cache; the repo has no S-JTSK code), estimated at
-  a few days with tests against control points. The entry exists in `HistoricSources` as `HistoricTileSource.ReprojectedWmts` with `enabled = false`; the reprojecting
-  provider plugs into the `historic` proxy route. Do not enable before the licence is confirmed and the provider is wired.
 - UJEP Laboratoř geoinformatiky old maps (I.-III. military survey, stable cadastre): no public endpoint, permission needed.
 - ZBGIS Slovakia historical orthophoto: servers answered 503, unverified; retry later.
 - Mapire/Arcanum: paid.

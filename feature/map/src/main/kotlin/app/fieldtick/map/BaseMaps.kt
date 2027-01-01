@@ -96,9 +96,6 @@ enum class TileProvider(
     /** CC BY 4.0 2016 mosaic; no numeric limit is published, so use a courtesy cap. */
     EOX_SENTINEL2("EOX Sentinel-2 cloudless", 3_000, null, 45_000),
 
-    /** CENIA MapCache (III. vojenske mapovani, EPSG:5514 WMTS, warped on the device); licence being confirmed, so no offline packs. */
-    CENIA("CENIA", 3_000, null, 90_000),
-
     /** Public tile service: interactive use and ambient cache, not offline-region prefetching. */
     OPEN_TOPO_MAP("OpenTopoMap", null, null, 35_000),
 }

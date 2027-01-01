@@ -5,8 +5,6 @@ import app.fieldtick.map.geology.GeologyTiles
 import app.fieldtick.map.pack.OfflineProviderTermsRegistry
 import app.fieldtick.map.pack.PackActivity
 import app.fieldtick.map.reproject.ReprojectedTileService
-import app.fieldtick.map.reproject.ReprojectedWmtsCatalogue
-import app.fieldtick.map.reproject.ReprojectedWmtsSource
 import app.fieldtick.map.protectedareas.ProtectedAreaSource
 import app.fieldtick.net.RequestPacer
 import okhttp3.Call
@@ -61,7 +59,7 @@ class MapProxy(
         data class OfmSprite(val upstreamId: String, val spriteId: String?, val suffix: String) : Route
         data class LidarTile(val provider: LidarProvider, val z: Int, val x: Int, val y: Int) : Route
         data class LayerTile(val provider: MapLayerProvider, val z: Int, val x: Int, val y: Int) : Route
-        data class ReprojectedTile(val source: ReprojectedWmtsSource, val z: Int, val x: Int, val y: Int) : Route
+        data class ReprojectedTile(val id: String, val source: HistoricTileSource.ReprojectedWmts, val z: Int, val x: Int, val y: Int) : Route
         data class Upstream(val url: String) : Route
         data class NotFound(val why: String) : Route
     }
@@ -204,7 +202,7 @@ class MapProxy(
      * 30 s in MapLibre's cache, so they are asked for again soon.
      */
     private fun serveReprojected(req: Request, route: Route.ReprojectedTile): Response {
-        val tile = reprojected.tile(route.source, route.z, route.x, route.y)
+        val tile = reprojected.tile(route.id, route.source, route.z, route.x, route.y)
         val body = tile.png ?: TRANSPARENT_PNG
         return Response.Builder()
             .request(req)
@@ -468,16 +466,6 @@ class MapProxy(
                         ) Route.LayerTile(provider, z, x, y) else Route.NotFound("outside layer coverage")
                     } ?: Route.NotFound("layers")
                 }
-                // Reprojected historic maps (disabled in the catalogue by default: unknown ids are 404).
-                ReprojectedWmtsSource.VIRTUAL_DIR -> {
-                    val source = seg.getOrNull(1)?.let { ReprojectedWmtsCatalogue.byId(it) }
-                    if (source == null) Route.NotFound("reproj")
-                    else zxy(2, ".png")?.let { (z, x, y) ->
-                        if (z in source.minZoom..source.maxZoom && WebMercator.tileBounds(z, x, y).intersects(source.coverage)) {
-                            Route.ReprojectedTile(source, z, x, y)
-                        } else Route.NotFound("outside reprojected coverage")
-                    } ?: Route.NotFound("reproj")
-                }
                 // "lidar3" is the current tile URL space (a fresh cache key: "lidar2" tiles masked to nothing were
                 // cached as blue squares, and "lidar" tiles are unmasked); both old paths stay routable for old styles.
                 "lidar", "lidar2", "lidar3", "lidar4" -> {
@@ -508,7 +496,16 @@ class MapProxy(
                 "historic" -> {
                     val epoch = HistoricImagery.byId(seg.getOrNull(1), historic)
                     if (epoch == null) Route.NotFound("historic")
-                    else zxy(2, ".${epoch.source.extension}")?.let { (z, x, y) ->
+                    else if (epoch.source is HistoricTileSource.ReprojectedWmts) {
+                        val source = epoch.source
+                        // Warped on the device; the output version segment is part of the URL (MapLibre's cache key).
+                        if (seg.getOrNull(2) != HistoricTileSource.ReprojectedWmts.OUTPUT_VERSION) Route.NotFound("historic version")
+                        else zxy(3, ".${source.extension}")?.let { (z, x, y) ->
+                            if (z in source.minZoom..source.maxZoom && epoch.covers(WebMercator.tileBounds(z, x, y))) {
+                                Route.ReprojectedTile(epoch.id, source, z, x, y)
+                            } else Route.NotFound("outside historic coverage")
+                        } ?: Route.NotFound("historic")
+                    } else zxy(2, ".${epoch.source.extension}")?.let { (z, x, y) ->
                         if (z in epoch.source.minZoom..epoch.source.maxZoom && epoch.covers(WebMercator.tileBounds(z, x, y))) {
                             Route.Upstream(epoch.source.tileUrl(z, x, y))
                         } else Route.NotFound("outside historic coverage")

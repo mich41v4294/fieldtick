@@ -1,6 +1,7 @@
 package app.fieldtick.map
 
 import app.fieldtick.geo.WebMercator
+import app.fieldtick.map.reproject.WmtsTileMatrixSet
 import java.util.Locale
 import kotlin.math.abs
 
@@ -18,8 +19,8 @@ data class LocalizedText(val en: String, val cs: String = en, val sk: String = c
 }
 
 /**
- * Where the tiles of an epoch come from. Only EPSG:3857 (Web Mercator) sources are allowed: there is no reprojection in the
- * app, so a service that offers only a national CRS (EPSG:5514, EPSG:3035) cannot be listed here.
+ * Where the tiles of an epoch come from: a Web Mercator source ([Xyz], [Wms]) that the proxy forwards, or a national-CRS WMTS
+ * ([ReprojectedWmts]) that the app warps on the device.
  */
 sealed interface HistoricTileSource {
     val minZoom: Int
@@ -46,24 +47,22 @@ sealed interface HistoricTileSource {
             urlTemplate.replace("{z}", z.toString()).replace("{x}", x.toString()).replace("{y}", y.toString())
     }
 
-    /** True when the upstream CRS is not Web Mercator: a reprojecting tile provider must serve the virtual tiles. */
+    /** True when the upstream CRS is not Web Mercator: the tiles are warped on the device ([ReprojectedWmts]). */
     val needsReprojection: Boolean get() = false
 
     /**
-     * A RESTful WMTS in a national CRS (S-JTSK, EPSG:5514), e.g. the III. military survey. The app's map can only draw
-     * EPSG:3857, so a reprojecting provider (separate work, `:core:geo` Krovak transform) must warp these tiles on the device.
-     * This type only describes the upstream: [urlTemplate] has `{TileMatrixSet}`, `{TileMatrix}`, `{TileRow}`, `{TileCol}`
-     * placeholders, and [upstreamUrl] fills them. [tileUrl] (an EPSG:3857 tile URL) does not exist for it.
-     * Plug-in point: the proxy route `historic/<id>/...` hands such epochs to the provider registered for them; until one
-     * is, the route answers 404 (see [HistoricSources] for the enabled flag).
+     * A RESTful WMTS in a national CRS (S-JTSK, EPSG:5514): the CENIA military surveys and historical orthophoto. The map can
+     * only draw EPSG:3857, so the proxy route `historic/<id>/<OUTPUT_VERSION>/z/x/y.png` hands these epochs to
+     * [app.fieldtick.map.reproject.ReprojectedTileService], which fetches the few source tiles a Web Mercator tile needs and
+     * warps them locally. [urlTemplate] has `{TileMatrixSet}`, `{TileMatrix}`, `{TileRow}`, `{TileCol}` placeholders; [matrix]
+     * is the service's matrix set (from its GetCapabilities). [minZoom] is where the decimated coarse source levels stop
+     * showing speckle; [tileSizePx] is the warped tile size.
      */
     data class ReprojectedWmts(
         val urlTemplate: String,
         val tileMatrixSet: String,
         val sourceCrs: String,
-        val sourceTileSizePx: Int,
-        val sourceMinLevel: Int,
-        val sourceMaxLevel: Int,
+        val matrix: WmtsTileMatrixSet,
         override val minZoom: Int,
         override val maxZoom: Int,
         override val extension: String = "png",
@@ -76,7 +75,12 @@ sealed interface HistoricTileSource {
             .replace("{TileRow}", row.toString()).replace("{TileCol}", col.toString())
 
         override fun tileUrl(z: Int, x: Int, y: Int): String =
-            throw UnsupportedOperationException("$sourceCrs tiles are served by a reprojecting provider, not by URL")
+            throw UnsupportedOperationException("$sourceCrs tiles are served by the reprojecting tile service, not by URL")
+
+        companion object {
+            /** Path segment after the epoch id. Bump it when the warp output changes: MapLibre's cache keys on the URL. */
+            const val OUTPUT_VERSION = "r1"
+        }
     }
 
     /** A WMS GetMap in EPSG:3857, one request per tile. */
@@ -117,7 +121,7 @@ data class HistoricEpoch(
     val yearText: LocalizedText? = null,
     /**
      * False keeps the epoch in the catalogue data but out of the app (not in [HistoricImagery.EPOCHS], so no timeline stop and
-     * no proxy route): for a source whose licence is not confirmed or whose tile provider is not wired yet.
+     * no proxy route): for a source whose licence is not confirmed.
      */
     val enabled: Boolean = true,
 ) {
@@ -138,8 +142,9 @@ data class HistoricEpoch(
 
     fun covers(bounds: GeoBounds): Boolean = coverage.any { it.intersects(bounds) }
 
-    /** The stable virtual tile path below the proxy host (`historic/<id>/{z}/{x}/{y}.<ext>`). */
-    val virtualPath: String get() = "historic/$id"
+    /** The stable virtual tile path below the proxy host (`historic/<id>/{z}/{x}/{y}.<ext>`, with the output version segment after the id for reprojected epochs). */
+    val virtualPath: String
+        get() = if (source is HistoricTileSource.ReprojectedWmts) "historic/$id/${HistoricTileSource.ReprojectedWmts.OUTPUT_VERSION}" else "historic/$id"
 
     fun tileTemplate(base: String): String = "$base/$virtualPath/{z}/{x}/{y}.${source.extension}"
 
@@ -163,6 +168,14 @@ object HistoricImagery {
      */
     fun availableFor(bounds: GeoBounds?, epochs: List<HistoricEpoch> = EPOCHS): List<HistoricEpoch> =
         if (bounds == null || !bounds.isValid) epochs else epochs.filter { it.covers(bounds) }
+
+    /**
+     * The epochs of [available] that have tiles at map [zoom] (null = unknown, everything): an epoch whose source starts above
+     * the view's zoom is not offered yet (the military surveys need a close view; see [HistoricTileSource.minZoom]).
+     * The MapLibre zoom is fractional; a source with minZoom 12 draws from zoom 11.5 on, which rounds to 12.
+     */
+    fun atZoom(available: List<HistoricEpoch>, zoom: Double?): List<HistoricEpoch> =
+        if (zoom == null) available else available.filter { zoom >= it.source.minZoom - 0.5 }
 
     /**
      * The epoch to draw: the user's choice when it is available in the view, otherwise the available epoch nearest in time

@@ -76,6 +76,15 @@ class WmtsTileMatrixSet(
         const val PIXEL_M: Double = 0.00028
 
         /**
+         * The 512 px, 13-level S-JTSK matrix set `jtsk:epsg:5514` that every CENIA MapCache service publishes (verified against
+         * the GetCapabilities of the III. and II. military survey and the historical orthophoto services: same corner, scales and
+         * matrix sizes).
+         */
+        val CENIA_5514: WmtsTileMatrixSet = doubling(
+            topLeftX = -925_000.0, topLeftY = -920_000.0, tilePx = 512, level0ScaleDenominator = 3_657_600.0, levels = 13,
+        )
+
+        /**
          * A "doubling" matrix set: level 0 is one tile, every level halves the scale denominator and doubles the matrix.
          */
         fun doubling(topLeftX: Double, topLeftY: Double, tilePx: Int, level0ScaleDenominator: Double, levels: Int) =

@@ -2,6 +2,7 @@ package app.fieldtick.map.reproject
 
 import app.fieldtick.geo.WebMercator
 import app.fieldtick.map.DecodedTile
+import app.fieldtick.map.HistoricTileSource
 import app.fieldtick.map.TileCodec
 import okhttp3.Call
 import okhttp3.Request
@@ -13,11 +14,13 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ThreadFactory
 import kotlin.math.cos
 
+typealias ReprojectedSource = HistoricTileSource.ReprojectedWmts
+
 /** A warped tile: PNG [png] (null = fully transparent), and whether every source tile it needed was answered. */
 class WarpedTile(val png: ByteArray?, val complete: Boolean)
 
 /**
- * Serves Web-Mercator tiles of a [ReprojectedWmtsSource]: picks the source level whose resolution matches, fetches the few
+ * Serves Web-Mercator tiles of a [HistoricTileSource.ReprojectedWmts] (an epoch of the historic imagery catalogue): picks the source level whose resolution matches, fetches the few
  * source tiles the tile needs, warps them ([TileWarper]) and encodes a PNG with transparency outside the source's coverage.
  * Blocking; the proxy calls it on OkHttp's dispatcher threads, never on the main thread.
  *
@@ -49,12 +52,12 @@ class ReprojectedTileService(
 
     private val inflight = ConcurrentHashMap<String, CompletableFuture<Fetch>>()
 
-    fun tile(source: ReprojectedWmtsSource, z: Int, x: Int, y: Int): WarpedTile {
-        val outKey = outputKey(source, z, x, y)
+    fun tile(id: String, source: ReprojectedSource, z: Int, x: Int, y: Int): WarpedTile {
+        val outKey = outputKey(id, source, z, x, y)
         outputCache.get(outKey)?.let { return WarpedTile(it.takeIf { b -> b.isNotEmpty() }, complete = true) }
 
         val matrix = source.matrix
-        val out = source.outputPx
+        val out = source.tileSizePx
         val lat = WebMercator.tileYToLat(y + 0.5, z)
         var level = matrix.levelFor(WebMercator.CIRCUMFERENCE_M / (out * (1L shl z)) * cos(Math.toRadians(lat)))
         var grid = TileWarper.grid(matrix, level, z, x, y, out)
@@ -66,7 +69,7 @@ class ReprojectedTileService(
         }
         if (range.count == 0) return WarpedTile(null, complete = true).also { outputCache.put(outKey, EMPTY) }
 
-        val fetched = fetchAll(source, range.tiles())
+        val fetched = fetchAll(id, source, range.tiles())
         val decoded = HashMap<SourceTile, DecodedTile?>()
         var complete = fetched.values.none { it is Fetch.Failed }
         val warped = TileWarper.warp(grid, matrix, level, out) { col, row ->
@@ -89,21 +92,21 @@ class ReprojectedTileService(
     }
 
     /** Fetches all [tiles] concurrently (bounded by the pool), waiting for all of them. */
-    private fun fetchAll(source: ReprojectedWmtsSource, tiles: List<SourceTile>): Map<SourceTile, Fetch> {
-        val futures = tiles.associateWith { tile -> fetchOne(source, tile) }
+    private fun fetchAll(id: String, source: ReprojectedSource, tiles: List<SourceTile>): Map<SourceTile, Fetch> {
+        val futures = tiles.associateWith { tile -> fetchOne(id, source, tile) }
         return futures.mapValues { (_, f) -> try { f.join() } catch (_: RuntimeException) { Fetch.Failed } }
     }
 
-    private fun fetchOne(source: ReprojectedWmtsSource, tile: SourceTile): CompletableFuture<Fetch> {
-        val key = sourceKey(source, tile)
+    private fun fetchOne(id: String, source: ReprojectedSource, tile: SourceTile): CompletableFuture<Fetch> {
+        val key = sourceKey(id, tile)
         sourceCache.get(key)?.let { return CompletableFuture.completedFuture(if (it.isEmpty()) Fetch.Missing else Fetch.Bytes(it)) }
         return inflight.computeIfAbsent(key) {
             CompletableFuture.supplyAsync({ download(source, tile, key) }, executor).whenComplete { _, _ -> inflight.remove(key) }
         }
     }
 
-    private fun download(source: ReprojectedWmtsSource, tile: SourceTile, key: String): Fetch = try {
-        val request = Request.Builder().url(source.upstreamUrl(tile)).build()
+    private fun download(source: ReprojectedSource, tile: SourceTile, key: String): Fetch = try {
+        val request = Request.Builder().url(source.upstreamUrl(tile.level, tile.row, tile.col)).build()
         upstream.newCall(request).execute().use { r ->
             when {
                 r.code == 200 -> {
@@ -130,12 +133,12 @@ class ReprojectedTileService(
         private val EMPTY = ByteArray(0)
 
         /** Cache key of a warped tile. The virtual dir carries the output version, the size makes 256/512 px variants distinct. */
-        fun outputKey(source: ReprojectedWmtsSource, z: Int, x: Int, y: Int): String =
-            "${ReprojectedWmtsSource.VIRTUAL_DIR}/${source.id}/${source.outputPx}/$z/$x/$y"
+        fun outputKey(id: String, source: ReprojectedSource, z: Int, x: Int, y: Int): String =
+            "${ReprojectedSource.OUTPUT_VERSION}/$id/${source.tileSizePx}/$z/$x/$y"
 
         /** Cache key of a source tile: the source, and the matrix level, column and row. */
-        fun sourceKey(source: ReprojectedWmtsSource, tile: SourceTile): String =
-            "${source.id}/${tile.level}/${tile.col}/${tile.row}"
+        fun sourceKey(id: String, tile: SourceTile): String =
+            "$id/${tile.level}/${tile.col}/${tile.row}"
 
         private val sharedPool: Executor by lazy {
             Executors.newFixedThreadPool(

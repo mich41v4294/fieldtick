@@ -82,7 +82,8 @@ class MapLayersSheetPagesTest {
         compose.onNodeWithContentDescription("Base map, Topo selected").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Map type").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Map not loading? Report it").assertIsDisplayed()
+        // The footer sits below the Historic imagery section now: scroll the sheet to it.
+        compose.onNodeWithContentDescription("Map not loading? Report it").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun `the page switch hops between Base map and Prospecting`() {

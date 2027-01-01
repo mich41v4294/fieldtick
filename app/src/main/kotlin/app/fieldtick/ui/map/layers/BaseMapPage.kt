@@ -108,6 +108,8 @@ internal fun BaseMapPage(
     onMapData: () -> Unit,
     /** Slot at the end of the Terrain section (the 3D terrain switch and exaggeration slider plug in here). */
     extraTerrainControls: @Composable () -> Unit = {},
+    /** The historic imagery section (switch, timeline, opacity); null where a preview does not need it. */
+    historic: HistoricControls? = null,
 ) {
     Column {
         FtSectionHeader(stringResource(R.string.ft_map_section_map_type), padding = PaddingValues(start = FtSpacing.xl - FtSpacing.xs, end = FtSpacing.xl - FtSpacing.xs, top = FtSpacing.m, bottom = FtSpacing.xs))
@@ -135,6 +137,8 @@ internal fun BaseMapPage(
         LidarRow(layers, onLayers, lidarState, lidarProvider)
         if (layers.lidar) LidarOpacity(lidarOpacity, onLidarOpacityLive, onLidarOpacityCommit)
         extraTerrainControls()
+
+        if (historic != null) HistoricSection(historic)
 
         OfflineRow(onOpenOffline)
         HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 4.dp))

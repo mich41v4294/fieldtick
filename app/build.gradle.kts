@@ -363,6 +363,7 @@ dependencies {
     testImplementation(project(":core:detector-testkit"))
     testImplementation(testFixtures(project(":core:group")))
     testImplementation(testFixtures(project(":core:prefs")))
+    testImplementation(testFixtures(project(":core:designsystem")))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinx.coroutines.test)

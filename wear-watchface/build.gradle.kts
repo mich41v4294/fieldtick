@@ -68,16 +68,6 @@ android {
         }
     }
 
-    // Watch Face Push accepts only AndroidManifest.xml, resources.arsc, res/** and META-INF/** in a face APK: drop the Kotlin
-    // metadata AGP copies in from kotlin-stdlib.
-    packaging {
-        resources {
-            excludes += "kotlin/**"
-            excludes += "**/*.kotlin_builtins"
-            excludes += "**/*.kotlin_module"
-        }
-    }
-
     buildTypes {
         release {
             // No code at all (hasCode=false), but AGP still dexes the generated R classes (and kotlin-stdlib, which it adds
@@ -86,6 +76,31 @@ android {
             // shrinking stays off: the face is `res/raw/watchface.xml`, which no code references.
             isMinifyEnabled = true
             signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
+    }
+}
+
+// ---- Bundling into :wear (Watch Face Push, see wear/build.gradle.kts) -------------------------------------
+// :wear embeds every flavour's release APK and makes a validation token of it, so the APK must pass the Watch Face Push
+// checks: only AndroidManifest.xml, resources.arsc, res/** and META-INF/** (no kotlin/*.kotlin_builtins of the stdlib AGP adds),
+// and a v1 (JAR) signature next to v2+ (the validator rejects a missing META-INF/MANIFEST.MF). The faces are signed with the
+// release key, or with the debug key when none is configured (local and CI builds without secrets): the embedded faces must
+// always be installable, so an unsigned face is never produced.
+val releaseTestBuild = providers.gradleProperty("fieldtick.releaseTest").map { it.toBoolean() }.getOrElse(false)
+android {
+    packaging {
+        resources {
+            excludes += setOf("kotlin/**", "DebugProbesKt.bin", "**/*.kotlin_builtins", "**/*.kotlin_module")
+        }
+    }
+    signingConfigs.configureEach { enableV1Signing = true }
+    buildTypes {
+        named("release") {
+            signingConfig = if (releaseTestBuild) {
+                signingConfigs.getByName("debug")
+            } else {
+                signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            }
         }
     }
 }

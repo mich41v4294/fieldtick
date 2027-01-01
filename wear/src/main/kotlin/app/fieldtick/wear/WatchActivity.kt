@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
@@ -30,12 +31,16 @@ import app.fieldtick.wear.ui.FieldTickTheme
 import app.fieldtick.wear.ui.LiveScreen
 import app.fieldtick.wear.ui.LocalAmbient
 import app.fieldtick.wear.ui.NotificationRationale
+import app.fieldtick.wear.faces.WatchFacePushSupport
+import app.fieldtick.wear.faces.WatchFaces
 import app.fieldtick.wear.ui.StatusScreen
+import app.fieldtick.wear.ui.WatchFacesScreen
 import app.fieldtick.wear.ui.WatchTimeText
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * Watch app: LIVE (big value, gauge, sparkline) · ACTIONS · STATUS, swiped horizontally.
+ * Watch app: LIVE (big value, gauge, sparkline) · ACTIONS · STATUS · WATCH FACES (Wear OS 6+ only), swiped horizontally.
  * Supports always-on ambient mode (LIVE only, outline text, ~1 update per minute).
  */
 class WatchActivity : ComponentActivity() {
@@ -116,6 +121,8 @@ class WatchActivity : ComponentActivity() {
             WatchGuardService.tryStart(this, fromForeground = true)
         }
         lifecycleScope.launch { PhoneLink.refresh(applicationContext) }
+        // Also at every start (besides the package-replaced receiver): brings an installed face to the bundled version.
+        lifecycleScope.launch(Dispatchers.IO) { WatchFaces.updateInstalled(applicationContext) }
     }
 }
 
@@ -125,7 +132,9 @@ private const val RATIONALE_SNOOZE_MS = 3L * 24 * 60 * 60 * 1000
 @Composable
 fun WatchApp(prefs: WatchPrefs) {
     val amb = LocalAmbient.current
-    val pagerState = rememberPagerState(pageCount = { 3 })
+    // The Watch faces page exists only where Watch Face Push does (Wear OS 6+); older watches keep the three pages.
+    val facesPage = remember { WatchFacePushSupport.isSupported() }
+    val pagerState = rememberPagerState(pageCount = { if (facesPage) 4 else 3 })
     // The clock is on every page, ambient included (the LIVE gauge leaves the top of the ring free for it).
     AppScaffold(timeText = { WatchTimeText() }) {
         // The phone's pinpoint mode takes the whole screen while it runs (not in ambient: the always-on view stays minimal).
@@ -143,7 +152,8 @@ fun WatchApp(prefs: WatchPrefs) {
                         when (page) {
                             0 -> ScreenScaffold { _ -> CapFontScale { LiveScreen(prefs) } }
                             1 -> ActionsScreen(prefs, inFront)
-                            else -> StatusScreen(inFront)
+                            2 -> StatusScreen(inFront)
+                            else -> WatchFacesScreen()
                         }
                     }
                 }

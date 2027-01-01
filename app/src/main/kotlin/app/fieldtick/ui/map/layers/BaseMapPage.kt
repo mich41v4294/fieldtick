@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.GridOn
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.HorizontalDivider
@@ -68,7 +69,6 @@ import app.fieldtick.ui.map.MapLayers
 import app.fieldtick.ui.map.lidarStatusText
 import app.fieldtick.ui.map.mapLayerStatusText
 import kotlin.math.roundToInt
-import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtInfoButton
 import app.fieldtick.designsystem.FtSlider
 import app.fieldtick.designsystem.FtIconButton
@@ -335,9 +335,9 @@ private fun OfflineRow(onOpen: () -> Unit) {
     }
 }
 
-/** Always visible: the report link (tonal when a layer is failing) and the licences link. */
+/** Always visible: two small icon buttons, report (with an error dot when a layer is failing) and licences. */
 @Composable
-private fun BaseMapFooter(
+internal fun BaseMapFooter(
     choice: BaseMapChoice,
     layers: MapLayers,
     lidarState: LidarLayerState,
@@ -362,9 +362,15 @@ private fun BaseMapFooter(
             label = stringResource(R.string.ft_map_report_always),
             title = "Map does not load",
             summary = summary,
-            tonal = failing.isNotEmpty(),
+            failing = failing.isNotEmpty(),
         )
-        FtTonalButton(onClick = onMapData, modifier = Modifier.heightIn(min = if (LocalGloveMode.current) 56.dp else 48.dp)) { Text(stringResource(R.string.ft_map_data)) }
+        FtIconButton(
+            icon = Icons.Rounded.Info,
+            label = stringResource(R.string.ft_map_data),
+            onClick = onMapData,
+            modifier = Modifier.size(if (LocalGloveMode.current) 56.dp else 48.dp),
+            tooltip = true,
+        )
     }
 }
 

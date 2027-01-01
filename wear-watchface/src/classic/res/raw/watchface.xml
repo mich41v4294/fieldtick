@@ -5,9 +5,9 @@
     <Metadata key="PREVIEW_TIME" value="10:09:30"/>
     <UserConfigurations>
         <ColorConfiguration id="theme" displayName="@string/config_theme" defaultValue="day">
-            <ColorOption id="day" displayName="@string/theme_day" colors="#F2F3F5 #C4C9CE #8B9298 #2A2E31 #7FD3FF #E8EAED #C9A45C #00000000 #D5D9DD"/>
-            <ColorOption id="night_red" displayName="@string/theme_night_red" colors="#DB4B3D #D0493E #A8382F #4A1A16 #B83A30 #DB4B3D #00000000 #FF000000 #D0493E"/>
-            <ColorOption id="night_amber" displayName="@string/theme_night_amber" colors="#D98E1F #B8781A #8F5C14 #3B260A #C07A1C #D98E1F #00000000 #FF000000 #B8781A"/>
+            <ColorOption id="day" displayName="@string/theme_day" colors="#F2F3F5 #C4C9CE #8B9298 #2A2E31 #7FD3FF #E8EAED #C9A45C #00000000 #D5D9DD #9AA0A6"/>
+            <ColorOption id="night_red" displayName="@string/theme_night_red" colors="#DB4B3D #D0493E #A8382F #4A1A16 #B83A30 #DB4B3D #00000000 #FF000000 #D0493E #B03A30"/>
+            <ColorOption id="night_amber" displayName="@string/theme_night_amber" colors="#D98E1F #B8781A #8F5C14 #3B260A #C07A1C #D98E1F #00000000 #FF000000 #B8781A #A56D17"/>
         </ColorConfiguration>
         <ListConfiguration id="background" displayName="@string/config_background" defaultValue="black">
             <ListOption id="black" displayName="@string/bg_black"/>
@@ -182,209 +182,175 @@
             <Variant mode="AMBIENT" target="alpha" value="0"/>
         </PartDraw>
         <PartDraw name="minute_ticks" x="0" y="0" width="450" height="450">
-            <Line startX="247.47" startY="11.18" endX="246.79" endY="17.64"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="269.7" startY="14.7" endX="268.35" endY="21.06"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="291.44" startY="20.52" endX="289.43" endY="26.7"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="312.45" startY="28.59" endX="309.8" endY="34.53"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="351.37" startY="51.06" endX="347.55" endY="56.32"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="368.86" startY="65.22" endX="364.51" endY="70.05"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="384.78" startY="81.14" endX="379.95" endY="85.49"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="398.94" startY="98.63" endX="393.68" endY="102.45"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="421.41" startY="137.55" endX="415.47" endY="140.2"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="429.48" startY="158.56" endX="423.3" endY="160.57"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="435.3" startY="180.3" endX="428.94" endY="181.65"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="438.82" startY="202.53" endX="432.36" endY="203.21"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="438.82" startY="247.47" endX="432.36" endY="246.79"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="435.3" startY="269.7" endX="428.94" endY="268.35"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="429.48" startY="291.44" endX="423.3" endY="289.43"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="421.41" startY="312.45" endX="415.47" endY="309.8"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="398.94" startY="351.37" endX="393.68" endY="347.55"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="384.78" startY="368.86" endX="379.95" endY="364.51"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="368.86" startY="384.78" endX="364.51" endY="379.95"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="351.37" startY="398.94" endX="347.55" endY="393.68"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="312.45" startY="421.41" endX="309.8" endY="415.47"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="291.44" startY="429.48" endX="289.43" endY="423.3"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="269.7" startY="435.3" endX="268.35" endY="428.94"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="247.47" startY="438.82" endX="246.79" endY="432.36"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="202.53" startY="438.82" endX="203.21" endY="432.36"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="180.3" startY="435.3" endX="181.65" endY="428.94"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="158.56" startY="429.48" endX="160.57" endY="423.3"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="137.55" startY="421.41" endX="140.2" endY="415.47"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="98.63" startY="398.94" endX="102.45" endY="393.68"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="81.14" startY="384.78" endX="85.49" endY="379.95"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="65.22" startY="368.86" endX="70.05" endY="364.51"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="51.06" startY="351.37" endX="56.32" endY="347.55"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="28.59" startY="312.45" endX="34.53" endY="309.8"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="20.52" startY="291.44" endX="26.7" endY="289.43"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="14.7" startY="269.7" endX="21.06" endY="268.35"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="11.18" startY="247.47" endX="17.64" endY="246.79"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="11.18" startY="202.53" endX="17.64" endY="203.21"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="14.7" startY="180.3" endX="21.06" endY="181.65"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="20.52" startY="158.56" endX="26.7" endY="160.57"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="28.59" startY="137.55" endX="34.53" endY="140.2"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="51.06" startY="98.63" endX="56.32" endY="102.45"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="65.22" startY="81.14" endX="70.05" endY="85.49"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="81.14" startY="65.22" endX="85.49" endY="70.05"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="98.63" startY="51.06" endX="102.45" endY="56.32"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="137.55" startY="28.59" endX="140.2" endY="34.53"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="158.56" startY="20.52" endX="160.57" endY="26.7"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="180.3" startY="14.7" endX="181.65" endY="21.06"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
-            <Line startX="202.53" startY="11.18" endX="203.21" endY="17.64"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.3" cap="BUTT"/></Line>
+            <Line startX="247.47" startY="11.18" endX="246.85" endY="17.14"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="269.7" startY="14.7" endX="268.45" endY="20.57"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="291.44" startY="20.52" endX="289.58" endY="26.23"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="312.45" startY="28.59" endX="310.01" endY="34.07"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="351.37" startY="51.06" endX="347.85" endY="55.92"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="368.86" startY="65.22" endX="364.85" endY="69.68"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="384.78" startY="81.14" endX="380.32" endY="85.15"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="398.94" startY="98.63" endX="394.08" endY="102.15"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="421.41" startY="137.55" endX="415.93" endY="139.99"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="429.48" startY="158.56" endX="423.77" endY="160.42"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="435.3" startY="180.3" endX="429.43" endY="181.55"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="438.82" startY="202.53" endX="432.86" endY="203.15"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="438.82" startY="247.47" endX="432.86" endY="246.85"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="435.3" startY="269.7" endX="429.43" endY="268.45"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="429.48" startY="291.44" endX="423.77" endY="289.58"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="421.41" startY="312.45" endX="415.93" endY="310.01"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="398.94" startY="351.37" endX="394.08" endY="347.85"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="384.78" startY="368.86" endX="380.32" endY="364.85"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="368.86" startY="384.78" endX="364.85" endY="380.32"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="351.37" startY="398.94" endX="347.85" endY="394.08"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="312.45" startY="421.41" endX="310.01" endY="415.93"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="291.44" startY="429.48" endX="289.58" endY="423.77"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="269.7" startY="435.3" endX="268.45" endY="429.43"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="247.47" startY="438.82" endX="246.85" endY="432.86"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="202.53" startY="438.82" endX="203.15" endY="432.86"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="180.3" startY="435.3" endX="181.55" endY="429.43"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="158.56" startY="429.48" endX="160.42" endY="423.77"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="137.55" startY="421.41" endX="139.99" endY="415.93"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="98.63" startY="398.94" endX="102.15" endY="394.08"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="81.14" startY="384.78" endX="85.15" endY="380.32"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="65.22" startY="368.86" endX="69.68" endY="364.85"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="51.06" startY="351.37" endX="55.92" endY="347.85"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="28.59" startY="312.45" endX="34.07" endY="310.01"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="20.52" startY="291.44" endX="26.23" endY="289.58"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="14.7" startY="269.7" endX="20.57" endY="268.45"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="11.18" startY="247.47" endX="17.14" endY="246.85"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="11.18" startY="202.53" endX="17.14" endY="203.15"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="14.7" startY="180.3" endX="20.57" endY="181.55"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="20.52" startY="158.56" endX="26.23" endY="160.42"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="28.59" startY="137.55" endX="34.07" endY="139.99"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="51.06" startY="98.63" endX="55.92" endY="102.15"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="65.22" startY="81.14" endX="69.68" endY="85.15"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="81.14" startY="65.22" endX="85.15" endY="69.68"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="98.63" startY="51.06" endX="102.15" endY="55.92"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="137.55" startY="28.59" endX="139.99" endY="34.07"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="158.56" startY="20.52" endX="160.42" endY="26.23"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="180.3" startY="14.7" endX="181.55" endY="20.57"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
+            <Line startX="202.53" startY="11.18" endX="203.15" endY="17.14"><Stroke color="[CONFIGURATION.theme.3]" thickness="1" cap="BUTT"/></Line>
             <Variant mode="AMBIENT" target="alpha" value="0"/>
         </PartDraw>
         <PartDraw name="hour_ticks" x="0" y="0" width="450" height="450">
-            <Line startX="225" startY="10" endX="225" endY="33"><Stroke color="[CONFIGURATION.theme.2]" thickness="5.5" cap="BUTT"/></Line>
-            <Line startX="332.5" startY="38.8" endX="323" endY="55.26"><Stroke color="[CONFIGURATION.theme.2]" thickness="3.6" cap="BUTT"/></Line>
-            <Line startX="411.2" startY="117.5" endX="394.74" endY="127"><Stroke color="[CONFIGURATION.theme.2]" thickness="3.6" cap="BUTT"/></Line>
-            <Line startX="440" startY="225" endX="417" endY="225"><Stroke color="[CONFIGURATION.theme.2]" thickness="5.5" cap="BUTT"/></Line>
-            <Line startX="411.2" startY="332.5" endX="394.74" endY="323"><Stroke color="[CONFIGURATION.theme.2]" thickness="3.6" cap="BUTT"/></Line>
-            <Line startX="332.5" startY="411.2" endX="323" endY="394.74"><Stroke color="[CONFIGURATION.theme.2]" thickness="3.6" cap="BUTT"/></Line>
-            <Line startX="225" startY="440" endX="225" endY="417"><Stroke color="[CONFIGURATION.theme.2]" thickness="5.5" cap="BUTT"/></Line>
-            <Line startX="117.5" startY="411.2" endX="127" endY="394.74"><Stroke color="[CONFIGURATION.theme.2]" thickness="3.6" cap="BUTT"/></Line>
-            <Line startX="38.8" startY="332.5" endX="55.26" endY="323"><Stroke color="[CONFIGURATION.theme.2]" thickness="3.6" cap="BUTT"/></Line>
-            <Line startX="10" startY="225" endX="33" endY="225"><Stroke color="[CONFIGURATION.theme.2]" thickness="5.5" cap="BUTT"/></Line>
-            <Line startX="38.8" startY="117.5" endX="55.26" endY="127"><Stroke color="[CONFIGURATION.theme.2]" thickness="3.6" cap="BUTT"/></Line>
-            <Line startX="117.5" startY="38.8" endX="127" endY="55.26"><Stroke color="[CONFIGURATION.theme.2]" thickness="3.6" cap="BUTT"/></Line>
+            <Line startX="214.2" startY="10.27" endX="215.65" endY="39.23"><Stroke color="[CONFIGURATION.theme.2]" thickness="2.4" cap="BUTT"/></Line>
+            <Line startX="235.8" startY="10.27" endX="234.35" endY="39.23"><Stroke color="[CONFIGURATION.theme.2]" thickness="2.4" cap="BUTT"/></Line>
+            <Line startX="332.5" startY="38.8" endX="320" endY="60.46"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.8" cap="BUTT"/></Line>
+            <Line startX="411.2" startY="117.5" endX="389.54" endY="130"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.8" cap="BUTT"/></Line>
+            <Line startX="440" startY="225" endX="415" endY="225"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.8" cap="BUTT"/></Line>
+            <Line startX="411.2" startY="332.5" endX="389.54" endY="320"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.8" cap="BUTT"/></Line>
+            <Line startX="332.5" startY="411.2" endX="320" endY="389.54"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.8" cap="BUTT"/></Line>
+            <Line startX="117.5" startY="411.2" endX="130" endY="389.54"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.8" cap="BUTT"/></Line>
+            <Line startX="38.8" startY="332.5" endX="60.46" endY="320"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.8" cap="BUTT"/></Line>
+            <Line startX="10" startY="225" endX="35" endY="225"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.8" cap="BUTT"/></Line>
+            <Line startX="38.8" startY="117.5" endX="60.46" endY="130"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.8" cap="BUTT"/></Line>
+            <Line startX="117.5" startY="38.8" endX="130" endY="60.46"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.8" cap="BUTT"/></Line>
             <Variant mode="AMBIENT" target="alpha" value="150"/>
         </PartDraw>
         <PartDraw name="seconds_track" x="0" y="0" width="450" height="450">
-            <Ellipse x="41" y="41" width="368" height="368"><Stroke color="[CONFIGURATION.theme.3]" thickness="1"/></Ellipse>
+            <Ellipse x="43" y="43" width="364" height="364"><Stroke color="[CONFIGURATION.theme.3]" thickness="0.8"/></Ellipse>
             <Variant mode="AMBIENT" target="alpha" value="0"/>
         </PartDraw>
         <PartDraw name="seconds" x="0" y="0" width="450" height="450">
-            <Arc centerX="225.0" centerY="225.0" width="368" height="368" startAngle="0" endAngle="1"><Stroke color="[CONFIGURATION.theme.6]" thickness="2.4" cap="ROUND"/><Transform target="endAngle" value="1 + [SECOND] * 6"/></Arc>
+            <Arc centerX="225.0" centerY="225.0" width="364" height="364" startAngle="0" endAngle="4"><Stroke color="[CONFIGURATION.theme.6]" thickness="2.2" cap="ROUND"/><Transform target="startAngle" value="[SECOND] * 6 - 1"/><Transform target="endAngle" value="[SECOND] * 6 + 3"/></Arc>
             <Variant mode="AMBIENT" target="alpha" value="0"/>
         </PartDraw>
-        <DigitalClock x="40" y="150" width="370" height="112">
-            <TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="370" height="112">
+        <DigitalClock x="40" y="138" width="370" height="116">
+            <TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="370" height="116">
                 <Variant mode="AMBIENT" target="alpha" value="200"/>
-                <Font family="sans-serif-light" size="104" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                <Font family="sans-serif-thin" size="108" color="[CONFIGURATION.theme.0]" weight="NORMAL">
                 </Font>
             </TimeText>
         </DigitalClock>
-        <PartText name="date" x="100" y="262" width="250" height="30">
+        <PartText name="date" x="100" y="250" width="250" height="30">
             <Text align="CENTER" ellipsis="TRUE">
-                <Font family="SYNC_TO_DEVICE" size="24" color="[CONFIGURATION.theme.8]" weight="NORMAL">
+                <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.9]" weight="NORMAL">
                     <Template>%s %d %s<Parameter expression="[DAY_OF_WEEK_S]"/><Parameter expression="[DAY]"/><Parameter expression="[MONTH_S]"/></Template>
                 </Font>
             </Text>
             <Variant mode="AMBIENT" target="alpha" value="200"/>
         </PartText>
-        <ComplicationSlot slotId="0" name="dose_rate" displayName="@string/slot_dose_rate" supportedTypes="SHORT_TEXT RANGED_VALUE" x="135" y="66" width="180" height="62">
+        <ComplicationSlot slotId="0" name="dose_rate" displayName="@string/slot_dose_rate" supportedTypes="SHORT_TEXT RANGED_VALUE" x="130" y="78" width="190" height="44">
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="SHORT_TEXT" primaryProvider="app.fieldtick/app.fieldtick.wear.surfaces.DoseRateComplicationService" primaryProviderType="SHORT_TEXT"/>
-            <BoundingRoundBox x="0" y="0" width="180" height="62" cornerRadius="20"/>
+            <BoundingRoundBox x="0" y="0" width="190" height="44" cornerRadius="18"/>
             <Complication type="SHORT_TEXT">
-                <PartText name="title" x="0" y="0" width="180" height="24">
+                <PartText name="value" x="0" y="7" width="190" height="30">
                     <Text align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
-                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
-                        </Font>
-                    </Text>
-                    <Variant mode="AMBIENT" target="alpha" value="200"/>
-                </PartText>
-                <PartText name="value" x="0" y="22" width="180" height="36">
-                    <Text align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" size="32" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                        <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.9]" weight="NORMAL">
+                            <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                         </Font>
                     </Text>
                 </PartText>
             </Complication>
             <Complication type="RANGED_VALUE">
-                <PartText name="title" x="0" y="0" width="180" height="24">
+                <PartText name="value" x="0" y="7" width="190" height="30">
                     <Text align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
-                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
-                        </Font>
-                    </Text>
-                    <Variant mode="AMBIENT" target="alpha" value="200"/>
-                </PartText>
-                <PartText name="value" x="0" y="22" width="180" height="36">
-                    <Text align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" size="32" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                        <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.9]" weight="NORMAL">
+                            <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                         </Font>
                     </Text>
                 </PartText>
-                <PartDraw name="gauge_track" x="0" y="0" width="180" height="62">
-                    <Line startX="45" startY="59" endX="135" endY="59"><Stroke color="[CONFIGURATION.theme.3]" thickness="2" cap="ROUND"/></Line>
+                <PartDraw name="gauge_track" x="0" y="0" width="190" height="44">
+                    <Line startX="60" startY="38" endX="130" endY="38"><Stroke color="[CONFIGURATION.theme.3]" thickness="1.6" cap="ROUND"/></Line>
                     <Variant mode="AMBIENT" target="alpha" value="0"/>
                 </PartDraw>
-                <PartDraw name="gauge_lit" x="0" y="0" width="180" height="62">
-                    <Line startX="45" startY="59" endX="46" endY="59"><Stroke color="[CONFIGURATION.theme.4]" thickness="2" cap="ROUND"/><Transform target="endX" value="45 + 90 * clamp((([COMPLICATION.RANGED_VALUE_VALUE]-[COMPLICATION.RANGED_VALUE_MIN])/([COMPLICATION.RANGED_VALUE_MAX]-[COMPLICATION.RANGED_VALUE_MIN])), 0.01, 1)"/></Line>
+                <PartDraw name="gauge_lit" x="0" y="0" width="190" height="44">
+                    <Line startX="60" startY="38" endX="61" endY="38"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.6" cap="ROUND"/><Transform target="endX" value="60 + 70 * clamp((([COMPLICATION.RANGED_VALUE_VALUE]-[COMPLICATION.RANGED_VALUE_MIN])/([COMPLICATION.RANGED_VALUE_MAX]-[COMPLICATION.RANGED_VALUE_MIN])), 0.01, 1)"/></Line>
                     <Variant mode="AMBIENT" target="alpha" value="0"/>
                 </PartDraw>
             </Complication>
         </ComplicationSlot>
-        <ComplicationSlot slotId="2" name="status" displayName="@string/slot_status" supportedTypes="RANGED_VALUE SHORT_TEXT" x="93" y="316" width="128" height="58">
+        <ComplicationSlot slotId="2" name="status" displayName="@string/slot_status" supportedTypes="RANGED_VALUE SHORT_TEXT" x="95" y="310" width="132" height="52">
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="RANGED_VALUE" primaryProvider="app.fieldtick/app.fieldtick.wear.surfaces.StatusComplicationService" primaryProviderType="RANGED_VALUE"/>
-            <BoundingRoundBox x="0" y="0" width="128" height="58" cornerRadius="18"/>
+            <BoundingRoundBox x="0" y="0" width="132" height="52" cornerRadius="18"/>
             <Complication type="RANGED_VALUE">
-                <PartText name="title" x="0" y="0" width="128" height="24">
-                    <Text align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
-                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
-                        </Font>
-                    </Text>
-                    <Variant mode="AMBIENT" target="alpha" value="200"/>
-                </PartText>
                 <Condition>
                     <Expressions>
                         <Expression name="l1"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] > 0.5 && [COMPLICATION.RANGED_VALUE_VALUE] < 1.5]]></Expression>
                         <Expression name="l2"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] > 1.5 && [COMPLICATION.RANGED_VALUE_VALUE] < 2.5]]></Expression>
                         <Expression name="l3"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] > 2.5 && [COMPLICATION.RANGED_VALUE_VALUE] < 3.5]]></Expression>
                         <Expression name="l4"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] > 3.5 && [COMPLICATION.RANGED_VALUE_VALUE] < 4.5]]></Expression>
-                        <Expression name="l5"><![CDATA[[COMPLICATION.RANGED_VALUE_VALUE] > 4.5 && [COMPLICATION.RANGED_VALUE_VALUE] < 5.5]]></Expression>
                     </Expressions>
                     <Compare expression="l1">
-                        <PartText name="value" x="0" y="22" width="128" height="32">
+                        <PartText name="value" x="0" y="11" width="132" height="30">
                             <Text align="CENTER" ellipsis="TRUE">
-                                <Font family="SYNC_TO_DEVICE" size="26" color="#FFC531" weight="NORMAL">
+                                <Font family="SYNC_TO_DEVICE" size="22" color="#FFC531" weight="NORMAL">
                                     <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
                                 </Font>
                             </Text>
                         </PartText>
                     </Compare>
                     <Compare expression="l2">
-                        <PartText name="value" x="0" y="22" width="128" height="32">
+                        <PartText name="value" x="0" y="11" width="132" height="30">
                             <Text align="CENTER" ellipsis="TRUE">
-                                <Font family="SYNC_TO_DEVICE" size="26" color="#FF8A3D" weight="NORMAL">
+                                <Font family="SYNC_TO_DEVICE" size="22" color="#FF8A3D" weight="NORMAL">
                                     <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
                                 </Font>
                             </Text>
                         </PartText>
                     </Compare>
                     <Compare expression="l3">
-                        <PartText name="value" x="0" y="22" width="128" height="32">
+                        <PartText name="value" x="0" y="11" width="132" height="30">
                             <Text align="CENTER" ellipsis="TRUE">
-                                <Font family="SYNC_TO_DEVICE" size="26" color="#FF4040" weight="NORMAL">
+                                <Font family="SYNC_TO_DEVICE" size="22" color="#FF4040" weight="NORMAL">
                                     <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
                                 </Font>
                             </Text>
                         </PartText>
                     </Compare>
                     <Compare expression="l4">
-                        <PartText name="value" x="0" y="22" width="128" height="32">
+                        <PartText name="value" x="0" y="11" width="132" height="30">
                             <Text align="CENTER" ellipsis="TRUE">
-                                <Font family="SYNC_TO_DEVICE" size="26" color="#C9A0FF" weight="NORMAL">
-                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
-                                </Font>
-                            </Text>
-                        </PartText>
-                    </Compare>
-                    <Compare expression="l5">
-                        <PartText name="value" x="0" y="22" width="128" height="32">
-                            <Text align="CENTER" ellipsis="TRUE">
-                                <Font family="SYNC_TO_DEVICE" size="26" color="#8B9298" weight="NORMAL">
+                                <Font family="SYNC_TO_DEVICE" size="22" color="#C9A0FF" weight="NORMAL">
                                     <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
                                 </Font>
                             </Text>
                         </PartText>
                     </Compare>
                     <Default>
-                        <PartText name="value" x="0" y="22" width="128" height="32">
+                        <PartText name="value" x="0" y="11" width="132" height="30">
                             <Text align="CENTER" ellipsis="TRUE">
-                                <Font family="SYNC_TO_DEVICE" size="26" color="#3DDC97" weight="NORMAL">
+                                <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.9]" weight="NORMAL">
                                     <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
                                 </Font>
                             </Text>
@@ -393,65 +359,41 @@
                 </Condition>
             </Complication>
             <Complication type="SHORT_TEXT">
-                <PartText name="title" x="0" y="0" width="128" height="24">
+                <PartText name="value" x="0" y="11" width="132" height="30">
                     <Text align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
-                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
-                        </Font>
-                    </Text>
-                    <Variant mode="AMBIENT" target="alpha" value="200"/>
-                </PartText>
-                <PartText name="value" x="0" y="22" width="128" height="32">
-                    <Text align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" size="26" color="[CONFIGURATION.theme.0]" weight="NORMAL">
+                        <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.9]" weight="NORMAL">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
                         </Font>
                     </Text>
                 </PartText>
             </Complication>
         </ComplicationSlot>
-        <ComplicationSlot slotId="1" name="dose" displayName="@string/slot_dose" supportedTypes="SHORT_TEXT RANGED_VALUE" x="229" y="316" width="128" height="58">
+        <ComplicationSlot slotId="1" name="dose" displayName="@string/slot_dose" supportedTypes="SHORT_TEXT RANGED_VALUE" x="223" y="310" width="132" height="52">
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="SHORT_TEXT" primaryProvider="app.fieldtick/app.fieldtick.wear.surfaces.CumulativeDoseComplicationService" primaryProviderType="SHORT_TEXT"/>
-            <BoundingRoundBox x="0" y="0" width="128" height="58" cornerRadius="18"/>
+            <BoundingRoundBox x="0" y="0" width="132" height="52" cornerRadius="18"/>
             <Complication type="SHORT_TEXT">
-                <PartText name="title" x="0" y="0" width="128" height="24">
+                <PartText name="value" x="0" y="11" width="132" height="30">
                     <Text align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
-                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
-                        </Font>
-                    </Text>
-                    <Variant mode="AMBIENT" target="alpha" value="200"/>
-                </PartText>
-                <PartText name="value" x="0" y="22" width="128" height="32">
-                    <Text align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" size="26" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                        <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.9]" weight="NORMAL">
+                            <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                         </Font>
                     </Text>
                 </PartText>
             </Complication>
             <Complication type="RANGED_VALUE">
-                <PartText name="title" x="0" y="0" width="128" height="24">
+                <PartText name="value" x="0" y="11" width="132" height="30">
                     <Text align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.1]" weight="NORMAL">
-                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]"/></Template>
-                        </Font>
-                    </Text>
-                    <Variant mode="AMBIENT" target="alpha" value="200"/>
-                </PartText>
-                <PartText name="value" x="0" y="22" width="128" height="32">
-                    <Text align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" size="26" color="[CONFIGURATION.theme.0]" weight="NORMAL">
-                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template>
+                        <Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.theme.9]" weight="NORMAL">
+                            <Template>%s %s<Parameter expression="[COMPLICATION.TEXT]"/><Parameter expression="[COMPLICATION.TITLE]"/></Template>
                         </Font>
                     </Text>
                 </PartText>
-                <PartDraw name="gauge_track" x="0" y="0" width="128" height="58">
-                    <Line startX="19" startY="55" endX="109" endY="55"><Stroke color="[CONFIGURATION.theme.3]" thickness="2" cap="ROUND"/></Line>
+                <PartDraw name="gauge_track" x="0" y="0" width="132" height="52">
+                    <Line startX="31" startY="42" endX="101" endY="42"><Stroke color="[CONFIGURATION.theme.3]" thickness="1.6" cap="ROUND"/></Line>
                     <Variant mode="AMBIENT" target="alpha" value="0"/>
                 </PartDraw>
-                <PartDraw name="gauge_lit" x="0" y="0" width="128" height="58">
-                    <Line startX="19" startY="55" endX="20" endY="55"><Stroke color="[CONFIGURATION.theme.4]" thickness="2" cap="ROUND"/><Transform target="endX" value="19 + 90 * clamp((([COMPLICATION.RANGED_VALUE_VALUE]-[COMPLICATION.RANGED_VALUE_MIN])/([COMPLICATION.RANGED_VALUE_MAX]-[COMPLICATION.RANGED_VALUE_MIN])), 0.01, 1)"/></Line>
+                <PartDraw name="gauge_lit" x="0" y="0" width="132" height="52">
+                    <Line startX="31" startY="42" endX="32" endY="42"><Stroke color="[CONFIGURATION.theme.2]" thickness="1.6" cap="ROUND"/><Transform target="endX" value="31 + 70 * clamp((([COMPLICATION.RANGED_VALUE_VALUE]-[COMPLICATION.RANGED_VALUE_MIN])/([COMPLICATION.RANGED_VALUE_MAX]-[COMPLICATION.RANGED_VALUE_MIN])), 0.01, 1)"/></Line>
                     <Variant mode="AMBIENT" target="alpha" value="0"/>
                 </PartDraw>
             </Complication>

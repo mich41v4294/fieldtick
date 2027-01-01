@@ -3,7 +3,7 @@ Novinky v 0.3.0
 - Porovnání dávky s běžnými zdroji, např. s rentgenem hrudníku nebo letem
 - Export záznamu bGeigie pro Safecast
 - Dávkový příkon s nejistotou
-- Jednotný vzhled; barvy úrovní čitelné ve světlém, tmavém i černém motivu
+- Jednotný vzhled; barvy úrovní čitelné v každém motivu
 - Stabilnější připojení RadiaCode; šum GPS nepřidává vzdálenost
 - Mapa: LiDAR podle státních hranic, geologie, velké plochy k prohledání
-- Opravy chyb
+- Nový klasický ciferník, pozadí, noční režim

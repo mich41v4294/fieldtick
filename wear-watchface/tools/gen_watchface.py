@@ -44,12 +44,12 @@ DATE = "#D5D9DD"
 # themes are low-blue (a dark-adapted eye stays adapted), never brighter than needed, hide the seconds line and cover the
 # chosen background with pure black (OLED: no lit pixels but the content). Alarm level colours (band, badge, status, gauges)
 # stay the palette's level colours on purpose: an alarm must be recognisable at night too.
-THEME_SLOTS = ("time", "label", "hour_tick", "minute_tick", "accent", "hand", "seconds", "cover", "date")
+THEME_SLOTS = ("time", "label", "hour_tick", "minute_tick", "accent", "hand", "seconds", "cover", "date", "dim")
 THEMES = {
     # id: colours in THEME_SLOTS order. "cover" is the night background (transparent by day).
-    "day": [VALUE, LABEL, HOUR_TICK, MIN_TICK, DOSE_BLUE, HAND, CLASSIC_ACCENT, "#00000000", DATE],
-    "night_red": ["#DB4B3D", "#D0493E", "#A8382F", "#4A1A16", "#B83A30", "#DB4B3D", "#00000000", "#FF000000", "#D0493E"],
-    "night_amber": ["#D98E1F", "#B8781A", "#8F5C14", "#3B260A", "#C07A1C", "#D98E1F", "#00000000", "#FF000000", "#B8781A"],
+    "day": [VALUE, LABEL, HOUR_TICK, MIN_TICK, DOSE_BLUE, HAND, CLASSIC_ACCENT, "#00000000", DATE, LABEL_AMB],
+    "night_red": ["#DB4B3D", "#D0493E", "#A8382F", "#4A1A16", "#B83A30", "#DB4B3D", "#00000000", "#FF000000", "#D0493E", "#B03A30"],
+    "night_amber": ["#D98E1F", "#B8781A", "#8F5C14", "#3B260A", "#C07A1C", "#D98E1F", "#00000000", "#FF000000", "#B8781A", "#A56D17"],
 }
 # Backgrounds (all dark, AMOLED friendly; drawn in interactive mode only, ambient is black).
 BACKGROUNDS = ("black", "graphite", "glow", "navy", "forest", "sunburst")
@@ -64,7 +64,8 @@ def T(slot):
     """Colour reference of a theme slot."""
     return f"[CONFIGURATION.theme.{THEME_SLOTS.index(slot)}]"
 SZ_LABEL, SZ_CHIP, SZ_GAUGE, SZ_STATUS = 22, 32, 34, 22
-CLASSIC_TIME_SIZE, CLASSIC_TIME_FAMILY = 104, "sans-serif-light"
+CLASSIC_TIME_SIZE, CLASSIC_TIME_FAMILY = 108, "sans-serif-thin"
+SZ_QUIET = 22  # the quiet complication text of the Classic face (11 dp-equivalent, the smallest legible size)
 LABEL_ALPHA_AMB = 200
 # The Wear OS system tray (ongoing-activity icon, notification dot, battery) overlays the bottom of every face
 # from about y=400 (450 frame): no slot content below TRAY_TOP.
@@ -606,71 +607,95 @@ def classic():
     x.open('<Scene backgroundColor="#ff000000">')
     background_layer(x)
 
-    # Perimeter: 48 fine minute ticks, 12 hour ticks (the quarters heavier), a hairline circle with the seconds line on it.
-    R_OUT, R_MIN, R_HOUR, R_QUARTER, R_SEC = 215, 208.5, 196, 192, 184
+    # Perimeter: fine dim minute ticks, long hairline hour ticks, a double index at 12, none at 6 (the system tray sits
+    # there), a hairline circle with a short champagne dash that travels along it with the seconds.
+    R_OUT, R_MIN, R_HOUR, R_SEC = 215, 209, 190, 182
     part_draw(x, "minute_ticks", lambda: [
-        line(x, *polar(R_OUT, i * 6), *polar(R_MIN, i * 6), T("hour_tick"), 1.3, "BUTT") for i in range(60) if i % 5],
+        line(x, *polar(R_OUT, i * 6), *polar(R_MIN, i * 6), T("minute_tick"), 1.0, "BUTT") for i in range(60) if i % 5],
         ambient_alpha=0)
-    part_draw(x, "hour_ticks", lambda: [
-        line(x, *polar(R_OUT, i * 30), *polar(R_QUARTER if i % 3 == 0 else R_HOUR, i * 30), T("hour_tick"),
-             5.5 if i % 3 == 0 else 3.6, "BUTT") for i in range(12)], ambient_alpha=150)
+
+    def hour_ticks():
+        for i in range(12):
+            if i == 6:
+                continue
+            if i == 0:  # double index
+                for off in (-3.2, 3.2):
+                    sx, sy = polar(R_OUT, off * 0.9)
+                    ex, ey = polar(R_HOUR - 4, off * 0.9)
+                    line(x, sx, sy, ex, ey, T("hour_tick"), 2.4, "BUTT")
+            else:
+                line(x, *polar(R_OUT, i * 30), *polar(R_HOUR, i * 30), T("hour_tick"), 1.8, "BUTT")
+    part_draw(x, "hour_ticks", hour_ticks, ambient_alpha=150)
     part_draw(x, "seconds_track", lambda: x.add(
         f'<Ellipse x="{f(C - R_SEC)}" y="{f(C - R_SEC)}" width="{f(2 * R_SEC)}" height="{f(2 * R_SEC)}">'
-        f'<Stroke color="{T("minute_tick")}" thickness="1"/></Ellipse>'), ambient_alpha=0)
+        f'<Stroke color="{T("minute_tick")}" thickness="0.8"/></Ellipse>'), ambient_alpha=0)
     part_draw(x, "seconds", lambda: x.add(
-        f'<Arc centerX="{C}" centerY="{C}" width="{f(2 * R_SEC)}" height="{f(2 * R_SEC)}" startAngle="0" endAngle="1">'
-        f'<Stroke color="{T("seconds")}" thickness="2.4" cap="ROUND"/>'
-        f'<Transform target="endAngle" value="1 + [SECOND] * 6"/></Arc>'), ambient_alpha=0)
+        f'<Arc centerX="{C}" centerY="{C}" width="{f(2 * R_SEC)}" height="{f(2 * R_SEC)}" startAngle="0" endAngle="4">'
+        f'<Stroke color="{T("seconds")}" thickness="2.2" cap="ROUND"/>'
+        f'<Transform target="startAngle" value="[SECOND] * 6 - 1"/>'
+        f'<Transform target="endAngle" value="[SECOND] * 6 + 3"/></Arc>'), ambient_alpha=0)
 
-    # Time (slim numerals) and the date under it.
-    x.open('<DigitalClock x="40" y="150" width="370" height="112">')
-    x.open('<TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="370" height="112">')
+    # Time (thin numerals) and the date under it.
+    x.open('<DigitalClock x="40" y="138" width="370" height="116">')
+    x.open('<TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="370" height="116">')
     x.add('<Variant mode="AMBIENT" target="alpha" value="200"/>')
     x.open(font(CLASSIC_TIME_SIZE, T("time"), "NORMAL", CLASSIC_TIME_FAMILY) + ">")
     x.close("Font")
     x.close("TimeText")
     x.close("DigitalClock")
-    text_part(x, "date", 100, 262, 250, 30, ("%s %d %s", ["[DAY_OF_WEEK_S]", "[DAY]", "[MONTH_S]"]), 24, T("date"), None,
+    text_part(x, "date", 100, 250, 250, 30, ("%s %d %s", ["[DAY_OF_WEEK_S]", "[DAY]", "[MONTH_S]"]), SZ_QUIET, T("dim"), None,
               ambient_alpha=200)
 
-    # Quiet complications: a small grey title over the value, nothing else. Ranged values add a hairline gauge.
-    def quiet(w, h, value_size, ranged):
+    # Quiet complications, like engravings: one dim line, the value with its unit as a suffix, no title, no box. Ranged
+    # values add a short hairline gauge under the text. Empty slots draw nothing; their tap target stays.
+    def quiet(w, h, with_unit, ranged):
         def body():
-            text_part(x, "title", 0, 0, w, 24, ("%s", ["[COMPLICATION.TITLE]"]), SZ_LABEL, T("label"), LABEL_AMB,
-                      ambient_alpha=LABEL_ALPHA_AMB)
-            text_part(x, "value", 0, 22, w, h - 26, ("%s", ["[COMPLICATION.TEXT]"]), value_size, T("time"), VALUE_AMB)
+            fmt, params = ("%s %s", ["[COMPLICATION.TEXT]", "[COMPLICATION.TITLE]"]) if with_unit else ("%s", ["[COMPLICATION.TEXT]"])
+            text_part(x, "value", 0, (h - 30) / 2, w, 30, (fmt, params), SZ_QUIET, T("dim"), VALUE_AMB)
             if ranged:
-                gw = min(w - 30, 90)
+                gw = min(w - 40, 70)
                 gx = (w - gw) / 2
-                part_draw(x, "gauge_track", lambda: line(x, gx, h - 3, gx + gw, h - 3, T("minute_tick"), 2), ambient_alpha=0,
+                gy = (h - 30) / 2 + 31
+                part_draw(x, "gauge_track", lambda: line(x, gx, gy, gx + gw, gy, T("minute_tick"), 1.6), ambient_alpha=0,
                           box=(0, 0, w, h))
                 part_draw(x, "gauge_lit", lambda: x.add(
-                    f'<Line startX="{f(gx)}" startY="{h - 3}" endX="{f(gx + 1)}" endY="{h - 3}">'
-                    f'<Stroke color="{T("accent")}" thickness="2" cap="ROUND"/>'
+                    f'<Line startX="{f(gx)}" startY="{f(gy)}" endX="{f(gx + 1)}" endY="{f(gy)}">'
+                    f'<Stroke color="{T("hour_tick")}" thickness="1.6" cap="ROUND"/>'
                     f'<Transform target="endX" value="{f(gx)} + {f(gw)} * clamp({FRACTION}, 0.01, 1)"/></Line>'),
                     ambient_alpha=0, box=(0, 0, w, h))
         return body
 
     def quiet_status(w, h):
+        """Dim word while normal (levels 0 and 5), the level colour only for a real alarm (1..4)."""
         def body():
-            text_part(x, "title", 0, 0, w, 24, ("%s", ["[COMPLICATION.TITLE]"]), SZ_LABEL, T("label"), LABEL_AMB,
-                      ambient_alpha=LABEL_ALPHA_AMB)
-
-            def emit(colour):
-                text_part(x, "value", 0, 22, w, h - 26, ("%s", ["[COMPLICATION.TEXT]"]), 26, colour, colour)
-            level_condition(x, emit)
+            x.open("<Condition>")
+            x.open("<Expressions>")
+            for code in (1, 2, 3, 4):
+                x.add(f'<Expression name="l{code}"><![CDATA[{V} > {code - 0.5} && {V} < {code + 0.5}]]></Expression>')
+            x.close("Expressions")
+            for code in (1, 2, 3, 4):
+                x.open(f'<Compare expression="l{code}">')
+                text_part(x, "value", 0, (h - 30) / 2, w, 30, ("%s", ["[COMPLICATION.TEXT]"]), SZ_QUIET, LEVEL_COLOURS[code],
+                          LEVEL_COLOURS[code])
+                x.close("Compare")
+            x.open("<Default>")
+            text_part(x, "value", 0, (h - 30) / 2, w, 30, ("%s", ["[COMPLICATION.TEXT]"]), SZ_QUIET, T("dim"), VALUE_AMB)
+            x.close("Default")
+            x.close("Condition")
         return body
 
-    rw, rh = 180, 62
-    slot(x, 0, "dose_rate", "slot_dose_rate", (135, 66, rw, rh), ["SHORT_TEXT", "RANGED_VALUE"], P_RATE, "SHORT_TEXT",
-         {"SHORT_TEXT": quiet(rw, rh, 32, False), "RANGED_VALUE": quiet(rw, rh, 32, True)},
-         shape=f'<BoundingRoundBox x="0" y="0" width="{rw}" height="{rh}" cornerRadius="20"/>')
-    bw, bh = 128, 58
-    slot(x, 2, "status", "slot_status", (93, 316, bw, bh), ["RANGED_VALUE", "SHORT_TEXT"], P_STATUS, "RANGED_VALUE",
-         {"RANGED_VALUE": quiet_status(bw, bh), "SHORT_TEXT": quiet(bw, bh, 26, False)},
+    rw, rh = 190, 44
+    slot(x, 0, "dose_rate", "slot_dose_rate", (C - rw / 2, 78, rw, rh), ["SHORT_TEXT", "RANGED_VALUE"], P_RATE, "SHORT_TEXT",
+         {"SHORT_TEXT": quiet(rw, rh, True, False), "RANGED_VALUE": quiet(rw, rh, True, True)},
+         shape=f'<BoundingRoundBox x="0" y="0" width="{rw}" height="{rh}" cornerRadius="18"/>')
+    bw, bh = 132, 52
+    sx_, sy_ = polar(128, 210)
+    dx_, dy_ = polar(128, 150)
+    slot(x, 2, "status", "slot_status", (round(sx_ - bw / 2), round(sy_ - bh / 2), bw, bh), ["RANGED_VALUE", "SHORT_TEXT"], P_STATUS, "RANGED_VALUE",
+         {"RANGED_VALUE": quiet_status(bw, bh), "SHORT_TEXT": quiet(bw, bh, False, False)},
          shape=f'<BoundingRoundBox x="0" y="0" width="{bw}" height="{bh}" cornerRadius="18"/>')
-    slot(x, 1, "dose", "slot_dose", (229, 316, bw, bh), ["SHORT_TEXT", "RANGED_VALUE"], P_DOSE, "SHORT_TEXT",
-         {"SHORT_TEXT": quiet(bw, bh, 26, False), "RANGED_VALUE": quiet(bw, bh, 26, True)},
+    slot(x, 1, "dose", "slot_dose", (round(dx_ - bw / 2), round(dy_ - bh / 2), bw, bh), ["SHORT_TEXT", "RANGED_VALUE"], P_DOSE, "SHORT_TEXT",
+         {"SHORT_TEXT": quiet(bw, bh, True, False), "RANGED_VALUE": quiet(bw, bh, True, True)},
          shape=f'<BoundingRoundBox x="0" y="0" width="{bw}" height="{bh}" cornerRadius="18"/>')
     level_band(x, 3, width=5)
     level_badge(x, 4, (358, 204, 46, 42))

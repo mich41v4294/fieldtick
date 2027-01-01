@@ -51,8 +51,14 @@ class WatchFaceColoursTest {
         for (face in faces) {
             assertWithMessage(face.path).that(face.isFile).isTrue()
             val xml = face.readText().uppercase()
-            for (level in AlarmLevel.entries) assertWithMessage("${face.parentFile.parentFile.parentFile.name} $level").that(xml).contains(hex(WatchPalette.level(level)))
-            assertThat(xml).contains(hex(WatchPalette.NO_DATA))
+            val name = face.parentFile.parentFile.parentFile.name
+            // The Classic face shows a normal and a no-data status as dim text (themed); only real alarms use level colours.
+            val quiet = name == "classic"
+            for (level in AlarmLevel.entries) {
+                if (quiet && level == AlarmLevel.NONE) continue
+                assertWithMessage("$name $level").that(xml).contains(hex(WatchPalette.level(level)))
+            }
+            if (!quiet) assertThat(xml).contains(hex(WatchPalette.NO_DATA))
         }
     }
 
@@ -74,11 +80,11 @@ class WatchFaceColoursTest {
     fun `night themes are low blue and their text reads on black`() {
         val themes = themes()
         assertThat(themes.keys).containsExactly("day", "night_red", "night_amber").inOrder()
-        assertThat(themes.filterKeys { it != "day" }.values.map { it.size }.distinct()).containsExactly(9)
+        assertThat(themes.filterKeys { it != "day" }.values.map { it.size }.distinct()).containsExactly(10)
         for (id in listOf("night_red", "night_amber")) {
             val colours = themes.getValue(id)
-            // Slots: 0 time, 1 label, 2 hour tick, 3 minute tick, 4 accent, 5 hand, 6 seconds (hidden), 7 cover, 8 date.
-            for (slot in listOf(0, 1, 2, 3, 4, 5, 8)) {
+            // Slots: 0 time, 1 label, 2 hour tick, 3 minute tick, 4 accent, 5 hand, 6 seconds (hidden), 7 cover, 8 date, 9 dim.
+            for (slot in listOf(0, 1, 2, 3, 4, 5, 8, 9)) {
                 val c = colours[slot].removePrefix("#")
                 val r = c.substring(0, 2).toInt(16)
                 val g = c.substring(2, 4).toInt(16)

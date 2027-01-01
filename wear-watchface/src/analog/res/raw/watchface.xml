@@ -5,9 +5,9 @@
     <Metadata key="PREVIEW_TIME" value="10:09:30"/>
     <UserConfigurations>
         <ColorConfiguration id="theme" displayName="@string/config_theme" defaultValue="day">
-            <ColorOption id="day" displayName="@string/theme_day" colors="#F2F3F5 #C4C9CE #8B9298 #2A2E31 #7FD3FF #E8EAED #C9A45C #00000000 #D5D9DD"/>
-            <ColorOption id="night_red" displayName="@string/theme_night_red" colors="#DB4B3D #D0493E #A8382F #4A1A16 #B83A30 #DB4B3D #00000000 #FF000000 #D0493E"/>
-            <ColorOption id="night_amber" displayName="@string/theme_night_amber" colors="#D98E1F #B8781A #8F5C14 #3B260A #C07A1C #D98E1F #00000000 #FF000000 #B8781A"/>
+            <ColorOption id="day" displayName="@string/theme_day" colors="#F2F3F5 #C4C9CE #8B9298 #2A2E31 #7FD3FF #E8EAED #C9A45C #00000000 #D5D9DD #9AA0A6"/>
+            <ColorOption id="night_red" displayName="@string/theme_night_red" colors="#DB4B3D #D0493E #A8382F #4A1A16 #B83A30 #DB4B3D #00000000 #FF000000 #D0493E #B03A30"/>
+            <ColorOption id="night_amber" displayName="@string/theme_night_amber" colors="#D98E1F #B8781A #8F5C14 #3B260A #C07A1C #D98E1F #00000000 #FF000000 #B8781A #A56D17"/>
         </ColorConfiguration>
         <ListConfiguration id="background" displayName="@string/config_background" defaultValue="black">
             <ListOption id="black" displayName="@string/bg_black"/>

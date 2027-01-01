@@ -22,6 +22,7 @@ Live reading
 Spectrum and measurements
 - Gamma spectrum with peaks and U, Th and K line markers
 - Spectra recorded along the walk: a spectrogram, the spectrum of any stretch, and the track coloured by U, Th and K
+- Tap a peak or an isotope marker for offline facts: half-life, decay chain, typical sources
 - An indicative isotope hint, and a standard rock measurement that counts until the result settles
 - A rock catalogue with photos, filters, side-by-side comparison and a printable mineral sheet
 
@@ -30,9 +31,10 @@ Maps, sessions and finds
 - Optional geology overlay with tap to identify the rock unit (Macrostrat, online)
 - LiDAR terrain overlay for 15 regions, such as Czechia, Slovakia, Poland and Germany
 - Sessions with a dose-rate chart, hotspots and the track, and a timeline to play the walk back on the map
+- Dose log per period, with the dose set beside the natural background and everyday reference doses
 - Finds with photo, notes and a shareable card that blurs the place
 - Quick capture on the Live screen: photo, voice note and name without leaving the reading
-- Import and export of GPX, CSV and other common formats
+- Import and export of GPX, CSV and other common formats, including a Safecast-ready bGeigie log
 
 Wear OS
 - Live value and gauge, quick actions, a tile, complications and watch faces

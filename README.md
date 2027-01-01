@@ -123,7 +123,7 @@ Found a bug, missing a feature, or own a detector FieldTick does not support yet
 - **Spectrum:**
   - live and saved spectra;
   - the spectrum recorded along the walk: a spectrogram of the session, the spectrum of any stretch (summed) with total energy, the track coloured by U, Th and K, and `.rcspg` spectrogram export and import;
-  - isotope markers;
+  - isotope markers; tap a peak or a marker for offline facts (half-life, decay mode, strongest gamma lines, the decay chain, typical sources; nothing is downloaded);
   - an *indicative* K / U / Th hint.
 - **Export and sharing:**
   - RadiaCode `.rctrk` track and spectrum XML, N42, CSV, GPX, KML, GeoJSON, and a Safecast-ready bGeigie `.LOG` that you upload yourself (no network request);
@@ -144,6 +144,7 @@ Found a bug, missing a feature, or own a detector FieldTick does not support yet
 - **Quick capture on Live:** *Mark find* opens a small panel above the toolbar and leaves the dose rate and Record, Stop and Mark find in reach. Without leaving Live you can add a photo (camera or gallery), record a voice note, type a name and choose who can see the find (Private, Group or Shareable; Group is the default during an outing). Every change is saved at once, there is no Save button; *Done*, Back or marking another find closes or switches it, *Open details* goes to the full find page, and *Undo* deletes the find for ten seconds. The panel shows the live dose rate and level next to the dose captured with the find, scrolls inside itself at large font sizes, and is a side card on tablets and unfolded foldables. It stays open after a rotation. Finds marked from the Quick Settings tile, the watch, the earbuds or car mode stay one touch and open no panel.
 - **Voice notes on finds:** record a spoken note on a find, right after you mark it or later on its page: tap to start and stop, or hold the button like a walkie-talkie (up to 2 minutes each, several per find). The app pauses its ticks and routine speech while you talk, plays notes back with a seek bar, and can optionally turn one into text with Android's on-device speech recognition, so nothing leaves the phone. Notes are stored privately, are part of backups, and go into a shared trip only if you tick "Include voice notes".
 - **Share a trip with friends, no server:** *Share trip…* packs one or several walks with their finds (and optionally photos without GPS metadata, and spectra) into a single `.fieldtick` file you send with any app. Positions are exact by default for friends, or rounded to about 100 m for wider sharing, and the start and end of each walk can be trimmed off; the file never contains a detector serial or any account. A friend opens it in FieldTick, sees a preview and either merges it into their records (private, marked "From …", deduplicated by UUID) or only shows it as a layer on the map. See [docs/IMPORT_FORMATS.md](docs/IMPORT_FORMATS.md#shared-trips-fieldtick).
+- **Dose log and comparisons:** the dose you have collected over a period you choose (Settings › Dose log), compared with the natural background and, in the Dose log and in every session, with everyday reference doses (a banana, a chest X-ray, a flight; approximate effective doses, all bundled, see [docs/design/DOSE_COMPARISONS.md](docs/design/DOSE_COMPARISONS.md)). Optional personal day, month and year levels send one notification each when reached; they are your own reference, not a limit.
 - **Check-source log:** Settings › Detector › Check source tracks whether a detector still reads the same on a reference source of your choice (a thoriated welding rod, a uraninite sample, potassium salt). *Run check* is guided: a background, then the source in the same place, counted until the net rate reaches your target uncertainty (3 % by default) or a time cap, with the live uncertainty on screen. Each detector and source gets a history chart with ±2σ error bars and its reference (the mean of the first runs, optionally corrected for the source's half-life), and a run that is off the reference is flagged in plain, factual words ("Reading 14 % below this source's reference (beyond expected statistical spread)"), never as a verdict on the detector's health. An opt-in reminder (every 30 days by default) notifies you when a check is due, the log is exported as CSV and is part of backups. See [docs/measurement/CHECK_SOURCE.md](docs/measurement/CHECK_SOURCE.md).
 - **Share / Open-With Import Hub:** share or open FieldTick backup ZIPs, RadiaCode tracks (`.rctrk` TSV/JSON), Safecast bGeigie logs (`.LOG`, checksum-validated), spectrum XML (RadiaCode/BecqMoni and ANSI N42.42), detector settings snapshots (`.fieldtick-settings.json`), app settings (`.fieldtick-app-settings.json`), detector configs (`fieldtick.detector-config`), and photos directly into FieldTick with safe content sniffing and previews. See [docs/IMPORT_FORMATS.md](docs/IMPORT_FORMATS.md).
 - **Integrations (opt-in):** stable **v1** JSON contract for automation and dashboards.
@@ -363,22 +364,27 @@ The app includes **detector simulators**: during onboarding choose "Try with sim
 
 | Module | Purpose |
 |---|---|
-| `core/detector`, `core/detector-testkit` | Vendor-neutral driver API, transports, capabilities and conformance tests |
-| `core/detector-*`, `core/audiopulse-android` | Registered detector drivers and audio-input driver; see the generated list above |
+| `core/lang`, `core/codec`, `core/json`, `core/geo`, `core/appinfo`, `core/net`, `core/prefs`, `core/android` | Small shared bases: Kotlin helpers, byte, hex, checksum, CSV and XML codecs, the JSON writer and reader, geo maths and projections, app identity and User-Agent, HTTP client and request pacing, the preferences store, Android helpers |
+| `core/detector`, `core/detector-testkit`, `core/capture` | Vendor-neutral driver API, transports, capabilities, conformance tests and the raw-capture format |
+| `core/detector-*`, `core/audiopulse`, `core/audiopulse-android`, `core/audiologic` | Registered detector drivers and the audio-input driver; see the generated list above |
 | `core/protocol` | RadiaCode protocol, data decoding and simulator; an implementation detail of the RadiaCode driver |
-| `core/signal`, `core/alarms` | Statistics (background, σ, hotspots, rock measurement, isotope hints) and the alarm engine |
+| `core/signal`, `core/alarms` | Statistics (background, σ, hotspots, rock measurement, isotope hints, nuclide facts) and the alarm engine |
 | `core/audio`, `core/data`, `core/location`, `core/export` | Audio and speech, database and settings, GNSS, file formats |
+| `core/terrain`, `core/geosearch` | Elevation sources for the sweep planner, offline and online place search, map link parsing |
+| `core/group`, `core/group-transport-*`, `core/spake2` | Group mode: end-to-end encrypted sync, Nearby and LAN transports, invite key agreement |
+| `core/integration-*`, `core/drive*`, `core/adb`, `core/car`, `core/fuzz` | MQTT and broadcast integration schema, optional Google Drive backup, watch install over ADB, Android Auto, fuzz targets |
 | `core/brother` | Brother QL/PT raster protocol, model and media tables, label layout in printer dots, print-job runner (pure Kotlin) |
 | `core/qr` | QR codec (zxing-core), sample label IDs and `fieldtick://` links, label layout, PDF output and Brother label rendering, CameraX scanner |
 | `core/model`, `core/designsystem`, `core/wearbridge` | Shared models, theme, and the phone↔watch protocol |
 | `feature/community` | Community-data layer shared by every source: `CommunitySource` interface, polite HTTP, cache, map layer, filters, near me, detail sheet |
 | `feature/zhava`, `feature/safecast` | The Žhavá místa and Safecast sources (one interface each, registered in `app/ui/map/CommunitySources.kt`) |
-| `feature/*` | Live, map, sessions and finds, spectrum, settings |
-| `app`, `wear` | Phone app (engine, foreground service, navigation) and Wear OS app |
-| `tools/screenshot-kit`, `tools/readme-composer` | README screenshot suite: test helpers and the image composer |
-| `tools/readme-detectors` | Generates and checks the README's Supported detectors section from driver metadata |
+| `feature/*` | Live, map, sessions and finds, spectrum, settings, group, importer, detector information |
+| `app`, `wear`, `wear-watchface` | Phone app (engine, foreground service, navigation), Wear OS app and the Watch Face Format watch faces |
+| `tools/screenshot-kit`, `tools/readme-composer` | README and Play listing screenshot suite: test helpers, the image composer and the store listing templates |
+| `tools/readme-detectors` | Generates and checks every generated documentation region (detectors, schema, permissions, settings, licences, module graph) |
+| `tools/lint-rules`, `tools/capture-to-driver` | Custom lint rules for the architecture conventions; turns a raw capture into driver test fixtures |
 
-[PLAN.md](PLAN.md) has the full design notes and implementation status. [docs/RELEASING.md](docs/RELEASING.md) explains releases, signing, the screenshots and the Google Play listing assets (`./gradlew storeAssets`).
+The full module graph is in [docs/MODULES.md](docs/MODULES.md). [PLAN.md](PLAN.md) has the full design notes and implementation status. [docs/RELEASING.md](docs/RELEASING.md) explains releases, signing, the screenshots and the Google Play listing assets (`./gradlew storeAssets`).
 
 ## Not affiliated
 

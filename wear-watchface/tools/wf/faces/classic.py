@@ -4,99 +4,27 @@ from wf.common import _disc, _radial, _level_bands  # noqa: F401
 
 
 # ---------------------------------------------------------------------------------------------------------
-# Classic face: a classy digital face inside an analog-style dial. Fine bevelled tick ring (two-tone minute track, inlaid hour
-# batons, a double index at 12), quiet unlabelled complications, a hairline seconds circle with a travelling dash, a thin
-# progress sub-ring (a slot: any ranged complication) and a small dial signature. No 6 o'clock tick (the system tray sits there).
+# Classic face: the refined digital face (Material 3 Expressive). A light numerals_xl time, a precise perimeter of edge-hugging ticks
+# (minute and hour ticks, a double index at 12, nothing at 6 under the system tray), a hairline seconds track with a travelling accent
+# dash, the date as a label, quiet complications (dose rate as arc text along the top, the dose as one small pill and the status as arc text at the lower left) and the
+# thin progress sub-ring as an edge-arc rim gauge at the bottom. No signature: the perimeter and the arc text are the ornament.
+# Ambient: the time and the date stay, ticks thin out to the hour indices, everything else is hairline or hidden.
 # ---------------------------------------------------------------------------------------------------------
 
-# Time per font option: (size, weight, letter spacing in em (not drawn: letterSpacing needs WFF v5), y offset). Tuned so that every option looks deliberate: the thin and
-# condensed families are tall and light, the mono family is wide and gets a smaller size.
-TIME_STYLE = {
-    "flex": (108, "LIGHT", -0.02, 0),
-    "system": (104, "LIGHT", -0.02, 0),
-    "thin": (108, "NORMAL", -0.01, -2),
-    "light": (108, "NORMAL", -0.02, 0),
-    "condensed": (120, "NORMAL", 0.0, -2),
-    "serif": (100, "NORMAL", -0.01, 2),
-    "mono": (88, "LIGHT", -0.04, 4),
-}
-# Small text (date, signature) weight / tracking per font.
-SMALL_STYLE = {"flex": ("MEDIUM", 0.10), "system": ("MEDIUM", 0.10), "thin": ("MEDIUM", 0.10), "light": ("MEDIUM", 0.10), "condensed": ("MEDIUM", 0.12),
-               "serif": ("NORMAL", 0.10), "mono": ("NORMAL", 0.02)}
-
-TIME_BOX = (35, 136, 380, 128)
+R_OUT, R_MIN, R_HOUR = 218, 211, 205   # the ticks hug the bezel inside the rim gauge (219..223): minute ticks 7 px, hour ticks 13 px
+R_SEC = 178                            # the hairline seconds track (inside the arc text)
+TIME_CY = 208
+DATE_CY = 276
 
 
-def time_block(x):
-    """The digital time, one DigitalClock per font option with its own size / weight / tracking. Ambient: dimmed (thin strokes, no fill)."""
-    bx, by, bw, bh = TIME_BOX
-
-    def clock(fid):
-        size, weight, spacing, dy = TIME_STYLE[fid]
-        family, wt = font_attrs(fid, size, "NORMAL")
-        if fid in ("system", "mono"):
-            wt = weight
-        elif fid == "flex":  # the bundled family carries its weight in the family name
-            family, wt = font_attrs(fid, size, weight)
-        x.open(f'<DigitalClock x="{bx}" y="{by + dy}" width="{bw}" height="{bh}">')
-        x.open(f'<TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="{bw}" height="{bh}">')
-        x.add('<Variant mode="AMBIENT" target="alpha" value="200"/>')
-        x.open(f'<Font family="{family}" size="{size}" color="{T("time")}" weight="{wt}">')
-        x.close("Font")
-        x.close("TimeText")
-        x.close("DigitalClock")
-    font_switch(x, clock)
-
-
-def small_text(x, name, bx, by, bw, bh, fmt, size, colour, align="CENTER", upper=True, ambient_alpha=200):
-    """Small text (date, signature): tracked capitals in the font option, [fmt] = (format, [expressions])."""
-    tpl, params = fmt
-
-    def one(fid):
-        family, wt = font_attrs(fid, size, "NORMAL")
-        weight, spacing = SMALL_STYLE[fid]
-        if fid == "flex":
-            family, wt = font_attrs(fid, size, weight)
-        elif fid != "serif" and fid != "mono":
-            wt = weight
-        x.open(f'<PartText name="{name}" x="{round(bx)}" y="{round(by)}" width="{round(bw)}" height="{round(bh)}">')
-        x.open(f'<Text align="{align}" ellipsis="TRUE">')
-        x.open(f'<Font family="{family}" size="{size}" color="{colour}" weight="{wt}">')
-        body = template(tpl, params)
-        x.add(f"<Upper>{body}</Upper>" if upper else body)
-        x.close("Font")
-        x.close("Text")
-        if ambient_alpha is not None:
-            x.add(f'<Variant mode="AMBIENT" target="alpha" value="{ambient_alpha}"/>')
-        x.close("PartText")
-    font_switch(x, one)
-
-
-def pd_alpha(x, name, body, alpha):
-    x.open(f'<PartDraw name="{name}" x="0" y="0" width="{W}" height="{W}" alpha="{alpha}">')
-    body()
-    x.add('<Variant mode="AMBIENT" target="alpha" value="0"/>')
-    x.close("PartDraw")
-
-
-def generate():
-    x = begin("classic", "DIGITAL", switches=("seconds", "date", "ticks"))
-
-    # ---- Perimeter -----------------------------------------------------------------------------------------------
-    R_OUT, R_MIN, R_HOUR, R_SEC = 215, 208.5, 193, 182
-
+def perimeter():
+    """Minute ticks (outline-variant), hour ticks (outline), a double index at 12, nothing at 6 (the tray)."""
     def minute_ticks():
         for i in range(60):
             if i % 5 == 0:
                 continue
             a = i * 6
-            line(x, *polar(R_OUT, a), *polar(R_MIN, a), T("minute_tick"), 1.2, "BUTT")
-    def minute_tips():  # lit outer tip of every minute tick: a two-tone track (label colour at alpha 200 so it stays subtle)
-        for i in range(60):
-            if i % 5:
-                line(x, *polar(R_OUT, i * 6), *polar(R_OUT - 2.4, i * 6), T("label"), 1.2, "BUTT")
-    switch(x, "ticks", lambda: part_draw(x, "minute_ticks", minute_ticks, ambient_alpha=0))
-    switch(x, "ticks", lambda: pd_alpha(x, "minute_tips", minute_tips, 200))
+            line(x_, *polar(R_OUT, a), *polar(R_MIN, a), T("minute_tick"), 1.6, "BUTT")
 
     def hour_ticks():
         for i in range(12):
@@ -104,58 +32,54 @@ def generate():
                 continue
             a = i * 30
             if i == 0:  # double index
-                for off in (-3.4, 3.4):
-                    line(x, *polar(R_OUT, off * 0.9), *polar(R_HOUR - 3, off * 0.9), T("hour_tick"), 2.6, "BUTT")
-                    line(x, *polar(R_OUT, off * 0.9), *polar(R_HOUR + 8, off * 0.9), T("time"), 1.0, "BUTT")
+                for off in (-1.6, 1.6):
+                    line(x_, *polar(R_OUT, off), *polar(R_HOUR - 1, off), T("time"), 2.6, "BUTT")
             else:
-                inner = R_HOUR - (7 if i % 3 == 0 else 0)  # quarter hours are longer
-                line(x, *polar(R_OUT, a), *polar(inner, a), T("hour_tick"), 3.4 if i % 3 == 0 else 2.6, "BUTT")
-                line(x, *polar(R_OUT, a), *polar(inner + 7, a), T("time"), 1.0, "BUTT")  # inlaid highlight
-    switch(x, "ticks", lambda: part_draw(x, "hour_ticks", hour_ticks, ambient_alpha=150))
+                inner = R_HOUR - (4 if i % 3 == 0 else 0)  # the quarter hours are a little longer
+                line(x_, *polar(R_OUT, a), *polar(inner, a), T("time") if i % 3 == 0 else T("hour_tick"), 3.0 if i % 3 == 0 else 2.4, "BUTT")
+    part_draw(x_, "minute_ticks", minute_ticks, ambient_alpha=0)
+    part_draw(x_, "hour_ticks", hour_ticks, ambient_alpha=150)
+
+
+x_ = None  # the writer of the face being generated (the perimeter helper draws into it)
+
+
+def generate():
+    global x_
+    x = x_ = begin("classic", "DIGITAL", switches=("seconds", "date", "ticks"))
+    set_ambient_transition(0.6, 0.0)
+
+    # ---- Perimeter ------------------------------------------------------------------------------------------------
+    switch(x, "ticks", perimeter)
+    layout_add("ticks", (C - 225, C - 225, W, W), "box", kind="edge", ambient_px=amb_stroke_px(11 * 13 + 2 * 13, 2.6) * 0.4)
 
     def seconds():
         part_draw(x, "seconds_track", lambda: x.add(
             f'<Ellipse x="{f(C - R_SEC)}" y="{f(C - R_SEC)}" width="{f(2 * R_SEC)}" height="{f(2 * R_SEC)}">'
-            f'<Stroke color="{T("minute_tick")}" thickness="0.8"/></Ellipse>'), ambient_alpha=0)
-        seconds_dash(x, R_SEC)
+            f'<Stroke color="{T("minute_tick")}" thickness="1"/></Ellipse>'), ambient_alpha=0, alpha=170)
+        seconds_dash(x, R_SEC, length_deg=5, thickness=3)
     switch(x, "seconds", seconds)
 
-    # ---- Time, date and signature -----------------------------------------------------------------------------------
-    time_block(x)
+    # ---- Time, date and signature ---------------------------------------------------------------------------------
+    time_text(x, 35, TIME_CY - 64, 380, 128, "numerals_xl", "time", weight="LIGHT")
+    layout_add("time", text_box("00:00", "numerals_xl", C, TIME_CY), "box", group="time", ambient_px=amb_text_px("00:00", "numerals_xl"))
 
     def date():
-        small_text(x, "weekday", 36, 252, 178, 30, ("%s", ["[DAY_OF_WEEK_S]"]), 22, T("dim"), align="END")
-        part_draw(x, "date_rule", lambda: line(x, C, 258, C, 278, T("minute_tick"), 1.4, "BUTT"), ambient_alpha=0)
-        small_text(x, "daymonth", 236, 252, 178, 30, ("%d %s", ["[DAY]", "[MONTH_S]"]), 22, T("date"), align="START")
+        date_text(x, C - 110, DATE_CY - 15, 220, 30, "label", "label", fmt=("%s %d %s", ["[DAY_OF_WEEK_S]", "[DAY]", "[MONTH_S]"]))
     switch(x, "date", date)
-    switch(x, "ticks", lambda: small_text(x, "signature", 125, 366, 200, 26, ("FIELDTICK", []), 18, T("hour_tick"),
-                                          ambient_alpha=0))
+    layout_add("date", text_box("WED 30 SEP", "label", C, DATE_CY), "box", group="date", text=("WED 30 SEP", "label", 220),
+               ambient_px=amb_text_px("WED 30 SEP", "label"))
 
-    # ---- Thin progress sub-ring (a slot): 300 degrees from 7 o'clock, open at the bottom under the tray -------------
-    R_RING, S0, SW = 176, 210, 300
-
-    def ring_body(fr):
-        def body():
-            part_draw(x, "ring_track", lambda: x.add(
-                f'<Arc centerX="{C}" centerY="{C}" width="{2 * R_RING}" height="{2 * R_RING}" startAngle="{S0}" endAngle="{S0 + SW}">'
-                f'<Stroke color="{T("minute_tick")}" thickness="2" cap="ROUND"/></Arc>'), ambient_alpha=0)
-            part_draw(x, "ring_lit", lambda: x.add(
-                f'<Arc centerX="{C}" centerY="{C}" width="{2 * R_RING}" height="{2 * R_RING}" startAngle="{S0}" endAngle="{S0 + 1}">'
-                f'<Stroke color="{T("accent")}" thickness="2.6" cap="ROUND"/>'
-                f'<Transform target="endAngle" value="{S0} + 1 + {SW - 1} * clamp({fr}, 0, 1)"/></Arc>'), ambient_alpha=0)
-        return body
-    ring_shape = (f'<BoundingArc centerX="{C}" centerY="{C}" width="{2 * (R_RING + 8)}" height="{2 * (R_RING + 8)}" thickness="16" '
-                  f'startAngle="{S0}" endAngle="{S0 + SW}"/>')
-    slot(x, 5, "dose_ring", "slot_dose_ring", (0, 0, W, W), RING_TYPES, P_DOSE, "RANGED_VALUE",
-         lambda t: ring_body(GFRACTION if t == "GOAL_PROGRESS" else FRACTION), shape=ring_shape,
-         fallback=("WATCH_BATTERY", "RANGED_VALUE"))
-
-    # ---- Quiet complications ---------------------------------------------------------------------------------------------
-    rw, rh = 190, 44
-    bw, bh = 132, 52
-    comp_slot(x, 0, "dose_rate", "slot_dose_rate", (C - rw / 2, 72, rw, rh), "rate", "quiet", shape=rounded(rw, rh, 18), icon=34)
-    comp_slot(x, 2, "status", "slot_status", (round(C + 62 - bw / 2), 298, bw, bh), "status", "quiet", shape=rounded(bw, bh, 18), icon=34)
-    comp_slot(x, 1, "dose", "slot_dose", (round(C - 62 - bw / 2), 298, bw, bh), "dose", "quiet", shape=rounded(bw, bh, 18), icon=34)
+    # ---- Quiet complications --------------------------------------------------------------------------------------
+    # Top: the dose rate as arc text between 10 and 2 o'clock (a rim gauge under it when the data has a range).
+    slot_edge_arc(x, 0, "dose_rate", "slot_dose_rate", -36, 36, "rate", radius=195, rim=False, sample="0.840 µSv/h")
+    # Under the date: the dose as one small pill. Lower left: the status as arc text (a level colour only while it is a real alarm).
+    slot_pill(x, 1, "dose", "slot_dose", (C - 75, 304, 150, 56), "dose", sample="12.3")
+    slot_edge_arc(x, 2, "status", "slot_status", 196, 256, "status", radius=195, bottom=True, rim=False, sample="Ok")
+    # The thin progress sub-ring (a slot: any ranged complication) as a rim gauge at the lower right of the bezel (clear of the tray); its text is the title.
+    slot_edge_arc(x, 5, "dose_ring", "slot_dose_ring", 104, 164, "dose", radius=195, show="label", bottom=True, rim=True, sample="Dose",
+                  primary_type="RANGED_VALUE")
     level_band(x, 3, width=5)
-    level_badge(x, 4, (352, 204, 42, 42))
+    level_badge(x, 4, (C - 21, 66, 42, 42))
+    layout_add("badge", (C - 21, 66, 42, 42), "box", group="badge")
     return end(x)

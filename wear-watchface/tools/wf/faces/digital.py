@@ -4,210 +4,96 @@ from wf.common import _disc, _radial, _level_bands  # noqa: F401
 
 
 # ---------------------------------------------------------------------------------------------------------
-# Digital face: the sporty one. Three concentric 270-degree ring gauges (each a ring slot: any ranged or goal complication;
-# defaults dose rate, cumulative dose, watch battery), a big bold time, a tracked date in the accent
-# colour and data chips (changeable complication slots). Ambient: the rings shrink to hairline arcs and the time to outlines.
+# Digital face: the sporty activity face (Material 3 Expressive). Three thin (RING_W = 5 px) round-capped progress rings hug the
+# bezel, open at the bottom: outer = dose rate, middle = dose, inner = activity (battery or steps); each is a changeable ring slot
+# (any ranged or goal complication). A semi-bold numerals_xl time, the date above it in the accent, the dose rate as a hero pill under
+# the time with two more pills beside it. The accent is used sparingly (the lit part of the rings and the date). An alarm turns the thin
+# rim band at the very edge into the level colour. Ambient: the rings shrink to hairline arcs, the time to a hairline outline.
 # ---------------------------------------------------------------------------------------------------------
 
-S0, SW = 228, 264            # every ring starts at 7:30 and sweeps clockwise to 4:30, open at the bottom, ends above the tray zone
-RINGS = ((213, 7), (200, 7), (187, 7))  # (centre radius, thickness) of the outer, middle and inner ring
-
-# Time per font option: (size, weight, letter spacing in em (not drawn: letterSpacing needs WFF v5), y offset). The bold sporty look where the font has a bold.
-TIME_STYLE = {
-    "flex": (94, "SEMI_BOLD", -0.02, 0),
-    "system": (94, "BOLD", -0.02, 0),
-    "thin": (104, "NORMAL", -0.01, -2),
-    "light": (98, "NORMAL", -0.01, 0),
-    "condensed": (110, "BOLD", 0.0, -2),
-    "serif": (88, "BOLD", -0.02, 2),
-    "mono": (76, "BOLD", -0.05, 4),
-}
-SMALL_STYLE = {"flex": ("MEDIUM", 0.12), "system": ("MEDIUM", 0.12), "thin": ("MEDIUM", 0.12), "light": ("MEDIUM", 0.12), "condensed": ("MEDIUM", 0.14),
-               "serif": ("NORMAL", 0.10), "mono": ("NORMAL", 0.02)}
-TIME_BOX = (45, 92, 360, 112)
-CHIP_R = 22
+S0, SW = 228, 264                       # every ring starts at 7:30 and sweeps clockwise to 4:30, open at the bottom above the tray
+RINGS = (216, 205, 194)                 # centre radius of the outer, middle and inner ring (5 px stroke, 6 px apart); the alarm band is at 223
+TIME_CY = 213
+DATE_CY = 136
 
 
-def pd(x, name, body, alpha=None, ambient_alpha=None, box=(0, 0, W, W)):
-    """PartDraw with an optional base alpha (0 = drawn only in ambient mode through ambient_alpha)."""
-    a = f' alpha="{alpha}"' if alpha is not None else ""
-    x.open(f'<PartDraw name="{name}" x="{round(box[0])}" y="{round(box[1])}" width="{round(box[2])}" height="{round(box[3])}"{a}>')
-    body()
-    if ambient_alpha is not None:
-        x.add(f'<Variant mode="AMBIENT" target="alpha" value="{ambient_alpha}"/>')
-    x.close("PartDraw")
+def arc(x, r, start, end, stroke, thick, cap="ROUND", transform=None):
+    tr = f'<Transform target="endAngle" value="{transform}"/>' if transform else ""
+    x.add(f'<Arc centerX="{int(C)}" centerY="{int(C)}" width="{2 * r}" height="{2 * r}" startAngle="{start}" endAngle="{end}">'
+          f'<Stroke color="{stroke}" thickness="{thick}" cap="{cap}"/>{tr}</Arc>')
+
+
+def ring_body(x, idx, fr):
+    """One ring: the outline-variant track, the lit round-capped arc in the accent and, in ambient mode only, a hairline arc."""
+    r = RINGS[idx]
+    end_expr = f"{S0} + 1 + {SW - 1} * clamp({fr}, 0, 1)"
+
+    def body():
+        part_draw(x, f"ring{idx}_track", lambda: arc(x, r, S0, S0 + SW, T("minute_tick"), RING_W), ambient_alpha=0)
+        part_draw(x, f"ring{idx}_lit", lambda: arc(x, r, S0, S0 + 1, T("accent"), RING_W, transform=end_expr), ambient_alpha=0)
+        part_draw(x, f"ring{idx}_hair", lambda: arc(x, r, S0, S0 + 1, T("label"), 1.2, transform=end_expr), alpha=0, ambient_alpha=200)
+    return body
+
+
+def ring_slot(x, idx, sid, name, display, provider, fallback):
+    """A ring slot (ranged or goal data). The slot shape also clips its drawing, so it is the whole ring, as thick as the ring pitch
+    (11 px): the three slots tile the band without overlapping."""
+    r = RINGS[idx]
+    d = 2 * r + 11
+    shape = f'<BoundingArc centerX="{int(C)}" centerY="{int(C)}" width="{d}" height="{d}" thickness="11" startAngle="{S0}" endAngle="{S0 + SW}"/>'
+    slot(x, sid, name, display, (0, 0, W, W), RING_TYPES, provider, "RANGED_VALUE",
+         lambda t: ring_body(x, idx, GFRACTION if t == "GOAL_PROGRESS" else FRACTION), shape=shape, fallback=fallback)
+    arc_len = math.radians(SW) * RINGS[idx]
+    layout_add(name, (C - 225, C - 225, W, W), "box", kind="edge", ambient_px=amb_stroke_px(arc_len * 0.5, 1.2))
 
 
 def time_block(x):
-    """Big time: the filled numerals interactive, hairline outlines of the numerals in ambient (two clocks, one per state)."""
-    bx, by, bw, bh = TIME_BOX
+    """The semi-bold time; in ambient a hairline outline of the numerals: a dim copy at four 1 px offsets with a black copy on top."""
+    size, weight = type_of("numerals_xl", "SEMI_BOLD")
+    bx, by, bw, bh = 35, TIME_CY - 64, 380, 128
 
     def clock(fid):
-        size, weight, spacing, dy = TIME_STYLE[fid]
         family, wt = font_attrs(fid, size, weight)
-        if fid == "flex":  # the bundled family carries its weight in the family name
-            family, wt = font_attrs(fid, size, weight)
-        elif fid not in ("thin", "light"):
-            wt = weight
-        # Interactive: filled numerals. Ambient: a dim copy of the numerals at four 1 px offsets with a black copy on top, which
-        # leaves a hairline outline (the Outline decoration of WFF does not render here).
         layers = [(T("time"), 0, 0, False)] + [(T("label"), ox, oy, True) for ox, oy in ((-1, 0), (1, 0), (0, -1), (0, 1))] \
             + [("#FF000000", 0, 0, True)]
         x.open(f'<Group name="time" x="0" y="0" width="{W}" height="{W}">')
         for colour, ox, oy, ambient in layers:
             a = ' alpha="0"' if ambient else ""
-            x.open(f'<DigitalClock x="{bx + ox}" y="{by + dy + oy}" width="{bw}" height="{bh}"{a}>')
-            x.add(f'<Variant mode="AMBIENT" target="alpha" value="{255 if ambient else 0}"/>')
+            x.open(f'<DigitalClock x="{bx + ox}" y="{by + oy}" width="{bw}" height="{bh}"{a}>')
+            x.add(ambient_variant(255 if ambient else 0))
             x.open(f'<TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="{bw}" height="{bh}">')
-            x.open(f'<Font family="{family}" size="{size}" color="{colour}" weight="{wt}">')
+            x.open(font(size, colour, wt, family) + ">")
             x.close("Font")
             x.close("TimeText")
             x.close("DigitalClock")
         x.close("Group")
     font_switch(x, clock)
-
-
-def small_text(x, name, bx, by, bw, bh, fmt, size, colour, align="CENTER", ambient_alpha=200, weight_bias=None):
-    tpl, params = fmt
-
-    def one(fid):
-        family, wt = font_attrs(fid, size, "NORMAL")
-        weight, spacing = SMALL_STYLE[fid]
-        if fid == "flex":
-            family, wt = font_attrs(fid, size, weight)
-        elif fid not in ("serif", "mono"):
-            wt = weight
-        x.open(f'<PartText name="{name}" x="{round(bx)}" y="{round(by)}" width="{round(bw)}" height="{round(bh)}">')
-        x.open(f'<Text align="{align}" ellipsis="TRUE">')
-        x.open(f'<Font family="{family}" size="{size}" color="{colour}" weight="{wt}">')
-        x.add("<Upper>" + template(tpl, params) + "</Upper>")
-        x.close("Font")
-        x.close("Text")
-        x.add(f'<Variant mode="AMBIENT" target="alpha" value="{ambient_alpha}"/>')
-        x.close("PartText")
-    font_switch(x, one)
-
-
-def arc(x, r, start, end, stroke, thick, cap="ROUND", transform=None, gradient=""):
-    tr = f'<Transform target="endAngle" value="{transform}"/>' if transform else ""
-    x.add(f'<Arc centerX="{int(C)}" centerY="{int(C)}" width="{2 * r}" height="{2 * r}" startAngle="{start}" endAngle="{end}">'
-          f'<Stroke color="{stroke}" thickness="{thick}" cap="{cap}">{gradient}</Stroke>{tr}</Arc>')
-
-
-def ring_body(x, idx, fr, ramp=False):
-    """One ring: dark track, the lit arc (a theme colour) and, in ambient mode only, a hairline arc."""
-    r, th = RINGS[idx]
-    colour = (T("accent"), T("hand"), T("accent"))[idx]
-    grad = ""
-    if False:  # the green-to-red ramp is not used: it would break the low-blue night themes (alarm colours live in the rim band)
-        grad = (f'<SweepGradient centerX="{C}" centerY="{C}" startAngle="{S0}" endAngle="{S0 + SW}" '
-                f'colors="{" ".join(RAMP)}" positions="0 0.4 0.7 1"/>')
-    end_expr = f"{S0} + 1 + {SW - 1} * clamp({fr}, 0, 1)"
-
-    def body():
-        pd(x, f"ring{idx}_track", lambda: arc(x, r, S0, S0 + SW, T("minute_tick"), th - 2), alpha=150, ambient_alpha=0)
-        pd(x, f"ring{idx}_lit", lambda: arc(x, r, S0, S0 + 1, colour, th, transform=end_expr, gradient=grad), ambient_alpha=0)
-        pd(x, f"ring{idx}_hair", lambda: arc(x, r, S0, S0 + 1, T("dim"), 1.4, transform=end_expr), alpha=0, ambient_alpha=255)
-    return body
-
-
-def ring_shape(idx):
-    r, th = RINGS[idx]
-    d = 2 * (r + th // 2 + 1)
-    return (f'<BoundingArc centerX="{int(C)}" centerY="{int(C)}" width="{d}" height="{d}" thickness="{th + 3}" '
-            f'startAngle="{S0}" endAngle="{S0 + SW}"/>')
-
-
-def chip(x, w, h, inner_for, accent=True):
-    """A data chip: a dark rounded card, a short accent bar under the text, the library's stacked text inside."""
-    def body_for(t):
-        inner = inner_for(t)
-
-        def body():
-            if t != "PHOTO_IMAGE":
-                pd(x, "card", lambda: (
-                    x.add(f'<RoundRectangle x="1" y="1" width="{f(w - 2)}" height="{f(h - 2)}" cornerRadiusX="{CHIP_R}" cornerRadiusY="{CHIP_R}">'
-                          f'<Fill color="{CARD}"/></RoundRectangle>'),
-                    x.add(f'<RoundRectangle x="1" y="1" width="{f(w - 2)}" height="{f(h - 2)}" cornerRadiusX="{CHIP_R}" cornerRadiusY="{CHIP_R}">'
-                          f'<Stroke color="{T("accent")}" thickness="1.6"/></RoundRectangle>')), ambient_alpha=0, box=(0, 0, w, h))
-            inner()
-        return body
-    return body_for
-
-
-def stacked_local(x, w, h, status):
-    """Title over a bold value (size 30; the alarm word 24 so that "Connection lost" still fits), coloured by level for status data."""
-    base = bodies(x, w, h, "stacked", "rate", status, 44)
-
-    def body_for(t):
-        if t in IMAGE_TYPES or t == "LONG_TEXT":
-            return base(t)
-
-        def body():
-            text_part(x, "title", 6, 2, w - 12, 24, ("%s", ["[COMPLICATION.TITLE]"]), SZ_LABEL, T("label"), LABEL_AMB,
-                      ambient_alpha=LABEL_ALPHA_AMB)
-            if status and t == "RANGED_VALUE":
-                def emit(colour):
-                    text_part(x, "value", 4, 26, w - 8, h - 30, ("%s", ["[COMPLICATION.TEXT]"]), 25, colour or T("time"),
-                              colour or VALUE_AMB, weight="BOLD")
-                level_condition(x, emit)
-            else:
-                text_part(x, "value", 4, 24, w - 8, h - 28, ("%s", ["[COMPLICATION.TEXT]"]), 32, T("time"), VALUE_AMB, weight="BOLD")
-        return body
-    return body_for
-
-
-def hero_body_for(x, w, h):
-    """The dose rate hero: a small title over a big bold value."""
-    base = bodies(x, w, h, "stacked", "rate", False, 44)
-
-    def body_for(t):
-        if t in IMAGE_TYPES or t == "LONG_TEXT":
-            return base(t)
-
-        def body():
-            text_part(x, "title", 6, 0, w - 12, 24, ("%s", ["[COMPLICATION.TITLE]"]), SZ_LABEL, T("label"), LABEL_AMB,
-                      ambient_alpha=LABEL_ALPHA_AMB)
-            text_part(x, "value", 6, 20, w - 12, h - 20, ("%s", ["[COMPLICATION.TEXT]"]), 44, T("time"), VALUE_AMB, weight="BOLD")
-        return body
-    return body_for
+    layout_add("time", text_box("00:00", "numerals_xl", C, TIME_CY), "box", group="time", ambient_px=amb_stroke_px(2000, 2))
 
 
 def generate():
     x = begin("digital", "DIGITAL", switches=("date",))
+    set_ambient_transition(0.6, 0.0)
 
-    # Rings: outer = dose rate, middle = cumulative dose, inner = battery (or anything ranged). All three are slots.
-    slot(x, 4, "rate_ring", "slot_dose_rate_ring", (0, 0, W, W), RING_TYPES, P_RATE, "RANGED_VALUE",
-         lambda t: ring_body(x, 0, GFRACTION if t == "GOAL_PROGRESS" else FRACTION, ramp=True), shape=ring_shape(0),
-         fallback=("WATCH_BATTERY", "RANGED_VALUE"))
-    slot(x, 5, "dose_ring", "slot_dose_ring", (0, 0, W, W), RING_TYPES, P_DOSE, "RANGED_VALUE",
-         lambda t: ring_body(x, 1, GFRACTION if t == "GOAL_PROGRESS" else FRACTION), shape=ring_shape(1),
-         fallback=("STEP_COUNT", "RANGED_VALUE"))
+    # Rings: outer = dose rate, middle = dose, inner = activity. 
+    ring_slot(x, 0, 4, "rate_ring", "slot_dose_rate_ring", P_RATE, ("WATCH_BATTERY", "RANGED_VALUE"))
+    ring_slot(x, 1, 5, "dose_ring", "slot_dose_ring", P_DOSE, ("STEP_COUNT", "RANGED_VALUE"))
+    ring_slot(x, 2, 7, "activity_ring", "slot_activity_ring", None, ("WATCH_BATTERY", "RANGED_VALUE"))
 
-    def third(t):
-        if t in ("RANGED_VALUE", "GOAL_PROGRESS"):
-            return ring_body(x, 2, GFRACTION if t == "GOAL_PROGRESS" else FRACTION)
-        if t in IMAGE_TYPES:
-            return (photo(x, 0, 0) if False else (lambda: image_part(x, t, 60, 40, 30)))  # a small glyph in the bay
-        return lambda: text_part(x, "bay", 140, 352, 170, 30, ("%s", ["[COMPLICATION.TEXT]"]), 24, T("hand"), VALUE_AMB, weight="BOLD")
-    slot(x, 7, "activity_ring", "slot_activity_ring", (0, 0, W, W), ALL_TYPES, None, "RANGED_VALUE", third, shape=ring_shape(2),
-         fallback=("WATCH_BATTERY", "RANGED_VALUE"))
-
-    # Date and time.
-    switch(x, "date", lambda: small_text(x, "date", 95, 66, 260, 28, ("%s %d %s", ["[DAY_OF_WEEK_S]", "[DAY]", "[MONTH_S]"]), 22, T("accent")))
+    # Date above and time in the middle.
+    def date():
+        date_text(x, C - 110, DATE_CY - 15, 220, 30, "label", "accent", fmt=("%s %d %s", ["[DAY_OF_WEEK_S]", "[DAY]", "[MONTH_S]"]), weight="MEDIUM")
+    switch(x, "date", date)
+    layout_add("date", text_box("WED 30 SEP", "label", C, DATE_CY), "box", group="date", text=("WED 30 SEP", "label", 220),
+               ambient_px=amb_text_px("WED 30 SEP", "label"))
     time_block(x)
 
-    # Chips: the hero (dose rate) under the time, two smaller ones below it. All changeable or removable.
-    hw, hh = 216, 68
-    cw, ch = 134, 62
-    slot(x, 0, "dose_rate", "slot_dose_rate", (C - hw / 2, 202, hw, hh), ALL_TYPES, P_RATE, "SHORT_TEXT",
-         lambda t: hero_body_for(x, hw, hh)(t), shape=rounded(hw, hh, 22), fallback=("WATCH_BATTERY", "SHORT_TEXT"))
-    slot(x, 1, "dose", "slot_dose", (C - 5 - cw, 288, cw, ch), ALL_TYPES, P_DOSE, "SHORT_TEXT",
-         chip(x, cw, ch, stacked_local(x, cw, ch, False)), shape=rounded(cw, ch, CHIP_R),
-         fallback=("STEP_COUNT", "SHORT_TEXT"))
-    slot(x, 2, "status", "slot_status", (C + 5, 288, cw, ch), ALL_TYPES, P_STATUS, "RANGED_VALUE",
-         chip(x, cw, ch, stacked_local(x, cw, ch, True)), shape=rounded(cw, ch, CHIP_R),
-         fallback=("UNREAD_NOTIFICATION_COUNT", "SHORT_TEXT"))
-    level_band(x, 3, width=6)
-    level_badge(x, 6, (352, 212, 42, 42))
+    # Pills in one row under the time: the dose rate hero in the middle, dose and status beside it. All changeable or removable.
+    hw, hh, pw, ph, gap = 124, 64, 104, 56, 8
+    slot_pill(x, 0, "dose_rate", "slot_dose_rate", (C - hw / 2, 276, hw, hh), "rate", lines=1, sample="0.840")
+    slot_pill(x, 1, "dose", "slot_dose", (C - hw / 2 - gap - pw, 280, pw, ph), "dose", sample="12.3")
+    slot_pill(x, 2, "status", "slot_status", (C + hw / 2 + gap, 280, pw, ph), "status", sample="Ok")
+    level_band(x, 3, width=4)
+    level_badge(x, 6, (C - 21, 62, 42, 42))
+    layout_add("badge", (C - 21, 62, 42, 42), "box", group="badge")
     return end(x)

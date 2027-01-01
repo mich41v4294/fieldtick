@@ -20,7 +20,7 @@ kotlin {
 }
 
 // Small Android leaf shared by every module that touches the platform: runtime-permission checks, broadcast receivers,
-// the alarm AudioTrack. It depends on nothing of the app, so core, feature, :app and :wear can all use it.
+// the mono-float AudioTrack builder of the tick, earcon and alarm sounds. It depends on nothing of the app, so core, feature, :app and :wear can all use it.
 dependencies {
     api(project(":core:model"))
     implementation(libs.androidx.core.ktx)

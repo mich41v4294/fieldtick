@@ -22,7 +22,6 @@ import app.fieldtick.detector.DiagnosticEntry
 import app.fieldtick.detector.DiagnosticKeys as K
 import app.fieldtick.detector.DiagnosticSection
 import app.fieldtick.detector.DiagnosticSectionId
-import app.fieldtick.detector.DisplaySpec
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.FirmwareComponent
 import app.fieldtick.detector.FirmwareInfo
@@ -42,7 +41,6 @@ import app.fieldtick.detector.evaluateFirmware
 import app.fieldtick.protocol.ByteWriter
 import app.fieldtick.protocol.ChannelId
 import app.fieldtick.protocol.Cmd
-import app.fieldtick.protocol.CtrlBits
 import app.fieldtick.protocol.DataRecord
 import app.fieldtick.protocol.DeviceEventCode
 import app.fieldtick.protocol.DeviceRejectedException
@@ -56,11 +54,9 @@ import app.fieldtick.protocol.RegisterReading
 import app.fieldtick.protocol.ResponseTimeoutException
 import app.fieldtick.protocol.SfrDirectory
 import app.fieldtick.protocol.Units
-import app.fieldtick.protocol.VS
 import app.fieldtick.protocol.Vsfr
 import app.fieldtick.protocol.VsfrCatalog
 import app.fieldtick.protocol.bootDisplay
-import app.fieldtick.protocol.hex32
 import app.fieldtick.protocol.readConfigurationText
 import app.fieldtick.protocol.readFirmwareImageInfoRaw
 import app.fieldtick.protocol.readFirmwareSignature
@@ -83,7 +79,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import kotlin.math.roundToLong
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId

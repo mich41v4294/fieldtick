@@ -32,7 +32,6 @@ import app.fieldtick.backup.FolderProblem
 import app.fieldtick.settings.BackupStatus
 import app.fieldtick.settings.BackupTargetKind
 import app.fieldtick.settings.BackupUiState
-import app.fieldtick.settings.FolderBackupUi
 import app.fieldtick.settings.FolderIssue
 import app.fieldtick.settings.LocalBackupTask
 import app.fieldtick.settings.SettingsDestination

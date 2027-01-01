@@ -92,6 +92,7 @@ object Geo {
     /** Signed smallest angle from [reference] to [target], (-180, 180], positive = clockwise (to the right). */
     fun relativeDeg(target: Double, reference: Double): Double {
         var d = (target - reference) % 360.0
+        if (!d.isFinite()) return 0.0
         if (d > 180.0) d -= 360.0
         if (d <= -180.0) d += 360.0
         return d

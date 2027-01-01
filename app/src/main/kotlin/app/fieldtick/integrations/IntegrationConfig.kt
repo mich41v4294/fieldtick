@@ -1,7 +1,6 @@
 package app.fieldtick.integrations
 
 import app.fieldtick.detector.DetectorSensorKind
-import app.fieldtick.engine.AlarmItem
 import app.fieldtick.engine.DeviceInfo
 import app.fieldtick.engine.FindSummary
 import app.fieldtick.engine.SurveyState

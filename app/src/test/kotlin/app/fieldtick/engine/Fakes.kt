@@ -24,7 +24,6 @@ import app.fieldtick.protocol.sim.SimulatedRadiacode
 import app.fieldtick.wearbridge.AlarmMessage
 import app.fieldtick.wearbridge.LiveFrame
 import app.fieldtick.wearbridge.WatchAction
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

@@ -6,7 +6,6 @@ import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sqrt
 
 /**
  * One slice of the spectrum along a walk: the counts the detector gathered in `[startMs, endMs]` (wall clock) with the

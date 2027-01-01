@@ -13,7 +13,6 @@ import app.fieldtick.detector.DetectorDiagnostics
 import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorIdentity
-import app.fieldtick.detector.DetectorLinkLostException
 import app.fieldtick.detector.DetectorProfile
 import app.fieldtick.detector.DetectorProtocolException
 import app.fieldtick.detector.DetectorSpectrum

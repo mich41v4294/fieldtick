@@ -1,8 +1,6 @@
 package app.fieldtick.printing
 
 import app.fieldtick.prefs.InMemoryKeyValueStore
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
 import app.fieldtick.brother.BrotherModel
 import app.fieldtick.brother.LinkKind
 import com.google.common.truth.Truth.assertThat

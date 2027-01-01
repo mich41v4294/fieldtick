@@ -1,7 +1,6 @@
 package app.fieldtick.demo
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.uiautomator.By
 import org.junit.Test
 import org.junit.runner.RunWith
 

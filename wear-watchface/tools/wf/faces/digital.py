@@ -9,8 +9,8 @@ from wf.common import _disc, _radial, _level_bands  # noqa: F401
 # colour and data chips (changeable complication slots). Ambient: the rings shrink to hairline arcs and the time to outlines.
 # ---------------------------------------------------------------------------------------------------------
 
-S0, SW = 225, 270            # every ring starts at 7:30 and sweeps clockwise to 4:30, open at the bottom under the tray
-RINGS = ((212, 11), (196, 11), (180, 11))  # (centre radius, thickness) of the outer, middle and inner ring
+S0, SW = 228, 264            # every ring starts at 7:30 and sweeps clockwise to 4:30, open at the bottom, ends above the tray zone
+RINGS = ((213, 7), (200, 7), (187, 7))  # (centre radius, thickness) of the outer, middle and inner ring
 
 # Time per font option: (size, weight, letter spacing in em, y offset). The bold sporty look where the font has a bold.
 TIME_STYLE = {
@@ -50,6 +50,7 @@ def time_block(x):
         # leaves a hairline outline (the Outline decoration of WFF does not render here).
         layers = [(T("time"), 0, 0, False)] + [(T("label"), ox, oy, True) for ox, oy in ((-1, 0), (1, 0), (0, -1), (0, 1))] \
             + [("#FF000000", 0, 0, True)]
+        x.open(f'<Group name="time" x="0" y="0" width="{W}" height="{W}">')
         for colour, ox, oy, ambient in layers:
             a = ' alpha="0"' if ambient else ""
             x.open(f'<DigitalClock x="{bx + ox}" y="{by + dy + oy}" width="{bw}" height="{bh}"{a}>')
@@ -59,6 +60,7 @@ def time_block(x):
             x.close("Font")
             x.close("TimeText")
             x.close("DigitalClock")
+        x.close("Group")
     font_switch(x, clock)
 
 
@@ -83,7 +85,7 @@ def small_text(x, name, bx, by, bw, bh, fmt, size, colour, align="CENTER", ambie
 
 def arc(x, r, start, end, stroke, thick, cap="ROUND", transform=None, gradient=""):
     tr = f'<Transform target="endAngle" value="{transform}"/>' if transform else ""
-    x.add(f'<Arc centerX="{C}" centerY="{C}" width="{2 * r}" height="{2 * r}" startAngle="{start}" endAngle="{end}">'
+    x.add(f'<Arc centerX="{int(C)}" centerY="{int(C)}" width="{2 * r}" height="{2 * r}" startAngle="{start}" endAngle="{end}">'
           f'<Stroke color="{stroke}" thickness="{thick}" cap="{cap}">{gradient}</Stroke>{tr}</Arc>')
 
 
@@ -98,7 +100,7 @@ def ring_body(x, idx, fr, ramp=False):
     end_expr = f"{S0} + 1 + {SW - 1} * clamp({fr}, 0, 1)"
 
     def body():
-        pd(x, f"ring{idx}_track", lambda: arc(x, r, S0, S0 + SW, T("minute_tick"), th), ambient_alpha=0)
+        pd(x, f"ring{idx}_track", lambda: arc(x, r, S0, S0 + SW, T("minute_tick"), th - 2), alpha=150, ambient_alpha=0)
         pd(x, f"ring{idx}_lit", lambda: arc(x, r, S0, S0 + 1, colour, th, transform=end_expr, gradient=grad), ambient_alpha=0)
         pd(x, f"ring{idx}_hair", lambda: arc(x, r, S0, S0 + 1, T("dim"), 1.4, transform=end_expr), alpha=0, ambient_alpha=255)
     return body
@@ -106,7 +108,8 @@ def ring_body(x, idx, fr, ramp=False):
 
 def ring_shape(idx):
     r, th = RINGS[idx]
-    return (f'<BoundingArc centerX="{C}" centerY="{C}" width="{2 * (r + th / 2 + 1)}" height="{2 * (r + th / 2 + 1)}" thickness="{th + 3}" '
+    d = 2 * (r + th // 2 + 1)
+    return (f'<BoundingArc centerX="{int(C)}" centerY="{int(C)}" width="{d}" height="{d}" thickness="{th + 3}" '
             f'startAngle="{S0}" endAngle="{S0 + SW}"/>')
 
 
@@ -191,15 +194,15 @@ def generate():
 
     # Chips: the hero (dose rate) under the time, two smaller ones below it. All changeable or removable.
     hw, hh = 216, 68
-    cw, ch = 132, 64
+    cw, ch = 134, 62
     slot(x, 0, "dose_rate", "slot_dose_rate", (C - hw / 2, 202, hw, hh), ALL_TYPES, P_RATE, "SHORT_TEXT",
          lambda t: hero_body_for(x, hw, hh)(t), shape=rounded(hw, hh, 22), fallback=("WATCH_BATTERY", "SHORT_TEXT"))
-    slot(x, 1, "dose", "slot_dose", (C - 5 - cw, 282, cw, ch), ALL_TYPES, P_DOSE, "SHORT_TEXT",
+    slot(x, 1, "dose", "slot_dose", (C - 5 - cw, 288, cw, ch), ALL_TYPES, P_DOSE, "SHORT_TEXT",
          chip(x, cw, ch, stacked_local(x, cw, ch, False)), shape=rounded(cw, ch, CHIP_R),
          fallback=("STEP_COUNT", "SHORT_TEXT"))
-    slot(x, 2, "status", "slot_status", (C + 5, 282, cw, ch), ALL_TYPES, P_STATUS, "RANGED_VALUE",
+    slot(x, 2, "status", "slot_status", (C + 5, 288, cw, ch), ALL_TYPES, P_STATUS, "RANGED_VALUE",
          chip(x, cw, ch, stacked_local(x, cw, ch, True)), shape=rounded(cw, ch, CHIP_R),
          fallback=("UNREAD_NOTIFICATION_COUNT", "SHORT_TEXT"))
     level_band(x, 3, width=6)
-    level_badge(x, 6, (350, 214, 42, 42))
+    level_badge(x, 6, (352, 212, 42, 42))
     return end(x)

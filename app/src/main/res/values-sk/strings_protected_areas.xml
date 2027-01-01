@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Czech protected areas overlay (AOPK ČR: protected areas and Natura 2000). -->
+<resources>
+    <string name="ft_protected_layer_title">Chránené územia</string>
+    <string name="ft_protected_layer_description">Chránené územia a Natura 2000 z AOPK ČR: kde môže byť obmedzené kopanie alebo zber minerálov. Iba Česko, len online. Nejde o právne záväzné hranice; overte si aktuálne pravidlá.</string>
+    <string name="ft_protected_attribution">Chránené územia a Natura 2000: © AOPK ČR (CC BY 4.0)</string>
+</resources>

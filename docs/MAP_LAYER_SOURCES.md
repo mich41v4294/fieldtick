@@ -74,6 +74,20 @@ Radiation hint: a keyword match on unit name, lithology and description (granite
 uranium/thorium minerals, plus Czech/Slovak terms) adds the neutral line "Rock of this kind often has elevated natural
 radioactivity. Only a measurement tells." It never states a level.
 
+## Protected areas overlay (Czechia)
+
+Research checked on **2027-01-01**. A separate switch under Layers › Prospecting › Protected areas (off by default); like geology it is
+not a `MapLayerProvider` kind: `ProtectedAreasMapPlugin` installs two raster layers below relief and FieldTick's own content.
+
+| Source | Service | Licence / credit |
+|---|---|---|
+| Specially protected areas (national parks, CHKO, small-scale areas) | AOPK ČR WMS `https://gis.nature.cz/arcgis/services/UzemniOchrana/ChranUzemi/MapServer/WMSServer`, layers 1 (large-scale) and 7 (small-scale polygons) | Capabilities: Fees "no fees", AccessConstraints "Licence Creative Commons CC BY 4.0". Credit `© AOPK ČR (CC BY 4.0)`. |
+| Natura 2000 (EVL, bird areas) | AOPK ČR WMS `https://gis.nature.cz/arcgis/services/UzemniOchrana/Natura2000/MapServer/WMSServer`, layers 1 (EVL) and 2 (PO) | The capabilities state no constraints; AOPK's open-data service states all its data are CC BY 4.0 (<https://data.nature.cz/>). Same credit. |
+
+The capabilities list EPSG:4326/5514 only, but both services answer EPSG:3857 GetMap (transparent PNG), so tiles use the same
+Web Mercator bbox as the other WMS sources. Tiles are requested from z7 (over-zoomed past z17) and only inside the Czech box; they are not
+part of offline regions or packs. There is no tap-to-identify (the bespoke geology card is the only such pattern).
+
 ## Offline style behavior
 
 `MapProxy.styleUrl` accepts a `MapLayerSelection`. Offline region definitions add `offline=1`; style

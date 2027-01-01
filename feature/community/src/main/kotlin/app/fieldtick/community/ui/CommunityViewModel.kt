@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.fieldtick.community.data.AreaQuery
 import app.fieldtick.community.data.Capability
-import app.fieldtick.community.data.CommunityArea
 import app.fieldtick.community.data.CommunityAreas
 import app.fieldtick.community.data.CommunityFilter
 import app.fieldtick.community.data.CommunityFilters

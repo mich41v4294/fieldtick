@@ -2,8 +2,6 @@ package app.fieldtick.map
 
 import app.fieldtick.model.Argb
 import app.fieldtick.model.CustomMapLayer
-import app.fieldtick.model.CustomMapPath
-import app.fieldtick.model.CustomMapPoint
 import app.fieldtick.model.CustomMapStyle
 
 /** GeoJSON projection of format-neutral custom layers. Kept pure so import/render tests need no map engine. */

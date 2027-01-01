@@ -8,7 +8,6 @@ import app.fieldtick.integration.schema.PrivacyOptions
 import app.fieldtick.integration.schema.ReadingEvent
 import app.fieldtick.integration.schema.SensorKind
 import app.fieldtick.integration.schema.WireAlarmLevel
-import app.fieldtick.integration.schema.WireLinkState
 import com.google.common.truth.Truth.assertThat
 import com.hivemq.client.mqtt.MqttClient
 import com.hivemq.client.mqtt.datatypes.MqttQos
@@ -29,7 +28,6 @@ import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
-import java.io.ByteArrayOutputStream
 import java.math.BigInteger
 import java.net.ServerSocket
 import java.nio.charset.StandardCharsets

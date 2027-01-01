@@ -8,7 +8,6 @@ import app.fieldtick.engine.FakeWatch
 import app.fieldtick.group.AlarmKind
 import app.fieldtick.group.Group
 import app.fieldtick.group.GroupAlarm
-import app.fieldtick.group.OutingId
 import app.fieldtick.model.AlarmLevel
 import app.fieldtick.group.GroupRepository
 import app.fieldtick.group.GroupSummary

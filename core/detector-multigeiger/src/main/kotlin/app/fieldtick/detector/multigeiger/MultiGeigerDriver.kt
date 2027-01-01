@@ -6,7 +6,6 @@ import app.fieldtick.detector.Capabilities
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.CharacteristicRole
 import app.fieldtick.detector.CharacteristicSpec
-import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorConnection
 import app.fieldtick.detector.DetectorDiagnostics
 import app.fieldtick.detector.DetectorDriver
@@ -17,7 +16,6 @@ import app.fieldtick.detector.DetectorProfile
 import app.fieldtick.detector.DetectorProtocolException
 import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorTransport
-import app.fieldtick.detector.DeviceSettingsSnapshot
 import app.fieldtick.detector.DiagnosticEntry
 import app.fieldtick.detector.DiagnosticKeys
 import app.fieldtick.detector.DiagnosticSection

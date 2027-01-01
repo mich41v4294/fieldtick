@@ -8,7 +8,6 @@ import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 import kotlin.math.PI
 import kotlin.math.atan
-import kotlin.math.exp
 import kotlin.math.sinh
 import org.junit.Test
 

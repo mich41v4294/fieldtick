@@ -21,7 +21,6 @@ import app.fieldtick.groupui.model.TransportStatusUi
 import app.fieldtick.groupui.port.GroupActionResult
 import app.fieldtick.groupui.port.GroupSettingsPort
 import app.fieldtick.groupui.port.GroupUiRepository
-import app.fieldtick.groupui.port.InviteHandle
 import app.fieldtick.groupui.port.JoinHandle
 import app.fieldtick.model.coroutines.runCatchingCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow

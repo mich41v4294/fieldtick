@@ -5,7 +5,6 @@ import app.fieldtick.prefs.PrefsFiles
 import android.app.PendingIntent
 import android.content.Context
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import app.fieldtick.MainActivity
 import app.fieldtick.notify.FieldTickNotification
 import app.fieldtick.R

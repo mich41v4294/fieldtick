@@ -4,7 +4,6 @@ import android.content.Context
 import app.fieldtick.community.data.CachingImageLoader
 import app.fieldtick.community.data.CommunityImageLoader
 import app.fieldtick.community.data.CommunitySource
-import app.fieldtick.community.data.PoliteHttpClient
 import app.fieldtick.community.ui.CommunityPrefs
 import app.fieldtick.community.ui.CommunityViewModel
 import app.fieldtick.prefs.PrefsFiles

@@ -12,10 +12,7 @@ import app.fieldtick.android.isGranted
 import app.fieldtick.model.Clock
 import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.usb.OpenableTransport
-import app.fieldtick.usb.UsbBulkTransport
 import app.fieldtick.usb.UsbDeviceMonitor
-import app.fieldtick.usb.UsbProbeTables
-import app.fieldtick.usb.UsbSerialTransport
 import app.fieldtick.codec.toHex
 import app.fieldtick.detector.Capability
 import app.fieldtick.detector.Channel as LinkChannel
@@ -43,7 +40,6 @@ import app.fieldtick.detector.SimulatedDetectorDriver
 import app.fieldtick.detector.TransportEvent
 import app.fieldtick.detector.UnsupportedCapabilityException
 import app.fieldtick.detector.UnsupportedFirmwareException
-import app.fieldtick.detector.hasUsbLink
 import app.fieldtick.detector.lan.GenericJsonHttpConfig
 import app.fieldtick.detector.lan.GenericJsonHttpDriver
 import app.fieldtick.detector.linegeiger.LineGeigerConfig

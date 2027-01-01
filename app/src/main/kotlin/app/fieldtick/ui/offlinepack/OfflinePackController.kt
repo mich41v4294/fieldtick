@@ -15,7 +15,6 @@ import app.fieldtick.map.OfflineRequest
 import app.fieldtick.map.RegionState
 import app.fieldtick.map.pack.OfflinePack
 import app.fieldtick.map.pack.PackActivity
-import app.fieldtick.map.pack.PackItemKind
 import app.fieldtick.map.pack.PackPlan
 import app.fieldtick.map.pack.PackPlanner
 import app.fieldtick.map.pack.PackPorts

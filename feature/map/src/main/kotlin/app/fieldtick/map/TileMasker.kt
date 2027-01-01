@@ -47,10 +47,10 @@ object TileMasker {
                     continue
                 }
                 if (!prevProjected) {
-                    px = (ring[i - 2] + 180.0) / 360.0 * world - ox
+                    px = WebMercator.unitX(ring[i - 2]) * world - ox
                     py = mercY(ring[i - 1]) * world - oy
                 }
-                val cx = (ring[i] + 180.0) / 360.0 * world - ox
+                val cx = WebMercator.unitX(ring[i]) * world - ox
                 val cy = mercY(lat) * world - oy
                 prevLat = lat
                 if (py != cy) {

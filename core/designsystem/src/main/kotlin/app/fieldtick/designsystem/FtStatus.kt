@@ -7,12 +7,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -21,6 +26,8 @@ import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgeDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
@@ -31,12 +38,17 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,6 +96,21 @@ fun FtStatusChip(
             Text(label, style = MaterialTheme.typography.labelLarge, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
         }
     }
+}
+
+/**
+ * Notification badge: the small dot (or, with [content], the pill holding a short count) that marks an
+ * anchor such as a navigation-bar icon or a settings row. Thin wrapper around Material's `Badge` so the
+ * design system stays the one place badges come from; pair it with Material's `BadgedBox` so the badge
+ * overlaps its anchor.
+ */
+@Composable
+fun FtBadge(
+    modifier: Modifier = Modifier,
+    containerColor: Color = BadgeDefaults.containerColor,
+    content: (@Composable RowScope.() -> Unit)? = null,
+) {
+    Badge(modifier = modifier, containerColor = containerColor, content = content)
 }
 
 /** Expressive silhouettes cycled by [FtAvatar] so neighbouring members look different. */
@@ -184,6 +211,123 @@ fun FtMetricTile(
                 )
             }
             FtHeroValue(value = value, unit = unit, valueStyle = MaterialTheme.typography.titleLargeEmphasized)
+        }
+    }
+}
+
+/**
+ * A compact status glyph for a dense status row: an icon and an optional value, no container of its own.
+ * With [onTap] it is a 48 dp button that announces [description] (and [onClickLabel]); without it, it is
+ * information only. [description] always names the state — colour is never the only cue.
+ */
+@Composable
+fun FtStatusGlyph(
+    icon: ImageVector,
+    description: String,
+    modifier: Modifier = Modifier,
+    text: String? = null,
+    tint: Color? = null,
+    /** Tapping opens the page behind the glyph (a 48 dp target); null = an information-only glyph. */
+    onTap: (() -> Unit)? = null,
+    onClickLabel: String? = null,
+    /** Optional long press (a second, less common action); needs [onTap]. */
+    onLongTap: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
+) {
+    val color = tint ?: MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier
+            .then(
+                if (onTap != null) Modifier.heightIn(min = FtSize.touch).widthIn(min = FtSize.touch).clip(CircleShape).combinedClickable(onClickLabel = onClickLabel, role = Role.Button, onLongClickLabel = onLongClickLabel, onLongClick = onLongTap, onClick = onTap)
+                else Modifier.heightIn(min = 36.dp),
+            )
+            .clearAndSetSemantics {
+                contentDescription = description
+                if (onTap != null) {
+                    role = Role.Button
+                    onClick(label = onClickLabel) { onTap(); true }
+                    if (onLongTap != null) onLongClick(label = onLongClickLabel) { onLongTap(); true }
+                }
+            }
+            .padding(horizontal = if (onTap != null) FtSpacing.s else 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Icon(icon, null, Modifier.size(FtSize.iconSmall), tint = color)
+        if (text != null) {
+            Text(
+                text,
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                color = color,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * A value-first tile for dense grids (the Live screen's four-across metric row): the big value on top,
+ * a wrapped label below, optional [tones] (a level palette) and an "explain" corner that opens [onInfo].
+ * The whole tile is one TalkBack node. [FtMetricTile] is the label-first variant for single rows.
+ */
+@Composable
+fun FtValueTile(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    tones: FtToneColors? = null,
+    /** Minimum label lines, so the tiles of one row keep the same height. */
+    labelLines: Int = 2,
+    /** The corner explain affordance; null = no affordance and the tile is not clickable. */
+    onInfo: (() -> Unit)? = null,
+    infoLabel: String = stringResource(R.string.ft_ds_explain),
+) {
+    val colors = tones ?: ftToneColors(FtTone.Neutral)
+    val sunlight = LocalSunlightMode.current
+    val container = if (sunlight) MaterialTheme.colorScheme.surface else colors.container
+    val content = if (sunlight) MaterialTheme.colorScheme.onSurface else colors.content
+    Surface(
+        modifier = modifier
+            .then(if (onInfo != null) Modifier.clip(MaterialTheme.shapes.large).clickable(onClickLabel = infoLabel, role = Role.Button, onClick = onInfo) else Modifier)
+            .semantics(mergeDescendants = true) {},
+        shape = MaterialTheme.shapes.large,
+        color = container,
+        contentColor = content,
+        border = ftSunlightBorder(),
+    ) {
+        Box {
+            Column(Modifier.padding(FtSpacing.m)) {
+                // Long values step down a type size instead of being cut ("12 345" must never read "12 34").
+                val style = when {
+                    value.length <= 5 -> MaterialTheme.typography.titleLarge
+                    value.length == 6 -> MaterialTheme.typography.titleMedium
+                    else -> MaterialTheme.typography.titleSmall
+                }
+                Text(
+                    value,
+                    style = style.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.Bold,
+                    color = content,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // Plain-language labels wrap to two lines instead of being cut; minLines keeps every tile in a row the same height.
+                    minLines = labelLines,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            // The "explain" affordance sits in the corner, so it never takes width from the label.
+            if (onInfo != null) {
+                Box(Modifier.matchParentSize(), contentAlignment = Alignment.TopEnd) {
+                    Icon(Icons.Rounded.Info, null, Modifier.padding(6.dp).size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }

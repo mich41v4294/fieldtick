@@ -21,7 +21,6 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Watch
-import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -32,8 +31,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -51,6 +50,7 @@ import app.fieldtick.settings.SettingsUiState
 import app.fieldtick.settings.components.NavRow
 import app.fieldtick.settings.components.ProvideGloveMode
 import app.fieldtick.settings.components.SettingsScaffold
+import app.fieldtick.designsystem.FtBadge
 import app.fieldtick.designsystem.FtShapeIcon
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
@@ -303,7 +303,7 @@ private fun TopRow(
         trailing = badge?.let { n ->
             {
                 val desc = androidx.compose.ui.res.pluralStringResource(R.plurals.settings_setup_pending, n, n)
-                Badge(modifier = Modifier.semantics { contentDescription = desc }) { Text(n.toString()) }
+                FtBadge(modifier = Modifier.semantics { contentDescription = desc }) { Text(n.toString()) }
             }
         },
     )

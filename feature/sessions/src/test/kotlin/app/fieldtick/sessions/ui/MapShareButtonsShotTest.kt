@@ -1,14 +1,16 @@
 package app.fieldtick.sessions.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtSectionHeader
+import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.sessions.fixtures.FakeData
 import app.fieldtick.sessions.fixtures.FakeMap
 import app.fieldtick.sessions.model.SessionDetailUiState
-import app.fieldtick.sessions.ui.common.SectionTitle
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,7 +33,7 @@ class MapShareButtonsShotTest {
     private fun shot(name: String, fontScale: Float) = rule.snap("map_share/$name", fontScale = fontScale) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             MapBlock(state, { FakeMap(it) }, height = 240, actions = actions)
-            SectionTitle("Další sekce")
+            FtSectionHeader("Další sekce", padding = PaddingValues(start = 0.dp, end = 0.dp, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s))
         }
     }
 

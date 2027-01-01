@@ -28,9 +28,6 @@ import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,6 +50,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSegmented
 import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.export.FindCard
 import app.fieldtick.model.AlarmLevel
@@ -197,26 +195,21 @@ fun ShareCardContent(
                 Modifier.heightIn(max = 420.dp).widthIn(max = 360.dp).clip(MaterialTheme.shapes.large),
             )
         }
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            FindCardFormat.entries.forEachIndexed { i, f ->
-                SegmentedButton(
-                    selected = format == f,
-                    onClick = { format = f },
-                    shape = SegmentedButtonDefaults.itemShape(i, FindCardFormat.entries.size),
-                    label = {
-                        Text(
-                            stringResource(
-                                when (f) {
-                                    FindCardFormat.PORTRAIT -> R.string.st_card_portrait
-                                    FindCardFormat.SQUARE -> R.string.st_card_square
-                                    FindCardFormat.STORY -> R.string.st_card_story
-                                },
-                            ),
-                        )
+        FtSegmented(
+            options = FindCardFormat.entries.toList(),
+            selected = format,
+            onSelect = { format = it },
+            label = {
+                stringResource(
+                    when (it) {
+                        FindCardFormat.PORTRAIT -> R.string.st_card_portrait
+                        FindCardFormat.SQUARE -> R.string.st_card_square
+                        FindCardFormat.STORY -> R.string.st_card_story
                     },
                 )
-            }
-        }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
         if (find.photos.isNotEmpty()) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
                 items(find.photos.indices.toList() + listOf(-1)) { i ->

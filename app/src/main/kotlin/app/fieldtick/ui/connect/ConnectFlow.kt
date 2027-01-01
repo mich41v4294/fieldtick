@@ -3,6 +3,8 @@
 package app.fieldtick.ui.connect
 
 import android.Manifest
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import app.fieldtick.designsystem.FtEmptyHint
 import app.fieldtick.designsystem.FtErrorState
 import android.content.Intent
@@ -17,6 +19,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,20 +53,12 @@ import androidx.compose.material.icons.rounded.UsbOff
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiOff
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -71,14 +66,11 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -88,7 +80,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -99,8 +90,6 @@ import app.fieldtick.R
 import app.fieldtick.app
 import app.fieldtick.audiopulse.InputMode
 import app.fieldtick.audiopulse.android.InputKind
-import app.fieldtick.designsystem.FtTone
-import app.fieldtick.designsystem.ftToneColors
 import app.fieldtick.designsystem.ExperimentalBadge
 import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtDialogConfirmButton
@@ -109,9 +98,11 @@ import app.fieldtick.designsystem.FtFilterChip
 import app.fieldtick.designsystem.FtModalSheet
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtSegmented
 import app.fieldtick.designsystem.FtTab
 import app.fieldtick.designsystem.FtTabRow
 import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtSectionHeader
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.designsystem.LocalSunlightMode
@@ -125,7 +116,12 @@ import app.fieldtick.model.LinkState
 import app.fieldtick.session.LinkProblem
 import app.fieldtick.session.Target
 import app.fieldtick.settings.FoundDetector
+import app.fieldtick.settings.components.NoticeCard
+import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.designsystem.FtShapeIcon
+import app.fieldtick.designsystem.FtLoadingIndicator
+import app.fieldtick.designsystem.FtTag
+import app.fieldtick.designsystem.FtCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -421,7 +417,6 @@ internal fun ConnectSheetContent(
 ) {
     val cs = MaterialTheme.colorScheme
     val glove = LocalGloveMode.current
-    val sunlight = LocalSunlightMode.current
     val busy = state.scan.connectingAddress != null
 
     Column(
@@ -438,7 +433,7 @@ internal fun ConnectSheetContent(
                 if ((state.selectedTab == ConnectTab.BLUETOOTH && state.scan.scanning) ||
                     (state.selectedTab == ConnectTab.NETWORK && state.networkScanning)
                 ) {
-                    LoadingIndicator(Modifier.size(48.dp))
+                    FtLoadingIndicator(size = 48.dp)
                 } else {
                     FtShapeIcon(
                         icon = tabIcon(state.selectedTab),
@@ -501,12 +496,10 @@ internal fun ConnectSheetContent(
 
         state.noticeMessage?.let { msg ->
             Spacer(Modifier.size(12.dp))
-            InfoNoticeCard(
-                icon = Icons.Rounded.Warning,
+            NoticeCard(
+                NoticeKind.INFO,
                 title = msg,
-                body = null,
-                container = cs.secondaryContainer,
-                content = cs.onSecondaryContainer,
+                icon = Icons.Rounded.Warning,
             )
         }
 
@@ -561,15 +554,14 @@ private fun BluetoothTabContent(
     val scan = state.scan
 
     if (!bluetoothGranted || gateMessage != null) {
-        InfoNoticeCard(
-            icon = Icons.Rounded.Bluetooth,
+        NoticeCard(
+            NoticeKind.WARNING,
             title = if (gateMessage != null) stringResource(gateMessage.text) else stringResource(R.string.ft_setup_connect_permission_title),
             body = if (gateMessage == null) stringResource(R.string.ft_setup_connect_permission_body) else null,
             // A permission request is something to allow, not an error: the warning tone, not the error red.
-            container = ftToneColors(FtTone.Warn).container,
-            content = ftToneColors(FtTone.Warn).content,
+            icon = Icons.Rounded.Bluetooth,
             modifier = Modifier.semantics { testTag = "bt_permission_card" },
-            action = {
+            actions = {
                 if (gateMessage?.opensSettings == true) {
                     FtTonalButton(onClick = actions.onOpenSettings, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
                         Text(stringResource(R.string.ft_setup_action_settings))
@@ -586,11 +578,8 @@ private fun BluetoothTabContent(
 
     state.remembered?.let { r ->
         val current = state.isCurrent(r)
-        val sunlight = LocalSunlightMode.current
-        Card(
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(containerColor = cs.primaryContainer, contentColor = cs.onPrimaryContainer),
-            border = if (sunlight) BorderStroke(2.dp, cs.onSurface) else null,
+        FtCard(
+            color = cs.primaryContainer, contentColor = cs.onPrimaryContainer,
             modifier = Modifier.fillMaxWidth().semantics { testTag = "remembered_detector_card" },
         ) {
             // FlowRow: at large font sizes the action drops under the name instead of squeezing it into a column of broken words.
@@ -612,7 +601,7 @@ private fun BluetoothTabContent(
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.ft_setup_connect_connected), style = MaterialTheme.typography.labelLarge)
                     } else {
-                        LoadingIndicator(Modifier.size(40.dp))
+                        FtLoadingIndicator(size = 40.dp)
                     }
                 } else {
                     FtPrimaryButton(
@@ -626,8 +615,9 @@ private fun BluetoothTabContent(
         Spacer(Modifier.size(16.dp))
     }
 
-    SectionHeader(
-        title = stringResource(R.string.ft_connect_bt_ble_header),
+    FtSectionHeader(
+        stringResource(R.string.ft_connect_bt_ble_header),
+        padding = PaddingValues(0.dp),
         trailing = {
             if (scan.scanning) {
                 FtTonalButton(onClick = actions.onStopBluetooth) { Text(stringResource(R.string.ft_setup_connect_stop)) }
@@ -655,7 +645,7 @@ private fun BluetoothTabContent(
                 subtitle = listOfNotNull(d.vendorLabel, d.address).joinToString(" · "),
                 experimental = d.experimental,
                 trailing = {
-                    if (connecting) LoadingIndicator(Modifier.size(32.dp))
+                    if (connecting) FtLoadingIndicator(size = 32.dp)
                     else d.rssiDbm?.let {
                         Text(stringResource(R.string.ft_setup_connect_rssi, it), style = MaterialTheme.typography.labelLarge, color = cs.primary)
                     }
@@ -671,8 +661,9 @@ private fun BluetoothTabContent(
     Spacer(Modifier.size(12.dp))
 
     // Classic BT SPP section
-    SectionHeader(
-        title = stringResource(R.string.ft_connect_bt_spp_header),
+    FtSectionHeader(
+        stringResource(R.string.ft_connect_bt_spp_header),
+        padding = PaddingValues(0.dp),
         trailing = {
             FtTonalButton(onClick = actions.onOpenBluetoothSettings) {
                 Text(stringResource(R.string.ft_connect_bt_settings))
@@ -727,7 +718,7 @@ private fun BluetoothTabContent(
     }
 
     Spacer(Modifier.size(14.dp))
-    SectionHeader(title = stringResource(app.fieldtick.linegeiger.ui.R.string.lg_title))
+    FtSectionHeader(stringResource(app.fieldtick.linegeiger.ui.R.string.lg_title), padding = PaddingValues(0.dp))
     // One Text-line Geiger section: configure profiles, then connect over Bluetooth LE by address.
     SheetRow(
         icon = Icons.Rounded.Bluetooth,
@@ -784,28 +775,26 @@ private fun UsbTabContent(
 ) {
     val cs = MaterialTheme.colorScheme
     if (state.usbDeviceLocked) {
-        InfoNoticeCard(
-            icon = Icons.Rounded.Lock,
+        NoticeCard(
+            NoticeKind.ERROR,
             title = stringResource(R.string.ft_connect_usb_locked_title),
             body = stringResource(R.string.ft_connect_usb_locked_body),
-            container = cs.errorContainer,
-            content = cs.onErrorContainer,
+            icon = Icons.Rounded.Lock,
             modifier = Modifier.semantics { testTag = "usb_locked_banner" },
         )
         Spacer(Modifier.size(10.dp))
     }
 
-    InfoNoticeCard(
-        icon = Icons.Rounded.BatteryAlert,
+    NoticeCard(
+        NoticeKind.INFO,
         title = stringResource(R.string.ft_connect_usb_battery_title),
         body = stringResource(R.string.ft_connect_usb_battery_body),
-        container = cs.secondaryContainer,
-        content = cs.onSecondaryContainer,
+        icon = Icons.Rounded.BatteryAlert,
         modifier = Modifier.semantics { testTag = "usb_battery_notice" },
     )
     Spacer(Modifier.size(14.dp))
 
-    SectionHeader(title = stringResource(R.string.ft_connect_usb_header))
+    FtSectionHeader(stringResource(R.string.ft_connect_usb_header), padding = PaddingValues(0.dp))
     if (state.usbDevices.isEmpty()) {
         FtEmptyHint(stringResource(R.string.ft_connect_usb_empty), Modifier.semantics { testTag = "usb_empty_state" }, icon = Icons.Rounded.Usb)
     } else {
@@ -891,22 +880,19 @@ private fun NetworkTabContent(
     val glove = LocalGloveMode.current
 
     if (!state.networkPermissionGranted) {
-        InfoNoticeCard(
-            icon = Icons.Rounded.WifiOff,
+        NoticeCard(
+            NoticeKind.ERROR,
             title = stringResource(R.string.ft_connect_net_perm_title),
             body = stringResource(R.string.ft_connect_net_perm_body),
-            container = cs.errorContainer,
-            content = cs.onErrorContainer,
+            icon = Icons.Rounded.WifiOff,
             modifier = Modifier.semantics { testTag = "net_permission_card" },
-            action = {
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FtTonalButton(onClick = actions.onAllowNetwork, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
-                        Text(stringResource(R.string.ft_setup_connect_grant))
-                    }
-                    if (state.networkPickerAvailable) {
-                        FtSecondaryButton(onClick = actions.onLaunchNetworkPicker, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
-                            Text(stringResource(R.string.ft_connect_net_picker))
-                        }
+            actions = {
+                FtTonalButton(onClick = actions.onAllowNetwork, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
+                    Text(stringResource(R.string.ft_setup_connect_grant))
+                }
+                if (state.networkPickerAvailable) {
+                    FtSecondaryButton(onClick = actions.onLaunchNetworkPicker, modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp)) {
+                        Text(stringResource(R.string.ft_connect_net_picker))
                     }
                 }
             },
@@ -914,8 +900,9 @@ private fun NetworkTabContent(
         Spacer(Modifier.size(12.dp))
     }
 
-    SectionHeader(
-        title = stringResource(R.string.ft_connect_net_header),
+    FtSectionHeader(
+        stringResource(R.string.ft_connect_net_header),
+        padding = PaddingValues(0.dp),
         trailing = {
             if (state.networkScanning) {
                 FtTonalButton(onClick = actions.onStopNetworkSearch) { Text(stringResource(R.string.ft_setup_connect_stop)) }
@@ -952,7 +939,7 @@ private fun NetworkTabContent(
     HorizontalDivider()
     Spacer(Modifier.size(12.dp))
 
-    SectionHeader(title = stringResource(R.string.ft_connect_net_manual_header))
+    FtSectionHeader(stringResource(R.string.ft_connect_net_manual_header), padding = PaddingValues(0.dp))
     Spacer(Modifier.size(6.dp))
     val driverChoices = state.networkDrivers.filter { state.manualProtocol in it.protocols }
     if (driverChoices.size > 1) {
@@ -975,17 +962,13 @@ private fun NetworkTabContent(
         }
         Spacer(Modifier.size(8.dp))
     }
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        LanProtocol.entries.forEachIndexed { idx, proto ->
-            SegmentedButton(
-                selected = state.manualProtocol == proto,
-                onClick = { actions.onManualProtocolChange(proto) },
-                shape = SegmentedButtonDefaults.itemShape(idx, LanProtocol.entries.size),
-                label = { Text(proto.label) },
-                modifier = Modifier.heightIn(min = if (glove) 56.dp else 44.dp),
-            )
-        }
-    }
+    FtSegmented(
+        options = LanProtocol.entries.toList(),
+        selected = state.manualProtocol,
+        onSelect = { actions.onManualProtocolChange(it) },
+        label = { it.label },
+        modifier = Modifier.fillMaxWidth(),
+    )
     Spacer(Modifier.size(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         FtTextField(
@@ -1034,15 +1017,14 @@ private fun AudioTabContent(
     val glove = LocalGloveMode.current
 
     if (!micGranted) {
-        InfoNoticeCard(
-            icon = Icons.Rounded.Mic,
+        NoticeCard(
+            NoticeKind.WARNING,
             title = stringResource(R.string.ft_connect_audio_perm_title),
             body = stringResource(R.string.ft_connect_audio_perm_body),
             // A permission request is something to allow, not an error: the warning tone, not the error red.
-            container = ftToneColors(FtTone.Warn).container,
-            content = ftToneColors(FtTone.Warn).content,
+            icon = Icons.Rounded.Mic,
             modifier = Modifier.semantics { testTag = "audio_permission_card" },
-            action = {
+            actions = {
                 FtTonalButton(
                     onClick = if (micDeniedForever) actions.onOpenSettings else actions.onAllowMic,
                     modifier = Modifier.heightIn(min = if (glove) 56.dp else 40.dp),
@@ -1073,7 +1055,7 @@ private fun AudioTabContent(
         Spacer(Modifier.size(8.dp))
     }
 
-    SectionHeader(title = stringResource(R.string.ft_connect_audio_header))
+    FtSectionHeader(stringResource(R.string.ft_connect_audio_header), padding = PaddingValues(0.dp))
     if (state.audioDevices.isEmpty()) {
         FtEmptyHint(stringResource(R.string.ft_connect_audio_empty), Modifier.semantics { testTag = "audio_empty_state" }, icon = Icons.Rounded.Mic)
     } else {
@@ -1143,7 +1125,7 @@ private fun SimulatorTabContent(
     actions: ConnectSheetActions,
 ) {
     val cs = MaterialTheme.colorScheme
-    SectionHeader(title = stringResource(R.string.ft_connect_sim_header))
+    FtSectionHeader(stringResource(R.string.ft_connect_sim_header), padding = PaddingValues(0.dp))
     if (!state.showSimulator && state.driverSimulators.isEmpty()) {
         Text(stringResource(R.string.ft_connect_sim_disabled), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
         return
@@ -1189,7 +1171,6 @@ internal fun LinkProblemBanner(
     onRetry: () -> Unit,
 ) {
     val context = LocalContext.current
-    val cs = MaterialTheme.colorScheme
     val glove = LocalGloveMode.current
     val text = remember(context) { TextResolver.of(context.resources) }
     val icon = when (problem) {
@@ -1199,14 +1180,13 @@ internal fun LinkProblemBanner(
         is LinkProblem.Detached -> Icons.Rounded.UsbOff
         LinkProblem.NetworkUnavailable -> Icons.Rounded.WifiOff
     }
-    InfoNoticeCard(
-        icon = icon,
+    NoticeCard(
+        NoticeKind.ERROR,
         title = stringResource(linkProblemTitleRes(problem)),
         body = linkProblemText(text, problem),
-        container = cs.errorContainer,
-        content = cs.onErrorContainer,
+        icon = icon,
         modifier = Modifier.semantics { testTag = "link_problem_banner" },
-        action = {
+        actions = {
             when {
                 linkProblemOpensSettings(problem) -> FtTonalButton(
                     onClick = onOpenSettings,
@@ -1222,74 +1202,18 @@ internal fun LinkProblemBanner(
     )
 }
 
+/** One shared transport badge; FtTag supplies the surface and the sunlight outline is kept explicit. */
 @Composable
-private fun InfoNoticeCard(
-    icon: ImageVector,
-    title: String,
-    body: String?,
-    container: Color,
-    content: Color,
-    modifier: Modifier = Modifier,
-    action: (@Composable () -> Unit)? = null,
-) {
-    val sunlight = LocalSunlightMode.current
-    Card(
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
-        shape = MaterialTheme.shapes.large,
-        border = if (sunlight) BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface) else null,
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            }
-            if (!body.isNullOrBlank()) {
-                Spacer(Modifier.size(4.dp))
-                Text(body, style = MaterialTheme.typography.bodySmall)
-            }
-            if (action != null) {
-                Spacer(Modifier.size(8.dp))
-                action()
-            }
-        }
-    }
-}
-
-@Composable
-private fun SectionHeader(title: String, trailing: (@Composable () -> Unit)? = null) {
-    // The trailing button drops under a long title (large font, Czech/Slovak) instead of squeezing it into a one-letter column.
-    androidx.compose.foundation.layout.FlowRow(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(end = 8.dp).semantics { heading() },
-        )
-        trailing?.invoke()
-    }
-}
-
-@Composable
-private fun TransportBadgePill(label: String) {
-    val sunlight = LocalSunlightMode.current
-    Surface(
+private fun TransportBadgePill(label: String, modifier: Modifier = Modifier) {
+    FtTag(
+        text = label,
+        modifier = modifier,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.secondaryContainer,
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        border = if (sunlight) BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface) else null,
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-        )
-    }
+        outlined = false,
+        border = if (LocalSunlightMode.current) BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface) else null,
+    )
 }
 
 @Composable
@@ -1305,28 +1229,27 @@ private fun SheetRow(
     experimental: Boolean = false,
 ) {
     val glove = LocalGloveMode.current
-    val sunlight = LocalSunlightMode.current
-    Surface(
+    FtCard(
+        modifier = modifier.fillMaxWidth().heightIn(min = if (glove) 64.dp else 56.dp),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = if (sunlight) BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface) else null,
-        modifier = modifier.fillMaxWidth(),
+        onClick = if (enabled) onClick else null,
     ) {
-        ListItem(
-            headlineContent = {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Icon(icon, null)
+            Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (experimental) ExperimentalDriverBadge()
                 }
-            },
-            supportingContent = subtitle.takeIf { it.isNotEmpty() }?.let { sub -> { Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-            leadingContent = { Icon(icon, null) },
-            trailingContent = trailing,
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-            modifier = Modifier
-                .heightIn(min = if (glove) 64.dp else 56.dp)
-                .clickable(enabled = enabled, onClick = onClick),
-        )
+                if (subtitle.isNotEmpty()) Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            trailing()
+        }
     }
 }
 

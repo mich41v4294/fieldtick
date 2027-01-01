@@ -5,7 +5,6 @@ package app.fieldtick.settings.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -22,13 +21,11 @@ import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +57,7 @@ import app.fieldtick.settings.components.NoticeButton
 import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.designsystem.FtRowIcon
+import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.SliderRow
 import app.fieldtick.settings.components.SwitchRow
@@ -353,15 +351,24 @@ internal fun AuditionButton(
     onResume: () -> Unit,
 ) {
     when (phase) {
-        AuditionPhase.PLAYING -> FilledIconButton(onClick = onPause) {
-            Icon(Icons.Rounded.Pause, contentDescription = stringResource(R.string.sound_audition_pause, modeName))
-        }
-        AuditionPhase.PAUSED -> FilledIconButton(onClick = onResume) {
-            Icon(Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.sound_audition_resume, modeName))
-        }
-        null -> OutlinedIconButton(onClick = onPlay) {
-            Icon(Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.sound_audition, modeName))
-        }
+        AuditionPhase.PLAYING -> FtIconButton(
+            icon = Icons.Rounded.Pause,
+            label = stringResource(R.string.sound_audition_pause, modeName),
+            onClick = onPause,
+            colors = IconButtonDefaults.filledIconButtonColors(),
+        )
+        AuditionPhase.PAUSED -> FtIconButton(
+            icon = Icons.Rounded.PlayArrow,
+            label = stringResource(R.string.sound_audition_resume, modeName),
+            onClick = onResume,
+            colors = IconButtonDefaults.filledIconButtonColors(),
+        )
+        null -> FtIconButton(
+            icon = Icons.Rounded.PlayArrow,
+            label = stringResource(R.string.sound_audition, modeName),
+            onClick = onPlay,
+            colors = IconButtonDefaults.outlinedIconButtonColors(),
+        )
     }
 }
 

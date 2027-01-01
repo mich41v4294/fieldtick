@@ -1,5 +1,7 @@
 package app.fieldtick.sessions.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import app.fieldtick.designsystem.FtAlertDialog
 import android.os.SystemClock
 import app.fieldtick.designsystem.FtCard
@@ -7,8 +9,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -23,20 +25,17 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.TextFields
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -62,12 +61,14 @@ import app.fieldtick.sessions.model.VoiceNoteUi
 import app.fieldtick.sessions.model.VoicePlaybackUi
 import app.fieldtick.sessions.model.VoiceRecorderUi
 import app.fieldtick.sessions.model.VoiceUiState
-import app.fieldtick.sessions.ui.common.SectionTitle
+import app.fieldtick.designsystem.FtSectionHeader
+import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtProgressBar
 
 /** Callbacks of the voice notes block; all default to no-ops. */
 @Stable
@@ -93,7 +94,7 @@ interface VoiceNoteActions {
 @Composable
 fun VoiceNotesBlock(voice: VoiceUiState, actions: VoiceNoteActions, modifier: Modifier = Modifier) {
     Column(modifier) {
-        SectionTitle(stringResource(R.string.st_voice_title))
+        FtSectionHeader(stringResource(R.string.st_voice_title), padding = PaddingValues(start = 0.dp, end = 0.dp, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s))
         FtCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 VoiceRecorderPanel(voice, actions)
@@ -129,9 +130,10 @@ fun VoiceRecorderPanel(voice: VoiceUiState, actions: VoiceNoteActions, modifier:
                         style = MaterialTheme.typography.titleMedium.tabular(),
                         color = MaterialTheme.colorScheme.error,
                     )
-                    LinearProgressIndicator(
+                    FtProgressBar(
                         progress = { rec.level },
-                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "" },
+                        modifier = Modifier.semantics { contentDescription = "" },
+                        wavy = false,
                         color = MaterialTheme.colorScheme.error,
                         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     )
@@ -225,15 +227,13 @@ private fun VoiceNoteRow(note: VoiceNoteUi, voice: VoiceUiState, actions: VoiceN
     val transcribing = voice.transcribingId == note.id
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalIconButton(
+            FtIconButton(
+                icon = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                label = stringResource(if (playing) R.string.st_voice_pause_cd else R.string.st_voice_play_cd, title),
                 onClick = { if (playing) actions.onVoicePause() else actions.onVoicePlay(note.id) },
                 modifier = Modifier.size(48.dp),
-            ) {
-                Icon(
-                    if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    stringResource(if (playing) R.string.st_voice_pause_cd else R.string.st_voice_play_cd, title),
-                )
-            }
+                colors = IconButtonDefaults.filledTonalIconButtonColors(),
+            )
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(

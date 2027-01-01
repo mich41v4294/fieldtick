@@ -37,7 +37,7 @@ class FtBannerAction(val label: String, val onClick: () -> Unit)
 /**
  * Inline message with an optional action and dismiss button. Errors are announced to TalkBack as
  * they appear. Use for state that needs attention while the user stays on the screen; use a snackbar
- * for transient confirmation.
+ * for transient confirmation. [icon] defaults to the tone's icon; pass `null` for a plain info line.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -46,7 +46,7 @@ fun FtBanner(
     modifier: Modifier = Modifier,
     tone: FtTone = FtTone.Neutral,
     title: String? = null,
-    icon: ImageVector = ftToneIcon(tone),
+    icon: ImageVector? = ftToneIcon(tone),
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     secondaryActions: List<FtBannerAction> = emptyList(),
@@ -64,12 +64,14 @@ fun FtBanner(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             // Leading icon and dismiss button are centred on the first text line (20 dp line height).
-            Icon(
-                icon, contentDescription = null, tint = colors.accent,
-                modifier = Modifier.padding(start = FtSpacing.l, top = FtSpacing.m).size(FtSize.iconSmall),
-            )
+            if (icon != null) {
+                Icon(
+                    icon, contentDescription = null, tint = colors.accent,
+                    modifier = Modifier.padding(start = FtSpacing.l, top = FtSpacing.m).size(FtSize.iconSmall),
+                )
+            }
             Column(
-                Modifier.weight(1f).padding(start = FtSpacing.m, end = FtSpacing.s, top = FtSpacing.m, bottom = FtSpacing.m),
+                Modifier.weight(1f).padding(start = if (icon != null) FtSpacing.m else FtSpacing.l, end = FtSpacing.s, top = FtSpacing.m, bottom = FtSpacing.m),
                 verticalArrangement = Arrangement.spacedBy(FtSpacing.xs),
             ) {
                 if (title != null) Text(title, style = MaterialTheme.typography.titleSmallEmphasized)

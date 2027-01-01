@@ -15,10 +15,28 @@ internal const val SNACKBAR_STACK_FONT_SCALE = 1.15f
 @Composable
 fun snackbarActionOnNewLine(): Boolean = LocalDensity.current.fontScale > SNACKBAR_STACK_FONT_SCALE
 
-/** The app's snackbar: wraps at word boundaries and stacks the action under the text at large font scales. */
+/**
+ * The app's snackbar: wraps at word boundaries and stacks the action under the text at large font scales.
+ * The action label comes from the hosted [SnackbarData]; for a fully custom action row compose the bar
+ * directly with the content-style [FtSnackbar] overload.
+ */
 @Composable
 fun FtSnackbar(data: SnackbarData, modifier: Modifier = Modifier) {
     Snackbar(data, modifier, actionOnNewLine = snackbarActionOnNewLine())
+}
+
+/**
+ * Content-style snackbar for a bar composed directly into the tree instead of hosted (no [SnackbarData]):
+ * the same wrapping and large-font stacking as the hosted [FtSnackbar], with a custom [action] row and
+ * [content] message; showing and dismissing stay with the caller.
+ */
+@Composable
+fun FtSnackbar(
+    modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    Snackbar(modifier = modifier, actionOnNewLine = snackbarActionOnNewLine(), action = action, content = content)
 }
 
 /** Shared snackbar host; use instead of the bare Material host so every screen lays out well at large text. */

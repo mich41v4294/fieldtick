@@ -12,10 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +32,9 @@ import kotlin.math.roundToInt
 import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtMenu
+import app.fieldtick.designsystem.FtMenuItem
 
 /** "1.2 ha · Walked boundary" for a panel or row. */
 @Composable
@@ -117,11 +116,14 @@ private fun AreaListRow(c: CoverageSweepController, a: AreaRow) {
                 style = MaterialTheme.typography.bodySmall, color = if (a.sweeping) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        IconButton(onClick = { menu = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-            Icon(Icons.Rounded.MoreVert, stringResource(R.string.ft_cov_area_menu, a.name))
-        }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            fun item(res: Int, action: () -> Unit) = @Composable { DropdownMenuItem(text = { Text(stringResource(res)) }, onClick = { menu = false; action() }, modifier = Modifier.heightIn(min = 48.dp)) }
+        FtIconButton(
+            icon = Icons.Rounded.MoreVert,
+            label = stringResource(R.string.ft_cov_area_menu, a.name),
+            onClick = { menu = true },
+            modifier = Modifier.heightIn(min = 48.dp),
+        )
+        FtMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            fun item(res: Int, action: () -> Unit) = @Composable { FtMenuItem(text = { Text(stringResource(res)) }, onClick = { menu = false; action() }) }
             item(R.string.ft_cov_act_plan) { c.openPlan(a.id) }()
             item(R.string.ft_cov_act_show) { c.showArea(a.id) }()
             item(R.string.ft_cov_act_edit) { c.startEditing(a.id) }()

@@ -6,9 +6,6 @@ import app.fieldtick.geo.Coordinates
 import app.fieldtick.geo.Geo
 import app.fieldtick.geo.GridSnap
 import java.nio.charset.StandardCharsets
-import java.time.Instant
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.pow
@@ -30,9 +27,8 @@ object IntegrationSchema {
     const val SCHEMA_SESSION: String = "fieldtick.session"
     const val SCHEMA_FIND: String = "fieldtick.find"
 
-    private val ISO_UTC: DateTimeFormatter = DateTimeFormatter.ISO_INSTANT.withZone(ZoneOffset.UTC)
-
-    fun formatIsoUtc(epochMs: Long): String = ISO_UTC.format(Instant.ofEpochMilli(epochMs))
+    /** The published wire form (docs/integrations/SCHEMA.md): ISO-8601 UTC, shortest instant, no fixed fraction. */
+    fun formatIsoUtc(epochMs: Long): String = app.fieldtick.codec.TimeText.isoInstant(epochMs)
 }
 
 /** Detector sensor physics classification on the wire. */

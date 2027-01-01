@@ -8,12 +8,13 @@ import kotlin.math.cos
  * Accurate to well under a metre per kilometre within a few kilometres of the origin; not a general-purpose projection.
  */
 class LocalProjection(val originLat: Double, val originLon: Double) {
-    private val mPerLon = Geo.METERS_PER_DEG_LAT * cos(Math.toRadians(originLat)).coerceAtLeast(1e-6)
+    /** Metres per degree of longitude at [originLat]: the [x] scale, floored like [Geo.metersPerDegLon] so the poles do not divide by 0. */
+    val metersPerLonDeg: Double = Geo.metersPerDegLon(originLat)
 
-    fun x(lon: Double): Double = Geo.wrapLonDelta(lon - originLon) * mPerLon
+    fun x(lon: Double): Double = Geo.wrapLonDelta(lon - originLon) * metersPerLonDeg
     fun y(lat: Double): Double = (lat - originLat) * Geo.METERS_PER_DEG_LAT
 
-    fun lon(x: Double): Double = Geo.wrapLon(originLon + x / mPerLon)
+    fun lon(x: Double): Double = Geo.wrapLon(originLon + x / metersPerLonDeg)
     fun lat(y: Double): Double = (originLat + y / Geo.METERS_PER_DEG_LAT).coerceIn(-90.0, 90.0)
 
     fun toXY(p: GeoPoint): Pt = Pt(x(p.lon), y(p.lat))

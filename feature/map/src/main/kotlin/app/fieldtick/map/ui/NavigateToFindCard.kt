@@ -6,20 +6,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.getValue
+import app.fieldtick.designsystem.FtAlpha
 import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtMapSheet
 import app.fieldtick.designsystem.FtTonalButton
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +36,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.levelColor
 import app.fieldtick.map.GeoMath
 import app.fieldtick.map.Guidance
@@ -92,7 +93,7 @@ fun NavigateToFindCard(
         header = {
             Surface(
                 shape = MaterialShapes.Cookie9Sided.toShape(),
-                color = accentColor.copy(alpha = 0.16f),
+                color = accentColor.copy(alpha = FtAlpha.tintLight),
                 modifier = Modifier.size(if (LocalDensity.current.fontScale >= 1.3f) 64.dp else 96.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -144,12 +145,12 @@ fun NavigateToFindCard(
                 if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (voiceGuidance != null) {
-                IconButton(onClick = { onVoiceGuidance(!voiceGuidance) }, modifier = Modifier.size(56.dp)) {
-                    Icon(
-                        if (voiceGuidance) MapIcons.VolumeUp else MapIcons.VolumeOff,
-                        contentDescription = stringResource(if (voiceGuidance) R.string.nav_voice_off else R.string.nav_voice_on),
-                    )
-                }
+                FtIconButton(
+                    icon = if (voiceGuidance) MapIcons.VolumeUp else MapIcons.VolumeOff,
+                    label = stringResource(if (voiceGuidance) R.string.nav_voice_off else R.string.nav_voice_on),
+                    onClick = { onVoiceGuidance(!voiceGuidance) },
+                    modifier = Modifier.size(56.dp),
+                )
             }
         },
         actions = if (actionLabel == null) null else ({ FtTonalButton(onClick = onAction) { Text(actionLabel) } }),

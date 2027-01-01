@@ -14,7 +14,6 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,9 +32,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.fieldtick.R
+import app.fieldtick.designsystem.FtAlpha
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.ui.map.LayerSwitch
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtIconButton
 
 /** String resource of a pinnable layer's name (the row title, the chip label and the pin description all use it). */
 internal fun ProspectingLayer.labelRes(): Int = when (this) {
@@ -139,11 +140,11 @@ internal fun PinnableLayerRow(
 internal fun PinButton(layerName: String, pinned: Boolean, onPin: (Boolean) -> Unit) {
     val glove = LocalGloveMode.current
     val label = stringResource(if (pinned) R.string.ft_map_unpin else R.string.ft_map_pin, layerName)
-    IconButton(onClick = { onPin(!pinned) }, modifier = Modifier.size(if (glove) 56.dp else 48.dp)) {
-        Icon(
-            if (pinned) Icons.Rounded.PushPin else Icons.Rounded.PushPin,
-            contentDescription = label,
-            tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-        )
-    }
+    FtIconButton(
+        icon = Icons.Rounded.PushPin,
+        label = label,
+        onClick = { onPin(!pinned) },
+        modifier = Modifier.size(if (glove) 56.dp else 48.dp),
+        tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = FtAlpha.subtle),
+    )
 }

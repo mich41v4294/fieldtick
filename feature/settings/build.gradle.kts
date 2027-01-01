@@ -50,6 +50,8 @@ androidComponents {
 dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:model"))
+    // Machine-readable text (the ISO-8601 UTC timestamps of the diagnostics log export).
+    implementation(project(":core:codec"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)

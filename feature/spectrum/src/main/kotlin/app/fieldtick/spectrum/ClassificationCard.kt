@@ -26,7 +26,8 @@ import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
+import app.fieldtick.designsystem.FtCard
+import app.fieldtick.designsystem.FtLoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -144,7 +145,7 @@ internal fun ClassificationCard(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Surface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainer, border = cardBorder()) {
+    FtCard(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainer, border = cardBorder()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // ---- Header -----------------------------------------------------------------------
             val hintSeries = hint?.let { SpectrumColors.hintSeries(it.hint) }
@@ -157,7 +158,7 @@ internal fun ClassificationCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (analyzing && hint == null) {
-                        LoadingIndicator(Modifier.size(36.dp), color = accent)
+                        FtLoadingIndicator(size = 36.dp, color = accent)
                     } else {
                         Text(
                             hint?.let { Fmt.hintShort(it.hint) } ?: "?",
@@ -296,7 +297,7 @@ private fun ShareRow(series: Series, share: Double, sigma: Double, colors: Spect
 @Composable
 private fun Advice(icon: ImageVector, text: String) {
     val scheme = MaterialTheme.colorScheme
-    Surface(shape = RoundedCornerShape(16.dp), color = scheme.secondaryContainer, contentColor = scheme.onSecondaryContainer) {
+    FtCard(shape = RoundedCornerShape(16.dp), color = scheme.secondaryContainer, contentColor = scheme.onSecondaryContainer) {
         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
             Text(text, style = MaterialTheme.typography.bodyMedium)

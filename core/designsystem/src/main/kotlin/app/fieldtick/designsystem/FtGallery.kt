@@ -9,17 +9,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.rememberDatePickerState
@@ -32,13 +32,13 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -104,7 +104,15 @@ private fun GalleryCardsAndStates() {
         FtCard(Modifier.fillMaxWidth()) { FtLoadingRow("Searching for printers…") }
         FtCard(Modifier.fillMaxWidth()) { FtErrorState("The map pack could not be downloaded. Check the connection.", onRetry = {}) }
         FtCard(Modifier.fillMaxWidth()) { FtEmptyState("No records yet", message = "Start a survey and it shows up here.", actionLabel = "Start survey", onAction = {}) }
+        FtCard(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+            Text("FtCard on a coloured container: colour and content colour are parameters", Modifier.padding(FtSpacing.l))
+        }
         FtProgressBar(progress = { 0.4f })
+        FtProgressBar(progress = { 0.75f }, wavy = false)
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.l), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            FtProgressRing(Modifier.size(48.dp), progress = { 0.4f })
+            FtProgressRing(Modifier.size(48.dp))
+        }
     }
 }
 
@@ -237,6 +245,7 @@ private fun GalleryFeedback() {
     FtBanner("Backup finished.", tone = FtTone.Ok)
     FtBanner("Could not reach the detector. Move closer and try again.", tone = FtTone.Error, actionLabel = "Retry", onAction = {})
     FtBanner("Group data stays on your devices.", tone = FtTone.Neutral)
+    FtBanner("Diagnostics collected at 14:32.", tone = FtTone.Neutral, icon = null)
     }
     FtSection(header = "Actions") {
         FtButtonRow(
@@ -283,8 +292,10 @@ private fun GalleryChoices() {
     var radio by remember { mutableIntStateOf(0) }
     var value by remember { mutableStateOf(0.4f) }
     var unit by remember { mutableStateOf("uSv") }
+    var geo by remember { mutableIntStateOf(0) }
     var tab by remember { mutableIntStateOf(0) }
     var chip by remember { mutableStateOf(true) }
+    var range by remember { mutableStateOf(0.2f..0.8f) }
     FtSection(header = "Selection controls", supporting = "Stand-alone controls fire the toggle haptic; rows use FtSwitchRow and friends.") {
         Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.l), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             FtSwitch(on, { on = it })
@@ -294,7 +305,16 @@ private fun GalleryChoices() {
             FtSwitch(false, null, enabled = false)
         }
         FtSlider(value, { value = it }, description = "Volume", valueDescription = "${(value * 100).toInt()}\u00A0%")
+        FtRangeSlider(range, { range = it }, description = "Dose range", valueDescription = "${(range.start * 100).toInt()}\u2013${(range.endInclusive * 100).toInt()}\u00A0%")
         FtSegmented(listOf("uSv", "cps", "nSv"), unit, { unit = it }, { it })
+        // optionIcon draws a symbol before each label (a wizard step, a view switch).
+        FtSegmented(listOf(0, 1), geo, { geo = it }, { if (it == 0) "Specimen" else "Outcrop" }, optionIcon = { Icon(if (it == 0) Icons.Rounded.Bolt else Icons.Rounded.Map, null) })
+        // compact = a trailing header slot: the group wraps its content instead of filling the width.
+        var view by remember { mutableIntStateOf(0) }
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+            Text("Chart", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            FtSegmented(listOf(0, 1), view, { view = it }, { if (it == 0) "Linear" else "Log" }, compact = true)
+        }
         FtTabRow(listOf(FtTab("Sessions"), FtTab("Rocks"), FtTab("Finds")), tab, { tab = it })
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
             FtFilterChip(chip, { chip = !chip }, { Text("With finds") })
@@ -353,6 +373,14 @@ private fun GalleryActions() {
             FtIconButton(Icons.Rounded.Share, "Share", {})
             FtIconButton(Icons.Rounded.Download, "Download", {})
             FtIconButton(Icons.Rounded.Settings, "Settings", {})
+        }
+    }
+    FtSection(header = "Action chips", supporting = "Compact buttons that do something (open a link, run an action); a state that is only read is FtStatusChip or FtTag.") {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+            FtActionChip({}, { Text("Open in Maps") }, leadingIcon = { Icon(Icons.Rounded.Map, null) })
+            FtActionChip({}, { Text("Download pack") }, leadingIcon = { Icon(Icons.Rounded.Download, null) })
+            FtActionChip({}, { Text("Disabled") }, enabled = false)
+            FtActionChip({}, { Text("Toned") }, colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.secondaryContainer))
         }
     }
 }

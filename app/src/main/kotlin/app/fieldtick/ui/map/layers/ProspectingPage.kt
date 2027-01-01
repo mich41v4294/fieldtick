@@ -14,7 +14,6 @@ import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Texture
 import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -27,6 +26,7 @@ import app.fieldtick.community.ui.CommunityLayerSection
 import app.fieldtick.community.ui.CommunityUiState
 import app.fieldtick.community.ui.Panel
 import app.fieldtick.designsystem.LocalGloveMode
+import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.map.GroupMapState
 import app.fieldtick.map.HeatDetectorChoice
 import app.fieldtick.map.HeatHistoryPrefs
@@ -186,7 +186,7 @@ internal fun ProspectingPage(
                 trailing = { PinButton(ProspectingLayer.IMPORTED.label(), ProspectingLayer.IMPORTED in controls.pinned) { controls.onPin(ProspectingLayer.IMPORTED, it) } },
             ) { onLayers(layers.copy(custom = it)) }
             ImportedLayerList(customAreas)
-            OutlinedButton(
+            FtSecondaryButton(
                 onClick = onImportGpx,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 8.dp).heightIn(min = if (LocalGloveMode.current) 56.dp else 48.dp),
             ) { Text(stringResource(R.string.ft_map_import_gpx)) }
@@ -206,7 +206,7 @@ internal fun ProspectingPage(
                 ) { geology.onEnabled(it) }
                 if (geology.enabled) {
                     GeologyOpacity(geology.opacity, geology.onOpacityLive, geology.onOpacityCommit)
-                    OutlinedButton(
+                    FtSecondaryButton(
                         onClick = geology.onOpenSource,
                         modifier = Modifier.padding(start = 74.dp, end = 20.dp, bottom = 8.dp).heightIn(min = if (LocalGloveMode.current) 56.dp else 48.dp),
                     ) { Text(stringResource(R.string.ft_geo_legend_link)) }

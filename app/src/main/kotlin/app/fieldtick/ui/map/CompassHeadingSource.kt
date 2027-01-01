@@ -73,6 +73,6 @@ class CompassHeadingSource(context: Context) {
             normalizeHeading(Math.toDegrees(azimuthRadians))
 
         internal fun normalizeHeading(degrees: Double): Float? =
-            if (degrees.isFinite()) (((degrees % 360.0) + 360.0) % 360.0).toFloat() else null
+            if (degrees.isFinite()) app.fieldtick.geo.Geo.normalizeDeg(degrees).toFloat() else null
     }
 }

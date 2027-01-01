@@ -19,11 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -48,6 +45,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.fieldtick.android.BroadcastSource
 import app.fieldtick.android.registerBroadcast
+import app.fieldtick.designsystem.FtSwitch
+import app.fieldtick.designsystem.FtSlider
+import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.map.R
 import app.fieldtick.map.terrain3d.DeviceFacts
 import app.fieldtick.map.terrain3d.Terrain3d
@@ -197,7 +197,7 @@ fun Terrain3dSection(
                     color = if (blocked != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = enabled, onCheckedChange = null, enabled = canSwitchOn || enabled)
+            FtSwitch(checked = enabled, onCheckedChange = null, enabled = canSwitchOn || enabled)
         }
         if (enabled && blocked == null) StrengthSlider(exaggeration, strengthText, onExaggeration, gloveMode)
     }
@@ -216,20 +216,22 @@ private fun StrengthSlider(exaggeration: Float, shown: String, onChange: (Float)
         Text(stringResource(R.string.mp_t3d_strength, formatStrength(value)), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (glove) {
-                IconButton(onClick = { step(-Terrain3d.EXAGGERATION_STEP) }, modifier = Modifier.size(56.dp).semantics { contentDescription = less }) {
+                FtIconButton(label = less, onClick = { step(-Terrain3d.EXAGGERATION_STEP) }, modifier = Modifier.size(56.dp)) {
                     Text("-", style = MaterialTheme.typography.titleLarge)
                 }
             }
-            Slider(
+            FtSlider(
                 value = value,
                 onValueChange = { drag = it },
                 onValueChangeFinished = { drag?.let { onChange(Terrain3d.clampExaggeration(it)) }; drag = null },
                 valueRange = Terrain3d.MIN_EXAGGERATION..Terrain3d.MAX_EXAGGERATION,
                 steps = steps,
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = label; stateDescription = formatStrength(value) },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                description = label,
+                valueDescription = formatStrength(value),
             )
             if (glove) {
-                IconButton(onClick = { step(Terrain3d.EXAGGERATION_STEP) }, modifier = Modifier.size(56.dp).semantics { contentDescription = more }) {
+                FtIconButton(label = more, onClick = { step(Terrain3d.EXAGGERATION_STEP) }, modifier = Modifier.size(56.dp)) {
                     Text("+", style = MaterialTheme.typography.titleLarge)
                 }
             }

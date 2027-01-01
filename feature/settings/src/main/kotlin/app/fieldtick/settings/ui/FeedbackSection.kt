@@ -14,13 +14,10 @@ import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.FormatListBulleted
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -32,6 +29,7 @@ import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtCard
 
 /**
  * Help and feedback: the GitHub issue forms, one tap away (Settings and About). Every row opens the browser on a
@@ -65,9 +63,9 @@ private fun app.fieldtick.settings.components.GroupScope.feedbackRow(
 internal fun LazyListScope.feedbackTip(key: String, onReport: () -> Unit, onDismiss: () -> Unit) {
     block(key, topPadding = false) {
         val cs = MaterialTheme.colorScheme
-        Card(
+        FtCard(
             shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = cs.secondaryContainer, contentColor = cs.onSecondaryContainer),
+            color = cs.secondaryContainer, contentColor = cs.onSecondaryContainer,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

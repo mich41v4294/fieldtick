@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +15,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtActionChip
 import app.fieldtick.designsystem.FtStatusChip
 import app.fieldtick.designsystem.FtTone
 import app.fieldtick.designsystem.ftSunlightBorder
@@ -41,7 +41,7 @@ internal fun CalibrationChip(badge: CalibrationBadge, live: Boolean, onOpen: () 
         return
     }
     val scheme = MaterialTheme.colorScheme
-    AssistChip(
+    FtActionChip(
         onClick = onOpen,
         label = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         leadingIcon = {
@@ -78,7 +78,7 @@ internal fun UncalibratedChip(live: Boolean, onOpen: () -> Unit, modifier: Modif
         return
     }
     val warn = ftToneColors(FtTone.Warn)
-    AssistChip(
+    FtActionChip(
         onClick = onOpen,
         label = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Rounded.Warning, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },

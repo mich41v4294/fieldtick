@@ -89,7 +89,7 @@ object WalkElevation {
         val dLat = cell / Geo.METERS_PER_DEG_LAT
         val south = proj.lat(minY)
         val west = proj.lon(minX)
-        val dLon = cell / (Geo.METERS_PER_DEG_LAT * Math.cos(Math.toRadians(proj.originLat)).coerceAtLeast(1e-6))
+        val dLon = cell / proj.metersPerLonDeg
         return DemGrid(south, west, dLat, dLon, rows, cols, z)
     }
 

@@ -2,9 +2,9 @@
 
 package app.fieldtick.groupui.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,13 +36,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAvatar
+import app.fieldtick.designsystem.FtCard
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSectionHeader
+import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.GroupAvailability
 import app.fieldtick.groupui.model.GroupSummaryUi
@@ -108,7 +107,7 @@ fun GroupHomeScreen(
                     }
                 }
             }
-            if (state.groups.isNotEmpty()) item { SectionLabel(stringResource(R.string.ft_grp_your_groups)) }
+            if (state.groups.isNotEmpty()) item { FtSectionHeader(stringResource(R.string.ft_grp_your_groups), padding = PaddingValues(vertical = FtSpacing.s)) }
             items(state.groups, key = { it.id }) { g -> GroupRow(g, onClick = { onOpenGroup(g.id) }) }
             if (state.pastGroups.isNotEmpty()) item {
                 PastGroupsSection(state.pastGroups, onOpen = { onOpenPast(it.groupKey) }, onDelete = { g -> asking = g.id })
@@ -156,10 +155,11 @@ internal fun NearbyMissingCard(modifier: Modifier = Modifier) {
 
 @Composable
 private fun GroupRow(g: GroupSummaryUi, onClick: () -> Unit) {
-    Surface(
+    FtCard(
+        onClick = onClick,
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).semantics { role = Role.Button },
+        modifier = Modifier.fillMaxWidth(),
     ) {
         ListItem(
             headlineContent = { Text(g.name, maxLines = 1) },

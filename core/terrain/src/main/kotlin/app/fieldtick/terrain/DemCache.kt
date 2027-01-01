@@ -9,7 +9,6 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.nio.ByteBuffer
-import java.util.zip.Deflater
 
 /**
  * The elevation of an area kept on the device (one file per area key, written atomically), so a plan made at home works
@@ -81,15 +80,10 @@ class DemCache(private val dir: File) {
         out.writeInt(g.rows); out.writeInt(g.cols)
         val raw = ByteBuffer.allocate(g.z.size * 4)
         for (v in g.z) raw.putFloat(v)
-        val def = Deflater(6)
-        def.setInput(raw.array())
-        def.finish()
-        val buf = ByteArray(8192)
-        val z = ByteArrayOutputStream()
-        while (!def.finished()) z.write(buf, 0, def.deflate(buf))
-        def.end()
-        out.writeInt(z.size())
-        out.write(z.toByteArray())
+        // Level 6 with the zlib header: the stored copy is read back by Zlib.inflateInto with default framing.
+        val z = Zlib.deflate(raw.array(), 6)
+        out.writeInt(z.size)
+        out.write(z)
         out.flush()
         return bo.toByteArray()
     }

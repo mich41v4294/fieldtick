@@ -47,7 +47,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -74,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.model.FindVisibility
 import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtEmptyState
 import app.fieldtick.designsystem.FtFilterChip
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtMenu
@@ -96,7 +96,6 @@ import app.fieldtick.sessions.model.Lists
 import app.fieldtick.sessions.model.RockUi
 import app.fieldtick.sessions.model.SessionsDisplay
 import app.fieldtick.sessions.photo.PhotoImage
-import app.fieldtick.sessions.ui.common.EmptyState
 import app.fieldtick.sessions.ui.common.LevelShape
 import app.fieldtick.sessions.ui.common.VisibilityIcon
 import app.fieldtick.sessions.ui.common.currentLocale
@@ -107,6 +106,7 @@ import app.fieldtick.sessions.ui.common.visibilityLabel
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
 import app.fieldtick.designsystem.FtScreenScaffold
 import app.fieldtick.designsystem.FtBarSize
+import app.fieldtick.designsystem.FtLoadingIndicator
 
 /** Callbacks of [FindsScreen]. */
 @Stable
@@ -241,10 +241,10 @@ fun FindsScreen(state: FindsUiState, actions: FindsActions, modifier: Modifier =
             if (state.finds.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "sort") { SortChips(state.order, state.display.doseUnit, actions::onOrderChange) }
             when {
                 state.loading && state.finds.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                    Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                    Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { FtLoadingIndicator() }
                 }
                 state.finds.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyState(Icons.Rounded.Place, stringResource(R.string.st_finds_empty_title), stringResource(R.string.st_finds_empty_body))
+                    FtEmptyState(title = stringResource(R.string.st_finds_empty_title), message = stringResource(R.string.st_finds_empty_body), icon = Icons.Rounded.Place)
                 }
             }
             items(sorted.withIndex().toList(), key = { it.value.id }) { (i, f) ->

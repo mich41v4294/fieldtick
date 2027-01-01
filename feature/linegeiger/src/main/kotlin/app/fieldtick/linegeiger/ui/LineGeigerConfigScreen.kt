@@ -26,10 +26,6 @@ import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,7 +53,7 @@ import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.LocalGloveMode
-import app.fieldtick.designsystem.StaticChip
+import app.fieldtick.designsystem.FtTag
 import app.fieldtick.detector.linegeiger.GeigerTube
 import app.fieldtick.detector.linegeiger.LineGeigerConfig
 import app.fieldtick.detector.linegeiger.LineGeigerConfigIssue
@@ -69,6 +65,7 @@ import app.fieldtick.settings.components.NoticeCard
 import app.fieldtick.settings.components.NoticeKind
 import app.fieldtick.settings.components.NumberInputDialog
 import app.fieldtick.designsystem.FtRowIcon
+import app.fieldtick.designsystem.FtCard
 import app.fieldtick.settings.components.SettingsScaffold
 import app.fieldtick.settings.components.ValueRow
 import app.fieldtick.settings.components.block
@@ -491,9 +488,9 @@ private fun LiveTesterCard(
     glove: Boolean,
 ) {
     val result = state.testResult
-    Card(
+    FtCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -536,20 +533,20 @@ private fun LiveTesterCard(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         r.effectiveCps?.let {
-                            StaticChip(stringResource(R.string.lg_chip_cps, formatNumber(it, 2)))
+                            FtTag(stringResource(R.string.lg_chip_cps, formatNumber(it, 2)))
                         }
                         r.cpm?.let {
-                            StaticChip(stringResource(R.string.lg_chip_cpm, formatNumber(it, 1)))
+                            FtTag(stringResource(R.string.lg_chip_cpm, formatNumber(it, 1)))
                         }
                         r.effectiveDoseRate(state.config.effectiveCpmPerMicroSvH)?.let { (rate, derived) ->
                             val res = if (derived) R.string.lg_chip_usvh_est else R.string.lg_chip_usvh
-                            StaticChip(stringResource(res, formatNumber(rate, 3)))
+                            FtTag(stringResource(res, formatNumber(rate, 3)))
                         }
                         r.batteryVolts?.let {
-                            StaticChip(stringResource(R.string.lg_chip_vbat, formatNumber(it, 2)))
+                            FtTag(stringResource(R.string.lg_chip_vbat, formatNumber(it, 2)))
                         }
                         r.deviceLabel?.let {
-                            StaticChip(it)
+                            FtTag(it)
                         }
                     }
                 }

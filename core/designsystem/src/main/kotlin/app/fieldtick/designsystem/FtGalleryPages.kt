@@ -4,6 +4,8 @@ package app.fieldtick.designsystem
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +23,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Landscape
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -134,6 +139,9 @@ internal fun GalleryLabelsAndMisc() {
             FtTag("Outlined")
             FtTag("No border", outlined = false)
             FtTag("Filled", containerColor = MaterialTheme.colorScheme.secondaryContainer, outlined = false)
+            FtTag("BLE", shape = CircleShape, containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, outlined = false)
+            FtTag("SPP", compact = true, shape = CircleShape, containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, outlined = false)
+            FtTag("Background", icon = Icons.Rounded.Landscape, containerColor = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer, outlined = false)
             FtTag("Ok", tone = FtTone.Ok)
             FtTag("Warn", tone = FtTone.Warn)
             FtTag("Error", tone = FtTone.Error)
@@ -143,11 +151,32 @@ internal fun GalleryLabelsAndMisc() {
         }
         FtTag("A very long tag text that has to wrap or ellipsise politely on a narrow screen with large fonts")
     }
+    FtSection(header = "Horizontal edge fade", supporting = "ftHorizontalEdgeFade keeps the clipped edge of a scrolling row visible as a scroll hint.") {
+        val scroll = rememberScrollState()
+        Row(
+            Modifier.fillMaxWidth().ftHorizontalEdgeFade(scroll).horizontalScroll(scroll),
+            horizontalArrangement = Arrangement.spacedBy(FtSpacing.s),
+        ) {
+            repeat(8) { FtTag("Scrollable tag $it") }
+        }
+    }
+    FtSection(header = "Notification badge", supporting = "FtBadge marks an anchor (a nav icon, a row) with a dot or a short count; pair it with Material's BadgedBox so it overlaps the anchor.") {
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.l), verticalAlignment = Alignment.CenterVertically) {
+            BadgedBox(badge = { FtBadge() }) { Icon(Icons.Rounded.Download, contentDescription = "Downloads with a badge") }
+            BadgedBox(badge = { FtBadge(containerColor = MaterialTheme.colorScheme.error) }) { Icon(Icons.Rounded.Delete, contentDescription = "Trash with an error badge") }
+            BadgedBox(badge = { FtBadge { Text("12") } }) { Icon(Icons.Rounded.Groups, contentDescription = "Group invites with a count") }
+        }
+    }
     FtSection(header = "Status chips (long text, two lines)") {
         FtStatusChip("Detector battery is low, charge it soon", FtTone.Warn)
         FtStatusChip("One line only", FtTone.Ok, maxLines = 1)
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s), verticalAlignment = Alignment.CenterVertically) {
+            FtStatusGlyph(Icons.Rounded.Download, "Downloaded 3 packs", text = "3")
+            FtStatusGlyph(Icons.Rounded.Groups, "Members: 4", text = "4", tint = MaterialTheme.colorScheme.primary)
+            FtStatusGlyph(Icons.Rounded.Delete, "Trashed", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
-    FtSection(header = "Metric tiles (all tones)") {
+    FtSection(header = "Metric tiles (all tones)", supporting = "FtValueTile: value first, for four-across grids; tones and an explain corner are optional.") {
         Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
             FtMetricTile("Neutral", "1", Modifier.weight(1f))
             FtMetricTile("Ok", "2", Modifier.weight(1f), tone = FtTone.Ok)
@@ -158,9 +187,15 @@ internal fun GalleryLabelsAndMisc() {
             FtMetricTile("Offline", "5", Modifier.weight(1f), tone = FtTone.Offline)
             FtMetricTile("Syncing", "6", Modifier.weight(1f), tone = FtTone.Syncing)
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+            FtValueTile("12 345", "Counts per second", Modifier.weight(1f))
+            FtValueTile("2.4", "× background", Modifier.weight(1f), tones = ftToneColors(FtTone.Warn), onInfo = {})
+            FtValueTile("1.5x", "Exaggeration", Modifier.weight(1f), labelLines = 1)
+        }
     }
     FtSection(header = "Section text") {
         FtSectionHeader("Section header")
+        FtSectionHeader("Section header with a trailing action", trailing = { FtTonalButton(onClick = {}) { Text("Show all") } })
         FtSupportingText("Supporting text sits under a section and explains it in one or two sentences.")
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("What is σ?")
@@ -175,7 +210,7 @@ internal fun GalleryLabelsAndMisc() {
         FtLoadingBox(Modifier.height(120.dp), message = "Loading records")
         FtLoadingBox(Modifier.height(96.dp))
     }
-    FtSection(header = "Snackbar (normal and stacked action)") {
+    FtSection(header = "Snackbar (hosted, stacked action, content-style)") {
         val host = remember { SnackbarHostState() }
         LaunchedEffect(Unit) {
             host.showSnackbar(object : SnackbarVisuals {
@@ -187,6 +222,7 @@ internal fun GalleryLabelsAndMisc() {
         }
         FtSnackbarHost(host, snackbar = { FtSnackbar(it) })
         Text("snackbarActionOnNewLine = ${snackbarActionOnNewLine()}", style = MaterialTheme.typography.labelSmall)
+        FtSnackbar(action = { FtTonalButton(onClick = {}) { Text("Open") } }) { Text("Content-style bar composed without a host") }
     }
     FtSection(header = "Navigation pieces") {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -198,10 +234,16 @@ internal fun GalleryLabelsAndMisc() {
         FtCapFontScale(1.0f) { Text("Capped label stays at normal size", style = MaterialTheme.typography.titleMedium) }
         Text("Uncapped text follows the system size", style = MaterialTheme.typography.titleMedium)
     }
-    FtSection(header = "Hero value, cps note, empty state without action") {
+    FtSection(header = "Hero value, cps note, empty states") {
         FtHeroValue("123", unit = "cps", description = "123 counts per second")
         Text(ftCpsCompareNote(), style = MaterialTheme.typography.bodySmall)
         FtEmptyState("Nothing here yet", message = "No action needed.")
+        FtEmptyState("Two ways to start", message = "The action slot takes any content.", action = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+                FtPrimaryButton(onClick = {}) { Text("Start measurement") }
+                FtTonalButton(onClick = {}) { Text("How it works") }
+            }
+        })
     }
     FtSection(header = "Topo backdrop (invented terrain)", contentPadding = PaddingValues(0.dp)) {
         val colors = topoColorsFrom(MaterialTheme.colorScheme)
@@ -224,7 +266,7 @@ internal fun GalleryTokens() {
     }
     FtSection(header = "FtElevation") {
         Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.l), modifier = Modifier.padding(FtSpacing.s)) {
-            listOf("tonal" to FtElevation.tonal, "chip" to FtElevation.chip, "floating" to FtElevation.floating, "sheet" to FtElevation.sheet).forEach { (n, v) ->
+            listOf("tonal" to FtElevation.tonal, "chip" to FtElevation.chip, "raised" to FtElevation.raised, "floating" to FtElevation.floating, "sheet" to FtElevation.sheet).forEach { (n, v) ->
                 androidx.compose.material3.Surface(
                     modifier = Modifier.size(FtSize.touch + FtSpacing.l), shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = v,
@@ -262,6 +304,28 @@ internal fun GalleryTokens() {
                 }
             }
         }
+    }
+    FtSection(header = "FieldTickPalettes (static brand schemes: dynamic colour off, previews, screenshot tests)") {
+        listOf("light" to FieldTickPalettes.light, "dark" to FieldTickPalettes.dark).forEach { (name, scheme) ->
+            Text(name, style = MaterialTheme.typography.labelLarge)
+            Wrap {
+                Swatch("primary", "", Modifier.size(FtSize.touch, FtSize.chip), scheme.primary)
+                Swatch("primaryContainer", "", Modifier.size(FtSize.touch, FtSize.chip), scheme.primaryContainer)
+                Swatch("secondaryContainer", "", Modifier.size(FtSize.touch, FtSize.chip), scheme.secondaryContainer)
+                Swatch("tertiaryContainer", "", Modifier.size(FtSize.touch, FtSize.chip), scheme.tertiaryContainer)
+                Swatch("error", "", Modifier.size(FtSize.touch, FtSize.chip), scheme.error)
+                Swatch("errorContainer", "", Modifier.size(FtSize.touch, FtSize.chip), scheme.errorContainer)
+                Swatch("surface", "", Modifier.size(FtSize.touch, FtSize.chip), scheme.surface)
+            }
+        }
+    }
+    FtSection(header = "TrimColors (walk-trim markers: the sessions legend and the map overlay share them)") {
+        listOf(
+            "START_ARGB" to TrimColors.START_ARGB,
+            "END_ARGB" to TrimColors.END_ARGB,
+            "CUT_ARGB" to TrimColors.CUT_ARGB,
+        ).forEach { (n, argb) -> Swatch(n, "#%06X".format(argb and 0xFFFFFF), Modifier.size(FtSize.touch, FtSize.chip), Color(argb)) }
+        Text("CUT_HEX = ${TrimColors.CUT_HEX}", style = MaterialTheme.typography.labelMedium)
     }
     FtSection(header = "Tone colours (container, content, accent)") {
         FtTone.values().forEach { tone ->

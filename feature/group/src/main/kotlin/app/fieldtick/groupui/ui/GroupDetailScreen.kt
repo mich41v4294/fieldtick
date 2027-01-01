@@ -29,11 +29,8 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +53,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtBanner
+import app.fieldtick.designsystem.FtCard
 import app.fieldtick.designsystem.FtDestructiveButton
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
@@ -66,11 +64,14 @@ import app.fieldtick.designsystem.FtNavRow
 import app.fieldtick.designsystem.FtOnContainerButton
 import app.fieldtick.designsystem.FtOnContainerOutlinedButton
 import app.fieldtick.designsystem.FtRowGroup
+import app.fieldtick.designsystem.FtSectionHeader
+import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtStatusChip
 import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtTone
+import app.fieldtick.designsystem.FtLoadingIndicator
 import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.Freshness
 import app.fieldtick.groupui.model.GroupDetailUi
@@ -155,7 +156,7 @@ fun GroupDetailScreen(
     GroupScaffold(detail?.name ?: stringResource(R.string.ft_grp_title), actions.onBack, modifier, snackbar) { pad ->
         if (detail == null) {
             Column(Modifier.padding(pad).fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (!state.loaded) LoadingIndicator(Modifier.size(48.dp)) else Text(stringResource(R.string.ft_grp_gone))
+                if (!state.loaded) FtLoadingIndicator(size = 48.dp) else Text(stringResource(R.string.ft_grp_gone))
             }
             return@GroupScaffold
         }
@@ -238,7 +239,7 @@ private fun DetailList(
                 }
             }
         }
-        item { SectionLabel(pluralStringResource(R.plurals.ft_grp_members_header, d.members.size, d.members.size, d.maxMembers)) }
+        item { FtSectionHeader(pluralStringResource(R.plurals.ft_grp_members_header, d.members.size, d.members.size, d.maxMembers), padding = PaddingValues(vertical = FtSpacing.s)) }
         item { OrganizersLine(d.organizers.map { it.name }) }
         items(d.members, key = { it.id }) { m ->
             MemberRow(
@@ -256,7 +257,7 @@ private fun DetailList(
             }
         }
         if (d.formerMembers.isNotEmpty()) {
-            item { SectionLabel(stringResource(R.string.ft_grp_former_header)) }
+            item { FtSectionHeader(stringResource(R.string.ft_grp_former_header), padding = PaddingValues(vertical = FtSpacing.s)) }
             items(d.formerMembers, key = { "f" + it.id }) { m -> MemberRow(m, now, canRemove = false, onClick = null, onRemove = {}) }
         }
         item {
@@ -506,10 +507,11 @@ internal fun MemberRow(m: MemberUi, now: Long, canRemove: Boolean, onClick: (() 
     val fresh = GroupFormat.freshness(m.lastHeardMs, now).let { if (m.isMe) Freshness.LIVE else it }
     var menu by remember { mutableStateOf(false) }
     val seen = lastSeenText(m, now)
-    Surface(
+    FtCard(
+        onClick = onClick,
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick).semantics { role = Role.Button } else it },
+        modifier = Modifier.fillMaxWidth(),
     ) {
         ListItem(
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),

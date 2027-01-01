@@ -42,15 +42,10 @@ import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,9 +64,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtProgressBar
+import app.fieldtick.designsystem.FtProgressRing
 import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtSegmented
 import app.fieldtick.designsystem.FtTextField
-import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.levelColor
 import app.fieldtick.live.LiveFormat
@@ -263,19 +260,14 @@ private fun Secondary(text: String, icon: ImageVector, height: androidx.compose.
 @Composable
 private fun ColumnScope.PrepareStep(state: RockWizardUiState, actions: RockWizardActions) {
     StepTitle(stringResource(R.string.rw_prepare_title), stringResource(R.string.rw_prepare_body))
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        WizardGeometry.entries.forEachIndexed { i, g ->
-            SegmentedButton(
-                selected = state.geometry == g,
-                onClick = { actions.onGeometry(g) },
-                shape = SegmentedButtonDefaults.itemShape(i, WizardGeometry.entries.size),
-                icon = { Icon(if (g == WizardGeometry.SPECIMEN) Icons.Rounded.Diamond else Icons.Rounded.Landscape, null, Modifier.size(18.dp)) },
-                modifier = Modifier.heightIn(min = LocalLiveTokens.current.touch),
-            ) {
-                Text(stringResource(if (g == WizardGeometry.SPECIMEN) R.string.rw_geometry_specimen else R.string.rw_geometry_outcrop))
-            }
-        }
-    }
+    FtSegmented(
+        options = WizardGeometry.entries.toList(),
+        selected = state.geometry,
+        onSelect = actions::onGeometry,
+        label = { stringResource(if (it == WizardGeometry.SPECIMEN) R.string.rw_geometry_specimen else R.string.rw_geometry_outcrop) },
+        modifier = Modifier.fillMaxWidth(),
+        optionIcon = { g -> Icon(if (g == WizardGeometry.SPECIMEN) Icons.Rounded.Diamond else Icons.Rounded.Landscape, null, Modifier.size(18.dp)) },
+    )
     FtCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.geometry == WizardGeometry.SPECIMEN) {
@@ -360,7 +352,7 @@ private fun ColumnScope.BackgroundStep(state: RockWizardUiState) {
                 )
             }
             if (capture != null) {
-                LinearWavyProgressIndicator(progress = { capture }, modifier = Modifier.fillMaxWidth().height(14.dp))
+                FtProgressBar(progress = { capture }, modifier = Modifier.fillMaxWidth().height(14.dp))
                 Text(
                     LiveFormat.duration(((1f - capture) * state.backgroundCaptureSeconds * 1000).toLong()),
                     style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
@@ -439,7 +431,7 @@ private fun ColumnScope.MeasureStep(state: RockWizardUiState) {
         }
     }
     Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-        CircularWavyProgressIndicator(
+        FtProgressRing(
             progress = { state.progress.coerceIn(0f, 1f) },
             modifier = Modifier.size(248.dp),
             stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 8f * androidx.compose.ui.platform.LocalDensity.current.density, cap = androidx.compose.ui.graphics.StrokeCap.Round),

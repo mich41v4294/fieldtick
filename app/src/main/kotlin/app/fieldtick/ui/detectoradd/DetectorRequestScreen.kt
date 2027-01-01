@@ -2,6 +2,8 @@
 
 package app.fieldtick.ui.detectoradd
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import app.fieldtick.designsystem.FtAlertDialog
 import android.text.format.Formatter
 import app.fieldtick.designsystem.FtLoadingRow
@@ -26,20 +28,15 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -71,6 +68,9 @@ import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtLoadingIndicator
+import app.fieldtick.designsystem.FtCheckboxRow
+import app.fieldtick.designsystem.FtCard
 
 /** Everything the screen can ask for; implemented by [DetectorRequestRoute] (Android effects) and the ViewModel. */
 interface DetectorRequestActions {
@@ -270,8 +270,8 @@ private fun StartStep(state: DetectorRequestState, actions: DetectorRequestActio
     )
     PrecheckCard(state, actions)
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    FtCard(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth().bringIntoViewRequester(consentRequester).testTag("dreq_consent_card"),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -279,7 +279,7 @@ private fun StartStep(state: DetectorRequestState, actions: DetectorRequestActio
             listOf(R.string.dreq_collect_1, R.string.dreq_collect_2, R.string.dreq_collect_3, R.string.dreq_collect_4).forEach { Bullet(stringResource(it)) }
             Text(stringResource(R.string.dreq_never), style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(R.string.dreq_nothing_leaves), style = MaterialTheme.typography.bodyMedium)
-            CheckRow(state.consent, stringResource(R.string.dreq_consent_check), "dreq_consent", actions::onConsent)
+            FtCheckboxRow(title = stringResource(R.string.dreq_consent_check), checked = state.consent, onCheckedChange = actions::onConsent, modifier = Modifier.testTag("dreq_consent"))
         }
     }
 }
@@ -293,22 +293,6 @@ private fun Bullet(text: String) {
 }
 
 @Composable
-private fun CheckRow(checked: Boolean, label: String, tag: String, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange)
-            .testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        FtCheckbox(checked = checked, onCheckedChange = null)
-        Spacer(Modifier.width(12.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
-@Composable
 private fun PrecheckCard(state: DetectorRequestState, actions: DetectorRequestActions) {
     val result = state.precheck
     val (title, body) = when (result) {
@@ -317,8 +301,8 @@ private fun PrecheckCard(state: DetectorRequestState, actions: DetectorRequestAc
             stringResource(if (result.switchOn) R.string.dreq_experimental_off_body else R.string.dreq_experimental_on_body)
         else -> return
     }
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer),
+    FtCard(
+        color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         modifier = Modifier.fillMaxWidth().testTag("dreq_precheck"),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -354,7 +338,7 @@ private fun SavedList(saved: List<SavedRequest>, actions: DetectorRequestActions
     saved.forEach { r ->
         val name = r.model.ifBlank { stringResource(R.string.dreq_saved_unknown) }
         val days = SavedRequests.daysLeft(r, now)
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh), modifier = Modifier.fillMaxWidth().testTag("dreq_saved_${r.id}")) {
+        FtCard(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().testTag("dreq_saved_${r.id}")) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(name, style = MaterialTheme.typography.titleSmall)
                 Text(pluralStringResource(R.plurals.dreq_saved_days, days, days), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -382,7 +366,7 @@ private fun DiscoverStep(state: DetectorRequestState, actions: DetectorRequestAc
     Text(stringResource(R.string.dreq_discover_intro), style = MaterialTheme.typography.bodyLarge)
     if (state.discovering) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LoadingIndicator(Modifier.size(32.dp))
+            FtLoadingIndicator(size = 32.dp)
             Text(stringResource(R.string.dreq_scanning), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         }
     } else if (state.candidates.isEmpty()) {
@@ -396,10 +380,8 @@ private fun DiscoverStep(state: DetectorRequestState, actions: DetectorRequestAc
         val selected = state.selected?.id == c.id
         val tag = if (c.known) stringResource(R.string.dreq_supported_tag) else stringResource(R.string.dreq_unknown_tag)
         val selectedLabel = stringResource(R.string.dreq_candidate_selected)
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-            ),
+        FtCard(
+            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier
                 .fillMaxWidth()
                 .selectable(selected = selected, role = Role.RadioButton, onClick = { actions.onPick(c) })
@@ -442,8 +424,8 @@ private fun DiscoverStep(state: DetectorRequestState, actions: DetectorRequestAc
 @Composable
 private fun NothingFoundCard(actions: DetectorRequestActions) {
     var help by remember { mutableStateOf(false) }
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    FtCard(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth().testTag("dreq_nothing_found"),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -514,7 +496,7 @@ private fun StageList(state: DetectorRequestState) {
             ) {
                 when {
                     stage in state.stagesDone -> Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-                    stage == state.stage -> LoadingIndicator(Modifier.size(24.dp))
+                    stage == state.stage -> FtLoadingIndicator(size = 24.dp)
                     else -> Icon(Icons.Rounded.RadioButtonUnchecked, null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(24.dp))
                 }
                 Spacer(Modifier.width(12.dp))
@@ -603,7 +585,7 @@ private fun ReviewStep(state: DetectorRequestState, actions: DetectorRequestActi
     Text(stringResource(R.string.dreq_review_body), style = MaterialTheme.typography.bodyMedium)
     val unknown = stringResource(R.string.dreq_unknown)
     val facts = state.facts
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh), modifier = Modifier.fillMaxWidth().testTag("dreq_summary")) {
+    FtCard(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().testTag("dreq_summary")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FactLine(R.string.dreq_label_detector, DetectorRequestLogic.displayModel(facts, state.selected, state.query).ifBlank { unknown })
             FactLine(R.string.dreq_label_transport, (facts?.transport ?: state.transport?.guide)?.let { stringResource(it.labelRes()) } ?: unknown)
@@ -647,7 +629,7 @@ private fun FactLine(label: Int, value: String) {
 private fun ReviewGroupCard(g: ReviewGroup, included: Boolean, sizeText: String, onToggle: () -> Unit) {
     var expanded by rememberSaveable(g.group.name) { mutableStateOf(false) }
     val title = stringResource(g.group.labelRes())
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh), modifier = Modifier.fillMaxWidth().testTag("dreq_group_${g.group.name.lowercase()}")) {
+    FtCard(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().testTag("dreq_group_${g.group.name.lowercase()}")) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Row(
                 Modifier
@@ -689,7 +671,7 @@ private fun ReportStep(state: DetectorRequestState, actions: DetectorRequestActi
     val context = LocalContext.current
     when {
         state.report == ReportPhase.SAVING || (state.written == null && state.report != ReportPhase.FAILED) -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LoadingIndicator(Modifier.size(40.dp)); Text(stringResource(R.string.dreq_report_preparing), style = MaterialTheme.typography.bodyLarge)
+            FtLoadingIndicator(size = 40.dp); Text(stringResource(R.string.dreq_report_preparing), style = MaterialTheme.typography.bodyLarge)
         }
         state.report == ReportPhase.FAILED && state.written == null -> {
             Text(stringResource(R.string.dreq_report_failed), color = MaterialTheme.colorScheme.error)
@@ -709,7 +691,7 @@ private fun ReportStep(state: DetectorRequestState, actions: DetectorRequestActi
                 FtSecondaryButton(onClick = actions::onShare, modifier = Modifier.heightIn(min = 56.dp).testTag("dreq_share")) { Text(stringResource(R.string.dreq_share_elsewhere)) }
                 FtSecondaryButton(onClick = actions::onCopySummary, modifier = Modifier.heightIn(min = 56.dp).testTag("dreq_copy")) { Text(stringResource(R.string.dreq_copy_summary)) }
             }
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh), modifier = Modifier.fillMaxWidth()) {
+            FtCard(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.dreq_save_later_hint), style = MaterialTheme.typography.bodyMedium)
                     FtTonalButton(onClick = actions::onSaveLater, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("dreq_save_later")) {

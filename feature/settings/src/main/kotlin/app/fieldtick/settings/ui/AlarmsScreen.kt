@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlpha
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.rememberFtHaptics
@@ -583,7 +584,7 @@ private fun BatteryPairRow(
         verticalAlignment = Alignment.Top,
         content = {
             Column(Modifier.fillMaxWidth()) {
-                Text(title, color = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f))
+                Text(title, color = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = FtAlpha.disabled))
                 note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 LabeledMiniSlider(
                     label = stringResource(R.string.alarms_battery_warn),

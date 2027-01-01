@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.WifiFind
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,10 +51,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtDestructiveButton
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtProgressRing
 import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.levelColor
@@ -78,7 +79,7 @@ internal fun BackgroundCaptureCard(bg: BackgroundUiState, onCancel: () -> Unit, 
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
-                CircularWavyProgressIndicator(
+                FtProgressRing(
                     progress = { bg.progress },
                     modifier = Modifier.size(76.dp),
                     color = MaterialTheme.colorScheme.primary,
@@ -385,11 +386,10 @@ private fun StopSessionPill(onClick: () -> Unit) {
     val tokens = LocalLiveTokens.current
     // The theme's error role, so the outline and label stay readable on the dark surface too.
     val danger = MaterialTheme.colorScheme.error
-    FtSecondaryButton(
+    FtDestructiveButton(
         onClick = onClick,
         modifier = Modifier.heightIn(min = tokens.touch),
         border = BorderStroke(maxOf(tokens.outline, 1.dp), danger),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = danger),
     ) {
         Icon(Icons.Rounded.Stop, null, Modifier.size(ButtonDefaults.IconSize))
         Text(stringResource(R.string.live_stop_session), Modifier.padding(start = 6.dp), maxLines = 1)

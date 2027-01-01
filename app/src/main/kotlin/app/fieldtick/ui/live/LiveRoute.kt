@@ -1,5 +1,7 @@
 package app.fieldtick.ui.live
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtSnackbarHost
 import app.fieldtick.ui.connect.SurveyPermissions
@@ -10,16 +12,10 @@ import app.fieldtick.live.StatusChipKind
 import app.fieldtick.settings.SettingsDestination
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDefaults
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarDuration
@@ -29,10 +25,8 @@ import androidx.compose.material3.SnackbarVisuals
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,18 +40,14 @@ import app.fieldtick.app
 import app.fieldtick.live.LiveScreen
 import app.fieldtick.session.SurveyResumeNotice
 import kotlinx.coroutines.launch
-import app.fieldtick.live.LiveSnackbarBottomOffset
-import app.fieldtick.live.liveSnackbarInset
-import androidx.compose.ui.unit.isSpecified
 import app.fieldtick.live.LocalLiveSnackbarHeight
 import app.fieldtick.live.LocalLiveDockedHeight
-import androidx.compose.ui.layout.onSizeChanged
 import app.fieldtick.live.LocalLiveGroupStrip
 import app.fieldtick.live.LocalLiveRecommendation
 import app.fieldtick.groupui.ui.GroupStrip
 import app.fieldtick.ui.map.MapFocus
 import app.fieldtick.ui.map.NavTargets
-import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtSnackbar
 
 /**
  * The Live tab: the feature/live screen over [LiveViewModel], plus snackbars and the quick-capture panel that opens
@@ -234,8 +224,7 @@ internal fun FindSavedSnackbarContent(data: SnackbarData, onUndo: (Long) -> Unit
     if (visuals is FindSavedVisuals) {
         var menuOpen by androidx.compose.runtime.remember(data) { androidx.compose.runtime.mutableStateOf(false) }
         SnackbarAutoDismiss(data, paused = menuOpen)
-        Snackbar(
-            actionOnNewLine = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f,
+        FtSnackbar(
             action = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FindVisibilityButton(visuals.findId, onMenuOpenChange = { menuOpen = it })
@@ -254,7 +243,7 @@ internal fun FindSavedSnackbarContent(data: SnackbarData, onUndo: (Long) -> Unit
             },
         ) { Text(visuals.message) }
     } else {
-        Snackbar(data, actionOnNewLine = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f)
+        FtSnackbar(data)
     }
 }
 

@@ -1,7 +1,5 @@
 package app.fieldtick.live
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,14 +20,11 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalFloatingToolbar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +47,7 @@ import app.fieldtick.model.LinkState
 import app.fieldtick.designsystem.FtFloatingToolbar
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtIconButton
 
 /**
  * Expressive floating toolbar with the field actions: Mute, Announce, Set background, and
@@ -209,11 +205,7 @@ private fun ToolbarItems(state: LiveUiState, actions: LiveActions, itemSize: Dp)
 @Composable
 private fun ToolbarAction(icon: ImageVector, label: String, onClick: () -> Unit, size: Dp, enabled: Boolean = true) {
     val tokens = LocalLiveTokens.current
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.size(size).semantics { contentDescription = label },
-    ) {
+    FtIconButton(label = label, onClick = onClick, enabled = enabled, modifier = Modifier.size(size)) {
         Icon(icon, null, Modifier.size(tokens.iconSize))
     }
 }

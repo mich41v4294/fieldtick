@@ -21,8 +21,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,12 +46,14 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import app.fieldtick.designsystem.FtAlpha
 import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtOnContainerButton
 import app.fieldtick.designsystem.FtRadioButton
 import app.fieldtick.designsystem.FtTextField
+import app.fieldtick.designsystem.FtCard
 import app.fieldtick.settings.R
 
 enum class NoticeKind { INFO, SUCCESS, WARNING, ERROR }
@@ -83,10 +83,10 @@ fun NoticeCard(
         NoticeKind.WARNING -> cs.tertiaryContainer to cs.onTertiaryContainer
         NoticeKind.ERROR -> cs.errorContainer to cs.onErrorContainer
     }
-    Card(
+    FtCard(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+        color = container, contentColor = content,
     ) {
       CompositionLocalProvider(LocalNoticeColors provides (container to content)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
@@ -101,7 +101,7 @@ fun NoticeCard(
                 if (actions != null) {
                     Spacer(Modifier.size(8.dp))
                     // Pill buttons, right-aligned and wrapping, like FtBanner (see [NoticeButton]).
-                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) { actions() }
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
                 }
             }
         }
@@ -301,7 +301,7 @@ fun <T> ChoiceDialog(
                             Text(
                                 label(option),
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = if (on) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                                color = if (on) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = FtAlpha.disabled),
                             )
                             val sub = supporting?.invoke(option)
                             if (sub != null) {

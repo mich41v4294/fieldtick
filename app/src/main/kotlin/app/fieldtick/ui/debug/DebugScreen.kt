@@ -9,7 +9,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,14 +24,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -42,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -59,6 +53,10 @@ import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.levelColor
 import app.fieldtick.designsystem.levelInk
+import app.fieldtick.designsystem.FtLoadingIndicator
+import app.fieldtick.designsystem.FtProgressBar
+import app.fieldtick.designsystem.FtMetricTile
+import app.fieldtick.designsystem.FtCard
 import app.fieldtick.engine.HistoryPoint
 import app.fieldtick.engine.SurveyState
 import app.fieldtick.engine.WatchInfo
@@ -136,7 +134,7 @@ fun DebugScreen(
             if (!state.isRunning && (scanning || found.isNotEmpty())) {
                 item { Text(stringResource(R.string.dbg_nearby), style = MaterialTheme.typography.titleMedium) }
                 items(found, key = { it.address }) { d ->
-                    Card(Modifier.fillMaxWidth().clickable { actions.onPick(d) }) {
+                    FtCard(Modifier.fillMaxWidth(), onClick = { actions.onPick(d) }) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(d.name, style = MaterialTheme.typography.titleMedium)
@@ -159,7 +157,7 @@ fun DebugScreen(
 
 @Composable
 private fun AlarmCard(state: SurveyState) {
-    Card(Modifier.fillMaxWidth()) {
+    FtCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.dbg_alarms), style = MaterialTheme.typography.titleSmall)
             state.alarms.active.forEach { a ->
@@ -172,7 +170,7 @@ private fun AlarmCard(state: SurveyState) {
 @Composable
 private fun RockCard(state: SurveyState) {
     val r = state.rock.result ?: return
-    Card(Modifier.fillMaxWidth()) {
+    FtCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.dbg_rock_title, state.rock.phase?.toString() ?: UnitFormat.DASH), style = MaterialTheme.typography.titleSmall)
             Text(stringResource(R.string.dbg_rock_dose, formatDose(r.grossMicroSvH), formatDose(r.netMicroSvH), formatDose(r.netMicroSvHSigma)), style = MaterialTheme.typography.bodyMedium)
@@ -186,7 +184,7 @@ private fun RockCard(state: SurveyState) {
 @Composable
 private fun SpectrumCard(state: SurveyState) {
     val sp = state.spectrum.latest ?: return
-    Card(Modifier.fillMaxWidth()) {
+    FtCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.dbg_spectrum_title, sp.durationS.toString(), sp.totalCounts.toString()), style = MaterialTheme.typography.titleSmall)
             state.spectrum.hint?.let { Text(stringResource(R.string.dbg_spectrum_hint, it.hint.toString(), it.confidence.toString()), style = MaterialTheme.typography.bodyMedium) }
@@ -211,11 +209,11 @@ private fun StatusLine(state: SurveyState) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (state.link.state == LinkState.CONNECTING) LoadingIndicator(Modifier.size(28.dp))
+            if (state.link.state == LinkState.CONNECTING) FtLoadingIndicator(size = 28.dp)
             Text(text, style = MaterialTheme.typography.titleMedium)
         }
         if (state.link.state == LinkState.RECONNECTING || state.link.state == LinkState.NO_DATA) {
-            LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+            FtProgressBar()
         }
     }
 }
@@ -282,35 +280,25 @@ private fun SecondaryRow(state: SurveyState) {
     val f = { v: Double, p: String -> String.format(java.util.Locale.ROOT, p, v) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Metric("cps", r?.let { f(it.cps, "%.1f") } ?: UnitFormat.DASH, r?.let { "±${it.cpsErrPct.toInt()}%" }, Modifier.weight(1f))
-            Metric(stringResource(R.string.dbg_metric_bg), r?.smoothedRatio?.let { UnitFormat.ratioValue(it, java.util.Locale.ROOT) } ?: UnitFormat.DASH, state.background.source.name.lowercase(), Modifier.weight(1f))
-            Metric("σ", r?.sigma?.let { f(it, "%.1f") } ?: UnitFormat.DASH, r?.trend?.name?.lowercase(), Modifier.weight(1f))
+            FtMetricTile(label = "cps", value = r?.let { f(it.cps, "%.1f") } ?: UnitFormat.DASH, modifier = Modifier.weight(1f), unit = r?.let { "±${it.cpsErrPct.toInt()}%" })
+            FtMetricTile(label = stringResource(R.string.dbg_metric_bg), value = r?.smoothedRatio?.let { UnitFormat.ratioValue(it, java.util.Locale.ROOT) } ?: UnitFormat.DASH, modifier = Modifier.weight(1f), unit = state.background.source.name.lowercase())
+            FtMetricTile(label = "σ", value = r?.sigma?.let { f(it, "%.1f") } ?: UnitFormat.DASH, modifier = Modifier.weight(1f), unit = r?.trend?.name?.lowercase())
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Metric(stringResource(R.string.dbg_metric_dose), f(state.sessionDoseMicroSv, "%.3f"), stringResource(R.string.dbg_metric_session), Modifier.weight(1f))
-            Metric(stringResource(R.string.dbg_metric_battery), state.device?.batteryPct?.toString() ?: UnitFormat.DASH, "%", Modifier.weight(1f))
-            Metric(stringResource(R.string.dbg_metric_temp), state.device?.temperatureC?.let { f(it, "%.0f") } ?: UnitFormat.DASH, "°C", Modifier.weight(1f))
+            FtMetricTile(label = stringResource(R.string.dbg_metric_dose), value = f(state.sessionDoseMicroSv, "%.3f"), modifier = Modifier.weight(1f), unit = stringResource(R.string.dbg_metric_session))
+            FtMetricTile(label = stringResource(R.string.dbg_metric_battery), value = state.device?.batteryPct?.toString() ?: UnitFormat.DASH, modifier = Modifier.weight(1f), unit = "%")
+            FtMetricTile(label = stringResource(R.string.dbg_metric_temp), value = state.device?.temperatureC?.let { f(it, "%.0f") } ?: UnitFormat.DASH, modifier = Modifier.weight(1f), unit = "°C")
         }
     }
 }
 
-@Composable
-private fun Metric(label: String, value: String, unit: String?, modifier: Modifier) {
-    Surface(modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Column(Modifier.padding(12.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
-            if (unit != null) Text(unit, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
 
 @Composable
 private fun HistoryCard(history: List<HistoryPoint>, level: AlarmLevel) {
     val line = levelColor(level)
     val band = line.copy(alpha = 0.18f)
     val grid = MaterialTheme.colorScheme.outlineVariant
-    Card(Modifier.fillMaxWidth()) {
+    FtCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text(stringResource(R.string.dbg_history_title, history.size), style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(8.dp))
@@ -340,7 +328,7 @@ private fun HistoryCard(history: List<HistoryPoint>, level: AlarmLevel) {
 
 @Composable
 private fun WatchCard(w: WatchInfo) {
-    Card(Modifier.fillMaxWidth()) {
+    FtCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.dbg_watch), style = MaterialTheme.typography.titleSmall)
             Text(if (w.nodes.isEmpty()) stringResource(R.string.dbg_watch_none) else stringResource(R.string.dbg_watch_nodes, w.nodes.joinToString()), style = MaterialTheme.typography.bodyMedium)
@@ -353,7 +341,7 @@ private fun WatchCard(w: WatchInfo) {
 
 @Composable
 private fun DiagnosticsCard(s: SurveyState) {
-    Card(Modifier.fillMaxWidth()) {
+    FtCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.dbg_diagnostics), style = MaterialTheme.typography.titleSmall)
             Text(
@@ -380,7 +368,7 @@ private fun DiagnosticsCard(s: SurveyState) {
 private fun GroupPowerCard(port: app.fieldtick.ui.group.GroupPowerPort) {
     val stats by port.stats.collectAsState(initial = null)
     val context = androidx.compose.ui.platform.LocalContext.current
-    Card(Modifier.fillMaxWidth()) {
+    FtCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.dbg_group_power), style = MaterialTheme.typography.titleSmall)
             val s = stats

@@ -2,6 +2,7 @@ package app.fieldtick.model.terrain
 
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.sqrt
 
 /** A contour: [pts] in the local plane; for a closed one the last point equals the first. */
 internal class Path2(val pts: List<V2>, val closed: Boolean)
@@ -128,13 +129,13 @@ internal object Contours {
         return pts.filterIndexed { i, _ -> keep[i] }
     }
 
-    fun pointSegDist(p: V2, a: V2, b: V2): Double {
-        val dx = b.x - a.x
-        val dy = b.y - a.y
-        val l2 = dx * dx + dy * dy
-        val t = if (l2 <= 1e-12) 0.0 else (((p.x - a.x) * dx + (p.y - a.y) * dy) / l2).coerceIn(0.0, 1.0)
-        return hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
-    }
+    /**
+     * Distance from [p] to the segment [a]-[b] — the shared planar maths of [app.fieldtick.geo.Simplify.segmentDistance2].
+     * A zero-length segment is a point; a segment below a micrometre long (marching squares can produce one) clamps to an
+     * endpoint, a difference of at most that micrometre.
+     */
+    fun pointSegDist(p: V2, a: V2, b: V2): Double =
+        sqrt(app.fieldtick.geo.Simplify.segmentDistance2(p.x, p.y, a.x, a.y, b.x, b.y))
 
     /**
      * Pieces of [path] inside the polygon [rings] (even-odd). Crossings are computed exactly, so the pieces end on the

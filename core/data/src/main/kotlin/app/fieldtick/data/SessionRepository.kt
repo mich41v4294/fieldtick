@@ -261,6 +261,8 @@ class SessionRepository internal constructor(
      */
     fun observeHeatCells(sessionId: Long, cellMeters: Double, refLat: Double, maxAccuracyM: Float = app.fieldtick.geo.FixQuality.TRACK_RECORDING_AND_HEAT_M): Flow<List<HeatCell>> {
         val cellLat = cellMeters / METERS_PER_DEG_LAT
+        // Deliberately not Geo.metersPerDegLon: the heat grid floors cos(lat) at 0.01 (not 1e-6) so a cell never
+        // stretches absurdly wide near the poles; the SQL groups samples by these degree widths.
         val cellLon = cellMeters / (METERS_PER_DEG_LAT * cos(Math.toRadians(refLat)).coerceAtLeast(0.01))
         return sampleDao.observeHeatCells(sessionId, cellLat, cellLon, maxAccuracyM)
     }

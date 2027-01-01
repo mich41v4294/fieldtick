@@ -124,6 +124,7 @@ graph LR
   feature_sessions --> core_qr
   feature_sessions --> core_signal
   feature_settings[":feature:settings"]
+  feature_settings --> core_codec
   feature_settings --> core_designsystem
   feature_settings --> core_model
   feature_community[":feature:community"]
@@ -326,7 +327,7 @@ graph LR
 | `:feature:live` | `:core:designsystem`, `:core:model` |
 | `:feature:spectrum` | `:core:designsystem`, `:core:model`, `:core:signal` |
 | `:feature:sessions` | `:core:data`, `:core:designsystem`, `:core:export`, `:core:location`, `:core:model`, `:core:qr`, `:core:signal` |
-| `:feature:settings` | `:core:designsystem`, `:core:model` |
+| `:feature:settings` | `:core:codec`, `:core:designsystem`, `:core:model` |
 | `:feature:community` | `:core:codec`, `:core:designsystem`, `:core:location`, `:core:model`, `:core:net`, `:core:prefs`, `:feature:map`, `:feature:sessions` |
 | `:feature:community-testkit` | `:feature:community`, `:feature:map` |
 | `:feature:zhava` | `:core:designsystem`, `:core:export`, `:core:json`, `:core:location`, `:core:model`, `:feature:community`, `:feature:map` |

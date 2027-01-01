@@ -15,7 +15,6 @@ import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +41,7 @@ import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtLoadingIndicator
 import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.JoinFailure
 import app.fieldtick.groupui.model.JoinUiState
@@ -184,7 +184,7 @@ private fun Searching(s: JoinScreenState, onCancel: () -> Unit, onSearchAgain: (
 @Composable
 private fun Progress(text: Int) {
     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        LoadingIndicator(Modifier.size(56.dp))
+        FtLoadingIndicator(size = 56.dp)
         Text(stringResource(text), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 }

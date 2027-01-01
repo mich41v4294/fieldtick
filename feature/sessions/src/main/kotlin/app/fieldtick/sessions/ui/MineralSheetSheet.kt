@@ -26,9 +26,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,6 +50,7 @@ import app.fieldtick.designsystem.FtButtonKind
 import app.fieldtick.designsystem.FtButtonRow
 import app.fieldtick.designsystem.FtFilterChip
 import app.fieldtick.designsystem.FtModalSheet
+import app.fieldtick.designsystem.FtSegmented
 import app.fieldtick.model.SharingConfig
 import app.fieldtick.qr.label.PaperSize
 import app.fieldtick.sessions.R
@@ -154,30 +152,14 @@ fun MineralSheetContent(
         Text(stringResource(R.string.st_ms_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         if (items.size > 1) {
             Text(stringResource(R.string.st_ms_mode), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) {
-                // The segmented control has a fixed height: at large text the labels clip, so stack the two options instead.
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FtFilterChip(
-                        selected = !grid, onClick = { grid = false }, modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.st_ms_mode_page)) },
-                        leadingIcon = if (!grid) ({ Icon(Icons.Rounded.Done, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
-                    )
-                    FtFilterChip(
-                        selected = grid, onClick = { grid = true }, modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.st_ms_mode_grid)) },
-                        leadingIcon = if (grid) ({ Icon(Icons.Rounded.Done, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
-                    )
-                }
-            } else {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(selected = !grid, onClick = { grid = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) {
-                        Text(stringResource(R.string.st_ms_mode_page), maxLines = 2)
-                    }
-                    SegmentedButton(selected = grid, onClick = { grid = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) {
-                        Text(stringResource(R.string.st_ms_mode_grid), maxLines = 2)
-                    }
-                }
-            }
+            // FtSegmented wraps its options onto several lines at large fonts, so the two mode labels never clip.
+            FtSegmented(
+                options = listOf(false, true),
+                selected = grid,
+                onSelect = { grid = it },
+                label = { if (it) stringResource(R.string.st_ms_mode_grid) else stringResource(R.string.st_ms_mode_page) },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         Text(stringResource(R.string.st_ms_paper), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

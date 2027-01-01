@@ -3,13 +3,11 @@ package app.fieldtick.ui.map.layers
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
+import app.fieldtick.designsystem.FtBadge
 import app.fieldtick.designsystem.LocalGloveMode
 import app.fieldtick.map.ui.MapControlMetrics
 import app.fieldtick.map.ui.MapMotion
@@ -64,7 +63,7 @@ internal fun ProspectingButton(buttons: LayerButtons, size: androidx.compose.ui.
         modifier = Modifier.size(size),
         colors = IconButtonDefaults.iconButtonColors(containerColor = container, contentColor = content),
     ) {
-        BadgedBox(badge = { if (buttons.activeCount > 0) Badge { Text(buttons.activeCount.toString()) } }) {
+        BadgedBox(badge = { if (buttons.activeCount > 0) FtBadge { Text(buttons.activeCount.toString()) } }) {
             Icon(Icons.Rounded.Tune, contentDescription = description)
         }
     }
@@ -84,7 +83,7 @@ internal fun BaseMapPillButton(buttons: LayerButtons, size: androidx.compose.ui.
         modifier = Modifier.size(size),
         colors = IconButtonDefaults.iconButtonColors(containerColor = container, contentColor = content),
     ) {
-        BadgedBox(badge = { if (buttons.baseError) Badge() }) {
+        BadgedBox(badge = { if (buttons.baseError) FtBadge() }) {
             Icon(Icons.Rounded.Layers, contentDescription = baseDescription(buttons.baseTile, buttons.baseError))
         }
     }
@@ -103,7 +102,7 @@ internal fun BaseMapFab(buttons: LayerButtons, modifier: Modifier = Modifier) {
         modifier = modifier.size(m.button).semantics { contentDescription = description },
     ) {
         Box(contentAlignment = Alignment.Center) {
-            BadgedBox(badge = { if (buttons.baseError) Badge() }) {
+            BadgedBox(badge = { if (buttons.baseError) FtBadge() }) {
                 Icon(Icons.Rounded.Layers, null, Modifier.size(m.icon), tint = MaterialTheme.colorScheme.onSurface)
             }
         }

@@ -26,13 +26,8 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -83,6 +78,8 @@ import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.roundToInt
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtProgressBar
+import app.fieldtick.designsystem.FtCard
 
 /**
  * Setup of the audio input: pick the input, say what is connected, watch the waveform against the
@@ -268,9 +265,9 @@ private fun SelectedMark(selected: Boolean) = Icon(
 private fun LiveCard(state: AudioPulseSetupUiState, actions: AudioPulseSetupActions) {
     val glove = LocalGloveMode.current
     val live = state.live
-    Card(
-        modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+    FtCard(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -429,7 +426,7 @@ private fun CalibrateRow(shapes: androidx.compose.material3.ListItemShapes, stat
                 else {
                     Text(stringResource(R.string.ap_calibrate_running, (progress * 100).roundToInt()))
                     Spacer(Modifier.height(8.dp))
-                    LinearWavyProgressIndicator(progress = { progress.toFloat() }, modifier = Modifier.fillMaxWidth())
+                    FtProgressBar(progress = { progress.toFloat() })
                 }
                 Spacer(Modifier.height(8.dp))
                 if (progress == null) FtSecondaryButton(onClick = actions::calibrateThreshold, enabled = state.monitoring) { Text(stringResource(R.string.ap_calibrate)) }
@@ -460,9 +457,9 @@ private fun CalibrationResultCard(r: ThresholdCalibrator.Result, actions: AudioP
 
 @Composable
 private fun PhaCard(pha: PhaUi, activePeak: Int, onActivePeak: (Int) -> Unit, actions: AudioPulseSetupActions, onEditEnergy: (Int) -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+    FtCard(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(stringResource(R.string.ap_pha_header), style = MaterialTheme.typography.titleMedium)

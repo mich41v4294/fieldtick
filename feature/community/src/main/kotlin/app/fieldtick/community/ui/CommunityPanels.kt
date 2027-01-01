@@ -1,6 +1,8 @@
 package app.fieldtick.community.ui
 
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import app.fieldtick.community.data.CommunityNames
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,31 +31,19 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.RangeSlider
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.fieldtick.community.R
 import app.fieldtick.community.data.DatePreset
@@ -63,8 +54,12 @@ import app.fieldtick.community.data.RecordKind
 import app.fieldtick.community.data.Capability
 import app.fieldtick.community.data.MarkerShape
 import app.fieldtick.designsystem.FtFilterChip
+import app.fieldtick.designsystem.FtSegmented
 import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtRangeSlider
+import app.fieldtick.designsystem.FtSpacing
+import app.fieldtick.designsystem.FtSupportingText
 
 @Composable
 private fun PanelTitle(text: String) {
@@ -109,8 +104,7 @@ fun CommunityFilterContent(layer: LayerState, actions: CommunityActions, showTit
                 )
             }
             val doseTitle = stringResource(R.string.cm_filter_dose)
-            RangeSlider(
-                modifier = Modifier.semantics { contentDescription = doseTitle; stateDescription = doseSummary },
+            FtRangeSlider(
                 value = range,
                 onValueChange = { range = it },
                 onValueChangeFinished = {
@@ -122,6 +116,8 @@ fun CommunityFilterContent(layer: LayerState, actions: CommunityActions, showTit
                         ),
                     )
                 },
+                description = doseTitle,
+                valueDescription = doseSummary,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (v in listOf(0.3, 1.0, 5.0)) {
@@ -150,16 +146,21 @@ fun CommunityFilterContent(layer: LayerState, actions: CommunityActions, showTit
             info.texts.filterNote?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 
             Text(stringResource(R.string.cm_filter_date), style = MaterialTheme.typography.titleSmall)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                val opts = listOf(DatePreset.ALL to R.string.cm_date_all, DatePreset.YEAR to R.string.cm_date_year, DatePreset.MONTH to R.string.cm_date_month)
-                opts.forEachIndexed { i, (p, res) ->
-                    SegmentedButton(
-                        selected = f.date == p,
-                        onClick = { actions.onFilter(id, f.copy(date = p)) },
-                        shape = SegmentedButtonDefaults.itemShape(i, opts.size),
-                    ) { Text(stringResource(res)) }
-                }
-            }
+            FtSegmented(
+                options = DatePreset.entries.toList(),
+                selected = f.date,
+                onSelect = { actions.onFilter(id, f.copy(date = it)) },
+                label = {
+                    stringResource(
+                        when (it) {
+                            DatePreset.ALL -> R.string.cm_date_all
+                            DatePreset.YEAR -> R.string.cm_date_year
+                            DatePreset.MONTH -> R.string.cm_date_month
+                        },
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
             if (!caps.hasDates && info.has(Capability.ROUTES)) {
                 Text(stringResource(R.string.cm_filter_date_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -208,19 +209,19 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 internal fun NearMeContent(state: CommunityUiState, colors: CommunityColors, actions: CommunityActions) {
     PullToRefreshBox(isRefreshing = state.enabledLayers.any { it.status.loading }, onRefresh = actions.onRefresh) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
-        if (state.enabledLayers.any { it.refreshedJustNow }) Hint(stringResource(R.string.cm_updated_just_now))
+        if (state.enabledLayers.any { it.refreshedJustNow }) FtSupportingText(stringResource(R.string.cm_updated_just_now), padding = PaddingValues(horizontal = FtSpacing.xl - FtSpacing.xs, vertical = 10.dp))
         when (val n = state.nearMe) {
             NearMeState.Hidden, NearMeState.Locating -> {
                 PanelTitle(stringResource(R.string.cm_near_me))
-                Hint(stringResource(R.string.cm_near_locating))
+                FtSupportingText(stringResource(R.string.cm_near_locating), padding = PaddingValues(horizontal = FtSpacing.xl - FtSpacing.xs, vertical = 10.dp))
             }
             is NearMeState.Ready -> {
                 PanelTitle(stringResource(when { n.anchored -> R.string.cm_near_anchor; n.fromPosition -> R.string.cm_near_me; else -> R.string.cm_near_center }))
-                if (!n.fromPosition && !n.anchored) Hint(stringResource(R.string.cm_near_center_hint))
-                if (n.items.isEmpty()) Hint(stringResource(R.string.cm_near_none))
+                if (!n.fromPosition && !n.anchored) FtSupportingText(stringResource(R.string.cm_near_center_hint), padding = PaddingValues(horizontal = FtSpacing.xl - FtSpacing.xs, vertical = 10.dp))
+                if (n.items.isEmpty()) FtSupportingText(stringResource(R.string.cm_near_none), padding = PaddingValues(horizontal = FtSpacing.xl - FtSpacing.xs, vertical = 10.dp))
                 val multi = state.enabledLayers.size > 1
                 // Viewport sources only know what has been loaded around the map: say so.
-                state.enabledLayers.filter { it.isViewport }.forEach { l -> Hint(stringResource(R.string.cm_near_loaded_only, l.info.displayName)) }
+                state.enabledLayers.filter { it.isViewport }.forEach { l -> FtSupportingText(stringResource(R.string.cm_near_loaded_only, l.info.displayName), padding = PaddingValues(horizontal = FtSpacing.xl - FtSpacing.xs, vertical = 10.dp)) }
                 val unnamed = n.items.filter { it.kind == RecordKind.POINT && it.title == null }
                 val openingKey = remember { "near:${System.nanoTime()}" } // a new key each time Near me is opened: fresh name budget
                 LaunchedEffect(unnamed.map { it.sourceId to it.id }) {
@@ -309,16 +310,16 @@ internal fun RoutesContent(state: CommunityUiState, colors: CommunityColors, now
     val multi = state.enabledLayers.size > 1
     PullToRefreshBox(isRefreshing = state.enabledLayers.any { it.status.loading }, onRefresh = actions.onRefresh) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
-        if (state.enabledLayers.any { it.refreshedJustNow }) Hint(stringResource(R.string.cm_updated_just_now))
+        if (state.enabledLayers.any { it.refreshedJustNow }) FtSupportingText(stringResource(R.string.cm_updated_just_now), padding = PaddingValues(horizontal = FtSpacing.xl - FtSpacing.xs, vertical = 10.dp))
         PanelTitle(stringResource(R.string.cm_routes_title))
         for (l in layers) {
             val r = l.routes
             val prefix = if (layers.size > 1) "${l.info.displayName}: " else ""
             when {
-                r.needZoom -> Hint(prefix + stringResource(R.string.cm_routes_need_zoom))
-                r.loading && r.items.isEmpty() -> Hint(prefix + stringResource(R.string.cm_loading))
-                r.items.isEmpty() && r.error != null -> Hint(prefix + errorText(r.error, l.info.displayName))
-                r.items.isEmpty() -> Hint(prefix + stringResource(R.string.cm_routes_none))
+                r.needZoom -> FtSupportingText(prefix + stringResource(R.string.cm_routes_need_zoom), padding = PaddingValues(horizontal = FtSpacing.xl - FtSpacing.xs, vertical = 10.dp))
+                r.loading && r.items.isEmpty() -> FtSupportingText(prefix + stringResource(R.string.cm_loading), padding = PaddingValues(horizontal = FtSpacing.xl - FtSpacing.xs, vertical = 10.dp))
+                r.items.isEmpty() && r.error != null -> FtSupportingText(prefix + errorText(r.error, l.info.displayName), padding = PaddingValues(horizontal = FtSpacing.xl - FtSpacing.xs, vertical = 10.dp))
+                r.items.isEmpty() -> FtSupportingText(prefix + stringResource(R.string.cm_routes_none), padding = PaddingValues(horizontal = FtSpacing.xl - FtSpacing.xs, vertical = 10.dp))
             }
             val shown = r.items.filter { CommunityFilters.matchesRoute(it, l.filter, nowMs) }.sortedByDescending { it.maxMicroSvH ?: 0.0 }
             for (route in shown) {
@@ -352,7 +353,7 @@ internal fun RoutesContent(state: CommunityUiState, colors: CommunityColors, now
                     }
                 }
             }
-            if (r.items.size >= 30) Hint(stringResource(R.string.cm_routes_limit))
+            if (r.items.size >= 30) FtSupportingText(stringResource(R.string.cm_routes_limit), padding = PaddingValues(horizontal = FtSpacing.xl - FtSpacing.xs, vertical = 10.dp))
         }
     }
     }

@@ -64,7 +64,6 @@ object CommunityFormat {
     /** 8 compass points, e.g. "NE" ("SV" in Czech and Slovak). */
     fun cardinal(deg: Double, locale: Locale = Locale.getDefault()): String {
         val names = if (locale.language == "cs" || locale.language == "sk") arrayOf("S", "SV", "V", "JV", "J", "JZ", "Z", "SZ") else arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
-        val i = (((deg % 360 + 360) % 360 + 22.5) / 45).toInt() % 8
-        return names[i]
+        return names[app.fieldtick.geo.Geo.compassIndex(deg)]
     }
 }

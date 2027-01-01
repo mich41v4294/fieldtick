@@ -1,6 +1,9 @@
 package app.fieldtick.ui.device
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import app.fieldtick.designsystem.FtSnackbarHost
+import app.fieldtick.designsystem.FtLoadingIndicator
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -9,12 +12,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -38,7 +39,6 @@ import app.fieldtick.settings.DeviceDoseUnitUi
 import app.fieldtick.settings.DeviceOrientationUi
 import app.fieldtick.settings.logic.DeviceSignal
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import app.fieldtick.settings.ui.DeviceScreen
@@ -190,7 +190,7 @@ fun DeviceRoute(
             // with the empty state would flash the pairing card for a paired detector during the page animation.
             val loadingLabel = stringResource(R.string.ft_dev_screen_loading)
             Box(Modifier.fillMaxSize().semantics { contentDescription = loadingLabel }, contentAlignment = Alignment.Center) {
-                LoadingIndicator(Modifier.size(40.dp))
+                FtLoadingIndicator(size = 40.dp)
             }
         }
         FtSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())

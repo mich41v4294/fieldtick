@@ -43,10 +43,8 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -79,6 +77,7 @@ import app.fieldtick.designsystem.FtShapeIcon
 import app.fieldtick.settings.components.block
 import app.fieldtick.settings.components.group
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtProgressBar
 
 /** Items that FieldTick can't work without; the rest are recommended. */
 val RequiredSetupItems: Set<SetupItem> = setOf(SetupItem.BLUETOOTH, SetupItem.NOTIFICATIONS)
@@ -132,7 +131,7 @@ fun PermissionsScreen(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(Modifier.size(8.dp))
-                LinearWavyProgressIndicator(progress = { if (total == 0) 1f else done / total.toFloat() }, modifier = Modifier.fillMaxWidth())
+                FtProgressBar(progress = { if (total == 0) 1f else done / total.toFloat() })
                 Spacer(Modifier.size(8.dp))
                 Text(
                     stringResource(R.string.setup_intro),

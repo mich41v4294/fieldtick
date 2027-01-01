@@ -1,6 +1,7 @@
 package app.fieldtick.sessions.ui
 
 import androidx.compose.foundation.Canvas
+import app.fieldtick.designsystem.FtAlpha
 import app.fieldtick.designsystem.FtCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.model.coroutines.runCatchingCancellable
 import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.sessions.R
@@ -112,9 +115,12 @@ fun RockCompareScreen(
         actions = {
             // At the largest fonts the labelled pill would squeeze the title into one letter per line: icon-only then.
             if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.5f) {
-                androidx.compose.material3.FilledTonalIconButton(onClick = { onSheet(items) }) {
-                    Icon(Icons.Rounded.Description, stringResource(R.string.st_cat_sheet))
-                }
+                FtIconButton(
+                    icon = Icons.Rounded.Description,
+                    label = stringResource(R.string.st_cat_sheet),
+                    onClick = { onSheet(items) },
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(),
+                )
             } else {
                 FtTonalButton(onClick = { onSheet(items) }, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(R.string.st_cat_sheet), maxLines = 1) }
             }
@@ -424,7 +430,7 @@ private fun NetPlot(items: List<CatalogueItem>, cmp: Catalogue.Comparison, displ
     val known = items.indices.filter { items[it].rock.backgroundKnown }
     if (known.size < 2) return
     val colors = seriesColors()
-    val band = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+    val band = MaterialTheme.colorScheme.primary.copy(alpha = FtAlpha.tintDark)
     val surface = MaterialTheme.colorScheme.surfaceContainerLow
     val top = cmp.entries.indexOfFirst { it.standing == Catalogue.Standing.HIGHEST }
     val locale = currentLocale()

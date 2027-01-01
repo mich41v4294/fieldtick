@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import app.fieldtick.R
 import app.fieldtick.model.FindVisibility
+import app.fieldtick.designsystem.FtElevation
 import app.fieldtick.designsystem.FtFilterChip
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
@@ -155,8 +156,8 @@ internal fun QuickCapturePanel(
         modifier.semantics { isTraversalGroup = true }.testTag(QUICK_CAPTURE_TAG),
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 3.dp,
-        shadowElevation = 6.dp,
+        tonalElevation = FtElevation.raised,
+        shadowElevation = FtElevation.floating,
         border = ftSunlightBorder(),
     ) {
         Column(Modifier.heightIn(max = maxHeight)) {

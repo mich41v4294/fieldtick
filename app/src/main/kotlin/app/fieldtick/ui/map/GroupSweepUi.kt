@@ -9,11 +9,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -34,6 +31,9 @@ import app.fieldtick.map.GeoMath
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtTonalButton
+import app.fieldtick.designsystem.FtSnackbar
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtSecondaryButton
 
 /** The calm prompt for a sweep another member proposed: Accept / Not now, with a preview on the map. */
 @Composable
@@ -46,12 +46,12 @@ internal fun ProposalCard(c: CoverageSweepController, p: ProposalUi, modifier: M
             Text(stringResource(R.string.ft_cov_prop_accepted_by, p.accepted.joinToString(", ")), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalButton(onClick = { c.previewProposal(!p.previewing) }, modifier = Modifier.heightIn(min = 56.dp)) {
+            FtTonalButton(onClick = { c.previewProposal(!p.previewing) }, modifier = Modifier.heightIn(min = 56.dp)) {
                 Text(stringResource(if (p.previewing) R.string.ft_cov_prop_hide else R.string.ft_cov_prop_preview))
             }
             Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = c::declineProposal, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.ft_cov_prop_decline)) }
-            Button(onClick = c::acceptProposal, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.ft_cov_prop_accept)) }
+            FtSecondaryButton(onClick = c::declineProposal, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.ft_cov_prop_decline)) }
+            FtPrimaryButton(onClick = c::acceptProposal, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.ft_cov_prop_accept)) }
         }
     }
     p.replacing?.let { running ->
@@ -86,8 +86,8 @@ internal fun LineCard(c: CoverageSweepController, l: LineUi, modifier: Modifier)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.weight(1f))
             when (l.action) {
-                LineAction.CLAIM -> Button(onClick = { c.claimSelectedLine(true) }, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.ft_cov_line_claim)) }
-                LineAction.RELEASE -> OutlinedButton(onClick = { c.claimSelectedLine(false) }, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.ft_cov_line_release)) }
+                LineAction.CLAIM -> FtPrimaryButton(onClick = { c.claimSelectedLine(true) }, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.ft_cov_line_claim)) }
+                LineAction.RELEASE -> FtSecondaryButton(onClick = { c.claimSelectedLine(false) }, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.ft_cov_line_release)) }
                 LineAction.NONE -> Unit
             }
         }
@@ -101,7 +101,7 @@ internal fun UndoDeclineBar(c: CoverageSweepController, planId: String, modifier
         kotlinx.coroutines.delay(8_000)
         c.dismissUndo()
     }
-    androidx.compose.material3.Snackbar(
+    FtSnackbar(
         modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
         action = { FtTonalButton(onClick = c::undoDecline, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ft_cov_prop_undo)) } },
     ) { Text(stringResource(R.string.ft_cov_prop_declined_msg)) }
@@ -115,7 +115,7 @@ internal fun DeclinedProposalsCard(c: CoverageSweepController, ui: CoverageUi, m
     val expanded = stringResource(R.string.ft_cov_prop_declined_expanded)
     val collapsed = stringResource(R.string.ft_cov_prop_declined_collapsed)
     ToolCard(modifier) {
-        FilledTonalButton(
+        FtTonalButton(
             onClick = c::toggleDeclined, modifier = Modifier.heightIn(min = 56.dp)
                 .semantics { stateDescription = if (ui.declinedOpen) expanded else collapsed },
         ) {
@@ -134,11 +134,11 @@ internal fun DeclinedProposalsCard(c: CoverageSweepController, ui: CoverageUi, m
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     val previewing = ui.declinedPreview == d.planId
-                    FilledTonalButton(onClick = { c.previewDeclined(d.planId, !previewing) }, modifier = Modifier.heightIn(min = 56.dp)) {
+                    FtTonalButton(onClick = { c.previewDeclined(d.planId, !previewing) }, modifier = Modifier.heightIn(min = 56.dp)) {
                         Text(stringResource(if (previewing) R.string.ft_cov_prop_hide else R.string.ft_cov_prop_preview))
                     }
                     Spacer(Modifier.weight(1f))
-                    Button(onClick = { c.acceptDeclined(d.planId) }, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.ft_cov_prop_accept)) }
+                    FtPrimaryButton(onClick = { c.acceptDeclined(d.planId) }, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.ft_cov_prop_accept)) }
                 }
             }
         }

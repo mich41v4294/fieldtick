@@ -13,7 +13,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ChipColors
+import androidx.compose.material3.ChipElevation
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -31,9 +35,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
 
 /** From this font scale on, [FtSegmented] wraps its options onto several lines instead of cutting their labels. */
 private const val SEGMENTED_WRAP_FONT_SCALE = 1.15f
@@ -42,7 +46,11 @@ private const val SEGMENTED_WRAP_FONT_SCALE = 1.15f
  * Single choice among a few options, drawn as an expressive connected toggle-button group whose selected segment
  * and its neighbours share round corners. Every option is a radio button for TalkBack. At large fonts the segments
  * wrap onto several lines instead of cutting ("Alar..."); glove mode makes them 56 dp tall, sunlight mode outlines
- * them. [label] is composable so it can use `stringResource`.
+ * them. [label] is composable so it can use `stringResource`; [optionIcon] optionally draws an icon before each
+ * option's label (a wizard step picker, a view switch with picture symbols). Set [compact] for a trailing header
+ * slot (an `FtSectionHeader` `trailing`, a card header): the group then wraps its content instead of filling the
+ * width, the segments keep their natural width, and the enclosing flow wraps the whole group when it does not fit.
+ * At large fonts both forms wrap their options instead of ellipsising their labels.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -53,6 +61,8 @@ fun <T> FtSegmented(
     label: @Composable (T) -> String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    optionIcon: (@Composable (T) -> Unit)? = null,
+    compact: Boolean = false,
 ) {
     val glove = LocalGloveMode.current
     val haptics = rememberFtHaptics()
@@ -60,7 +70,7 @@ fun <T> FtSegmented(
     val outline = ftSunlightBorder()
     if (LocalDensity.current.fontScale > SEGMENTED_WRAP_FONT_SCALE) {
         FlowRow(
-            modifier.fillMaxWidth(),
+            if (compact) modifier else modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(FtSpacing.s),
             verticalArrangement = Arrangement.spacedBy(FtSpacing.s),
         ) {
@@ -71,13 +81,22 @@ fun <T> FtSegmented(
                     enabled = enabled,
                     modifier = Modifier.heightIn(min = ftMinTouchTargetOf(glove)).semantics { role = Role.RadioButton },
                     border = outline,
-                ) { Text(label(option), style = MaterialTheme.typography.labelLarge) }
+                ) {
+                    if (optionIcon == null) {
+                        Text(label(option), style = MaterialTheme.typography.labelLarge)
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FtSpacing.xs)) {
+                            optionIcon(option)
+                            Text(label(option), style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
             }
         }
         return
     }
     Row(
-        modifier.fillMaxWidth(),
+        if (compact) modifier else modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {
         options.forEachIndexed { i, option ->
@@ -85,15 +104,21 @@ fun <T> FtSegmented(
                 checked = option == selected,
                 onCheckedChange = { haptics.toggle(true); onSelect(option) },
                 enabled = enabled,
-                modifier = Modifier
-                    .weight(1f)
+                modifier = (if (compact) Modifier else Modifier.weight(1f))
                     .heightIn(min = if (glove) FtSize.touchGlove else FtSize.compactButton)
                     .semantics { role = Role.RadioButton },
                 shapes = connectedToggleButtonShapes(index = i, count = options.size, selectedIndex = selectedIndex),
                 border = outline,
                 contentPadding = PaddingValues(horizontal = FtSpacing.xs + FtSpacing.xxs, vertical = FtSpacing.s),
             ) {
-                Text(label(option), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+                if (optionIcon == null) {
+                    Text(label(option), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FtSpacing.xs)) {
+                        optionIcon(option)
+                        Text(label(option), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
             }
         }
     }
@@ -167,6 +192,41 @@ fun FtFilterChip(
         shape = shape,
         colors = colors,
         border = ftSunlightBorder() ?: border ?: FilterChipDefaults.filterChipBorder(enabled, selected),
+        interactionSource = interactionSource,
+    )
+}
+
+/**
+ * Action chip: a compact button that does something ("Open in Maps", "Calibrate now", a point's links),
+ * usually with a leading icon. Same parameters as Material's `AssistChip`; sunlight mode outlines it so a
+ * flat chip does not melt into a white map. A chip that only reports a state (never tapped, or tapped
+ * nowhere) is not a control: use `FtStatusChip` or `FtTag` for that.
+ */
+@Composable
+fun FtActionChip(
+    onClick: () -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    shape: Shape = AssistChipDefaults.shape,
+    colors: ChipColors = AssistChipDefaults.assistChipColors(),
+    elevation: ChipElevation? = AssistChipDefaults.assistChipElevation(),
+    border: BorderStroke? = AssistChipDefaults.assistChipBorder(enabled),
+    interactionSource: MutableInteractionSource? = null,
+) {
+    AssistChip(
+        onClick = onClick,
+        label = label,
+        modifier = modifier,
+        enabled = enabled,
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
+        shape = shape,
+        colors = colors,
+        elevation = elevation,
+        border = ftSunlightBorder() ?: border,
         interactionSource = interactionSource,
     )
 }

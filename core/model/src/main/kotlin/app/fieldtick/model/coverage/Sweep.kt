@@ -202,8 +202,8 @@ object SweepPlanner {
         return best
     }
 
-    private fun normalize360(d: Double): Double { val v = d % 360.0; return if (v < 0) v + 360.0 else v }
-    private fun normalize180(d: Double): Double { val v = normalize360(d) % 180.0; return v }
+    private fun normalize360(d: Double): Double = Geo.normalizeDeg(d)
+    private fun normalize180(d: Double): Double = normalize360(d) % 180.0
 }
 
 /** How much of each line is covered, and which line is next. */

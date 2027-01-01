@@ -4,6 +4,7 @@ package app.fieldtick.groupui.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
+import app.fieldtick.designsystem.FtSectionHeader
+import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.designsystem.FtSwitchRow
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.FtTonalButton
@@ -59,7 +62,7 @@ fun GroupSettingsScreen(
             Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SectionLabel(stringResource(R.string.ft_grp_settings_you))
+            FtSectionHeader(stringResource(R.string.ft_grp_settings_you), padding = PaddingValues(vertical = FtSpacing.s))
             // The field edits a local draft (synchronous, as a text field needs) and writes each change through. Bound to the stored
             // value instead, every keystroke waited for the preferences round trip, so letters were lost and the cursor jumped
             // ("Alpha" became "lA", e2e round 2). The draft starts once the stored name is there and then stays the truth.
@@ -71,7 +74,7 @@ fun GroupSettingsScreen(
                 nameEnabled = state.loaded,
             )
 
-            SectionLabel(stringResource(R.string.ft_grp_settings_sharing))
+            FtSectionHeader(stringResource(R.string.ft_grp_settings_sharing), padding = PaddingValues(vertical = FtSpacing.s))
             SwitchRow(R.string.ft_grp_set_auto_finds, R.string.ft_grp_set_auto_finds_sub, s.autoShareFinds) { v -> onChange { it.copy(autoShareFinds = v) } }
             SwitchRow(R.string.ft_grp_set_public, R.string.ft_grp_set_public_sub, s.allowPublicSharing) { v -> onChange { it.copy(allowPublicSharing = v) } }
             SwitchRow(R.string.ft_grp_set_thumbs, R.string.ft_grp_set_thumbs_sub, s.fetchThumbnails) { v -> onChange { it.copy(fetchThumbnails = v) } }
@@ -79,11 +82,11 @@ fun GroupSettingsScreen(
 
             PhotoStorage(state.photoCacheBytes, onClearPhotos)
 
-            SectionLabel(stringResource(R.string.ft_grp_settings_notifications))
+            FtSectionHeader(stringResource(R.string.ft_grp_settings_notifications), padding = PaddingValues(vertical = FtSpacing.s))
             SwitchRow(R.string.ft_grp_set_notify_alarms, R.string.ft_grp_set_notify_alarms_sub, s.notifyMemberAlarms) { v -> onChange { it.copy(notifyMemberAlarms = v) } }
             SwitchRow(R.string.ft_grp_set_mirror_watch, R.string.ft_grp_set_mirror_watch_sub, s.mirrorToWatch) { v -> onChange { it.copy(mirrorToWatch = v) } }
 
-            SectionLabel(stringResource(R.string.ft_grp_settings_transports))
+            FtSectionHeader(stringResource(R.string.ft_grp_settings_transports), padding = PaddingValues(vertical = FtSpacing.s))
             Text(stringResource(R.string.ft_grp_transports_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val nearby = state.transports.firstOrNull { it.kind == TransportKind.NEARBY }
             SwitchRow(R.string.ft_grp_set_nearby, R.string.ft_grp_set_nearby_sub, s.transportNearby, enabled = nearby?.problem != TransportProblem.NOT_AVAILABLE) { v -> onChange { it.copy(transportNearby = v) } }
@@ -97,7 +100,7 @@ fun GroupSettingsScreen(
             }
 
             if (s.developerMode) {
-                SectionLabel(stringResource(R.string.ft_grp_settings_debug))
+                FtSectionHeader(stringResource(R.string.ft_grp_settings_debug), padding = PaddingValues(vertical = FtSpacing.s))
                 ManualConnect(onManualConnect, manualResult)
                 LanLog(lanDiagnostics)
             }

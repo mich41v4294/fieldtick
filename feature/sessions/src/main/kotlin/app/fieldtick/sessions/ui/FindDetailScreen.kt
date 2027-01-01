@@ -1,10 +1,16 @@
 package app.fieldtick.sessions.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import app.fieldtick.designsystem.FtAlpha
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtMenu
 import app.fieldtick.designsystem.FtMenuItem
 import app.fieldtick.designsystem.FtPrimaryButton
 import app.fieldtick.designsystem.FtSecondaryButton
+import app.fieldtick.designsystem.FtSectionHeader
+import app.fieldtick.designsystem.FtSpacing
+import app.fieldtick.designsystem.FtSegmented
 import app.fieldtick.designsystem.FtCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,32 +52,24 @@ import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -83,7 +81,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtAlertDialog
-import app.fieldtick.designsystem.FtBackButton
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtSnackbarHost
@@ -108,7 +105,6 @@ import app.fieldtick.sessions.photo.PhotoImage
 import app.fieldtick.sessions.ui.common.LevelBadge
 import app.fieldtick.sessions.ui.common.LevelShape
 import app.fieldtick.sessions.ui.common.OriginBadge
-import app.fieldtick.sessions.ui.common.SectionTitle
 import app.fieldtick.sessions.ui.common.Stat
 import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.levelContentColor
@@ -121,6 +117,7 @@ import app.fieldtick.signal.spectrum.HintConfidence
 import app.fieldtick.signal.spectrum.MainChain
 import kotlinx.coroutines.launch
 import app.fieldtick.designsystem.FtScreenScaffold
+import app.fieldtick.designsystem.FtLoadingIndicator
 
 /** Callbacks of [FindDetailScreen]; all default to no-ops. */
 @Stable
@@ -232,7 +229,7 @@ fun FindDetailScreen(
         },
     ) { padding ->
         if (f == null) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { LoadingIndicator() }
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { FtLoadingIndicator() }
             return@FtScreenScaffold
         }
         val copiedMsg = stringResource(R.string.st_copied)
@@ -366,11 +363,12 @@ private fun Gallery(f: FindItem, actions: FindDetailActions, onRemove: (PhotoRef
                     (if (total == 1) Modifier.fillParentMaxWidth(0.64f) else Modifier.width(height.dp)).height(height.dp).clip(MaterialTheme.shapes.extraLarge),
                     maxSidePx = 1080,
                 )
-                FilledTonalIconButton(
+                FtIconButton(
+                    label = stringResource(R.string.st_remove_photo),
                     onClick = { onRemove(p) },
                     modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(removeButtonSize),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
-                ) { Icon(Icons.Rounded.Close, stringResource(R.string.st_remove_photo), Modifier.size(18.dp)) }
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = FtAlpha.strong)),
+                ) { Icon(Icons.Rounded.Close, null, Modifier.size(18.dp)) }
             }
         }
         item(key = "add") {
@@ -567,7 +565,7 @@ private fun LabelBlock(f: FindItem, onMake: () -> Unit) {
 @Composable
 private fun RockBlock(rock: RockUi?, older: Int, doseUnit: DoseRateUnit, onStartRockMeasurement: () -> Unit) {
     val locale = currentLocale()
-    SectionTitle(stringResource(R.string.st_rock_title))
+    FtSectionHeader(stringResource(R.string.st_rock_title), padding = PaddingValues(start = 0.dp, end = 0.dp, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s))
     FtCard(modifier = Modifier.fillMaxWidth()) {
         if (rock == null) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -677,7 +675,7 @@ internal fun RockStateChip(rock: RockUi) {
 @Composable
 private fun SpectrumBlock(state: FindDetailUiState, actions: FindDetailActions) {
     val s = state.spectrum ?: return
-    SectionTitle(stringResource(R.string.st_spectrum))
+    FtSectionHeader(stringResource(R.string.st_spectrum), padding = PaddingValues(start = 0.dp, end = 0.dp, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s))
     Surface(
         onClick = { actions.onOpenSpectrum(s.spectrumId) },
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -721,7 +719,7 @@ private fun analysisLine(chain: MainChain): String {
 
 @Composable
 private fun LocationBlock(f: FindItem, mapSlot: (@Composable (Modifier) -> Unit)?, actions: FindDetailActions) {
-    SectionTitle(stringResource(R.string.st_location))
+    FtSectionHeader(stringResource(R.string.st_location), padding = PaddingValues(start = 0.dp, end = 0.dp, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s))
     FtCard(modifier = Modifier.fillMaxWidth()) {
         Column {
             if (f.hasLocation && mapSlot != null) {
@@ -753,22 +751,18 @@ private fun LocationBlock(f: FindItem, mapSlot: (@Composable (Modifier) -> Unit)
 
 @Composable
 private fun PrivacyBlock(f: FindItem, blurMeters: Int, actions: FindDetailActions) {
-    SectionTitle(stringResource(R.string.st_privacy))
+    FtSectionHeader(stringResource(R.string.st_privacy), padding = PaddingValues(start = 0.dp, end = 0.dp, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s))
     FtCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.st_vis_title), style = MaterialTheme.typography.labelLarge)
-            val levels = FindVisibility.entries
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                levels.forEachIndexed { i, v ->
-                    SegmentedButton(
-                        selected = f.visibility == v,
-                        onClick = { actions.onSetVisibility(v) },
-                        shape = SegmentedButtonDefaults.itemShape(i, levels.size),
-                        // The check on the selected segment is enough; per-level icons made "Shareable"/"Zdieľateľné" clip at 360 dp.
-                        label = { Text(visibilityLabel(v), maxLines = 1, style = MaterialTheme.typography.labelMedium) },
-                    )
-                }
-            }
+            FtSegmented(
+                options = FindVisibility.entries.toList(),
+                selected = f.visibility,
+                onSelect = actions::onSetVisibility,
+                // The check on the selected segment is enough; per-level icons made "Shareable"/"Zdieľateľné" clip at 360 dp.
+                label = { visibilityLabel(it) },
+                modifier = Modifier.fillMaxWidth(),
+            )
             Text(
                 stringResource(
                     when (f.visibility) {
@@ -789,7 +783,7 @@ private fun PrivacyBlock(f: FindItem, blurMeters: Int, actions: FindDetailAction
 @Composable
 private fun NoteBlock(f: FindItem) {
     if (f.note.isBlank()) return
-    SectionTitle(stringResource(R.string.st_note))
+    FtSectionHeader(stringResource(R.string.st_note), padding = PaddingValues(start = 0.dp, end = 0.dp, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s))
     Text(f.note, style = MaterialTheme.typography.bodyLarge)
 }
 

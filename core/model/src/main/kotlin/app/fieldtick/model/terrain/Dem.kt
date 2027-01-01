@@ -3,7 +3,6 @@ package app.fieldtick.model.terrain
 import app.fieldtick.geo.Geo
 import app.fieldtick.model.coverage.GeoPoint
 import app.fieldtick.geo.LocalProjection
-import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.min
 
@@ -61,7 +60,7 @@ class DemGrid(
     val cellSizeM: Double
         get() {
             val lat = (south + north) / 2
-            return min(dLat * Geo.METERS_PER_DEG_LAT, dLon * Geo.METERS_PER_DEG_LAT * cos(Math.toRadians(lat)))
+            return min(dLat * Geo.METERS_PER_DEG_LAT, dLon * Geo.metersPerDegLon(lat))
         }
 
     val validCount: Int get() = z.count { !it.isNaN() }

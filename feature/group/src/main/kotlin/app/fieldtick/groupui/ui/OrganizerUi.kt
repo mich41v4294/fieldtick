@@ -10,9 +10,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +28,7 @@ import app.fieldtick.designsystem.FtAlertDialog
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtRadioButton
+import app.fieldtick.designsystem.FtSegmented
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.groupui.R
 import app.fieldtick.groupui.model.HistoryChoice
@@ -115,14 +113,13 @@ internal fun HistoryChoiceSelector(title: String, choice: HistoryChoice, onChoic
                 label = { Text(stringResource(R.string.ft_grp_history_number)) },
                 modifier = Modifier.weight(1f),
             )
-            SingleChoiceSegmentedButtonRow(Modifier.weight(1.4f)) {
-                SegmentedButton(selected = customDays, onClick = { customDays = true; onChoice(customChoice(days = true)) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) {
-                    Text(stringResource(R.string.ft_grp_history_unit_days))
-                }
-                SegmentedButton(selected = !customDays, onClick = { customDays = false; onChoice(customChoice(days = false)) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) {
-                    Text(stringResource(R.string.ft_grp_history_unit_outings))
-                }
-            }
+            FtSegmented(
+                options = listOf(true, false),
+                selected = customDays,
+                onSelect = { customDays = it; onChoice(customChoice(days = it)) },
+                label = { stringResource(if (it) R.string.ft_grp_history_unit_days else R.string.ft_grp_history_unit_outings) },
+                modifier = Modifier.weight(1.4f),
+            )
         }
         if (custom) Text(
             when (val c = choice) {

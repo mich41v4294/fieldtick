@@ -1,5 +1,7 @@
 package app.fieldtick.community.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import app.fieldtick.community.data.CommunityNames
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -30,8 +32,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Layers
@@ -46,18 +46,13 @@ import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -69,11 +64,9 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.fieldtick.community.R
 import app.fieldtick.community.data.Capability
 import app.fieldtick.community.data.CommunityColors
@@ -96,6 +89,13 @@ import kotlin.math.cos
 import kotlin.math.sin
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.ftAgoText
+import app.fieldtick.designsystem.FtLoadingIndicator
+import app.fieldtick.designsystem.FtSearchField
+import app.fieldtick.designsystem.FtSectionHeader
+import app.fieldtick.designsystem.FtSpacing
+import app.fieldtick.designsystem.FtSupportingText
+import app.fieldtick.designsystem.FtTag
+import app.fieldtick.designsystem.FtEmptyState
 
 /** Callbacks of the community layers' UI (sheets, status row, search results) hosted by the Map tab. */
 class CommunityActions(
@@ -251,20 +251,14 @@ fun CommunityStatusRow(state: CommunityUiState, actions: CommunityActions, nowMs
 fun CommunitySearchField(state: CommunityUiState, actions: CommunityActions, modifier: Modifier = Modifier) {
     val focus = remember { FocusRequester() }
     val inPreview = LocalInspectionMode.current
-    TextField(
-        value = state.search.query,
-        onValueChange = actions.onSearchQuery,
-        placeholder = { Text(stringResource(R.string.cm_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { actions.onSearchSubmit() }),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-        ),
+    FtSearchField(
+        query = state.search.query,
+        onQueryChange = actions.onSearchQuery,
+        placeholder = stringResource(R.string.cm_search_hint),
+        clearLabel = stringResource(R.string.cm_search_clear),
         modifier = modifier.focusRequester(focus),
+        onSearch = { actions.onSearchSubmit() },
+        contained = false,
     )
     if (!inPreview) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }
@@ -344,7 +338,7 @@ internal fun LoadingDot() {
     if (LocalInspectionMode.current) {
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp)) {}
     } else {
-        LoadingIndicator(Modifier.size(20.dp))
+        FtLoadingIndicator(size = 20.dp)
     }
 }
 
@@ -356,17 +350,18 @@ fun CommunitySearchResults(state: CommunityUiState, colors: CommunityColors, act
         LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
             if (s.query.trim().length < 2) {
                 item {
-                    Hint(
+                    FtSupportingText(
                         if (state.canSearchOnline) stringResource(R.string.cm_search_type_more, state.searchDomains)
                         else stringResource(R.string.cm_search_type_more_local),
+                        padding = PaddingValues(horizontal = FtSpacing.xl - FtSpacing.xs, vertical = 10.dp),
                     )
                 }
             } else {
                 if (s.local.isNotEmpty()) {
-                    item { SectionLabel(stringResource(R.string.cm_search_local)) }
+                    item { FtSectionHeader(stringResource(R.string.cm_search_local), padding = PaddingValues(horizontal = FtSpacing.xl - FtSpacing.xs, vertical = FtSpacing.s)) }
                     items(s.local, key = { "l${it.sourceId}${it.kind}${it.id}" }) { row -> SearchRowItem(row, state, colors, multi) { actions.onSearchRow(row) } }
                 }
-                if (s.local.isEmpty() && !state.canSearchOnline) item { Hint(stringResource(R.string.cm_search_nothing)) }
+                if (s.local.isEmpty() && !state.canSearchOnline) item { FtSupportingText(stringResource(R.string.cm_search_nothing), padding = PaddingValues(horizontal = FtSpacing.xl - FtSpacing.xs, vertical = 10.dp)) }
                 if (state.canSearchOnline) {
                     item { HorizontalDivider(Modifier.padding(vertical = 4.dp)) }
                     when (val r = s.remote) {
@@ -377,8 +372,8 @@ fun CommunitySearchResults(state: CommunityUiState, colors: CommunityColors, act
                                 Text(stringResource(R.string.cm_search_online_for, s.query.trim(), state.searchDomains))
                             }
                         }
-                        Remote.Loading -> item { Hint(stringResource(R.string.cm_loading)) }
-                        is Remote.Failed -> item { Hint(errorText(r.error, state.searchDomains)) }
+                        Remote.Loading -> item { FtSupportingText(stringResource(R.string.cm_loading), padding = PaddingValues(horizontal = FtSpacing.xl - FtSpacing.xs, vertical = 10.dp)) }
+                        is Remote.Failed -> item { FtSupportingText(errorText(r.error, state.searchDomains), padding = PaddingValues(horizontal = FtSpacing.xl - FtSpacing.xs, vertical = 10.dp)) }
                         is Remote.Ready -> {
                             val rows = r.value.data.distinctBy { Triple(it.sourceId, it.kind, it.id) }.filter { row ->
                                 val f = state.layer(row.sourceId)?.filter ?: return@filter true
@@ -391,8 +386,8 @@ fun CommunitySearchResults(state: CommunityUiState, colors: CommunityColors, act
                                     else -> true
                                 }
                             }
-                            item { SectionLabel(stringResource(R.string.cm_search_online_results, state.searchDomains)) }
-                            if (rows.isEmpty()) item { Hint(stringResource(R.string.cm_search_nothing)) }
+                            item { FtSectionHeader(stringResource(R.string.cm_search_online_results, state.searchDomains), padding = PaddingValues(horizontal = FtSpacing.xl - FtSpacing.xs, vertical = FtSpacing.s)) }
+                            if (rows.isEmpty()) item { FtSupportingText(stringResource(R.string.cm_search_nothing), padding = PaddingValues(horizontal = FtSpacing.xl - FtSpacing.xs, vertical = 10.dp)) }
                             items(rows, key = { "r${it.sourceId}${it.kind}${it.id}" }) { row -> SearchRowItem(row, state, colors, multi) { actions.onSearchRow(row) } }
                         }
                     }
@@ -427,6 +422,19 @@ internal fun SearchRowItem(row: SearchRow, state: CommunityUiState, colors: Comm
     }
 }
 
+/** Small tonal pill with the source's short name, shared by every community list and detail view. */
+@Composable
+fun SourceBadge(info: SourceInfo, modifier: Modifier = Modifier) {
+    FtTag(
+        text = info.badge,
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        shape = RoundedCornerShape(6.dp),
+        outlined = false,
+    )
+}
+
 /** Community places of a diamond-shaped source (own finds are round). */
 val DiamondShape: Shape = GenericShape { size, _ ->
     moveTo(size.width / 2f, 0f)
@@ -455,18 +463,7 @@ fun MarkerShape.shape(): Shape = when (this) {
     MarkerShape.HEXAGON -> HexagonShape
 }
 
-/** Small tonal pill with the source's short name ("ŽM", "SC"), used wherever sources are mixed. */
-@Composable
-fun SourceBadge(info: SourceInfo, modifier: Modifier = Modifier) {
-    Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer, modifier = modifier) {
-        Text(
-            info.badge,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 0.3.sp),
-            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-            maxLines = 1,
-        )
-    }
-}
+
 
 @Composable
 fun KindIcon(kind: RecordKind, microSvH: Double?, colors: CommunityColors, pointShape: MarkerShape = MarkerShape.DIAMOND) {
@@ -515,25 +512,7 @@ fun errorText(e: LoadError, server: String): String = when (e) {
     LoadError.PARSE -> stringResource(R.string.cm_err_parse, server)
 }
 
-@Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier, inset: Boolean = true) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(horizontal = if (inset) 20.dp else 0.dp, vertical = if (inset) 8.dp else 0.dp),
-    )
-}
 
-@Composable
-fun Hint(text: String, modifier: Modifier = Modifier, inset: Boolean = true) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(horizontal = if (inset) 20.dp else 0.dp, vertical = if (inset) 10.dp else 0.dp),
-    )
-}
 
 @Composable
 internal fun IntroContent(info: SourceInfo, actions: CommunityActions) {
@@ -553,20 +532,18 @@ internal fun IntroContent(info: SourceInfo, actions: CommunityActions) {
 
 @Composable
 internal fun EmptyContent(info: SourceInfo, error: LoadError?, actions: CommunityActions) {
-    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(Icons.Rounded.CloudOff, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.error)
-        Text(stringResource(R.string.cm_empty_title, info.displayName), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        Text(
-            (error?.let { errorText(it, info.displayName) } ?: "") + " " + stringResource(R.string.cm_empty_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        FtPrimaryButton(onClick = actions.onRefresh) {
-            Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.cm_retry))
-        }
-    }
+    FtEmptyState(
+        title = stringResource(R.string.cm_empty_title, info.displayName),
+        message = (error?.let { errorText(it, info.displayName) } ?: "") + " " + stringResource(R.string.cm_empty_body),
+        icon = Icons.Rounded.CloudOff,
+        action = {
+            FtPrimaryButton(onClick = actions.onRefresh) {
+                Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.cm_retry))
+            }
+        },
+    )
 }
 
 /**

@@ -126,12 +126,17 @@ fun FtDialogDismissButton(
     FtSecondaryButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
 }
 
-/** Outlined destructive pill (leave group, dissolve, clear data) shown inline, not in a dialog. */
+/**
+ * Outlined destructive pill (leave group, dissolve, clear data, reset) shown inline, not in a dialog.
+ * [border] overrides the default 1 dp error-coloured border (a reset that is only destructive while a condition
+ * holds can pass a quieter border, e.g. `BorderStroke(1.dp, outlineVariant)`).
+ */
 @Composable
 fun FtDestructiveButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    border: BorderStroke? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val error = MaterialTheme.colorScheme.error
@@ -140,7 +145,7 @@ fun FtDestructiveButton(
         modifier = modifier.ftTouchTarget(),
         enabled = enabled,
         colors = ButtonDefaults.outlinedButtonColors(contentColor = error),
-        border = BorderStroke(1.dp, error),
+        border = border ?: BorderStroke(1.dp, error),
         content = content,
     )
 }

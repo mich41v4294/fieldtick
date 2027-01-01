@@ -61,11 +61,12 @@ object FtSize {
 /**
  * Elevation steps. The app prefers tonal surfaces; a shadow is for things that float over the map or content.
  * [chip] a small pill over the map, [floating] a card or list floating over the map, [sheet] a non-modal bottom sheet.
- * [tonal] is the tonal elevation of a sheet or floating card.
+ * [tonal] is the tonal elevation of a sheet or floating card, and [raised] is the 3 dp raised-card step.
  */
 object FtElevation {
     val tonal: Dp = 2.dp
     val chip: Dp = 2.dp
+    val raised: Dp = 3.dp
     val floating: Dp = 6.dp
     val sheet: Dp = 8.dp
 }

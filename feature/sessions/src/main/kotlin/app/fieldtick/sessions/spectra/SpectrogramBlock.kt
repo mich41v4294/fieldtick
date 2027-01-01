@@ -1,6 +1,8 @@
 package app.fieldtick.sessions.spectra
 
 import android.graphics.Bitmap
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import app.fieldtick.designsystem.FtCard
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,19 +23,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,14 +55,16 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtChartStroke
+import app.fieldtick.designsystem.FtSegmented
 import app.fieldtick.designsystem.FtTonalButton
-import app.fieldtick.designsystem.connectedToggleButtonShapes
 import app.fieldtick.designsystem.rememberFtChartStyle
+import app.fieldtick.designsystem.FtLoadingIndicator
 import app.fieldtick.model.chart.Series
 import app.fieldtick.sessions.R
 import app.fieldtick.sessions.format.SessionFormat
 import app.fieldtick.sessions.playback.SessionPlayback
-import app.fieldtick.sessions.ui.common.SectionTitle
+import app.fieldtick.designsystem.FtSectionHeader
+import app.fieldtick.designsystem.FtSpacing
 import app.fieldtick.sessions.ui.common.currentLocale
 import app.fieldtick.sessions.ui.common.tabular
 import app.fieldtick.sessions.ui.theme.LocalDisplayZone
@@ -107,7 +108,7 @@ fun SpectrogramBlock(
     val cursor = playback.cursorMs
 
     Column(modifier) {
-        SectionTitle(stringResource(R.string.swalk_title))
+        FtSectionHeader(stringResource(R.string.swalk_title), padding = PaddingValues(start = 0.dp, end = 0.dp, top = FtSpacing.xl - FtSpacing.xs, bottom = FtSpacing.s))
         FtCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(start = 8.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -135,7 +136,7 @@ fun SpectrogramBlock(
                     CursorSpectrum(g, cursor, locale, zone, Modifier.padding(start = 8.dp))
                 } else {
                     Box(Modifier.fillMaxWidth().height(CANVAS_HEIGHT).testTag(LOADING_TAG), contentAlignment = Alignment.Center) {
-                        androidx.compose.material3.LoadingIndicator()
+                        FtLoadingIndicator()
                     }
                 }
                 FlowRow(
@@ -175,21 +176,16 @@ fun SpectrogramBlock(
 }
 
 /** The map's track colouring: dose rate (always) or the U / Th / K mix of the walk's spectra, with its colour key. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ColourToggle(colour: TrackColour, onColour: (TrackColour) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.swalk_colour_title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            ToggleButton(
-                checked = colour == TrackColour.DOSE, onCheckedChange = { onColour(TrackColour.DOSE) },
-                shapes = connectedToggleButtonShapes(0, 2, if (colour == TrackColour.DOSE) 0 else 1), modifier = Modifier.heightIn(min = 40.dp),
-            ) { Text(stringResource(R.string.swalk_colour_dose), style = MaterialTheme.typography.labelLarge) }
-            ToggleButton(
-                checked = colour == TrackColour.CHAIN, onCheckedChange = { onColour(TrackColour.CHAIN) },
-                shapes = connectedToggleButtonShapes(1, 2, if (colour == TrackColour.DOSE) 0 else 1), modifier = Modifier.heightIn(min = 40.dp),
-            ) { Text(stringResource(R.string.swalk_colour_chain), style = MaterialTheme.typography.labelLarge) }
-        }
+        FtSegmented(
+            options = TrackColour.entries,
+            selected = colour,
+            onSelect = onColour,
+            label = { stringResource(if (it == TrackColour.DOSE) R.string.swalk_colour_dose else R.string.swalk_colour_chain) },
+        )
         if (colour == TrackColour.CHAIN) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Key(ChainColours.K, stringResource(R.string.swalk_chain_k))

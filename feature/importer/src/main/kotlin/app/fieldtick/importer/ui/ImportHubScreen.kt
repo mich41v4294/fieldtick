@@ -3,9 +3,6 @@
 package app.fieldtick.importer.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -37,16 +34,10 @@ import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -65,12 +56,9 @@ import androidx.compose.ui.unit.dp
 import app.fieldtick.designsystem.FtFilterChip
 import app.fieldtick.designsystem.FtIconButton
 import app.fieldtick.designsystem.FtOnContainerButton
-import app.fieldtick.designsystem.FtRadioButton
 import app.fieldtick.designsystem.FtSecondaryButton
-import app.fieldtick.designsystem.FtSwitch
 import app.fieldtick.designsystem.FtTextField
 import app.fieldtick.designsystem.LocalGloveMode
-import app.fieldtick.designsystem.ftMinTouchTarget
 import app.fieldtick.detector.CustomDetectorConfig
 import app.fieldtick.importer.DetectorSettingsAction
 import app.fieldtick.importer.ImportErrorCode
@@ -89,6 +77,13 @@ import java.util.Date
 import java.util.Locale
 import app.fieldtick.designsystem.FtScreenScaffold
 import app.fieldtick.designsystem.FtBarBehavior
+import app.fieldtick.designsystem.FtPrimaryButton
+import app.fieldtick.designsystem.FtBanner
+import app.fieldtick.designsystem.FtTone
+import app.fieldtick.designsystem.FtSwitchRow
+import app.fieldtick.designsystem.FtRadioRow
+import app.fieldtick.designsystem.FtProgressBar
+import app.fieldtick.designsystem.FtCard
 
 /** Material 3 Expressive Import Hub screen / modal content. */
 @Composable
@@ -137,9 +132,9 @@ fun ImportHubScreen(
                     if (state.isInspecting || state.isImporting) {
                         val p = state.progressFraction
                         if (p == null) {
-                            LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                            FtProgressBar()
                         } else {
-                            LinearWavyProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                            FtProgressBar(progress = { p })
                         }
                         Spacer(Modifier.height(12.dp))
                     }
@@ -148,9 +143,8 @@ fun ImportHubScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         if (state.finished) {
-                            Button(
+                            FtPrimaryButton(
                                 onClick = onCancel,
-                                shapes = ButtonDefaults.shapes(),
                                 modifier = Modifier.fillMaxWidth().heightIn(min = buttonMinHeight),
                             ) {
                                 Text(stringResource(R.string.imp_action_done))
@@ -168,10 +162,9 @@ fun ImportHubScreen(
                             } else {
                                 stringResource(R.string.imp_action_import)
                             }
-                            Button(
+                            FtPrimaryButton(
                                 onClick = onImportAll,
                                 enabled = state.hasActionableItems,
-                                shapes = ButtonDefaults.shapes(),
                                 modifier = Modifier.weight(1.4f).heightIn(min = buttonMinHeight),
                             ) {
                                 Text(label)
@@ -198,7 +191,7 @@ fun ImportHubScreen(
             ) {
                 if (state.skippedOverLimit > 0) {
                     item(key = "share-limit") {
-                        WarningBanner(stringResource(R.string.imp_share_limit, ImportSizeCaps.MAX_FILES_PER_SHARE, state.skippedOverLimit))
+                        FtBanner(stringResource(R.string.imp_share_limit, ImportSizeCaps.MAX_FILES_PER_SHARE, state.skippedOverLimit), tone = FtTone.Warn)
                     }
                 }
                 items(state.items, key = { it.id }) { item ->
@@ -238,9 +231,8 @@ private fun ImportItemCard(
         else -> cs.onSurface
     }
 
-    Card(
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+    FtCard(
+        color = container, contentColor = content,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -299,11 +291,11 @@ private fun ImportItemCard(
 
             when (val status = item.status) {
                 ImportItemStatus.Inspecting -> {
-                    LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                    FtProgressBar()
                 }
                 ImportItemStatus.Importing -> {
                     Text(stringResource(R.string.imp_state_importing), style = MaterialTheme.typography.bodyMedium)
-                    LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                    FtProgressBar()
                 }
                 is ImportItemStatus.Failed -> {
                     val header = when {
@@ -407,7 +399,7 @@ private fun BackupPreview(p: ImportPreview.Backup) {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    WarningBanner(stringResource(R.string.imp_backup_safety_note))
+    FtBanner(stringResource(R.string.imp_backup_safety_note), tone = FtTone.Warn)
 }
 
 @Composable
@@ -427,7 +419,7 @@ private fun DetectorSettingsPreview(
         Text(stringResource(R.string.imp_det_settings_has_cal), style = MaterialTheme.typography.bodySmall)
     }
     if (p.isAnonymous) {
-        WarningBanner(stringResource(R.string.imp_det_settings_anonymous))
+        FtBanner(stringResource(R.string.imp_det_settings_anonymous), tone = FtTone.Warn)
     }
     if (!p.detectorConnected && options.detectorSettingsAction == DetectorSettingsAction.OPEN_PREVIEW) {
         Text(
@@ -436,15 +428,15 @@ private fun DetectorSettingsPreview(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    RadioRow(
-        label = stringResource(R.string.imp_det_settings_action_preview),
+    FtRadioRow(
+        title = stringResource(R.string.imp_det_settings_action_preview),
         selected = options.detectorSettingsAction == DetectorSettingsAction.OPEN_PREVIEW,
-        onClick = { onUpdateOptions { it.copy(detectorSettingsAction = DetectorSettingsAction.OPEN_PREVIEW) } },
+        onSelect = { onUpdateOptions { it.copy(detectorSettingsAction = DetectorSettingsAction.OPEN_PREVIEW) } },
     )
-    RadioRow(
-        label = stringResource(R.string.imp_det_settings_action_save),
+    FtRadioRow(
+        title = stringResource(R.string.imp_det_settings_action_save),
         selected = options.detectorSettingsAction == DetectorSettingsAction.SAVE_SNAPSHOT,
-        onClick = { onUpdateOptions { it.copy(detectorSettingsAction = DetectorSettingsAction.SAVE_SNAPSHOT) } },
+        onSelect = { onUpdateOptions { it.copy(detectorSettingsAction = DetectorSettingsAction.SAVE_SNAPSHOT) } },
     )
 }
 
@@ -474,15 +466,17 @@ private fun TrackPreview(
     if (p.maxDoseRateMicroSvH > 0.0) {
         val locale = LocalLocale.current.platformLocale
         Text(
-            stringResource(R.string.imp_track_peak, "%.2f".format(locale, p.maxDoseRateMicroSvH)),
+            // The template carries the μSv/h unit; the number goes through the shared dose formatter (locale decimal
+            // separator, typographic minus, no negative zero).
+            stringResource(R.string.imp_track_peak, app.fieldtick.model.DoseFormat.fixed(p.maxDoseRateMicroSvH, 2, locale)),
             style = MaterialTheme.typography.bodySmall,
         )
     }
-    p.warning?.let { WarningBanner(it) }
+    p.warning?.let { FtBanner(it, tone = FtTone.Warn) }
     if (p.duplicateSessionId != null) {
-        WarningBanner(stringResource(R.string.imp_track_duplicate_warning, p.duplicateSessionId))
-        SwitchOptionRow(
-            label = stringResource(R.string.imp_track_import_anyway),
+        FtBanner(stringResource(R.string.imp_track_duplicate_warning, p.duplicateSessionId), tone = FtTone.Warn)
+        FtSwitchRow(
+            title = stringResource(R.string.imp_track_import_anyway),
             checked = options.allowDuplicateTrack,
             onCheckedChange = { v -> onUpdateOptions { it.copy(allowDuplicateTrack = v) } },
         )
@@ -531,34 +525,34 @@ private fun TripPreview(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    p.warning?.let { WarningBanner(it) }
-    RadioRow(
-        label = stringResource(R.string.imp_trip_mode_merge),
+    p.warning?.let { FtBanner(it, tone = FtTone.Warn) }
+    FtRadioRow(
+        title = stringResource(R.string.imp_trip_mode_merge),
         selected = options.tripMode == TripImportMode.MERGE,
-        onClick = { onUpdateOptions { it.copy(tripMode = TripImportMode.MERGE) } },
+        onSelect = { onUpdateOptions { it.copy(tripMode = TripImportMode.MERGE) } },
     )
-    RadioRow(
-        label = stringResource(R.string.imp_trip_mode_layer),
+    FtRadioRow(
+        title = stringResource(R.string.imp_trip_mode_layer),
         selected = options.tripMode == TripImportMode.LAYER_ONLY,
-        onClick = { onUpdateOptions { it.copy(tripMode = TripImportMode.LAYER_ONLY) } },
+        onSelect = { onUpdateOptions { it.copy(tripMode = TripImportMode.LAYER_ONLY) } },
     )
     if (options.tripMode == TripImportMode.MERGE && p.photoCount > 0) {
-        SwitchOptionRow(
-            label = stringResource(R.string.imp_trip_photos),
+        FtSwitchRow(
+            title = stringResource(R.string.imp_trip_photos),
             checked = options.tripIncludePhotos,
             onCheckedChange = { v -> onUpdateOptions { it.copy(tripIncludePhotos = v) } },
         )
     }
     if (options.tripMode == TripImportMode.MERGE && p.voiceNoteCount > 0) {
-        SwitchOptionRow(
-            label = stringResource(R.string.imp_trip_voice, p.voiceNoteCount),
+        FtSwitchRow(
+            title = stringResource(R.string.imp_trip_voice, p.voiceNoteCount),
             checked = options.tripIncludeVoiceNotes,
             onCheckedChange = { v -> onUpdateOptions { it.copy(tripIncludeVoiceNotes = v) } },
         )
     }
     if (options.tripMode == TripImportMode.MERGE && p.areaCount > 0) {
-        SwitchOptionRow(
-            label = stringResource(R.string.imp_trip_areas, p.areaCount),
+        FtSwitchRow(
+            title = stringResource(R.string.imp_trip_areas, p.areaCount),
             checked = options.tripIncludeAreas,
             onCheckedChange = { v -> onUpdateOptions { it.copy(tripIncludeAreas = v) } },
         )
@@ -608,10 +602,10 @@ private fun GpxPreview(
         )
     }
     if (p.errorCount > 0) {
-        WarningBanner(stringResource(R.string.imp_gpx_errors, p.errorCount))
+        FtBanner(stringResource(R.string.imp_gpx_errors, p.errorCount), tone = FtTone.Warn)
     }
     if (layer.unsupportedFeatures.isNotEmpty()) {
-        WarningBanner(stringResource(R.string.imp_gpx_unsupported, layer.unsupportedFeatures.joinToString(", ")))
+        FtBanner(stringResource(R.string.imp_gpx_unsupported, layer.unsupportedFeatures.joinToString(", ")), tone = FtTone.Warn)
     }
     if (p.polygonCount > 0) {
         Text(
@@ -619,17 +613,17 @@ private fun GpxPreview(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        SwitchOptionRow(
-            label = stringResource(R.string.imp_gpx_import_areas),
+        FtSwitchRow(
+            title = stringResource(R.string.imp_gpx_import_areas),
             checked = options.importMapAreas,
             onCheckedChange = { v -> onUpdateOptions { it.copy(importMapAreas = v) } },
         )
-        if (p.nothingLeft(options.importMapAreas)) WarningBanner(stringResource(R.string.imp_gpx_only_areas))
+        if (p.nothingLeft(options.importMapAreas)) FtBanner(stringResource(R.string.imp_gpx_only_areas), tone = FtTone.Warn)
     }
     if (p.duplicateLayerId != null) {
-        WarningBanner(stringResource(R.string.imp_gpx_duplicate_warning, p.duplicateLayerId))
-        SwitchOptionRow(
-            label = stringResource(R.string.imp_gpx_import_anyway),
+        FtBanner(stringResource(R.string.imp_gpx_duplicate_warning, p.duplicateLayerId), tone = FtTone.Warn)
+        FtSwitchRow(
+            title = stringResource(R.string.imp_gpx_import_anyway),
             checked = options.allowDuplicateMapLayer,
             onCheckedChange = { v -> onUpdateOptions { it.copy(allowDuplicateMapLayer = v) } },
         )
@@ -667,14 +661,14 @@ private fun SpectrumPreview(
         Text(stringResource(R.string.imp_spec_bg_only), style = MaterialTheme.typography.labelLarge)
     } else if (p.hasBackground) {
         Text(stringResource(R.string.imp_spec_with_bg), style = MaterialTheme.typography.labelLarge)
-        SwitchOptionRow(
-            label = stringResource(R.string.imp_spec_opt_import_bg),
+        FtSwitchRow(
+            title = stringResource(R.string.imp_spec_opt_import_bg),
             checked = options.importSpectrumBackground,
             onCheckedChange = { v -> onUpdateOptions { it.copy(importSpectrumBackground = v) } },
         )
     } else if (p.spectrumCount == 1) {
-        SwitchOptionRow(
-            label = stringResource(R.string.imp_spec_opt_mark_bg),
+        FtSwitchRow(
+            title = stringResource(R.string.imp_spec_opt_mark_bg),
             checked = options.markSpectrumAsBackground,
             onCheckedChange = { v -> onUpdateOptions { it.copy(markSpectrumAsBackground = v) } },
         )
@@ -702,16 +696,16 @@ private fun ImagePreview(
         },
         style = MaterialTheme.typography.bodyMedium,
     )
-    SwitchOptionRow(
-        label = stringResource(R.string.imp_img_opt_strip_exif),
+    FtSwitchRow(
+        title = stringResource(R.string.imp_img_opt_strip_exif),
         checked = options.stripImageExif,
         onCheckedChange = { v -> onUpdateOptions { it.copy(stripImageExif = v) } },
     )
     HorizontalDivider()
-    RadioRow(
-        label = stringResource(R.string.imp_img_opt_new_find),
+    FtRadioRow(
+        title = stringResource(R.string.imp_img_opt_new_find),
         selected = options.targetFindId == null,
-        onClick = { onUpdateOptions { it.copy(targetFindId = null) } },
+        onSelect = { onUpdateOptions { it.copy(targetFindId = null) } },
     )
     if (options.targetFindId == null) {
         FtTextField(
@@ -729,10 +723,10 @@ private fun ImagePreview(
             modifier = Modifier.padding(top = 4.dp),
         )
         p.existingFinds.take(6).forEach { find ->
-            RadioRow(
-                label = find.name.ifBlank { "#${find.id}" },
+            FtRadioRow(
+                title = find.name.ifBlank { "#${find.id}" },
                 selected = options.targetFindId == find.id,
-                onClick = { onUpdateOptions { it.copy(targetFindId = find.id) } },
+                onSelect = { onUpdateOptions { it.copy(targetFindId = find.id) } },
             )
         }
     }
@@ -751,7 +745,7 @@ private fun AppSettingsPreview(
         style = MaterialTheme.typography.titleSmall,
     )
     if (p.ignoredKeys.isNotEmpty()) {
-        WarningBanner(stringResource(R.string.imp_app_settings_ignored, p.ignoredKeys.size))
+        FtBanner(stringResource(R.string.imp_app_settings_ignored, p.ignoredKeys.size), tone = FtTone.Warn)
     }
     if (p.sectionsPresent.isNotEmpty()) {
         Text(stringResource(R.string.imp_app_settings_sections), style = MaterialTheme.typography.labelLarge)
@@ -795,54 +789,14 @@ private fun DetectorConfigPreview(p: ImportPreview.DetectorConfig) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     if (!p.pluginRegistered) {
-        WarningBanner(stringResource(R.string.imp_det_cfg_no_plugin))
+        FtBanner(stringResource(R.string.imp_det_cfg_no_plugin), tone = FtTone.Warn)
     } else if (!p.validation.valid) {
-        WarningBanner(p.validation.errors.joinToString("\n").ifBlank { stringResource(R.string.imp_det_cfg_invalid) })
+        FtBanner(p.validation.errors.joinToString("\n").ifBlank { stringResource(R.string.imp_det_cfg_invalid) }, tone = FtTone.Warn)
     }
 }
 
-@Composable
-private fun WarningBanner(text: String) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.Top) {
-            Icon(Icons.Rounded.Warning, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(text, style = MaterialTheme.typography.bodySmall)
-        }
-    }
-}
 
-@Composable
-private fun SwitchOptionRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    // The whole row is the switch: touch-target height (larger in glove mode) and one TalkBack node ("label, switch, on").
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = ftMinTouchTarget())
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(8.dp))
-        FtSwitch(checked = checked, onCheckedChange = null)
-    }
-}
 
-@Composable
-private fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = ftMinTouchTarget()).selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        FtRadioButton(selected = selected, onClick = null)
-        Spacer(Modifier.width(12.dp))
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-    }
-}
 
 private fun ImportKind.icon(): ImageVector = when (this) {
     ImportKind.BACKUP_ZIP -> Icons.Rounded.Backup

@@ -1,6 +1,7 @@
 package app.fieldtick.export
 
 import app.fieldtick.codec.NumberText
+import app.fieldtick.codec.TimeText
 import java.io.BufferedWriter
 import java.io.OutputStream
 import java.io.OutputStreamWriter
@@ -9,7 +10,6 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -67,16 +67,11 @@ object ExportFormat {
         return decimal(value, decimals)
     }
 
-    private val ISO_UTC_MILLIS: DateTimeFormatter =
-        DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT).withZone(ZoneOffset.UTC)
-    private val ISO_UTC_SECONDS: DateTimeFormatter =
-        DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT).withZone(ZoneOffset.UTC)
+    /** `2026-12-23T09:15:02.123Z` — ISO-8601 UTC with fixed millisecond precision (the shared [TimeText]). */
+    fun isoUtcMillis(wallMs: Long): String = TimeText.isoUtcMillis(wallMs)
 
-    /** `2026-12-23T09:15:02.123Z` — ISO-8601 UTC with fixed millisecond precision. */
-    fun isoUtcMillis(wallMs: Long): String = ISO_UTC_MILLIS.format(Instant.ofEpochMilli(wallMs))
-
-    /** `2026-12-23T09:15:02Z` — ISO-8601 UTC truncated to whole seconds. */
-    fun isoUtcSeconds(wallMs: Long): String = ISO_UTC_SECONDS.format(Instant.ofEpochMilli(wallMs))
+    /** `2026-12-23T09:15:02Z` — ISO-8601 UTC truncated to whole seconds (the shared [TimeText]). */
+    fun isoUtcSeconds(wallMs: Long): String = TimeText.isoUtcSeconds(wallMs)
 
     /** Formats [wallMs] in [zone] with a `DateTimeFormatter` pattern, always with ASCII digits. */
     fun pattern(wallMs: Long, pattern: String, zone: ZoneId): String =

@@ -13,33 +13,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Map
-import androidx.compose.material.icons.rounded.Place
-import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.TravelExplore
-import androidx.compose.material.icons.rounded.Whatshot
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import app.fieldtick.community.R as CR
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,8 +40,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -68,18 +57,17 @@ import app.fieldtick.map.MapLayerState
 import app.fieldtick.map.MapLayerStatus
 import app.fieldtick.community.CommunityGraph
 import app.fieldtick.community.ui.CommunityActions
-import app.fieldtick.community.ui.CommunityLayerSection
 import app.fieldtick.community.ui.CommunitySearchField
 import app.fieldtick.community.ui.CommunityUiState
 import app.fieldtick.community.ui.CommunityViewModel
-import app.fieldtick.community.ui.Panel
-import app.fieldtick.community.ui.PullDownSheet
 import app.fieldtick.community.ui.canSearchOnline
-import app.fieldtick.community.R as CR
 import app.fieldtick.designsystem.FtDialogConfirmButton
 import app.fieldtick.designsystem.FtDialogDismissButton
 import app.fieldtick.designsystem.FtTonalButton
 import app.fieldtick.designsystem.FtAlertDialog
+import app.fieldtick.designsystem.FtSwitch
+import app.fieldtick.designsystem.FtIconButton
+import app.fieldtick.designsystem.FtProgressBar
 
 /** Which overlays the Map tab draws (community layer switches live in their own persisted prefs). */
 @Immutable
@@ -164,7 +152,7 @@ internal fun GroupLayerSection(group: app.fieldtick.map.GroupMapState, trailing:
             Box(Modifier.size(14.dp).background(androidx.compose.ui.graphics.Color(m.colourArgb), CircleShape))
             Spacer(Modifier.size(12.dp))
             Text(m.name.ifBlank { stringResource(R.string.ft_map_group_member_unnamed) }, style = MaterialTheme.typography.bodyLarge, maxLines = 2, modifier = Modifier.weight(1f).padding(end = 12.dp))
-            Switch(checked = visible, onCheckedChange = null)
+            FtSwitch(checked = visible, onCheckedChange = null)
         }
     }
 }
@@ -245,7 +233,7 @@ internal fun LayerSwitch(
             }
             beforeSwitch?.invoke()
             // The row owns the single toggleable semantics node; the Switch is only its visual affordance.
-            Switch(checked = checked, onCheckedChange = null)
+            FtSwitch(checked = checked, onCheckedChange = null)
         }
         if (trailing != null) {
             trailing()
@@ -265,16 +253,21 @@ internal fun MapSearchBar(community: CommunityUiState, actions: CommunityActions
         modifier = modifier.fillMaxWidth().heightIn(min = if (glove) 64.dp else 56.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-            IconButton(onClick = actions.onSearchClose, modifier = Modifier.size(if (glove) 56.dp else 48.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(CR.string.cm_search_close))
-            }
+            FtIconButton(
+                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                label = stringResource(CR.string.cm_search_close),
+                onClick = actions.onSearchClose,
+                modifier = Modifier.size(if (glove) 56.dp else 48.dp),
+            )
             CommunitySearchField(community, actions, Modifier.weight(1f))
             if (community.canSearchOnline) {
-                IconButton(
+                FtIconButton(
+                    icon = Icons.Rounded.Search,
+                    label = stringResource(CR.string.cm_search_online, community.enabledLayers.filter { it.info.has(app.fieldtick.community.data.Capability.SEARCH) }.joinToString(", ") { it.info.domain }),
                     onClick = actions.onSearchSubmit,
                     enabled = community.search.query.trim().length >= 2,
                     modifier = Modifier.size(if (glove) 56.dp else 48.dp),
-                ) { Icon(Icons.Rounded.Search, stringResource(CR.string.cm_search_online, community.enabledLayers.filter { it.info.has(app.fieldtick.community.data.Capability.SEARCH) }.joinToString(", ") { it.info.domain })) }
+                )
             }
         }
     }
@@ -320,7 +313,7 @@ internal fun ImportedLayerList(areas: CustomAreasInfo) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).padding(end = 12.dp),
                 )
-                Switch(checked = groupShown, onCheckedChange = null)
+                FtSwitch(checked = groupShown, onCheckedChange = null)
             }
         }
         for (item in group) {
@@ -343,11 +336,13 @@ internal fun ImportedLayerList(areas: CustomAreasInfo) {
                         maxLines = 2,
                         modifier = Modifier.weight(1f).padding(end = 12.dp),
                     )
-                    Switch(checked = item.visible, onCheckedChange = null)
+                    FtSwitch(checked = item.visible, onCheckedChange = null)
                 }
-                IconButton(onClick = { removing = item }) {
-                    Icon(Icons.Rounded.Delete, stringResource(R.string.ft_map_custom_layer_remove, item.name.ifBlank { item.sourceLabel }))
-                }
+                FtIconButton(
+                    icon = Icons.Rounded.Delete,
+                    label = stringResource(R.string.ft_map_custom_layer_remove, item.name.ifBlank { item.sourceLabel }),
+                    onClick = { removing = item },
+                )
             }
             val opts = options[item.id]
             if (item.visible && opts != null) {
@@ -386,7 +381,7 @@ internal fun ImportedLayerList(areas: CustomAreasInfo) {
                         Text(trip.label.ifBlank { stringResource(R.string.ft_map_shared_trip_unnamed) }, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
                         Text(stringResource(R.string.ft_map_shared_trip_finds), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(checked = shown, onCheckedChange = null)
+                    FtSwitch(checked = shown, onCheckedChange = null)
                 }
             }
         }
@@ -442,7 +437,7 @@ private fun AreasRowContent(row: AreasRow, onShow: (Boolean) -> Unit, onImport: 
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).padding(end = 12.dp),
                 )
-                Switch(checked = row.shown, onCheckedChange = null)
+                FtSwitch(checked = row.shown, onCheckedChange = null)
             }
         }
         AreasRow.OfferImport -> Row(rowModifier, verticalAlignment = Alignment.CenterVertically) {
@@ -462,8 +457,8 @@ private fun AreasRowContent(row: AreasRow, onShow: (Boolean) -> Unit, onImport: 
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (progress != null) androidx.compose.material3.LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-            else androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            if (progress != null) FtProgressBar(progress = { progress }, wavy = false)
+            else FtProgressBar(wavy = false)
         }
         AreasRow.Failed -> Row(rowModifier, verticalAlignment = Alignment.CenterVertically) {
             Text(

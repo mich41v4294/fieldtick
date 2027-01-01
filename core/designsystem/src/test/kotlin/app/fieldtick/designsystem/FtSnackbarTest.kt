@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -57,6 +58,29 @@ class FtSnackbarTest {
     @Test fun normal() = shoot("100", 1f)
     @Test fun large() = shoot("150_dark", 1.5f, dark = true)
     @Test fun huge() = shoot("200", 2f)
+
+    /** The content-style overload: a bar composed directly into the tree (no host) with a custom action row. */
+    private fun shootContent(name: String, fontScale: Float) {
+        rule.setContent {
+            FieldTickTheme {
+                val d = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale)) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                            FtSnackbar(action = { Text("Stop survey") }) { Text(message) }
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText(message).assertIsDisplayed()
+        rule.onNodeWithText("Stop survey").assertIsDisplayed()
+        rule.onRoot().captureRoboImage("build/outputs/roborazzi/ft_snackbar_content_$name.png")
+    }
+
+    @Test fun contentStyle() = shootContent("100", 1f)
+    @Test fun contentStyleStacksAtLargeFont() = shootContent("150", 1.5f)
 
     @Test fun actionStacksFromOnePointOneFive() {
         assertThat(1.15f > SNACKBAR_STACK_FONT_SCALE).isFalse()

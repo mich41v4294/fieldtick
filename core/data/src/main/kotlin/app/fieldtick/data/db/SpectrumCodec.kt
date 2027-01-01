@@ -85,19 +85,7 @@ object SpectrumCodec {
         }
     }
 
-    private fun deflate(input: ByteArray): ByteArray {
-        val d = Deflater(Deflater.BEST_COMPRESSION, true)
-        try {
-            d.setInput(input)
-            d.finish()
-            val out = ByteArrayOutputStream(input.size / 2 + 16)
-            val buf = ByteArray(4096)
-            while (!d.finished()) out.write(buf, 0, d.deflate(buf))
-            return out.toByteArray()
-        } finally {
-            d.end()
-        }
-    }
+    private fun deflate(input: ByteArray): ByteArray = Zlib.deflate(input, Deflater.BEST_COMPRESSION, nowrap = true)
 
     private fun inflate(input: ByteArray, offset: Int): ByteArray {
         // Raw ("nowrap") inflate wants one extra dummy byte after the stream (see Inflater docs).

@@ -8,7 +8,6 @@ import app.fieldtick.detector.Channel as LinkChannel
 import app.fieldtick.detector.DetectorCommand
 import app.fieldtick.detector.DetectorConnection
 import app.fieldtick.detector.DetectorDiagnostics
-import app.fieldtick.detector.DetectorDriver
 import app.fieldtick.detector.DetectorEvent
 import app.fieldtick.detector.DetectorIdentity
 import app.fieldtick.detector.DetectorLinkLostException

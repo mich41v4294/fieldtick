@@ -11,7 +11,6 @@ import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiObject2
 import app.fieldtick.demo.Demo
 import org.junit.AfterClass
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue

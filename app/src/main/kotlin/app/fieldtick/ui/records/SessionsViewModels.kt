@@ -34,7 +34,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flatMapLatest
@@ -465,12 +464,6 @@ class SessionDetailViewModel(
             id = f.id.toString(), lat = f.lat ?: return null, lon = f.lon ?: return null, title = f.name.ifBlank { "#${f.id}" },
             doseRateMicroSvH = f.peakDoseRate, level = f.level,
         )
-
-        /** See [SessionTrack.profileOf] (moved to feature/sessions; kept here so callers and tests keep their entry point). */
-        internal fun profileOf(geo: List<SamplePoint>): TrackProfile? = SessionTrack.profileOf(geo)
-
-        /** See [SessionTrack.distancesOf]. */
-        internal fun distancesOf(geo: List<SamplePoint>): DoubleArray = SessionTrack.distancesOf(geo)
 
         /** Track preview (≤ [SessionTrack.MAX_MAP_POINTS], hottest point always kept), hottest valid position, "has GPS". */
         fun summarize(samples: List<SamplePoint>): TrackSummary = SessionTrack.summarize(samples).let { t ->

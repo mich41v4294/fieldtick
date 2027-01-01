@@ -11,7 +11,6 @@ import app.fieldtick.data.backup.BackupManifest
 import app.fieldtick.data.db.CustomMapLayerRecord
 import app.fieldtick.data.db.Find
 import app.fieldtick.data.db.FindWithRock
-import app.fieldtick.data.db.RockMeasurement
 import app.fieldtick.model.SamplePoint
 import app.fieldtick.data.db.Session
 import app.fieldtick.data.db.SpectrumSnapshot
@@ -22,7 +21,6 @@ import app.fieldtick.export.TripFormat
 import app.fieldtick.export.TripJpeg
 import app.fieldtick.export.TripPhoto
 import app.fieldtick.export.TripTrack
-import app.fieldtick.export.TripVoiceNote
 import app.fieldtick.export.TripWriter
 import app.fieldtick.importer.handlers.TripImportHandler
 import app.fieldtick.importer.trip.TripBuildOptions

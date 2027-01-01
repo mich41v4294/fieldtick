@@ -16,7 +16,6 @@ import app.fieldtick.map.IndexedLayerGeoJson
 import app.fieldtick.map.LatLon
 import app.fieldtick.map.OverlayGeoJson
 import app.fieldtick.model.CustomMapLayer
-import app.fieldtick.model.CustomMapPoint
 import app.fieldtick.model.CustomMapStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview

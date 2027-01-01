@@ -1,5 +1,6 @@
 package app.fieldtick.ui.records
 
+import app.fieldtick.sessions.track.SessionTrack
 import app.fieldtick.model.FindVisibility
 import app.fieldtick.R
 import app.fieldtick.data.db.EventKinds
@@ -398,7 +399,7 @@ class SessionViewModelsTest : RecordsTestBase() {
 
     @Test fun poorFixesAreLeftOutOfTheProfileLikeTheHeaderDistance() = test {
         val samples = climb().mapIndexed { i, s -> if (i in 100..140) s.copy(accuracyM = 80f) else s }
-        val p = SessionDetailViewModel.profileOf(samples)!!
+        val p = SessionTrack.profileOf(samples)!!
         assertThat(p.points.size).isAtMost(400 - 41)
         // The distance still ends where the gated builder ends (jitter gate, bad fixes skipped).
         assertThat(p.totalDistanceM).isWithin(60.0).of(399 * 5.56)

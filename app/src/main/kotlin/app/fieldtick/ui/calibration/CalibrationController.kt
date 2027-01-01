@@ -37,7 +37,6 @@ import app.fieldtick.spectrum.calibration.CalibrationUiState
 import app.fieldtick.spectrum.calibration.CaptureUi
 import app.fieldtick.spectrum.calibration.CurrentCalibrationUi
 import app.fieldtick.spectrum.calibration.DeviceWriteUi
-import app.fieldtick.spectrum.calibration.DriftUi
 import app.fieldtick.spectrum.calibration.FitUi
 import app.fieldtick.spectrum.calibration.HistoryItemUi
 import app.fieldtick.spectrum.calibration.HistoryOrigin

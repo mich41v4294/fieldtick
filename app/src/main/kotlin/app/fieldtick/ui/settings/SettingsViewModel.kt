@@ -34,7 +34,6 @@ import app.fieldtick.drive.DriveBackupInfo
 import app.fieldtick.drive.DriveBackupState
 import app.fieldtick.drive.DriveSchedule
 import app.fieldtick.engine.AudioInfo
-import app.fieldtick.engine.SurveyState
 import app.fieldtick.engine.WatchInfo
 import app.fieldtick.map.OfflineMapManager
 import app.fieldtick.model.AlarmConfig

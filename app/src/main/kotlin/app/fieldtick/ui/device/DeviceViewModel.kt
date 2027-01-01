@@ -27,8 +27,6 @@ import app.fieldtick.detector.SettingGroup
 import app.fieldtick.detector.SettingKeys
 import app.fieldtick.detector.SettingsRestore
 import app.fieldtick.model.coroutines.runCatchingCancellable
-import app.fieldtick.session.LinkKind
-import app.fieldtick.session.LinkProblem
 import app.fieldtick.settings.DeviceAlarmQuantity
 import app.fieldtick.settings.DeviceAlarmRangeUi
 import app.fieldtick.settings.DeviceCountUnitUi

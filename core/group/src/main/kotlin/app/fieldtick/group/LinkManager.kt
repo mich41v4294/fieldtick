@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
-import java.security.MessageDigest
 
 /**
  * Owns the transports, the link sessions (handshake, anti-entropy, relay, presence) and the join handshakes.

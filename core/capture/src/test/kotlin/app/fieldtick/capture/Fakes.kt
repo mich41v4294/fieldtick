@@ -8,7 +8,6 @@ import app.fieldtick.detector.DetectorSensorKind
 import app.fieldtick.detector.DetectorTransport
 import app.fieldtick.detector.DriverEnvironment
 import app.fieldtick.detector.DriverRegistry
-import app.fieldtick.detector.GattProfile
 import app.fieldtick.detector.LinkProfile
 import app.fieldtick.detector.NordicUart
 import java.util.UUID

@@ -1,7 +1,6 @@
 package app.fieldtick.map.ui
 
 import app.fieldtick.map.MapPalette
-import app.fieldtick.designsystem.levelColor
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint

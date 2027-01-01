@@ -7,7 +7,6 @@ import app.fieldtick.map.HistoryHeat
 import app.fieldtick.map.HistoryHeatGeoJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.expressions.Expression.get

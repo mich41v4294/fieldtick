@@ -7,16 +7,11 @@ import app.fieldtick.model.AppSettings
 import app.fieldtick.model.AudioConfig
 import app.fieldtick.model.DisplayConfig
 import app.fieldtick.model.DoseLogConfig
-import app.fieldtick.model.DoseRateUnit
-import app.fieldtick.model.HeroValue
 import app.fieldtick.model.MapConfig
-import app.fieldtick.model.MapStyle
 import app.fieldtick.model.SharingConfig
-import app.fieldtick.model.SoundMode
 import app.fieldtick.model.SoundProfileIds
 import app.fieldtick.model.SoundProfiles
 import app.fieldtick.model.WatchConfig
-import app.fieldtick.model.WatchSpeakerMode
 import org.json.JSONArray
 import org.json.JSONObject
 

@@ -12,7 +12,6 @@ import app.fieldtick.data.db.FieldTickDatabase
 import app.fieldtick.data.db.SchemaSeeder
 import app.fieldtick.data.group.GroupDataGuard
 import app.fieldtick.data.settings.SettingsRepository
-import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

@@ -21,7 +21,6 @@ import app.fieldtick.data.db.EventKinds
 import app.fieldtick.data.db.Find
 import app.fieldtick.model.FindVisibility
 import app.fieldtick.data.db.RockMeasurement
-import app.fieldtick.data.db.SessionSpectrumRow
 import app.fieldtick.data.db.SpectrumSnapshot
 import app.fieldtick.data.db.withVisibility
 import app.fieldtick.data.doselog.DeviceDoseTracker

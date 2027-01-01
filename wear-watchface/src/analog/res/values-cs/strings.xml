@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="watch_face_name">FieldTick analogový</string>
+    <string name="watch_face_name">FieldTick Chrono</string>
+    <string name="slot_sub_left">Levý ciferník</string>
+    <string name="slot_sub_right">Pravý ciferník</string>
+    <string name="slot_sub_bottom">Spodní ciferník</string>
+    <string name="slot_window">Horní okénko</string>
+    <string name="config_moon">Fáze Měsíce</string>
 </resources>

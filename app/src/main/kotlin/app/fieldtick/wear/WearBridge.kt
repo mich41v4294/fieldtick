@@ -24,6 +24,10 @@ import app.fieldtick.wearbridge.WatchAction
 import app.fieldtick.wearbridge.WatchAudioStatus
 import app.fieldtick.wearbridge.WatchSettingsMessage
 import app.fieldtick.wearbridge.WatchStatus
+import app.fieldtick.wearbridge.WatchFacesReply
+import app.fieldtick.wearbridge.WatchFacesRequest
+import app.fieldtick.wearbridge.WatchFacesResult
+import app.fieldtick.wearbridge.WatchFacesStatus
 import app.fieldtick.wearbridge.WearPaths
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.android.gms.wearable.CapabilityClient
@@ -250,6 +254,30 @@ class WearBridge(context: Context) : WatchPort, WatchCrashSource {
         }
     }
 
+    /**
+     * Asks the watch whether it has the Watch faces page and which FieldTick face it has installed
+     * ([WearPaths.FACES_REQUEST] → [WearPaths.FACES_REPLY]). Null when nothing answers within [FACES_REPLY_TIMEOUT_MS].
+     */
+    suspend fun queryWatchFaces(): WatchFacesReply? {
+        val id = requestIds.incrementAndGet()
+        val waiter = CompletableDeferred<WatchFacesReply>()
+        facesWaiters[id] = waiter
+        try {
+            return withTimeoutOrNull(FACES_REPLY_TIMEOUT_MS) {
+                if (!sendAll(WearPaths.FACES_REQUEST, WatchFacesRequest(id).encode())) null else waiter.await()
+            }
+        } finally {
+            facesWaiters.remove(id)
+        }
+    }
+
+    /** The "Watch faces" row: checks the watch, then opens its app on the Watch faces page (RemoteActivityHelper). */
+    suspend fun openWatchFaces(): WatchFacesResult {
+        val reply = queryWatchFaces()
+        val opened = reply?.status == WatchFacesStatus.READY && startRemoteApp(WearPaths.OPEN_FACES_URI)
+        return WatchFacesResult.of(reply, opened)
+    }
+
     override suspend fun deleteAll(): Boolean {
         val id = requestIds.incrementAndGet()
         val waiter = CompletableDeferred<Unit>()
@@ -307,10 +335,10 @@ class WearBridge(context: Context) : WatchPort, WatchCrashSource {
         withTimeoutOrNull(timeoutMs) { guardFlow.first { it != null && it.status == GuardStatus.RUNNING && it.atElapsed >= since } } != null
 
     /** RemoteActivityHelper on every target node. True if at least one companion accepted the intent. */
-    private suspend fun startRemoteApp(): Boolean {
+    private suspend fun startRemoteApp(uri: String = WearPaths.OPEN_APP_URI): Boolean {
         val intent = Intent(Intent.ACTION_VIEW)
             .addCategory(Intent.CATEGORY_BROWSABLE)
-            .setData(Uri.parse(WearPaths.OPEN_APP_URI))
+            .setData(Uri.parse(uri))
         val helper = try {
             RemoteActivityHelper(appContext, Dispatchers.IO.asExecutor())
         } catch (e: Exception) {
@@ -347,6 +375,7 @@ class WearBridge(context: Context) : WatchPort, WatchCrashSource {
         const val GUARD_REPORT_WAIT_MS = 6_000L
         const val GUARD_AFTER_OPEN_WAIT_MS = 8_000L
         const val REMOTE_OPEN_TIMEOUT_MS = 5_000L
+        const val FACES_REPLY_TIMEOUT_MS = 5_000L
         const val CALL_TIMEOUT_MS = 3_000L
         const val NODE_CACHE_MS = 30_000L
         const val EMPTY_RECHECK_MS = 5_000L
@@ -355,12 +384,18 @@ class WearBridge(context: Context) : WatchPort, WatchCrashSource {
         @Volatile internal var pongWaiter: CompletableDeferred<Unit>? = null
         private val requestIds = AtomicLong(System.currentTimeMillis())
         private val crashWaiters = java.util.concurrent.ConcurrentHashMap<Long, CompletableDeferred<WatchCrashReport>>()
+        private val facesWaiters = java.util.concurrent.ConcurrentHashMap<Long, CompletableDeferred<WatchFacesReply>>()
         private val deleteWaiters = java.util.concurrent.ConcurrentHashMap<Long, CompletableDeferred<Unit>>()
 
         /** Written by [PhoneMessageService]: the watch's crash records; ignored if nobody is waiting for that id. */
         internal fun onCrashReport(bytes: ByteArray) {
             val r = WatchCrashReport.decode(bytes) ?: return
             crashWaiters[r.requestId]?.complete(r)
+        }
+
+        internal fun onFacesReply(bytes: ByteArray) {
+            val r = WatchFacesReply.decode(bytes) ?: return
+            facesWaiters[r.requestId]?.complete(r)
         }
 
         internal fun onCrashDeleted(bytes: ByteArray) {
@@ -418,6 +453,7 @@ class PhoneMessageService : WearableListenerService() {
             WearPaths.PONG -> WearBridge.pongWaiter?.complete(Unit)
             WearPaths.GUARD -> WatchStatus.decode(event.data)?.let { WearBridge.onGuardStatus(it) }
             WearPaths.CRASH_RESPONSE -> WearBridge.onCrashReport(event.data)
+            WearPaths.FACES_REPLY -> WearBridge.onFacesReply(event.data)
             WearPaths.CRASH_DELETED -> WearBridge.onCrashDeleted(event.data)
             WearPaths.ACTION -> {
                 // Ordinals are the wire format: WatchAction must never be reordered.

@@ -82,6 +82,8 @@ import app.fieldtick.ui.onboarding.SetupChecks
 import app.fieldtick.ui.onboarding.SetupSnapshot
 import app.fieldtick.android.isGranted
 import app.fieldtick.wearbridge.AlarmMessage
+import app.fieldtick.wearbridge.WatchFacesOpen
+import app.fieldtick.wearbridge.WatchFacesResult
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -133,6 +135,8 @@ class SettingsViewModel(
         val pinging: Boolean = false,
         val lastPing: PingOutcome? = null,
         val probe: WatchProbeResult? = null,
+        /** The FieldTick face installed on the watch, as the watch last reported it. */
+        val installedFace: String? = null,
         val backups: List<BackupEntry> = emptyList(),
         val loadingList: Boolean = false,
         val progress: BackupProgressUi? = null,
@@ -326,7 +330,7 @@ class SettingsViewModel(
                 failedText = deps.strings(R.string.ft_settings_tts_failed),
                 inventory = l.ttsInventory,
             ),
-            watch = mapWatch(bits.watch, l.probe, l.pinging, l.lastPing, surveyRunning = bits.running),
+            watch = mapWatch(bits.watch, l.probe, l.pinging, l.lastPing, surveyRunning = bits.running, installedFace = l.installedFace),
             backup = mapBackup(
                 backup, deps.strings(R.string.ft_settings_google_account),
                 LocalBits(l.backups, l.loadingList, l.progress, l.folderPick, l.hasBackupData),
@@ -512,6 +516,30 @@ class SettingsViewModel(
                 }
                 l.copy(probe = r, lastPing = ping)
             }
+            // Which FieldTick face the watch has, for the "Watch faces" row. Only when a watch app is there to answer.
+            if (r.appNodes.isNotEmpty()) {
+                val reported = runCatchingCancellable { deps.watchFaces?.invoke(false) }.getOrNull()
+                if (reported != null) local.update { it.copy(installedFace = reported.installedFace) }
+            }
+        }
+    }
+
+    /** The "Watch faces" row: opens the Watch faces page on the watch and says what happened. */
+    fun openWatchFaces() {
+        val faces = deps.watchFaces ?: return
+        viewModelScope.launch {
+            val r = runCatchingCancellable { faces(true) }.getOrNull() ?: WatchFacesResult(WatchFacesOpen.NOT_CONNECTED)
+            if (r.open == WatchFacesOpen.OPENED || r.open == WatchFacesOpen.FAILED) local.update { it.copy(installedFace = r.installedFace) }
+            _messages.trySend(
+                SettingsMessage(
+                    when (r.open) {
+                        WatchFacesOpen.OPENED -> R.string.ft_settings_msg_faces_opened
+                        WatchFacesOpen.NOT_CONNECTED -> R.string.ft_settings_msg_faces_not_connected
+                        WatchFacesOpen.NEEDS_WEAR_6 -> R.string.ft_settings_msg_faces_needs_wear6
+                        WatchFacesOpen.FAILED -> R.string.ft_settings_msg_faces_failed
+                    },
+                ),
+            )
         }
     }
 
@@ -893,6 +921,7 @@ class SettingsViewModel(
                 pingWatch = { g.commands.pingWatch() },
                 watchProbe = if (destination == SettingsDestination.ROOT || destination == SettingsDestination.WATCH) DataLayerWatchProbe(app) else null,
                 audition = if (destination == SettingsDestination.SOUND || destination == SettingsDestination.ALARMS) AudioAuditions(g.audio) else null,
+                watchFaces = if (destination == SettingsDestination.WATCH) ({ open -> if (open) g.wear.openWatchFaces() else WatchFacesResult.of(g.wear.queryWatchFaces(), remoteOpened = false) }) else null,
                 testWatchAlarm = if (destination == SettingsDestination.ALARMS) ({ m -> g.wear.sendTestAlarm(m) }) else null,
                 localBackup = if (destination == SettingsDestination.BACKUP) SafLocalBackup(app) { g.dataAsync() } else null,
                 backupPrefs = if (backupShown) BackupPrefsStore.get(app).prefs else null,
@@ -1086,6 +1115,7 @@ internal fun mapWatch(
     pinging: Boolean,
     lastPing: PingOutcome?,
     surveyRunning: Boolean,
+    installedFace: String? = null,
 ): WatchLinkUiState {
     // WatchInfo is only refreshed by sends (live frames), so it goes stale once the survey stops.
     val live = surveyRunning && info.reachable
@@ -1109,6 +1139,7 @@ internal fun mapWatch(
         lastSeenWallMs = info.lastDeliveredWallMs,
         framesSent = info.framesSent,
         lastError = if (status == WatchLinkStatus.CONNECTED || status == WatchLinkStatus.PINGING) null else info.lastError,
+        installedFace = installedFace,
     )
 }
 

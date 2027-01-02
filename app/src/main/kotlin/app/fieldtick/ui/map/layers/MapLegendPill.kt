@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import app.fieldtick.R
 import app.fieldtick.designsystem.LocalGloveMode
+import app.fieldtick.map.ui.MapControlMetrics
 import app.fieldtick.ui.map.FindShapeLegend
 import app.fieldtick.designsystem.FtTonalButton
 
@@ -63,8 +64,9 @@ internal fun MapLegend(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 shadowElevation = 4.dp,
+                // As tall as the map FAB row (Near me / locate) at the bottom end, so both share the same centre line.
                 modifier = Modifier
-                    .heightIn(min = if (glove) 56.dp else 48.dp)
+                    .heightIn(min = MapControlMetrics.of(glove).fab)
                     .clickable(role = Role.Button) { onOpen(true) }
                     .semantics(mergeDescendants = true) {
                         contentDescription = title

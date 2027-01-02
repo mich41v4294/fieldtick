@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -90,11 +91,13 @@ fun WatchFacesScreen() {
     val faces = remember { WatchFaceCatalogue.load(context) }
     val previews = remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
     var status by remember { mutableStateOf<FacesStatus?>(null) }
-    var busyId by remember { mutableStateOf<String?>(null) }
+    // busyId and the slot waiting for the permission answer survive an activity recreation (the permission dialog can cause one).
+    var busyId by rememberSaveable { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<FacesMessage?>(null) }
     var messageFace by remember { mutableStateOf("") }
-    // The slot waiting for the "set as active" permission answer.
-    var pendingSlot by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // The slot (id and face name) waiting for the "set as active" permission answer.
+    var pendingSlotId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingSlotName by rememberSaveable { mutableStateOf("") }
 
     suspend fun refresh(c: WatchFaceController) {
         status = runCatchingCancellable { c.status() }.getOrNull()
@@ -108,16 +111,17 @@ fun WatchFacesScreen() {
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        val pending = pendingSlot
-        pendingSlot = null
-        if (pending != null && controller != null) {
+        val pendingId = pendingSlotId
+        val pendingName = pendingSlotName
+        pendingSlotId = null
+        if (pendingId != null && controller != null) {
             scope.launch {
                 if (granted) {
-                    activate(controller, pending.first, pending.second)
+                    activate(controller, pendingId, pendingName)
                 } else {
                     // The permission can be refused once: the wearer picks the face in the system picker instead.
                     message = FacesMessage.DONE_PICK
-                    messageFace = pending.second
+                    messageFace = pendingName
                 }
                 busyId = null
                 refresh(controller)
@@ -161,7 +165,8 @@ fun WatchFacesScreen() {
                     busyId = null
                 }
                 else -> {
-                    pendingSlot = install.slotId to name
+                    pendingSlotId = install.slotId
+                    pendingSlotName = name
                     permissionLauncher.launch(SET_ACTIVE_PERMISSION)
                     return@launch
                 }

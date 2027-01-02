@@ -10,6 +10,7 @@ import app.fieldtick.wearbridge.WatchFacesRequest
 import app.fieldtick.wearbridge.WatchFacesStatus
 import app.fieldtick.wearbridge.WearPaths
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -50,6 +51,21 @@ class WatchFacesResponderTest {
         val reply = WatchFacesResponder.reply(request, true, status = null, bundled = bundled, language = "en")
         assertThat(reply.status).isEqualTo(WatchFacesStatus.READY)
         assertThat(reply.installedFace).isNull()
+    }
+
+    @Test fun `a throwing controller or catalogue still answers ready without a name`() = runTest {
+        val failing = WatchFacesResponder.respond(request, true, status = { error("no controller") }, bundled = { bundled }, language = "en")
+        assertThat(failing.requestId).isEqualTo(42)
+        assertThat(failing.status).isEqualTo(WatchFacesStatus.READY)
+        assertThat(failing.installedFace).isNull()
+        val slots = PushSlots(listOf(InstalledFace("s1", "app.example.watchfacepush.b", 20_002)), 0)
+        val noCatalogue = WatchFacesResponder.respond(request, true, status = { FacesStatus(slots, null) }, bundled = { error("bad catalogue") }, language = "en")
+        assertThat(noCatalogue.status).isEqualTo(WatchFacesStatus.READY)
+        assertThat(noCatalogue.installedFace).isNull()
+        val unsupported = WatchFacesResponder.respond(request, false, status = { error("not called") }, bundled = { error("not called") }, language = "en")
+        assertThat(unsupported.status).isEqualTo(WatchFacesStatus.NEEDS_WEAR_6)
+        assertThat(WatchFacesResponder.respond(request, true, status = { FacesStatus(slots, null) }, bundled = { bundled }, language = "en").installedFace)
+            .isEqualTo("Face b")
     }
 
     @Test fun `a face that is not ours is not named`() {

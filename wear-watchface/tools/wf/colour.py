@@ -54,10 +54,6 @@ def tone_of_y(y):
     return 116 * y ** (1 / 3) - 16 if y > 216 / 24389 else (24389 / 27) * y
 
 
-def tone_of_hex(h):
-    return tone_of_y(_mul(_SRGB_TO_XYZ, [_lin(c) for c in hex_to_rgb(h)])[1])
-
-
 # ---- CAM16 in the standard sRGB viewing conditions -----------------------------------------------------------------------
 def _viewing():
     la = 200 / math.pi * y_from_tone(50) / 100
@@ -128,11 +124,6 @@ def hct_of_hex(h):
     xyz = _mul(_SRGB_TO_XYZ, [_lin(c) for c in hex_to_rgb(h)])
     _, c, hue = _xyz_to_cam(xyz)
     return hue, c, tone_of_y(xyz[1])
-
-
-def _rgb_float(j, c, h):
-    lin = _mul(_XYZ_TO_SRGB, _cam_to_xyz(j, c, h))
-    return [_delin(max(v, 0)) if v > -1e-9 else -1 for v in lin], lin
 
 
 def _fits(lin):

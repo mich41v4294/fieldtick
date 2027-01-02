@@ -104,3 +104,39 @@ android {
         }
     }
 }
+
+// ---- Generator drift check ------------------------------------------------------------------------------
+// The watchface.xml of every flavour is generated (tools/gen_watchface.py) and checked in. `checkWatchFaces` generates the faces into
+// a temporary directory and fails when the result differs from the committed XML, so nobody can edit the XML by hand or change the
+// generator without committing its output. Needs python3 (3.9+, standard library only); the root `checkDocs` depends on it.
+abstract class CheckWatchFaces : DefaultTask() {
+    @get:javax.inject.Inject abstract val exec: org.gradle.process.ExecOperations
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val tools: DirectoryProperty
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val committed: ConfigurableFileCollection
+    @get:Input abstract val flavours: ListProperty<String>
+    @get:OutputDirectory abstract val scratch: DirectoryProperty
+
+    @TaskAction
+    fun check() {
+        val out = scratch.get().asFile.also { it.deleteRecursively(); it.mkdirs() }
+                exec.exec {
+            commandLine("python3", tools.get().file("gen_watchface.py").asFile.path, "--out", out.path)
+        }
+        val stale = flavours.get().filter { face ->
+            val fresh = File(out, "$face/res/raw/watchface.xml")
+            val kept = committed.files.firstOrNull { it.invariantSeparatorsPath.endsWith("/src/$face/res/raw/watchface.xml") }
+            kept == null || !fresh.isFile || fresh.readText() != kept.readText()
+        }
+        if (stale.isNotEmpty()) {
+            throw GradleException("The generated watch faces are out of date: $stale. Run `python3 wear-watchface/tools/gen_watchface.py` and commit the result (never edit watchface.xml by hand).")
+        }
+    }
+}
+tasks.register<CheckWatchFaces>("checkWatchFaces") {
+    group = "verification"
+    description = "Fails when src/<face>/res/raw/watchface.xml differs from what tools/gen_watchface.py generates."
+    tools.set(layout.projectDirectory.dir("tools"))
+    committed.from(android.productFlavors.map { layout.projectDirectory.file("src/${it.name}/res/raw/watchface.xml") })
+    flavours.set(android.productFlavors.map { it.name })
+    scratch.set(layout.buildDirectory.dir("generated-faces-check"))
+}

@@ -6,7 +6,6 @@ tick / numeral / hand builders and the ambient helpers. Geometry is in the 450x4
 """
 import math
 import pathlib
-import sys
 
 from wf import colour
 
@@ -21,30 +20,20 @@ P_STATUS = f"{PROVIDER_PKG}/app.fieldtick.wear.surfaces.StatusComplicationServic
 
 # Level colours (the same as the watch app's WatchNotifications.levelArgb).
 LEVEL_COLOURS = {0: "#3DDC97", 1: "#FFC531", 2: "#FF8A3D", 3: "#FF4040", 4: "#C9A0FF", 5: "#8B9298"}
-RAMP = ["#3DDC97", "#FFC531", "#FF8A3D", "#FF4040"]  # dose-rate gauge, green -> red along the log scale
-DOSE_BLUE = "#7FD3FF"
-HOUR_TICK, MIN_TICK = "#8B9298", "#2A2E31"
-HOUR_TICK_AMB, MIN_TICK_AMB = "#4A5054", "#191C1E"
-HAND, HAND_AMB = "#E8EAED", "#9AA0A6"
-CLASSIC_ACCENT = "#C9A45C"  # champagne: the seconds line of the Classic face only
-# Type scale shared by both faces (450 px reference frame; 1 unit is ~0.5 dp): labels >= 11 dp-equivalent and a
-# contrast of >= 9:1 on black (Wear guidance asks for 4.5:1 minimum).
-LABEL, VALUE, LABEL_AMB, VALUE_AMB = "#C4C9CE", "#F2F3F5", "#9AA0A6", "#C9CDD1"
-DATE = "#D5D9DD"
+HAND_AMB = "#9AA0A6"    # the tint of a hand in ambient mode
 
 # ---- User configuration: "theme" (Standard / variants / Night red / Night amber) and "background" -------------------
 # One ColorConfiguration carries the palette of the face as numbered colours, so every text, tick, hand and accent refers to
 # [CONFIGURATION.theme.N] and switching the theme recolours the face without duplicating it. The Watch Face Format allows at most
 # FIVE colours per ColorOption (validator: userStyleColorOptionType maxLength 5), so a palette has exactly these five slots.
 # Everything else a face used to need as a slot is an alias (THEME_ALIASES): the hands use "time", the seconds use "accent",
-# the date and the quiet text use "label" (the library dims them with an alpha where they used to be fainter).
+# the date and the quiet text use "label".
 # The night themes are low-blue (a dark-adapted eye stays adapted) and never brighter than needed. A night mode is the presets
 # "Night red" / "Night amber" (Flavors, see FLAVORS_DEFAULT): theme + black background + seconds off in one tap. Alarm level colours
 # (band, badge, status, gauges) stay the palette's level colours on purpose: an alarm must be recognisable at night too.
 THEME_SLOTS = ("time", "label", "hour_tick", "minute_tick", "accent")
-THEME_ALIASES = {"hand": "time", "seconds": "accent", "date": "label", "dim": "label"}
+THEME_ALIASES = {"hand": "time", "seconds": "accent", "date": "label"}
 MAX_THEME_COLOURS = 5  # validator limit of a ColorOption
-DIM_ALPHA = 175  # the alpha that makes "label" as faint as the old "dim" slot (#9AA0A6 against #C4C9CE)
 # Every palette is derived from two seed colours by colour.theme_from_seeds (Material 3 tonal roles, see wf/colour.py and the style
 # guide); the literals below are that output (begin() asserts they are up to date: run `python3 -m wf.colour` to print them). The
 # Kotlin tests read this block, so it stays a plain literal. Colours: time (on-surface), label (on-surface-variant), hour_tick
@@ -66,7 +55,7 @@ EXTRA_THEMES = {
 
 
 def check_themes():
-    """Every palette in THEMES (a face may have swapped in EXTRA_THEMES) must equal what its seeds give, so nobody edits a colour
+    """Every palette in THEMES and EXTRA_THEMES must equal what its seeds give, so nobody edits a colour
     by hand, and must keep the contrast rules: text roles (time, label) at least 4.5:1 on black, the accent at least 3:1 on the
     complication container, night palettes low blue (blue channel at most a third of red or green)."""
     derived = colour.derive({**colour.THEME_SEEDS, **colour.EXTRA_THEME_SEEDS})
@@ -92,22 +81,13 @@ SUNBURST_BASE = "#0C0E10"
 
 
 def T(slot):
-    """Colour reference of a theme slot; the aliases of THEME_ALIASES (hand, seconds, date, dim) map to a real slot."""
+    """Colour reference of a theme slot; the aliases of THEME_ALIASES (hand, seconds, date) map to a real slot."""
     slot = THEME_ALIASES.get(slot, slot)
     return f"[CONFIGURATION.theme.{THEME_SLOTS.index(slot)}]"
 
 
-def dim_alpha(slot):
-    """The alpha a text / image in the alias slot [slot] gets: "dim" used to be a fainter colour, now it is "label" at DIM_ALPHA."""
-    return DIM_ALPHA if slot == "dim" else None
-SZ_LABEL, SZ_CHIP, SZ_GAUGE, SZ_STATUS = 22, 32, 34, 22
-CLASSIC_TIME_SIZE, CLASSIC_TIME_FAMILY = 108, "sans-serif-thin"
 SZ_QUIET = 22  # the quiet complication text of the Classic face (11 dp-equivalent, the smallest legible size)
 LABEL_ALPHA_AMB = 200
-# The Wear OS system tray (ongoing-activity icon, notification dot, battery) overlays the bottom of every face
-# from about y=400 (450 frame): no slot content below TRAY_TOP.
-TRAY_TOP = 396
-CARD, CARD_STROKE = "#0F1113", "#25282B"
 
 V = "[COMPLICATION.RANGED_VALUE_VALUE]"
 VMIN = "[COMPLICATION.RANGED_VALUE_MIN]"
@@ -117,12 +97,8 @@ FRACTION = f"(({V}-{VMIN})/({VMAX}-{VMIN}))"
 # when its data has exactly that range, so a user who puts another provider (battery, steps) there gets a neutral rendering.
 LEVEL_RANGE = f"{VMIN} == 0 && {VMAX} == 5"
 
-# Types every text-like slot can show, and the system providers used as the fallback when the FieldTick watch app is not installed.
-# WFF v2 (Wear OS 5) adds GOAL_PROGRESS, WEIGHTED_ELEMENTS and PHOTO_IMAGE slots; see WFF_VERSION.
-WFF_VERSION = 4  # the manifest of every face declares v4 (letterSpacing on Font is v5 and not allowed)
-CHIP_TYPES = ["SHORT_TEXT", "LONG_TEXT", "RANGED_VALUE", "GOAL_PROGRESS", "WEIGHTED_ELEMENTS", "MONOCHROMATIC_IMAGE", "SMALL_IMAGE",
-              "PHOTO_IMAGE"]
-ALL_TYPES = CHIP_TYPES
+ALL_TYPES = ["SHORT_TEXT", "LONG_TEXT", "RANGED_VALUE", "GOAL_PROGRESS", "WEIGHTED_ELEMENTS", "MONOCHROMATIC_IMAGE", "SMALL_IMAGE",
+             "PHOTO_IMAGE"]   # every type a text-like slot accepts
 RING_TYPES = ["RANGED_VALUE", "GOAL_PROGRESS"]  # slots that only carry a fraction (rims, arcs)
 IMAGE_TYPES = ("MONOCHROMATIC_IMAGE", "SMALL_IMAGE", "PHOTO_IMAGE")
 GOAL = "[COMPLICATION.GOAL_PROGRESS_VALUE]"
@@ -145,7 +121,7 @@ FLEX_WEIGHTS = {"THIN": "light", "ULTRA_LIGHT": "light", "EXTRA_LIGHT": "light",
 FONT_BIG = 34
 FONT_DEFAULT = {"analog": "flex", "digital": "flex", "classic": "flex", "minimal": "flex", "tactical": "flex"}
 THEME_DEFAULT = {"tactical": "olive"}  # every other face starts in the standard theme
-FACE = {"name": "analog"}
+FACE = {"name": "analog", "themes": THEMES}   # the face being generated (set by begin)
 
 # ---- Type scale (450 px frame, see the style guide "Material 3 Expressive system") ---------------------------------------------
 # Roles instead of raw sizes: every text helper accepts a role name where it takes a size. Sizes are in frame pixels (1 dp = 2 px);
@@ -219,16 +195,6 @@ def f(x):
     return ("%.2f" % x).rstrip("0").rstrip(".")
 
 
-def ramp_at(t):
-    """Linear interpolation along RAMP at t in 0..1, as an #RRGGBB string."""
-    pos = min(max(t, 0), 1) * (len(RAMP) - 1)
-    i = min(int(pos), len(RAMP) - 2)
-    a, b, k = RAMP[i], RAMP[i + 1], pos - i
-    ca = [int(a[j:j + 2], 16) for j in (1, 3, 5)]
-    cb = [int(b[j:j + 2], 16) for j in (1, 3, 5)]
-    return "#" + "".join("%02X" % round(x + (y - x) * k) for x, y in zip(ca, cb))
-
-
 def polar(radius, deg):
     r = math.radians(deg)
     return C + radius * math.sin(r), C - radius * math.cos(r)
@@ -289,12 +255,22 @@ BLINK_EXPR = "80 + 175 * ([SECOND] % 2)"   # alpha of a blinking alarm mark: bri
 
 def part_draw(x, name, body, ambient_alpha=None, box=(0, 0, W, W), alpha=None, transition=None, blink=False):
     """A PartDraw drawn by [body]. [alpha] is the interactive alpha (0..255, None = opaque), [ambient_alpha] the ambient one. [blink]=True
-    pulses the alpha once a second (BLINK_EXPR on the seconds source; interactive only, so give it ambient_alpha=0 and a static twin)."""
+    pulses the alpha once a second (BLINK_EXPR on the seconds source). A blinking part is interactive only: it sits in a Group that is
+    hidden in ambient mode (alpha 0), so the bright pulse can never show on the always-on display whatever the Transform evaluates to; give
+    the face a static twin for ambient mode (ambient_alpha is not used for a blinking part)."""
     alpha_attr = f' alpha="{alpha}"' if alpha is not None else ""
-    x.open(f'<PartDraw name="{name}" x="{round(box[0])}" y="{round(box[1])}" width="{round(box[2])}" height="{round(box[3])}"{alpha_attr}>')
-    body()
+    bx, by, bw, bh = (round(v) for v in box)
     if blink:
+        x.open(f'<Group name="{name}_blink" x="{bx}" y="{by}" width="{bw}" height="{bh}">')
+        x.open(f'<PartDraw name="{name}" x="0" y="0" width="{bw}" height="{bh}"{alpha_attr}>')
+        body()
         x.add(f'<Transform target="alpha" value="{BLINK_EXPR}"/>')
+        x.close("PartDraw")
+        x.add(ambient_variant(0, "alpha", transition))
+        x.close("Group")
+        return
+    x.open(f'<PartDraw name="{name}" x="{bx}" y="{by}" width="{bw}" height="{bh}"{alpha_attr}>')
+    body()
     if ambient_alpha is not None:
         x.add(ambient_variant(ambient_alpha, "alpha", transition))
     x.close("PartDraw")
@@ -312,7 +288,7 @@ def template(fmt, params=()):
     return "<Template>" + fmt + "".join(f'<Parameter expression="{p}"/>' for p in params) + "</Template>"
 
 
-def text_part(x, name, bx, by, bw, bh, expr_template, size, colour, amb_colour, weight=None, align="CENTER",
+def text_part(x, name, bx, by, bw, bh, expr_template, size, colour, weight=None, align="CENTER",
               ambient_alpha=None, alpha=None, transition=None, autosize=False):
     """A PartText showing a Template with parameters, once per font option. expr_template = (format, [expressions]). [size] is a
     number or a type role (TYPE: "title", "label", ...); [weight] None = the role's weight (NORMAL for a number). [autosize]: the text
@@ -345,10 +321,8 @@ def image_part(x, ctype, w, h, size, tint_slot="label"):
     colours and hide in ambient mode (no colour pictures on an always-on display)."""
     iw = min(size, w - 8, h - 8)
     res = f"[COMPLICATION.{ctype}]"
-    alpha = dim_alpha(tint_slot)
-    alpha_attr = f' alpha="{alpha}"' if alpha is not None else ""
     tint_attr = f' tintColor="{T(tint_slot)}"' if ctype == "MONOCHROMATIC_IMAGE" else ""  # tintColor belongs to the part, not the Image
-    x.open(f'<PartImage name="icon" x="{round((w - iw) / 2)}" y="{round((h - iw) / 2)}" width="{round(iw)}" height="{round(iw)}"{alpha_attr}{tint_attr}>')
+    x.open(f'<PartImage name="icon" x="{round((w - iw) / 2)}" y="{round((h - iw) / 2)}" width="{round(iw)}" height="{round(iw)}"{tint_attr}>')
     if ctype == "MONOCHROMATIC_IMAGE":
         x.add(f'<Image resource="{res}"/>')
         x.add('<Variant mode="AMBIENT" target="alpha" value="200"/>')
@@ -356,35 +330,6 @@ def image_part(x, ctype, w, h, size, tint_slot="label"):
         x.add(f'<Image resource="{res}"/>')
         x.add('<Variant mode="AMBIENT" target="alpha" value="0"/>')
     x.close("PartImage")
-
-
-def image_or(x, w, h, size, other, tint_slot="label"):
-    """body_for(type) of a slot: images for the image types, [other(type)] for the rest."""
-    def body_for(t):
-        if t in IMAGE_TYPES:
-            return lambda: image_part(x, t, w, h, size, tint_slot)
-        return other(t)
-    return body_for
-
-
-def level_condition(x, emit, expr=V):
-    """Emit(colour) is called once per level colour inside Compare branches (level code from the data, only for data with the
-    Status range 0..5) and emit(None) for anything else: a neutral rendering."""
-    def condition():
-        x.open("<Condition>")
-        x.open("<Expressions>")
-        for code in (0, 1, 2, 3, 4, 5):
-            x.add(f'<Expression name="l{code}"><![CDATA[{LEVEL_RANGE} && {expr} > {code - 0.5} && {expr} < {code + 0.5}]]></Expression>')
-        x.close("Expressions")
-        for code in (0, 1, 2, 3, 4, 5):
-            x.open(f'<Compare expression="l{code}">')
-            emit(LEVEL_COLOURS[code])
-            x.close("Compare")
-        x.open("<Default>")
-        emit(None)
-        x.close("Default")
-        x.close("Condition")
-    font_wrap(x, condition)  # the branches draw text: the font switch goes around the whole Condition
 
 
 def complication(x, ctype, body):
@@ -417,93 +362,6 @@ def slot(x, sid, name, display, bounds, types, primary, primary_type, body_for, 
 # ---------------------------------------------------------------------------------------------------------
 # Chips: the rounded card with a small label and the bright value, used by both faces.
 # ---------------------------------------------------------------------------------------------------------
-
-def card(x, w, h, radius=26, alpha_amb=0):
-    part_draw(x, "card", lambda: (
-        x.add(f'<RoundRectangle x="1" y="1" width="{f(w - 2)}" height="{f(h - 2)}" cornerRadiusX="{radius}" cornerRadiusY="{radius}">'
-              f'<Fill color="{CARD}"/></RoundRectangle>'),
-        x.add(f'<RoundRectangle x="1" y="1" width="{f(w - 2)}" height="{f(h - 2)}" cornerRadiusX="{radius}" cornerRadiusY="{radius}">'
-              f'<Stroke color="{CARD_STROKE}" thickness="1.5"/></RoundRectangle>'),
-    ), ambient_alpha=alpha_amb, box=(0, 0, w, h))
-
-
-def label_value(x, w, h, value_size, label_size, value_y, label_y, value_h, label_h, status_level=False,
-                label_title=True, vx=0.0):
-    """Title (small, grey) and text (large, bright) from the complication data."""
-    text_part(x, "title", 8, label_y, w - 16, label_h, ("%s", ["[COMPLICATION.TITLE]"]), label_size, T("label"), LABEL_AMB,
-              ambient_alpha=LABEL_ALPHA_AMB)
-    if status_level:
-        def emit(colour):
-            colour = colour or T("time")
-            text_part(x, "value", 6, value_y, w - 12, value_h, ("%s", ["[COMPLICATION.TEXT]"]), value_size, colour,
-                      colour, weight="BOLD")
-        level_condition(x, emit)
-    else:
-        text_part(x, "value", 6, value_y, w - 12, value_h, ("%s", ["[COMPLICATION.TEXT]"]), value_size, T("time"),
-                  VALUE_AMB, weight="BOLD")
-
-
-def gauge(x, w, h, kind, frac=FRACTION):
-    """270-degree gauge ring inside a card: grey track + lit part. kind 'rate' (ramp) or 'dose' (blue)."""
-    cx, cy = w / 2, h / 2
-    r = min(w, h) / 2 - 10
-    start, sweep = 225, 270
-    thick = 11
-    # Track.
-    part_draw(x, "gauge_track", lambda: x.add(
-        f'<Arc centerX="{f(cx)}" centerY="{f(cy)}" width="{f(2 * r)}" height="{f(2 * r)}" startAngle="{start}" endAngle="{start + sweep}">'
-        f'<Stroke color="#26292C" thickness="{thick}" cap="ROUND"/></Arc>'), ambient_alpha=0, box=(0, 0, w, h))
-    if kind == "dose":
-        part_draw(x, "gauge_dose", lambda: x.add(
-            f'<Arc centerX="{f(cx)}" centerY="{f(cy)}" width="{f(2 * r)}" height="{f(2 * r)}" startAngle="{start}" endAngle="{start + 1}">'
-            f'<Stroke color="{T("accent")}" thickness="{thick}" cap="ROUND"/>'
-            f'<Transform target="endAngle" value="{start} + 1 + {f(sweep - 1)} * {frac}"/></Arc>'),
-            ambient_alpha=0, box=(0, 0, w, h))
-        return
-    # Rate: the ramp is positional (green -> red along the log scale): N segments, each lit up to the value.
-    n = 9
-    seg = sweep / n
-    for i in range(n):
-        s0 = start + i * seg
-        colour = ramp_at((i + 0.5) / n)
-        # Segment i covers fractions [i/n, (i+1)/n]; its end angle follows the value inside that range.
-        part_draw(x, f"gauge_rate_{i}", lambda s0=s0, colour=colour, i=i: x.add(
-            f'<Arc centerX="{f(cx)}" centerY="{f(cy)}" width="{f(2 * r)}" height="{f(2 * r)}" startAngle="{f(s0)}" endAngle="{f(s0 + 0.01)}">'
-            f'<Stroke color="{colour}" thickness="{thick}" cap="BUTT"/>'
-            f'<Transform target="endAngle" value="{f(s0)} + {f(seg)} * clamp({frac} * {n} - {i}, 0.01, 1)"/></Arc>'),
-            ambient_alpha=0, box=(0, 0, w, h))
-
-
-def status_pill(x, w, h, status_level_value_size=SZ_STATUS):
-    """The status as a pill: level-coloured outline and tint, the status text bold inside (value only). Data that is not a
-    0..5 alarm level (another provider in the slot) is plain text without a pill."""
-    def emit(colour):
-        if colour:
-            part_draw(x, "pill", lambda: (
-                x.add(f'<RoundRectangle x="1" y="1" width="{f(w - 2)}" height="{f(h - 2)}" cornerRadiusX="{h / 2}" cornerRadiusY="{h / 2}">'
-                      f'<Fill color="#33{colour[1:]}"/></RoundRectangle>'),
-                x.add(f'<RoundRectangle x="1" y="1" width="{f(w - 2)}" height="{f(h - 2)}" cornerRadiusX="{h / 2}" cornerRadiusY="{h / 2}">'
-                      f'<Stroke color="{colour}" thickness="2.5"/></RoundRectangle>'),
-            ), ambient_alpha=0, box=(0, 0, w, h))
-        text_part(x, "value", 8, (h - 36) / 2, w - 16, 36, ("%s", ["[COMPLICATION.TEXT]"]), status_level_value_size,
-                  colour or T("time"), colour or VALUE_AMB, weight="BOLD")
-    level_condition(x, emit)
-
-
-def chip_types(x, w, h, ctype, with_gauge, kind, status_level=False, frac=FRACTION):
-    """Body of one Complication type for a card-style slot."""
-    def body():
-        if ctype in ("RANGED_VALUE", "GOAL_PROGRESS") and with_gauge:
-            gauge(x, w, h, kind, frac)
-            label_value(x, w, h, SZ_GAUGE, SZ_LABEL, h / 2 - 8, h / 2 - 36, 44, 28)
-        elif ctype == "RANGED_VALUE" and status_level:
-            status_pill(x, w, h)
-        elif ctype in ("RANGED_VALUE", "GOAL_PROGRESS"):
-            label_value(x, w, h, SZ_STATUS if status_level else 34, SZ_LABEL, h / 2 - 4, h / 2 - 34, 40, 26, status_level=status_level)
-        else:  # SHORT_TEXT
-            label_value(x, w, h, 26 if h < 80 else (34 if h < 110 else 38), SZ_LABEL, h / 2 - 4, h / 2 - 34, 40, 26,
-                        status_level=False)
-    return body
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -542,8 +400,12 @@ def level_band(x, sid, width=7):
 
 def level_badge(x, sid, box):
     """A small slot at 3 o'clock. With the default (Status) data it is the warning triangle while any alarm level 1..4 is up;
-    any other provider shows its own icon or short text; an empty slot shows nothing."""
+    any other provider shows its own icon or short text; an empty slot shows nothing. [box] is the visual (x, y, w, h); the slot, and so the
+    tap area, is expanded to TAP_MIN px square around it (like alarm_badge) and the tap area is registered with the layout checker."""
     bx, by, bw, bh = box
+    tx, ty, tw, th = _expand_box((bx, by, bw, bh))
+    ox, oy = bx - tx, by - ty
+    layout_add("badge", (bx, by, bw, bh), "box", group="badge", ambient_px=bw * bh * 0.35 * 150 / 255, tap=("box", tx, ty, tw, th))
 
     def triangle():
         def emit(colour):
@@ -555,7 +417,7 @@ def level_badge(x, sid, box):
                 x.add(f'<Line startX="{l}" startY="{b}" endX="{f(m)}" endY="{t}"><Stroke color="{colour}" thickness="4" cap="ROUND"/></Line>')
                 x.add(f'<Line startX="{f(m)}" startY="{f(bh * 0.40)}" endX="{f(m)}" endY="{f(bh * 0.64)}"><Stroke color="{colour}" thickness="3.6" cap="ROUND"/></Line>')
                 x.add(f'<Ellipse x="{f(m - 2.2)}" y="{f(bh * 0.74)}" width="4.4" height="4.4"><Fill color="{colour}"/></Ellipse>')
-            part_draw(x, "badge", shapes, ambient_alpha=150, box=(0, 0, bw, bh))
+            part_draw(x, "badge", shapes, ambient_alpha=150, box=(ox, oy, bw, bh))
         # Data that is not an alarm level (another provider's ranged value) shows its text, a level outside 1..4 nothing.
         def condition():
             x.open("<Condition>")
@@ -566,24 +428,24 @@ def level_badge(x, sid, box):
             _level_bands(x, emit)
             x.close("Compare")
             x.open("<Default>")
-            text_part(x, "value", 0, (bh - 28) / 2, bw, 28, ("%s", ["[COMPLICATION.TEXT]"]), SZ_QUIET, T("label"), LABEL_AMB)
+            text_part(x, "value", ox, oy + (bh - 28) / 2, bw, 28, ("%s", ["[COMPLICATION.TEXT]"]), SZ_QUIET, T("label"))
             x.close("Default")
             x.close("Condition")
         font_wrap(x, condition)
 
     def short_text():
-        text_part(x, "value", 0, (bh - 28) / 2, bw, 28, ("%s", ["[COMPLICATION.TEXT]"]), SZ_QUIET, T("label"), LABEL_AMB)
+        text_part(x, "value", ox, oy + (bh - 28) / 2, bw, 28, ("%s", ["[COMPLICATION.TEXT]"]), SZ_QUIET, T("label"))
 
     def body_for(t):
         if t == "RANGED_VALUE":
             return triangle
         if t == "PHOTO_IMAGE":
-            return photo(x, bw, bh)
+            return photo(x, tw, th)
         if t in IMAGE_TYPES:
-            return lambda: image_part(x, t, bw, bh, 34)
+            return lambda: image_part(x, t, tw, th, 34)
         return short_text
-    slot(x, sid, "badge", "slot_badge", box, CHIP_TYPES, P_STATUS, "RANGED_VALUE", body_for,
-         shape=f'<BoundingBox x="0" y="0" width="{bw}" height="{bh}"/>')
+    slot(x, sid, "badge", "slot_badge", (tx, ty, tw, th), ALL_TYPES, P_STATUS, "RANGED_VALUE", body_for,
+         shape=f'<BoundingBox x="0" y="0" width="{tw}" height="{th}"/>')
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -628,13 +490,11 @@ def user_configurations(x, extra=None, switches=(), photo=False, flavors=None):
     SWITCHES), an optional photo background, plus the face's own [extra(x)]."""
     x.open("<UserConfigurations>")
     default_theme = THEME_DEFAULT.get(FACE["name"], "day")
-    assert default_theme in THEMES, f"default theme {default_theme!r} of {FACE['name']} is not a theme option"
+    palettes = FACE["themes"]
+    assert default_theme in palettes, f"default theme {default_theme!r} of {FACE['name']} is not a theme option"
     x.open(f'<ColorConfiguration id="theme" displayName="@string/config_theme" defaultValue="{default_theme}">')
-    for tid, colours in THEMES.items():
-        if len(colours) > MAX_THEME_COLOURS:  # tolerate a palette in the old 10-slot order: the first five are the real slots
-            print(f"warning: {FACE['name']} theme {tid} has {len(colours)} colours, WFF allows {MAX_THEME_COLOURS}: truncated",
-                  file=sys.stderr)
-            colours = colours[:MAX_THEME_COLOURS]
+    for tid, colours in palettes.items():
+        assert len(colours) == MAX_THEME_COLOURS, f"{FACE['name']} theme {tid}: a palette has exactly {MAX_THEME_COLOURS} colours"
         x.add(f'<ColorOption id="{tid}" displayName="@string/theme_{tid}" colors="{" ".join(colours)}"/>')
     x.close("ColorConfiguration")
     x.open('<ListConfiguration id="background" displayName="@string/config_background" defaultValue="black">')
@@ -681,10 +541,13 @@ def switch(x, sid, emit):
     x.close("BooleanConfiguration")
 
 
-def begin(face, clock_type, extra=None, switches=(), flavors=FLAVORS_DEFAULT, preview_time="10:09:30"):
+def begin(face, clock_type, extra=None, switches=(), flavors=FLAVORS_DEFAULT, preview_time="10:09:30", themes=None):
     """Opens the document of a face: WatchFace, metadata, UserConfigurations, Flavors (presets) and the Scene with the user's
-    background. Returns the writer; finish with end(x)."""
+    background. Returns the writer; finish with end(x). [themes] = the palette ids the face offers, in order (default: the standard THEMES;
+    EXTRA_THEMES ids such as "nvg" and "sand" can be added for a face that wants them)."""
     FACE["name"] = face
+    palettes = {**THEMES, **EXTRA_THEMES}
+    FACE["themes"] = {tid: palettes[tid] for tid in (themes or THEMES)}
     FONT_GROUPS[0] = 0
     layout_reset()
     check_themes()
@@ -746,8 +609,6 @@ def background_layer(x):
     x.close("ListConfiguration")
 
 
-
-
 # ---------------------------------------------------------------------------------------------------------
 # Complication bodies for every type, in three styles, and the slot factory
 # ---------------------------------------------------------------------------------------------------------
@@ -755,79 +616,6 @@ def background_layer(x):
 # style "stacked": small grey title over the bright value, no gauge (digital chips)
 # style "quiet":   one dim engraved line, value with its unit; ranged data add a hairline gauge (classic, minimal)
 # An empty slot draws nothing in every style (WFF shows no EMPTY complication) and keeps its tap target (the slot bounds).
-
-def stacked_short(x, w, h):
-    def body():
-        text_part(x, "title", 6, 0, w - 12, 24, ("%s", ["[COMPLICATION.TITLE]"]), SZ_LABEL, T("label"), LABEL_AMB,
-                  ambient_alpha=LABEL_ALPHA_AMB)
-        text_part(x, "value", 6, 22, w - 12, h - 22, ("%s", ["[COMPLICATION.TEXT]"]), SZ_CHIP, T("time"), VALUE_AMB, weight="BOLD")
-    return body
-
-
-def stacked_status(x, w, h):
-    def body():
-        text_part(x, "title", 6, 0, w - 12, 24, ("%s", ["[COMPLICATION.TITLE]"]), SZ_LABEL, T("label"), LABEL_AMB,
-                  ambient_alpha=LABEL_ALPHA_AMB)
-
-        def emit(colour):
-            text_part(x, "value", 6, 22, w - 12, h - 22, ("%s", ["[COMPLICATION.TEXT]"]), SZ_CHIP, colour or T("time"),
-                      colour or VALUE_AMB, weight="BOLD")
-        level_condition(x, emit)
-    return body
-
-
-def quiet_text(x, w, h, with_unit, ranged, frac=FRACTION):
-    def body():
-        fmt, params = ("%s %s", ["[COMPLICATION.TEXT]", "[COMPLICATION.TITLE]"]) if with_unit else ("%s", ["[COMPLICATION.TEXT]"])
-        text_part(x, "value", 0, (h - 30) / 2, w, 30, (fmt, params), SZ_QUIET, T("dim"), VALUE_AMB,
-                  alpha=DIM_ALPHA)
-        if ranged:
-            gw = min(w - 40, 70)
-            gx = (w - gw) / 2
-            gy = (h - 30) / 2 + 31
-            part_draw(x, "gauge_track", lambda: line(x, gx, gy, gx + gw, gy, T("minute_tick"), 1.6), ambient_alpha=0, box=(0, 0, w, h))
-            part_draw(x, "gauge_lit", lambda: x.add(
-                f'<Line startX="{f(gx)}" startY="{f(gy)}" endX="{f(gx + 1)}" endY="{f(gy)}">'
-                f'<Stroke color="{T("hour_tick")}" thickness="1.6" cap="ROUND"/>'
-                f'<Transform target="endX" value="{f(gx)} + {f(gw)} * clamp({frac}, 0.01, 1)"/></Line>'),
-                ambient_alpha=0, box=(0, 0, w, h))
-    return body
-
-
-def quiet_status(x, w, h):
-    """Dim word while normal (levels 0 and 5), the level colour only for a real alarm (1..4)."""
-    def condition():
-        x.open("<Condition>")
-        x.open("<Expressions>")
-        for code in (1, 2, 3, 4):
-            x.add(f'<Expression name="l{code}"><![CDATA[{LEVEL_RANGE} && {V} > {code - 0.5} && {V} < {code + 0.5}]]></Expression>')
-        x.close("Expressions")
-        for code in (1, 2, 3, 4):
-            x.open(f'<Compare expression="l{code}">')
-            text_part(x, "value", 0, (h - 30) / 2, w, 30, ("%s", ["[COMPLICATION.TEXT]"]), SZ_QUIET, LEVEL_COLOURS[code], LEVEL_COLOURS[code])
-            x.close("Compare")
-        x.open("<Default>")
-        text_part(x, "value", 0, (h - 30) / 2, w, 30, ("%s", ["[COMPLICATION.TEXT]"]), SZ_QUIET, T("dim"), VALUE_AMB,
-                  alpha=DIM_ALPHA)
-        x.close("Default")
-        x.close("Condition")
-
-    def body():
-        font_wrap(x, condition)
-    return body
-
-
-def long_text(x, w, h, style):
-    """LONG_TEXT: the title over the text (chip, stacked) or one dim line "title text" (quiet)."""
-    def body():
-        if style == "quiet":
-            text_part(x, "value", 0, (h - 30) / 2, w, 30, ("%s %s", ["[COMPLICATION.TITLE]", "[COMPLICATION.TEXT]"]), SZ_QUIET, T("dim"), VALUE_AMB,
-                      alpha=DIM_ALPHA)
-        else:
-            text_part(x, "title", 6, h / 2 - 30, w - 12, 26, ("%s", ["[COMPLICATION.TITLE]"]), SZ_LABEL, T("label"), LABEL_AMB,
-                      ambient_alpha=LABEL_ALPHA_AMB)
-            text_part(x, "value", 6, h / 2 - 2, w - 12, 30, ("%s", ["[COMPLICATION.TEXT]"]), 26, T("time"), VALUE_AMB, weight="BOLD")
-    return body
 
 
 def photo(x, w, h):
@@ -838,28 +626,6 @@ def photo(x, w, h):
         x.add('<Variant mode="AMBIENT" target="alpha" value="0"/>')
         x.close("PartImage")
     return body
-
-
-def bodies(x, w, h, style="chip", kind="rate", status=False, icon=None):
-    """body_for(type) of a slot for EVERY complication type in [style]. [kind] 'rate' (ramp gauge) or 'dose' (accent gauge) picks the
-    chip gauge; [status] makes a RANGED_VALUE the alarm-level display (pill / coloured word, neutral for other data)."""
-    icon = icon or (64 if h > 100 else 36)
-
-    def body_for(t):
-        if t in IMAGE_TYPES:
-            return photo(x, w, h) if t == "PHOTO_IMAGE" else (lambda: image_part(x, t, w, h, icon, "dim" if style == "quiet" else "label"))
-        if t == "LONG_TEXT":
-            return long_text(x, w, h, style)
-        if style == "quiet":
-            if status and t == "RANGED_VALUE":
-                return quiet_status(x, w, h)
-            return quiet_text(x, w, h, not status, t in ("RANGED_VALUE", "GOAL_PROGRESS") and not status,
-                              GFRACTION if t == "GOAL_PROGRESS" else FRACTION)
-        if style == "stacked":
-            return stacked_status(x, w, h) if status and t == "RANGED_VALUE" else stacked_short(x, w, h)
-        frac = GFRACTION if t == "GOAL_PROGRESS" else FRACTION
-        return chip_types(x, w, h, "SHORT_TEXT" if t == "WEIGHTED_ELEMENTS" else t, not status, kind, status_level=status, frac=frac)
-    return body_for
 
 
 # kind -> (FieldTick provider or None, its default type, system fallback (provider, type)). Any kind works in any slot.
@@ -884,19 +650,6 @@ def oval(w, h):
     return f'<BoundingOval x="0" y="0" width="{f(w)}" height="{f(h)}"/>'
 
 
-def comp_slot(x, sid, name, display, bounds, kind, style="chip", types=ALL_TYPES, shape=None, primary_type=None, gauge_kind=None,
-              status=None, icon=None):
-    """One changeable complication slot accepting every type in [types] (default: all eight) drawn in [style]. [kind] (see KINDS)
-    picks the default provider: FieldTick's own for rate/dose/status, a system one for battery, steps, date, events, sun, or
-    nothing (empty). [shape] defaults to a rounded box."""
-    prov, ptype, fb = KINDS[kind]
-    bx, by, bw, bh = bounds
-    status = (kind == "status") if status is None else status
-    slot(x, sid, name, display, bounds, list(types), prov, primary_type or ptype,
-         bodies(x, bw, bh, style, gauge_kind or ("dose" if kind in ("dose", "battery", "steps") else "rate"), status, icon),
-         shape=shape or rounded(bw, bh, min(bw, bh) / 2 - 2), fallback=fb)
-
-
 # ---------------------------------------------------------------------------------------------------------
 # Tick rings, numerals, time and date text, hands
 # ---------------------------------------------------------------------------------------------------------
@@ -913,16 +666,6 @@ def tick_ring(x, name, r_out, r_in, colour, thickness, count=60, every=1, skip=(
             line(x, *polar(r_out, i * 360 / count), *polar(r_in_major if major and r_in_major else r_in, i * 360 / count),
                  (major_colour if major and major_colour else colour), (major_thickness if major and major_thickness else thickness), cap)
     part_draw(x, name, body, ambient_alpha=ambient_alpha)
-
-
-def numeral_ring(x, radius, size, colour, labels=None, weight="NORMAL", ambient_alpha=None, box=None):
-    """Static numerals on a circle: [labels] is a list of (angle in degrees clockwise from 12, text); default the 12 hours. Each is
-    a PartText (font follows the user's font option). [box] (w, h) of a numeral cell."""
-    labels = labels or [(i * 30, str(i or 12)) for i in range(12)]
-    bw, bh = box or (size * 2.2, size * 1.4)
-    for ang, txt in labels:
-        px, py = polar(radius, ang)
-        text_part(x, f"num_{txt}", px - bw / 2, py - bh / 2, bw, bh, (txt, []), size, colour, colour, weight=weight, ambient_alpha=ambient_alpha)
 
 
 def time_text(x, bx, by, bw, bh, size="numerals_xl", colour_slot="time", weight=None, fmt="hh:mm", ambient_alpha=200, transition=None):
@@ -944,8 +687,7 @@ def time_text(x, bx, by, bw, bh, size="numerals_xl", colour_slot="time", weight=
 def date_text(x, bx, by, bw, bh, size=SZ_QUIET, colour_slot="date", fmt=("%s %d %s", ["[DAY_OF_WEEK_S]", "[DAY]", "[MONTH_S]"]),
               ambient_alpha=200, weight=None):
     """Day of week, day and month, e.g. "Fri 1 Jan" (any template works: month name, day number, ...)."""
-    text_part(x, "date", bx, by, bw, bh, fmt, size, T(colour_slot), None, weight=weight, ambient_alpha=ambient_alpha,
-              alpha=dim_alpha(colour_slot))
+    text_part(x, "date", bx, by, bw, bh, fmt, size, T(colour_slot), weight=weight, ambient_alpha=ambient_alpha)
 
 
 HAND_STYLES = [("classic", 14, 10), ("bold", 28, 20), ("slim", 10, 10)]
@@ -957,35 +699,6 @@ def hands_configuration(x):
     for hid, _, _ in HAND_STYLES:
         x.add(f'<ListOption id="{hid}" displayName="@string/hand_{hid}"/>')
     x.close("ListConfiguration")
-
-
-def analog_hands(x, hour_len=198, minute_len=306, second_resource=None, cap=True):
-    """AnalogClock with the three hand styles (PNG resources hour_<style>, minute_<style> in the flavour's drawable dir, tinted by
-    the theme) inside the `hands` ListConfiguration, a centre cap and an optional seconds hand ([second_resource] PNG, hidden in
-    ambient). Needs hands_configuration() in the configurations."""
-    def clock(style, hw, mw):
-        x.open(f'<AnalogClock x="0" y="0" width="{W}" height="{W}">')
-        x.open(f'<HourHand resource="hour_{style}" x="{int(C - hw / 2)}" y="{int(C - hour_len / 2)}" width="{hw}" height="{hour_len}" pivotX="0.5" pivotY="0.5" tintColor="{T("hand")}">')
-        x.add(f'<Variant mode="AMBIENT" target="tintColor" value="{HAND_AMB}"/>')
-        x.close("HourHand")
-        x.open(f'<MinuteHand resource="minute_{style}" x="{int(C - mw / 2)}" y="{int(C - minute_len / 2)}" width="{mw}" height="{minute_len}" pivotX="0.5" pivotY="0.5" tintColor="{T("hand")}">')
-        x.add(f'<Variant mode="AMBIENT" target="tintColor" value="{HAND_AMB}"/>')
-        x.close("MinuteHand")
-        if second_resource:
-            x.open(f'<SecondHand resource="{second_resource}" x="{int(C - 3)}" y="{int(C - 200)}" width="6" height="400" pivotX="0.5" pivotY="0.5" tintColor="{T("seconds")}">')
-            x.add('<Variant mode="AMBIENT" target="alpha" value="0"/>')
-            x.close("SecondHand")
-        x.close("AnalogClock")
-    x.open('<ListConfiguration id="hands">')
-    for style, hw, mw in HAND_STYLES:
-        x.open(f'<ListOption id="{style}">')
-        clock(style, hw, mw)
-        x.close("ListOption")
-    x.close("ListConfiguration")
-    if cap:
-        part_draw(x, "cap", lambda: (
-            x.add(f'<Ellipse x="{int(C - 9)}" y="{int(C - 9)}" width="18" height="18"><Fill color="{T("hand")}"/></Ellipse>'),
-            x.add(f'<Ellipse x="{int(C - 4)}" y="{int(C - 4)}" width="8" height="8"><Fill color="#000000"/></Ellipse>')))
 
 
 def seconds_dash(x, radius, length_deg=4, thickness=2.2, colour_slot="seconds"):
@@ -1003,16 +716,10 @@ def seconds_dash(x, radius, length_deg=4, thickness=2.2, colour_slot="seconds"):
 
 
 # ---------------------------------------------------------------------------------------------------------
-# Built-in WFF data sources (no complication slot, no permission): battery percentage. The moon phase ([MOON_PHASE_TYPE_NAME]) rendered nothing on the emulator, so it is not offered.
+# Built-in WFF data sources (no complication slot, no permission): battery percentage. The moon phase works as the numeric [MOON_PHASE_TYPE] (0..7), which the Chrono face maps to eight glyph images (its moon window); the text source [MOON_PHASE_TYPE_NAME] rendered nothing on the emulator, so it is not used.
 # Heart rate, step count and weather sources need runtime permissions a resource-only face cannot request, so faces show them
 # through changeable complication slots (kinds "steps", "battery"; system heart-rate and weather providers) instead.
 # ---------------------------------------------------------------------------------------------------------
-
-def battery_text(x, bx, by, bw, bh, size=SZ_QUIET, colour_slot="dim"):
-    """"82%" from the [BATTERY_PERCENT] data source."""
-    text_part(x, "battery", bx, by, bw, bh, ("%d%%", ["[BATTERY_PERCENT]"]), size, T(colour_slot), None, ambient_alpha=200,
-              alpha=dim_alpha(colour_slot))
-
 
 
 # =========================================================================================================
@@ -1026,16 +733,10 @@ def battery_text(x, bx, by, bw, bh, size=SZ_QUIET, colour_slot="dim"):
 TAP_MIN = 96                 # px (48 dp): the smallest tap target of a slot
 RING_W = 5                   # px: stroke of a progress ring (4..6)
 RIM_W = 4                    # px: stroke of the thin gauge along the bezel
-CONTAINER_TONE = 15          # the complication container is the outline-variant colour at this alpha: about tone 15 on black
 CONTAINER_ALPHA = 112        # 0..255. minute_tick is tone 30 (day) or a dark one-hue colour (night), so the container is a near-black
                              # neutral in the day themes and a near-black red / amber at night, never a blue-ish grey
 HAIRLINE_AMB = 110           # alpha of the ambient outline of a container (interactive: the container fill)
 HAIRLINE_W = 1.5
-
-
-def container_colour(theme="day"):
-    """The composite colour of the complication container on black (documentation and contrast checks)."""
-    return colour.blend_over(THEMES[theme][3], "#000000", CONTAINER_ALPHA / 255)
 
 
 def _expand_box(box, minimum=TAP_MIN):
@@ -1279,8 +980,12 @@ def _ring(x, ox, oy, d, frac, inset=4, width=RING_W, name="ring"):
         f'<Transform target="endAngle" value="1 + 358.5 * clamp({frac}, 0, 1)"/></Arc>'), ambient_alpha=0, box=(ox, oy, d, d))
 
 
-def _container(x, ox, oy, w, h, radius=None, circle=False):
-    """The complication container (fill, interactive only) and its ambient hairline outline."""
+OUTLINE_W = 3                # px: the optional coloured outline of a container (slot_pill outline_colour)
+
+
+def _container(x, ox, oy, w, h, radius=None, circle=False, outline_colour=None, outline_dash=None):
+    """The complication container (fill, interactive only) and its ambient hairline outline; [outline_colour] (a theme slot) adds a coloured
+    OUTLINE_W px outline inside the container in interactive mode, [outline_dash] dashes it."""
     def shape(paint):
         if circle:
             return f'<Ellipse x="1" y="1" width="{f(w - 2)}" height="{f(h - 2)}">{paint}</Ellipse>'
@@ -1290,6 +995,13 @@ def _container(x, ox, oy, w, h, radius=None, circle=False):
               alpha=CONTAINER_ALPHA)
     part_draw(x, "outline", lambda: x.add(shape(f'<Stroke color="{T("hour_tick")}" thickness="{HAIRLINE_W}"/>')), ambient_alpha=HAIRLINE_AMB,
               box=(ox, oy, w, h), alpha=0)
+    if outline_colour:
+        r = radius if radius is not None else h / 2
+        dash = f' dashIntervals="{outline_dash}"' if outline_dash else ""
+        part_draw(x, "ring_tie", lambda: x.add(
+            f'<RoundRectangle x="{OUTLINE_W / 2 + 1:g}" y="{OUTLINE_W / 2 + 1:g}" width="{f(w - OUTLINE_W - 2)}" height="{f(h - OUTLINE_W - 2)}" '
+            f'cornerRadiusX="{f(r)}" cornerRadiusY="{f(r)}"><Stroke color="{T(outline_colour)}" thickness="{OUTLINE_W}"{dash}/></RoundRectangle>'),
+            ambient_alpha=0, box=(ox, oy, w, h))
 
 
 def _photo(x, bx, by, size):
@@ -1385,17 +1097,17 @@ def slot_circular(x, sid, name, display, box, kind, ring=True, icon=False, types
                 _icon(x, t, ox + (d - size) / 2, oy + (d - size) / 2, size)
             elif t == "LONG_TEXT":
                 value_colours(x, False, lambda c: text_part(x, "value", ox + 10, oy + d / 2 - 16, d - 20, 32, ("%s", ["[COMPLICATION.TEXT]"]),
-                                                            "label", c, c, autosize=True))
+                                                            "label", c, autosize=True))
             else:
                 if has_ring and t in RING_TYPES:
                     _ring(x, ox, oy, d, GFRACTION if t == "GOAL_PROGRESS" else FRACTION)
                 if icon:
                     _icon(x, "MONOCHROMATIC_IMAGE", ox + d / 2 - ih / 2, oy + icon_y, ih)
                 if show_title:
-                    text_part(x, "title", ox + (d - tw_) / 2, oy + title_y, tw_, lh, ("%s", ["[COMPLICATION.TITLE]"]), "label", T("label"), None,
+                    text_part(x, "title", ox + (d - tw_) / 2, oy + title_y, tw_, lh, ("%s", ["[COMPLICATION.TITLE]"]), "label", T("label"),
                               ambient_alpha=LABEL_ALPHA_AMB, autosize=True)
                 value_colours(x, status and t == "RANGED_VALUE",
-                              lambda c: text_part(x, "value", ox + (d - vw_) / 2, oy + val_y, vw_, vh, ("%s", ["[COMPLICATION.TEXT]"]), vrole, c, c,
+                              lambda c: text_part(x, "value", ox + (d - vw_) / 2, oy + val_y, vw_, vh, ("%s", ["[COMPLICATION.TEXT]"]), vrole, c,
                                                   ambient_alpha=230, autosize=True))
         return body
     slot(x, sid, name, display, (tx, ty, tw, th), list(types), prov, primary_type or ptype, body_for,
@@ -1408,7 +1120,7 @@ PILL_TITLE_MODES = ("inline", "above", "none")
 
 
 def slot_pill(x, sid, name, display, box, kind, icon=False, lines=1, types=ALL_TYPES, status=None, sample=None, group=None,
-              primary_type=None, title=None, value_role="title", unit_sample=None):
+              primary_type=None, title=None, value_role="title", unit_sample=None, outline_colour=None, outline_dash=None):
     """A fully rounded complication (radius = height / 2, PILL_PAD px inner padding): the value ([value_role], "title" by default or
     "numerals_l" for a hero pill, time colour) with a monochrome icon at the left when [icon]. The title / unit ([COMPLICATION.TITLE],
     "label" role, label colour) is chosen by [title]: "inline" = small, behind the value on one line (the value right-aligned, the unit left-aligned
@@ -1417,7 +1129,9 @@ def slot_pill(x, sid, name, display, box, kind, icon=False, lines=1, types=ALL_T
     lower than the two lines need), else "inline" if the widest sample plus [unit_sample] (default by kind: "µSv/h", "µSv", "Status") fits at the
     widest font, else "above" (the generator fails if the pill is too small for either: "none" must be asked for, units are never dropped silently). An empty TITLE draws nothing (the inline value then sits a little to the left
     of the centre). A status slot draws the alarm word in the "label" role, auto-sized, and is judged with the longest alarm word.
-    Images are centred, LONG_TEXT shows its text in the "label" role. The tap area is at least TAP_MIN px high and wide. [box] = (x, y, w, h)."""
+    Images are centred, LONG_TEXT shows its text in the "label" role. The tap area is at least TAP_MIN px high and wide. [box] = (x, y, w, h).
+    [outline_colour] (a theme slot) adds an OUTLINE_W px outline in that colour inside the pill (interactive only; drawn inside the slot, so an
+    emptied slot shows nothing), e.g. to tie a pill to a ring of the same colour; [outline_dash] dashes it (Stroke dashIntervals)."""
     bx, by, bw, bh = box
     bw, bh = round(bw), round(bh)
     assert bh >= 56, f"{name}: a pill is at least 56 px high"
@@ -1463,38 +1177,37 @@ def slot_pill(x, sid, name, display, box, kind, icon=False, lines=1, types=ALL_T
 
     def body_for(t):
         def body():
-            _container(x, ox, oy, bw, bh)
+            _container(x, ox, oy, bw, bh, outline_colour=outline_colour, outline_dash=outline_dash)
             if t == "PHOTO_IMAGE":
                 _photo(x, ox + (bw - isz) / 2, oy + PILL_PAD, isz)
             elif t in IMAGE_TYPES:
                 _icon(x, t, ox + (bw - isz) / 2, oy + PILL_PAD, isz)
             elif t == "LONG_TEXT":
                 if mode == "above":
-                    text_part(x, "title", ox + PILL_PAD, oy + above_top, bw - 2 * PILL_PAD, 24, ("%s", ["[COMPLICATION.TITLE]"]), "label", T("label"),
-                              None, ambient_alpha=LABEL_ALPHA_AMB, autosize=True)
+                    text_part(x, "title", ox + PILL_PAD, oy + above_top, bw - 2 * PILL_PAD, 24, ("%s", ["[COMPLICATION.TITLE]"]), "label", T("label"), ambient_alpha=LABEL_ALPHA_AMB, autosize=True)
                 value_colours(x, False, lambda c: text_part(x, "value", ox + PILL_PAD, oy + (bh - 28) / 2 + (12 if mode == "above" else 0),
-                                                            bw - 2 * PILL_PAD, 28, ("%s", ["[COMPLICATION.TEXT]"]), "label", c, c, autosize=True))
+                                                            bw - 2 * PILL_PAD, 28, ("%s", ["[COMPLICATION.TEXT]"]), "label", c, autosize=True))
             else:
                 if icon:
                     _icon(x, "MONOCHROMATIC_IMAGE", ox + PILL_PAD, oy + PILL_PAD, isz)
                 colourful = status and t == "RANGED_VALUE"
                 if mode == "above":
-                    text_part(x, "title", ox + left, oy + above_top, vw, 24, ("%s", ["[COMPLICATION.TITLE]"]), "label", T("label"), None,
+                    text_part(x, "title", ox + left, oy + above_top, vw, 24, ("%s", ["[COMPLICATION.TITLE]"]), "label", T("label"),
                               ambient_alpha=LABEL_ALPHA_AMB, align=align, autosize=True)
                     value_colours(x, colourful,
-                                  lambda c: text_part(x, "value", ox + left, oy + vy, vw, vh, ("%s", ["[COMPLICATION.TEXT]"]), vrole, c, c,
+                                  lambda c: text_part(x, "value", ox + left, oy + vy, vw, vh, ("%s", ["[COMPLICATION.TEXT]"]), vrole, c,
                                                       ambient_alpha=230, align=align, autosize=True))
                 elif mode == "inline":
                     uh = 26
                     uy = oy + bh / 2 + 0.36 * (vpx - lpx) - uh / 2     # the unit shares the baseline of the value
                     text_part(x, "title", ox + split + UNIT_GAP, uy, left + vw - split - UNIT_GAP, uh, ("%s", ["[COMPLICATION.TITLE]"]), "label",
-                              T("label"), None, ambient_alpha=LABEL_ALPHA_AMB, align="START", autosize=True)
+                              T("label"), ambient_alpha=LABEL_ALPHA_AMB, align="START", autosize=True)
                     value_colours(x, colourful,
-                                  lambda c: text_part(x, "value", ox + left, oy + vy, split - left, vh, ("%s", ["[COMPLICATION.TEXT]"]), vrole, c, c,
+                                  lambda c: text_part(x, "value", ox + left, oy + vy, split - left, vh, ("%s", ["[COMPLICATION.TEXT]"]), vrole, c,
                                                       ambient_alpha=230, align="END", autosize=True))
                 else:
                     value_colours(x, colourful,
-                                  lambda c: text_part(x, "value", ox + left, oy + vy, vw, vh, ("%s", ["[COMPLICATION.TEXT]"]), vrole, c, c,
+                                  lambda c: text_part(x, "value", ox + left, oy + vy, vw, vh, ("%s", ["[COMPLICATION.TEXT]"]), vrole, c,
                                                       ambient_alpha=230, align=align, autosize=True))
         return body
     slot(x, sid, name, display, (tx, ty, tw, th), list(types), prov, primary_type or ptype, body_for,
@@ -1589,7 +1302,7 @@ RING_FALLBACK = {"rate": ("WATCH_BATTERY", "RANGED_VALUE"), "dose": ("STEP_COUNT
 
 
 def slot_ring(x, sid, name, display, radius, kind, width=RING_W, a0=RING_START, sweep=RING_SWEEP, title=False, colour_slot="accent",
-              group=None):
+              group=None, dash=None):
     """A concentric progress ring as a slot (RANGED_VALUE and GOAL_PROGRESS only): an outline-variant track and the lit value arc, both
     with round caps and [width] px thick (RING_W = 5 by default: thin), on the circle of [radius] starting at [a0] degrees (clockwise from 12)
     and sweeping [sweep] degrees. In ambient mode the ring becomes a 1.5 px hairline arc of the value. [title]=True writes the TITLE (the unit)
@@ -1597,6 +1310,8 @@ def slot_ring(x, sid, name, display, radius, kind, width=RING_W, a0=RING_START, 
     must wrap the drawn ring: its outer diameter is the ring's plus one pixel and its thickness is the stroke plus three, so the whole stroke
     (round caps included) is inside the bounds. The slot covers the whole canvas, so the system editor can still select a ring that is
     thinner than the tap target: the layout checker accepts that as tap_exception="ring" (the tap area is registered as the ring band).
+    [colour_slot] is the theme slot of the lit arc; [dash] = a Stroke dashIntervals string ("1 8" dots, "34 8" dashes) draws the lit arc dashed,
+    so rings can be told apart without colour.
     [kind] picks the default provider (FieldTick rate / dose, or any KINDS key; the system fallback is a ranged watch battery or step count)."""
     prov, ptype, fb = KINDS[kind]
     assert width >= 2, name
@@ -1614,10 +1329,11 @@ def slot_ring(x, sid, name, display, radius, kind, width=RING_W, a0=RING_START, 
                ambient_px=amb_stroke_px(math.radians(sweep) * radius, 1.5),
                tap=("ring", outer - thick, outer), tap_exception="ring")
 
-    def arc(stroke, thickness, cap="ROUND", transform=None, name_=None, end=None):
+    def arc(stroke, thickness, cap="ROUND", transform=None, end=None, dashed=None):
         tr = f'<Transform target="endAngle" value="{transform}"/>' if transform else ""
+        d = f' dashIntervals="{dashed}"' if dashed else ""
         return (f'<Arc centerX="{int(C)}" centerY="{int(C)}" width="{f(2 * radius)}" height="{f(2 * radius)}" startAngle="{f(a0)}" '
-                f'endAngle="{f(end if end is not None else end_angle)}"><Stroke color="{stroke}" thickness="{f(thickness)}" cap="{cap}"/>{tr}</Arc>')
+                f'endAngle="{f(end if end is not None else end_angle)}"><Stroke color="{stroke}" thickness="{f(thickness)}" cap="{cap}"{d}/>{tr}</Arc>')
 
     def body_for(t):
         frac = GFRACTION if t == "GOAL_PROGRESS" else FRACTION
@@ -1625,7 +1341,7 @@ def slot_ring(x, sid, name, display, radius, kind, width=RING_W, a0=RING_START, 
 
         def body():
             part_draw(x, "ring_track", lambda: x.add(arc(T("minute_tick"), width - 1 if width > 3 else width)), alpha=150, ambient_alpha=0)
-            part_draw(x, "ring_lit", lambda: x.add(arc(T(colour_slot), width, transform=lit_end, end=a0 + 1)), ambient_alpha=0)
+            part_draw(x, "ring_lit", lambda: x.add(arc(T(colour_slot), width, transform=lit_end, end=a0 + 1, dashed=dash)), ambient_alpha=0)
             part_draw(x, "ring_hair", lambda: x.add(arc(T("label"), 1.5, transform=lit_end, end=a0 + 1)), alpha=0, ambient_alpha=255)
             if title:
                 circular_text(x, "ring_title", r_text, 328, 392, ("%s", ["[COMPLICATION.TITLE]"]), "arc", T("label"),
@@ -1650,7 +1366,7 @@ def alarm_badge(x, sid, cx, cy, size=42, filled=True, group=None, blink=False):
                tap=("box", tx, ty, tw, th))
 
     def short_text():
-        text_part(x, "value", 0, (th - 28) / 2, tw, 28, ("%s", ["[COMPLICATION.TEXT]"]), "label", T("label"), LABEL_AMB, autosize=True)
+        text_part(x, "value", 0, (th - 28) / 2, tw, 28, ("%s", ["[COMPLICATION.TEXT]"]), "label", T("label"), autosize=True)
 
     def triangle():
         def emit(colour):
@@ -1671,7 +1387,7 @@ def alarm_badge(x, sid, cx, cy, size=42, filled=True, group=None, blink=False):
                 line(x, m, bh * 0.42, m, bh * 0.66, ink, 4, "ROUND")
                 x.add(f'<Ellipse x="{f(m - 2.4)}" y="{f(bh * 0.74)}" width="4.8" height="4.8"><Fill color="{ink}"/></Ellipse>')
             if blink:
-                part_draw(x, "badge", shapes, ambient_alpha=0, box=(ox, oy, bw, bh), blink=True)
+                part_draw(x, "badge", shapes, box=(ox, oy, bw, bh), blink=True)
                 part_draw(x, "badge_ambient", shapes, alpha=0, ambient_alpha=150, box=(ox, oy, bw, bh))
             else:
                 part_draw(x, "badge", shapes, ambient_alpha=150, box=(ox, oy, bw, bh))
@@ -1695,49 +1411,7 @@ def alarm_badge(x, sid, cx, cy, size=42, filled=True, group=None, blink=False):
         if t in IMAGE_TYPES:
             return lambda: image_part(x, t, tw, th, 34)
         return short_text
-    slot(x, sid, "badge", "slot_badge", (tx, ty, tw, th), CHIP_TYPES, P_STATUS, "RANGED_VALUE", body_for, shape=rounded(tw, th, min(tw, th) / 2))
+    slot(x, sid, "badge", "slot_badge", (tx, ty, tw, th), ALL_TYPES, P_STATUS, "RANGED_VALUE", body_for, shape=rounded(tw, th, min(tw, th) / 2))
 
 
 # ---- Two-tone hands ----------------------------------------------------------------------------------------------------------
-def analog_hands_two_tone(x, hour_body, minute_body, hour_tip, minute_tip, hour_len=198, minute_len=306, hour_w=22, minute_w=16,
-                          tip_slot="accent", second_resource=None, second_w=6, second_len=400, cap=True, styles=None):
-    """Analog hands in two tones: a BODY layer in the time colour ("hand") and a TIP layer in the accent on top of it, each a PNG of the
-    same size and position (the tip layer is transparent except for the painted tip). [hour_body], [minute_body], [hour_tip], [minute_tip]
-    are resource names in the flavour's drawable dir. [styles] = None draws one hand set; a list of (style id, hour width, minute width)
-    (HAND_STYLES) wraps the sets in the `hands` ListConfiguration (hands_configuration() in the face's configurations) and the names contain
-    "{style}" (e.g. "hour_body_{style}"). The optional seconds hand ([second_resource], accent, hidden in ambient) sits above the tips, and
-    a centre cap (time colour, black dot) on top. In ambient mode body and tip both take HAND_AMB (a single colour, outlines in the shape of
-    the PNG). Two AnalogClock elements (body, tips) in a Group: one element per ListOption."""
-    def layer(hour, minute, colour, hw, mw, with_seconds):
-        x.open(f'<AnalogClock x="0" y="0" width="{W}" height="{W}">')
-        x.open(f'<HourHand resource="{hour}" x="{int(C - hw / 2)}" y="{int(C - hour_len / 2)}" width="{hw}" height="{hour_len}" pivotX="0.5" pivotY="0.5" tintColor="{colour}">')
-        x.add(f'<Variant mode="AMBIENT" target="tintColor" value="{HAND_AMB}"/>')
-        x.close("HourHand")
-        x.open(f'<MinuteHand resource="{minute}" x="{int(C - mw / 2)}" y="{int(C - minute_len / 2)}" width="{mw}" height="{minute_len}" pivotX="0.5" pivotY="0.5" tintColor="{colour}">')
-        x.add(f'<Variant mode="AMBIENT" target="tintColor" value="{HAND_AMB}"/>')
-        x.close("MinuteHand")
-        if with_seconds and second_resource:
-            x.open(f'<SecondHand resource="{second_resource}" x="{int(C - second_w / 2)}" y="{int(C - second_len / 2)}" width="{second_w}" height="{second_len}" pivotX="0.5" pivotY="0.5" tintColor="{T("seconds")}">')
-            x.add('<Variant mode="AMBIENT" target="alpha" value="0"/>')
-            x.close("SecondHand")
-        x.close("AnalogClock")
-
-    def both(style, hw, mw):
-        names = [n.replace("{style}", style or "") for n in (hour_body, minute_body, hour_tip, minute_tip)]
-        x.open(f'<Group name="hands_{style or "set"}" x="0" y="0" width="{W}" height="{W}">')
-        layer(names[0], names[1], T("hand"), hw, mw, False)
-        layer(names[2], names[3], T(tip_slot), hw, mw, True)
-        x.close("Group")
-    if styles:
-        x.open('<ListConfiguration id="hands">')
-        for style, hw, mw in styles:
-            x.open(f'<ListOption id="{style}">')
-            both(style, hw, mw)
-            x.close("ListOption")
-        x.close("ListConfiguration")
-    else:
-        both(None, hour_w, minute_w)
-    if cap:
-        part_draw(x, "cap", lambda: (
-            x.add(f'<Ellipse x="{int(C - 9)}" y="{int(C - 9)}" width="18" height="18"><Fill color="{T("hand")}"/></Ellipse>'),
-            x.add(f'<Ellipse x="{int(C - 4)}" y="{int(C - 4)}" width="8" height="8"><Fill color="#000000"/></Ellipse>')))

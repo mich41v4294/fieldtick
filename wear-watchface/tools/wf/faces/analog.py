@@ -9,9 +9,11 @@ shared library wf.common. The hand, seconds and moon PNGs in src/analog/res/draw
 run `cd wear-watchface/tools && python3 -m wf.faces.analog`); the XML never needs Pillow.
 """
 import math
+from wf.common import (ALL_TYPES, amb_stroke_px, amb_text_px, ambient_variant, begin, C, date_text, end, f, HAIRLINE_AMB, HAIRLINE_W,
+    hands_configuration, IMAGE_TYPES, layout_add, level_badge, level_band, line, night_options, OUT, part_draw, PILL_PAD, polar,
+    rounded, set_ambient_transition, slot, slot_circular, switch, T, text_part, THEMES, tick_ring, W, _container, _expand_box, _icon,
+    _photo)
 
-from wf.common import *  # noqa: F401,F403
-from wf.common import _container, _expand_box, _icon, _photo, TAP_MIN, PILL_PAD, HAIRLINE_W, HAIRLINE_AMB  # noqa: F401
 
 # ---- Dial geometry (450 frame) ---------------------------------------------------------------------------------------------
 MINUTE_TICK = (214, 207)              # the alarm rim ring takes the outermost 4 px
@@ -109,10 +111,10 @@ def window_slot(x):
             elif t in IMAGE_TYPES:
                 _icon(x, t, ox + (bw - 34) / 2, oy + 9, 34, "label")
             elif t == "LONG_TEXT":
-                text_part(x, "value", ox + PILL_PAD, oy + (bh - 28) / 2, vw, 28, ("%s", ["[COMPLICATION.TEXT]"]), "label", T("time"), None,
+                text_part(x, "value", ox + PILL_PAD, oy + (bh - 28) / 2, vw, 28, ("%s", ["[COMPLICATION.TEXT]"]), "label", T("time"),
                           ambient_alpha=230, autosize=True)
             else:
-                text_part(x, "value", ox + PILL_PAD, oy + (bh - 40) / 2, vw, 40, ("%s", ["[COMPLICATION.TEXT]"]), "title", T("time"), None,
+                text_part(x, "value", ox + PILL_PAD, oy + (bh - 40) / 2, vw, 40, ("%s", ["[COMPLICATION.TEXT]"]), "title", T("time"),
                           ambient_alpha=230, autosize=True)
         return body
     slot(x, 5, "window", "slot_window", (tx, ty, tw, th), list(ALL_TYPES), None, "SHORT_TEXT", body_for,
@@ -150,10 +152,11 @@ def chrono_hands(x):
         hl, ml = 2 * HOUR_REACH, 2 * MINUTE_REACH
 
         def clock(suffix, tint, ambient):
+            zero_alpha = ' alpha="0"' if ambient else ""
             x.open(f'<AnalogClock x="0" y="0" width="{W}" height="{W}">')
             for tag, res, wd, ln in (("HourHand", f"hour_{style}{suffix}", hw, hl), ("MinuteHand", f"minute_{style}{suffix}", mw, ml)):
                 x.open(f'<{tag} resource="{res}" x="{f(C - wd / 2)}" y="{f(C - ln / 2)}" width="{wd}" height="{ln}" pivotX="0.5" pivotY="0.5" '
-                       f'tintColor="{tint}"{" alpha=" + chr(34) + "0" + chr(34) if ambient else ""}>')
+                       f'tintColor="{tint}"{zero_alpha}>')
                 x.add(ambient_variant(255 if ambient else 0))
                 x.close(tag)
             x.close("AnalogClock")
@@ -202,7 +205,7 @@ def generate():
     window_slot(x)
     subdials(x)
     level_band(x, 3, width=4)
-    level_badge(x, 4, (292, 106, 40, 38))
+    level_badge(x, 4, (318, 93, 40, 38))
     chrono_hands(x)
     return end(x)
 

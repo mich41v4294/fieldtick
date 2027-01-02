@@ -6,27 +6,15 @@ shows the provider's icon and title) with the status indicator between them. Eve
 and draws nothing while it is empty. The status is a small warning badge that blinks during an alarm (the FieldTick Status data; it
 shows nothing in the normal state), plus the alarm rim band.
 """
-import wf.common as common
-from wf.common import *  # noqa: F401,F403
-from wf.common import _level_bands, _expand_box, _icon, _container, _photo  # noqa: F401
+from wf.common import (alarm_badge, amb_text_px, begin, C, end, HAND_AMB, layout_add, level_band, line, night_options, OUT, part_draw,
+    polar, RIM_W, seconds_dash, set_ambient_transition, slot_circular, slot_edge_arc, slot_pill, switch, T, text_box, time_text, W)
 
-# Face-specific palettes (night-vision green, desert sand): five colours each, in the order time, label, hour_tick, minute_tick,
-# accent; the other slot names are aliases (hand = time, seconds = accent, date = label, dim = label, cover = transparent).
-TACTICAL_5 = common.EXTRA_THEMES  # derived from seeds (wf/colour.py), like every other palette
-_ALIAS = {"hand": "time", "seconds": "accent", "date": "label", "dim": "label", "cover": None}
-
-
-def _expand(c5):
-    base = dict(zip(("time", "label", "hour_tick", "minute_tick", "accent"), c5))
-    return [base[s] if s in base else (base[_ALIAS[s]] if _ALIAS.get(s) else "#00000000") for s in common.THEME_SLOTS]
-
-
+# The face adds the night-vision green and desert sand palettes (wf.common.EXTRA_THEMES, derived from seeds like every other palette) to
+# the standard ones, olive first.
 THEME_ORDER = ("day", "olive", "nvg", "sand", "ice", "ember", "night_red", "night_amber")
 FLAVORS = [(t, {"theme": t, "layout": "digital"}) for t in ("olive", "nvg", "sand")] + [
     ("analog", {"theme": "olive", "layout": "analog"}), ("night_red", {"theme": "night_red", "layout": "digital", **night_options("night_red", ("seconds",))}),
     ("night_amber", {"theme": "night_amber", "layout": "digital", **night_options("night_amber", ("seconds",))})]
-
-SZ_UNUSED = None
 
 # ---- Layout grid (450 frame). Rows from the top: hero arc text on the bezel, two pills, the time, two circles with the badge between them. Tap areas are 96 px
 # high, so the pill row and the circle row are at least 100 px apart centre to centre.
@@ -111,7 +99,8 @@ def hands(x):
 
 
 def write_art():
-    """Draws the hand PNGs (white, tinted by the theme): python3 -m wf.faces.tactical from wear-watchface/tools (needs Pillow)."""
+    """Draws the hand PNGs (white, tinted by the theme) into src/tactical/res/drawable-nodpi. Needs Pillow; call it by hand, for example
+    `cd wear-watchface/tools && python3 -c "from wf.faces import tactical; tactical.write_art()"` (the XML never needs Pillow)."""
     from PIL import Image, ImageDraw
     out = OUT / "tactical" / "res" / "drawable-nodpi"
     K = 4   # supersampling
@@ -139,37 +128,30 @@ def write_art():
 
 
 def generate():
-    saved = dict(common.THEMES)
-    common.THEMES.clear()
-    common.THEMES.update({k: saved.get(k) or _expand(TACTICAL_5[k]) for k in THEME_ORDER if k in saved or k in TACTICAL_5})
-    try:
-        x = begin("tactical", "DIGITAL", switches=("seconds", "ticks"), flavors=FLAVORS, extra=analog_config)
-        set_ambient_transition()
-        bezel(x)
+    x = begin("tactical", "DIGITAL", switches=("seconds", "ticks"), flavors=FLAVORS, extra=analog_config, themes=THEME_ORDER)
+    set_ambient_transition()
+    bezel(x)
 
-        x.open('<ListConfiguration id="layout">')
-        x.open('<ListOption id="analog">')
-        x.open(f'<Group name="analog_layout" x="0" y="0" width="{W}" height="{W}">')   # an option holds exactly one element
-        hands(x)
-        x.close("Group")
-        x.close("ListOption")
-        x.open('<ListOption id="digital">')
-        x.open(f'<Group name="digital_layout" x="0" y="0" width="{W}" height="{W}">')
-        tx, ty, tw, th = text_box("00:00", TIME_SIZE, *TIME_C)
-        layout_add("time", (tx, ty, tw, th), ambient_px=amb_text_px("0000", TIME_SIZE))
-        time_text(x, tx - 6, ty - 16, tw + 12, th + 32, TIME_SIZE, weight="SEMI_BOLD", ambient_alpha=200)
-        x.close("Group")
-        x.close("ListOption")
-        x.close("ListConfiguration")
+    x.open('<ListConfiguration id="layout">')
+    x.open('<ListOption id="analog">')
+    x.open(f'<Group name="analog_layout" x="0" y="0" width="{W}" height="{W}">')   # an option holds exactly one element
+    hands(x)
+    x.close("Group")
+    x.close("ListOption")
+    x.open('<ListOption id="digital">')
+    x.open(f'<Group name="digital_layout" x="0" y="0" width="{W}" height="{W}">')
+    tx, ty, tw, th = text_box("00:00", TIME_SIZE, *TIME_C)
+    layout_add("time", (tx, ty, tw, th), ambient_px=amb_text_px("0000", TIME_SIZE))
+    time_text(x, tx - 6, ty - 16, tw + 12, th + 32, TIME_SIZE, weight="SEMI_BOLD", ambient_alpha=200)
+    x.close("Group")
+    x.close("ListOption")
+    x.close("ListConfiguration")
 
-        slot_edge_arc(x, 0, "dose_rate", "slot_dose_rate", HERO_A0, HERO_A1, "rate", radius=HERO_R, show="value_title",
-                      rim_radius=C - RIM_W / 2 - 1, sample="0.420 µSv/h")
-        slot_pill(x, 1, "dose", "slot_dose", DOSE, "dose", title="inline", sample="0.840")
-        slot_circular(x, 5, "battery", "slot_battery", BATT, "battery", icon=True, title=True, sample="86")
-        slot_circular(x, 6, "steps", "slot_steps", STEPS, "steps", icon=True, title=True, sample="99")
-        level_band(x, 3, width=8)
-        alarm_badge(x, 4, BADGE[0] + BADGE[2] / 2, BADGE[1] + BADGE[3] / 2, size=44, blink=True)
-        return end(x)
-    finally:
-        common.THEMES.clear()
-        common.THEMES.update(saved)
+    slot_edge_arc(x, 0, "dose_rate", "slot_dose_rate", HERO_A0, HERO_A1, "rate", radius=HERO_R, show="value_title",
+                  rim_radius=C - RIM_W / 2 - 1, sample="0.420 µSv/h")
+    slot_pill(x, 1, "dose", "slot_dose", DOSE, "dose", title="inline", sample="0.840")
+    slot_circular(x, 5, "battery", "slot_battery", BATT, "battery", icon=True, title=True, sample="86")
+    slot_circular(x, 6, "steps", "slot_steps", STEPS, "steps", icon=True, title=True, sample="99")
+    level_band(x, 3, width=8)
+    alarm_badge(x, 4, BADGE[0] + BADGE[2] / 2, BADGE[1] + BADGE[3] / 2, size=44, blink=True)
+    return end(x)

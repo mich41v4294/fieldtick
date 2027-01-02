@@ -263,8 +263,8 @@ tasks.register("generateDocs") {
 }
 tasks.register("checkDocs") {
     group = "documentation"
-    description = "Fails when a generated documentation region is stale."
-    dependsOn(":tools:readme-detectors:checkDocs", ":tools:readme-composer:checkStoreListing")
+    description = "Fails when a generated documentation region or a generated watch face (watchface.xml) is stale."
+    dependsOn(":tools:readme-detectors:checkDocs", ":tools:readme-composer:checkStoreListing", ":wear-watchface:checkWatchFaces")
 }
 // Old names, kept so existing scripts and docs keep working.
 tasks.register("generateSupportedDetectors") {

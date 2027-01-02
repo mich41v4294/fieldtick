@@ -8,7 +8,7 @@ import java.io.File
 
 /**
  * The watch faces are resource XML written by `wear-watchface/tools/gen_watchface.py`; they cannot read [WatchPalette]. This
- * test ties the generator's colour constants and both generated faces to the palette, so the face, tile, complications and app
+ * test ties the generator's colour constants and the generated faces to the palette, so the face, tile, complications and app
  * show one colour per level.
  */
 class WatchFaceColoursTest {
@@ -19,12 +19,6 @@ class WatchFaceColoursTest {
         val gradle = File(faceDir(), "build.gradle.kts").readText()
         Regex("create\\(\"([a-z]+)\"\\)").findAll(gradle.substringAfter("productFlavors {").substringBefore("\n    }")).map { it.groupValues[1] }.toList()
     }
-
-    /**
-     * Faces whose alarm status is quiet text (a dim word while normal or without data, a level colour only for a real alarm), so the
-     * NONE and NO_DATA colours do not appear as level colours in their XML. Every other face shows all six level colours.
-     */
-    private val QUIET_STATUS_FACES = setOf("analog", "classic", "minimal", "tactical", "digital")
 
     private fun hex(argb: Int) = "#%06X".format(argb and 0xFFFFFF)
 
@@ -47,27 +41,19 @@ class WatchFaceColoursTest {
     }
 
     @Test
-    fun `generator gauge ramp and dose arc use the same colours`() {
-        val src = generator()
-        val expected = listOf(AlarmLevel.NONE, AlarmLevel.NOTICE, AlarmLevel.WARNING, AlarmLevel.DANGER).map { hex(WatchPalette.level(it)) }
-        assertThat(constants(src, "RAMP")).isEqualTo(expected)
-        assertThat(constants(src, "DOSE_BLUE")).containsExactly(hex(WatchPalette.ROCK))
-    }
-
-    @Test
-    fun `generated faces carry every level colour`() {
+    fun `generated faces use the level colours only for alarms`() {
         generator()
         val faces = FACES.map { File(faceDir(), "src/$it/res/raw/watchface.xml") }
+        // A level colour is drawn only while the alarm status is up (levels NOTICE..CONNECTION_LOST); the normal state (NONE) and no data
+        // are quiet in every face: the theme colours show, never the green or grey level colours.
+        val alarms = AlarmLevel.entries.filter { it != AlarmLevel.NONE }
         for (face in faces) {
             assertWithMessage(face.path).that(face.isFile).isTrue()
             val xml = face.readText().uppercase()
             val name = face.parentFile.parentFile.parentFile.name
-            val quiet = name in QUIET_STATUS_FACES
-            for (level in AlarmLevel.entries) {
-                if (quiet && level == AlarmLevel.NONE) continue
-                assertWithMessage("$name $level").that(xml).contains(hex(WatchPalette.level(level)))
-            }
-            if (!quiet) assertThat(xml).contains(hex(WatchPalette.NO_DATA))
+            for (level in alarms) assertWithMessage("$name $level").that(xml).contains(hex(WatchPalette.level(level)))
+            assertWithMessage("$name NONE").that(xml).doesNotContain(hex(WatchPalette.level(AlarmLevel.NONE)))
+            assertWithMessage("$name NO_DATA").that(xml).doesNotContain(hex(WatchPalette.NO_DATA))
         }
     }
 

@@ -40,17 +40,35 @@ object WatchFacesResponder {
         return WatchFacesReply(request.requestId, WatchFacesStatus.READY, name)
     }
 
+    /**
+     * Builds the answer without touching the Data Layer: whatever the system query ([status], which also creates the controller) or the
+     * catalogue load ([bundled]) throws, the phone still gets READY (the page exists and shows the error itself), just without a name,
+     * instead of no reply at all.
+     */
+    internal suspend fun respond(
+        request: WatchFacesRequest,
+        supported: Boolean,
+        status: suspend () -> FacesStatus?,
+        bundled: () -> List<BundledFace>,
+        language: String,
+    ): WatchFacesReply {
+        if (!supported) return reply(request, false, null, emptyList(), language)
+        val facesStatus = runCatchingCancellable { status() }.getOrNull()
+        val faces = runCatchingCancellable { bundled() }.getOrDefault(emptyList())
+        return reply(request, true, facesStatus, faces, language)
+    }
+
     fun onMessage(context: Context, data: ByteArray, sourceNodeId: String) {
         val request = WatchFacesRequest.decode(data) ?: return
         val app = context.applicationContext
         scope.launch {
             runCatchingCancellable {
-                val supported = WatchFacePushSupport.isSupported()
-                val controller = if (supported) WatchFaces.controller(app) else null
-                // A failing system call still answers READY (the page exists and shows the error itself), just without a name.
-                val status = controller?.let { runCatchingCancellable { it.status() }.getOrNull() }
-                val bundled = if (supported) WatchFaceCatalogue.load(app) else emptyList()
-                val reply = reply(request, supported, status, bundled, Locale.getDefault().language)
+                val reply = respond(
+                    request, WatchFacePushSupport.isSupported(),
+                    status = { WatchFaces.controller(app).status() },
+                    bundled = { WatchFaceCatalogue.load(app) },
+                    language = Locale.getDefault().language,
+                )
                 Wearable.getMessageClient(app).sendMessage(sourceNodeId, WearPaths.FACES_REPLY, reply.encode())
             }.onFailure { Log.w("FieldTick", "watch faces request failed: ${it.javaClass.simpleName}") }
         }

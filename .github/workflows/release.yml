@@ -115,11 +115,12 @@ jobs:
           cp app/build/outputs/mapping/release/mapping.txt "dist/fieldtick-phone-$v-mapping.txt"
           cp wear/build/outputs/mapping/release/mapping.txt "dist/fieldtick-watch-$v-mapping.txt"
 
-      - name: Generate supported detectors README
-        run: ./gradlew generateDocs --stacktrace
-
+      # Screenshots first: the README regions (watch faces) list only the images that exist.
       - name: README screenshots
         run: ./gradlew readmeScreenshots --stacktrace
+
+      - name: Generate supported detectors README
+        run: ./gradlew generateDocs --stacktrace
 
       # Google Play bundles. Runs after the README steps because they need the default (sideload) configuration.
       # -Pfieldtick.playBuild=true: Play source set (no phone-to-watch install), Play permission set, Android Auto

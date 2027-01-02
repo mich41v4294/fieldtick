@@ -7,7 +7,8 @@ slim hands with rounded ends and a quiet date at 3 o'clock. In ambient mode almo
 outlines) and the arc text. The hand PNGs are drawn by `write_art()`
 (Pillow; `cd wear-watchface/tools && python3 -m wf.faces.minimal`); the XML never needs Pillow.
 """
-from wf.common import *  # noqa: F401,F403
+from wf.common import (amb_stroke_px, amb_text_px, ambient_variant, begin, C, date_text, end, f, layout_add, level_badge, level_band,
+    line, night_options, OUT, part_draw, polar, set_ambient_transition, slot_edge_arc, switch, T, text_box, THEMES, time_text, W)
 
 HOUR_REACH, MINUTE_REACH, SECOND_REACH = 112, 180, 194
 HOUR_W, MINUTE_W = 10, 7
@@ -116,7 +117,6 @@ def generate():
 
 def write_art():
     from PIL import Image, ImageDraw, ImageFilter
-    from wf.common import OUT
     out = OUT / "minimal" / "res" / "drawable-nodpi"
     S, K = 2, 4
     G = S * K

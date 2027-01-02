@@ -208,7 +208,7 @@
             <BoundingArc centerX="225" centerY="225" width="438" height="438" thickness="8" startAngle="228" endAngle="492"/>
             <Complication type="RANGED_VALUE">
                 <PartDraw name="ring_track" x="0" y="0" width="450" height="450" alpha="150">
-                    <Arc centerX="225" centerY="225" width="432" height="432" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="492"/></Arc>
+                    <Arc centerX="225" centerY="225" width="432" height="432" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="ring_lit" x="0" y="0" width="450" height="450">
@@ -222,7 +222,7 @@
             </Complication>
             <Complication type="GOAL_PROGRESS">
                 <PartDraw name="ring_track" x="0" y="0" width="450" height="450" alpha="150">
-                    <Arc centerX="225" centerY="225" width="432" height="432" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="492"/></Arc>
+                    <Arc centerX="225" centerY="225" width="432" height="432" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="ring_lit" x="0" y="0" width="450" height="450">
@@ -240,7 +240,7 @@
             <BoundingArc centerX="225" centerY="225" width="418" height="418" thickness="8" startAngle="228" endAngle="492"/>
             <Complication type="RANGED_VALUE">
                 <PartDraw name="ring_track" x="0" y="0" width="450" height="450" alpha="150">
-                    <Arc centerX="225" centerY="225" width="410" height="410" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="492"/></Arc>
+                    <Arc centerX="225" centerY="225" width="410" height="410" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="ring_lit" x="0" y="0" width="450" height="450">
@@ -254,7 +254,7 @@
             </Complication>
             <Complication type="GOAL_PROGRESS">
                 <PartDraw name="ring_track" x="0" y="0" width="450" height="450" alpha="150">
-                    <Arc centerX="225" centerY="225" width="410" height="410" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="492"/></Arc>
+                    <Arc centerX="225" centerY="225" width="410" height="410" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="ring_lit" x="0" y="0" width="450" height="450">
@@ -272,7 +272,7 @@
             <BoundingArc centerX="225" centerY="225" width="394" height="394" thickness="8" startAngle="228" endAngle="492"/>
             <Complication type="RANGED_VALUE">
                 <PartDraw name="ring_track" x="0" y="0" width="450" height="450" alpha="150">
-                    <Arc centerX="225" centerY="225" width="388" height="388" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="492"/></Arc>
+                    <Arc centerX="225" centerY="225" width="388" height="388" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="ring_lit" x="0" y="0" width="450" height="450">
@@ -286,7 +286,7 @@
             </Complication>
             <Complication type="GOAL_PROGRESS">
                 <PartDraw name="ring_track" x="0" y="0" width="450" height="450" alpha="150">
-                    <Arc centerX="225" centerY="225" width="388" height="388" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/><Transform target="endAngle" value="492"/></Arc>
+                    <Arc centerX="225" centerY="225" width="388" height="388" startAngle="228" endAngle="492"><Stroke color="[CONFIGURATION.theme.3]" thickness="4" cap="ROUND"/></Arc>
                     <Variant mode="AMBIENT" target="alpha" value="0" duration="0.6" startOffset="0"/>
                 </PartDraw>
                 <PartDraw name="ring_lit" x="0" y="0" width="450" height="450">

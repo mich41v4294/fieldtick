@@ -59,11 +59,12 @@ jobs:
           ./gradlew exportMergedManifests -Pfieldtick.playBuild=true -Pdocs.manifestVariant=play --stacktrace
           .github/scripts/export-licensee.sh
 
-      - name: Regenerate docs
-        run: ./gradlew generateDocs -Pdocs.full --stacktrace
-
+      # Screenshots first: the README regions (watch faces) list only the images that exist.
       - name: Render README screenshots
         run: ./gradlew readmeScreenshots --no-build-cache --stacktrace
+
+      - name: Regenerate docs
+        run: ./gradlew generateDocs -Pdocs.full --stacktrace
 
       - name: Check
         run: ./gradlew checkDocs -Pdocs.full --stacktrace

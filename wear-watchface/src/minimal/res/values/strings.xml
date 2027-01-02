@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_face_name">FieldTick Minimal</string>
+    <string name="config_layout">Layout</string>
+    <string name="layout_analog">Analog</string>
+    <string name="layout_digital">Digital</string>
+    <string name="theme_analog">Analog</string>
+</resources>

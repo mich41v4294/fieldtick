@@ -9,6 +9,10 @@
     <string name="ft_settings_msg_settings_save_failed">Nastavení se nepodařilo uložit: %1$s</string>
     <string name="ft_settings_msg_ping_ok">Hodinky odpověděly za %1$d\u00A0ms</string>
     <string name="ft_settings_msg_ping_failed">Hodinky neodpověděly</string>
+    <string name="ft_settings_msg_faces_opened">Otevřeno na hodinkách</string>
+    <string name="ft_settings_msg_faces_not_connected">Hodinky nejsou připojené</string>
+    <string name="ft_settings_msg_faces_needs_wear6">Hodinky potřebují Wear OS 6</string>
+    <string name="ft_settings_msg_faces_failed">Nepodařilo se to otevřít. Na hodinkách otevřete FieldTick a přejeďte na Ciferníky</string>
     <string name="ft_settings_msg_no_app">V telefonu není aplikace, která by to otevřela</string>
     <string name="ft_settings_msg_app_not_installed">Tato aplikace není v telefonu nainstalovaná</string>
     <string name="ft_settings_msg_backup_scheduled">Záloha byla spuštěna a pokračuje na pozadí.</string>

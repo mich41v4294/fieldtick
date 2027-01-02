@@ -247,6 +247,7 @@ fun SettingsRoute(
             override fun onRecheckTts() = vm.recheckTts()
 
             override fun onPingWatch() = vm.pingWatch()
+            override fun onOpenWatchFaces() = vm.openWatchFaces()
             override fun onInstallWatchApp() = watchInstall.requestInstall(current?.watch?.status)
 
             override fun onOpenAppPermissions(packageName: String) {

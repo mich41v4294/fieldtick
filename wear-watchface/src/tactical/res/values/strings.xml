@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_face_name">FieldTick Tactical</string>
+    <string name="theme_nvg">Night vision</string>
+    <string name="theme_sand">Desert sand</string>
+    <string name="slot_battery">Battery</string>
+    <string name="slot_steps">Steps</string>
+    <string name="config_layout">Time display</string>
+    <string name="layout_digital">Digital</string>
+    <string name="layout_analog">Analog hands</string>
+    <string name="theme_analog">Analog hands</string>
+</resources>

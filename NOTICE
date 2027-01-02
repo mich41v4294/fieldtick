@@ -255,7 +255,7 @@ The phone app contains all of them, the watch app a subset):
 - AndroidX libraries (Apache-2.0 / BSD-3-Clause) — Apache-2.0 / BSD-3-Clause — https://developer.android.com/jetpack
   androidx.camera:camera-core:1.7.0
 - AndroidX libraries (Apache-2.0) — Apache-2.0 — https://developer.android.com/jetpack
-  199 artifacts
+  200 artifacts
 - AndroidX libraries (BSD-3-Clause) — BSD-3-Clause — https://developer.android.com/jetpack
   androidx.datastore:datastore-preferences-external-protobuf:1.3.0, androidx.glance:glance-appwidget-external-protobuf:1.2.0, androidx.wear.protolayout:protolayout-external-protobuf:1.4.2
 - AutoValue Annotations — Apache-2.0 — https://github.com/google/auto
@@ -287,7 +287,7 @@ The phone app contains all of them, the watch app a subset):
 - JSpecify annotations — Apache-2.0 — https://github.com/jspecify/jspecify/
   org.jspecify:jspecify:1.0.1
 - Kotlin, kotlinx and JetBrains annotations — Apache-2.0 — https://kotlinlang.org
-  15 artifacts
+  16 artifacts
 - MapLibre Android (Apache-2.0) — Apache-2.0 — https://github.com/maplibre/maplibre-native
   org.maplibre.gl:android-sdk-geojson:6.0.1, org.maplibre.gl:android-sdk-turf:6.0.1
 - MapLibre Android (BSD-2-Clause) — BSD-2-Clause — https://github.com/maplibre/maplibre-native
@@ -333,6 +333,13 @@ Notes on the libraries above:
 - reactive-streams is MIT-0 (CC0-equivalent, no attribution required).
 - OkHttp bundles the Public Suffix List (publicsuffix.org), licensed MPL-2.0
   (https://www.mozilla.org/MPL/2.0/); used unmodified.
+
+Bundled font (watch faces): the "FT Flex" font files in wear-watchface/src/main/res/font (ft_flex_light, _regular, _medium,
+_semibold) are static, subsetted instances of Google Sans Flex, Copyright 2015 The Google Sans Flex Authors
+(https://github.com/googlefonts/googlesans-flex), SIL Open Font License 1.1 (full text with the copyright line in
+third_party_licenses/GoogleSansFlex-OFL-1.1.txt; the notice is also kept inside each font file). They are modified versions (one
+weight each, default width and optical size, tabular figures, Latin subset), so they are renamed "FT Flex"; "Google" and
+"Google Sans Flex" are trademarks of Google LLC and are not used as the name of the bundled font. Recipe: wear-watchface/tools/make_fonts.py.
 
 Nuclear data: the gamma-line energies and intensities in core/signal IsotopeLibrary are physical
 constants of standard evaluated nuclear data (facts, not a copied table); no dataset is bundled.

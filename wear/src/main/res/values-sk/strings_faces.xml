@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stránka Ciferníky (Wear OS 6 Watch Face Push). -->
+<resources>
+    <string name="faces_title">Ciferníky</string>
+    <string name="faces_note">Naraz môže byť nainštalovaný len jeden ciferník FieldTick. Inštalácia ďalšieho ten súčasný nahradí.</string>
+    <string name="faces_unsupported">Tieto hodinky nevedia inštalovať ciferníky z aplikácií.</string>
+    <string name="faces_state_active">Používa sa</string>
+    <string name="faces_state_installed">Nainštalované</string>
+    <string name="faces_state_update">Dostupná aktualizácia</string>
+    <string name="faces_action_install">Nainštalovať</string>
+    <string name="faces_action_use">Použiť</string>
+    <string name="faces_action_update">Aktualizovať</string>
+    <string name="faces_busy">Inštaluje sa…</string>
+    <string name="faces_done_active">Ciferník %1$s je teraz aktívny.</string>
+    <string name="faces_done_pick">Ciferník %1$s je nainštalovaný. Podržte ciferník, prejdite naň a ťuknutím ho použite.</string>
+    <string name="faces_err_token">Tento ciferník nepresiel bezpečnostnou kontrolou. Aktualizujte FieldTick a skúste to znova.</string>
+    <string name="faces_err_slot_full">Nie je voľné miesto pre ciferník. Najprv odstráňte ciferník FieldTick vo výbere ciferníkov.</string>
+    <string name="faces_err_malformed">Súbor ciferníka je poškodený. Preinštalujte FieldTick.</string>
+    <string name="faces_err_generic">Ciferník sa nepodarilo nainštalovať. Skúste to znova.</string>
+</resources>

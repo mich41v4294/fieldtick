@@ -16,6 +16,8 @@
     <string name="watch_ping_rtt">Ping %1$d\u00A0ms</string>
     <string name="watch_last_seen">seen %1$s</string>
     <string name="watch_ping">Ping watch</string>
+    <string name="watch_faces">Watch faces</string>
+    <string name="watch_faces_summary">Choose and install FieldTick faces on the watch</string>
 
     <string name="watch_on_watch_header">On the watch</string>
     <string name="watch_haptic_geiger">Haptic Geiger</string>

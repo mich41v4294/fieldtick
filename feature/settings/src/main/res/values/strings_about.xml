@@ -44,6 +44,7 @@
     <string name="about_license_attribution_required">Attribution required</string>
     <string name="about_use_raysid_port">Raysid detector: spectrum decoder and command encoders (ported, BSD 3-Clause)</string>
     <string name="about_use_publicsuffix">Public Suffix List data bundled in OkHttp</string>
+    <string name="about_use_flex_font">Watch-face font \"FT Flex\" (instances of Google Sans Flex)</string>
     <string name="about_use_natural_earth">Low-zoom shaded relief background (via OpenFreeMap)</string>
     <string name="about_license_public_domain">Public domain</string>
     <string name="about_texts_title">Full licence texts</string>

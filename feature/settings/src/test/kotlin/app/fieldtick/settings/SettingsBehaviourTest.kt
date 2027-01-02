@@ -68,10 +68,31 @@ class SettingsBehaviourTest {
         override fun onLocator() { events += "locator" }
         override fun onValueDisplayChange(value: app.fieldtick.model.ValueDisplay) { events += "valueDisplay:$value" }
         override fun onBack() { events += "back" }
+        override fun onOpenWatchFaces() { events += "watchFaces" }
     }
 
     private fun scrollTo(text: String) {
         rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+    }
+
+    @Test fun watchFacesRowOpensTheWatchPageAndShowsTheInstalledFace() {
+        val r = Recorder()
+        val watch = Samples.watch.copy(installedFace = "Classic")
+        rule.setContent { SettingsPreviewTheme { app.fieldtick.settings.ui.WatchSettingsScreen(Samples.settings.copy(watch = watch), r) } }
+        rule.onNodeWithText("Classic").assertExists()
+        rule.onNodeWithText("Watch faces").performClick()
+        assertThat(r.events).containsExactly("watchFaces")
+    }
+
+    @Test fun watchFacesRowIsHiddenWithoutAWatchApp() {
+        var status by mutableStateOf(WatchLinkStatus.CONNECTED)
+        rule.setContent { SettingsPreviewTheme { app.fieldtick.settings.ui.WatchSettingsScreen(Samples.settings.copy(watch = WatchLinkUiState(status)), Recorder()) } }
+        rule.onNodeWithText("Watch faces").assertExists()
+        for (s in listOf(WatchLinkStatus.NO_WATCH, WatchLinkStatus.APP_NOT_INSTALLED, WatchLinkStatus.UNAVAILABLE)) {
+            status = s
+            rule.waitForIdle()
+            rule.onNodeWithText("Watch faces").assertDoesNotExist()
+        }
     }
 
     @Test fun numberFieldStartsFocusedWithTheValueSelectedSoTypingReplacesIt() {

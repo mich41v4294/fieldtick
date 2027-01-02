@@ -197,6 +197,7 @@ class I18nResourcesTest {
         /** Keys whose Czech and Slovak text is rightly the same as the English one (units, codes, brand names). */
         val SAME_AS_ENGLISH = setOf(
             // Units and pure formats
+            "font_flex",
             "alarms_watchdog_realert_1m", "alarms_watchdog_realert_5m",
             "car_export_gpx", "car_export_kml", "car_export_csv", "car_export_safecast", "ft_grp_lb_dose",
             "sp_an_chain_k40", "sp_an_chain_cs137", "sp_an_chain_co60", "sp_an_chain_am241", "sp_an_chain_i131", "sp_an_chain_conf",

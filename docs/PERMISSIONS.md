@@ -40,4 +40,6 @@ Generated from the merged release manifests (including library manifests) and `d
 | `VIBRATE` | yes | yes | yes | yes | Haptic alarm and Geiger clicks. |
 | `WAKE_LOCK` | yes | yes | yes | yes | Keep the CPU awake during a survey and while an alarm plays. |
 | `app.fieldtick.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | yes | yes | yes | yes | Added by AndroidX: protects the app's own runtime-registered broadcast receivers from other apps. |
+| `com.google.wear.permission.PUSH_WATCH_FACES` | - | - | yes | yes | Watch, Wear OS 6: install and update the FieldTick watch faces bundled in the watch app (Watch Face Push). Nothing is downloaded. |
+| `com.google.wear.permission.SET_PUSHED_WATCH_FACE_AS_ACTIVE` | - | - | yes | yes | Watch, Wear OS 6: make the installed FieldTick watch face the active one when you tap Use on the Watch faces page; asked at runtime, the faces can also be picked in the watch face picker. |
 <!-- END GENERATED: permissions -->

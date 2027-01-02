@@ -51,4 +51,13 @@ class MapLayerResourcesTest {
         assertThat(attribution).contains("CC BY 4.0")
         assertThat(app.getString(R.string.ft_protected_layer_description)).contains("Natura 2000")
     }
+
+    @Test
+    fun cuzkOverlayAttributionsCreditCuzkInEveryLanguage() {
+        val app: Application = ApplicationProvider.getApplicationContext()
+        assertThat(app.getString(R.string.ft_cadastre_attribution)).contains("© ČÚZK")
+        assertThat(app.getString(R.string.ft_contours_attribution)).contains("© ČÚZK")
+        assertThat(app.getString(R.string.ft_cadastre_layer_title)).isEqualTo("Cadastral parcels")
+        assertThat(app.getString(R.string.ft_contours_layer_title)).isEqualTo("Contour lines")
+    }
 }

@@ -1,7 +1,6 @@
 package app.fieldtick.map.ui
 
 import app.fieldtick.map.MapProxy
-import app.fieldtick.map.StyleComposer
 import app.fieldtick.map.geology.GeologyTiles
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -40,8 +39,7 @@ class GeologyMapPlugin : RasterOverlayPlugin() {
         ).installInto(style)
         if (style.getLayer(LAYER_ID) == null) {
             val layer = RasterLayer(LAYER_ID, SOURCE_ID).withProperties(PropertyFactory.rasterOpacity(opacity))
-            val relief = style.layers.map { it.id }.firstOrNull { it == StyleComposer.HILLSHADE_LAYER_ID || it == "${StyleComposer.DEM_SOURCE_ID}-layer" || it.startsWith("fieldtick-lidar") }
-            val anchor = relief ?: belowLayerId.takeIf { style.getLayer(it) != null }
+            val anchor = reliefAnchor(style, belowLayerId)
             if (anchor != null) style.addLayerBelow(layer, anchor) else style.addLayer(layer)
         }
     }

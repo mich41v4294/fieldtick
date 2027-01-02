@@ -8,11 +8,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -184,6 +187,31 @@ class MapLayersSheetPagesTest {
         compose.onNodeWithText("My data").performClick()
         compose.waitForIdle()
         assertThat(changed!!.sectionOpen(ProspectingSections.MY_DATA, true)).isFalse()
+    }
+
+    @Test fun `the cadastre and contour overlays are off by default and each has its own switch under Prospecting`() {
+        var changed: MapLayerPrefs? = null
+        val open = MapLayerPrefs(sections = mapOf(ProspectingSections.CADASTRE to true, ProspectingSections.CONTOURS to true))
+        show(layersOpen = true, prefs = open, onPrefs = { f -> changed = f(open) })
+        // Header and switch row carry the same title while the section is open.
+        compose.onAllNodesWithText("Cadastral parcels").assertCountEquals(2)
+        compose.onAllNodesWithText("Contour lines").assertCountEquals(2)
+        compose.onAllNodesWithText("Cadastral parcels").onLast().performScrollTo().performClick()
+        compose.waitForIdle()
+        assertThat(changed!!.cadastre).isTrue()
+        assertThat(changed!!.contours).isFalse()
+        changed = null
+        compose.onAllNodesWithText("Contour lines").onLast().performScrollTo().performClick()
+        compose.waitForIdle()
+        assertThat(changed!!.contours).isTrue()
+        assertThat(changed!!.cadastre).isFalse()
+    }
+
+    @Test fun `the cadastre section stays collapsed while the overlay is off`() {
+        show(layersOpen = true)
+        compose.onAllNodesWithText("Cadastral parcels").assertCountEquals(1)
+        compose.onAllNodesWithText("Contour lines").assertCountEquals(1)
+        compose.onNodeWithText("Cadastral parcels").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun `a collapsed section hides its rows`() {

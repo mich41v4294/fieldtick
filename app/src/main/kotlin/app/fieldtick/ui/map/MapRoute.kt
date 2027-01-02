@@ -142,10 +142,10 @@ import app.fieldtick.map.SavedCamera
 import app.fieldtick.map.StartFraming
 import app.fieldtick.map.ui.AttributionDialog
 import app.fieldtick.map.ui.CustomMapPlugin
-import app.fieldtick.map.protectedareas.ProtectedAreaSource
+import app.fieldtick.map.wms.WmsOverlayGroup
 import app.fieldtick.map.ui.GeologyMapPlugin
 import app.fieldtick.map.ui.HistoricImageryPlugin
-import app.fieldtick.map.ui.ProtectedAreasMapPlugin
+import app.fieldtick.map.ui.WmsOverlayMapPlugin
 import app.fieldtick.map.ui.HistoryHeatPlugin
 import app.fieldtick.map.ui.LidarMapPlugin
 import app.fieldtick.map.ui.MapCompassButton
@@ -187,7 +187,7 @@ import app.fieldtick.ui.map.layers.BaseMapPillButton
 import app.fieldtick.ui.map.layers.GeologyControls
 import app.fieldtick.ui.map.layers.HistoricControls
 import app.fieldtick.ui.map.layers.HistoricMapControl
-import app.fieldtick.ui.map.layers.ProtectedAreasControls
+import app.fieldtick.ui.map.layers.OverlaySwitchControls
 import app.fieldtick.ui.map.layers.LayerButtons
 import app.fieldtick.ui.map.layers.LayerControls
 import app.fieldtick.ui.map.layers.LayerSnapshot
@@ -1022,12 +1022,17 @@ internal fun MapContent(
     SideEffect { historicPlugin?.opacity = historicControls.opacity }
     // Czech protected areas (AOPK ČR): tiles only while it is on.
     val protectedOn = layerPrefs.protectedAreas
-    val protectedPlugin = remember(protectedOn) { if (protectedOn) ProtectedAreasMapPlugin() else null }
-    val plugins = remember(communityPlugins, lidarPlugin, customPlugin, optionalPlugins, historyPlugin, groupPlugin, coverage, terrain3d, revisitPlugin, peakPlugin, geologyPlugin, historicPlugin, protectedPlugin) {
+    val protectedPlugin = remember(protectedOn) { if (protectedOn) WmsOverlayMapPlugin(WmsOverlayGroup.PROTECTED_AREAS) else null }
+    // ČÚZK cadastral parcels and ZABAGED contour lines: thin lines that draw above the base map, the old imagery and the relief rasters.
+    val cadastreOn = layerPrefs.cadastre
+    val cadastrePlugin = remember(cadastreOn) { if (cadastreOn) WmsOverlayMapPlugin(WmsOverlayGroup.CADASTRE) else null }
+    val contoursOn = layerPrefs.contours
+    val contoursPlugin = remember(contoursOn) { if (contoursOn) WmsOverlayMapPlugin(WmsOverlayGroup.CONTOURS) else null }
+    val plugins = remember(communityPlugins, lidarPlugin, customPlugin, optionalPlugins, historyPlugin, groupPlugin, coverage, terrain3d, revisitPlugin, peakPlugin, geologyPlugin, historicPlugin, protectedPlugin, cadastrePlugin, contoursPlugin) {
         // The coverage plugin goes last: it draws on top and gets the taps first while an area is being drawn.
         // The geology overlay goes first: its layer sits lowest and its tap handler runs last, so everything else wins the tap.
         // The historic raster comes before the protected areas, so the protected-area hatching draws over old imagery.
-        listOfNotNull(geologyPlugin, historicPlugin, protectedPlugin) + listOf(terrain3d.mapPlugin) + communityPlugins + listOfNotNull(lidarPlugin) + customPlugin + optionalPlugins + historyPlugin + groupPlugin + revisitPlugin + peakPlugin + listOfNotNull(coverage?.plugin)
+        listOfNotNull(geologyPlugin, historicPlugin, protectedPlugin) + listOf(terrain3d.mapPlugin) + communityPlugins + listOfNotNull(lidarPlugin) + customPlugin + optionalPlugins + listOfNotNull(contoursPlugin, cadastrePlugin) + historyPlugin + groupPlugin + revisitPlugin + peakPlugin + listOfNotNull(coverage?.plugin)
     }
     val optionalAttributions = MapLayerProviders.enabled(layers.toLayerSelection())
         .filterNot { provider ->
@@ -1077,8 +1082,12 @@ internal fun MapContent(
     val geologyAttributions = if (geologyOn) listOf(Attribution(stringResource(R.string.ft_geo_attribution), "https://tiles.macrostrat.org/")) else emptyList()
     val historicLanguage = app.fieldtick.ui.map.layers.historicLanguage()
     val historicAttributions = historicEpoch?.let { listOf(Attribution(it.attribution.resolve(historicLanguage), it.attributionUrl)) }.orEmpty()
-    val protectedAttributions = if (protectedOn) listOf(Attribution(stringResource(R.string.ft_protected_attribution), ProtectedAreaSource.ATTRIBUTION_URL)) else emptyList()
-    val attributions = (community.attributions() + lidarAttributions + optionalAttributions + geologyAttributions + historicAttributions + protectedAttributions).distinct()
+    val protectedAttributions = if (protectedOn) listOf(Attribution(stringResource(R.string.ft_protected_attribution), WmsOverlayGroup.PROTECTED_AREAS.attributionUrl)) else emptyList()
+    val cuzkOverlayAttributions = buildList {
+        if (cadastreOn) add(Attribution(stringResource(R.string.ft_cadastre_attribution), WmsOverlayGroup.CADASTRE.attributionUrl))
+        if (contoursOn) add(Attribution(stringResource(R.string.ft_contours_attribution), WmsOverlayGroup.CONTOURS.attributionUrl))
+    }
+    val attributions = (community.attributions() + lidarAttributions + optionalAttributions + geologyAttributions + historicAttributions + protectedAttributions + cuzkOverlayAttributions).distinct()
     var showMapData by rememberSaveable { mutableStateOf(false) }
     // An area tool, the plan preview or the saved-areas list took over: the layers sheet makes room for it.
     LaunchedEffect(coverage?.ui?.mode, coverage?.ui?.areasOpen) {
@@ -1413,7 +1422,9 @@ internal fun MapContent(
                                 group = group,
                                 inOuting = inOuting,
                                 onImportGpx = { showLayers = false; onImportGpx() },
-                                protectedAreas = ProtectedAreasControls(protectedOn) { v -> onLayerPrefs { it.copy(protectedAreas = v) } },
+                                protectedAreas = OverlaySwitchControls(protectedOn) { v -> onLayerPrefs { it.copy(protectedAreas = v) } },
+                                cadastre = OverlaySwitchControls(cadastreOn) { v -> onLayerPrefs { it.copy(cadastre = v) } },
+                                contours = OverlaySwitchControls(contoursOn) { v -> onLayerPrefs { it.copy(contours = v) } },
                                 geology = GeologyControls(
                                     enabled = geologyOn,
                                     opacity = liveGeologyOpacity ?: layerPrefs.geologyOpacity,

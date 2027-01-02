@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Czech ČÚZK overlays: cadastral parcels and ZABAGED contour lines. -->
+<resources>
+    <string name="ft_cadastre_layer_title">Katastrální mapa</string>
+    <string name="ft_cadastre_layer_description">Hranice a čísla parcel z katastrální mapy ČÚZK: komu patří pozemek, na kterém stojíte. Jen Česko, jen online, viditelné zhruba od přiblížení 16. Nejde o právní dokument.</string>
+    <string name="ft_cadastre_attribution">Katastrální mapa: © ČÚZK</string>
+    <string name="ft_contours_layer_title">Vrstevnice</string>
+    <string name="ft_contours_layer_description">Vrstevnice ZABAGED z ČÚZK, kreslené nad mapou i historickými snímky. Jen Česko, jen online, viditelné zhruba od přiblížení 14.</string>
+    <string name="ft_contours_attribution">Vrstevnice (ZABAGED): © ČÚZK</string>
+</resources>

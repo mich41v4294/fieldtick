@@ -51,8 +51,6 @@ class MapProxy(
     private val reprojectUpstream: Call.Factory = upstream,
     /** Decodes and encodes the tiles the proxy itself reworks: warped historic maps and the collar cleaning of the archive years. */
     private val tileCodec: TileCodec = AndroidTileCodec,
-    /** True when a cached coverage probe found no imagery of the archive year (id) over the tile's area: its request is skipped. */
-    private val knownEmpty: (String, GeoBounds) -> Boolean = { id, bounds -> HistoricCoverageProbes.repository.isKnownEmpty(id, bounds) },
     private val clock: () -> Long = System::currentTimeMillis,
 ) : Interceptor {
 
@@ -211,12 +209,12 @@ class MapProxy(
 
     /**
      * The years of a grey period, fetched one by one through the paced client and merged ([ArchiveCompositor]). A year whose
-     * cached probe says "no data here" is not asked for; a year that fails is left out and the tile lives 30 s in MapLibre's
+     * year outside its footprint is not asked for; a year that fails is left out and the tile lives 30 s in MapLibre's
      * cache; when every year fails the tile is an error (MapLibre keeps what it had and retries).
      */
     private fun serveComposite(req: Request, route: Route.CompositeTile): Response {
-        val ids = route.members.filterNot { (id, _) -> knownEmpty(id, route.bounds) }
-        val composed = ArchiveCompositor(tileCodec) { url -> fetchTile(url) }.compose(ids.map { it.second })
+        // Only the static footprints prune the years: a coverage probe is too coarse to blank a tile that is cached for 30 days.
+        val composed = ArchiveCompositor(tileCodec) { url -> fetchTile(url) }.compose(route.members.map { it.second })
             ?: throw IOException("archive years unavailable")
         val body = composed.png ?: TRANSPARENT_PNG
         return Response.Builder()

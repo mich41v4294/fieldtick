@@ -5,6 +5,8 @@ import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -148,5 +150,29 @@ class HistoricCoverageTest {
         assertThat(job.await()).isTrue()
         assertThat(peak.get()).isEqualTo(2)
         assertThat(repo.noData(cell, listOf(year(2000)))).isEmpty()
+    }
+
+    @Test fun `nothing is probed where the archive years cannot draw yet`() {
+        assertThat(HistoricCoverage.cellOf(prague, 7.4)).isNull()
+        assertThat(HistoricCoverage.cellOf(prague, 7.5)).isNotNull()
+    }
+
+    @Test fun `a probe cancelled while running or waiting releases its claims so the year is probed again`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val calls = AtomicInteger()
+        var block = true
+        val repo = HistoricCoverageRepository({
+            calls.incrementAndGet()
+            if (block) gate.await()
+            tile(true)
+        }, clock, maxInFlight = 1)
+        val epochs = listOf(year(2000), year(2004))
+        val job = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { repo.probe(cell, epochs) }
+        // One request runs, the other waits for the permit; both keys are claimed.
+        job.cancelAndJoin()
+        block = false
+        assertThat(repo.probe(cell, epochs)).isTrue()
+        assertThat(repo.lookup("cuzk-2000", cell)).isTrue()
+        assertThat(repo.lookup("cuzk-2004", cell)).isTrue()
     }
 }

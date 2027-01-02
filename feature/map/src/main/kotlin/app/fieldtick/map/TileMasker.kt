@@ -176,7 +176,8 @@ object TileMasker {
      *
      * Trade-off: the test is per image. A collar that reaches the tile edge with no transparent pixel in this tile (its no-data
      * neighbour is in the next tile) stays as a dark sliver, except that an image that is near-black throughout counts as
-     * collar and is cleared whole (a real photo tile is never black end to end). Returns how many pixels were made transparent.
+     * collar and is cleared whole (a real photo tile is never black end to end). Known limitation: a tile whose edge cuts through
+     * a collar band keeps a sliver, and in a grey composite ([composeLayers]) that sliver can cover a lower-priority year. Returns how many pixels were made transparent.
      */
     fun keyCollar(argb: IntArray, width: Int, height: Int, maxLevel: Int = COLLAR_MAX_LEVEL): Int {
         val n = width * height

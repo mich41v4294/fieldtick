@@ -45,9 +45,13 @@ object HistoricCoverage {
     /** A view over more than this many cells on an axis (a huge screen at low zoom) is not probed: its years stay listed. */
     const val MAX_SPAN = 3
 
-    /** The cell of a view at map [zoom], or null when it is invalid or spans too many cells to probe. */
+    /** Where the archive years start to draw (their source minZoom): nothing is probed further out. */
+    private val minArchiveZoom: Int by lazy { HistoricImagery.EPOCHS.filter { isProbed(it) }.minOfOrNull { it.source.minZoom } ?: MIN_GRID_ZOOM }
+
+    /** The cell of a view at map [zoom], or null when it is invalid, too far out for the archive years to draw, or spans too many cells to probe. */
     fun cellOf(bounds: GeoBounds?, zoom: Double?): CoverageCell? {
         if (bounds == null || !bounds.isValid || zoom == null || !zoom.isFinite()) return null
+        if (zoom < minArchiveZoom - HistoricImagery.ZOOM_TOLERANCE) return null
         val z = maxOf(MIN_GRID_ZOOM, floor(zoom).toInt() - GRID_ZOOM_OFFSET)
         val cell = CoverageCell(
             z,
@@ -120,16 +124,6 @@ class HistoricCoverageRepository(
         } else entry.covered
     }
 
-    /** True when a cached probe of [epochId] over a cell that contains all of [bounds] found no imagery there. */
-    fun isKnownEmpty(epochId: String, bounds: GeoBounds): Boolean = synchronized(lock) {
-        val now = clock.nowMs()
-        answers.entries.any { (k, v) ->
-            k.id == epochId && !v.covered && now - v.atMs <= ttlMs && k.cell.bounds.let {
-                it.south <= bounds.south && it.north >= bounds.north && it.west <= bounds.west && it.east >= bounds.east
-            }
-        }
-    }
-
     /** The ids of [epochs] known to have no imagery in [cell]. */
     fun noData(cell: CoverageCell, epochs: List<HistoricEpoch>): Set<String> =
         epochs.filter { lookup(it.id, cell) == false }.mapTo(HashSet()) { it.id }
@@ -139,10 +133,20 @@ class HistoricCoverageRepository(
      * when at least one answer is new (the caller then recomputes the timeline). Cancellation stops the requests.
      */
     suspend fun probe(cell: CoverageCell, epochs: List<HistoricEpoch>): Boolean {
+        val claimed = ArrayList<Key>()
+        // Every claimed key is released however this ends (done, failed or cancelled before the requests even start).
+        try {
+            return probeClaimed(cell, epochs, claimed)
+        } finally {
+            synchronized(lock) { inFlight.removeAll(claimed.toSet()) }
+        }
+    }
+
+    private suspend fun probeClaimed(cell: CoverageCell, epochs: List<HistoricEpoch>, claimed: MutableList<Key>): Boolean {
         val todo = epochs.mapNotNull { e ->
             val url = HistoricCoverage.probeUrl(e, cell) ?: return@mapNotNull null
             val key = Key(e.id, cell)
-            val claimed = synchronized(lock) {
+            val won = synchronized(lock) {
                 val failed = failedAt[key]
                 when {
                     lookup(e.id, cell) != null -> false
@@ -150,18 +154,12 @@ class HistoricCoverageRepository(
                     else -> inFlight.add(key)
                 }
             }
-            if (claimed) key to url else null
+            if (won) { claimed += key; key to url } else null
         }
         if (todo.isEmpty()) return false
         return coroutineScope {
             todo.map { (key, url) ->
-                async {
-                    try {
-                        permits.withPermit { probeOne(key, url) }
-                    } finally {
-                        synchronized(lock) { inFlight.remove(key) }
-                    }
-                }
+                async { permits.withPermit { probeOne(key, url) } }
             }.map { it.await() }.any { it }
         }
     }

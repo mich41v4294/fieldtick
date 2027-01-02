@@ -88,8 +88,9 @@ between a number and its unit. It does not check wording, so check new strings a
 | terrain relief / hillshade | stínovaný reliéf | tieňovaný reliéf | |
 | Terrain & LIDAR | Terén a LIDAR | Terén a LIDAR | Hungary's contour-derived 25 m DEM derivative is credited as Terrain, not LIDAR; PL and DE products are LIDAR-derived. |
 | tourist map | turistická mapa | turistická mapa | |
-| Prospecting layers (Map tab: what I measured, plan and others share) | Prospekční vrstvy | Prospekčné vrstvy | Adjective form ("prospekční práce"), not "Vrstvy prospekce". The page switch says Prospekce / Prospekcia. |
-| Base map (Map tab: Topo, Standard, Satellite, Tourist) | Podkladová mapa | Podkladová mapa | Tiles: Topografická / Standardní / Satelitní / Turistická (sk: Topografická / Štandardná / Satelitná / Turistická). |
+| Map style (Map tab: a preset of background and layers) | Styl mapy | Štýl mapy | Presets: Terénní práce / Prospekce / Historie / Terén / Záření (sk: Terénna práca / Prospekcia / História / Terén / Žiarenie). User action: Uložit / Uložiť, Obnovit / Obnoviť styl. |
+| Advanced: all layers (Map tab: layers by purpose) | Pokročilé: všechny vrstvy | Pokročilé: všetky vrstvy | Groups: Terén, Geologie a radiace, Příroda a pozemky, Komunita, Moje data. |
+| Background (Map tab: Topo, Standard, Satellite, Tourist, Historic) | Podklad | Podklad | Tiles: Topografická / Standardní / Satelitní / Turistická (sk: Topografická / Štandardná / Satelitná / Turistická). |
 | quick switches (chips under the Map top bar) | rychlé přepínače | rýchle prepínače | |
 | legend (Map tab) | legenda | legenda | |
 | layer loading / ready | načítání / připraveno | načítavanie / pripravené | |

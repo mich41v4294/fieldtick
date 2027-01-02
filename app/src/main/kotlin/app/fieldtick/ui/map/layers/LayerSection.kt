@@ -46,7 +46,7 @@ internal fun LayerId.labelRes(): Int = titleRes()
 internal fun LayerId.label(): String = stringResource(labelRes())
 
 /**
- * A collapsible group of the Prospecting page: `Title  "2 of 4 on"  [chevron]`. The header is one button with the expanded state
+ * A collapsible group of the Advanced screen: `Title  "2 of 4 on"  [chevron]`. The header is one button with the expanded state
  * spoken ("Expanded"); the summary moves under the title when the font is large (the row wraps instead of clipping).
  */
 @Composable

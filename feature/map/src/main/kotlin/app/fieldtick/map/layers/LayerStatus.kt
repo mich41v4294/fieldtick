@@ -33,9 +33,6 @@ data class LayerEntry(
 
     /** On and listed, but nothing of it is drawn right now. */
     val notShowing: Boolean get() = on && listed && status != LayerStatus.ON_VISIBLE
-
-    /** Zoom level to zoom in to, for [LayerStatus.ON_OUT_OF_ZOOM]. */
-    val zoomIn: Int? get() = if (status == LayerStatus.ON_OUT_OF_ZOOM) def.zoom.min else null
 }
 
 /** The evaluated layers of one view. Backgrounds are included: the chosen one is on, the others off. */
@@ -55,9 +52,6 @@ class LayerReport(val background: LayerId, private val entries: Map<LayerId, Lay
     /** Layers to list for one purpose (hidden CZ-only layers are left out). */
     fun listed(purpose: LayerPurpose): List<LayerEntry> =
         entries.values.filter { it.def.purpose == purpose && it.listed }
-
-    /** "n on / m listed" of a purpose group. */
-    fun onIn(purpose: LayerPurpose): Int = listed(purpose).count { it.on }
 }
 
 /** The status engine: pure rules, no Android. */
@@ -88,7 +82,7 @@ object LayerStatusEngine {
             val status = when {
                 !isOn(def) -> LayerStatus.OFF
                 !here -> LayerStatus.ON_OUT_OF_COVERAGE
-                zoom != null && zoom < def.zoom.min -> LayerStatus.ON_OUT_OF_ZOOM
+                zoom != null && !def.zoom.admits(zoom) -> LayerStatus.ON_OUT_OF_ZOOM
                 else -> LayerStatus.ON_VISIBLE
             }
             def.id to LayerEntry(def, status, here)

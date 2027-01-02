@@ -7,20 +7,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Architecture
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Flare
-import androidx.compose.material.icons.rounded.Forest
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Gradient
 import androidx.compose.material.icons.rounded.Landscape
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Satellite
-import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.SquareFoot
 import androidx.compose.material.icons.rounded.Terrain
 import androidx.compose.material.icons.rounded.Texture
@@ -44,14 +44,14 @@ internal fun LayerId.icon(): ImageVector = when (this) {
     LayerId.BG_SATELLITE -> Icons.Rounded.Satellite
     LayerId.BG_TOURIST -> Icons.Rounded.Hiking
     LayerId.BG_HISTORIC -> Icons.Rounded.History
-    LayerId.RELIEF -> Icons.Rounded.GridOn
-    LayerId.LIDAR -> Icons.Rounded.Layers
+    LayerId.RELIEF -> Icons.Rounded.Gradient
+    LayerId.LIDAR -> Icons.Rounded.Sensors
     LayerId.TERRAIN_3D -> Icons.Rounded.ViewInAr
     LayerId.GEOLOGY -> Icons.Rounded.Landscape
     LayerId.PROTECTED -> Icons.Rounded.Park
     LayerId.CADASTRE -> Icons.Rounded.SquareFoot
     LayerId.CONTOURS -> Icons.Rounded.Architecture
-    LayerId.ZHAVA -> Icons.Rounded.Whatshot
+    LayerId.ZHAVA -> Icons.Rounded.LocalFireDepartment
     LayerId.SAFECAST -> Icons.Rounded.Public
     LayerId.BFS -> Icons.Rounded.Radar
     LayerId.TRACK -> Icons.Rounded.Route
@@ -60,7 +60,7 @@ internal fun LayerId.icon(): ImageVector = when (this) {
     LayerId.HISTORY_HEAT -> Icons.Rounded.Whatshot
     LayerId.COVERAGE -> Icons.Rounded.Texture
     LayerId.GROUP -> Icons.Rounded.Groups
-    LayerId.IMPORTED -> Icons.Rounded.Map
+    LayerId.IMPORTED -> Icons.Rounded.UploadFile
 }
 
 @StringRes
@@ -98,15 +98,6 @@ internal fun LayerPurpose.titleRes(): Int = when (this) {
     LayerPurpose.NATURE_LAND -> R.string.ft_map_group_nature
     LayerPurpose.COMMUNITY -> R.string.ft_map_section_community
     LayerPurpose.MY_DATA -> R.string.ft_map_section_mydata
-}
-
-internal fun LayerPurpose.icon(): ImageVector = when (this) {
-    LayerPurpose.BACKGROUND -> Icons.Rounded.Layers
-    LayerPurpose.TERRAIN -> Icons.Rounded.Terrain
-    LayerPurpose.GEOLOGY_RADIATION -> Icons.Rounded.Science
-    LayerPurpose.NATURE_LAND -> Icons.Rounded.Forest
-    LayerPurpose.COMMUNITY -> Icons.Rounded.Language
-    LayerPurpose.MY_DATA -> Icons.Rounded.Place
 }
 
 @StringRes

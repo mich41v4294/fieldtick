@@ -38,7 +38,7 @@ import app.fieldtick.designsystem.LocalGloveMode
 
 /**
  * One tap from the map: the pinned layers as filter chips (selected = on, with a check so colour is never the only cue) and a
- * trailing button that opens the Prospecting page. Scrolls sideways, never wraps. Draw it only when [chips] is not empty.
+ * trailing button that opens the layers sheet. Scrolls sideways, never wraps. Draw it only when [chips] is not empty.
  */
 @Composable
 internal fun QuickChipRow(

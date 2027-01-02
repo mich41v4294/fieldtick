@@ -12,7 +12,7 @@ import app.fieldtick.model.LevelPalette
  *  - the detector's last-heard marker, which IS the "connection lost" level colour and therefore comes from [LevelPalette]
  *    (light variant: the marker sits on a light base map or on the schematic, both read as light surfaces).
  * Dose bands and heat layers use [DoseColorScale]/[LevelPalette]; the base-map tile thumbnails are drawn swatches (see
- * `BaseMapPage`), not part of this table.
+ * `TilePreview` in the layers sheet), not part of this table.
  */
 object MapPalette {
     /** The position dot, accuracy disc and the guide line to a find. */

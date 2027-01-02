@@ -28,7 +28,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * The "Map layers" window on the Map tab: a non-modal pull-down sheet (shared PullDownSheet) that
  * closes on a pull-down of its handle, on a tap on the map away from it, and on the Layers button
- * itself — without blocking the map underneath. (The Layers button is the Prospecting layers button now; Base map has its own.)
+ * itself — without blocking the map underneath. (The one Layers button opens the sheet.)
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

@@ -1,6 +1,7 @@
 package app.fieldtick.designsystem
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -22,12 +23,16 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+
+/** Most small layer icons a [FtStyleCard] draws; the rest is a "+N" chip. */
+const val FT_STYLE_CARD_MAX_ICONS = 5
 
 /**
- * A preset card: a [title] with its [icon], a one-line [summary] ("Topo · 3 layers"), a row of small [layerIcons] (decorative;
- * the summary says the count) and, when the map differs from the preset, a [badge] ("+3 changes"). The selected card is filled and
- * outlined. The whole card is one selectable target; [selectedDescription] is the spoken state.
+ * A preset card: a [title] with its [icon], a one-line [summary] ("Topo · 3 layers"), a row of small [layerIcons] (decorative; at most
+ * [FT_STYLE_CARD_MAX_ICONS], then a "+N" chip) and, when the map differs from the preset, a [badge] ("+3 changes"). The selected card
+ * is filled and outlined. The whole card is one target: a selectable radio option, or with [action] a plain button (an entry such as
+ * "Save current", never selected). [description] is the spoken name (default: title, summary, badge); [selectedDescription] is the
+ * spoken state. Give the cards of one row the same height with `IntrinsicSize.Min` on the row and `fillMaxHeight()` on each card.
  */
 @Composable
 fun FtStyleCard(
@@ -40,17 +45,25 @@ fun FtStyleCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     badge: String? = null,
+    description: String? = null,
+    action: Boolean = false,
 ) {
     val glove = LocalGloveMode.current
+    val spoken = description?.let { d -> listOfNotNull(d, badge).joinToString(", ") } ?: listOfNotNull(title, summary, badge).joinToString(", ")
+    val press = if (action) {
+        Modifier.clickable(role = Role.Button, onClick = onClick)
+    } else {
+        Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+    }
     Surface(
         shape = MaterialTheme.shapes.extraLarge,
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        border = if (selected) BorderStroke(FtSize.outlineSelected, MaterialTheme.colorScheme.primary) else null,
         modifier = modifier
             .heightIn(min = if (glove) FtSize.touchGlove else FtSize.touch)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .then(press)
             .semantics(mergeDescendants = true) {
-                contentDescription = listOfNotNull(title, summary, badge).joinToString(", ")
+                contentDescription = spoken
                 if (selected) stateDescription = selectedDescription
             },
     ) {
@@ -61,8 +74,13 @@ fun FtStyleCard(
             }
             Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (layerIcons.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s), verticalArrangement = Arrangement.spacedBy(FtSpacing.xs)) {
-                    layerIcons.forEach { Icon(it, null, Modifier.size(FtSize.iconSmall), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(FtSpacing.s),
+                    verticalArrangement = Arrangement.spacedBy(FtSpacing.xs),
+                ) {
+                    layerIcons.take(FT_STYLE_CARD_MAX_ICONS).forEach { Icon(it, null, Modifier.size(FtSize.iconSmall), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    val more = layerIcons.size - FT_STYLE_CARD_MAX_ICONS
+                    if (more > 0) FtTag("+$more", compact = true)
                 }
             }
             if (badge != null) FtTag(badge, tone = FtTone.Warn, icon = null)

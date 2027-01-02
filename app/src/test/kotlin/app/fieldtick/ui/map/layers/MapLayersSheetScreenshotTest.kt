@@ -34,7 +34,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The map's layers window (styles and Advanced) in light, dark, Czech and at font scale 2.0, in Czechia and abroad, plus the Map tab with the quick
+ * The map's layers window (styles and Advanced) in light, dark, Czech, Czech and Slovak at font scale 1.5, and at font scale 2.0, in Czechia and abroad, plus the Map tab with the quick
  * chips and the Legend pill. Capture only: nothing here is compared against recorded images (record with
  * `-Proborazzi.test.record=true --tests '*MapLayersSheetScreenshotTest*'` when the design is final).
  */
@@ -107,6 +107,8 @@ class MapLayersSheetScreenshotTest {
     @Test fun styles() = shoot("styles", true, LayersScreen.STYLES)
     @Test fun stylesDark() = shoot("styles_dark", true, LayersScreen.STYLES, dark = true)
     @Test fun stylesCs() = shoot("styles_cs", true, LayersScreen.STYLES, qualifiers = "+cs")
+    @Test fun stylesCsFont15() = shoot("styles_cs_font15", true, LayersScreen.STYLES, qualifiers = "+cs", fontScale = 1.5f, prefs = terrainOn, view = prague)
+    @Test fun stylesSkFont15() = shoot("styles_sk_font15", true, LayersScreen.STYLES, qualifiers = "+sk", fontScale = 1.5f, prefs = terrainOn, view = prague)
     @Test fun stylesFont20() = shoot("styles_font20", true, LayersScreen.STYLES, fontScale = 2f)
     @Test fun stylesWithChanges() = shoot("styles_changes", true, LayersScreen.STYLES, prefs = terrainOn, view = prague)
     @Test fun stylesAbroad() = shoot("styles_abroad", true, LayersScreen.STYLES, prefs = terrainOn, view = vienna)

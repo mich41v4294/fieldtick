@@ -40,10 +40,16 @@ sealed interface LayerCoverage {
     data object Lidar : LayerCoverage
 }
 
-/** Zoom levels a layer has data for; zooming out beyond [min] shows nothing, zooming in beyond [max] over-zooms the last level. */
-data class ZoomWindow(val min: Int, val max: Int) {
+/**
+ * The first zoom level a layer has data for; zooming out below [min] shows nothing (zooming in over-zooms the last level, which is
+ * fine). The MapLibre zoom is fractional, so a layer already draws from [min] minus [HistoricImagery.ZOOM_TOLERANCE] (see [admits]).
+ */
+data class ZoomWindow(val min: Int) {
+    /** Whether the layer draws at the (fractional) camera [zoom]. */
+    fun admits(zoom: Double): Boolean = zoom >= min - HistoricImagery.ZOOM_TOLERANCE
+
     companion object {
-        val ANY = ZoomWindow(0, 22)
+        val ANY = ZoomWindow(0)
     }
 }
 
@@ -110,6 +116,13 @@ object LayerCatalog {
     private val CZ_SK = LayerCoverage.Countries(listOf("cz", "sk"))
     private val DE = LayerCoverage.Countries(listOf("de"))
 
+    /**
+     * First zoom of the two viewport-loaded community sources. `:feature:map` cannot see the source modules, so these mirror
+     * `SafecastRepository.MIN_ZOOM` and `BfsRepository.MIN_ZOOM`; `LayerCatalogZoomSyncTest` (in `:app`) fails when they drift.
+     */
+    const val SAFECAST_MIN_ZOOM = 11
+    const val BFS_MIN_ZOOM = 7
+
     /** Zoom from which the historic epochs have tiles (lowest of the catalogue). */
     private val historicMinZoom: Int get() = HistoricImagery.EPOCHS.minOfOrNull { it.source.minZoom } ?: 8
 
@@ -117,23 +130,23 @@ object LayerCatalog {
         bg(LayerId.BG_TOPO),
         bg(LayerId.BG_STANDARD),
         bg(LayerId.BG_SATELLITE),
-        bg(LayerId.BG_TOURIST, ZoomWindow(0, 17)),
-        LayerDef(LayerId.BG_HISTORIC, LayerPurpose.BACKGROUND, LayerKind.BACKGROUND, CZ, ZoomWindow(historicMinZoom, 18), DrawBand.HISTORIC, hideOutsideCoverage = true, hasOpacity = true),
+        bg(LayerId.BG_TOURIST, ZoomWindow(0)),
+        LayerDef(LayerId.BG_HISTORIC, LayerPurpose.BACKGROUND, LayerKind.BACKGROUND, CZ, ZoomWindow(historicMinZoom), DrawBand.HISTORIC, hideOutsideCoverage = true, hasOpacity = true),
 
-        LayerDef(LayerId.RELIEF, LayerPurpose.TERRAIN, LayerKind.RASTER_OVERLAY, LayerCoverage.World, ZoomWindow(0, 12), DrawBand.RELIEF),
-        LayerDef(LayerId.LIDAR, LayerPurpose.TERRAIN, LayerKind.RASTER_OVERLAY, LayerCoverage.Lidar, ZoomWindow(LIDAR_MIN_ZOOM, 18), DrawBand.LIDAR, hasOpacity = true),
+        LayerDef(LayerId.RELIEF, LayerPurpose.TERRAIN, LayerKind.RASTER_OVERLAY, LayerCoverage.World, ZoomWindow(0), DrawBand.RELIEF),
+        LayerDef(LayerId.LIDAR, LayerPurpose.TERRAIN, LayerKind.RASTER_OVERLAY, LayerCoverage.Lidar, ZoomWindow(LIDAR_MIN_ZOOM), DrawBand.LIDAR, hasOpacity = true),
         LayerDef(LayerId.TERRAIN_3D, LayerPurpose.TERRAIN, LayerKind.DATA_LAYER, LayerCoverage.World, ZoomWindow.ANY, DrawBand.RELIEF),
 
-        LayerDef(LayerId.GEOLOGY, LayerPurpose.GEOLOGY_RADIATION, LayerKind.RASTER_OVERLAY, LayerCoverage.World, ZoomWindow(0, 14), DrawBand.UNDER_RELIEF, hasOpacity = true),
+        LayerDef(LayerId.GEOLOGY, LayerPurpose.GEOLOGY_RADIATION, LayerKind.RASTER_OVERLAY, LayerCoverage.World, ZoomWindow(0), DrawBand.UNDER_RELIEF, hasOpacity = true),
 
         wms(LayerId.PROTECTED, WmsOverlayGroup.PROTECTED_AREAS, DrawBand.UNDER_RELIEF),
         wms(LayerId.CADASTRE, WmsOverlayGroup.CADASTRE, DrawBand.ABOVE_RELIEF),
         wms(LayerId.CONTOURS, WmsOverlayGroup.CONTOURS, DrawBand.ABOVE_RELIEF),
 
         LayerDef(LayerId.ZHAVA, LayerPurpose.COMMUNITY, LayerKind.DATA_LAYER, CZ_SK, ZoomWindow.ANY, DrawBand.COMMUNITY, hideOutsideCoverage = true),
-        LayerDef(LayerId.SAFECAST, LayerPurpose.COMMUNITY, LayerKind.DATA_LAYER, LayerCoverage.World, ZoomWindow.ANY, DrawBand.COMMUNITY),
+        LayerDef(LayerId.SAFECAST, LayerPurpose.COMMUNITY, LayerKind.DATA_LAYER, LayerCoverage.World, ZoomWindow(SAFECAST_MIN_ZOOM), DrawBand.COMMUNITY),
         // Germany only, but not hidden abroad: it is the one source a user may want to know about ("not in view").
-        LayerDef(LayerId.BFS, LayerPurpose.COMMUNITY, LayerKind.DATA_LAYER, DE, ZoomWindow(7, 22), DrawBand.COMMUNITY),
+        LayerDef(LayerId.BFS, LayerPurpose.COMMUNITY, LayerKind.DATA_LAYER, DE, ZoomWindow(BFS_MIN_ZOOM), DrawBand.COMMUNITY),
 
         data(LayerId.TRACK, pinnable = true),
         data(LayerId.FINDS, pinnable = true),
@@ -155,13 +168,11 @@ object LayerCatalog {
     /** The layers a style sets on or off. */
     val styled: List<LayerDef> = overlays.filter { it.styled }
 
-    fun inPurpose(p: LayerPurpose): List<LayerDef> = all.filter { it.purpose == p }
-
-    private fun bg(id: LayerId, zoom: ZoomWindow = ZoomWindow(0, 18)) =
+    private fun bg(id: LayerId, zoom: ZoomWindow = ZoomWindow(0)) =
         LayerDef(id, LayerPurpose.BACKGROUND, LayerKind.BACKGROUND, LayerCoverage.World, zoom, DrawBand.BACKGROUND)
 
     private fun wms(id: LayerId, group: WmsOverlayGroup, band: DrawBand) =
-        LayerDef(id, LayerPurpose.NATURE_LAND, LayerKind.RASTER_OVERLAY, CZ, ZoomWindow(group.minZoom, group.maxZoom), band, hideOutsideCoverage = true)
+        LayerDef(id, LayerPurpose.NATURE_LAND, LayerKind.RASTER_OVERLAY, CZ, ZoomWindow(group.minZoom), band, hideOutsideCoverage = true)
 
     private fun data(id: LayerId, pinnable: Boolean = false, styled: Boolean = true) =
         LayerDef(id, LayerPurpose.MY_DATA, LayerKind.DATA_LAYER, LayerCoverage.World, ZoomWindow.ANY, DrawBand.DATA, pinnable = pinnable, styled = styled)

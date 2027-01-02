@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import app.fieldtick.designsystem.FieldTickPalettes
@@ -106,7 +108,7 @@ class MapLayersSheetPagesTest {
         compose.waitForIdle()
         compose.onNodeWithText("Map style").assertIsDisplayed()
         compose.onNodeWithContentDescription("Field", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Save current").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Save current style").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Advanced: all layers").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("ft_map_sheet").assertExists()
     }
@@ -152,9 +154,10 @@ class MapLayersSheetPagesTest {
 
     @Test fun `after a change the active card counts the changes and offers reset and save`() {
         show(layersOpen = true, prefs = MapLayerPrefs(activeStyle = "field", lidar = true, geology = true))
-        compose.onNodeWithText("+2 changes").assertIsDisplayed()
-        compose.onNodeWithText("Field + 2 changes").assertIsDisplayed()
-        compose.onNodeWithText("Reset to style").assertIsDisplayed()
+        // The badge on the card and the header both say how far the map moved from the style; neither repeats the style name.
+        compose.onAllNodesWithText("+2 changes").assertCountEquals(2)
+        compose.onNodeWithText("Field + 2 changes").assertDoesNotExist()
+        compose.onNodeWithText("Restore style").assertIsDisplayed()
         compose.onNodeWithText("Save as my style").assertIsDisplayed()
     }
 
@@ -162,7 +165,7 @@ class MapLayersSheetPagesTest {
         var changed: MapLayerPrefs? = null
         val before = MapLayerPrefs(activeStyle = "field", lidar = true)
         show(layersOpen = true, prefs = before, onPrefs = { f -> changed = f(before) })
-        compose.onNodeWithText("Reset to style").performClick()
+        compose.onNodeWithText("Restore style").performClick()
         compose.waitForIdle()
         assertThat(changed!!.lidar).isFalse()
         assertThat(changed!!.activeStyle).isEqualTo("field")
@@ -170,16 +173,50 @@ class MapLayersSheetPagesTest {
 
     @Test fun `the Save current card is offered while there is room for more own styles`() {
         show(layersOpen = true)
-        compose.onNodeWithText("Save current").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Save current style").performScrollTo().assertIsDisplayed()
     }
 
-    @Test fun `no Save current card once the limit of own styles is reached`() {
-        val full = app.fieldtick.map.layers.LayerStyles.encode(
-            (1..app.fieldtick.map.layers.LayerStyles.MAX_USER_STYLES).map { app.fieldtick.map.layers.LayerStyle("u$it", app.fieldtick.map.layers.LayerId.BG_TOPO, emptySet(), "Mine $it") },
-        )
-        show(layersOpen = true, prefs = MapLayerPrefs(userStyles = full))
+    private fun limitStyles() = app.fieldtick.map.layers.LayerStyles.encode(
+        (1..app.fieldtick.map.layers.LayerStyles.MAX_USER_STYLES).map { app.fieldtick.map.layers.LayerStyle("u$it", app.fieldtick.map.layers.LayerId.BG_TOPO, emptySet(), "Mine $it") },
+    )
+
+    @Test fun `the Save current card is an action button, not a radio option`() {
+        show(layersOpen = true)
+        compose.onNodeWithText("Save current style").performScrollTo()
+            .assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Button))
+            .assert(androidx.compose.ui.test.SemanticsMatcher.keyNotDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected))
+    }
+
+    @Test fun `style cards are named with their background, layer count and selected state`() {
+        show(layersOpen = true)
+        compose.onNodeWithContentDescription("Field, Topo background, 3 layers").assertIsSelected()
+        compose.onNodeWithContentDescription("Prospecting, Topo background, 6 layers").assertIsNotSelected()
+    }
+
+    @Test fun `at the limit of own styles Save current is still offered and can only overwrite`() {
+        var changed: MapLayerPrefs? = null
+        val before = MapLayerPrefs(userStyles = limitStyles(), lidar = true)
+        show(layersOpen = true, prefs = before, onPrefs = { f -> changed = f(before) })
         compose.onNodeWithContentDescription("Mine 6", substring = true).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Save current").assertDoesNotExist()
+        compose.onNodeWithText("Save current style").performScrollTo()
+        compose.onNodeWithText("Save current style").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("New style").assertDoesNotExist()
+        compose.onNodeWithText("Overwrite “Mine 1”").assertExists()
+        compose.onNodeWithText("Overwrite “Mine 3”").performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitForIdle()
+        val styles = app.fieldtick.map.layers.LayerStyles.decode(changed!!.userStyles)
+        assertThat(styles).hasSize(app.fieldtick.map.layers.LayerStyles.MAX_USER_STYLES)
+        assertThat(styles.first { it.id == "u3" }.layers).contains(app.fieldtick.map.layers.LayerId.LIDAR)
+        assertThat(styles.first { it.id == "u3" }.name).isEqualTo("Mine 3")
+        assertThat(changed!!.activeStyle).isEqualTo("u3")
+    }
+
+    @Test fun `Czech only layers hidden abroad come with a hint that they stay on`() {
+        show(layersOpen = true, screen = LayersScreen.ADVANCED, prefs = MapLayerPrefs(cadastre = true), view = vienna)
+        compose.onNodeWithText("Some layers only cover Czechia", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Cadastral parcels").assertDoesNotExist()
     }
 
     @Test fun `a user style shows its card with rename and delete`() {
@@ -204,7 +241,7 @@ class MapLayersSheetPagesTest {
         show(layersOpen = true, prefs = MapLayerPrefs(cadastre = true), view = prague)
         compose.onNodeWithText("Overlays").assertIsDisplayed()
         compose.onNodeWithText("4 on").assertIsDisplayed()
-        compose.onNodeWithText("Cadastral parcels: Zoom in to see it (from zoom 16)").assertIsDisplayed()
+        compose.onNodeWithText("Cadastral parcels – Zoom in to see it (from zoom 16)").assertIsDisplayed()
     }
 
     // ---- advanced screen: background

@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Historic imagery layer: old orthophotos and military survey maps on a timeline (Layers sheet and the map control). -->
 <resources>
-    <string name="ft_hist_title">Historic imagery</string>
-    <string name="ft_hist_description">Aerial photos and old maps of Czechia: military surveys from 1836, the 1950s aerial photos and photos from 1998 to today (ČÚZK, CENIA). Pick a year on the timeline. Online only; tiles you viewed stay cached for a while.</string>
     <string name="ft_hist_timeline_label">Imagery year</string>
     <string name="ft_hist_empty">No historic imagery for this area yet. It is available in Czechia.</string>
     <string name="ft_hist_opacity">Historic imagery opacity: %1$d&#160;%%</string>

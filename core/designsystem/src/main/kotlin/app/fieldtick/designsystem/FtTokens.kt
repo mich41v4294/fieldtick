@@ -56,6 +56,14 @@ object FtSize {
     /** Drag handle of a bottom sheet (modal or over the map): bar width, bar height and the tappable strip around it. */
     val sheetHandleWidth: Dp = 36.dp
     val sheetHandleHeight: Dp = 4.dp
+    /** Outline of a picture tile or preset card: resting and selected. */
+    val outline: Dp = 1.dp
+    val outlineSelected: Dp = 2.dp
+    /** Smallest preview picture of a [FtThumbTile] (the tile adds its label), and in glove mode. */
+    val thumbPreview: Dp = 68.dp
+    val thumbPreviewGlove: Dp = 84.dp
+    /** Preview picture of a wide (full-width row) [FtThumbTile]. */
+    val thumbPreviewWide: Dp = 64.dp
 }
 
 /**

@@ -63,7 +63,7 @@ not part of a style either.
 | Prospecting | Topo | geology, LiDAR, relief, track, finds, survey heat |
 | History | Historic | track, finds |
 | Terrain | Satellite | LiDAR, relief, 3D, contours |
-| Radiation | Standard | Žhavá místa, Safecast, BfS, history heat, finds, relief |
+| Radiation | Topo | Žhavá místa, Safecast, BfS, history heat, finds, relief |
 
 The highlighted card is the style applied last (`mapActiveStyle`), or the one the map matches exactly. "+N changes" counts the
 differences the user can see (hidden Czech layers abroad are not counted); "Reset to style" applies it again; "Save as my style" stores

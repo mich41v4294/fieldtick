@@ -17,10 +17,6 @@
     </plurals>
     <string name="ft_map_header_not_showing">%1$d not showing here</string>
     <string name="ft_map_header_join">%1$s · %2$s</string>
-    <plurals name="ft_map_header_style_changes">
-        <item quantity="one">%1$s + %2$d change</item>
-        <item quantity="other">%1$s + %2$d changes</item>
-    </plurals>
 
     <string name="ft_map_style_field">Field</string>
     <string name="ft_map_style_prospecting">Prospecting</string>
@@ -28,6 +24,10 @@
     <string name="ft_map_style_terrain">Terrain</string>
     <string name="ft_map_style_radiation">Radiation</string>
     <string name="ft_map_style_summary">%1$s · %2$s</string>
+    <string name="ft_map_style_desc">%1$s, %2$s background, %3$s</string>
+    <string name="ft_map_style_save_new">New style</string>
+    <string name="ft_map_style_overwrite">Overwrite “%1$s”</string>
+    <string name="ft_map_hidden_hint">Some layers only cover Czechia (or Slovakia) and are hidden outside it. Those you switched on stay on and reappear there.</string>
     <plurals name="ft_map_layers_count">
         <item quantity="one">%d layer</item>
         <item quantity="other">%d layers</item>
@@ -36,10 +36,10 @@
         <item quantity="one">+%d change</item>
         <item quantity="other">+%d changes</item>
     </plurals>
-    <string name="ft_map_style_save_current">Save current</string>
+    <string name="ft_map_style_save_current">Save current style</string>
     <string name="ft_map_style_save_current_hint">As your own style</string>
     <string name="ft_map_style_default_name">My style</string>
-    <string name="ft_map_style_reset">Reset to style</string>
+    <string name="ft_map_style_reset">Restore style</string>
     <string name="ft_map_style_save_mine">Save as my style</string>
     <string name="ft_map_style_rename">Rename</string>
     <string name="ft_map_style_delete">Delete</string>
@@ -64,7 +64,7 @@
     <string name="ft_map_layer_safecast">Safecast</string>
     <string name="ft_map_layer_bfs">BfS ODL</string>
 
-    <string name="ft_map_status_chip">%1$s: %2$s</string>
+    <string name="ft_map_status_chip">%1$s – %2$s</string>
     <string name="ft_map_status_zoom_in">Zoom in to see it (from zoom %1$d)</string>
     <string name="ft_map_status_de_only">Not in view: Germany only</string>
     <string name="ft_map_status_no_coverage">Not in view: no data here</string>

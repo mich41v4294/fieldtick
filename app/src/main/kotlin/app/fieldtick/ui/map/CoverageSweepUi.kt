@@ -89,7 +89,7 @@ internal fun CoverageLayerSection(
     SweepAreasRows(c, onDrawArea, onPickImported)
 }
 
-/** The areas block of the Prospecting page's "Sweep areas" section: new-area buttons, the saved-areas list entry. */
+/** The areas block of the "Sweep areas" section (Advanced > My data): new-area buttons, the saved-areas list entry. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SweepAreasRows(
@@ -128,7 +128,7 @@ internal fun CoverageSection(c: CoverageSweepController) {
     CoverageOptions(c)
 }
 
-/** The coverage layer's options (scope, footprint, status lines); the Prospecting page shows them behind "Adjust". */
+/** The coverage layer's options (scope, footprint, status lines); Advanced > My data shows them behind "Adjust". */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CoverageOptions(c: CoverageSweepController) {

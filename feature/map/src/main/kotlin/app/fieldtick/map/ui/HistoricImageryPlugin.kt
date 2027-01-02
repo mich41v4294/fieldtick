@@ -67,8 +67,9 @@ class HistoricImageryPlugin(val epoch: HistoricEpoch, val roadsOnTop: Boolean = 
         const val DEFAULT_OPACITY = 0.85f
         const val MIN_OPACITY = 0.2f
 
-        /** Raster overlays that always draw above the historic background (geology and the protected areas). */
-        private val OVERLAYS_ABOVE: Set<String> = setOf(GeologyMapPlugin.LAYER_ID) + WmsOverlayGroup.PROTECTED_AREAS.sources.map { it.layerId }
+        /** Raster overlays that always draw above the historic background (geology and the three WMS overlay groups). */
+        internal val OVERLAYS_ABOVE: Set<String> = setOf(GeologyMapPlugin.LAYER_ID) +
+            listOf(WmsOverlayGroup.PROTECTED_AREAS, WmsOverlayGroup.CADASTRE, WmsOverlayGroup.CONTOURS).flatMap { g -> g.sources.map { it.layerId } }
 
         fun sourceIdOf(epochId: String) = "fieldtick-historic-$epochId"
         fun layerIdOf(epochId: String) = "fieldtick-historic-$epochId-layer"

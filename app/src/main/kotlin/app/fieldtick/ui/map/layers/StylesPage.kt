@@ -3,6 +3,9 @@ package app.fieldtick.ui.map.layers
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +34,7 @@ import app.fieldtick.designsystem.FtButtonKind
 import app.fieldtick.designsystem.FtButtonRow
 import app.fieldtick.designsystem.FtContentRow
 import app.fieldtick.designsystem.FtNavRow
+import app.fieldtick.designsystem.FtRadioRow
 import app.fieldtick.designsystem.FtRowGroup
 import app.fieldtick.designsystem.FtRowIcon
 import app.fieldtick.designsystem.FtSpacing
@@ -61,13 +65,19 @@ internal class StylesModel(
     val canSaveMore: Boolean,
 ) {
     val active: LayerStyle? get() = styles.firstOrNull { it.id == activeId }
+
+    /** The user's own styles (the ones "Save current" can overwrite). */
+    val userStyles: List<LayerStyle> get() = styles.filterNot { it.builtIn }
+
+    /** Saving is possible while there is room for a new style or an own style to overwrite. */
+    val canSave: Boolean get() = canSaveMore || userStyles.isNotEmpty()
 }
 
 internal class StyleActions(
     val onApply: (LayerStyle) -> Unit,
     val onReset: () -> Unit,
-    /** Saves the map as a new user style with this name. */
-    val onSave: (String) -> Unit,
+    /** Saves the map as a new user style with this name, or (second argument = the id of an own style) overwrites that style. */
+    val onSave: (name: String, overwriteId: String?) -> Unit,
     val onRename: (String, String) -> Unit,
     val onDelete: (String) -> Unit,
     val onAdvanced: () -> Unit,
@@ -92,7 +102,7 @@ internal fun StylesPage(m: StylesModel, a: StyleActions) {
         RightNow(m, a)
     }
     when (val d = dialog) {
-        StyleDialog.Save -> NameDialog(R.string.ft_map_style_save_title, stringResource(R.string.ft_map_style_default_name), { dialog = null }) { a.onSave(it); dialog = null }
+        StyleDialog.Save -> SaveDialog(m, onDismiss = { dialog = null }) { name, overwrite -> a.onSave(name, overwrite); dialog = null }
         is StyleDialog.Rename -> NameDialog(R.string.ft_map_style_rename_title, m.styles.firstOrNull { it.id == d.id }?.name.orEmpty(), { dialog = null }) { a.onRename(d.id, it); dialog = null }
         is StyleDialog.Delete -> FtAlertDialog(
             onDismissRequest = { dialog = null },
@@ -109,13 +119,15 @@ internal fun StylesPage(m: StylesModel, a: StyleActions) {
 @Composable
 private fun StyleCards(m: StylesModel, a: StyleActions, onSaveCurrent: () -> Unit) {
     val columns = if (LocalDensity.current.fontScale >= 1.5f) 1 else 2
-    // One list of cards; the last entry (null) is "Save current", until the limit of user styles is reached.
-    val entries: List<LayerStyle?> = m.styles + if (m.canSaveMore) listOf(null) else emptyList()
+    // One list of cards; the last entry (null) is "Save current" (a new style, or overwriting an own one).
+    val entries: List<LayerStyle?> = m.styles + if (m.canSave) listOf(null) else emptyList()
     Column(Modifier.padding(horizontal = FtSpacing.l), verticalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
         for (row in entries.chunked(columns)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+            // Cards of one row are equally tall, whatever their content (icons, a "+N changes" badge).
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
                 for (style in row) {
-                    if (style == null) SaveCurrentCard(onSaveCurrent, Modifier.weight(1f)) else StyleCard(style, m, a, Modifier.weight(1f))
+                    val cell = Modifier.weight(1f).fillMaxHeight()
+                    if (style == null) SaveCurrentCard(onSaveCurrent, cell) else StyleCard(style, m, a, cell)
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
@@ -127,11 +139,14 @@ private fun StyleCards(m: StylesModel, a: StyleActions, onSaveCurrent: () -> Uni
 private fun StyleCard(style: LayerStyle, m: StylesModel, a: StyleActions, modifier: Modifier) {
     val bg = stringResource(BaseMapTile.forLayer(style.background).titleRes())
     val count = LayerStyles.layerCount(style)
-    val icons = LayerCatalog.styled.filter { it.id in style.layers }.map { it.id.icon() }.take(6)
+    val icons = LayerCatalog.styled.filter { it.id in style.layers }.map { it.id.icon() }
     val selected = style.id == m.activeId
+    val title = styleTitle(style)
+    val layersText = pluralStringResource(R.plurals.ft_map_layers_count, count, count)
     FtStyleCard(
-        title = styleTitle(style),
-        summary = stringResource(R.string.ft_map_style_summary, bg, pluralStringResource(R.plurals.ft_map_layers_count, count, count)),
+        title = title,
+        description = stringResource(R.string.ft_map_style_desc, title, bg, layersText),
+        summary = stringResource(R.string.ft_map_style_summary, bg, layersText),
         icon = styleIcon(style.id),
         layerIcons = icons,
         selected = selected,
@@ -153,6 +168,7 @@ private fun SaveCurrentCard(onClick: () -> Unit, modifier: Modifier) {
         selectedDescription = stringResource(R.string.ft_map_tile_selected),
         onClick = onClick,
         modifier = modifier,
+        action = true,
     )
 }
 
@@ -163,7 +179,7 @@ private fun ActiveStyleActions(m: StylesModel, a: StyleActions, onRename: (Strin
     val changed = buildList {
         if (m.changes > 0) {
             add(FtAction(stringResource(R.string.ft_map_style_reset), a.onReset, FtButtonKind.Tonal, Icons.Rounded.Restore))
-            if (m.canSaveMore) add(FtAction(stringResource(R.string.ft_map_style_save_mine), onSave, FtButtonKind.Outlined, Icons.Rounded.Save))
+            if (m.canSave) add(FtAction(stringResource(R.string.ft_map_style_save_mine), onSave, FtButtonKind.Outlined, Icons.Rounded.Save))
         }
     }
     val manage = if (active.builtIn) emptyList() else listOf(
@@ -225,6 +241,46 @@ private fun RightNow(m: StylesModel, a: StyleActions) {
                     summary = stringResource(R.string.ft_map_advanced_summary),
                     onClick = a.onAdvanced,
                     shapes = s,
+                )
+            }
+        }
+    }
+}
+
+/** "Save current style": a new style (with a name) or, when there are own styles, overwriting one of them (its name stays). */
+@Composable
+private fun SaveDialog(m: StylesModel, onDismiss: () -> Unit, onConfirm: (name: String, overwriteId: String?) -> Unit) {
+    val mine = m.userStyles
+    var target by rememberSaveable { mutableStateOf(if (m.canSaveMore) null else mine.firstOrNull()?.id) }
+    var name by rememberSaveable { mutableStateOf("") }
+    val defaultName = stringResource(R.string.ft_map_style_default_name)
+    FtAlertDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.ft_map_style_save_title),
+        confirmLabel = stringResource(R.string.ft_map_style_save),
+        onConfirm = { onConfirm(name.ifBlank { defaultName }, target) },
+        dismissLabel = stringResource(R.string.ft_map_cancel),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+            if (mine.isNotEmpty()) {
+                FtRowGroup(header = null) {
+                    if (m.canSaveMore) {
+                        row { s -> FtRadioRow(stringResource(R.string.ft_map_style_save_new), target == null, { target = null }, shapes = s) }
+                    }
+                    for (st in mine) {
+                        row { s -> FtRadioRow(stringResource(R.string.ft_map_style_overwrite, st.name), target == st.id, { target = st.id }, shapes = s) }
+                    }
+                }
+            }
+            if (target == null) {
+                FtTextField(
+                    value = name,
+                    onValueChange = { name = it.take(LayerStyles.MAX_NAME_LENGTH) },
+                    label = { androidx.compose.material3.Text(stringResource(R.string.ft_map_style_name)) },
+                    placeholder = { androidx.compose.material3.Text(defaultName) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

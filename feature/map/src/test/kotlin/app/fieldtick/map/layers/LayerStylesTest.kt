@@ -23,6 +23,7 @@ class LayerStylesTest {
         assertThat(s("terrain").background).isEqualTo(LayerId.BG_SATELLITE)
         assertThat(s("terrain").layers).containsExactly(LayerId.LIDAR, LayerId.RELIEF, LayerId.TERRAIN_3D, LayerId.CONTOURS)
         assertThat(s("field").layers).containsExactly(LayerId.TRACK, LayerId.FINDS, LayerId.SURVEY_HEAT)
+        assertThat(s("radiation").background).isEqualTo(LayerId.BG_TOPO)
         assertThat(s("radiation").layers).containsAtLeast(LayerId.ZHAVA, LayerId.SAFECAST, LayerId.BFS)
     }
 
@@ -89,6 +90,31 @@ class LayerStylesTest {
         assertThat(LayerStyles.save(full, mine)).isNull()
         assertThat(LayerStyles.cleanName("x".repeat(60))).hasLength(LayerStyles.MAX_NAME_LENGTH)
         assertThat(LayerStyles.cleanName("   ")).isEqualTo("?")
+    }
+
+    @Test fun `saving the current map can overwrite an existing user style or create a new one`() {
+        val a = LayerStyle("u1", LayerId.BG_TOPO, setOf(LayerId.TRACK), "Walk")
+        val b = LayerStyle("u2", LayerId.BG_SATELLITE, setOf(LayerId.LIDAR), "Dig")
+        val cur = sel(LayerId.BG_HISTORIC, LayerId.FINDS, LayerId.GROUP)
+
+        val over = LayerStyles.saveCurrent(listOf(a, b), "u2", "ignored name", cur)!!
+        assertThat(over.id).isEqualTo("u2")
+        assertThat(over.styles.map { it.id }).containsExactly("u1", "u2").inOrder()
+        assertThat(over.styles[0]).isEqualTo(a)
+        assertThat(over.styles[1].name).isEqualTo("Dig")
+        assertThat(over.styles[1].background).isEqualTo(LayerId.BG_HISTORIC)
+        assertThat(over.styles[1].layers).containsExactly(LayerId.FINDS)
+
+        val fresh = LayerStyles.saveCurrent(listOf(a, b), null, " New ", cur)!!
+        assertThat(fresh.id).isEqualTo("u3")
+        assertThat(fresh.styles).hasSize(3)
+        assertThat(fresh.styles.last().name).isEqualTo("New")
+
+        // A stale id becomes a new style; overwriting still works when the limit is reached, a new style does not.
+        assertThat(LayerStyles.saveCurrent(listOf(a), "gone", "X", cur)!!.id).isEqualTo("u2")
+        val full = (1..LayerStyles.MAX_USER_STYLES).map { LayerStyle("u$it", LayerId.BG_TOPO, emptySet(), "n$it") }
+        assertThat(LayerStyles.saveCurrent(full, null, "X", cur)).isNull()
+        assertThat(LayerStyles.saveCurrent(full, "u3", "X", cur)!!.styles).hasSize(LayerStyles.MAX_USER_STYLES)
     }
 
     @Test fun `storage round trip keeps unicode and drops bad lines`() {

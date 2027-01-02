@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
@@ -30,9 +29,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
 
 /**
@@ -52,14 +48,16 @@ fun FtThumbTile(
     preview: @Composable (Modifier) -> Unit,
 ) {
     val glove = LocalGloveMode.current
-    val outline = if (selected) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    val minSide: Dp = if (glove) 112.dp else 96.dp
+    val outline = if (selected) BorderStroke(FtSize.outlineSelected, MaterialTheme.colorScheme.primary) else BorderStroke(FtSize.outline, MaterialTheme.colorScheme.outlineVariant)
     val thumb: @Composable () -> Unit = {
         Box {
             preview(
                 Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .then(if (wide) Modifier.size(64.dp) else Modifier.fillMaxWidth().heightIn(min = minSide - 28.dp).aspectRatio(1.25f)),
+                    .clip(MaterialTheme.shapes.medium)
+                    .then(
+                        if (wide) Modifier.size(FtSize.thumbPreviewWide)
+                        else Modifier.fillMaxWidth().heightIn(min = if (glove) FtSize.thumbPreviewGlove else FtSize.thumbPreview).aspectRatio(1.25f),
+                    ),
             )
             if (selected) {
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, modifier = Modifier.align(Alignment.TopEnd).padding(FtSpacing.xs).size(FtSize.iconSmall)) {
@@ -69,11 +67,11 @@ fun FtThumbTile(
         }
     }
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.large,
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
         border = outline,
         modifier = modifier
-            .heightIn(min = minSide)
+            .heightIn(min = if (glove) FtSize.touchGlove else FtSize.touch)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .semantics(mergeDescendants = true) {
                 contentDescription = label
@@ -92,7 +90,7 @@ fun FtThumbTile(
                 // Several tiles share a row: a long Czech or Slovak name shrinks a little instead of breaking mid-word.
                 Text(
                     label,
-                    style = MaterialTheme.typography.labelMedium.let { if (label.length > 10) it.copy(fontSize = 11.sp, letterSpacing = 0.sp) else it },
+                    style = if (label.length > 10) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     modifier = Modifier.padding(top = FtSpacing.xs),
@@ -102,7 +100,7 @@ fun FtThumbTile(
     }
 }
 
-/** Tiles per row for a picture choice: four normally, two from font scale 1.3, one full-width row each from 1.8 (nothing clips). */
+/** Most tiles per row for a picture choice: four normally, two from font scale 1.3, one full-width row each from 1.8 (nothing clips). */
 @Composable
 fun ftThumbTilesPerRow(): Int {
     val scale = LocalDensity.current.fontScale
@@ -113,10 +111,20 @@ fun ftThumbTilesPerRow(): Int {
     }
 }
 
-/** Lays [count] [FtThumbTile]s out in rows of [ftThumbTilesPerRow]; an odd last row keeps the tile width of the others. */
+/** Tiles per row so the rows are as even as possible: 5 tiles with room for 4 go 3 + 2, not 4 + 1. */
+internal fun balancedPerRow(count: Int, maxPerRow: Int): Int {
+    if (count <= 0) return maxPerRow
+    val rows = (count + maxPerRow - 1) / maxPerRow
+    return (count + rows - 1) / rows
+}
+
+/**
+ * Lays [count] [FtThumbTile]s out in rows of at most [ftThumbTilesPerRow], balanced (see [balancedPerRow]); a short last row keeps
+ * the tile width of the others.
+ */
 @Composable
 fun FtThumbTileGrid(count: Int, modifier: Modifier = Modifier, tile: @Composable (index: Int, rowModifier: Modifier, wide: Boolean) -> Unit) {
-    val perRow = ftThumbTilesPerRow()
+    val perRow = balancedPerRow(count, ftThumbTilesPerRow())
     Column(modifier, verticalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
         for (row in (0 until count).chunked(perRow)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {

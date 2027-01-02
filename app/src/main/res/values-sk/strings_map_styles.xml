@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Map tab: map styles (presets) and the Advanced "all layers" screen (docs/design/MAP_LAYERS_UX.md). -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="ft_map_styles_title">Štýl mapy</string>
     <string name="ft_map_advanced_title">Pokročilé: všetky vrstvy</string>
     <string name="ft_map_advanced_summary">Každá vrstva podľa účelu, s priehľadnosťou a filtrami</string>
@@ -19,21 +19,19 @@
         <item quantity="many">%1$s + %2$d prekrytia</item>
         <item quantity="other">%1$s + %2$d prekrytí</item>
     </plurals>
-    <string name="ft_map_header_not_showing">Tu sa nezobrazuje: %1$d</string>
+    <string name="ft_map_header_not_showing" tools:ignore="PluralsCandidate">Nezobrazené: %1$d</string>
     <string name="ft_map_header_join">%1$s · %2$s</string>
-    <plurals name="ft_map_header_style_changes">
-        <item quantity="one">%1$s + %2$d zmena</item>
-        <item quantity="few">%1$s + %2$d zmeny</item>
-        <item quantity="many">%1$s + %2$d zmeny</item>
-        <item quantity="other">%1$s + %2$d zmien</item>
-    </plurals>
 
     <string name="ft_map_style_field">V teréne</string>
     <string name="ft_map_style_prospecting">Prospekcia</string>
     <string name="ft_map_style_history">História</string>
-    <string name="ft_map_style_terrain">Reliéf</string>
+    <string name="ft_map_style_terrain">Terén</string>
     <string name="ft_map_style_radiation">Radiácia</string>
     <string name="ft_map_style_summary">%1$s · %2$s</string>
+    <string name="ft_map_style_desc">%1$s, podklad %2$s, %3$s</string>
+    <string name="ft_map_style_save_new">Nový štýl</string>
+    <string name="ft_map_style_overwrite">Prepísať „%1$s“</string>
+    <string name="ft_map_hidden_hint">Niektoré vrstvy pokrývajú len Česko (alebo Slovensko) a mimo neho sú skryté. Tie, ktoré ste zapnuli, zostávajú zapnuté a tam sa znova objavia.</string>
     <plurals name="ft_map_layers_count">
         <item quantity="one">%d vrstva</item>
         <item quantity="few">%d vrstvy</item>
@@ -46,10 +44,10 @@
         <item quantity="many">+%d zmeny</item>
         <item quantity="other">+%d zmien</item>
     </plurals>
-    <string name="ft_map_style_save_current">Uložiť aktuálny</string>
+    <string name="ft_map_style_save_current">Uložiť aktuálny štýl</string>
     <string name="ft_map_style_save_current_hint">Ako vlastný štýl</string>
     <string name="ft_map_style_default_name">Môj štýl</string>
-    <string name="ft_map_style_reset">Vrátiť štýl</string>
+    <string name="ft_map_style_reset">Obnoviť štýl</string>
     <string name="ft_map_style_save_mine">Uložiť ako môj štýl</string>
     <string name="ft_map_style_rename">Premenovať</string>
     <string name="ft_map_style_delete">Zmazať</string>
@@ -61,21 +59,21 @@
     <string name="ft_map_cancel">Zrušiť</string>
 
     <string name="ft_map_overlays_row">Prekrytia</string>
-    <string name="ft_map_overlays_on">Zapnuté: %1$d</string>
+    <string name="ft_map_overlays_on" tools:ignore="PluralsCandidate">Zapnuté: %1$d</string>
     <string name="ft_map_overlays_none">Žiadne zapnuté</string>
-    <string name="ft_map_overlays_more">%1$s a ďalšie: %2$d</string>
+    <string name="ft_map_overlays_more" tools:ignore="PluralsCandidate">%1$s a ďalšie: %2$d</string>
     <string name="ft_map_section_background">Podklad</string>
     <string name="ft_map_group_geology">Geológia a radiácia</string>
     <string name="ft_map_group_nature">Príroda a pozemky</string>
-    <string name="ft_map_section_summary_warn">Zapnuté %1$d z %2$d · nezobrazuje sa: %3$d</string>
+    <string name="ft_map_section_summary_warn" tools:ignore="PluralsCandidate">Zapnuté %1$d z %2$d · nezobrazuje sa: %3$d</string>
     <string name="ft_map_tile_historic">Historická</string>
     <string name="ft_map_layer_3d">Naklonený 3D pohľad</string>
     <string name="ft_map_layer_zhava">Žhavá místa</string>
     <string name="ft_map_layer_safecast">Safecast</string>
     <string name="ft_map_layer_bfs">BfS ODL</string>
 
-    <string name="ft_map_status_chip">%1$s: %2$s</string>
-    <string name="ft_map_status_zoom_in">Priblížte, aby ste ju videli (od priblíženia %1$d)</string>
+    <string name="ft_map_status_chip">%1$s – %2$s</string>
+    <string name="ft_map_status_zoom_in">Priblížte, aby ste ju videli (od úrovne priblíženia %1$d)</string>
     <string name="ft_map_status_de_only">Mimo záberu: len Nemecko</string>
     <string name="ft_map_status_no_coverage">Mimo záberu: tu nie sú dáta</string>
     <string name="ft_map_status_covered">Skryté pod vrstvou %1$s</string>

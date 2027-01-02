@@ -249,7 +249,7 @@ internal fun BaseMapFooter(
     }
 }
 
-/** Layer names with their reason code for every enabled raster layer that is in error (also drives the Base map button's dot). */
+/** Layer names with their reason code for every enabled raster layer that is in error (also drives the layers button's error dot). */
 internal fun failingLayers(
     layers: MapLayers,
     lidarState: LidarLayerState,

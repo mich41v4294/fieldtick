@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Place
@@ -98,9 +101,15 @@ internal fun GalleryMapStyles() {
         }
     }
     FtSection(header = "Style cards", supporting = "Presets with their layers; the chosen card can show how far the map has moved from it.") {
-        Row(horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
-            FtStyleCard("Field", "Topo · 3 layers", Icons.Rounded.Explore, listOf(Icons.Rounded.Route, Icons.Rounded.Place), false, "Selected", {}, Modifier.weight(1f))
-            FtStyleCard("Prospecting", "Topo · 6 layers", Icons.Rounded.Search, listOf(Icons.Rounded.Route, Icons.Rounded.Place, Icons.Rounded.Terrain), true, "Selected", {}, Modifier.weight(1f), badge = "+3 changes")
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+            FtStyleCard("Field", "Topo · 3 layers", Icons.Rounded.Explore, listOf(Icons.Rounded.Route, Icons.Rounded.Place), false, "Selected", {}, Modifier.weight(1f).fillMaxHeight())
+            FtStyleCard(
+                "Prospecting", "Topo · 7 layers", Icons.Rounded.Search,
+                List(7) { listOf(Icons.Rounded.Route, Icons.Rounded.Place, Icons.Rounded.Terrain)[it % 3] }, true, "Selected", {}, Modifier.weight(1f).fillMaxHeight(), badge = "+3 changes",
+            )
+        }
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(FtSpacing.s)) {
+            FtStyleCard("Save current", "As your own style", Icons.Rounded.Add, emptyList(), false, "Selected", {}, Modifier.weight(1f).fillMaxHeight(), action = true)
         }
     }
 }

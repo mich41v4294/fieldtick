@@ -1,5 +1,7 @@
 package app.fieldtick.map
 
+import app.fieldtick.map.ui.HistoricImageryPlugin
+import app.fieldtick.map.wms.WmsOverlayGroup
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -66,5 +68,14 @@ class RasterInsertionTest {
         // No overlay in the style: unchanged.
         assertThat(RasterInsertion.belowOverlays(s, "fieldtick-hillshade", setOf("nope"))).isEqualTo("fieldtick-hillshade")
         assertThat(RasterInsertion.belowOverlays(s, null, setOf("nope"))).isNull()
+    }
+
+    @Test fun `the historic raster goes below the cadastre and contours layers too`() {
+        val cadastre = WmsOverlayGroup.CADASTRE.sources.first().layerId
+        val contours = WmsOverlayGroup.CONTOURS.sources.first().layerId
+        assertThat(HistoricImageryPlugin.OVERLAYS_ABOVE).containsAtLeast(cadastre, contours)
+        val s = listOf(fill("background"), fill(contours), fill(cadastre), fill("fieldtick-hillshade"), fill("fieldtick-track"))
+        assertThat(RasterInsertion.belowOverlays(s, "fieldtick-hillshade", HistoricImageryPlugin.OVERLAYS_ABOVE)).isEqualTo(contours)
+        assertThat(RasterInsertion.belowOverlays(s, "fieldtick-track", HistoricImageryPlugin.OVERLAYS_ABOVE)).isEqualTo(contours)
     }
 }

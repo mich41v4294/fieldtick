@@ -12,7 +12,7 @@ import app.fieldtick.ui.map.MapLayers
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
-/** The pure rules behind the Base map / Prospecting layers buttons, the quick chips and the on-map legend. */
+/** The pure rules behind the layers sheet, the quick chips and the on-map legend. */
 class LayerLogicTest {
     // ---- sheet navigation: one button, two screens
 
@@ -288,5 +288,14 @@ class LayerLogicTest {
             )
             assertThat(LayerStyles.changes(inputs.selection, style)).isEmpty()
         }
+    }
+
+    @Test fun `an old save with both historic and tourist keeps historic only`() {
+        val both = MapLayerPrefs(historic = true, tourist = true)
+        assertThat(both.migrateBackground()).isEqualTo(both.copy(tourist = false))
+        val tourist = MapLayerPrefs(tourist = true)
+        assertThat(tourist.migrateBackground()).isEqualTo(tourist)
+        val historic = MapLayerPrefs(historic = true)
+        assertThat(historic.migrateBackground()).isEqualTo(historic)
     }
 }

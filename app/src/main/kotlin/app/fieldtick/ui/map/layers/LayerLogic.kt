@@ -235,6 +235,12 @@ data class MapLayerPrefs(
     val historicOpacity: Float = HISTORIC_DEFAULT,
     val historicRoads: Boolean = true,
 ) {
+    /**
+     * One exclusive background: an old save could hold both the historic and the tourist flag; the historic one wins (it is the one
+     * the sheet showed as chosen) and tourist is cleared.
+     */
+    fun migrateBackground(): MapLayerPrefs = if (historic && tourist) copy(tourist = false) else this
+
     /** Merge into the sheet's [MapLayers] (the satellite switch is derived from the base map, not stored). */
     fun toLayers(satellite: Boolean) = MapLayers(
         track = track, heat = heat, finds = finds, lidar = lidar, satellite = satellite, terrain = terrain, tourist = tourist, custom = custom,

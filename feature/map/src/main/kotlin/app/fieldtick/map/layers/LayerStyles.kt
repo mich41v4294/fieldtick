@@ -43,7 +43,7 @@ object LayerStyles {
         LayerStyle(HISTORY, LayerId.BG_HISTORIC, setOf(LayerId.TRACK, LayerId.FINDS)),
         LayerStyle(TERRAIN, LayerId.BG_SATELLITE, setOf(LayerId.LIDAR, LayerId.RELIEF, LayerId.TERRAIN_3D, LayerId.CONTOURS)),
         LayerStyle(
-            RADIATION, LayerId.BG_STANDARD,
+            RADIATION, LayerId.BG_TOPO,
             setOf(LayerId.ZHAVA, LayerId.SAFECAST, LayerId.BFS, LayerId.HISTORY_HEAT, LayerId.FINDS, LayerId.RELIEF),
         ),
     )
@@ -93,10 +93,23 @@ object LayerStyles {
     fun save(user: List<LayerStyle>, style: LayerStyle): List<LayerStyle>? =
         if (user.size >= MAX_USER_STYLES) null else user + style
 
+    /** The result of [saveCurrent]: the new list of user styles and the id of the style that was created or overwritten. */
+    data class Saved(val styles: List<LayerStyle>, val id: String)
+
+    /**
+     * "Save current style": overwrites the user style [overwriteId] (keeping its name; a stale id falls back to a new style) or
+     * adds a new one called [name]. Null when a new style is needed and the limit is reached.
+     */
+    fun saveCurrent(user: List<LayerStyle>, overwriteId: String?, name: String, current: LayerSelection): Saved? {
+        if (overwriteId != null && user.any { it.id == overwriteId }) return Saved(update(user, overwriteId, current), overwriteId)
+        val id = newUserId(user)
+        return save(user, capture(id, name, current))?.let { Saved(it, id) }
+    }
+
     fun rename(user: List<LayerStyle>, id: String, name: String): List<LayerStyle> =
         user.map { if (it.id == id) it.copy(name = cleanName(name)) else it }
 
-    /** Overwrites a user style with the current map ("Save as my style" on an active user style). */
+    /** Overwrites a user style with the current map, keeping its name. */
     fun update(user: List<LayerStyle>, id: String, current: LayerSelection): List<LayerStyle> =
         user.map { if (it.id == id) capture(id, it.name, current) else it }
 

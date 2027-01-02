@@ -401,7 +401,7 @@ fun MapRoute(onOpenFind: (Long) -> Unit, onOpenOfflineMaps: () -> Unit, onOpenIm
     // The all-surveys heat map: choices persist in the UI prefs; the cells come from the derived cell cache.
     val uiPrefs by context.app.graph.uiPrefs.prefs.collectAsStateWithLifecycle(initialValue = UiPrefs())
     val heatPrefs = remember(uiPrefs) { uiPrefs.heatHistory() }
-    // Base map and Prospecting layers: the switches, pins, LiDAR opacity and section state persist in the UI prefs.
+    // The layers sheet (styles and Advanced): the switches, pins, LiDAR opacity and section state persist in the UI prefs.
     val layerPrefs = remember(uiPrefs) { uiPrefs.mapLayerPrefs() }
     val heatScope = androidx.compose.runtime.rememberCoroutineScope()
     // Coverage layer, area tools, sweep helper and voice guidance (lives in the activity, not in this screen).
@@ -617,7 +617,7 @@ internal fun MapContent(
     /** Persisted layer choices (own-data switches, pins, LiDAR opacity, section/legend state) and how to change them atomically. */
     layerPrefs: MapLayerPrefs = MapLayerPrefs(),
     onLayerPrefs: ((MapLayerPrefs) -> MapLayerPrefs) -> Unit = {},
-    /** The tilted 3D view (Base map > Terrain): the saved switch and relief strength, and how to change them. */
+    /** The tilted 3D view (Advanced > Terrain): the saved switch and relief strength, and how to change them. */
     terrain3dEnabled: Boolean = false,
     terrain3dExaggeration: Float = app.fieldtick.map.terrain3d.Terrain3d.DEFAULT_EXAGGERATION,
     onTerrain3d: (Boolean, Float) -> Unit = { _, _ -> },
@@ -678,7 +678,7 @@ internal fun MapContent(
             initialLayers.copy(
                 lidar = initialLayers.lidar || lidar.state.value.enabled || layerPrefs.lidar,
                 terrain = initialLayers.terrain || terrain.state.value.enabled || layerPrefs.terrain,
-                tourist = initialLayers.tourist || tourist.state.value.enabled || layerPrefs.tourist,
+                tourist = (initialLayers.tourist || tourist.state.value.enabled || layerPrefs.tourist) && !layerPrefs.historic,
             ),
         )
     }
@@ -696,6 +696,13 @@ internal fun MapContent(
                 track = layerPrefs.track, heat = layerPrefs.heat, finds = layerPrefs.finds, custom = layerPrefs.custom,
                 lidar = layerPrefs.lidar, terrain = layerPrefs.terrain, tourist = layerPrefs.tourist,
             )
+        }
+    }
+    // Old saved state could hold both the historic and the tourist background: historic wins, stored once (the UI never sets both).
+    LaunchedEffect(layerPrefs.historic, layerPrefs.tourist) {
+        if (layerPrefs.historic && layerPrefs.tourist) {
+            layerState = layerState.copy(tourist = false)
+            onLayerPrefs { it.migrateBackground() }
         }
     }
     // Old saved state: "satellite overlay on" over another style is the Satellite style now (once; Settings keeps the user's value after).
@@ -1399,9 +1406,12 @@ internal fun MapContent(
                         val summary = pluralStringResource(R.plurals.ft_map_header_overlays, onCount, bgName, onCount).let {
                             if (notShowing > 0) stringResource(R.string.ft_map_header_join, it, stringResource(R.string.ft_map_header_not_showing, notShowing)) else it
                         }
-                        val stylesSubtitle = activeStyle?.let { st ->
-                            if (styleChanges > 0) pluralStringResource(R.plurals.ft_map_header_style_changes, styleChanges, styleTitle(st), styleChanges) else styleTitle(st)
-                        } ?: summary
+                        // The cards already say which style is active: the header only reports what differs from it or draws nothing here
+                        // (with no active style, the one-line summary of the map instead).
+                        val stylesSubtitle = if (activeStyle == null) summary else listOfNotNull(
+                            if (styleChanges > 0) pluralStringResource(R.plurals.ft_map_style_changes, styleChanges, styleChanges) else null,
+                            if (notShowing > 0) stringResource(R.string.ft_map_header_not_showing, notShowing) else null,
+                        ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
                         MapLayersSheetHost(
                             screen = layersScreenState,
                             title = stringResource(if (layersScreenState == LayersScreen.STYLES) R.string.ft_map_styles_title else R.string.ft_map_advanced_title),
@@ -1419,13 +1429,11 @@ internal fun MapContent(
                                     StyleActions(
                                         onApply = applyStyle,
                                         onReset = { activeStyle?.let(applyStyle) },
-                                        onSave = { name ->
+                                        onSave = { name, overwriteId ->
                                             val selection = layerInputs.selection
                                             onLayerPrefs { p ->
-                                                val mine = LayerStyles.decode(p.userStyles)
-                                                val id = LayerStyles.newUserId(mine)
-                                                val saved = LayerStyles.save(mine, LayerStyles.capture(id, name, selection))
-                                                if (saved == null) p else p.copy(userStyles = LayerStyles.encode(saved), activeStyle = id)
+                                                val saved = LayerStyles.saveCurrent(LayerStyles.decode(p.userStyles), overwriteId, name, selection)
+                                                if (saved == null) p else p.copy(userStyles = LayerStyles.encode(saved.styles), activeStyle = saved.id)
                                             }
                                         },
                                         onRename = { id, name -> onLayerPrefs { p -> p.copy(userStyles = LayerStyles.encode(LayerStyles.rename(LayerStyles.decode(p.userStyles), id, name))) } },

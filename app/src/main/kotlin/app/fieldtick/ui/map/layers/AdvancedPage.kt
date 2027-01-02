@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +46,7 @@ import app.fieldtick.map.MapLayerState
 import app.fieldtick.map.MapLayerStatus
 import app.fieldtick.map.layers.LayerEntry
 import app.fieldtick.map.layers.LayerId
+import app.fieldtick.map.layers.LayerKind
 import app.fieldtick.map.layers.LayerPurpose
 import app.fieldtick.map.layers.LayerReport
 import app.fieldtick.map.layers.LayerStatus
@@ -63,8 +63,6 @@ import app.fieldtick.ui.map.SweepAreasRows
 import app.fieldtick.ui.map.mapLayerStatusText
 import app.fieldtick.ui.map.savedAreaCount
 import app.fieldtick.map.LidarLayerState
-import androidx.compose.material.icons.rounded.Map
-import androidx.compose.material.icons.rounded.Texture
 
 /** Ids of the collapsible groups inside My data (stored with the user's open/closed choice next to the purpose ids). */
 private object AdvancedSections {
@@ -130,6 +128,15 @@ internal fun AdvancedPage(
             stringResource(R.string.ft_map_overlays_row),
             trailing = { FtTag(stringResource(R.string.ft_map_overlays_on, report.onCount)) },
         )
+        // Czech-only layers are hidden abroad but keep their switch: say so once, while any of them is on.
+        if (report.all.any { it.def.kind != LayerKind.BACKGROUND && it.on && !it.listed }) {
+            Text(
+                stringResource(R.string.ft_map_hidden_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = FtSpacing.l, vertical = FtSpacing.xs),
+            )
+        }
         for (purpose in LayerPurpose.overlayGroups) {
             // Rows that exist only sometimes (coverage needs its controller, the group needs an outing) count only when present.
             val listed = report.listed(purpose).filter { e ->
@@ -263,7 +270,7 @@ private fun Note(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 74.dp, end = 20.dp, bottom = 8.dp))
 }
 
-/** My data: own layers with pins, sweep areas, the outing's group, imported maps. Moved here from the old Prospecting page. */
+/** My data: own layers with pins, sweep areas, the outing's group, imported maps.  */
 @Composable
 private fun MyData(
     report: LayerReport,
@@ -298,7 +305,7 @@ private fun MyData(
     ) { v -> onPrefs { it.copy(quickChips = v) } }
     PinnableLayerRow(LayerId.TRACK, LayerId.TRACK.icon(), null, layers.track, { onLayers(layers.copy(track = it)) }, pinned(LayerId.TRACK), { controls.onPin(LayerId.TRACK, it) })
     PinnableLayerRow(LayerId.FINDS, LayerId.FINDS.icon(), null, layers.finds, { onLayers(layers.copy(finds = it)) }, pinned(LayerId.FINDS), { controls.onPin(LayerId.FINDS, it) }, title = stringResource(R.string.ft_map_layer_finds))
-    PinnableLayerRow(LayerId.SURVEY_HEAT, Icons.Rounded.GridOn, null, layers.heat, { onLayers(layers.copy(heat = it)) }, pinned(LayerId.SURVEY_HEAT), { controls.onPin(LayerId.SURVEY_HEAT, it) })
+    PinnableLayerRow(LayerId.SURVEY_HEAT, LayerId.SURVEY_HEAT.icon(), null, layers.heat, { onLayers(layers.copy(heat = it)) }, pinned(LayerId.SURVEY_HEAT), { controls.onPin(LayerId.SURVEY_HEAT, it) })
     PinnableLayerRow(
         LayerId.HISTORY_HEAT, LayerId.HISTORY_HEAT.icon(), stringResource(R.string.ft_map_history_description), heat.enabled,
         { onHeat(heat.copy(enabled = it)) }, pinned(LayerId.HISTORY_HEAT), { controls.onPin(LayerId.HISTORY_HEAT, it) },
@@ -308,7 +315,7 @@ private fun MyData(
     if (coverage != null) {
         val adjusting = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
         LayerSwitch(
-            Icons.Rounded.Texture, stringResource(R.string.ft_cov_layer_title), stringResource(R.string.ft_cov_layer_summary), coverage.ui.enabled,
+            LayerId.COVERAGE.icon(), stringResource(R.string.ft_cov_layer_title), stringResource(R.string.ft_cov_layer_summary), coverage.ui.enabled,
             trailing = { PinButton(LayerId.COVERAGE.label(), pinned(LayerId.COVERAGE)) { controls.onPin(LayerId.COVERAGE, it) } },
         ) { coverage.setEnabled(it) }
         if (coverage.ui.enabled) {
@@ -343,7 +350,7 @@ private fun MyData(
         { setOpen(AdvancedSections.IMPORTED, it) },
     ) {
         LayerSwitch(
-            Icons.Rounded.Map, stringResource(R.string.ft_map_layer_custom), null, layers.custom,
+            LayerId.IMPORTED.icon(), stringResource(R.string.ft_map_layer_custom), null, layers.custom,
             trailing = { PinButton(LayerId.IMPORTED.label(), pinned(LayerId.IMPORTED)) { controls.onPin(LayerId.IMPORTED, it) } },
         ) { onLayers(layers.copy(custom = it)) }
         ImportedLayerList(customAreas)

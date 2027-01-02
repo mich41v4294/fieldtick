@@ -1184,7 +1184,14 @@ internal fun MapContent(
         // Screen-reader landmark: the map is a canvas with floating controls, so the screen announces itself and has a
         // heading to jump to ("Map"), like every other screen.
         val mapTitle = stringResource(R.string.ft_tab_map)
-        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).semantics { paneTitle = mapTitle }) {
+        // The map box's coordinates (read only in layout callbacks) and how far the bottom edge of the Near me / locate row sits
+        // above the box's bottom edge: the legend pill at the bottom start takes the same bottom edge, whatever lifts the controls.
+        val mapBoxCoords = remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+        var fabRowLiftPx by remember { mutableStateOf<Float?>(null) }
+        BoxWithConstraints(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).semantics { paneTitle = mapTitle }
+                .onGloballyPositioned { mapBoxCoords.value = it },
+        ) {
             Spacer(Modifier.size(1.dp).semantics { heading(); contentDescription = mapTitle })
             // Landscape phones (even under 700 dp beside a navigation rail) use the side-by-side
             // arrangement too: a full-width bar would leave no height for the control column.
@@ -1399,6 +1406,12 @@ internal fun MapContent(
                     glove = glove,
                     onLocateUnavailable = onLocateUnavailable,
                     terrain3d = terrain3d,
+                    fabRowModifier = Modifier.onGloballyPositioned { row ->
+                        val box = mapBoxCoords.value
+                        if (box != null && box.isAttached && row.isAttached) {
+                            fabRowLiftPx = (box.size.height - box.localBoundingBoxOf(row, clipBounds = false).bottom).coerceAtLeast(0f)
+                        }
+                    },
                     modifier = m,
                 )
             }
@@ -1680,8 +1693,13 @@ internal fun MapContent(
                     heat = { m ->
                         HeatLegendContent(heat.stat, heatStatus, state.colorScale, state.settings.display.doseRateUnit, m)
                     },
-                    // Same bottom edge as the controls at the bottom end (which ride above the hinge in the wide layout).
-                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 16.dp + if (wide) belowHinge else 0.dp),
+                    // Same bottom edge as the Near me / locate row at the bottom end (measured: bottom cards, the hinge or a compact
+                    // column can lift it); the pill has the same height, so both share one centre line.
+                    modifier = Modifier.align(Alignment.BottomStart).padding(
+                        start = 16.dp,
+                        bottom = fabRowLiftPx?.let { with(androidx.compose.ui.platform.LocalDensity.current) { it.toDp() } }
+                            ?: (16.dp + if (wide) belowHinge else 0.dp),
+                    ),
                 )
             }
         }
@@ -1802,6 +1820,8 @@ private fun MapFloatingControls(
     onLocateUnavailable: () -> Unit,
     /** The tilted 3D view's Tilt / Reset buttons (drawn only while that view is on). */
     terrain3d: Terrain3dController? = null,
+    /** On the bottom row (Near me + locate): the caller measures where it sits to line the legend pill up with it. */
+    fabRowModifier: Modifier = Modifier,
     modifier: Modifier = Modifier,
 ) {
     val m = MapControlMetrics.of(glove)
@@ -1816,7 +1836,7 @@ private fun MapFloatingControls(
             app.fieldtick.map.ui.MapTrackButton(onShowTrack, glove)
             Spacer(Modifier.size(m.groupGap))
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.groupGap)) {
+        Row(fabRowModifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.groupGap)) {
             if (community.enabled) {
                 val on = community.panel == Panel.NEAR_ME
                 val cs = MaterialTheme.colorScheme
